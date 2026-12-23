@@ -2,104 +2,111 @@
 
 ## Resumen
 
-`cohere-transcribe-2.0-nano-az-mlx-8bit` es una cuantización en 8 bits del modelo de reconocimiento automático del habla (ASR) `mammadsh/cohere-transcribe-2.0-nano-az` (v2), derivado a su vez de `CohereLabs/cohere-transcribe-2.0-nano`. Lo publica el usuario `mammadsh` en Hugging Face y está orientado específicamente al azerbaiyano (`az`). Su propósito es ofrecer transcripción de voz local y rápida en Macs con Apple Silicon (M1/M2/M3/M4) mediante la librería `mlx-audio`, sin depender de servicios en la nube.
+Cohere Transcribe 2.0 Nano AZ MLX 8-bit es una cuantización en 8 bits del modelo de reconocimiento automático de voz (ASR) `mammadsh/cohere-transcribe-2.0-nano-az`, derivado a su vez de `CohereLabs/cohere-transcribe-2.0-nano` y especializado en azerbaiyano (`az`). Lo publica el usuario `mammadsh` y está pensado para ejecución local en Apple Silicon (M1/M2/M3/M4) mediante la librería `mlx-audio`. El modelo resuelve transcripción de voz a texto en azerbaiyano con un peso en disco de solo 539 MB, lo que permite desplegarlo en portátiles sin GPU dedicada.
 
-El modelo base emplea una arquitectura FastConformer con 456 millones de parámetros y se distribuye aquí en formato MLX cuantizado a 8 bits, con un peso en disco de aproximadamente 539 MB (el repositorio completo ocupa 1,1 GB). Según el autor, la cuantización no introduce degradación apreciable: el modelo 8-bit obtiene 12,10 % WER y 3,51 % CER en `FLEURS-az dev`, frente a 14,20 % / 4,20 % de la versión v1 en el mismo formato.
-
-Su relevancia actual radica en que cubre un idioma con pocos recursos (azerbaiyano) con una licencia Apache 2.0 permisiva, un tamaño muy reducido para inferencia local y una velocidad declarada de aproximadamente 80× tiempo real en Apple Silicon, lo que lo hace viable para aplicaciones de transcripción en tiempo real sobre hardware de consumo.
+La arquitectura declarada en las etiquetas es `cohere_asr_v2` basada en FastConformer, con un cuantizado de 8 bits generado con `mlx_audio.convert --quantize --q-bits 8`. El autor reporta una carga de ~0,20 segundos y una velocidad de transcripción de ~80× tiempo real en Apple Silicon, además de un WER de 13,21 % en FLEURS-az test (greedy, BF16) y de 12,10 % en FLEURS-az dev. Es relevante porque cubre un idioma de bajos recursos (azerbaiyano) con licencia Apache 2.0 y sin necesidad de infraestructura en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (tag `cohere_asr_v2`), modelo base `CohereLabs/cohere-transcribe-2.0-nano` |
-| Parametros totales | 456 M (según tabla de benchmarks del autor) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8 bits (MLX, `--q-bits 8`); el modelo base ofrece además BF16 y builds ONNX `q4` y `q4f16` |
-| Idiomas soportados | Azerbaiyano (`az`); entrenado con 65 % `<|az|>` y 35 % `<|unklang|>` (auto) |
+| Arquitectura | Cohere ASR v2 (FastConformer) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit MLX (repo de 1,1 GB; artefacto citado de ~539 MB) |
+| Idiomas soportados | azerbaiyano (`az`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX cuantizado 8-bit) |
+| Formato de pesos | safetensors (formato MLX) |
+| Libreria | mlx-audio (>= 0.6.12) |
+| Modelo base | mammadsh/cohere-transcribe-2.0-nano-az, CohereLabs/cohere-transcribe-2.0-nano, ekremcet/cohere-transcribe-2.0-nano-tr |
+| Pipeline | automatic-speech-recognition |
+| Tamano del repo | 1,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una adaptación al azerbaiyano del ASR `CohereLabs/cohere-transcribe-2.0-nano`, que utiliza una arquitectura FastConformer (familia de modelos convolucionales-aumentados tipo Conformer para reconocimiento de voz). El autor indica que el modelo base tiene 456 M de parámetros y que la variante aquí publicada es una conversión a MLX con cuantización de 8 bits realizada mediante `mlx_audio.convert --quantize --q-bits 8`.
+El modelo se apoya en la arquitectura `cohere_asr_v2` con encoder FastConformer, según las etiquetas de la model card. Esta versión es una cuantización MLX en 8 bits de un checkpoint afinado para azerbaiyano (`mammadsh/cohere-transcribe-2.0-nano-az`, v2), que a su vez parte de `CohereLabs/cohere-transcribe-2.0-nano` y comparte linaje con una variante turca (`ekremcet/cohere-transcribe-2.0-nano-tr`).
 
-El ajuste al azerbaiyano (versión v2) se entrenó con una mezcla de etiquetas de idioma: 65 % `<|az|>` explícito y 35 % `<|unklang|>` (modo automático), de modo que `language="auto"` obtiene una precisión prácticamente idéntica a `language="az"`. Los conjuntos de datos declarados en la model card incluyen `LocalDoc/azerbaijani_asr`, `disco-eth/WorldSpeech`, `asmarhajizada/azerbaijani-audiobooks`, `LocalDoc/fleurs-azerbaijani-asr`, `espnet/yodas2`, `fsicoli/common_voice_22_0` y varios datasets de TTS en azerbaiyano de `Vaqif0000` y `ughurabbasov`. No se especifican en la información disponible el número total de tokens de audio, la composición exacta de horas por fuente ni si se aplicó RLHF o DPO. El modelo base procede además de `ekremcet/cohere-transcribe-2.0-nano-tr`, según la lista de `base_model`.
+Los datos de afinado declarados en la model card incluyen `LocalDoc/azerbaijani_asr`, `disco-eth/WorldSpeech`, `asmarhajizada/azerbaijani-audiobooks`, `LocalDoc/fleurs-azerbaijani-asr`, `espnet/yodas2`, `Vaqif0000/sara-az-tts`, varios conjuntos TTS de `ughurabbasov` y `fsicoli/common_voice_22_0`. El autor indica que el entrenamiento combinó un 35 % de tokens `<|unklang|>` (modo auto) y un 65 % de `<|az|>`, de modo que `language="auto"` iguala la precisión de `language="az"`. No se especifican el número total de horas de audio ni el número de tokens de entrenamiento.
+
+Como innovaciones prácticas, el autor documenta una estrategia de decodificación con prompt explícito `<|az|>` (id=35), guarda de bucles por periodos de tokens repetidos, límite de tokens escalado a la duración del audio y compuerta de silencio por RMS, destinada a evitar derivas de idioma y repeticiones en audio ruidoso o conversacional. También se menciona un modo de transcripción `clean` o `verbatim`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en azerbaiyano, con salida de texto transcrito.
-- Soporte de dos modos de transcripción: `clean` (texto limpio, sin puntuación literal) y `verbatim` (transcripción literal).
-- Decodificación greedy y beam search (beam=4 evaluado).
-- Modo de idioma automático (`language="auto"`) además de la selección explícita `az`.
-- Inferencia local en Apple Silicon mediante `mlx-audio` (requiere `mlx-audio>=0.6.12`).
-- No se declaran capacidades de visión, audio generativo, tool calling, agentes ni razonamiento multi-paso; es un modelo exclusivamente de transcripción de voz a texto.
+- Reconocimiento automático de voz (ASR) en azerbaiyano con salida de texto.
+- Detección automática de idioma mediante `language="auto"` (equiparable a `language="az"` en habla limpia).
+- Dos modos de transcripción: `clean` y `verbatim`.
+- Decodificación greedy y beam search (`beam=4`), con mejora de WER/CER en esta última.
+- Procesamiento local en Apple Silicon vía `mlx-audio`, con carga rápida (~0,20 s) y transcripción a ~80× tiempo real.
+- Guarda de bucles y compuerta de silencio recomendadas por el autor para audio conversacional o ruidoso.
+- No se declaran capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso; es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en azerbaiyano en local: el modelo procesa audio a ~80× tiempo real en Apple Silicon, por lo que una hora de audio se transcribe en menos de un minuto en un Mac con chip M.
-- Subtitulado y generación de actas para medios de comunicación azerbaiyanos: con 11,34 % WER en emisiones de radiodifusión (`WorldSpeech-dev`), es adecuado para borradores automáticos que luego revisa un editor.
-- Digitalización de audiolibros y archivos orales en azerbaiyano: los datasets de entrenamiento incluyen audiolibros (`asmarhajizada/azerbaijani-audiobooks`), lo que favorece este dominio.
-- Aplicaciones de accesibilidad y dictado por voz en escritorio: al ocupar ~539 MB en disco y cargar en ~0,20 s, puede integrarse en apps nativas de macOS sin servidor.
-- Procesamiento por lotes de corpus de investigación: el alto rendimiento (42,3 minutos de audio FLEURS-az en 31,5 s) permite transcribir grandes volúmenes de grabaciones para estudios lingüísticos.
-- Integración en pipelines de atención al cliente con grabaciones en azerbaiyano: transcripción local para cumplir requisitos de privacidad, sin enviar audio a terceros.
-- Prototipado de asistentes de voz bilingües (azerí-español/inglés): el modelo cubre la etapa ASR y puede combinarse con un LLM para la respuesta.
+- Transcripción offline en portátiles Apple Silicon: el modelo carga en ~0,20 s y transcribe a ~80× tiempo real, por lo que es adecuado para procesar grabaciones de reuniones o entrevistas en azerbaiyano sin conexión ni coste de API.
+- Subtitulado de contenido en azerbaiyano: con WER de ~13 % en FLEURS-az test y ~11 % en WorldSpeech-dev (audio de difusión), sirve como primera pasada de subtítulos que luego se revisa manualmente.
+- Archivado y búsqueda de audio histórico: al ser un modelo compacto (539 MB en 8 bits) puede ejecutarse en lote sobre horas de audio para indexar transcripciones en azerbaiyano.
+- Asistentes de voz locales en azerbaiyano: integrado con `mlx-audio` y la guarda de bucles recomendada, puede alimentar pipelines de dictado o comandos por voz en aplicaciones de escritorio.
+- Análisis de llamadas o atención al cliente: el modo `verbatim` y el prompt explícito `<|az|>` con guarda de bucles están pensados para audio conversacional ruidoso, útil en transcripción de llamadas.
+- Investigación en ASR de bajos recursos: al ser Apache 2.0 y estar disponible en MLX, ONNX y PyTorch/BF16, facilita experimentos reproducibles en azerbaiyano con distintos backends.
+- Evaluación comparativa de cuantizaciones: el autor reporta que la versión 8-bit no degrada frente a BF16 en FLEURS-az dev (12,10 % WER), lo que permite usarla como referencia en estudios de cuantización.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) con normalización Unicode NFC, minúsculas específicas del azerbaiyano (`İ→i`, `I→ı`), puntuación eliminada y `max_new_tokens=512`:
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Modelo | Params | Decoding | FLEURS-az test WER / CER | WorldSpeech-dev WER / CER | Velocidad |
-|---|---:|---|---:|---:|---:|
-| `cohere-transcribe-2.0-nano-az` v2 (BF16) | 456 M | Beam=4 (`az`/`clean`) | 12,68 % / 3,84 % | 11,02 % / 5,12 % | 60–65× RT (A100) |
-| `cohere-transcribe-2.0-nano-az` v2 (BF16) | 456 M | Greedy (`az`/`clean`) | 13,21 % / 4,07 % | 11,34 % / 5,26 % | 158–178× RT (A100) |
-| `cohere-transcribe-2.0-nano-az` v2 (BF16) | 456 M | Greedy (`auto`/`clean`) | 13,24 % / 4,09 % | — | 156,6× RT (A100) |
-| `cohere-transcribe-2.0-nano-az` v1 (BF16) | 456 M | Greedy (`az`/`clean`) | 14,71 % / 4,56 % | 12,00 % / 5,50 % | 142–184× RT (A100) |
-| `hasan0v/whisper-turbo-az-ct2` (baseline) | 809 M | Beam=5 (`az`) | 10,45 % / 2,80 % | 14,72 % / 6,56 % | 27–30× RT (A100) |
+| Dataset | Metrica | Valor |
+|---|---|---|
+| FLEURS Azerbaijani test (BF16) | WER greedy | 13,21 % |
+| FLEURS Azerbaijani test (BF16) | CER greedy | 4,07 % |
+| FLEURS Azerbaijani test (BF16) | WER beam=4 | 12,68 % |
+| FLEURS Azerbaijani test (BF16) | CER beam=4 | 3,84 % |
+| FLEURS-az dev `[0:200]`, language=auto, greedy (MLX 8-bit) | WER | 12,10 % |
+| FLEURS-az dev `[0:200]`, language=auto, greedy (MLX 8-bit) | CER | 3,51 % |
+| WorldSpeech-dev (524 clips, URL-disjoint), greedy | WER / CER | 11,34 % / 5,26 % |
+| WorldSpeech-dev (524 clips, URL-disjoint), beam=4 | WER / CER | 11,02 % / 5,12 % |
+| FLEURS-az test, language=auto vs language=az | WER | 13,24 % vs 13,21 % |
 
-Verificación local en Apple Silicon con la build MLX 8-bit (`FLEURS-dev[0:200]`, `language="auto"`, greedy):
-
-| Build | Tamano | WER | CER | Velocidad Apple Silicon |
-|---|---:|---:|---:|---:|
-| v1 MLX 8-bit | 539 MB | 14,20 % | 4,20 % | 77,3× RT |
-| v2 MLX 8-bit | 539 MB | 12,10 % | 3,51 % | 80,4× RT |
+El autor también reporta una mejora de -2,10 pp de WER frente a la versión v1 MLX 8-bit (14,20 % → 12,10 % en FLEURS-az dev). No se han publicado resultados de benchmarks de terceros en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 539 MB de pesos en 8 bits; con overhead de runtime, menos de 1 GB de memoria unificada en Apple Silicon.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4) mediante MLX; el modelo base BF16 se evaluó en NVIDIA A100.
-- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; en NVIDIA consumer sería necesario usar el modelo base BF16 o convertirlo a otro formato, ya que esta build es específica de MLX.
-- Opciones de despliegue: `mlx-audio>=0.6.12` (vía `mlx_audio.stt.load`); el modelo base BF16 puede servirse con PyTorch/Transformers; existe además una build ONNX para navegador (WebGPU/WASM) en `mammadsh/cohere-transcribe-2.0-nano-az-ONNX`.
-- Latencia y throughput declarados: carga en ~0,20 s y ~80× tiempo real en Apple Silicon; 42,3 minutos de audio FLEURS-az transcritos en 31,5 s; en A100, 156–178× RT en greedy y 60–65× RT en beam=4.
+- VRAM/RAM: el artefacto cuantizado ocupa ~539 MB en disco; el repo completo pesa 1,1 GB. No se detalla el consumo en memoria en ejecución.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) es el objetivo declarado; no se documentan requisitos para GPU NVIDIA.
+- Cabe en hardware de consumo: sí, en Macs con Apple Silicon; no se indica compatibilidad con GPU de consumo NVIDIA en esta versión MLX.
+- Opciones de despliegue: `mlx-audio` (>= 0.6.12) para MLX; el autor enlaza además una build ONNX para navegador (WebGPU/WASM, 399 MB `q4f16` / 544 MB `q4`) y un checkpoint PyTorch/Transformers en BF16 (927 MB).
+- Latencia y throughput: carga en ~0,20 s y transcripción a ~80× tiempo real en Apple Silicon (42,3 minutos de audio FLEURS-az en 31,5 s, según el autor).
+- No se dispone de datos de latencia o throughput para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | FLEURS-az test WER | WorldSpeech-dev WER | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| `cohere-transcribe-2.0-nano-az-mlx-8bit` (este) | 456 M | No disponible | 12,10 % (dev, 8-bit) / 13,21 % (test, BF16 greedy) | 11,34 % (greedy) | Apache 2.0 | Hugging Face, MLX |
-| `cohere-transcribe-2.0-nano-az` v2 BF16 | 456 M | No disponible | 12,68 % (beam=4) / 13,21 % (greedy) | 11,02 % (beam=4) | Apache 2.0 | Hugging Face, PyTorch/Transformers |
-| `hasan0v/whisper-turbo-az-ct2` | 809 M | No disponible | 10,45 % (beam=5) | 14,72 % (beam=5) | No disponible | Hugging Face |
-| `cohere-transcribe-2.0-nano-az` v1 BF16 | 456 M | No disponible | 14,71 % (greedy) | 12,00 % (greedy) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | WER FLEURS-az test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mammadsh/cohere-transcribe-2.0-nano-az-mlx-8bit (este) | no disponible | no disponible | 13,21 % (BF16, greedy) | Apache 2.0 | MLX 8-bit, ~539 MB |
+| mammadsh/cohere-transcribe-2.0-nano-az (BF16) | no disponible | no disponible | 13,21 % (greedy) | Apache 2.0 | PyTorch/Transformers, 927 MB |
+| mammadsh/cohere-transcribe-2.0-nano-az-ONNX | no disponible | no disponible | no disponible | Apache 2.0 | ONNX q4f16/q4, 399/544 MB |
+| CohereLabs/cohere-transcribe-2.0-nano | no disponible | no disponible | no disponible | no disponible | Modelo base multilingue (14 idiomas) |
+| ekremcet/cohere-transcribe-2.0-nano-tr | no disponible | no disponible | no disponible | no disponible | Variante turca del mismo linaje |
 
-El modelo de Whisper supera a este en `FLEURS-az test` (10,45 % frente a 12,68 % WER), pero queda por detrás en emisiones de radiodifusión (`WorldSpeech-dev`: 14,72 % frente a 11,02 %) y es notablemente más lento (27–30× RT frente a 60–65× RT en A100).
+Comparativa limitada a los artefactos del mismo linaje; no se dispone de datos de otros modelos ASR de azerbaiyano en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta azerbaiyano; no está entrenado para otros idiomas y no debe usarse como ASR multilingüe.
-- Riesgo de alucinación y errores de transcripción en audio con ruido, acentos no representados o vocabulario técnico fuera del dominio de entrenamiento; el WER ronda el 11–13 % en los conjuntos evaluados.
-- La build MLX 8-bit está pensada exclusivamente para Apple Silicon; no funciona en GPU NVIDIA ni en CPU x86 sin reconvertir el modelo.
-- `mlx-audio 0.6.x` restringe el parámetro `language` a los 14 idiomas originales de Cohere más `"auto"`; para azerbaiyano hay que usar `language="auto"`, que según el autor iguala la precisión de `language="az"`.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); conviene reproducirlos antes de usarlos en decisiones de producción.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de entrenamiento pueden tener condiciones adicionales que deben revisarse.
-- No se dispone de información sobre longitud de contexto, sesgos específicos ni comportamiento en audio de larga duración más allá de los datos aportados.
+- Solo cubre azerbaiyano (`az`); no está entrenado ni evaluado para otros idiomas.
+- Riesgo de alucinación y bucles de repetición en audio ruidoso, rápido o conversacional si se usa la decodificación greedy por defecto; el autor recomienda prompt explícito `<|az|>` con guarda de bucles.
+- El recuento de parámetros no está verificado y no debe inferirse de los pesos.
+- Los benchmarks son declarados por el autor y no están verificados por terceros.
+- No se documentan sesgos concretos ni calidad en acentos o dialectos distintos del azerbaiyano estándar.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `CohereLabs/cohere-transcribe-2.0-nano` y de los datasets empleados.
+- La versión MLX está orientada a Apple Silicon; en otras plataformas debe usarse la build ONNX o el checkpoint BF16.
+- No se especifica la longitud máxima de audio soportada ni el comportamiento con audio de muy larga duración.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az-mlx-8bit
+- Repositorio Hugging Face: https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az-mlx-8bit
 - Modelo base BF16: https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az
-- Modelo original de Cohere: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Build ONNX para navegador: https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az-ONNX
-- Librería `mlx-audio`: https://github.com/Blaizzy/mlx-audio
-- Baseline Whisper azerbaiyano: https://huggingface.co/hasan0v/whisper-turbo-az-ct2
-- Dataset FLEURS azerbaiyano: https://huggingface.co/datasets/LocalDoc/fleurs-azerbaijani-asr
+- Modelo original Cohere: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Variante turca: https://huggingface.co/ekremcet/cohere-transcribe-2.0-nano-tr
+- Build ONNX para navegador (referenciada en la model card): https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az-ONNX
+- Librería mlx-audio: https://github.com/Blaizzy/mlx-audio
+- Dataset de evaluación FLEURS-az: https://huggingface.co/datasets/LocalDoc/fleurs-azerbaijani-asr

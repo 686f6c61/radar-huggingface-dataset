@@ -2,51 +2,47 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Thor-TP4 es un paquete de artefactos derivado del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (revision `8108c1f477ea07125394e8be834696f6f9b13cfe`), publicado por el usuario `manateelazycat`. No es un modelo entrenado desde cero, sino un reempaquetado pre-fragmentado en tensor parallelism 4 (TP=4) con cuantización mixta FP8 + MXFP4, tablas Engram y un codificador multimodal de visión y vídeo habilitado por defecto, orientado a ejecutarse sobre 4 nodos NVIDIA Jetson AGX Thor (T5000) interconectados mediante un switch óptico 4 × 25GbE (100GbE).
+DeepSeek-V4.1-Flash-1214-Thor-TP4 es un paquete de artefactos derivado del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario `manateelazycat` bajo el identificador `cloud.lazycat.aipod.deepseek-v41-1214-tp4`. No es un modelo entrenado desde cero, sino una redistribución pre-fragmentada en tensor parallelism de 4 vías (TP=4) optimizada para un clúster de 4 unidades NVIDIA Jetson AGX Thor (T5000) interconectadas mediante un conmutador óptico de 4 x 25 GbE (100 GbE agregados). El paquete incluye los 48 shards oficiales del modelo base, una capa de superposición denominada Scheme A1 Uncensored, pesos multimodales de visión y vídeo, y un runtime ARM64 CUDA para `sm_110a`.
 
-El paquete incluye pesos por rango (`rank0/` a `rank3/`), un runtime ARM64 CUDA `sm_110a` con colectivos zero-copy sobre `/dev/mgbe_zc`, binarios de plano de control en Go y un paquete instalable `.lpk` para LazyCat AI Pod. Su relevancia radica en que demuestra un despliegue de inferencia multimodal de gran escala sobre hardware edge ARM64 (Jetson Thor) con decodificación especulativa de 7 borradores DSpark, PLD por consenso y auto-reparación de topología de red óptica.
-
-El repositorio ocupa 514,1 GB y se distribuye bajo licencia MIT. La model card no proporciona número de parámetros, longitud de contexto ni lista de idiomas.
+El modelo es multimodal (pipeline `image-text-to-text`) y combina cuantizaciones FP8 y MXFP4, además de componentes propietarios del ecosistema DeepSeek como Engram y CFMLP. La relevancia actual es acotada: se trata de un despliegue de nicho para hardware edge de NVIDIA (Jetson Thor) con interconexión óptica, empaquetado como `.lpk` para LazyCat AI Pod, y con una capa "uncensored" que modifica 124 tensores de proyección residual. El repositorio ocupa 528,9 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base DeepSeek-V4.1-Flash-1214; el paquete describe sharding TP=4, Engram y sidecar multimodal visión/vídeo, sin detallar la arquitectura del transformer) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 y MXFP4 (cuantización mixta; MXFP4 aplicado al drafter) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) con componentes Engram y CFMLP; sharding TP=4 sobre 4 x Jetson AGX Thor |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8, MXFP4 (aceleración solo del drafter) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.dsw` fragmentado por rango (`rank{r}.dsw.part0` + `rank{r}.dsw.part1`), `vision.safetensors`, tablas Engram `.bin` (`engram-l1-r{r}of4.bin`, `engram-l14-r{r}of4.bin`), `engram_hashmap.bin`, `cfmlp_cml.bin` |
+| Formato de pesos | safetensors (48 shards base + 1 shard de superposición A1 + pesos de visión), más artefactos binarios propietarios (`.dsw`, `.bin`, `.lpk`, `.tar.gz`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base ni su proceso de entrenamiento (tokens, composición del dataset, RLHF/DPO). Lo que sí se detalla es la capa de despliegue: el repositorio contiene artefactos pre-fragmentados en TP=4 para 4 × NVIDIA Jetson AGX Thor (T5000), con pesos en FP8 y MXFP4, tablas Engram (hashmap compartido y tablas L1/L14 shardeadas en 4 vías) y un lookup CFMLP (`cfmlp_cml.bin`).
+La información disponible describe el empaquetado y el runtime, no el entrenamiento del modelo base. El checkpoint se compone de 48 shards safetensors oficiales de `deepseek-ai/DeepSeek-V4.1-Flash-1214` (shards `model-00001..00046-of-00048` en `checkpoint/` y `model-00047..00048-of-00048` en `engram/`), más una superposición independiente `openuncensored-1214-a1-patch.safetensors` de 124 tensores de proyección residual y 1,58 GiB. Se incluye un `safetensors-layout.json` que mapea los tensores base y los 124 tensores de la superposición A1.
 
-El runtime es un contenedor ARM64 CUDA `sm_110a` sin pesos, portado desde `Picom-code/pico-dgx-ds4` (`ds41f-4xgx10-switchless`) a Thor con colectivos zero-copy sobre `/dev/mgbe_zc` (anillo óptico TMR). Incluye decodificación especulativa DSpark de 7 borradores en una sola pasada sin pérdida, PLD por consenso, skip condicional de `cf_mlp`, aceleración MXFP4 solo en el drafter, auto-reparación de FEC del enlace óptico y de topología L2/L3 del switch, y un sidecar multimodal de visión y vídeo habilitado por defecto montado en el rango 0.
+El motor de inferencia es un port de `Picom-code/pico-dgx-ds4` (variante `ds41f-4xgx10-switchless`) a Thor `sm_110a` con colectivos ópticos zero-copy (`/dev/mgbe_zc`). Entre las innovaciones técnicas declaradas figuran: atención dispersa PTX nativa Blackwell `sm_110a` con formatos E2M1/E4M3, allreduce MXI6 HC de ancho bajo, prefill mHC con `L2::evict_first`, allgather de 256 bits `v4.u64`, decodificación especulativa DSpark de 7 borradores en una sola pasada sin pérdida, PLD por consenso, omisión condicional de `cf_mlp`, auto-reparación de topología FEC y L2/L3 del enlace óptico, y un sidecar multimodal de visión y vídeo habilitado por defecto. No se proporcionan datos sobre volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto e inferencia multimodal imagen-texto (`pipeline_tag: image-text-to-text`).
-- Codificador multimodal de visión y vídeo habilitado por defecto (sidecar montado en Rank 0).
-- Decodificación especulativa con 7 borradores DSpark en una sola pasada sin pérdida.
-- PLD por consenso y skip condicional de `cf_mlp` como optimizaciones de inferencia.
-- Ejecución distribuida en TP=4 sobre 4 nodos Jetson AGX Thor con colectivos zero-copy por red óptica.
-- Auto-reparación de enlace óptico (FEC) y de topología L2/L3 del switch.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto e inferencia multimodal image-text-to-text (visión y vídeo habilitados por defecto mediante el sidecar `vision/`).
+- Procesamiento de imágenes y vídeo con procesador y tokenizador incluidos en `vision/`.
+- Decodificación especulativa con 7 borradores (DSpark) y PLD por consenso para reducir latencia.
+- Componentes Engram (hashmap compartido `engram_hashmap.bin`) y CFMLP (`cfmlp_cml.bin`) para mecanismos de memoria y cómputo condicional.
+- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Modo de razonamiento explícito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Inferencia multimodal en edge: despliegue de un modelo imagen-texto de gran escala sobre 4 × Jetson AGX Thor en un clúster local, usando el paquete `.lpk` para instalación reproducible en LazyCat AI Pod y el runtime ARM64 `sm_110a` ya compilado.
-- Procesamiento de vídeo y visión en entornos sin cloud: el sidecar de visión/vídeo habilitado por defecto en Rank 0 permite analizar flujos de imagen y vídeo en instalaciones con requisitos de soberanía de datos o conectividad limitada.
-- Investigación en inferencia distribuida: el repositorio sirve como referencia auditable (incluye `deepseek41-1214-tp4-source-0.1.13.tar.gz`) para estudiar TP=4 con colectivos zero-copy sobre red óptica y decodificación especulativa DSpark de 7 borradores.
-- Benchmarking de cuantización mixta FP8 + MXFP4: permite evaluar en hardware Thor el impacto de aplicar MXFP4 solo al drafter y FP8 al modelo principal, con skip condicional de `cf_mlp`.
-- Prototipado de despliegues auto-reparables: el runtime incluye auto-reparación de FEC del enlace óptico y de topología L2/L3, útil para validar infraestructura de clúster edge tolerante a fallos de enlace.
-- Integración en pipelines de control con binarios Go estáticos: los archivos `deepseek41-1214-tp4-control-0.1.13-linux-{amd64,arm64}.tar.gz` permiten orquestar el plano de control desde hosts amd64 o arm64 sin dependencias dinámicas.
+- Despliegue edge multimodal en clúster de 4 Jetson AGX Thor: el paquete está pre-fragmentado en TP=4 y listo para instalar como `.lpk`, por lo que permite servir un modelo multimodal de gran tamaño en hardware embebido sin re-sharding manual.
+- Procesamiento de vídeo en el borde: el sidecar de visión y vídeo habilitado por defecto permite análisis de flujo de vídeo local en entornos con conectividad limitada, usando el conmutador óptico de 100 GbE para los colectivos entre nodos.
+- Investigación sobre decodificación especulativa: el runtime incluye DSpark de 7 borradores y PLD por consenso, útil para medir ganancias de latencia en hardware Blackwell `sm_110a`.
+- Evaluación de capas "uncensored": la superposición A1 de 124 tensores permite comparar el comportamiento del modelo base frente a la variante modificada en tareas de seguridad y alineamiento.
+- Auditoría de motores de inferencia personalizados: el paquete incluye un bundle de código fuente verificable (`deepseek41-1214-tp4-source-0.1.17.tar.gz`), adecuado para revisar implementaciones PTX, colectivos ópticos y auto-reparación de red.
+- Prototipado de asistentes multimodales en entornos aislados: al ser un paquete autocontenido con runtime ARM64 y plano de control estático en Go, se puede desplegar en redes air-gapped sin dependencias externas.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +50,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo declarado: 4 × NVIDIA Jetson AGX Thor (T5000) interconectados mediante switch óptico 4 × 25GbE (100GbE).
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 514,1 GB en disco y los pesos están fragmentados en 4 rangos con cuantización mixta FP8 + MXFP4.
-- GPU recomendadas: Jetson AGX Thor T5000 (ARM64, CUDA `sm_110a`). No se mencionan A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: no disponible; el runtime está compilado específicamente para ARM64 CUDA `sm_110a` y colectivos TMR sobre `/dev/mgbe_zc`.
-- Opciones de despliegue: paquete `.lpk` de LazyCat AI Pod, contenedor runtime ARM64 `deepseek41-1214-tp4:runtime-0.1.5-arm64`, binarios de plano de control Go estáticos (amd64/arm64) y bundle de código fuente auditable. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 528,9 GB y está diseñado para repartirse entre 4 nodos (aproximadamente 132 GB por nodo, aunque la distribución real por rank no se detalla).
+- GPU recomendadas: 4 x NVIDIA Jetson AGX Thor (T5000), con CUDA `sm_110a` (Blackwell). No hay soporte declarado para A100, H100 ni RTX 4090.
+- Consumer GPU: no cabe en GPU de consumo; el runtime es específico para ARM64 CUDA `sm_110a`.
+- Opciones de despliegue: paquete `.lpk` de LazyCat AI Pod, runtime ARM64 `deepseek41-1214-tp4:runtime-0.1.17-arm64`, binarios de plano de control Go para linux-amd64 y linux-arm64. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Thor-TP4 (este) | No disponible | No disponible | MIT | 4 × Jetson AGX Thor T5000, ARM64 `sm_110a` | Hugging Face y ModelScope |
-| DeepSeek-V4.1-Flash-1214 (base upstream) | No disponible | No disponible | No disponible | No disponible | `deepseek-ai/DeepSeek-V4.1-Flash-1214` (revision `8108c1f477ea07125394e8be834696f6f9b13cfe`) |
-| `Picom-code/pico-dgx-ds4` (`ds41f-4xgx10-switchless`) | No disponible | No disponible | No disponible | DGX (origen del port) | Repositorio citado en la model card |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Thor-TP4 | no disponible | no disponible | MIT | Hugging Face y ModelScope (repo de terceros) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | Repositorio oficial citado como upstream |
+| Picom-code/pico-dgx-ds4 (`ds41f-4xgx10-switchless`) | no disponible | no disponible | no disponible | Motor de inferencia de referencia para DGX |
 
-No se dispone de datos de benchmarks ni de especificaciones de parámetros y contexto para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento ni de especificaciones de parámetros para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Es un reempaquetado de despliegue, no un modelo nuevo: cualquier limitación del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` aplica igualmente.
-- Acoplamiento fuerte al hardware: el runtime está compilado para ARM64 CUDA `sm_110a` y colectivos TMR sobre `/dev/mgbe_zc`; no es portable a GPU x86 estándar sin recompilación.
-- Requiere exactamente 4 nodos Jetson AGX Thor con switch óptico 4 × 25GbE; el sharding TP=4 está precalculado y no se describe un modo de ejecución en un solo nodo.
-- Repositorio de 514,1 GB: el almacenamiento y la transferencia son un coste significativo antes de la primera inferencia.
-- Sin métricas publicadas de benchmarks, latencia, throughput, sesgos o tasas de alucinación en la información disponible.
-- Idiomas soportados no declarados: no se puede garantizar cobertura multilingüe.
-- Licencia MIT en el paquete, pero la licencia y condiciones del modelo base upstream no se detallan en la información proporcionada; conviene verificar antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni evidencia de uso en producción.
-- La model card no documenta el proceso de entrenamiento ni el origen de los datos, por lo que no se pueden evaluar sesgos de dataset.
+- La superposición "Scheme A1 Uncensored" modifica 124 tensores de proyección residual; su efecto sobre seguridad, sesgos y alucinación no está documentado y debe evaluarse antes de uso en producción.
+- El paquete depende de hardware muy específico (4 x Jetson AGX Thor, `sm_110a`, conmutador óptico 100 GbE) y de un runtime propietario; no es portable a GPUs convencionales.
+- La licencia MIT se declara en la model card, pero el modelo base upstream y los binarios propietarios (`.dsw`, `.lpk`, runtime) pueden tener condiciones adicionales no reflejadas en este repositorio.
+- No hay información sobre idiomas soportados, longitud de contexto ni calidad multilingüe.
+- El repositorio tiene 0 descargas y 0 likes, y su creador es un usuario individual, no el equipo de DeepSeek; conviene verificar la integridad de los shards frente al repositorio oficial antes de confiar en ellos.
+- El campo "Untouched" aplicado a los 48 shards oficiales es una afirmación del autor no verificada en la información disponible.
+- Riesgo de alucinación y sesgos: no evaluados en la documentación proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/manateelazycat/DeepSeek-V4.1-Flash-1214-Thor-TP4
-- Modelo base upstream: `deepseek-ai/DeepSeek-V4.1-Flash-1214` (revision `8108c1f477ea07125394e8be834696f6f9b13cfe`)
-- Repositorio de origen del port: `Picom-code/pico-dgx-ds4` (`ds41f-4xgx10-switchless`)
-- ModelScope: mismo identificador dual-source `manateelazycat/DeepSeek-V4.1-Flash-1214-Thor-TP4` (según la model card)
-- Paquete LPK: `cloud.lazycat.aipod.deepseek-v41-1214-tp4-0.1.13.lpk`
+- Modelo base citado: `deepseek-ai/DeepSeek-V4.1-Flash-1214` (referencia en la model card, sin URL explícita)
+- Motor de referencia citado: `Picom-code/pico-dgx-ds4` (referencia en la model card, sin URL explícita)
+- ModelScope: misma ID de repositorio citada en la model card, sin URL explícita

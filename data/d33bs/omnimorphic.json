@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "WayScience/omnimorphic",
+  "renamed_at": "2026-12-23T08:17:22.812Z",
   "benchmarks": [],
   "sources": []
 }

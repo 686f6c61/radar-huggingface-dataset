@@ -4,8 +4,8 @@
   "slug": "loom-fun-staging-ggml-org-muse-glimmer-30b-loom",
   "author": "loom-fun-staging",
   "url": "https://huggingface.co/loom-fun-staging/ggml-org-Muse-Glimmer-30B-loom",
-  "created_at": "2026-11-14T00:43:35.000Z",
-  "updated_at": "2026-11-25T19:34:22.000Z",
+  "created_at": "2026-12-21T17:21:06.000Z",
+  "updated_at": "2026-12-21T17:21:07.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -22,12 +22,12 @@
     "vision",
     "image-text-to-text",
     "base_model:ggml-org/Muse-Glimmer-30B-GGUF",
-    "base_model:finetune:ggml-org/Muse-Glimmer-30B-GGUF",
+    "base_model:drafter:ggml-org/Muse-Glimmer-30B-GGUF",
     "license:mit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,22 +41,22 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-12-01T10:42:24.011Z",
-  "removal_pattern": "author_purge",
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
   "sources": [
     {
-      "title": "Free screen recorder for Mac and PC | Loom",
-      "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
+      "title": "Log in to Loom | Loom",
+      "url": "https://www.loom.com/login",
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
     },
     {
-      "title": "Log into Loom | Loom",
-      "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
     },
     {
       "title": "Moins mais mieux · Loom",
@@ -64,14 +64,14 @@
       "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
-      "title": "Vêtements Homme · Loom",
-      "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
-      "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
-    },
-    {
       "title": "Loom | Messagerie vidéo professionnelle | Atlassian",
       "url": "https://www.atlassian.com/fr/software/loom",
-      "snippet": "Loom aide toutes les équipes à gagner du temps et à mener à bien leurs projets plus rapidement grâce à des notes de réunion et …"
+      "snippet": "Une vidéo Loom permet d'enregistrer rapidement les points à communiquer et de les visionner encore plus rapidement. Cela nous …Read more"
+    },
+    {
+      "title": "La boutique - Loom",
+      "url": "https://www.loom.fr/fr-fr/pages/boutique",
+      "snippet": "Nous n’avons pas trop pour ambition de recouvrir la France de boutiques Loom, les centres-villes du pays se ressemblent déjà …Read more"
     }
   ]
 }

@@ -2,99 +2,97 @@
 
 ## Resumen
 
-TextBridge-CT2CXR es un modelo de visión-lenguaje de tipo CLIP para imagen médica, desarrollado por jrjoaorenato (João Renato Ribeiro Manesco y colaboradores) y presentado en el congreso SIBGRAPI 2026. Su propósito es alinear un codificador de radiografías de tórax (CXR-CLIP con backbone ResNet-50) con un codificador de tomografías computarizadas (CT-CLIP) en un mismo espacio de embeddings, de modo que el codificador de CXR herede conocimiento "privilegiado" procedente de TC durante el preentrenamiento.
+TextBridge-CT2CXR es un modelo de visión-lenguaje de tipo CLIP desarrollado por João Renato Ribeiro Manesco y colaboradores (SIBGRAPI 2026) que alinea un codificador de radiografías de tórax (CXR-CLIP con backbone ResNet-50) con un codificador de tomografía computarizada (CT-CLIP) en un espacio de embeddings compartido. El objetivo es transferir conocimiento privilegiado de TC al codificador de radiografía mediante un puente de texto entre informes de TC y de CXR, un puente de imagen entre TC y CXR, y un discriminador de dominio con gradient reversal contra radiografías reales del conjunto RANZCR.
 
-El modelo resuelve un problema clásico de la imagen médica: la escasez de pares imagen-texto de alta calidad en radiografía de tórax frente a la abundancia de datos de TC con informes asociados. Mediante un puente textual (informe de TC ↔ informe de CXR), un puente de imagen (TC ↔ CXR) y un discriminador de dominio con gradient reversal frente a radiografías reales (RANZCR), el codificador de CXR aprende representaciones más transferibles. En inferencia solo se necesita la rama CXR, que produce embeddings L2-normalizados de 512 dimensiones para imagen y texto.
+El modelo resuelve un problema concreto de adaptación de dominio en imagen médica: las radiografías de tórax son abundantes pero tienen anotaciones escasas, mientras que los estudios de TC cuentan con informes radiológicos ricos. Al entrenar conjuntamente ambos codificadores con pérdidas contrastivas imagen-texto, el codificador de CXR aprende representaciones alineadas con texto clínico sin necesitar etiquetas densas en CXR. En inferencia solo se emplea la rama CXR, que produce embeddings de 512 dimensiones L2-normalizados para clasificación zero-shot y fine-tuning.
 
-Es relevante porque demuestra que la información de una modalidad más rica (TC) puede transferirse a una modalidad más accesible (radiografía) sin necesidad de disponer de TC en producción, y porque publica el checkpoint completo junto con el código de reproducción y los resultados en el benchmark BRAX.
+Es relevante ahora porque demuestra que la información privilegiada de una modalidad (TC) puede mejorar el rendimiento zero-shot de otra (CXR) en un dominio con escasez de anotaciones, con resultados medidos en el benchmark BRAX (AUC 0.6416 en zero-shot y 0.7503 tras fine-tuning). El checkpoint liberado incluye también la rama CT-CLIP, lo que abre la puerta a comparaciones CT-texto y CT-CXR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP dual-encoder (CXR-CLIP con ResNet-50) alineado con CT-CLIP; incluye puente textual, puente de imagen y discriminador de dominio |
+| Arquitectura | CLIP dual-encoder: CXR-CLIP (ResNet-50) + CT-CLIP, con puentes de texto e imagen y discriminador de dominio |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de embeddings, no generativo) |
-| Tipos de cuantizacion | no disponible (checkpoint en punto flotante PyTorch, 2,3 GB) |
-| Idiomas soportados | no disponible (los prompts de texto son en inglés según los ejemplos de la model card) |
-| Licencia | other (licencia personalizada; se heredan además las licencias de CT-CLIP, CXR-CLIP y CT-RATE) |
-| Formato de pesos | PyTorch (`.pt`, diccionario con claves `cxr_model`, `ct_model`, `temperatures`, `discriminator`, `epoch`, `metrics`, `args`) |
-| Dimension de embedding | 512 (L2-normalizado) |
-| Pipeline | zero-shot-image-classification |
+| Longitud de contexto | no disponible (modelo de imagen-texto, sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (checkpoint en PyTorch float; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (prompts de texto en inglés en los ejemplos) |
+| Licencia | other (sujeta además a las licencias de CT-CLIP, CXR-CLIP y CT-RATE) |
+| Formato de pesos | PyTorch dict (`mctrx_full_da.pt`, 2.3 GB) con claves `cxr_model`, `ct_model`, `temperatures`, `discriminator`, `epoch`, `metrics`, `args` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un CLIP dual-encoder adaptado a imagen médica. La rama de radiografía de tórax emplea CXR-CLIP con backbone ResNet-50; la rama de TC emplea CT-CLIP. Ambas se entrenan conjuntamente sobre el dataset CT-RATE con cuatro términos de pérdida contrastiva (imagen-texto) cuyas temperaturas se aprenden durante el entrenamiento y se almacenan en el checkpoint.
+El modelo sigue un esquema CLIP de dos torres. La rama CXR utiliza CXR-CLIP con backbone ResNet-50 y proyecciones a un espacio de 512 dimensiones; la rama CT utiliza CT-CLIP. Ambas ramas se entrenan de forma conjunta sobre el conjunto CT-RATE con cuatro términos de pérdida contrastiva con temperaturas aprendidas: contraste imagen-texto en CXR, contraste imagen-texto en CT, un puente de texto entre informes de TC y de CXR, y un puente de imagen entre TC y CXR. Adicionalmente, un discriminador de dominio con gradient reversal se enfrenta a radiografías reales del conjunto RANZCR para favorecer la adaptación de dominio de las representaciones de CXR.
 
-Sobre esa base se añaden tres mecanismos de transferencia: un puente textual que relaciona informes de TC con informes de CXR, un puente de imagen que relaciona volúmenes de TC con radiografías, y un discriminador de dominio con gradient reversal entrenado contra radiografías reales del dataset RANZCR. El objetivo es que el codificador de CXR no sobreajuste a las características de CT-RATE y generalice mejor a radiografías reales. En inferencia solo se carga la entrada `cxr_model` del checkpoint; la rama CT permanece en el mismo espacio de embeddings y permite, según el autor, comparaciones CT-texto y CT-CXR como dirección futura de trabajo. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
+El entrenamiento aprovecha la información privilegiada de TC: los informes de TC son más ricos y estructurados que las anotaciones disponibles en CXR, y el puente de texto obliga al codificador de CXR a alinearse con esa señal. El checkpoint liberado corresponde a la configuración "Full Bridge + DA" (con puentes completos y adaptación de dominio). Los argumentos exactos de preentrenamiento y de fine-tuning en BRAX se publican en `pretrain_config.json` y `finetune_brax_config.json`. No se documenta el número de tokens ni la composición detallada del dataset más allá de CT-RATE y RANZCR.
 
 ## Capacidades
 
-- Clasificación zero-shot de radiografías de tórax mediante similitud coseno entre embeddings de imagen y de texto (prompts en inglés).
-- Codificación de imágenes CXR en embeddings de 512 dimensiones L2-normalizados, con soporte de entrada PNG, JPG y DICOM.
-- Codificación de texto (prompts clínicos) en el mismo espacio de embeddings.
-- Evaluación con modo de prompt `ensemble_paired` para combinar prompts emparejados.
-- Fine-tuning supervisado sobre BRAX con hiperparámetros publicados (`finetune_brax_config.json`).
-- Capacidad potencial de comparación CT-texto y CT-CXR al compartir espacio de embeddings ambas ramas (no evaluada en el paper).
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Clasificación zero-shot de imágenes de radiografía de tórax mediante similitud coseno entre embeddings de imagen y prompts de texto.
+- Codificación de imágenes CXR en vectores de 512 dimensiones L2-normalizados (`encode_image`).
+- Codificación de prompts textuales clínicos en el mismo espacio de 512 dimensiones (`encode_text`).
+- Carga de imágenes en PNG, JPG o DICOM mediante `load_cxr_image_as_tensor`.
+- Fine-tuning supervisado sobre conjuntos etiquetados de CXR (evaluado en BRAX).
+- Comparaciones cross-modales CT-texto y CT-CXR gracias a que la rama CT-CLIP se entrena en el mismo espacio de embeddings (el artículo lo deja como dirección futura).
+- No se documentan capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso, visión general fuera del dominio médico ni audio.
 
 ## Casos de uso
 
-- Triaje zero-shot de radiografías en investigación: dado un conjunto de prompts diagnósticos ("pleural effusion", "cardiomegaly", "no acute cardiopulmonary abnormality"), el modelo puntúa cada imagen por similitud coseno y permite priorizar estudios sin entrenamiento adicional.
-- Etiquetado asistido de datasets de radiografía: usar los prompts como consultas para preetiquetar grandes volúmenes de CXR y reducir el coste de anotación manual antes de un fine-tuning supervisado.
-- Recuperación de imágenes por texto en un PACS de investigación: indexar embeddings de radiografías y recuperar estudios similares a una consulta textual o a una imagen de referencia.
-- Fine-tuning con pocas etiquetas: partir del checkpoint preentrenado y ajustar sobre un dataset pequeño (como BRAX) para tareas de clasificación supervisada, aprovechando la transferencia desde TC.
-- Estudio de transferencia entre modalidades: comparar embeddings de TC y de CXR en el mismo espacio para analizar qué información de TC es recuperable desde una radiografía.
-- Evaluación reproducible de métodos de adaptación de dominio: servir como línea base pública con código, configuraciones y scripts de evaluación para comparar nuevas técnicas de puente textual o de dominio.
-- Investigación en prompts clínicos: analizar el efecto de distintos conjuntos de prompts (incluido `ensemble_paired`) en el rendimiento zero-shot sobre BRAX.
+- Triaje zero-shot de radiografías en investigación: el modelo permite puntuar una CXR frente a una lista de hallazgos textuales ("pleural effusion", "cardiomegaly", "no acute cardiopulmonary abnormality") sin entrenamiento adicional, usando la similitud coseno entre `encode_image` y `encode_text`.
+- Etiquetado asistido de grandes volúmenes de CXR sin anotaciones: al funcionar en modo zero-shot, puede priorizar estudios para revisión radiológica en proyectos de investigación con datasets no etiquetados.
+- Inicialización para fine-tuning en tareas de clasificación de CXR: el checkpoint sirve como punto de partida cuando se dispone de un conjunto etiquetado pequeño, como demuestra la mejora en BRAX (AUC de 0.6416 a 0.7503).
+- Recuperación de estudios por texto: los embeddings de 512 dimensiones permiten indexar radiografías y recuperar las más similares a una descripción clínica dada.
+- Investigación en adaptación de dominio multimodal: el modelo y su código permiten reproducir el esquema de puentes de texto e imagen y el discriminador de dominio para estudiar transferencia entre modalidades.
+- Análisis comparativo CT-CXR: la rama CT-CLIP incluida en el checkpoint permite explorar comparaciones entre estudios de TC y CXR en el mismo espacio de embeddings, como línea de investigación abierta por los autores.
+- Reproducción de resultados de benchmark: los scripts `test_zeroshot.py` y las configuraciones publicadas permiten reproducir las métricas de BRAX en un entorno de investigación.
 
 ## Benchmarks y rendimiento
 
 Resultados publicados en el benchmark BRAX:
 
-| Metodo | AUC | mAP |
+| Modo | AUC | mAP |
 |---|---|---|
-| Zero-shot | 0,6416 | 0,6744 |
-| Fine-tuned | 0,7503 | 0,7752 |
+| Zero-shot | 0.6416 | 0.6744 |
+| Fine-tuned | 0.7503 | 0.7752 |
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos en BRAX ni en otros benchmarks (MMLU, HumanEval, GSM8K no aplican a este modelo).
+No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparativas numéricas frente a otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint completo ocupa 2,3 GB; en inferencia solo se carga la rama CXR (ResNet-50 + codificador de texto), por lo que el uso de memoria es moderado y cabe con holgura en GPU consumer.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA disponible; el código selecciona `cuda` si está disponible y `cpu` en caso contrario. No se especifican modelos concretos (A100, H100, RTX 4090) en la documentación.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas con 4-8 GB de VRAM o más, dado que solo se usa la rama CXR; no se publica una cifra exacta.
-- Opciones de despliegue: carga mediante PyTorch con el código del repositorio companion (`CXRClipBackbone`, `load_weights`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de embeddings CLIP).
+- El checkpoint `mctrx_full_da.pt` ocupa 2.3 GB en disco, lo que sugiere un modelo de tamaño moderado (coherente con backbones ResNet-50 y CT-CLIP); no se especifica el número exacto de parámetros.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del checkpoint, la rama CXR debería caber en GPUs consumer con 8-12 GB de VRAM, aunque no se confirma en la documentación.
+- GPU recomendadas: no se indican modelos concretos; el código usa `torch.device("cuda" if torch.cuda.is_available() else "cpu")`, por lo que funciona en CPU y en cualquier GPU CUDA.
+- Cabe en GPU consumer: previsiblemente sí para la rama CXR (ResNet-50), pero no se documenta VRAM medida.
+- Opciones de despliegue: el modelo se carga con el código del repositorio GitHub companion (`CXRClipBackbone`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto / embedding | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TextBridge-CT2CXR | CXR-CLIP (ResNet-50) + CT-CLIP, puentes y discriminador de dominio | Embedding de 512 dim | BRAX zero-shot AUC 0,6416; fine-tuned AUC 0,7503 | other | Hugging Face + GitHub |
-| CXR-CLIP | CLIP dual-encoder para radiografía de tórax | no disponible | no disponible | no disponible | Repositorio público (Soombit-ai) |
-| CT-CLIP | CLIP dual-encoder para TC | no disponible | no disponible | no disponible | Repositorio público (ibrahimethemhamamci) |
+| TextBridge-CT2CXR | no disponible | no aplica (imagen-texto) | BRAX zero-shot AUC 0.6416; fine-tuned AUC 0.7503 | other (con licencias de CT-CLIP, CXR-CLIP y CT-RATE) | Hugging Face + GitHub |
+| CXR-CLIP | no disponible | no aplica | no disponible en la información | no disponible | GitHub (Soombit-ai/cxr-clip) |
+| CT-CLIP | no disponible | no aplica | no disponible en la información | no disponible | GitHub (ibrahimethemhamamci/CT-CLIP) |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
+TextBridge-CT2CXR se construye sobre CXR-CLIP y CT-CLIP y añade los puentes de texto e imagen y el discriminador de dominio; los datos numéricos de los modelos base no se incluyen en la información proporcionada.
 
 ## Limitaciones y advertencias
 
 - Uso exclusivamente de investigación: el autor indica explícitamente que no es un dispositivo médico y que no debe usarse para toma de decisiones clínicas.
-- Licencia "other" con restricciones no detalladas; además se heredan las licencias de CT-CLIP, CXR-CLIP y CT-RATE, que pueden imponer condiciones adicionales al uso comercial.
-- Los prompts de ejemplo están en inglés; no se documenta soporte multilingüe.
-- El rendimiento zero-shot en BRAX (AUC 0,6416) es modesto y mejora sustancialmente con fine-tuning (AUC 0,7503), por lo que el uso en producción requeriría ajuste supervisado.
-- Riesgo de sesgo de dominio: el entrenamiento usa CT-RATE y RANZCR; la generalización a otras poblaciones, equipos o protocolos de adquisición no está evaluada.
-- El modelo no es generativo: no produce informes ni texto, solo embeddings; no debe esperarse razonamiento ni explicaciones.
-- Las capacidades CT-texto y CT-CXR se describen como dirección futura y no están evaluadas en el paper.
-- Requiere el código del repositorio companion y dependencias de terceros (`setup_third_party.sh`) para cargar el checkpoint; no es un modelo autocontenido en `transformers`.
-- No se publican parámetros totales, datos de entrenamiento ni latencias, lo que dificulta estimar costes de despliegue.
+- Licencia "other": los pesos derivan de CT-CLIP y CXR-CLIP y de CT-RATE, cuyas licencias también aplican; es necesario revisar cada una antes de cualquier uso, incluido el comercial.
+- Riesgo de alucinación en clasificación zero-shot: las puntuaciones de similitud coseno pueden asignar alta probabilidad a hallazgos ausentes si el prompt está mal formulado; no se documentan calibraciones.
+- Sesgos conocidos: no se documentan sesgos demográficos ni de adquisición, aunque el entrenamiento depende de CT-RATE y RANZCR y hereda sus sesgos.
+- Limitaciones de idioma: los ejemplos usan prompts en inglés; no se documenta soporte multilingüe.
+- Limitaciones de dominio: el modelo está especializado en radiografía de tórax y TC de tórax; no se documenta generalización a otras modalidades o regiones anatómicas.
+- Dependencia del código companion: la carga del modelo requiere el repositorio GitHub y sus dependencias de terceros (`setup_third_party.sh`), no un pipeline estándar de transformers.
+- La rama CT-CLIP incluida en el checkpoint no se evalúa en el artículo; su uso cross-modal es una dirección futura no validada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jrjoaorenato/TextBridge-CT2CXR
-- Código: https://github.com/jrjoaorenato/TextBridge-CT2CXR
-- Paper (DOI): https://doi.org/10.1109/SIBGRAPI72550.2026.11799134
+- Hugging Face: https://huggingface.co/jrjoaorenato/TextBridge-CT2CXR
+- Repositorio de código: https://github.com/jrjoaorenato/TextBridge-CT2CXR
+- Artículo (DOI): https://doi.org/10.1109/SIBGRAPI72550.2026.11799134
 - CT-CLIP: https://github.com/ibrahimethemhamamci/CT-CLIP
 - CXR-CLIP: https://github.com/Soombit-ai/cxr-clip
 - Dataset CT-RATE: https://huggingface.co/datasets/ibrahimhamamci/CT-RATE

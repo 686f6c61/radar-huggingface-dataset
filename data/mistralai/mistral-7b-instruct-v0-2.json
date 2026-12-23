@@ -24,12 +24,11 @@
     "license:apache-2.0",
     "eval-results",
     "text-generation-inference",
-    "deploy:azure",
     "deploy:sagemaker",
     "region:us"
   ],
   "likes": 3207,
-  "downloads_30d": 833868,
+  "downloads_30d": 820015,
   "trending_score": 17,
   "parameters": 7241732096,
   "parameters_human": "7.24B",

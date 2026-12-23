@@ -2,93 +2,98 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-Sushi es un empaquetado cuantizado del modelo Mistral 5 Flash Preview (mixture-of-experts de 422,1B parametros totales y 24,1B activos) publicado por Xylolabs, orientado a su ejecucion en Macs Apple Silicon de 256 GB. Conserva intactos los expertos enrutados en MXFP4 nativo del checkpoint original, ademas del drafter MTP (multi-token prediction) y la torre de vision Pixtral de 30 capas, lo que permite servir el modelo con la herramienta `sushi` (v1.11 o superior) en macOS 26.2 o posterior.
+NemoChonk-Flash-422B-A24B-Preview-Sushi es una cuantización empaquetada del modelo multimodal mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por Xylolabs. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 422,1B de parámetros totales y 24,1B activos, pensado para cargas de trabajo agénticas y de programación, con una ventana de contexto de 1M de tokens y entrada multimodal de texto e imagen.
 
-El modelo base, desarrollado por Mistral AI en pretraining conjunto con NVIDIA dentro de la Nemotron Coalition, esta disenado para cargas agenticas y de programacion de nivel frontera, con una ventana de contexto de 1M de tokens, entrada multimodal (texto e imagen) y tres niveles de esfuerzo de razonamiento (low, high y max). La variante Sushi es relevante porque hace viable en hardware de escritorio con memoria unificada un modelo que, en su formato original, requiere configuraciones de 8xH100, 4xH200 o 2xB200.
+El paquete Sushi está optimizado para Macs Apple Silicon de 256 GB, con un peso de 192,95 GB (179,70 GiB) en safetensors y 193,01 GB para el paquete completo. Conserva los expertos enrutados nativos MXFP4 podados, el borrador MTP (multi-token prediction) para decodificación especulativa y el codificador de visión Pixtral de 30 capas.
 
-El pack ocupa 193,01 GB en total (192,95 GB en pesos safetensors, 179,70 GiB), una reduccion sustancial frente a los cientos de GB que ocuparia el checkpoint BF16 completo, con una degradacion medida muy baja respecto al original: KL de 0,004433 en WikiText-2 y 0,002126 en chat, con un 97,45% y 98,28% de coincidencia top-1 respectivamente.
+Su relevancia radica en que permite ejecutar localmente en hardware Apple Silicon un modelo frontera de 422B parámetros con cuantización agresiva, manteniendo una fidelidad medida frente al checkpoint original (KL de 0,004433 en WikiText-2 y 97,45 % de top-1). La licencia es la Mistral 5 Ecosystem Open-Weight License, la misma del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (familia NemoChonk / Mistral 5), con torre de vision Pixtral de 30 capas y drafter MTP |
+| Arquitectura | Mixture-of-Experts (MoE), transformer multimodal con codificador de visión Pixtral de 30 capas |
 | Parametros totales | 422,1B |
 | Parametros activos | 24,1B |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | MXFP4 nativo en expertos enrutados (formato Sushi); variantes adicionales publicadas: GGUF, NVFP4, MLX 4-bit, MLX 3-bit, MLX 2-bit, Strata y Sushi-STQ-2.0bpw |
-| Idiomas soportados | no disponible (la model card del pack no lista idiomas; las evaluaciones mencionan texto en ingles y coreano) |
+| Tipos de cuantizacion | MXFP4 nativo en expertos enrutados (paquete Sushi); variantes GGUF, NVFP4, MLX-4bit, MLX-3bit, MLX-2bit, Strata y Sushi-STQ-2.0bpw |
+| Idiomas soportados | No disponible (la model card no detalla la lista; se mencionan pruebas en inglés y coreano) |
 | Licencia | Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | safetensors (pack Sushi de 192,95 GB / 179,70 GiB; 193,01 GB el pack completo) |
+| Formato de pesos | safetensors (192,95 GB / 179,70 GiB) |
+| Tokenizer | n4-v6 (~262k vocabulario) |
+| Modalidades | Entrada de texto e imagen, salida de texto |
+| Esfuerzo de razonamiento | Low / High / Max (por defecto High) |
+| Hardware objetivo del paquete | Apple Silicon de 256 GB (macOS 26.2 o posterior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura mixture-of-experts de 422,1B parametros totales y 24,1B activos por token, entrenado conjuntamente por Mistral AI y NVIDIA mediante la Nemotron Coalition. El tokenizador es `n4-v6`, con un vocabulario de aproximadamente 262k tokens. La entrada es multimodal (texto e imagen) y la salida es solo texto, con una torre de vision Pixtral de 30 capas. El modelo incorpora un drafter MTP (multi-token prediction) para decodificacion especulativa, que el pack Sushi conserva junto con los expertos enrutados en MXFP4 nativo.
+El modelo base es un Mixture-of-Experts de 422,1B parámetros totales con 24,1B activos, preentrenado conjuntamente por Mistral y NVIDIA a través de la Nemotron Coalition. La arquitectura combina un transformer con enrutamiento MoE, un codificador de visión Pixtral de 30 capas para entradas de imagen y un borrador MTP (multi-token prediction) que habilita decodificación especulativa. El tokenizer n4-v6 maneja un vocabulario de aproximadamente 262k tokens.
 
-La cuantizacion de Xylolabs no recorta los expertos enrutados: mantiene el formato MXFP4 original y poda o reempaqueta el resto de pesos para encajar en 256 GB de memoria unificada. Las mediciones de fidelidad se realizaron en NVIDIA H200 comparando contra el checkpoint upstream MXFP4 + BF16 en WikiText-2, en el chat de Mistral v15 y en texto held-out en ingles y coreano, con ventanas de 512 tokens y 12 prompts greedy. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La cuantización Sushi de Xylolabs no reentrena el modelo: parte del checkpoint upstream MXFP4 + BF16 y conserva los expertos enrutados en MXFP4 nativo podado, manteniendo el borrador MTP y el codificador de visión intactos. La fidelidad se midió en NVIDIA H200 frente al checkpoint original con ventanas de 512 tokens y 12 prompts greedy, obteniendo KL de 0,004433 en WikiText-2, 0,002126 en chat Mistral v15 y 0,005091 en texto retenido en inglés y coreano. No se dispone de detalles sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con tres niveles de esfuerzo configurables por peticion: low, high (por defecto) y max.
-- Programacion y tareas agenticas, con fortaleza declarada en uso de herramientas multi-paso y tareas de horizonte largo.
-- Entrada multimodal: texto e imagen como entrada, texto como salida (torre de vision Pixtral de 30 capas).
-- Ventana de contexto de 1M de tokens, apta para documentos extensos y sesiones agenticas prolongadas.
-- Decodificacion especulativa mediante drafter MTP incluido en el pack.
-- Soporte de tool calling y function calling orientado a flujos agenticos.
-- Capacidades multilingues: no disponibles de forma detallada en la informacion proporcionada (las evaluaciones citan ingles y coreano).
-- Etiquetas think para modos de razonamiento extenso, controladas mediante el parametro de esfuerzo de razonamiento.
+- Generación de texto y razonamiento con tres niveles de esfuerzo configurables por petición (Low, High, Max).
+- Programación y tareas agénticas de largo horizonte, con uso de herramientas multi-paso.
+- Entrada multimodal: procesa texto e imágenes y produce texto.
+- Ventana de contexto de 1M tokens para documentos extensos y sesiones agénticas prolongadas.
+- Soporte de tool calling y function calling orientado a flujos agénticos.
+- Razonamiento multi-paso con descomposición explícita de tareas.
+- Decodificación especulativa mediante el borrador MTP incluido en el paquete.
+- Capacidades multilingües: la model card menciona pruebas en inglés y coreano, pero no publica la lista completa de idiomas.
 
 ## Casos de uso
 
-- Copiloto de programacion en produccion: el modelo puede integrarse en IDE y pipelines de CI/CD para generar parches, revisar codigo y resolver tareas multi-paso, aprovechando su fortaleza declarada en cargas de codigo y su soporte de tool calling.
-- Flujos agenticos de horizonte largo: con 1M de tokens de contexto y esfuerzo de razonamiento max, puede mantener sesiones agenticas extensas con multiples llamadas a herramientas sin perder el hilo de la tarea.
-- Analisis de documentos extensos con imagenes: la combinacion de contexto de 1M tokens y entrada de imagen permite procesar informes, contratos o documentacion tecnica con figuras y tablas en una sola pasada.
-- Asistentes de atencion al cliente multi-turno: el modelo gestiona conversaciones largas con contexto persistente y puede invocar herramientas internas (consultas a CRM, estado de pedidos) mediante function calling.
-- Automatizacion de tareas de investigacion: descomposicion de preguntas complejas en pasos, busqueda y sintesis de resultados con el nivel de esfuerzo max para maximizar la precision.
-- Despliegue local en estaciones de trabajo Apple Silicon: gracias al pack Sushi de 193 GB, un Mac de 256 GB puede servir el modelo con `sushi serve`, habilitando prototipado y evaluacion sin infraestructura de datacenter.
-- Generacion aumentada por recuperacion (RAG) sobre corpus muy grandes: la ventana de 1M tokens reduce la necesidad de troceado agresivo en dominios con documentos largos.
+- Copilotos de programación en local: el modelo puede atender autocompletado y refactorización sobre repositorios extensos gracias a su ventana de 1M tokens, ejecutándose en un Mac de 256 GB sin depender de la nube.
+- Flujos agénticos multi-paso: con tool calling y esfuerzo de razonamiento configurable, es adecuado para agentes que descomponen tareas largas y llaman a herramientas externas de forma iterativa.
+- Análisis de documentos extensos con imágenes: la combinación de 1M de contexto y entrada visual permite procesar informes, contratos o documentación técnica con figuras y tablas en una sola pasada.
+- Asistencia en investigación local: investigadores que necesitan un modelo frontera en hardware propio para experimentos con datos sensibles, aprovechando la cuantización MXFP4 para reducir requisitos de memoria.
+- Automatización de tareas de oficina con capturas de pantalla: la entrada de imagen permite interpretar interfaces o diagramas y generar texto estructurado a partir de ellos.
+- Evaluación y benchmarking de cuantizaciones: el paquete incluye métricas de fidelidad (KL, top-1) frente al checkpoint original, útil para comparar formatos (GGUF, NVFP4, MLX) en un mismo entorno.
+- Prototipado de agentes de código en CI/CD: el soporte de tool calling y la ventana larga permiten integrarlo en pipelines que analizan cambios y proponen parches con contexto de todo el repositorio.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de la cuantizacion Sushi frente al checkpoint upstream MXFP4 + BF16, medida en NVIDIA H200 (ventanas de 512 tokens, 12 prompts greedy):
+La model card publica métricas de fidelidad de la cuantización medidas en NVIDIA H200 frente al checkpoint upstream MXFP4 + BF16 (ventanas de 512 tokens, 12 prompts greedy):
 
-| Metrica | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs Sushi (192,95 GB) | 0,004433 | 97,45% | 0,002126 | 98,28% | 0,005091 | 97,74% | 12/12 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Respuestas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs Sushi | 192,95 GB | 0,004433 | 97,45 % | 0,002126 | 98,28 % | 0,005091 | 97,74 % | 12/12 |
 
-La model card del modelo base menciona comparativas en Artificial Analysis Intelligence Index v5.0.2 frente a DeepSeek V4.1 Flash 1214, pero los valores numericos no estan completos en la informacion proporcionada. No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para el modelo base ni para el pack Sushi.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 193,01 GB de pack completo (192,95 GB de pesos safetensors, 179,70 GiB); requiere un Mac Apple Silicon de 256 GB de memoria unificada para el formato Sushi.
-- GPU recomendadas para el modelo base sin cuantizar: 8xH100, 4xH200, 2xB200 o 2xB300 segun la model card de Mistral.
-- Consumer GPU: el pack Sushi no cabe en GPUs de consumo (24 GB o 48 GB); las variantes GGUF, MLX 2-bit/3-bit/4-bit y Sushi-STQ-2.0bpw estan pensadas para reducir el requisito, aunque no se dispone de cifras exactas de memoria para cada una en la informacion proporcionada.
-- Opciones de despliegue: `sushi` v1.11+ en Apple Silicon con macOS 26.2 o posterior; para el modelo base, los formatos habituales de servidores de inferencia (no se detallan en la informacion disponible); variantes GGUF y MLX para llama.cpp y MLX respectivamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada: el paquete Sushi ocupa 192,95 GB en safetensors (193,01 GB completo), por lo que requiere un Mac Apple Silicon de 256 GB de memoria unificada.
+- GPU recomendadas para el modelo base sin cuantizar: 8xH100, 4xH200, 2xB200 o 2xB300 según la model card original.
+- En GPU consumer: no cabe en RTX 4090 (24 GB) ni en GPUs de gama alta con menos de 192 GB de VRAM; las variantes MLX-2bit y Sushi-STQ-2.0bpw reducen el tamaño pero no se detallan sus requisitos exactos.
+- Opciones de despliegue: servidor `sushi` (v1.11+ en Apple Silicon, macOS 26.2 o posterior) mediante `sushi serve`; también existen variantes GGUF (compatible con llama.cpp/Ollama), NVFP4 y MLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-Sushi (Xylolabs) | 422,1B / 24,1B | 1M tokens | Mistral 5 Ecosystem Open-Weight License | Hugging Face, pack de 193 GB para Apple Silicon |
-| Mistral 5 Flash Preview (original) | 422,1B / 24,1B | 1M tokens | Mistral 5 Ecosystem Open-Weight License | Hugging Face, requiere 8xH100 o equivalente |
-| DeepSeek V4.1 Flash 1214 | 552B (activos no disponibles) | no disponible | no disponible | citado en la model card del modelo base |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview-Sushi | 422,1B totales / 24,1B activos | 1M tokens | Texto e imagen | Mistral 5 Ecosystem Open-Weight License | Hugging Face (Xylolabs) |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422,1B totales / 24,1B activos | 1M tokens | Texto e imagen | Mistral 5 Ecosystem Open-Weight License | Hugging Face (Mistral) |
+| NemoChonk-Flash-422B-A24B-Preview-GGUF | 422,1B totales / 24,1B activos | 1M tokens | Texto e imagen | Mistral 5 Ecosystem Open-Weight License | Hugging Face (Xylolabs) |
+| NemoChonk-Flash-422B-A24B-Preview-MLX-2bit | 422,1B totales / 24,1B activos | 1M tokens | Texto e imagen | Mistral 5 Ecosystem Open-Weight License | Hugging Face (Xylolabs) |
 
-No se dispone de datos de rendimiento comparativos completos en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada, salvo la tabla de fidelidad del paquete Sushi.
 
 ## Limitaciones y advertencias
 
-- El modelo base no esta disenado para diagnostico medico, asesoramiento legal ni otras decisiones de alto riesgo sin revision humana.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la model card recomienda descomponer tareas y definir explicitamente las herramientas en flujos agenticos.
-- La licencia Mistral 5 Ecosystem Open-Weight License impone condiciones de atribucion (archivo NOTICE) y puede restringir usos comerciales; es necesario revisar LICENSE.md antes de desplegar en produccion.
-- El pack Sushi esta atado a Apple Silicon con macOS 26.2 o posterior y a la herramienta `sushi` v1.11+; no es un formato portable a GPUs NVIDIA sin conversion.
-- Los idiomas soportados no estan documentados en la informacion disponible; las evaluaciones solo cubren ingles y coreano.
-- La cuantizacion introduce una degradacion medible aunque pequena (KL de hasta 0,005091 en texto held-out); en tareas sensibles a la precision conviene validar contra el checkpoint original.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria amplia del pack.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; la model card advierte que no está diseñado para diagnóstico médico, asesoramiento legal ni decisiones de alto riesgo sin revisión humana.
+- Limitaciones de contexto o idioma: aunque el contexto es de 1M tokens, no se detalla la lista completa de idiomas soportados; las pruebas de fidelidad solo cubren inglés y coreano.
+- Restricciones de licencia: la Mistral 5 Ecosystem Open-Weight License impone condiciones de atribución (NOTICE) y puede restringir usos comerciales; es necesario revisar LICENSE.md antes de desplegar en producción.
+- Caveat de hardware: el paquete Sushi está diseñado específicamente para Apple Silicon de 256 GB con macOS 26.2 o posterior; no es portable a otras plataformas sin usar las variantes GGUF, NVFP4 o MLX.
+- La cuantización MXFP4 introduce pérdida de precisión frente al modelo en BF16, aunque las métricas publicadas muestran una fidelidad alta (top-1 superior al 97 % en las tres pruebas).
+- El modelo base es una versión Preview, por lo que puede haber cambios en versiones posteriores.
 
 ## Enlaces
 
-- Pack Sushi en Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi
+- Hugging Face (paquete Sushi): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
 - Variante GGUF: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF
 - Variante NVFP4: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-NVFP4
@@ -97,6 +102,8 @@ No se dispone de datos de rendimiento comparativos completos en la informacion p
 - Variante MLX-2bit: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-MLX-2bit
 - Variante Strata: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Strata-tt-model
 - Variante Sushi-STQ-2.0bpw: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw
-- Repositorio de la herramienta sushi: https://github.com/beamivalice/sushi
-- Repositorio tensix-bfp-gptq de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Perfil de Mistral en Hugging Face: https://huggingface.co/mistralai
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/nemochonk-flash-422b-a24b-preview-sushi/
+- Repositorio sushi: https://github.com/beamivalice/sushi
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi/blob/main/LICENSE.md
+- Benchmarks: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi/blob/main/BENCHMARKS.md

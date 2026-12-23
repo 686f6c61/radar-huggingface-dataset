@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "huneyn2321/hisam-finance-embedding-tr-v1",
+  "slug": "huneyn2321-hisam-finance-embedding-tr-v1",
+  "author": "huneyn2321",
+  "url": "https://huggingface.co/huneyn2321/hisam-finance-embedding-tr-v1",
+  "created_at": "2026-12-22T17:02:09.000Z",
+  "updated_at": "2026-12-22T19:38:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "gte",
+    "feature-extraction",
+    "finance",
+    "turkish",
+    "financial-nlp",
+    "rag",
+    "matryoshka",
+    "retrieval",
+    "bilingual",
+    "hisam",
+    "sentence-similarity",
+    "tr",
+    "en",
+    "base_model:Alibaba-NLP/gte-multilingual-base",
+    "base_model:finetune:Alibaba-NLP/gte-multilingual-base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 305368320,
+  "parameters_human": "305.4M",
+  "storage_bytes": 627834779,
+  "storage_human": "628 MB",
+  "context_length": null,
+  "base_model": "Alibaba-NLP/gte-multilingual-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How do I stop payment on a check? - Consumer Financial Protection Bureau",
+      "url": "https://www.consumerfinance.gov/ask-cfpb/how-do-i-stop-payment-on-a-check-en-983/",
+      "snippet": "Nov 20, 2026 · How do I stop payment on a check? Contact your bank or credit union right away if you want to stop payment on a …"
+    },
+    {
+      "title": "How to Stop Payment on a Check | Citi.com",
+      "url": "https://www.citi.com/banking/personal-banking-guide/basic-finance/how-to-stop-payment-on-check?msockid=2ea9e6fcde856f9b3f0cfec4dfe46e14",
+      "snippet": "Sep 22, 2026 · Learn when and how to stop payment on a check, what details you’ll need and what fees may apply. Understand the …"
+    },
+    {
+      "title": "Guide to Canceling a Check Safely - Investopedia",
+      "url": "https://www.investopedia.com/personal-finance/how-to-cancel-check/",
+      "snippet": "Aug 13, 2026 · Contact your bank to request a stop payment order on the check. Provide the bank with the check number, amount, …"
+    }
+  ]
+}

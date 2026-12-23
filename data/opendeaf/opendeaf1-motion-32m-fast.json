@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 40,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": 31553906,
   "parameters_human": "31.6M",
@@ -88,7 +88,7 @@
     {
       "task": "96 Held-Out 3D HKSL Clips (Predicted Duration)",
       "dataset": "OpenDeaf Held-Out 3D HKSL Validation (96 Clips)",
-      "metric": "Body Self-Penetration (mm)",
+      "metric": "Body Self-Collision (mm)",
       "value": 0
     }
   ],

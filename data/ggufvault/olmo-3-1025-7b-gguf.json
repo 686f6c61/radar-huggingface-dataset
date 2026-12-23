@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Olmo-3-1025-7B-GGUF",
   "created_at": "2026-12-22T09:17:19.000Z",
-  "updated_at": "2026-12-22T10:36:34.000Z",
+  "updated_at": "2026-12-22T15:26:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

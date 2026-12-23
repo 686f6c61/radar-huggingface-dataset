@@ -2,93 +2,93 @@
 
 ## Resumen
 
-ReDiverse es un conjunto de adaptadores LoRA desarrollados por el equipo homónimo ReDiverse para mejorar la diversidad en la generación de imágenes y vídeo a partir de texto. No se trata de un modelo base autónomo, sino de pesos de ajuste fino (1,4 GB en total) que se aplican sobre modelos de difusión consolidados como Stable Diffusion XL, Stable Diffusion 3 Medium, DMD2, Wan2.1-T2V-14B y MiniMax-H3, entre otros. El problema que aborda es la tendencia de los modelos de difusión a colapsar hacia un conjunto reducido de salidas visuales (modos repetidos, demografía homogénea, composiciones estereotipadas), un fenómeno documentado como pérdida de diversidad generativa.
+ReDiverse es un conjunto de adaptadores LoRA para generación de imagen y vídeo a partir de texto, publicado por el equipo ReDiverse. No se trata de un modelo base independiente, sino de pesos de ajuste fino pensados para inyectar diversidad en modelos de difusión consolidados: Stable Diffusion XL, Stable Diffusion 3 Medium, DMD2, Wan2.1-T2V-14B y MiniMax-H3, entre otros. El repositorio ocupa 1,4 GB y se distribuye con acceso restringido (gated), lo que obliga a aceptar las condiciones de uso en Hugging Face antes de la descarga.
 
-La propuesta técnica combina destilación (distillation) con técnicas de fomento de diversidad, según indican los tags del repositorio y la referencia al paper arXiv:2611.18550. El repositorio está marcado como acceso restringido (gated), requiere aceptar condiciones específicas y se distribuye bajo una licencia propia denominada `rediverse-weights`, distinta de las licencias permisivas habituales.
+La propuesta técnica se apoya en destilación y en el ajuste mediante LoRA para reducir el coste de inferencia y, al mismo tiempo, ampliar la variabilidad de las muestras generadas. El repositorio está etiquetado con el paper arXiv:2611.18550 y con los descriptores text-to-image, text-to-video, diversity y distillation. Su relevancia actual radica en que permite aplicar técnicas de diversidad y destilación sobre pipelines ya desplegados sin reentrenar los modelos base completos.
 
-La relevancia actual reside en que permite a equipos que ya trabajan con pipelines de difusión estándar incorporar un ajuste ligero (LoRA) para ampliar la variedad de salidas sin reentrenar el modelo base, algo crítico en aplicaciones creativas, generación de datasets sintéticos y sistemas de recomendación visual donde la monotonía de resultados penaliza la utilidad.
+No se dispone de información sobre idiomas soportados, número de parámetros del adaptador ni longitud de contexto, ya que el modelo no procesa texto de forma autónoma sino que actúa como complemento de los modelos de difusión indicados.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre modelos de difusión (SDXL, SD3 Medium, DMD2, Wan2.1-T2V-14B, MiniMax-H3) |
-| Parametros totales | no disponible (pesos LoRA, 1,4 GB en total; no se indica el rango ni el número de parámetros entrenables) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el prompt se procesa mediante el text encoder del modelo base) |
-| Licencia | rediverse-weights (licencia propia, acceso restringido) |
-| Formato de pesos | no disponible (repositorio de 1,4 GB; presumiblemente safetensors para LoRA, sin confirmar) |
+| Arquitectura | Adaptadores LoRA sobre modelos de difusión (text-to-image y text-to-video) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | rediverse-weights (licencia personalizada, acceso gated) |
+| Formato de pesos | no disponible (repo de 1,4 GB con adaptadores LoRA) |
 
 ## Arquitectura y entrenamiento
 
-ReDiverse no es un transformer autoregresivo ni un modelo de lenguaje, sino una colección de adaptadores LoRA pensados para inyectarse en modelos de difusión latent existentes. Los modelos base listados abarcan dos familias: generación de imagen (Stable Diffusion XL, Stable Diffusion 3 Medium, DMD2) y generación de vídeo texto-a-vídeo (Wan2.1-T2V-14B en sus variantes Diffusers y StepDistill/CfgDistill, además de MiniMax-H3 y su variante Turbo). Este enfoque multi-base sugiere que el equipo entrenó adaptadores específicos por cada modelo, reutilizando el mismo objetivo de diversidad.
+ReDiverse se compone de adaptadores LoRA que se acoplan a modelos de difusión preentrenados. Los modelos base declarados abarcan dos familias: generación de imagen (stabilityai/stable-diffusion-xl-base-1.0, stabilityai/stable-diffusion-3-medium-diffusers, tianweiy/DMD2 y Luo-Yihong/TDM_sd3_lora) y generación de vídeo (Wan-AI/Wan2.1-T2V-14B-Diffusers, lightx2v/Wan2.1-T2V-14B-StepDistill-CfgDistill-Lightx2v, MiniMaxAI/MiniMax-H3 y lightx2v/Minimax-h3-Turbo). Esta doble cobertura indica que el método se ha aplicado tanto a pipelines de imagen como de vídeo.
 
-La información disponible indica el uso de destilación (tag `distillation`) y una referencia al paper arXiv:2611.18550, que no se ha podido consultar en detalle. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO (poco habituales en difusión). Tampoco se detalla la innovación concreta más allá de la combinación de destilación y fomento de diversidad, por lo que cualquier afirmación adicional sobre el método sería especulativa. El tamaño total del repositorio (1,4 GB) es coherente con varios adaptadores LoRA de rango moderado para modelos de gran tamaño como Wan2.1-14B.
+Las etiquetas del repositorio señalan destilación (distillation) y diversidad (diversity) como ejes del entrenamiento. Los modelos base de la familia lightx2v incorporan ya destilación de pasos (StepDistill) y de classifier-free guidance (CfgDistill), lo que sugiere que ReDiverse se integra en pipelines de muestreo acelerado. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO, dado que el modelo no es un modelo de lenguaje.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen mediante LoRA sobre SDXL, SD3 Medium y DMD2, orientada a aumentar la variedad de salidas.
-- Generación de vídeo texto-a-vídeo mediante LoRA sobre Wan2.1-T2V-14B y MiniMax-H3 (incluida la variante Turbo).
-- Fomento de diversidad generativa: el objetivo declarado es reducir el colapso de modos y ampliar la distribución de resultados.
-- Compatibilidad con pipelines de difusión estándar (Diffusers) al ser adaptadores LoRA, lo que facilita su integración.
-- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje.
-- Capacidades multilingües: dependen exclusivamente del text encoder del modelo base; no se documentan idiomas específicos.
-- No dispone de modo thinking, visión de entrada ni audio.
+- Generación de imagen a partir de texto (text-to-image) mediante adaptadores LoRA sobre SDXL, SD3 Medium y DMD2.
+- Generación de vídeo a partir de texto (text-to-video) mediante adaptadores sobre Wan2.1-T2V-14B y MiniMax-H3.
+- Promoción de diversidad en las muestras generadas, según la denominación y las etiquetas del repositorio.
+- Compatibilidad con pipelines de destilación y muestreo acelerado (StepDistill, CfgDistill) en los modelos base asociados.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generación de datasets sintéticos diversos: al aplicar el LoRA sobre SDXL o SD3, se obtienen imágenes con mayor variabilidad demográfica y compositiva, útil para entrenar clasificadores o sistemas de visión con menor sesgo de representación.
-- Creación de contenido publicitario: equipos creativos pueden generar múltiples variantes visuales de un mismo concepto sin que el modelo colapse hacia una única estética, acelerando la exploración de conceptos.
-- Prototipado de vídeo generativo: con el adaptador sobre Wan2.1-T2V-14B, se pueden producir clips de prueba con mayor variedad de movimientos y encuadres para previsualizar storyboards.
-- Investigación en diversidad generativa: el repositorio sirve como referencia reproducible para estudiar cómo los LoRA afectan a la distribución de salidas frente al modelo base.
-- Aumento de datos para entrenamiento de modelos de difusión: generar imágenes diversas para destilar o aumentar datasets propios.
-- Aplicaciones de diseño de personajes y assets: variar rasgos y estilos manteniendo el mismo prompt, útil en videojuegos o animación.
-- Evaluación comparativa de modelos base: al existir adaptadores para varias bases (SDXL, SD3, Wan2.1, MiniMax-H3), permite comparar el efecto de la diversidad en cada arquitectura bajo un mismo ajuste.
+- Generación de imágenes publicitarias con variedad controlada: al aplicar el LoRA sobre SDXL o SD3 Medium se obtienen múltiples variantes de una misma indicación sin cambiar la semilla, lo que resulta útil para pruebas A/B de creatividades.
+- Prototipado rápido de vídeo corto: los adaptadores sobre Wan2.1-T2V-14B y MiniMax-H3 permiten generar clips a partir de texto en pipelines ya destilados, reduciendo el número de pasos de muestreo necesarios.
+- Aumento de datos sintéticos para entrenamiento: la componente de diversidad facilita generar datasets de imágenes con mayor cobertura de atributos para tareas de visión por computador.
+- Integración en pipelines de difusión acelerada: al ser compatible con modelos StepDistill y CfgDistill, encaja en flujos de inferencia con pocos pasos y sin classifier-free guidance.
+- Exploración creativa en estudios de diseño: permite iterar sobre un mismo concepto con variaciones estilísticas sin reentrenar el modelo base.
+- Investigación en destilación de modelos de difusión: el repositorio sirve como referencia reproducible para estudiar el efecto de LoRA de diversidad sobre modelos destilados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas cuantitativas (FID, CLIP score, diversidad de modos) en los datos accesibles, y el paper referenciado (arXiv:2611.18550) no se ha podido verificar en esta ficha.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica; depende del modelo base. Los LoRA añaden una sobrecarga mínima (habitualmente menos de 1 GB adicional).
-- Para SDXL: inferencia viable en GPUs consumer con 8-12 GB de VRAM (RTX 3060 Ti, RTX 4070) en fp16.
-- Para SD3 Medium: se recomienda 12-16 GB de VRAM (RTX 4070 Ti, RTX 4080).
-- Para Wan2.1-T2V-14B: requiere GPUs de gama alta, típicamente A100 40/80 GB o H100 para vídeo a resolución completa; en consumer es inviable sin cuantización agresiva.
-- Para MiniMax-H3: no disponible el requisito exacto; previsiblemente similar a otros modelos de vídeo de gran tamaño.
-- Opciones de despliegue: Diffusers (carga de LoRA mediante `load_lora_weights`), ComfyUI, y potencialmente vLLM no aplica (no es un LLM). llama.cpp y Ollama no son adecuados para difusión.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma específica; depende del modelo base sobre el que se aplique el LoRA. SDXL requiere del orden de 8-12 GB en fp16, SD3 Medium alrededor de 10-16 GB y Wan2.1-T2V-14B o MiniMax-H3 requieren GPUs de gama alta (40-80 GB) para vídeo.
+- GPU recomendadas: no disponible en la información del repositorio; por los modelos base, se esperan A100, H100 o RTX 4090 para imagen, y A100/H100 para vídeo de 14B.
+- Cabe en GPU de consumo: sí para los adaptadores de imagen sobre SDXL/SD3 en GPUs de 12-24 GB; no para los pipelines de vídeo de 14B en GPUs de consumo.
+- Opciones de despliegue: Diffusers (integración de LoRA), ComfyUI y Automatic1111 para imagen; los pipelines de vídeo se despliegan con Diffusers y los repositorios lightx2v asociados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReDiverse | LoRA sobre difusión (imagen y vídeo) | 1,4 GB (adaptadores) | no aplica | rediverse-weights (restringida) | Gated en Hugging Face |
-| SDXL (base) | Difusión texto-a-imagen | ~2,6 B (UNet) | no aplica | CreativeML Open RAIL++-M | Abierta |
-| SD3 Medium (base) | Difusión texto-a-imagen (MMDiT) | ~2 B | no aplica | Stability AI Community License | Abierta con condiciones |
-| Wan2.1-T2V-14B (base) | Difusión texto-a-vídeo | 14 B | no aplica | Apache 2.0 (según versión) | Abierta |
+| ReDiverse | LoRA sobre difusión (imagen y vídeo) | no disponible | no disponible | rediverse-weights (gated) | Hugging Face, acceso restringido |
+| tianweiy/DMD2 | Modelo de difusión destilado (imagen) | no disponible | no disponible | no disponible | Hugging Face |
+| lightx2v/Wan2.1-T2V-14B-StepDistill-CfgDistill-Lightx2v | Modelo de vídeo destilado | 14B (base) | no disponible | no disponible | Hugging Face |
+| Luo-Yihong/TDM_sd3_lora | LoRA sobre SD3 | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo (FID, diversidad, CLIP score) para situar a ReDiverse frente a alternativas como LoRA de diversidad de la comunidad o ajustes específicos. La comparativa se limita a aspectos estructurales y de licencia.
+La comparativa es limitada porque ReDiverse no es un modelo base sino un conjunto de adaptadores; su rendimiento depende del modelo sobre el que se aplique.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia `rediverse-weights`: no es una licencia estándar de código abierto; deben revisarse los términos para uso comercial, que no se detallan en la información disponible.
-- Dependencia del modelo base: el comportamiento, los idiomas y la calidad final dependen enteramente del modelo de difusión sobre el que se aplique el LoRA.
-- Sin datos de benchmarks: no hay evidencia cuantitativa publicada sobre la mejora real de diversidad ni sobre posibles degradaciones de calidad (fidelidad al prompt, coherencia).
-- Riesgo de sesgos: al ser un ajuste orientado a diversidad, puede alterar la distribución de salidas de formas no previstas; no se documentan evaluaciones de sesgo.
-- Alucinación: en el contexto de difusión, se traduce en imágenes o vídeos incoherentes con el prompt; no se documenta su incidencia.
-- Documentación escasa: no se especifican formatos de pesos, rangos LoRA, pasos de entrenamiento ni hiperparámetros, lo que dificulta la reproducibilidad.
-- Fecha de creación futura (2026): los metadatos indican fechas que pueden ser erróneas o corresponder a un entorno de prueba; conviene verificar la vigencia del repositorio.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de la descarga.
+- Licencia personalizada (rediverse-weights): es necesario revisar los términos para uso comercial, ya que no es una licencia estándar tipo Apache o MIT.
+- Dependencia del modelo base: el comportamiento, la calidad y los requisitos de hardware vienen determinados por el modelo de difusión sobre el que se aplica el LoRA.
+- No se dispone de información sobre sesgos, tasas de alucinación visual ni cobertura idiomática.
+- No hay benchmarks publicados que permitan cuantificar la mejora de diversidad frente a los modelos base.
+- El repositorio tiene un uso muy bajo (14 descargas, 3 likes), por lo que la validación comunitaria es escasa.
+- El número de versión del paper (arXiv:2611.18550) corresponde a una fecha futura respecto a la información habitual disponible; conviene verificar su existencia antes de citarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ReDiverse/ReDiverse
-- Paper referenciado: arXiv:2611.18550 (no verificado)
+- Paper: https://arxiv.org/abs/2611.18550
 - Modelo base DMD2: https://huggingface.co/tianweiy/DMD2
 - Modelo base SDXL: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
 - Modelo base SD3 Medium: https://huggingface.co/stabilityai/stable-diffusion-3-medium-diffusers
+- LoRA TDM SD3: https://huggingface.co/Luo-Yihong/TDM_sd3_lora
 - Modelo base Wan2.1-T2V-14B: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B-Diffusers
+- Wan2.1 destilado lightx2v: https://huggingface.co/lightx2v/Wan2.1-T2V-14B-StepDistill-CfgDistill-Lightx2v
 - Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- MiniMax-H3 Turbo: https://huggingface.co/lightx2v/Minimax-h3-Turbo

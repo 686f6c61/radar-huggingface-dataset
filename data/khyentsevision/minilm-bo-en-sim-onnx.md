@@ -2,108 +2,84 @@
 
 ## Resumen
 
-minilm-bo-en-sim-onnx es un export a ONNX del modelo de embeddings de frases khyentsevision/minilm-bo-en-sim, publicado por el usuario khyentsevision. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos pensada para ejecutarse en el navegador mediante transformers.js, lo que permite calcular similitud semántica entre frases sin backend ni GPU. El repositorio contiene únicamente los pesos convertidos: no incluye código ni pipeline.
+`minilm-bo-en-sim-onnx` es la exportación en formato ONNX del modelo de similitud semántica `khyentsevision/minilm-bo-en-sim`, desarrollado por el usuario khyentsevision para emparejar oraciones en tibetano (bo) e inglés (en) por su significado. Está orientado específicamente a la alineación de texto en literatura budista tibetana, un dominio con escasez de recursos y de modelos multilingües bien adaptados.
 
-El modelo se apoya en una arquitectura transformer de tipo encoder BERT (familia MiniLM, según las etiquetas del repositorio) y se distribuye en dos variantes: `onnx/model.onnx` en fp32 y `onnx/model_quantized.onnx` con cuantización dinámica int8 (~22 MB), que es la que usa por defecto el Space tibetan-english-aligner. La licencia es Apache 2.0, lo que facilita su integración en productos comerciales.
+El modelo se publica bajo licencia Apache 2.0 y está pensado para inferencia en navegador mediante transformers.js, lo que facilita su integración en aplicaciones web sin servidor. El repositorio contiene únicamente los pesos convertidos (fp32 e int8 cuantizado), sin código ni pipeline, y ocupa aproximadamente 0,1 GB. La cuantización int8 dinámica reduce el tamaño a unos 22 MB, manteniendo una similitud coseno por oración superior a 0,98 respecto al modelo PyTorch original en una muestra de validación.
 
-Su relevancia es doble. Por un lado, demuestra un flujo de trabajo reproducible de conversión y validación de un sentence-transformer a ONNX con pérdida mínima (similitud coseno por frase superior a 0,98 frente al modelo PyTorch original). Por otro, cubre un nicho poco atendido: la similitud semántica entre tibetano e inglés, aplicada a la alineación de corpus paralelos. La información pública disponible no detalla arquitectura interna, dimensiones de embedding ni datos de entrenamiento.
+Su relevancia radica en cubrir un nicho concreto (alineación tibetano-inglés en textos budistas) con un modelo ligero, desplegable en cliente, y con una licencia permisiva para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (familia MiniLM), exportado a ONNX |
-| Parámetros totales | No disponible (el modelo base no publica el recuento) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | fp32 (`onnx/model.onnx`) e int8 dinámica (`onnx/model_quantized.onnx`, ~22 MB) |
-| Idiomas soportados | No disponible oficialmente; el nombre «bo-en» y el Space tibetan-english-aligner sugieren tibetano-inglés |
+| Arquitectura | BERT (familia MiniLM, encoder transformer) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 (model.onnx) e int8 dinamica (model_quantized.onnx, ~22 MB) |
+| Idiomas soportados | tibetano (bo) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (un único archivo por variante) |
-| Librería declarada | transformers.js |
-| Pipeline | sentence-similarity / feature-extraction |
-| Tamaño del repositorio | 0,1 GB |
-| Dimensión del embedding | No disponible |
+| Formato de pesos | ONNX (safetensors/GGUF no disponibles) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre el entrenamiento del modelo base khyentsevision/minilm-bo-en-sim: se desconoce el número de tokens, la composición del dataset, si hubo ajuste con pares de frases, uso de RLHF/DPO u otras técnicas. Lo único documentado en esta ficha es el proceso de conversión, no el de entrenamiento.
+El modelo base es un MiniLM de tipo BERT orientado a generacion de embeddings de oracion (feature-extraction / sentence-similarity). La exportacion ONNX se realizo mediante `optimum` a partir del modelo PyTorch original `khyentsevision/minilm-bo-en-sim`. Para reproducir los embeddings de oracion del modelo original debe aplicarse mean pooling sobre el ultimo estado oculto enmascarado por `attention_mask` y normalizacion L2 (el esquema estandar de sentence-transformers).
 
-El repositorio es un artefacto de exportación: `onnx/model.onnx` se generó mediante exportación directa con optimum, y `onnx/model_quantized.onnx` aplica cuantización dinámica int8 sobre ese grafo. El autor indica que la reproducibilidad exige usar mean pooling sobre el último estado oculto enmascarado con `attention_mask` y normalización L2, el procedimiento estándar de sentence-transformers. La validación reportada compara la salida ONNX int8 con la del modelo PyTorch original: similitud coseno por frase superior a 0,98 en una muestra reservada (*held-out*), y la estructura de similitudes por pares —de la que depende la puntuación de alineación— se conserva correctamente. El tamaño exacto de esa muestra no se especifica.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor indica que el modelo esta desarrollado para literatura budista tibetana y alineacion de texto, pero no detalla el proceso de entrenamiento en la model card proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings de frases para similitud semántica (texto a vector), no generación de texto.
-- Extracción de características (*feature-extraction*) reutilizable como encoder en tareas posteriores.
-- Similitud cross-lingual tibetano-inglés, según el nombre del modelo y el Space que lo emplea.
-- Inferencia en navegador y en el borde (*edge*) mediante transformers.js y ONNX Runtime Web, sin servidor.
-- Ejecución en CPU con la variante int8, sin requisito de GPU.
-- Mean pooling y normalización L2 explícitamente documentados para reproducir las representaciones originales.
-- Puntuación de alineación entre pares de frases para corpus paralelos.
-- No soporta *tool calling* ni *function calling*.
-- No soporta agentes ni razonamiento multi-paso (no es un modelo generativo).
-- No dispone de modo *thinking*, visión, audio ni capacidades multimodales.
+- Generacion de embeddings de oracion para similitud semantica y alineacion de texto.
+- Emparejamiento semantico entre tibetano e ingles (cross-lingual sentence similarity).
+- Extraccion de caracteristicas (feature-extraction) mediante mean pooling y normalizacion L2.
+- Inferencia en navegador via transformers.js (formato ONNX).
+- Ejecucion con cuantizacion int8 dinamica para despliegues ligeros (~22 MB).
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Alineación de corpus paralelos tibetano-inglés: el modelo puntúa la similitud entre segmentos de ambos idiomas mediante similitud coseno; es exactamente el uso del Space tibetan-english-aligner, donde la variante int8 es la predeterminada.
-- Búsqueda semántica en textos budistas tibetanos: indexar segmentos canónicos y recuperar los más cercanos a una consulta en inglés (o viceversa) con un índice vectorial, sin depender de coincidencia léxica.
-- Recuperación aumentada (RAG) ligera en cliente: al caber en unos 22 MB en int8, puede embeder consultas y fragmentos directamente en el navegador de una aplicación de lectura o estudio, evitando enviar texto del usuario a un servidor.
-- Deduplicación de memorias de traducción: calcular similitudes por pares para detectar pares redundantes o casi idénticos antes de consolidar una base de traducciones.
-- Control de calidad de traducciones: ordenar pares (original, traducción) por puntuación de similitud cross-lingual para que los revisores humanos prioricen los segmentos con menor coincidencia semántica.
-- Agrupación (*clustering*) y clasificación de segmentos: usar los embeddings como entrada de KMeans o de un clasificador ligero para organizar grandes colecciones de textos bilingües.
-- Detección de paráfrasis y preguntas frecuentes en aplicaciones bilingües: comparar la consulta del usuario con un conjunto de respuestas canónicas ya embebidas.
-- Extensiones educativas sin backend: al ser un export para transformers.js, se puede empaquetar en una web estática o una PWA que funcione sin conexión.
+- Alineacion de corpus budistas tibetanos: el modelo permite emparejar oraciones tibetanas con sus traducciones al ingles mediante similitud coseno, util para construir corpus paralelos en un dominio con pocos recursos.
+- Busqueda semantica bilingue en bibliotecas digitales: se pueden indexar embeddings de oraciones y recuperar pasajes relevantes en tibetano o ingles a partir de una consulta en cualquiera de los dos idiomas.
+- Aplicaciones web sin servidor: al estar exportado a ONNX y compatible con transformers.js, puede ejecutarse directamente en el navegador del usuario, evitando infraestructura de backend y problemas de privacidad.
+- Herramientas de estudio de textos budistas: un estudioso puede comparar pasajes paralelos o localizar correspondencias entre ediciones en tibetano e ingles en tiempo real.
+- Deteccion de duplicados y near-duplicates en colecciones de textos: la similitud coseno permite agrupar oraciones equivalentes o muy parecidas dentro de un corpus.
+- Integracion en pipelines de etiquetado asistido: como componente de un flujo de anotacion que sugiera traducciones o correspondencias candidatas para revision humana.
+- Demo interactiva: el autor mantiene un Space (tibetan-english-aligner) que usa la version int8 por defecto, lo que sirve como referencia de integracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, GLUE, STS u otros) en la información disponible. El único dato de rendimiento declarado es la validación de la conversión a ONNX:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Validación | Resultado |
-|---|---|
-| Similitud coseno por frase, ONNX int8 frente a PyTorch original | > 0,98 en una muestra reservada |
-| Estructura de similitud por pares | Preservada (sin cifra concreta) |
-| Tamaño de la muestra de validación | No disponible |
+El unico dato de rendimiento proporcionado por el autor es la validacion de la cuantizacion int8 frente al modelo PyTorch original: similitud coseno por oracion superior a 0,98 en una muestra de validacion, con la estructura de similitud por pares bien preservada (que es lo que realmente determina la puntuacion de alineacion).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica en la práctica; la variante int8 puede ejecutarse en CPU. La variante fp32 es la que ocupa el grueso del repositorio de 0,1 GB.
-- GPU recomendadas: no se documenta ninguna. Cualquier GPU moderna (RTX 3060 o superior, A100, H100) puede acelerar el proceso por lotes, pero no es un requisito.
-- GPU de consumo: sí, cabe con holgura en cualquier GPU de consumo, e incluso en dispositivos sin GPU dedicada.
-- Despliegue: transformers.js (navegador y Node.js), ONNX Runtime y ONNX Runtime Web; la variante int8 es la adecuada para entornos con memoria limitada.
-- Latencia y throughput: no disponibles. La cuantización int8 dinámica suele reducir el uso de memoria y el tiempo de inferencia en CPU, pero no hay cifras publicadas para este modelo.
-- Almacenamiento: ~22 MB para la variante int8; el resto del espacio del repositorio corresponde al archivo fp32.
+- VRAM estimada: no disponible de forma explicita; por el tamano del repo (0,1 GB) y la version int8 (~22 MB), la huella de memoria es muy reducida y cabe en CPU.
+- GPU recomendadas: no se especifican; el modelo esta pensado para inferencia en navegador y en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (incluso integradas) y tambien en CPU.
+- Opciones de despliegue: transformers.js (navegador), runtime ONNX (onnxruntime) en servidor o cliente, y el Space del autor (tibetan-english-aligner) como referencia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los valores de los modelos de referencia provienen de sus especificaciones públicas habituales y no se han verificado en la información proporcionada; el propio modelo evaluado no publica estos datos.
+No se dispone de datos de benchmarks ni de informacion suficiente para comparar con alternativas concretas de la misma categoria (modelos de similitud semantica tibetano-ingles). La model card no menciona modelos comparables.
 
-| Modelo | Parámetros | Dimensión de embedding | Contexto | Licencia | Formatos |
-|---|---|---|---|---|---|
-| khyentsevision/minilm-bo-en-sim-onnx | No disponible | No disponible | No disponible | Apache 2.0 | ONNX (fp32 e int8) |
-| khyentsevision/minilm-bo-en-sim | No disponible | No disponible | No disponible | No disponible | PyTorch (modelo base) |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 384 | 256 tokens | Apache 2.0 | safetensors, ONNX |
-| paraphrase-multilingual-MiniLM-L12-v2 | ~118 M | 384 | 128 tokens | Apache 2.0 | safetensors, ONNX |
-
-La diferencia funcional relevante no está en el tamaño, sino en el dominio: los dos modelos de referencia son generalistas o multilingües de amplia cobertura, mientras que minilm-bo-en-sim-onnx está orientado al par tibetano-inglés según su denominación y su Space asociado. No hay datos de rendimiento que permitan comparar calidad de representaciones entre ellos.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| minilm-bo-en-sim-onnx | no disponible | no disponible | Apache 2.0 | ONNX en Hugging Face (transformers.js) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo produce embeddings. No se puede usar para chat, resumen ni generación de código.
-- No hay resultados de benchmarks públicos, por lo que la calidad de las representaciones en tibetano no está cuantificada más allá de la validación de la conversión a ONNX.
-- La composición del dataset de entrenamiento es desconocida, de modo que no se pueden evaluar sesgos ni cobertura léxica. Al tratarse de un corpus presumiblemente budista o religioso, es probable un sesgo de dominio hacia ese registro.
-- No se documenta el tokenizador ni la cobertura del vocabulario para la escritura tibetana; conviene validarlo con textos reales antes de producción, especialmente con ortografías o transliteraciones poco frecuentes.
-- La conversión int8 se validó con similitud coseno superior a 0,98, pero el tamaño de la muestra y el conjunto de evaluación no se especifican; se recomienda repetir la validación con datos propios.
-- Las representaciones solo son reproducibles si se aplica mean pooling sobre el último estado oculto enmascarado y normalización L2; usar otro pooling o no normalizar altera las similitudes.
-- La licencia Apache 2.0 es permisiva y permite uso comercial, pero exige conservar los avisos de copyright y licencia. El modelo base no declara licencia en la información disponible, lo que conviene comprobar antes de un despliegue comercial.
-- Al no incluir código ni pipeline, cualquier integración debe implementar la lógica de pooling y normalización por cuenta propia.
-- El repositorio no tiene descargas ni valoraciones registradas, por lo que carece de validación por parte de la comunidad.
-- Los resultados de la búsqueda web realizada no guardan relación con el modelo (corresponden a una plataforma educativa ajena), por lo que no aportan información adicional.
+- Sesgos conocidos: no disponibles; al estar entrenado sobre literatura budista tibetana, su dominio de aplicacion es acotado y puede degradarse fuera de ese ambito.
+- Riesgo de alucinacion: no aplica directamente (es un modelo de embeddings, no generativo), pero la similitud coseno puede producir falsos positivos en dominios fuera de distribucion.
+- Limitaciones de contexto o idioma: solo tibetano e ingles; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantia; el repositorio contiene solo pesos convertidos, sin codigo ni pipeline.
+- Caveats para produccion: el repo no incluye codigo; es necesario implementar manualmente el mean pooling sobre el ultimo estado oculto enmascarado por `attention_mask` y la normalizacion L2 para reproducir los embeddings originales. La cuantizacion int8 es la opcion por defecto en el Space del autor, pero la version fp32 esta disponible para mayor fidelidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/khyentsevision/minilm-bo-en-sim-onnx
-- Modelo base (PyTorch): https://huggingface.co/khyentsevision/minilm-bo-en-sim
-- Space que usa la variante int8: https://huggingface.co/spaces/khyentsevision/tibetan-english-aligner
-- Documentación de transformers.js: https://huggingface.co/docs/transformers.js
-- Búsqueda web: no se encontraron enlaces relevantes sobre este modelo; los resultados devueltos corresponden a servicios no relacionados.
+- Modelo base PyTorch: https://huggingface.co/khyentsevision/minilm-bo-en-sim
+- Space de demostracion (tibetan-english-aligner): https://huggingface.co/spaces/khyentsevision/tibetan-english-aligner
+- Documentacion de transformers.js: https://huggingface.co/docs/transformers.js

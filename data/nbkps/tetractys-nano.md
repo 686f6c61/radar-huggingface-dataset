@@ -2,93 +2,103 @@
 
 ## Resumen
 
-Tetractys Nano (v3.0) es un modelo de clasificación y toma de decisiones calibrada desarrollado por nbKPS, construido como un finetune de `google/gemma-4-E2B-it` de Google DeepMind. A diferencia de un modelo conversacional, Nano v3 no genera texto libre: lee en una sola pasada el estado completo (texto y, opcionalmente, imagen, audio, vídeo o PDF multipágina), una rúbrica o política y un conjunto de hasta 26 opciones candidatas, y devuelve probabilidades calibradas sobre las letras `A`..`Z` a través de la cabeza `choice_lm` acoplada al `lm_head`, con 0 tokens generados.
+Tetractys Nano (v3.1.0) es un modelo derivado por fine-tuning de `google/gemma-4-E2B-it` (Google DeepMind), publicado por el usuario nbKPS bajo licencia Apache-2.0. No es un modelo generativo al uso: funciona como motor de decisión calibrado que, en lugar de emitir cadenas de razonamiento token a token, lee el estado completo (texto y, opcionalmente, imagen PNG/rgb24, audio WAV/pcm_f32, vídeo con audio sincronizado o PDF multipágina) junto con una política/rúbrica y un conjunto de opciones candidatas, y puntúa directamente las probabilidades calibradas de las letras `A`..`Z` desde la proyección de salida del modelo (`choice_lm`) en un único forward pass con cero tokens generados.
 
-El modelo conserva el backbone multimodal completo de Gemma 4 E2B (35 capas de texto, torre de visión y torre de audio) y añade cinco "órganos" operativos nativos en un único archivo safetensors: `choice`, `noul` (sí/no con negación), `score` (escala ordinal), `route` (enrutado a flotas de modelos) y `urgency` (triaje de urgencia en 5 niveles). Su propuesta diferencial es la ausencia total de dependencias Python en inferencia: se sirve con runtimes en C++20 (`annul_nano_serve`) o Rust (`kith-incubator`), sin PyTorch ni pickle, con licencia Apache-2.0 íntegra.
+El modelo integra cinco tipos de decisión en un solo archivo safetensors: elección múltiple (`choice`), sí/no (`noul`), puntuación ordinal (`score`), enrutamiento de modelo (`route`) y urgencia. Su propuesta diferencial es el despliegue sin PyTorch ni pickle: se sirve con `annul_nano_serve` (C++20 puro sobre Apple Metal) o con `kith-incubator` (Rust puro sobre Metal, Vulkan y CPU), manteniendo los pesos en BF16/F32 sin cuantización de 4 bits.
 
-Es relevante ahora porque propone un patrón alternativo a la generación con cadena de pensamiento para tareas de decisión de baja latencia y alta determinismo: en lugar de producir prosa razonada, puntúa opciones en una pasada con calibración explícita (`tau = 9.26`), lo que encaja en puertas de política, enrutado de herramientas y triaje operativo donde la latencia y la reproducibilidad importan más que la fluidez del texto.
+Los metadatos del Hub indican 5.104.337.477 parámetros y un repositorio de 20,5 GB. La model card reporta 3,89 GB de memoria GPU en Apple Metal con embeddings mapeados en host y 10,2 GB en disco. Está orientado a clasificación de texto y decisiones multimodales en inglés, con benchmarks propios (DecideBench v1/v2, MMMU-Pro, MMAU) que muestran mejoras incrementales sobre la versión v3.0.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Gemma 4 E2B: 35 capas de texto, hidden_size 1536, MQA 8:1, atención híbrida deslizante/global con head_dim 256 y global_head_dim 512, 20 capas KV compartidas, PLE 256, GeGLU de doble ancho, final_logit_softcapping 30.0) + torre de visión y torre de audio |
-| Parametros totales | 5.104.337.477 (según metadatos del Hub); 1.954 tensores base (1.951 BF16 + 3 F32) |
-| Parametros activos | No es MoE; no disponible |
-| Longitud de contexto | 4096 tokens (`max_seq=4096`) |
-| Tipos de cuantizacion | Sin cuantización Q4; pesos BF16 y F32 (embeddings mapeados en host) |
+| Arquitectura | Transformer derivado de `google/gemma-4-E2B-it` (Gemma 4), con torres de visión y audio; capas con atención deslizante y proyecciones `q_proj`/`o_proj` plegadas de rango 16 en capas 15-34 |
+| Parametros totales | 5.104.337.477 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card menciona estados de más de 900 caracteres y capas de ventana deslizante) |
+| Tipos de cuantizacion | Sin cuantización de 4 bits; pesos en BF16/F32 |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors` + `config.json` + `tokenizer.json`), formato de bundle `nano-v3-gemma4-safetensors` |
+| Formato de pesos | safetensors (un único archivo con los cinco tipos de decisión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it` y conserva 1.819 tensores byte a byte idénticos al original, incluidos los 1.411 tensores de las torres de visión y audio y las capas 0 a 6. Sobre las capas 7 a 14 (proyecciones q/k/v/o) y 15 a 34 (q/o/gate/up/down) se han plegado 132 proyecciones con LoRA de rango 32, de modo que no queda ningún tensor LoRA en tiempo de ejecución. Se añaden tres tensores F32 propios de la cabeza de decisión (`choice_lm.e_letters` de forma [26, 1536], `choice_lm_on` y `choice_lm.log_tau` con `tau = 9.26`) y se omiten 60 tensores k_proj/v_proj/k_norm de las capas superiores KV compartidas (15 a 34), innecesarios en la pasada única con `T = 1`.
+El modelo parte de `google/gemma-4-E2B-it` y conserva su pila multimodal: torre de visión, torre de audio centrada en voz y capas transformer con atención deslizante. Sobre esa base se añade una cabeza de decisión (`choice_lm`) que reutiliza la proyección de salida existente para puntuar letras candidatas, con una temperatura recalibrada (`choice_lm.log_tau`, `tau = 11.32`). La actualización v3.1.0 introduce una pérdida de alineamiento semántico solo de entrenamiento sobre 40 proyecciones `q_proj`/`o_proj` plegadas de rango 16 en las capas 15-34, lo que mantiene las representaciones de decisión alineadas con el significado de la opción correcta y evita el colapso. Según la model card, 1.913 de los 1.954 tensores totales, todas las capas 0-14 y los 1.411 tensores de visión y audio son idénticos byte a byte a v3.0.1.
 
-La innovación central es la cabeza `choice_lm`: en lugar de decodificar tokens, extrae los logits de las letras `A`..`Z` desde el `lm_head` acoplado y los escala por la temperatura calibrada `tau`, devolviendo distribuciones de probabilidad calibradas en una sola pasada. El modelo soporta de forma nativa cinco modalidades dentro del mismo bundle de decisión (`media[]` en `/v1/decide`): texto, imagen (PNG nativo o `rgb24`), audio (WAV nativo o `pcm_f32` a 16 kHz), vídeo con audio sincronizado (extraído con `ffmpeg` local) y PDF multipágina (rasterizado con `pdftoppm` o `mutool`), sin servicios externos de OCR ni ASR. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO en el finetune.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. Las innovaciones destacadas son de inferencia y despliegue: encuadre de la pregunta al inicio (`--sandwich-ask auto`) para que las capas de ventana deslizante no pierdan la consigna en estados largos o con adjuntos multimedia; promedio cíclico de órdenes de opciones (`--choice-perms 4`) reutilizando la caché KV compartida del prompt y emitiendo señales de desacuerdo (`perm_js_div`, `perm_agree_rate`); y un sidecar opcional de eventos de audio (`MIT/ast-finetuned-audioset-10-10-0.4593`, BSD-3-Clause, no incluido en los pesos) ejecutado en CPU para sonidos y música que la torre de audio de Gemma 4 no cubre.
 
 ## Capacidades
 
-- Clasificación calibrada de opciones únicas en una pasada, con hasta 26 candidatos (`A`..`Z`) y 0 tokens generados.
-- Decisión binaria con manejo de negación mediante el órgano `noul` (sí/no + negación).
-- Puntuación ordinal según rúbrica mediante el órgano `score`, con ajuste `score_trim_tilt`.
-- Enrutado declarativo a flotas de modelos mediante el órgano `route` (marginalización sobre perfiles de flota).
-- Triaje de urgencia en 5 niveles mediante el órgano `urgency`, con puerta determinista de disparo y hechos (`facts`).
-- Inspección multimodal fundamentada: imagen, audio, vídeo con audio sincronizado y PDF multipágina en la misma pasada.
-- Puertas de política y enrutado entre uso de herramientas y abstención.
-- Capacidad multilingüe limitada al inglés.
-- No es un asistente conversacional ni un generador de prosa o código extenso; no se documenta soporte de tool calling en el sentido habitual de function calling generativo, sino enrutado de decisiones.
+- Clasificación y decisión calibrada en un solo forward pass con cero tokens generados.
+- Cinco tipos de decisión integrados: `choice` (hasta 26 opciones), `noul` (sí/no), `score` (ordinal), `route` (enrutamiento de modelo) y `urgency`.
+- Entrada multimodal: texto, imagen nativa PNG/`rgb24`, audio WAV/`pcm_f32`, vídeo con audio sincronizado vía `ffmpeg` y PDF multipágina vía `pdftoppm`/`mutool`.
+- Puntuación de opciones con probabilidades calibradas y señales de confianza (`perm_js_div`, `perm_agree_rate`).
+- Encuadre automático de la pregunta al inicio para estados largos o con adjuntos.
+- Sidecar opcional de eventos de audio para sonido y música.
+- Servido nativo en C++20 (`annul_nano_serve`) y Rust (`kith-incubator`) sin PyTorch ni pickle.
+- Soporte de inglés únicamente.
+- No disponible: tool calling, modo de razonamiento con etiquetas think, generación de texto libre o capacidades de agente multi-paso.
 
 ## Casos de uso
 
-- Puertas de política en producción: el modelo evalúa en una pasada si una petición cumple una rúbrica editable por el operador y devuelve la probabilidad calibrada de cada opción, lo que permite fijar umbrales reproducibles sin generar texto.
-- Enrutado de consultas a flotas de modelos: con el órgano `route`, Nano decide a qué modelo mayor derivar una petición (por ejemplo, derivaciones simbólicas densas o OCR complejo) en función de perfiles de flota declarativos, actuando como primera etapa de un pipeline jerárquico.
-- Triaje de urgencia en atención al cliente: el órgano `urgency` clasifica tickets en 5 niveles con disparadores deterministas, adecuado para colas de soporte donde la latencia y la consistencia entre ejecuciones son críticas.
-- Inspección documental multimodal: el modelo lee PDF multipágina rasterizado o imágenes PNG junto con una rúbrica y puntúa opciones directamente, sin depender de servicios externos de OCR.
-- Moderación y abstención: el órgano `noul` permite decidir sí/no con negación sobre contenido o peticiones, útil como filtro previo antes de invocar un modelo generativo.
-- Evaluación automática por rúbrica: el órgano `score` puntúa respuestas o artefactos en una escala ordinal, aprovechable en pipelines de evaluación de calidad donde se requiere calibración explícita.
-- Despliegue en entornos sin Python: al servirse con runtimes C++20 o Rust sobre Metal, Vulkan o CPU, encaja en appliances on-premise y sistemas embebidos donde no se admite un stack PyTorch.
+- Enrutamiento de peticiones entre modelos: el tipo `route` permite decidir en un forward pass qué modelo o herramienta debe atender una consulta, con latencia baja y sin generar tokens intermedios.
+- Control de políticas y gating de herramientas: el tipo `noul` sirve para aprobar o denegar acciones en pipelines automatizados según una rúbrica explícita, con probabilidades calibradas y señal de desacuerdo.
+- Triaje de urgencia operativa: el tipo `urgency` puntúa tickets o alertas en una escala ordinal, adecuado para colas de soporte o monitorización donde se requiere determinismo y coste predecible.
+- Evaluación con rúbrica de respuestas: el tipo `score` permite puntuar salidas de otros modelos frente a criterios definidos, útil en pipelines de evaluación automática.
+- Inspección multimodal con fundamento: el modelo acepta imágenes, audio, vídeo y PDF junto a las opciones candidatas, lo que permite clasificar documentos escaneados o clips de audio sin un pipeline de OCR o ASR separado.
+- Clasificación de audio con sidecar: combinando los pesos con `--choice-perms 4` y el sidecar AST se alcanza un 61,00% en MMAU test-mini con opciones barajadas, frente al 51,60% de la línea base v3.0.1, lo que lo hace viable para etiquetado de sonido y música.
+- Detección de casos inciertos: las métricas `perm_js_div` y `perm_agree_rate` permiten derivar a revisión humana las decisiones con mayor desacuerdo; en DecideBench v2 el cuartil de menor desacuerdo obtiene un 85,7% frente al 48,2% del cuartil de mayor desacuerdo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento proporcionado es la paridad numérica entre runtimes: `max|Δp| = 0.000660` entre `annul_nano_serve` (C++20) y el motor de referencia en Rust. Se reportan también consumos de memoria: 3.890 GB de GPU en Apple Metal y 4.034 GB de GPU en AMD Vulkan RDNA4, con embeddings mapeados en host y 10.2 GB en disco.
+| Benchmark | v3.1.0 (configuración) | v3.0.1 (línea base) | Delta |
+|---|---|---|---|
+| MMMU-Pro 10 opciones (1.730 ítems) | 25,72% (445/1.730), ECE 0,0415 | 23,64% (409/1.730) | +2,08 puntos |
+| DecideBench v1 (400 ítems) | 87,00% / 74,50% pair | 85,75% / 72,00% | +1,25 / +2,50 puntos |
+| DecideBench v2 (450 ítems, `1/off`) | 63,33% / 35,11% pair | 63,33% / 35,56% | 0 / -0,45 puntos |
+| DecideBench v2 (`--sandwich-ask auto`) | 65,33% / 38,22% pair | 63,33% / 35,56% | +2,00 / +2,66 puntos |
+| MMAU test-mini (1.000 clips, `1/off`) | 51,70% (517/1.000) | 51,60% | +0,10 puntos |
+| MMAU test-mini (`--sandwich-ask auto`) | 53,70% (537/1.000) | 51,60% | +2,10 puntos |
+| MMAU test-mini (`4/auto`) | 56,50% (565/1.000) | 51,60% | +4,90 puntos |
+| MMAU test-mini (pila completa con sidecar AST) | 61,00% (610/1.000) | 51,60% | +9,40 puntos |
+
+Desglose de la pila completa de audio: Sound 63,36% (+15,31), Music 58,68% (+11,37), Speech 60,96% (+2,40). En MMAU con `1/off`, Music baja de 48,20% a 47,31% y Sound se mantiene en 48,05%, mientras Speech sube de 58,56% a 59,76%. La comprobación de seguridad con 8 prompts reporta 5/5 rechazos en prompts dañinos y 3/3 respuestas en prompts benignos. La latencia mediana en Metal para DecideBench v2 con `--sandwich-ask auto` es de 4,33 s frente a 4,41 s. No hay datos de benchmarks comparativos con modelos externos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 3.890 GB de GPU en Apple Metal y 4.034 GB en AMD Vulkan RDNA4 según el autor; el repo ocupa 10.2 GB en disco (embeddings mapeados en host, sin cuantización Q4).
-- GPU recomendadas: Apple Silicon con Metal, AMD RDNA4 con Vulkan, y GPU NVIDIA/Intel vía Vulkan en el runtime Rust; no se detallan modelos concretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: sí, según las cifras de memoria reportadas para Metal y Vulkan RDNA4, aunque no se enumeran tarjetas específicas.
-- Opciones de despliegue: `annul_nano_serve` (C++20, repositorio `Kith-Precision-Services/annul`) y `kith-incubator serve-nano` (Rust, repositorio `Kith-Precision-Services/kith-incubator`) sobre Metal, Vulkan y CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor destaca 0 tokens generados por decisión como principal ventaja de latencia.
+- VRAM en inferencia: 3,89 GB de memoria GPU en Apple Metal con embeddings mapeados en host; 10,2 GB en disco. No hay cuantización de 4 bits, los pesos permanecen en BF16/F32.
+- GPU recomendadas: Apple Silicon con Metal (ruta nativa C++20 y Rust); AMD, NVIDIA e Intel mediante Vulkan en la implementación Rust; CPU como opción de respaldo.
+- Cabe en GPU de consumo: no disponible la lista concreta de tarjetas verificadas, aunque el consumo de 3,89 GB en Metal sugiere compatibilidad con GPUs de gama media-alta.
+- Despliegue: `annul_nano_serve` (C++20 puro) y `kith-incubator` (Rust puro). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia mediana de 4,33 s en Metal para DecideBench v2 con `--sandwich-ask auto`; no se publica throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tetractys Nano v3 | 5.104.337.477 | 4096 | Clasificación calibrada en una pasada, multimodal, runtimes C++20/Rust | Apache-2.0 | Hugging Face y OnPremModels |
-| google/gemma-4-E2B-it | No disponible en la informacion | No disponible en la informacion | Modelo base instructivo multimodal de Google DeepMind | No disponible en la informacion | Hugging Face |
-| Alternativas de clasificación dedicadas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Tetractys Nano v3.1.0 | 5.104.337.477 | no disponible | Decisión calibrada multimodal en un forward pass | Apache-2.0 | Hugging Face y OnPremModels |
+| google/gemma-4-E2B-it | no disponible | no disponible | Modelo base multimodal instructivo | no disponible | Hugging Face |
+| MIT/ast-finetuned-audioset-10-10-0.4593 | no disponible | no disponible | Clasificación de eventos de audio | BSD-3-Clause | Hugging Face (sidecar opcional) |
 
-No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada; el único punto de referencia claro es su modelo base, `google/gemma-4-E2B-it`, del que hereda el backbone multimodal y al que sustituye la generación libre por la cabeza de decisión `choice_lm`.
+No se dispone de comparativas con otros modelos de decisión o clasificadores multimodales de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un asistente conversacional ni un generador de código o prosa extensa: emite probabilidades calibradas, no texto de varios párrafos.
-- Contexto acotado a 4096 tokens de entrada.
-- Derivaciones simbólicas de varios pasos y OCR visual denso superan su capacidad de pasada única; el propio autor recomienda derivar esos casos a un modelo de razonamiento mayor mediante el órgano `route`.
-- Soporte de idiomas limitado al inglés.
-- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de Gemma 4 E2B, hereda los sesgos del modelo base no documentados aquí.
-- Riesgo de alucinación: el modelo no genera texto libre, pero la calibración de probabilidades depende de la temperatura `tau` y de las rúbricas introducidas por el operador; no se documentan evaluaciones de fiabilidad fuera de la paridad entre runtimes.
-- Restricciones de licencia: Apache-2.0 en el bundle publicado, si bien el modelo base `google/gemma-4-E2B-it` tiene su propia licencia que conviene verificar antes de uso comercial.
-- Caveat de producción: el modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, con fecha de creación en diciembre de 2026; la madurez y el soporte de la comunidad son limitados.
-- Los runtimes requieren compilación nativa (C++20 o Rust) y no se ofrece integración estándar con frameworks Python habituales.
+- Solo soporta inglés; no hay datos de rendimiento en otros idiomas.
+- No es un modelo generativo: no produce texto libre, tool calling ni razonamiento multi-paso.
+- Riesgo de alucinación no evaluado de forma estándar; el riesgo principal es una decisión incorrecta con confianza alta, mitigable con las señales de desacuerdo.
+- En MMAU con `1/off`, Music empeora ligeramente respecto a v3.0.1 (47,31% frente a 48,20%) y DecideBench v2 pierde 0,45 puntos en precisión de pares.
+- Los valores por defecto del servidor (`--choice-perms 1 --sandwich-ask off --audio-event-sidecar off`) no incluyen las mejoras de v3.1.0; hay que activarlas explícitamente.
+- En benchmarks de texto corto y orden canónico como DecideBench v1 conviene mantener `--choice-perms 1`; usar `--choice-perms 4` en medios o llamadas sensibles al orden.
+- El sidecar AST no está incluido en los pesos y añade una dependencia externa (BSD-3-Clause) ejecutada en CPU.
+- El límite de opciones es de 26 (`A`..`Z`).
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base `google/gemma-4-E2B-it` puede tener condiciones propias no detalladas en la información disponible; conviene verificarlas antes de producción.
+- El repositorio ocupa 20,5 GB, lo que condiciona el almacenamiento y la distribución.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nbKPS/Tetractys-Nano
 - OnPremModels: https://onpremmodels.com/models/tetractys-nano
-- Runtime C++20 (annul): https://github.com/Kith-Precision-Services/annul
-- Especificación multimodal: https://github.com/Kith-Precision-Services/annul/blob/main/docs/design/gemma4-multimodal/SPEC.md
-- Runtime Rust (kith-incubator): https://github.com/Kith-Precision-Services/kith-incubator
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Modelo base: google/gemma-4-E2B-it (referenciado en la model card; sin URL directa en la información disponible)
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Sidecar de audio AST: https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593

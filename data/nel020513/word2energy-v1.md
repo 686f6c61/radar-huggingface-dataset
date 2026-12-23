@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Word2Energy v1 es un modelo de representación léxica desarrollado por el usuario nel020513 que asigna a cada una de 150.000 palabras del inglés una distribución de probabilidad sobre espines binarios, modelada como un paisaje de energía de Ising. No es un modelo generativo de texto al uso: es un word embedding de tipo energy-based model (EBM) entrenado con ratios de partición exactos clásicos y pensado para explorar la compatibilidad con hardware probabilístico de bajo consumo (referencias a THRML y a la plataforma Z1 de Extropic AI).
+Word2Energy v1 es un checkpoint de investigación desarrollado por el usuario nel020513 que representa palabras en inglés como paisajes de energía Ising. En lugar de vectores densos convencionales (como en Word2Vec o GloVe), el modelo codifica cada uno de los 150.000 tipos de palabra del vocabulario como un grafo de 149 espines con sesgos y acoplamientos, de modo que la similitud semántica se calcula mediante el solapamiento de distribuciones de Boltzmann muestreadas con el simulador THRML sobre CPU.
 
-La arquitectura interna de cada palabra consta de 128 espines visibles, 21 selectores ocultos y 126 acoplamientos selector-a-visible, con dos espines visibles sin vecinos. El repositorio ocupa 0,2 GB con 41.250.129 parámetros totales en formato safetensors. El checkpoint se entrenó sobre la partición de entrenamiento de WikiText-103 (79.770.058 tokens en vocabulario) con una receta estilo skip-gram: ventana aleatoria de hasta cinco, cinco negativos por positivo, SGD, semilla 17 y cinco pasadas.
+El modelo está implementado en JAX y exporta sus pesos en formato safetensors (FP32, 165.000.988 bytes) junto con un vocabulario (`vocab.json`), un grafo de pares (`pair_graph.json`) y un CLI de inferencia en CPU. Se entrenó o construyó a partir del dataset Salesforce/wikitext, aunque la model card no detalla el procedimiento de entrenamiento ni el número de tokens.
 
-Su relevancia actual es de investigación: demuestra que se pueden aprender representaciones léxicas como distribuciones de Boltzmann sobre grafos de Ising y muestrearlas mediante Gibbs sampling con la librería THRML, sin depender de Transformers ni de endpoints de inferencia alojados. Es un release experimental, no un modelo listo para producción.
+Su relevancia radica en explorar una alternativa basada en modelos de energía y hardware termodinámico (THRML, Z1) al embedding clásico, con un panel de evaluación reproducible de recuperación de sinónimos sobre WordNet 3.0. Es un checkpoint de investigación con 39 descargas y 1 like, no un modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Energy-based model de Ising por palabra (128 espines visibles, 21 selectores ocultos, 126 acoplamientos selector-visible) |
-| Parametros totales | 41.250.129 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje autoregresivo) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el export por palabra usa NumPy) |
-| Idiomas soportados | Inglés (150.000 tipos de palabra) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (con exportación a .npz por palabra) |
+| Arquitectura | Modelo de energía Ising (word-embedding); 149 espines por palabra |
+| Parámetros totales | 41.250.129 (metadatos Hub) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos FP32) |
+| Idiomas soportados | inglés (en) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (FP32), más checkpoint Equinox (.eqx) y exportación NPZ |
 
 ## Arquitectura y entrenamiento
 
-Cada palabra se representa mediante un grafo de Ising con energía E(v,s) = −Σ h_i v_i − Σ a_b s_b − Σ J_bj s_b v_(6b+j), donde v son 128 espines visibles y s son 21 selectores ocultos. Cada selector controla un grupo disjunto de seis espines visibles, y dos espines visibles no tienen vecinos. Los espines toman valores −1 y +1 con β = 1, y la energía es adimensional. La probabilidad de una configuración es P(v,s) = exp(−E(v,s))/Z.
+Word2Energy representa cada palabra como un programa Ising de 149 espines con sesgos (`bias`) y acoplamientos (`weights`), simulable con THRML. La similitud entre dos palabras se obtiene calculando el solapamiento entre sus distribuciones de probabilidad marginal; una distancia menor indica mayor solapamiento. El modelo incluye además un grafo de pares de 298 espines y 380 aristas (por ejemplo, para el par *bank*–*money*) pensado para experimentos de backend.
 
-El muestreo se realiza con Gibbs sampling alternando los dos bloques de color de THRML: una cadena por palabra, ocho barridos de calentamiento, 32 muestras, semilla 1818 combinada con el ID de vocabulario y lotes de 512. Las probabilidades de los selectores se estiman promediando sus probabilidades condicionales dadas las hojas muestreadas; el host enumera los 64 estados visibles condicionales a cada valor de selector y los mezcla con esas estimaciones, resolviendo analíticamente los dos espines libres. La distancia entre palabras se calcula como suma negativa de logaritmos de solapamientos (equivalente a distancia de Hellinger) a lo largo de los 21 módulos y los dos espines libres.
-
-El entrenamiento utilizó ratios de partición exactos clásicos sobre WikiText-103, con 79.770.058 tokens en vocabulario, ventana aleatoria de hasta cinco, cinco negativos por positivo, SGD, semilla 17 y cinco pasadas. Existe además un grafo de pares en `pair_graph.json` con 298 espines y 380 aristas (128 acoplamientos cruzados con signo), aunque la CLI compara distribuciones por separado y no muestrea ese grafo conjuntamente.
+La model card no especifica la arquitectura de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO ni objetivos de pérdida). El único dato de datos de entrenamiento es el dataset Salesforce/wikitext. El checkpoint se distribuye con un CLI (`w2e.py`) que verifica hashes de pesos y vocabulario, estructura del grafo y una muestra de probabilidades del selector. La ejecución física en hardware Z1 no está verificada; todas las mediciones son en CPU clásica o con el simulador THRML en CPU.
 
 ## Capacidades
 
-- Asignación de una distribución de probabilidad sobre espines binarios a cada una de 150.000 palabras inglesas.
-- Comparación entre dos palabras mediante distancia y solapamiento (overlap de 1 indica distribuciones idénticas).
-- Búsqueda de vecinos más cercanos sobre el vocabulario completo mediante muestreo de los 150.000 grafos y ranking por distancia de Hellinger.
-- Exportación de los campos y acoplamientos aprendidos de una palabra a formato .npz.
-- Verificación de integridad: SHA-256 de pesos y vocabulario, comprobación del grafo de pares y comparación de 512 representaciones muestreadas frente a las probabilidades analíticas del selector (umbral RMSE de 0,04 como smoke check).
-- Muestreo de un fixture de pares de 14 espines frente a 16.384 estados enumerados.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes: no es un modelo de lenguaje.
+- Representación de 150.000 tipos de palabra en inglés como paisajes de energía Ising.
+- Cálculo de similitud semántica mediante solapamiento de distribuciones (distancia menor = mayor solapamiento).
+- Búsqueda de vecinos más cercanos sobre el vocabulario completo (149.999 candidatos por consulta).
+- Recuperación de sinónimos, asociaciones y nombres propios (no solo sinónimos).
+- Exportación de programas Ising de una palabra a NPZ (`w2e.py export`).
+- Comparación de distribuciones de palabras individuales vía CLI (`w2e.py compare`).
+- Inferencia en CPU con JAX y el simulador THRML; la primera llamada incluye compilación JAX.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Investigación en representaciones léxicas basadas en energía: permite estudiar cómo se organiza el vocabulario inglés en paisajes de Ising y comparar distancias de Hellinger entre palabras con métricas clásicas de embeddings.
-- Exploración de similitud semántica: el comando `nearest` devuelve los 1–100 vecinos más cercanos de una palabra (por ejemplo, para `king` la ejecución de referencia devolvió prince, munster, pretender, queen, darnley, harclay, crown, thelburg, coenwulf y amalric), útil para analizar asociaciones y nombres propios.
-- Prototipado de hardware probabilístico: el modelo sirve como banco de pruebas para evaluar la compatibilidad de grafos de Ising con plataformas como Z1 de Extropic AI, aunque la propia model card advierte de que la compatibilidad física, la velocidad y el ahorro energético no están verificados.
-- Extracción de parámetros para simuladores: `export bank bank.npz` permite obtener los campos y acoplamientos de una palabra concreta para alimentar simuladores externos o análisis propios sin ejecutar el sampler.
-- Validación de pipelines de muestreo: `run_fixture_thrml.py` compara un fixture de 14 espines con 16.384 estados enumerados, útil para verificar implementaciones de Gibbs sampling antes de escalar.
-- Docencia y divulgación sobre modelos de Boltzmann: la formulación explícita de energía y partición, junto con la CLI, facilita explicar EBM y muestreo de Gibbs con un caso concreto y reproducible.
+- Recuperación de sinónimos y asociaciones léxicas: el CLI `nearest` permite consultar los 10 vecinos más cercanos de una palabra sobre 149.999 candidatos, útil para explorar relaciones semánticas en inglés.
+- Investigación en modelos de energía: el checkpoint permite reproducir experimentos de embeddings basados en Ising y comparar con embeddings vectoriales clásicos.
+- Experimentos con hardware termodinámico: el grafo de pares de 298 espines y 380 aristas está pensado para probar backends de muestreo (THRML, Z1), aunque la ejecución en Z1 no está verificada.
+- Evaluación reproducible de recuperación: el script `benchmark.py` con WordNet 3.0 permite medir MRR@10, Hit@10 y Recall@10 sobre 60 consultas fijas.
+- Validación de backends de muestreo: `run_fixture_thrml.py` compara medias de espines y aristas muestreadas con valores exactos (RMSE de espín 0,00357 y de arista 0,00461 en CPU).
+- Exportación de programas Ising: `w2e.py export bank bank.npz` extrae sesgos y acoplamientos de una palabra para su uso en simuladores externos.
+- Análisis léxico exploratorio: la búsqueda puede devolver asociaciones y nombres además de sinónimos, útil para estudiar el espacio semántico inducido por el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una ejecución de referencia en CPU para `king` (vecinos: prince, munster, pretender, queen, darnley, harclay, crown, thelburg, coenwulf, amalric) y una distancia estimada entre `king` y `queen` de 1,3573, además de un smoke check con umbral RMSE de 0,04 sobre 512 representaciones muestreadas.
+Panel de recuperación de sinónimos sobre 60 consultas fijas (WordNet 3.0, 149.999 candidatos por consulta, 434 de 476 pares consulta–sinónimo en vocabulario):
+
+| Ejecución de referencia | MRR@10 | Hit@10 | Recall@10 |
+|---|---:|---:|---:|
+| Exacta en CPU | 0,121151 | 13/60 (21,67 %) | 0,072751 |
+| THRML en CPU, semilla 1818 | 0,122540 | 13/60 (21,67 %) | 0,072751 |
+
+La ejecución muestreada usó una cadena por palabra, ocho barridos de calentamiento y 32 muestras. Para *like*, el primer sinónimo coincidente pasó de la cuarta a la tercera posición; los otros 59 rangos recíprocos coincidieron. El autor advierte que la diferencia es una observación de una sola semilla y que el panel es de desarrollo, sin establecer ventaja general de un método sobre otro.
+
+Precisión del simulador (fixture de 14 espines): RMSE de espín 0,00357 y RMSE de arista 0,00461.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el muestreo de la CLI se ejecuta en CPU; Windows es la plataforma de referencia y los wheels de otras plataformas pueden variar.
-- VRAM estimada: no aplica; no se requiere GPU para la CLI ni para el export con NumPy y Safetensors.
-- GPU recomendadas: no disponible (no se documenta uso de GPU).
-- Cabe en consumer GPU: no aplica, el modelo corre en CPU.
-- Opciones de despliegue: loader Python independiente (`energy_embedding.EnergyEmbedding`), CLI `w2e.py` y librería THRML; no requiere Transformers ni endpoint alojado.
-- Latencia y throughput: no disponibles; `nearest` muestrea los 150.000 grafos de palabras y descarta cada lote, sin caché de probabilidades precomputada. La model card indica que la velocidad y el ahorro energético en hardware físico están sin verificar.
-- Entorno: Python 3.13 en sistema de 64 bits, con `requirements.txt` del repositorio y `huggingface_hub` para la descarga.
+- VRAM: no aplica; la inferencia es en CPU. El checkpoint FP32 ocupa 165.000.988 bytes (repo de 0,3 GB).
+- GPU recomendadas: no disponible; no se requiere GPU.
+- Cabe en cualquier CPU con Python 3.13 y JAX instalado; el simulador THRML muestrea un grafo de 149 espines por palabra en CPU.
+- Despliegue: CLI propio (`w2e.py`), script de benchmark (`benchmark.py`), fixture de backend (`run_fixture_thrml.py`) y carga en Python vía `equinox_export.load_eqx`. No hay integración documentada con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: la primera llamada incluye compilación JAX; el arranque incluye carga, comprobaciones SHA, compilación y prueba del muestreador. Cada búsqueda escanea 149.999 candidatos. No se publican cifras concretas de latencia; el benchmark comparte el cálculo de candidatos entre consultas, por lo que dividir `ranking_seconds` entre 60 subestima la latencia de una consulta individual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Word2Energy v1 | EBM de Ising por palabra | 41.250.129 | No aplica | No disponible | Hugging Face (nel020513/word2energy-v1) |
-| word2vec (skip-gram) | Word embedding clásico | No disponible | No aplica | No disponible | Múltiples implementaciones |
-| GloVe | Word embedding por coocurrencia | No disponible | No aplica | No disponible | Descarga pública |
-| FastText | Word embedding con subpalabras | No disponible | No aplica | No disponible | Descarga pública |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Word2Energy v1 con estas alternativas; la comparación se limita a la naturaleza del modelo y a su disponibilidad.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible. Como referencia cualitativa, los embeddings vectoriales clásicos (Word2Vec, GloVe, FastText) representan palabras con vectores densos y similitud coseno, mientras que Word2Energy usa paisajes Ising de 149 espines y solapamiento de distribuciones; no se dispone de datos de parámetros, contexto ni rendimiento de esos modelos en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Es un release de investigación: la compatibilidad con hardware físico Z1, la velocidad y el ahorro energético no están verificados.
-- El umbral RMSE de 0,04 de `verify` es un smoke check y no certifica el mezclado (mixing) para todas las palabras.
-- El solapamiento entre dos palabras no es una probabilidad de sinonimia; un valor de 1 indica distribuciones idénticas, no equivalencia semántica.
-- Los rankings de vecinos pueden incluir nombres propios y asociaciones; el muestreo y las versiones de las librerías pueden alterar rankings cercanos.
-- Solo cubre inglés y un vocabulario fijo de 150.000 tipos de palabra; no hay soporte multilingüe ni de subpalabras.
-- No es un modelo generativo: no produce texto, código ni razonamiento, y no soporta tool calling ni agentes.
-- La licencia no está especificada, por lo que el uso comercial queda sin autorización explícita.
-- El grafo de pares de `pair_graph.json` es un export de investigación separado; la CLI no muestrea ese grafo conjuntamente y sus coordenadas de rejilla ideal no certifican un backend físico.
-- Requiere Python 3.13 en 64 bits y la disponibilidad de wheels de CPU puede variar según la plataforma.
+- Es un checkpoint de investigación con 39 descargas y 1 like; no está orientado a producción.
+- Licencia no disponible: no se puede confirmar el uso comercial.
+- Solo inglés; no hay capacidades multilingües.
+- No genera texto ni resuelve tareas de razonamiento, código o matemáticas.
+- El rendimiento en recuperación de sinónimos es bajo en términos absolutos (MRR@10 de 0,121; Hit@10 del 21,67 %), y el propio autor indica que los resultados no establecen ventaja frente a métodos alternativos.
+- La ejecución en hardware físico Z1 no está verificada; todas las mediciones son en CPU clásica o simulador THRML.
+- La diferencia entre ejecución exacta y muestreada se basa en una sola semilla (1818) y un panel de desarrollo.
+- El benchmark requiere descargar WordNet 3.0 por separado y verificar su SHA-256; el archivo y las etiquetas de sinónimos no se incluyen.
+- El formato Equinox por sí solo no garantiza compatibilidad con Z1 físico.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero las asociaciones devueltas por la búsqueda pueden incluir nombres o relaciones no sinónimas.
+- No se documenta el procedimiento de entrenamiento ni sesgos conocidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nel020513/word2energy-v1
-- Librería THRML: https://github.com/Extropic-AI/thrml
-- Dataset WikiText-103: https://huggingface.co/datasets/Salesforce/wikitext
-- Paper de referencia (Pointer Sentinel Mixture Models): https://arxiv.org/abs/1609.07843
-- Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/en/guides/cli
+- Hugging Face: https://huggingface.co/nel020513/word2energy-v1
+- WordNet 3.0 (archivo): https://wordnetcode.princeton.edu/3.0/WNdb-3.0.tar.gz
+- WordNet (términos y uso comercial): https://wordnet.princeton.edu/license-and-commercial-use

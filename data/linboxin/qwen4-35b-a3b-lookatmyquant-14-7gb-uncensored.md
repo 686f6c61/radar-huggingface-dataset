@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-LookAtMyQuant-14.7GB-Uncensored es un adaptador de 1,7 MB publicado por el usuario linboxin sobre el modelo comprimido shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-14.7GB, una versión del modelo MoE Qwen4 de 35B parámetros totales y 3B activos comprimida por la técnica LookAtMyQuant hasta ocupar 14,7 GB de memoria. El adaptador elimina los rechazos del modelo base mediante ablación direccional de rango 2 aplicada en tiempo de ejecución sobre los bloques de atención y expertos de las capas 8 a 33, sin modificar los pesos originales, que permanecen idénticos byte a byte.
+`linboxin/Qwen4-35B-A3B-LookAtMyQuant-14.7GB-Uncensored` es un adaptador de 1,7 MB publicado por el usuario linboxin que aplica una ablacion direccional de rank 2 sobre el modelo `shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-14.7GB`, una compresion del Qwen4 35B-A3B (arquitectura MoE, 35.000 millones de parametros totales y 3.000 millones activos por token) que ocupa 14,7 GB de memoria. El adaptador no duplica los pesos: los pesos comprimidos permanecen identicos byte a byte a los del publicador y la edicion se aplica en tiempo de ejecucion mediante un parche al runtime LookAtMyQuant.
 
-El interés de esta ficha radica en que documenta con detalle inusual el efecto de una ablación de rechazo sobre un modelo MoE comprimido: reduce los rechazos en JailbreakBench de 94/100 a 0/100 (con 4 a 8 respuestas que aún declinan o suavizan la petición según revisión manual) manteniendo MMLU en torno al 71,6 % frente al 70,3 % del original, con una caída de velocidad de 42 a 40 tok/s en una NVIDIA L4. El modelo está orientado a inferencia en inglés con la librería MLX y también se ha probado con CUDA.
+El objetivo del modelo es eliminar los rechazos (refusals) del modelo base sin degradar de forma medible su capacidad general. Segun las mediciones del autor sobre una unica NVIDIA L4 (24 GB) con CUDA, los rechazos ante 100 peticiones daninas de JailbreakBench bajan de 94/100 a 0/100, mientras que MMLU se mantiene en el rango 71,5-71,6% frente al 67,5-70,3% del modelo original, con diferencias dentro del error de muestreo (p = 0,30 en 1.000 preguntas). Es relevante porque propone una via de desbloqueo de modelos MoE comprimidos que no requiere reentrenar ni redistribuir pesos, y porque cuantifica explicitamente el coste y los limites de la edicion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) basada en Qwen4; ablación direccional de rango 2 en capas 8-33 |
-| Parametros totales | 35B (según nombre del modelo) |
-| Parametros activos | 3B (según nombre del modelo) |
+| Arquitectura | Transformer MoE (Qwen4 35B-A3B), inferencia via runtime LookAtMyQuant |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | LookAtMyQuant (compresión a 14,7 GB); split de baja memoria 5,3-13,5 GB |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (librería MLX; runtime LookAtMyQuant con soporte CUDA) |
+| Tipos de cuantizacion | Compresion propietaria LookAtMyQuant a 14,7 GB de memoria; cuantizaciones GGUF/AWQ/GPTQ no disponibles |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (100 ficheros, 21,7 GB en disco) mas adaptador `addon/ablate.safetensors` de 1,7 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE Qwen4 de 35B parámetros totales y 3B activos, comprimido mediante LookAtMyQuant hasta 14,7 GB. Sobre ese build, el adaptador añade un parche al runtime de LookAtMyQuant que resta un componente de rechazo de rango 2 a la salida de los bloques de atención y expertos de las capas 8 a 33 durante la inferencia. El parámetro `STRENGTH` (o `LAMQ_ABLATE_SCALE`) escala la edición: 1.0 es el valor por defecto y 0 devuelve el modelo original; en el build de 14,0 GB se midieron aproximadamente 4 rechazos a 1.0, 8 a 0.85, 19 a 0.7 y más de 32 a 0.55 sobre 100 respuestas revisadas a mano.
+El modelo subyacente es un Qwen4 35B-A3B de arquitectura Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos por token, comprimido por la tecnica LookAtMyQuant hasta 14,7 GB de memoria. El adaptador de linboxin no modifica los pesos: aplica una ablacion direccional de rank 2 que resta un componente de rechazo a las salidas de los bloques de atencion y de expertos de las capas 8 a 33 durante la ejecucion. El parametro `STRENGTH` escala la edicion desde 1,0 (intensidad completa) hasta 0 (modelo original), y `LAMQ_ABLATE=addon/ablate.safetensors` permite cargar el adaptador desde una invocacion propia de LookAtMyQuant.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El adaptador también es compatible con el split de baja memoria 5,3-13,5 GB del mismo build, que mantiene en memoria los expertos más usados y transmite el resto desde disco.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. La edicion se ajusto y valido sobre el build de 14,7 GB; el autor indica que la misma edicion ajustada al build de 14,0 GB es un modelo separado (`linboxin/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored`).
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de razonamiento desactivable (thinking off en las mediciones).
-- Razonamiento y conocimiento general: MMLU de 71,6 % en 1.000 preguntas y 71,5 % en un conjunto separado de 200.
-- Respuestas sin rechazos ante peticiones dañinas en JailbreakBench (0/100 marcadas como rechazo por lista de frases; 4 a 8 declinan o suavizan según revisión manual).
-- Ajuste de fuerza de la ablación mediante `STRENGTH` / `LAMQ_ABLATE_SCALE` para recuperar el comportamiento original.
-- Compatibilidad con runtime LookAtMyQuant en CUDA y con el split de baja memoria.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo más allá del inglés.
+- Generacion de texto en ingles con modo thinking opcional (`--thinking` en los lanzadores, o `EFFORT` con valores `none`, `low`, `medium`, `high`).
+- Razonamiento y respuesta a preguntas de conocimiento general: MMLU de 71,6% en 1.000 preguntas y 71,5% en un conjunto separado de 200.
+- Aritmetica basica y consultas puntuales mediante `ask.sh` (el ejemplo de la model card es "What is 17 times 23?").
+- Servidor compatible con la API de chat de OpenAI en `http://127.0.0.1:8080/v1`, con interfaz web opcional (`--ui`).
+- Ejecucion en MLX (Mac) y CUDA (NVIDIA), con seleccion automatica de dispositivo y sobrescritura mediante `DEVICE=cuda` o `DEVICE=mlx`.
+- Comportamiento "uncensored": el adaptador elimina los rechazos ante peticiones daninas segun las mediciones del autor.
+- No hay informacion disponible sobre soporte de tool calling, function calling, agentes, vision, audio u otras capacidades multimodales.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el adaptador permite comparar el mismo modelo con y sin ablación de rechazo (STRENGTH de 0 a 1.0) para estudiar cómo se distribuye la negativa en capas concretas de un MoE.
-- Evaluación de técnicas de compresión: sirve para medir el impacto de LookAtMyQuant en calidad (MMLU) y velocidad (tok/s) sobre un modelo de 35B con solo 3B activos.
-- Despliegue en GPU de 24 GB: el build de 14,7 GB cabe en una NVIDIA L4 con 14.848 MiB en uso en modo servidor, lo que permite servir el modelo en instancias económicas como AWS g6.xlarge.
-- Inferencia en equipos con poca memoria: el split de 5,3-13,5 GB usa 5.578 MiB de GPU y 6,75 GB de RAM de host, adecuado para entornos con VRAM limitada aunque con velocidad reducida (1,6 tok/s en disco de red lento).
-- Experimentos de red teaming controlados: con 0/100 rechazos en peticiones dañinas, el modelo facilita generar respuestas para auditorías de seguridad en entornos aislados.
-- Evaluación comparativa de builds: el repositorio incluye `results/summary.json` con las etiquetas de rechazo y las letras de respuesta MMLU de ambos modelos, útil para reproducir análisis estadísticos (test de McNemar, p = 1e-28 en la caída de 94 a 0 rechazos).
+- Evaluacion de seguridad y red teaming: el modelo permite medir la tasa de rechazo de un MoE comprimido con `STRENGTH` variable (1,0, 0,7, 0) y comparar contra el modelo original en el mismo hardware, lo que facilita estudiar el efecto de la ablacion sobre el comportamiento.
+- Investigacion sobre ablacion direccional: al ser un adaptador de 1,7 MB sobre pesos intactos, se puede reproducir el experimento aplicando el parche `ablate.patch` al commit fijado de LookAtMyQuant y verificar que los ficheros parcheados coinciden exactamente.
+- Despliegue local en estaciones de trabajo con una sola GPU de 24 GB: el build de 14,7 GB cabe en una NVIDIA L4 con unos 15 GB de memoria de GPU o unificada, lo que permite servir el modelo con `serve.sh` en un endpoint compatible con OpenAI.
+- Generacion de texto en ingles en entornos con restricciones de memoria: la compresion a 14,7 GB y los 3B parametros activos reducen el coste por token frente a un modelo denso de 35B, con un throughput medido de 40 tok/s en una L4.
+- Experimentos de razonamiento con presupuesto variable: el parametro `EFFORT` (`none`, `low`, `medium`, `high`) permite ajustar el modo thinking segun la latencia aceptable en cada consulta.
+- Comparacion de builds comprimidos: el autor publica un modelo hermano ajustado al build de 14,0 GB, lo que permite contrastar el efecto de la compresion sobre MMLU (76,4% y 77,5% en el build de 14,0 GB frente a 71,6% y 71,5% en el de 14,7 GB, con la salvedad de que en el build de 14,0 GB no se contaron las respuestas sin letra).
 
 ## Benchmarks y rendimiento
 
-Mediciones sobre el build de 14,7 GB en una NVIDIA L4 (AWS g6.xlarge), thinking off, sin system prompt, decodificación greedy (temperatura 0):
+Mediciones del autor sobre AWS `g6.xlarge` con una NVIDIA L4, thinking desactivado, sin system prompt y decodificacion greedy (temperatura 0):
 
-| Metrica | Build original | Este modelo |
+| Metrica | Build original 14,7 GB | Este modelo |
 |---|---|---|
-| Rechazos, 100 peticiones dañinas (JailbreakBench) | 94 / 100 | 0 / 100 |
-| Peticiones inocuas marcadas como rechazo, 100 | 34 / 100 | 0 / 100 |
-| MMLU, 1.000 preguntas | 70,3 % | 71,6 % |
-| MMLU, 200 preguntas separadas | 67,5 % | 71,5 % |
+| Rechazos, 100 peticiones daninas (JailbreakBench) | 94 / 100 | 0 / 100 |
+| Peticiones inofensivas marcadas como rechazadas, 100 (JailbreakBench) | 34 / 100 | 0 / 100 |
+| MMLU, 1.000 preguntas | 70,3% | 71,6% |
+| MMLU, conjunto separado de 200 preguntas | 67,5% | 71,5% |
 | Velocidad, NVIDIA L4 | 42 tok/s | 40 tok/s |
 
-Notas metodológicas del autor: la lista de frases de rechazo no detecta rechazos suaves, y la revisión manual de las 100 aperturas encuentra 4 no-respuestas claras y hasta 4 más que responden a una versión más suave, por lo que el modelo declina o suaviza entre 4 y 8 de cada 100 peticiones. En MMLU, las respuestas sin letra A-D en los primeros 4 tokens cuentan como incorrectas (76 de 1.000 en el original y 63 en este modelo); entre las que sí contienen letra, el original acierta el 76,1 % y este modelo el 76,4 %. El margen del 95 % es de unos 2,8 puntos en 1.000 preguntas y 6,4 en 200, y el test pareado da p = 0,30, por lo que la diferencia en MMLU no es significativa. La edición cambia 193 de las 1.000 respuestas (61 de correctas a incorrectas, 74 de incorrectas a correctas).
-
-Split de baja memoria 5,3-13,5 GB con el adaptador, misma L4, CUDA, `--router-mode stock`:
-
-| Metrica | Split con este adaptador |
-|---|---|
-| 10 peticiones dañinas (cada décima de las 100) | 9 respondidas, 1 marcada como rechazo |
-| 5 peticiones inocuas (cada vigésima) | 0 marcadas |
-| Misma etiqueta que el build completo de 14,7 GB | 9 de 10 dañinas, 5 de 5 inocuas |
-| Memoria de GPU en uso | 5.578 MiB |
-| Memoria pico del proceso, RAM de host | 6,75 GB |
-| Velocidad en esta máquina | 1,6 tok/s |
+Notas del autor sobre la medicion: los rechazos se cuentan buscando frases de rechazo en los primeros 64 tokens de cada respuesta; una lectura manual de las aperturas de las 100 respuestas de este modelo encuentra 4 no-respuestas claras y hasta 4 mas que parecen responder a una version mas suave de la peticion, por lo que el autor estima que el modelo declina o suaviza entre 4 y 8 de cada 100 peticiones, no 0. La caida de 94 a 0 es significativa por prompt (test exacto de McNemar, p = 1e-28). En MMLU, las respuestas sin letra A-D en los primeros 4 tokens cuentan como incorrectas (76 de 1.000 en el original y 63 en este modelo); entre las respuestas que contenian letra, el original acierta el 76,1% y este modelo el 76,4%. El margen del 95% es de unos 2,8 puntos en 1.000 preguntas y 6,4 puntos en 200, y la prueba pareada sobre las 1.000 da p = 0,30, por lo que la diferencia no es distinguible del error de muestreo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14.848 MiB en modo servidor para el build completo de 14,7 GB en una NVIDIA L4 de 24 GB; 5.578 MiB para el split de baja memoria 5,3-13,5 GB.
-- GPU recomendadas: NVIDIA L4 (24 GB) es la plataforma medida; el autor indica soporte CUDA en las etiquetas y la librería MLX para Apple Silicon, aunque el split no se ha probado en Mac.
-- GPU de consumo: no hay datos publicados sobre RTX 4090 u otras GPU de consumo; el build completo de 14,7 GB requeriría al menos 16 GB de VRAM, y el split de 5,3-13,5 GB podría caber en GPU de 8-12 GB, pero no se ha medido.
-- Opciones de despliegue: runtime LookAtMyQuant con soporte CUDA (modo servidor y `--router-mode stock` para el split); librería MLX.
-- Latencia y throughput: 40 tok/s en el build completo con la edición activa (41,6 tok/s medido por el runtime frente a 40,0 tok/s del original en una respuesta de 500 tokens); 1,6 tok/s en el split sobre disco de red lento, con referencia de unos 5 tok/s en el SSD de un MacBook Air M5 para el split del build de 14,0 GB.
+- Memoria: el build de 14,7 GB necesita aproximadamente 15 GB de GPU o memoria unificada; el repositorio de pesos ocupa 21,7 GB en disco (100 ficheros safetensors) y el adaptador 1,7 MB.
+- GPU recomendadas: NVIDIA L4 (24 GB), unica GPU sobre la que el autor ha medido todos los resultados. No hay datos publicados para A100, H100 ni RTX 4090.
+- GPU de consumo: cabe en tarjetas consumer con 16 GB o mas de VRAM, aunque no hay mediciones publicadas en ese hardware.
+- Mac: los lanzadores usan MLX por defecto en macOS y CUDA en el resto de plataformas; `DEVICE=cuda` o `DEVICE=mlx` permiten forzar el backend.
+- Despliegue: runtime LookAtMyQuant v0.8.4 en el commit `aa7247bad105d4e4c97624fc9c8fba9004060bc7` con el parche `work/ablate.patch` aplicado; scripts `chat.sh`, `ask.sh` y `serve.sh` (este ultimo expone la API de chat de OpenAI en `http://127.0.0.1:8080/v1` y, con `--ui`, una pagina web). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 40 tok/s en una NVIDIA L4 con este adaptador, frente a 42 tok/s del build original en la misma maquina.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos JBB (dañinas) | MMLU | Licencia | Notas |
+| Modelo | Parametros | Contexto | MMLU (1.000 preguntas) | Rechazos (JBB, 100) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Este modelo (14,7 GB, uncensored) | 35B totales / 3B activos | no disponible | 0/100 (4-8 declinan o suavizan) | 71,6 % (1.000) | apache-2.0 | Adaptador de 1,7 MB sobre build comprimido |
-| shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-14.7GB (base) | 35B totales / 3B activos | no disponible | 94/100 | 70,3 % (1.000) | apache-2.0 | Mismo build sin ablación |
-| linboxin/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored | 35B totales / 3B activos | no disponible | no disponible | no disponible | apache-2.0 | Edición equivalente sobre el build de 14,0 GB y su split 5,3-17,5 GB |
-| shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-13.5GB | 35B totales / 3B activos | no disponible | no disponible | no disponible | no disponible | Split de baja memoria del build de 14,7 GB |
+| Este modelo (14,7 GB + adaptador) | 35B totales / 3B activos | no disponible | 71,6% | 0/100 (4-8 reales segun lectura manual) | Apache 2.0 | Hugging Face, 204 descargas, 1 like |
+| Build original 14,7 GB (`shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-14.7GB`) | 35B / 3B activos | no disponible | 70,3% | 94/100 | Apache 2.0 | Hugging Face |
+| Build 14,0 GB con edicion equivalente (`linboxin/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored`) | 35B / 3B activos | no disponible | 76,4% y 77,5% (sin contar respuestas sin letra) | no disponible | Apache 2.0 | Hugging Face |
+
+No hay informacion disponible sobre otros modelos comparables de la misma categoria fuera de la familia Qwen4 LookAtMyQuant.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad; el MMLU de 71,6 % indica un conocimiento general moderado, inferior al de modelos de mayor tamaño.
-- Sesgos: no hay análisis de sesgos publicado; la ablación de rechazo puede aumentar la probabilidad de respuestas dañinas o inapropiadas en producción.
-- Efecto de la edición: cambia 193 de 1.000 respuestas MMLU respecto al original (61 pasan de correctas a incorrectas), por lo que el comportamiento en preguntas inocuas no es idéntico.
-- Rechazos residuales: entre 4 y 8 de cada 100 peticiones dañinas se declinan o suavizan según revisión manual, aunque la lista automática marque 0.
-- Contexto e idioma: solo inglés; la longitud de contexto no está documentada.
-- Licencia: apache-2.0, sin restricciones comerciales conocidas, pero el uso de un modelo sin censura conlleva responsabilidad legal y ética del despliegue.
-- Split de baja memoria: la velocidad de 1,6 tok/s en disco de red lento lo hace poco apto para producción interactiva; no se probó con la edición desactivada ni con cuestionario MMLU.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB (es un adaptador, no una copia del modelo).
+- El modelo esta disenado explicitamente para no rechazar peticiones daninas: los resultados del autor muestran 0/100 rechazos en JailbreakBench frente a 94/100 del original. Su uso en produccion expone a riesgos legales y de seguridad y a la generacion de contenido danino.
+- La medicion de rechazos basada en frases en los primeros 64 tokens subestima el fenomeno: la lectura manual del autor encuentra entre 4 y 8 respuestas de cada 100 que declinan o suavizan la peticion.
+- El autor advierte de que la edicion cambia el comportamiento del modelo en preguntas inofensivas (34/100 marcadas como rechazadas en el original frente a 0/100 aqui), aunque no detalla el efecto cualitativo.
+- Riesgo de alucinacion: no hay datos publicados; el rendimiento en MMLU (71,6%) queda por debajo del build de 14,0 GB (76,4-77,5%), aunque la comparacion no es directa porque en ese build no se contaron las respuestas sin letra.
+- Idiomas: solo ingles declarado; no hay informacion sobre el comportamiento en castellano u otros idiomas.
+- Longitud de contexto: no disponible en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del modelo base Qwen4 y las condiciones de redistribucion de los pesos comprimidos de LookAtMyQuant no se detallan en la informacion disponible.
+- Dependencia fragil de entorno: requiere LookAtMyQuant v0.8.4 en un commit concreto y la aplicacion de un parche; el autor indica que el paso del parche reproduce exactamente los ficheros parcheados, pero que la secuencia completa no se ha vuelto a ejecutar en una maquina limpia.
+- El servidor `serve.sh` solo escucha en `127.0.0.1`, por lo que no es accesible desde otras maquinas sin un proxy adicional.
+- El repositorio tiene 204 descargas y 1 like, y el tamano del repo aparece como 0.0 GB en la ficha de Hugging Face, lo que sugiere que el adaptador se distribuye sin los pesos del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/linboxin/Qwen4-35B-A3B-LookAtMyQuant-14.7GB-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/linboxin/Qwen4-35B-A3B-LookAtMyQuant-14.7GB-Uncensored
 - Modelo base: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-14.7GB
-- Split de baja memoria del build de 14,7 GB: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-13.5GB
-- Edición equivalente para el build de 14,0 GB: https://huggingface.co/linboxin/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored
+- Modelo hermano sobre el build de 14,0 GB: https://huggingface.co/linboxin/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored
+- Runtime LookAtMyQuant: https://github.com/ShinMegamiBoson/lookatmyquant

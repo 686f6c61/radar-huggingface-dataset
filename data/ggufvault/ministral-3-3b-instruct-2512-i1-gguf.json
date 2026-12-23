@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Ministral-3-3B-Instruct-2512-i1-GGUF",
   "created_at": "2026-12-21T12:47:36.000Z",
-  "updated_at": "2026-12-21T19:16:55.000Z",
+  "updated_at": "2026-12-22T15:25:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

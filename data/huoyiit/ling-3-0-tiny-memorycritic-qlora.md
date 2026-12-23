@@ -2,103 +2,88 @@
 
 ## Resumen
 
-Ling-3.0-tiny-MemoryCritic-QLoRA es un adaptador LoRA (entrenado con QLoRA en 4 bits) publicado por el usuario Huoyiit sobre el modelo base inclusionAI/Ling-3.0-tiny. Su funcion no es generar texto libre, sino actuar como clasificador binario de memoria: dado un pregunta, un conjunto de memorias ya seleccionadas (0 a 2) y una memoria candidata, decide si la candidata debe anadirse al conjunto de memoria usado para responder (ADD) o descartarse por ser redundante o irrelevante (SKIP).
+MemoryCritic es un adaptador QLoRA sobre el modelo base inclusionAI/Ling-3.0-tiny, desarrollado por el usuario Huoyiit, que actúa como componente de evaluacion en sistemas de memoria a largo plazo para agentes LLM. Su funcion es decidir, para cada memoria candidata recuperada por un retriever vectorial, si aporta informacion nueva y util para responder la consulta del usuario (decision ADD) o si es redundante, irrelevante o ya cubierta por las memorias seleccionadas (decision SKIP).
 
-El adaptador resuelve un problema concreto en pipelines de memoria de agentes y asistentes conversacionales: evitar que el contexto se llene de hechos duplicados o poco informativos, manteniendo solo las memorias que aportan informacion nueva. Se entrena sobre un dataset derivado de LoCoMo (Huoyiit/MemoryCritic-LoCoMo-v1) con 982 muestras de entrenamiento y 239 de validacion, y se evalua sobre 391 filas de test independientes.
+El adaptador se inserta entre la fase de recuperacion de memoria y la generacion de la respuesta: el agente evalua las candidatas una a una, actualizando el conjunto de memorias seleccionadas tras cada decision. El modelo base Ling-3.0-tiny emplea una arquitectura MoE con atencion lineal por delta (BailingMoeV3KimiDeltaAttention) y el adaptador anade 2.064.384 parametros entrenables mediante QLoRA supervisado sobre el dataset MemoryCritic-LoCoMo-v1.
 
-Es relevante porque demuestra que un ajuste LoRA de solo 2.064.384 parametros sobre un modelo MoE pequeno puede mejorar de forma sustancial una tarea de filtrado de memoria (de 41,94% a 85,42% de exactitud en el conjunto de test), con un coste de entrenamiento muy bajo (dos GPU T4 en Kaggle). La model card advierte de que el alcance es limitado: solo dos conversaciones, 35 preguntas y sin validacion en chino ni en listas de memoria largas.
+Su relevancia radica en que aborda un problema practico poco cubierto: la similitud vectorial entre consulta y memoria no garantiza utilidad informativa. El adaptador esta pensado para despliegues de agentes con memoria persistente donde el presupuesto de contexto es limitado y la seleccion de memorias impacta directamente en la calidad de la respuesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base inclusionAI/Ling-3.0-tiny, arquitectura MoE Bailing (clase `BailingMoeV3KimiDeltaAttention`, 18 capas de atencion delta) |
-| Parametros totales | 2.064.384 parametros entrenables en el adaptador; parametros del modelo base no disponibles |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo base Ling-3.0-tiny) |
-| Tipos de cuantizacion | QLoRA en 4 bits NF4 con doble cuantizacion y computo en FP16 (BitsAndBytes); el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | en, zh (segun etiquetas del repo; la evaluacion solo cubre ingles) |
-| Licencia | no disponible en el repo del adaptador; el dataset derivado de LoCoMo es CC BY-NC 4.0 (no comercial) y el uso del base se rige por la licencia de Ling-3.0-tiny |
-| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`) |
+| Arquitectura | Adaptador LoRA/QLoRA sobre Ling-3.0-tiny (MoE con atencion lineal delta, BailingMoeV3KimiDeltaAttention) |
+| Parametros totales | 2.064.384 parametros entrenables en el adaptador (los del modelo base no se detallan) |
+| Parametros activos | No disponible (el modelo base es MoE, pero no se especifica el numero de parametros activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 con doble cuantizacion (bitsandbytes) para el modelo base; adaptador en safetensors |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | No disponible |
+| Formato de pesos | PEFT: adapter_model.safetensors + adapter_config.json; base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se inyecta sobre el modelo base Ling-3.0-tiny, cuyo codigo de modelado se denomina `modeling_bailing_moe_v3.py` y que incluye 18 capas de tipo `BailingMoeV3KimiDeltaAttention`, una variante de atencion lineal/delta propia de la familia Ling. El adaptador LoRA se aplica sobre las proyecciones q, k, v y o con rank 8, alpha 16 y dropout 0,05. La inferencia de referencia usa cuantizacion 4 bits NF4 con doble cuantizacion, `attn_implementation="eager"` y el modo `fused_recurrent` en las capas de atencion delta, lo que indica que el modelo base emplea mecanismos de atencion recurrente lineal compatibles con secuencias largas.
+El adaptador se aplica sobre inclusionAI/Ling-3.0-tiny, un modelo MoE que en el codigo de ejemplo expone 18 capas de tipo BailingMoeV3KimiDeltaAttention, una variante de atencion lineal con modo de ejecucion "fused_recurrent" (requiere flash-linear-attention y fla-core). El entrenamiento se realizo con QLoRA en 4 bits (NF4, doble cuantizacion, dtype de computo float16) y supervisa la tarea de decision binaria ADD/SKIP condicionada por tres entradas: la consulta del usuario, el conjunto de memorias ya seleccionadas y la memoria candidata.
 
-El entrenamiento se realizo en Kaggle con dos GPU T4, PyTorch DDP, QLoRA NF4 y computo FP16. Se usaron 982 muestras de entrenamiento durante 3 epocas, con 62 actualizaciones de parametros por epoca, y se selecciono la epoca 3 segun el Macro-F1 sobre 239 muestras de validacion. El dataset de entrenamiento (Huoyiit/MemoryCritic-LoCoMo-v1) es una adaptacion de LoCoMo con etiquetas ADD/SKIP. La tarea se formula como generacion de un JSON corto (`{"decision":"ADD"}` o `{"decision":"SKIP"}`) con `enable_thinking=False` y decodificacion greedy (`do_sample=False`, `num_beams=1`, `max_new_tokens=24`).
+El dataset de entrenamiento es Huoyiit/MemoryCritic-LoCoMo-v1, construido a partir de LoCoMo. La formulacion es un proceso de decision secuencial: en cada paso el modelo recibe el estado actualizado de memorias seleccionadas, de modo que la misma candidata puede recibir ADD o SKIP segun lo que ya se haya seleccionado. El autor muestra un ejemplo en el que el modelo base decide ADD en ambos casos y el adaptador decide ADD y SKIP correctamente segun el contexto de memorias previas (filas 179 y 227 del split de test). No se especifica el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion binaria de memoria: decide ADD o SKIP sobre una memoria candidata dado un query y 0-2 memorias ya seleccionadas.
-- Evaluacion de redundancia factual: detecta cuando una memoria candidata repite informacion ya cubierta.
-- Evaluacion de relevancia parcial: segun la model card, selecciona ADD cuando la candidata aporta un hecho nuevo aunque solo responda en parte la pregunta.
-- Manejo de marcas temporales: las fechas de las memorias se usan para resolver fechas relativas en el query.
-- Generacion de salida estructurada en JSON estricto (`{"decision":"ADD"}` o `{"decision":"SKIP"}`).
-- Compatibilidad con el chat template del modelo base (`apply_chat_template`), con modo thinking desactivado.
-- Soporte multilingue declarado en, zh, aunque no validado en chino.
-- No es un modelo de proposito general: no se documentan capacidades de codigo, matematicas, vision, tool calling ni razonamiento multi-paso fuera de esta tarea.
+- Clasificacion binaria de memoria: emite exactamente `{"decision":"ADD"}` o `{"decision":"SKIP"}`.
+- Evaluacion condicionada por contexto: tiene en cuenta la consulta, las memorias ya seleccionadas y la candidata.
+- Deteccion de redundancia y de informacion ya cubierta.
+- Deteccion de complementariedad: reconoce candidatas que aportan hechos o pistas no presentes en las seleccionadas.
+- Decision dinamica: la misma candidata puede cambiar de etiqueta al cambiar el conjunto seleccionado.
+- Razonamiento temporal basico: el prompt del sistema indica que el tiempo de sesion se usa para resolver fechas relativas.
+- Multilingue limitado a ingles y chino.
+- No es un modelo generativo de respuestas: el prompt del sistema prohibe responder la pregunta original.
+- El modelo base soporta modo de pensamiento (enable_thinking en la plantilla de chat), desactivado en el ejemplo de inferencia.
 
 ## Casos de uso
 
-- Filtrado de memoria en agentes conversacionales: el adaptador se inserta como paso previo a la generacion de respuesta para decidir que hechos entran en el contexto; reduce duplicados y libera ventana de contexto.
-- Sistemas de memoria a largo plazo con recuperacion por lotes: tras recuperar N candidatos de un almacen vectorial, el adaptador filtra iterativamente cuales anadir al conjunto activo, evitando que el prompt crezca con hechos redundantes.
-- Asistentes personales con historial de usuario: al reconstruir el perfil de un usuario a partir de conversaciones pasadas, el modelo descarta memorias ya cubiertas por otras mas recientes o mas especificas.
-- Pipelines de evaluacion de memoria (benchmark LoCoMo): el adaptador sirve como componente de referencia para medir calidad de seleccion de memoria en tareas de QA conversacional de largo plazo.
-- Investigacion sobre destilacion de memoria: al ser un LoRA de 2 millones de parametros, es util como caso de estudio de ajuste eficiente sobre modelos MoE con atencion lineal.
-- Prototipado en entornos con recursos limitados: el entrenamiento cabe en dos T4 y la inferencia en 4 bits puede ejecutarse en una unica GPU consumer, lo que facilita experimentos academicos.
-- Sistemas de resumen incremental de conversaciones: el adaptador puede decidir que hechos nuevos merecen incorporarse a un resumen persistente y cuales son redundantes.
+- Filtrado de memoria en agentes conversacionales de larga duracion: tras la recuperacion vectorial, el agente pasa cada candidata por MemoryCritic y solo incorpora al contexto las marcadas ADD, reduciendo el consumo de tokens y el ruido en la ventana de contexto.
+- Control de redundancia en bases de memoria acumulativas: cuando varias memorias describen el mismo hecho, el adaptador evita repetirlas en el prompt, lo que es especialmente util en agentes que acumulan miles de recuerdos de sesiones anteriores.
+- Evaluacion de politicas de recuperacion: el adaptador puede usarse como juez offline para medir si un retriever propone memorias realmente utiles y no solo semanticamente similares, comparando las decisiones del modelo con anotaciones del dataset LoCoMo.
+- Sistemas de atencion al cliente con historial persistente: en conversaciones multi-turno donde el cliente repite datos o aporta nueva informacion, el agente usa MemoryCritic para decidir que recuerdos del historial entran en el prompt final.
+- Agentes de asistencia personal con memoria de eventos y fechas: el modelo puede descartar memorias que solo mencionan un evento sin pista temporal cuando la pregunta exige una fecha, segun la regla del prompt del sistema.
+- Pipelines de evaluacion de memoria en investigacion: el paquete memorycritic-eval-v1.zip incluye entradas de evaluacion, puntuaciones de vector y anotaciones separadas, util para reproducir experimentos sobre seleccion de memoria con LoCoMo.
+- Componente de un sistema de agentes con presupuesto de contexto estricto: al evaluar candidata a candidata, el agente puede detener la seleccion cuando el presupuesto de tokens esta cubierto, usando las decisiones del adaptador como criterio de parada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 391 filas de test independientes:
-
-| Configuracion (391 filas de test) | Exactitud | Macro-F1 |
-|---|---:|---:|
-| Ling original (sin adaptador) | 41,94% | 31,28% |
-| Mismo adaptador, memorias existentes ocultas | 81,59% | 80,92% |
-| Mismo adaptador, entrada completa | 85,42% | 84,57% |
-
-Datos adicionales de la model card: al restaurar las memorias existentes, sobre 278 entradas originalmente no vacias se corrigen 29 y se introducen 14 errores; en 36 pares de control que deberian invertir la decision, 18 aciertan en ambos extremos. La mejora principal proviene de detectar hechos duplicados; las memorias con solapamiento parcial pero informacion nueva pueden seguir siendo descartadas por error.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor incluye un ejemplo cualitativo (filas 179 y 227 del split de test) que muestra al adaptador eligiendo ADD y SKIP correctamente donde el modelo base elige ADD en ambos casos, pero no se reportan metricas agregadas como precision, recall o F1 sobre el conjunto de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; la model card indica que la inferencia de referencia se ejecuto en una unica GPU (`device_map={"": 0}`) con el modelo base cuantizado en 4 bits NF4 y el adaptador en FP16.
-- GPU recomendadas: el entrenamiento se hizo en 2x NVIDIA T4 (Kaggle). Para inferencia, cualquier GPU con soporte de BitsAndBytes 4 bits es suficiente; no se especifica un minimo de VRAM.
-- GPU consumer: cabe previsiblemente en GPU consumer con al menos 8-12 GB de VRAM al usar el base en 4 bits, aunque el requisito exacto no esta documentado.
-- Opciones de despliegue: Transformers + PEFT + BitsAndBytes (ruta oficial documentada). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI; el modelo base requiere `trust_remote_code=True` y codigo personalizado (`configuration_bailing_moe_v3.py`, `modeling_bailing_moe_v3.py`), lo que complica el despliegue en servidores estandar.
-- Dependencias de referencia: PyTorch 2.11.0+cu130, Transformers 4.57.6, PEFT 0.18.1, BitsAndBytes 0.49.2, Accelerate 1.15.0, huggingface-hub 0.36.2, flash-linear-attention y fla-core 0.4.2.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. El ejemplo de inferencia carga el modelo base en 4 bits NF4 con BitsAndBytes y device_map a una unica GPU (cuda:0), lo que indica que el despliegue cabe en una GPU consumer de gama alta, aunque el tamano exacto del base no se detalla.
+- GPU recomendadas: el ejemplo usa una sola GPU con cuantizacion 4 bits; no se especifica el modelo concreto. Una RTX 4090 o superior es un entorno razonable para el ejemplo, pero no esta confirmado por el autor.
+- Cabe en consumer GPU: si, segun el ejemplo con cuantizacion 4 bits en una sola GPU; el modelo concreto no se indica.
+- Opciones de despliegue: transformers + peft + bitsandbytes + accelerate, con flash-linear-attention y fla-core 0.4.2. El ejemplo requiere trust_remote_code y cargar el codigo del modelo base desde un commit fijo (9a98e35fe1c9ee255f78dd64771c7ae15a799481). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El ejemplo usa generacion determinista con num_beams=1, use_cache=True y max_new_tokens=24.
+- Entorno de referencia: PyTorch 2.11.0+cu130, Transformers 4.57.6, PEFT 0.18.1, BitsAndBytes 0.49.2, Accelerate 1.15.0, huggingface-hub 0.36.2.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros adaptadores de filtrado de memoria en la informacion disponible. Como referencias de la misma familia o tarea:
-
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ling-3.0-tiny-MemoryCritic-QLoRA (este) | 2.064.384 entrenables (adaptador) | no disponible | 85,42% exactitud / 84,57% Macro-F1 en 391 filas | no disponible (dataset CC BY-NC 4.0) | Hugging Face |
-| Ling-3.0-tiny (base sin adaptador) | no disponible | no disponible | 41,94% exactitud / 31,28% Macro-F1 en el mismo test | la del modelo base | Hugging Face |
-| Otros adaptadores de memoria LoCoMo | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores de evaluacion de memoria para agentes). Como referencia interna, el unico punto de comparacion es el modelo base inclusionAI/Ling-3.0-tiny sin el adaptador, que en el ejemplo del autor elige ADD en ambos casos frente a la decision diferenciada del adaptador.
 
 ## Limitaciones y advertencias
 
-- Alcance de evaluacion muy reducido: el test cubre solo dos conversaciones y 35 preguntas; no se ha validado el rendimiento en end-to-end QA, en conversaciones en chino ni con listas de memoria largas.
-- Errores documentados: las memorias con solapamiento parcial pero informacion nueva pueden ser descartadas (falsos SKIP); sobre 278 entradas no vacias se introducen 14 errores al restaurar memorias existentes.
-- Dependencia de version fija del modelo base: la model card exige el commit `9a98e35fe1c9ee255f78dd64771c7ae15a799481` de inclusionAI/Ling-3.0-tiny y ejecucion con `trust_remote_code=True`, lo que implica ejecutar codigo remoto y fijar la revision.
-- Licencia del adaptador no disponible en el repo; el dataset de entrenamiento y evaluacion deriva de LoCoMo y esta bajo CC BY-NC 4.0, por lo que el uso comercial no esta permitido segun la model card ("solo para investigacion y evaluacion docente").
-- El modelo no es de proposito general: no debe usarse para generacion de texto abierta, codigo, matematicas ni otras tareas fuera de la clasificacion ADD/SKIP.
-- Riesgo de alucinacion en la salida JSON si se cambia el prompt o el formato de entrada; la model card solo garantiza el formato con el system prompt y el esquema documentados.
-- Idiomas: aunque se declaran en y zh, la evaluacion solo cubre ingles; no hay evidencia de comportamiento en chino.
-- Sesgos: no se documentan analisis de sesgos; el dataset proviene de conversaciones LoCoMo y puede heredar sus sesgos de dominio y estilo.
-- Restricciones de despliegue: no hay recetas para servidores de inferencia estandar (vLLM, TGI, llama.cpp, Ollama) y el modelo base requiere codigo personalizado.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base inclusionAI/Ling-3.0-tiny antes de desplegar.
+- Dependencia de version fija: el adaptador requiere el commit 9a98e35fe1c9ee255f78dd64771c7ae15a799481 del modelo base; usar otra revision puede romper la compatibilidad.
+- Requiere trust_remote_code y codigo personalizado del modelo base (configuration_bailing_moe_v3.py, modeling_bailing_moe_v3.py), lo que implica revisar el codigo antes de ejecutarlo.
+- El adaptador esta entrenado solo en ingles y chino; no hay evidencia de generalizacion a otros idiomas.
+- El modelo no responde preguntas: solo emite ADD o SKIP. Usarlo fuera de esa tarea produce salidas no validas.
+- Riesgo de alucinacion en las decisiones: no se reportan metricas de precision o recall, por lo que la tasa de falsos ADD y falsos SKIP es desconocida.
+- Sensibilidad al formato: el prompt del sistema es parte del ejemplo y define reglas concretas (fechas relativas, preguntas temporales); cambios en el prompt pueden alterar las decisiones.
+- Repositorio con tamano de 0.0 GB segun la metadata de Hugging Face, aunque el adaptador tiene 2.064.384 parametros; conviene verificar la descarga con SHA256SUMS (SHA-256 del adaptador: a0ec2e8010321d6fcec756299e16ae383e0740a1a8a4b8a1bca36ab52b8bc745).
+- El ejemplo de inferencia fija layer.mode = "fused_recurrent" en las 18 capas de atencion delta; no se documenta el comportamiento en otros modos.
+- No se especifica la longitud de contexto del modelo base ni el coste de evaluar memorias una a una en terminos de latencia acumulada.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/Huoyiit/Ling-3.0-tiny-MemoryCritic-QLoRA
+- Modelo en Hugging Face: https://huggingface.co/Huoyiit/Ling-3.0-tiny-MemoryCritic-QLoRA
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Revision fijada del modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny/tree/9a98e35fe1c9ee255f78dd64771c7ae15a799481
-- Dataset de entrenamiento y anotacion: https://huggingface.co/datasets/Huoyiit/MemoryCritic-LoCoMo-v1
-- Paquete de evaluacion (Kaggle): https://huggingface.co/Huoyiit/Ling-3.0-tiny-MemoryCritic-QLoRA/resolve/main/memorycritic-eval-v1.zip
+- Revision fija del modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny/tree/9a98e35fe1c9ee255f78dd64771c7ae15a799481
+- Dataset de entrenamiento: https://huggingface.co/datasets/Huoyiit/MemoryCritic-LoCoMo-v1
+- Paquete de evaluacion: https://huggingface.co/Huoyiit/Ling-3.0-tiny-MemoryCritic-QLoRA/resolve/main/memorycritic-eval-v1.zip
 - Pesos LoRA: https://huggingface.co/Huoyiit/Ling-3.0-tiny-MemoryCritic-QLoRA/resolve/main/adapter_model.safetensors
-- NOTICE del dataset: https://huggingface.co/Huoyiit/Ling-3.0-tiny-MemoryCritic-QLoRA/blob/main/NOTICE.txt
-- LoCoMo (dataset original): https://github.com/snap-research/locomo
-- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

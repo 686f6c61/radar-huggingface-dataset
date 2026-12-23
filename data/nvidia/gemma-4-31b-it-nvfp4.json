@@ -28,12 +28,11 @@
     "license:other",
     "8-bit",
     "modelopt",
-    "deploy:azure",
     "deploy:sagemaker",
     "region:us"
   ],
   "likes": 586,
-  "downloads_30d": 201664,
+  "downloads_30d": 178177,
   "trending_score": 8,
   "parameters": 20868591152,
   "parameters_human": "20.87B",

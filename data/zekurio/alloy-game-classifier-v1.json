@@ -47,34 +47,28 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Gameplay Game Classification (73 PC Games)",
-      "dataset": "Alloy Gameplay Screenshots Held-Out Test Split",
-      "metric": "Single-Frame Top-1 Accuracy",
-      "value": 0.8947
+      "task": "Gameplay classification",
+      "dataset": "Funkbild v1 held-out screenshots (723 games)",
+      "metric": "Single-frame top-1",
+      "value": 0.903069
     },
     {
-      "task": "Gameplay Game Classification (73 PC Games)",
-      "dataset": "Alloy Gameplay Screenshots Held-Out Test Split",
-      "metric": "Single-Frame Top-5 Accuracy",
-      "value": 0.9612
+      "task": "Gameplay classification",
+      "dataset": "Funkbild v1 held-out screenshots (723 games)",
+      "metric": "Single-frame top-5",
+      "value": 0.95045
     },
     {
-      "task": "Gameplay Game Classification (73 PC Games)",
-      "dataset": "Alloy Gameplay Screenshots Held-Out Test Split",
-      "metric": "Single-Frame Macro F1",
-      "value": 0.8947
+      "task": "Gameplay classification",
+      "dataset": "Funkbild v1 held-out screenshots (723 games)",
+      "metric": "Macro F1",
+      "value": 0.895442
     },
     {
-      "task": "Gameplay Game Classification (73 PC Games)",
-      "dataset": "Alloy Gameplay Screenshots Held-Out Test Split",
-      "metric": "4-Frame Clip Top-1 Accuracy",
-      "value": 0.9956
-    },
-    {
-      "task": "Gameplay Game Classification (73 PC Games)",
-      "dataset": "Alloy Gameplay Screenshots Held-Out Test Split",
-      "metric": "Unseen-Game OOD Energy AUROC",
-      "value": 0.9073
+      "task": "Gameplay classification",
+      "dataset": "Funkbild v1 held-out clips (1048 clips, four frames each)",
+      "metric": "Four-frame top-1",
+      "value": 0.947519
     }
   ],
   "sources": []

@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Qwen3-Embedding-war-32768 es un modelo de embeddings de texto derivado de Qwen/Qwen3-Embedding-0.6B mediante la técnica de *trimming* de vocabulario, desarrollado por alphaedge-ai y optimizado específicamente para el idioma waray (war). El proceso reduce el vocabulario original de 151.669 tokens a 32.768 tokens (una reducción del 78,40 %) y el número de parámetros de 595.776.512 a 474.021.888 (un 20,44 % menos), lo que se traduce en un modelo de aproximadamente 0,47 mil millones de parámetros con una huella de memoria notablemente menor.
+Qwen3-Embedding-war-32768 es un modelo de embeddings de texto derivado de Qwen/Qwen3-Embedding-0.6B, publicado por alphaedge-ai. Se trata de una version "trimmed" (podada) del modelo original en la que se ha reducido el vocabulario del tokenizador para optimizarlo en el idioma waray (war), pasando de 151.669 tokens a 30.126 tokens. El resultado es un modelo un 20,89% mas pequeno en parametros (471.316.480 frente a 595.776.512) con una huella de memoria notablemente inferior.
 
-El modelo está pensado para tareas de similitud semántica y recuperación de información en waray, un idioma filipino de la familia austronesia con relativamente pocos recursos digitales. Al eliminar los tokens del vocabulario que no son frecuentes en waray, el modelo mantiene un comportamiento cercano al original en ese idioma, pero pierde capacidad para otros idiomas cuyos tokens hayan sido podados. Es relevante porque permite desplegar un encoder de calidad en entornos con recursos limitados (CPU, GPUs de gama baja, edge) para un idioma de bajos recursos.
+El modelo conserva la arquitectura y el pipeline de sentence-transformers del original, por lo que se utiliza para generar embeddings de frases y documentos y calcular similitud semantica (pipeline sentence-similarity). Esta pensado para tareas de recuperacion y ranking en waray, y segun la model card deberia rendir de forma similar al original en ese idioma, aunque puede degradarse en otros idiomas al haberse eliminado tokens poco frecuentes en el corpus de mineria.
 
-La arquitectura subyacente es la del modelo base Qwen3-Embedding-0.6B (transformer encoder), con soporte de contexto largo (hasta 32.768 tokens, según el nombre del modelo y la familia Qwen3-Embedding). La licencia es Apache 2.0 y los pesos están en formato safetensors, compatibles con sentence-transformers y text-embeddings-inference.
+La relevancia actual radica en que el trimming de vocabulario permite desplegar modelos de embeddings de forma mas economica en idiomas de bajos recursos, reduciendo el tamano del repositorio a 0,9 GB y facilitando su uso en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (derivado de Qwen3-Embedding-0.6B) |
-| Parametros totales | 474.021.888 (metadatos Hub: 471.316.480) |
+| Arquitectura | Transformer (modelo de embeddings basado en Qwen3-Embedding-0.6B) |
+| Parametros totales | 471.316.480 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (indicado en el nombre del modelo) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en el repo) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | waray (war) |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *trim* del Qwen3-Embedding-0.6B original: se ha reducido el vocabulario de 151.669 a 32.768 tokens mediante la técnica de trimming descrita en el blog de Hugging Face "Introduction to Trimming". El proceso de minería de vocabulario utilizó 200.000 textos del dataset lbourdois/fineweb-2-trimming para determinar qué tokens son relevantes en waray y eliminar el resto. El resultado es un modelo con 474.021.888 parámetros frente a los 595.776.512 del original (reducción del 20,44 %), y un vocabulario un 78,40 % más pequeño.
+El modelo parte de Qwen/Qwen3-Embedding-0.6B, un modelo de embeddings de la familia Qwen3, y aplica la tecnica de trimming descrita en el blog de Hugging Face "Introduction to Trimming". El proceso consiste en reducir el vocabulario del tokenizador eliminando los tokens no utilizados en el idioma objetivo. Para ello se minaron 200.000 textos del dataset lbourdois/fineweb-2-trimming en waray, que contenian 28.665 tokens distintos. Todos ellos se conservaron junto con los tokens especiales del modelo, los 256 tokens base a nivel de byte y los tokens de merge BPE intermedios necesarios, dando un total de 30.126 tokens.
 
-No se han publicado detalles adicionales sobre el entrenamiento (número de tokens de preentrenamiento, composición del dataset, uso de RLHF/DPO o ajuste fino específico para waray) en la información disponible. El modelo base Qwen3-Embedding-0.6B pertenece a la familia Qwen3 Embedding, descrita en el paper arXiv:2506.05176, que emplea modelos fundacionales para mejorar el rendimiento en embedding y reranking de texto.
+La reduccion del vocabulario es del 80,14% (de 151.669 a 30.126 tokens) y la reduccion de parametros del 20,89% (de 595.776.512 a 471.316.480). No se dispone de informacion sobre el numero de tokens de entrenamiento adicionales, la composicion del dataset de entrenamiento ni sobre si se aplico RLHF, DPO u otras tecnicas de ajuste. El modelo base Qwen3-Embedding se describe en el paper arXiv:2506.05176.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y recuperación de información.
-- Codificación separada de consultas y documentos (`encode_query` / `encode_document`) para pipelines de búsqueda.
-- Cálculo de similitudes y ranking entre consultas y documentos.
-- Soporte de contexto largo (hasta 32.768 tokens según el nombre del modelo).
-- Capacidad multilingüe limitada: optimizado para waray; el rendimiento en otros idiomas puede degradarse porque los tokens no frecuentes en waray fueron eliminados del vocabulario.
-- Compatible con sentence-transformers y text-embeddings-inference.
-- No se ha documentado soporte de tool calling, agentes o modos de razonamiento (es un modelo de embeddings, no generativo).
+- Generacion de embeddings de texto para consultas y documentos (encode_query y encode_document).
+- Calculo de similitud semantica entre consultas y documentos para ranking.
+- Recuperacion de informacion y busqueda semantica en waray.
+- Uso con la libreria sentence-transformers.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles.
+- Capacidades multilingues limitadas: el modelo esta optimizado para waray y puede rendir peor en otros idiomas.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni modo de pensamiento.
 
 ## Casos de uso
 
-- Búsqueda semántica en waray: indexar documentos en waray y recuperar los más relevantes para una consulta mediante `encode_query` y `encode_document`; adecuado por su vocabulario optimizado para ese idioma.
-- Sistemas de preguntas y respuestas (RAG) para contenidos en waray: usar el modelo como encoder para recuperar pasajes antes de pasarlos a un LLM generador; su contexto de 32.768 tokens permite indexar fragmentos largos.
-- Clasificación y agrupamiento de textos en waray: generar embeddings y aplicar clustering o clasificación por similitud para organizar corpus de noticias, foros o documentos.
-- Deduplicación de corpus en waray: detectar documentos o pasajes casi duplicados comparando embeddings, útil en la limpieza de datasets de bajos recursos.
-- Despliegue en entornos con recursos limitados: al ser un 20,44 % más pequeño que el original, cabe en CPU o GPUs de gama baja para servicios de búsqueda en producción.
-- Filtrado y moderación de contenido en waray: comparar mensajes contra embeddings de referencia para detectar contenido similar a patrones conocidos.
-- Investigación lingüística en waray: análisis de similitud entre frases o documentos para estudios de corpus y recursos lingüísticos.
+- Busqueda semantica en waray: el modelo genera embeddings de consultas y documentos para construir un indice vectorial y recuperar los fragmentos mas relevantes. Es adecuado porque el vocabulario podado esta especializado en waray y reduce el coste de almacenamiento y computo.
+- Sistemas de preguntas y respuestas sobre corpus en waray: se indexan documentos y se recuperan los pasajes mas similares a la pregunta del usuario antes de pasarlos a un modelo generador.
+- Clasificacion y agrupacion de textos en waray: los embeddings permiten clusterizar noticias, comentarios o documentos por similitud tematica sin necesidad de etiquetas.
+- Deduplicacion de contenido: se comparan embeddings de documentos para detectar duplicados o casi duplicados en un corpus en waray.
+- Recomendacion de contenido: se calcula la similitud entre el perfil o la consulta del usuario y un catalogo de articulos para sugerir los mas afines.
+- Filtrado de spam o moderacion: se comparan mensajes con embeddings de referencia de contenido no deseado para detectar similitud semantica.
+- Construccion de RAG para idiomas de bajos recursos: al ser un modelo de 471 millones de parametros y 0,9 GB de repositorio, puede desplegarse en infraestructura modestia para pipelines de recuperacion aumentada.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1 GB de pesos (474 M de parámetros × 2 bytes) más overhead de activaciones; en la práctica, entre 1,5 y 2 GB para lotes pequeños.
-- En cuantización de 8 bits: alrededor de 0,5 GB de pesos; en 4 bits: alrededor de 0,25 GB (aunque no se documentan cuantizaciones oficiales en el repo).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema. El modelo es lo suficientemente pequeño para ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 2060, RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: sentence-transformers (librería declarada), text-embeddings-inference (tag `text-embeddings-inference`), y potencialmente llama.cpp/Ollama si se convierte a GGUF (no documentado en el repo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 471 millones de parametros en precision completa (fp32) serian aproximadamente 1,9 GB, y en fp16/bf16 alrededor de 0,95 GB, mas el overhead de activaciones y del tokenizador.
+- GPU recomendadas: no disponible; por tamano, cabe en GPU consumer como RTX 3060, RTX 4070 o RTX 4090, y en GPU de datacenter como A100 o H100.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM libre, aunque no se proporcionan cifras oficiales.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference y endpoints compatibles; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| alphaedge-ai/Qwen3-Embedding-war-32768 | 474 M | 32.768 | waray | apache-2.0 | Hugging Face |
-| Qwen/Qwen3-Embedding-0.6B | 596 M | 32.768 | multilingüe | apache-2.0 | Hugging Face |
-| Otros trims de Qwen3-Embedding-0.6B | variable | 32.768 | según idioma | apache-2.0 | Hugging Face |
+| Qwen3-Embedding-war-32768 | 471.316.480 | no disponible | war | Apache 2.0 | Hugging Face (alphaedge-ai) |
+| Qwen/Qwen3-Embedding-0.6B | 595.776.512 | no disponible | multilingue | Apache 2.0 | Hugging Face (Qwen) |
+| Otros modelos trimmed de Qwen3-Embedding | no disponible | no disponible | segun idioma | Apache 2.0 | no disponible |
 
-La ventaja principal frente al original es el menor tamaño (20,44 % menos parámetros) y un vocabulario mucho más compacto (78,40 % menos tokens), lo que reduce memoria y coste de despliegue. La desventaja es la pérdida de cobertura multilingüe: el modelo original soporta muchos idiomas, mientras que este está optimizado solo para waray. No se dispone de datos de benchmarks comparativos.
+El modelo comparado mas directo es su base Qwen/Qwen3-Embedding-0.6B: el trimmed tiene un 20,89% menos de parametros y un vocabulario un 80,14% menor, a cambio de perder cobertura en idiomas distintos del waray. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al derivar del modelo base Qwen3-Embedding-0.6B, puede heredar sesgos de sus datos de entrenamiento.
-- Riesgo de alucinación: no aplica directamente (es un modelo de embeddings, no generativo), pero los embeddings pueden producir similitudes engañosas en textos ambiguos.
-- Limitaciones de idioma: optimizado solo para waray; el rendimiento en otros idiomas puede degradarse porque se eliminaron tokens no frecuentes en waray del vocabulario.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft; revisar las obligaciones de la licencia.
-- Caveats para producción: el modelo tiene muy pocas descargas (5) y likes (0), por lo que no hay validación comunitaria extensa; conviene evaluar en el dominio concreto antes de desplegar. No se documentan cuantizaciones oficiales ni resultados de benchmarks.
-- El contexto de 32.768 tokens se deduce del nombre del modelo; no se detalla en la model card.
+- El modelo esta optimizado unicamente para waray; puede rendir mal en otros idiomas porque se eliminaron tokens no frecuentes en el corpus de mineria.
+- El nombre del repositorio indica 32768, pero el vocabulario real es de 30.126 tokens; hay que tenerlo en cuenta al integrarlo.
+- Riesgo de alucinacion no aplica directamente al ser un modelo de embeddings, pero la calidad de la recuperacion depende de la similitud calculada y puede verse afectada por la poda del vocabulario.
+- No se han publicado benchmarks que confirmen el rendimiento tras el trimming.
+- No se dispone de informacion sobre la longitud de contexto soportada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-Embedding-0.6B.
+- El modelo tiene muy pocas descargas (38) y ningun like, por lo que su validacion en produccion es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alphaedge-ai/Qwen3-Embedding-war-32768
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Dataset de mineria: https://huggingface.co/datasets/lbourdois/fineweb-2-trimming
 - Blog sobre trimming: https://huggingface.co/blog/lbourdois/introduction-to-trimming
-- Dataset de minería: https://huggingface.co/datasets/lbourdois/fineweb-2-trimming
 - Paper Qwen3 Embedding: https://arxiv.org/abs/2506.05176

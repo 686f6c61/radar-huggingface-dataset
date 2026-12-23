@@ -2,118 +2,115 @@
 
 ## Resumen
 
-EcoGPT Humanizer Mini 14B GGUF imatrix es un modelo de generacion de texto especializado en reescritura ("humanizacion") de borradores con voz de escritura natural. Lo desarrolla Karsten Palmer junto con EcoGPT, y se obtiene por destilacion del modelo docente EcoGPT Humanizer v195b (122.6B, derivado de Mistral-Large-Instruct-2411) sobre la arquitectura base Qwen/Qwen3-14B (14.768.307.200 parametros, densa). El objetivo es ofrecer una alternativa autocontenida de 14B que ejecute la tarea de reescritura en un solo paso, sin bloques de razonamiento, en entornos de inferencia locales.
+EcoHuman Mini 14B (GGUF imatrix) es un modelo denso de 14.768.307.200 parámetros (14,8B) especializado en "humanizar" texto: reescribe borradores generados por IA para que suenen a escritura humana manteniendo hechos, cifras y estructura. Lo desarrolla EcoGPT (Karsten Palmer, @karsten-ml) y se obtiene por destilación one-shot de EcoHuman-1 (122,6B, derivado a su vez de Mistral-Large-Instruct-2411) sobre la arquitectura Qwen/Qwen3-14B.
 
-La relevancia del modelo radica en su empaquetado GGUF con cuantizacion guiada por matriz de importancia (imatrix) y en la publicacion de una evaluacion propia con un detector calibrado (DualDet-v3-9b) y comprobaciones mecanicas de fidelidad. El repositorio ocupa 55.5 GB e incluye cinco cuantizaciones (Q8_0, Q6_K, Q5_K_M, Q4_K_M e IQ4_XS), con la variante Q4_K_M de 8.38 GiB como opcion de compromiso para GPU de consumo.
+La relevancia práctica está en su formato: se distribuye únicamente como GGUF con cuantizaciones generadas mediante imatrix de dominio, y usa una plantilla ChatML sin modo de razonamiento (sin bloques think), de modo que responde directamente en vLLM, llama.cpp, Ollama, LM Studio y MLX. Con cuantizaciones de 7,55 a 14,62 GiB, cabe en GPU de consumo de 12-16 GB de VRAM.
 
-El modelo esta orientado exclusivamente al ingles y su licencia efectiva es la Mistral AI Research License (MRL-0.1), no comercial, lo que condiciona fuertemente su uso en produccion.
+El modelo está orientado a un caso de uso muy concreto (reescritura de voz y estilo en inglés) y su licencia es la Mistral AI Research License (MRL-0.1), de uso exclusivamente no comercial o de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3 (no MoE) |
-| Parametros totales | 14.768.307.200 (14.8B) |
+| Arquitectura | Transformer denso basado en Qwen/Qwen3-14B (plantilla ChatML sin modo de razonamiento) |
+| Parametros totales | 14.768.307.200 (14,8B) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (los ejemplos de uso configuran `-c 4096`) |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (Q3_K_M excluida tras la puerta de calidad) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de llama.cpp usa -c 4096) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (Q3_K_M descartada por degradacion en el smoke gate) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Mistral AI Research License (MRL-0.1), no comercial / solo investigacion |
-| Formato de pesos | GGUF (con matriz de importancia `imatrix.dat`) |
+| Licencia | MRL-0.1 (Mistral AI Research License, uso no comercial / investigacion) |
+| Formato de pesos | GGUF (imatrix de dominio); existen variantes FP8 y MLX-8bit/4bit en otros repos de la familia |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-14B, un transformer denso de 14.8B parametros con licencia Apache 2.0, y se destila desde EcoGPT Humanizer v195b, un modelo docente de 122.6B derivado de Mistral-Large-Instruct-2411. La destilacion se orienta a una tarea concreta: reescritura de un borrador en un unico paso conservando voz, registro, estructura de parrafos, hechos, nombres propios, cifras, fechas, citas y encabezados. El modelo utiliza una plantilla ChatML directa sin etiquetas think, de modo que genera la reescritura de forma inmediata.
+El modelo es un transformer denso Qwen3-14B destilado en un solo paso (one-shot) desde EcoHuman-1, un modelo maestro de 122,6B derivado de Mistral-Large-Instruct-2411. La destilación transfiere la capacidad de reescritura de voz humana del maestro a un estudiante de 14,8B, con el objetivo de reducir requisitos de cómputo manteniendo el comportamiento de reescritura. La arquitectura base del estudiante es Qwen/Qwen3-14B (Apache 2.0), aunque los pesos resultantes quedan sujetos a la licencia del maestro.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es el proceso de cuantizacion GGUF guiado por una matriz de importancia especifica del dominio, acompanado de una "puerta de humo" (smoke gate) sobre 16 documentos con DualDet-v3 para descartar cuantizaciones que degradan la calidad (se excluyo Q3_K_M). El docente v195b emplea FP8 como formato de referencia, y el modelo se distribuye tambien en variantes FP8 y MLX de 8 y 4 bits dentro de la familia.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Las cuantizaciones GGUF se generaron con un fichero imatrix específico de dominio y se filtraron con un smoke gate de 16 documentos evaluados con EcoSlop-9B; Q3_K_M se excluyó por degradación (joint 3/16). El modelo no usa bloques de razonamiento: la plantilla ChatML es directa y emite la reescritura de inmediato.
 
 ## Capacidades
 
-- Reescritura de texto en un solo paso ("one-shot") con preservacion de voz, registro y punto de vista.
-- Conservacion de estructura: parrafos, listas numeradas y con vinetas, encabezados de memo o seccion.
-- Retencion de hechos, nombres propios, numeros, fechas, citas directas, URL y marcadores de posicion.
-- Control de longitud cercano al original (ratio de longitud mediano de 0.95x en la evaluacion del autor).
-- Generacion de texto conversacional mediante plantilla ChatML sin etiquetas think.
-- Compatibilidad con endpoints y motores de inferencia estandar (vLLM, llama.cpp, Ollama, LM Studio, MLX).
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso.
+- Reescritura de texto en un solo paso: transforma borradores generados por IA en prosa con voz humana, manteniendo idioma, registro y punto de vista.
+- Preservación de fidelidad mecánica: conserva estructura de párrafos, listas numeradas y con viñetas, nombres propios, números, fechas, citas directas, URL, marcadores de posición y encabezados.
+- Control de longitud: la relación de longitud mediana respecto al original es de 0,95x.
+- Retención de números: 0,936 en la suite de evaluación de 64 documentos.
+- Generación de texto conversacional en inglés con plantilla ChatML.
+- No se documentan tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento.
+- Capacidad multilingüe: no disponible; el modelo declara únicamente inglés.
 
 ## Casos de uso
 
-- Reescritura de memorandos y correos internos: el modelo recibe la instruccion y el borrador en un unico mensaje de usuario y devuelve una version con voz humana, conservando encabezados, cifras y fechas, lo que lo hace adecuado para equipos que quieren homogeneizar el tono de comunicaciones sin perder datos criticos.
-- Edicion de prosa academica de estudiantes: con la instruccion de mantener estructura de parrafos y citas verbatim, sirve para revisar ensayos y trabajos donde la fidelidad factual es obligatoria.
-- Explicaciones tecnicas y documentacion: el modelo preserva URL, marcadores de posicion y terminos propios, por lo que puede usarse para suavizar el estilo de guias y notas tecnicas antes de publicarlas.
-- Procesamiento por lotes en local: al no requerir bloques de razonamiento y caber en GPU de consumo con Q4_K_M (8.38 GiB), permite reescribir conjuntos de documentos en estaciones de trabajo sin depender de APIs externas.
-- Evaluacion de pipelines de deteccion de texto IA: el autor publica metricas frente a un detector calibrado (DualDet-v3-9b), de modo que el modelo puede emplearse como referencia en experimentos de robustez de detectores, siempre dentro del marco de investigacion que permite la licencia.
-- Prototipado de asistentes de escritura en ingles: integrado via Ollama o llama-server con los parametros de muestreo recomendados (temperature 0.95, top_p 0.96, min_p 0.020, presence_penalty 0.08), sirve para validar flujos de reescritura antes de invertir en modelos mayores.
-- Comparacion de cuantizaciones: las cinco variantes GGUF con metricas de smoke gate permiten estudiar el impacto de la cuantizacion en una tarea generativa concreta, un caso de uso util para investigadores de eficiencia de inferencia.
+- Reescritura de memorandos y correos internos: el modelo recibe el borrador como único mensaje de usuario y devuelve una versión con voz humana conservando cifras, fechas y encabezados, lo que lo hace adecuado para comunicaciones corporativas donde la fidelidad factual es crítica.
+- Adaptación de ensayos y prosa académica de estudiantes: con una tasa de retención de números de 0,936 y preservación de citas directas, puede reescribir trabajos manteniendo referencias y datos sin introducir afirmaciones nuevas.
+- Limpieza de explicaciones técnicas: los explainers técnicos generados por IA se reescriben manteniendo URL, marcadores de posición y estructura de secciones, útil en documentación y bases de conocimiento.
+- Preprocesado en pipelines editoriales: al ejecutarse en llama.cpp u Ollama con cuantización Q4_K_M (8,38 GiB), puede integrarse en flujos por lotes que normalizan el estilo de borradores antes de revisión humana.
+- Evaluación de detectores de IA: al reducir la puntuación de detección (37,5% de aprobación conjunta en la suite de 64 documentos), sirve como referencia para calibrar y auditar detectores propios en laboratorio.
+- Investigación sobre destilación: el par maestro 122,6B / estudiante 14,8B con métricas publicadas permite estudiar la transferencia de estilo y la degradación por cuantización (Q8_0 con 9/16 frente a IQ4_XS con 3/16 en el smoke gate).
+- Despliegue local en estaciones de trabajo: con 12-16 GB de VRAM o 16-24 GB en Mac (variantes MLX), permite reescritura sin conexión a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre 64 borradores IA estrictamente disjuntos en una pasada (K=1), puntuados con ecogpt/dualdet-v3-9b (sustituto calibrado de GPTZero 5.0b y Pangram 4.1, no puntuaciones de API en vivo) y comprobaciones mecanicas de fidelidad:
+Evaluación sobre una suite de 64 documentos generados por IA estrictamente disjuntos, en un solo paso (K=1), puntuada con ecogpt/dualdet-v3-9b (sustituto calibrado de GPTZero 5.0b y Pangram 4.1, no puntuaciones de API en vivo) más comprobaciones automáticas de fidelidad mecánica:
 
-| Modelo | DualDet GZ5 Pass | DualDet PG41 Pass | DualDet Joint Pass | Mech Fidelity | Strict (Joint + Mech) | Median Len Ratio | Number Retention |
+| Modelo | EcoSlop GZ5 | EcoSlop PG41 | Joint | Fidelidad mecánica | Estricto (Joint + mecánica) | Ratio de longitud mediano | Retención de números |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Docente v195b-FP8 (122.6B) | 31/64 (48.4%) | 52/64 (81.2%) | 31/64 (48.4%) | 53.1% | 20.3% | 0.956x | 0.889 |
-| Mini 14B (GGUF imatrix) | 24/64 (37.5%) | 44/64 (68.8%) | 24/64 (37.5%) | 75.0% | 28.1% | 0.95x | 0.936 |
+| Maestro EcoHuman-1-FP8 (122,6B) | 31/64 (48,4%) | 52/64 (81,2%) | 31/64 (48,4%) | 53,1% | 20,3% | 0,956x | 0,889 |
+| Mini 14B (GGUF imatrix) | 24/64 (37,5%) | 44/64 (68,8%) | 24/64 (37,5%) | 75,0% | 28,1% | 0,95x | 0,936 |
 
-Rendimiento por cuantizacion en la puerta de humo de 16 documentos:
+Rendimiento por cuantización (smoke gate de 16 documentos con EcoSlop-9B):
 
-| Quant | Tamano | Smoke-16 GZ5 | Smoke-16 PG41 | Smoke-16 Joint | Mech Fidelity | Loops/Bad |
+| Cuantizacion | Tamano | Smoke-16 GZ5 | Smoke-16 PG41 | Smoke-16 Joint | Fidelidad mecanica | Loops/Bad |
 |---|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 14.62 GiB | 9/16 | 11/16 | 9/16 | 37.5% | 0 |
-| Q6_K | 11.29 GiB | 5/16 | 9/16 | 5/16 | 56.2% | 0 |
-| Q5_K_M | 9.79 GiB | 6/16 | 9/16 | 6/16 | 43.8% | 0 |
-| Q4_K_M | 8.38 GiB | 4/16 | 11/16 | 4/16 | 31.2% | 0 |
-| IQ4_XS | 7.55 GiB | 3/16 | 8/16 | 3/16 | 50.0% | 0 |
+| Q8_0 | 14,62 GiB | 9/16 | 11/16 | 9/16 | 37,5% | 0 |
+| Q6_K | 11,29 GiB | 5/16 | 9/16 | 5/16 | 56,2% | 0 |
+| Q5_K_M | 9,79 GiB | 6/16 | 9/16 | 6/16 | 43,8% | 0 |
+| Q4_K_M | 8,38 GiB | 4/16 | 11/16 | 4/16 | 31,2% | 0 |
+| IQ4_XS | 7,55 GiB | 3/16 | 8/16 | 3/16 | 50,0% | 0 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-9 GB con Q4_K_M (8.38 GiB de pesos), 10-11 GB con Q5_K_M (9.79 GiB), 12 GB con Q6_K (11.29 GiB) y 15-16 GB con Q8_0 (14.62 GiB); IQ4_XS ocupa 7.55 GiB.
-- El autor indica que la familia de 14B esta pensada para ejecutarse en 12-16 GB de VRAM o en Mac de 16-24 GB de memoria unificada.
-- GPU de consumo: cabe en RTX 4080/4090 (16-24 GB) con Q6_K o Q8_0 y en tarjetas de 12 GB con Q4_K_M o Q5_K_M; no se especifican modelos concretos de GPU en la informacion disponible.
-- GPU de datacenter: no se documentan requisitos ni rendimiento especifico en A100, H100 u otras.
-- Opciones de despliegue: llama.cpp (`llama-server -hf ecogpt/humanizer-mini-14b-GGUF:Q4_K_M -c 4096`), Ollama (`ollama run hf.co/ecogpt/humanizer-mini-14b-GGUF:Q4_K_M`), LM Studio, MLX (variantes propias de la familia) y vLLM segun la model card.
-- Parametros de muestreo recomendados: temperature 0.95, top_p 0.96, min_p 0.020, presence_penalty 0.08, tokens de parada `<|im_end|>` y `<|endoftext|>`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 7,55 GiB (IQ4_XS) y 14,62 GiB (Q8_0) de pesos, más overhead de contexto KV; con Q4_K_M (8,38 GiB) es viable en GPU de 12 GB.
+- GPU recomendadas: el autor indica 12-16 GB de VRAM para la familia 14B; encajan RTX 3060 12 GB, RTX 4070/4070 Super, RTX 4080/4090 y GPUs de datacenter (A100, H100) para mayor throughput. No hay cifras de latencia ni throughput publicadas.
+- Cabe en GPU de consumo: sí, desde 12 GB con Q4_K_M o IQ4_XS; en Mac, 16-24 GB con las variantes MLX-8bit/4bit.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio, MLX y vLLM, según la model card; el repo está marcado como endpoints_compatible.
+- Parámetros de muestreo recomendados: temperature 0,95, top_p 0,96, min_p 0,020, presence_penalty 0,08, stop tokens <|im_end|> y <|endoftext|>; contexto de ejemplo 4096.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EcoGPT Humanizer Mini 14B (este) | 14.8B denso | No disponible | Joint 37.5% en 64 docs; Strict 28.1% | MRL-0.1 (no comercial) | GGUF, FP8, MLX |
-| EcoGPT Humanizer v195b (docente) | 122.6B | No disponible | Joint 48.4% en 64 docs; Strict 20.3% | MRL-0.1 (no comercial) | NVFP4 |
-| EcoGPT Humanizer Mini 9B | 9B (no confirmado en detalle) | No disponible | No disponible | No disponible | GGUF, FP8, MLX |
-| EcoGPT Humanizer Mini 27B | 27B (no confirmado en detalle) | No disponible | No disponible | No disponible | GGUF, FP8, MLX |
+| EcoHuman Mini 14B (este) | 14,8B denso | No disponible | Reesritura humanizadora en ingles | MRL-0.1 (no comercial) | GGUF, FP8, MLX en Hugging Face |
+| EcoHuman Mini 9B | No disponible | No disponible | Misma tarea, menor tamano (8 GB VRAM) | MRL-0.1 (no comercial) | GGUF, FP8, MLX en Hugging Face |
+| EcoHuman Mini 27B | No disponible | No disponible | Misma tarea, mayor tamano (24 GB VRAM) | MRL-0.1 (no comercial) | GGUF, FP8, MLX en Hugging Face |
+| EcoHuman-1 (maestro) | 122,6B | No disponible | Misma tarea, calidad maxima | MRL-0.1 (no comercial) | NVFP4 en Hugging Face |
+| Qwen/Qwen3-14B (base) | 14,8B denso | No disponible | Proposito general | Apache 2.0 | Multiples formatos |
 
-No se dispone de datos de modelos de terceros comparables en la informacion proporcionada.
+No se dispone de comparativas con modelos de reescritura de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: los pesos y las salidas estan sujetos a la Mistral AI Research License (MRL-0.1), ya que el docente deriva de Mistral-Large-Instruct-2411; el uso comercial requiere una licencia separada de Mistral AI.
-- Obligacion de atribucion (MRL §2.3): cualquier uso permitido, derivado, benchmark o publicacion debe acreditar a EcoGPT con enlaces a ecogpt.com y al repositorio del modelo.
-- Solo ingles: el modelo esta entrenado y etiquetado unicamente para ingles; no hay garantia de calidad en otros idiomas pese a que el prompt pide mantener el idioma original.
-- Riesgo de alucinacion y omision: aunque la instruccion exige no inventar detalles, es un modelo generativo y puede alterar hechos, cifras o citas; las metricas de retencion de numeros son del 0.936 y la fidelidad mecanica del 75.0%, no del 100%.
-- Degradacion con cuantizacion agresiva: la puerta de humo muestra caida de calidad en Q4_K_M (4/16 joint) e IQ4_XS (3/16 joint) frente a Q8_0 (9/16); Q3_K_M se excluyo por degradacion.
-- Evaluacion no independiente: las metricas proceden del propio autor y usan un detector sustituto calibrado, no APIs de terceros en vivo, por lo que no equivalen a puntuaciones de GPTZero o Pangram reales.
-- Contexto no documentado: no se especifica la longitud de contexto nativa; los ejemplos usan 4096 tokens, lo que limita el procesamiento de documentos largos.
-- Adopcion muy baja: 49 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- Sin soporte documentado de tool calling, agentes ni vision, por lo que no debe emplearse fuera de su tarea de reescritura.
+- Licencia MRL-0.1: uso exclusivamente no comercial o de investigación; el uso comercial requiere licencia separada de Mistral AI. Cualquier uso permitido, derivado, benchmark o publicación debe atribuir a EcoGPT con enlaces a ecogpt.com y al repositorio.
+- Solo inglés: no hay soporte multilingüe declarado.
+- Riesgo de alucinación y de omisión: aunque la retención de números es de 0,936 y la fidelidad mecánica del 75%, un 25% de los casos no supera las comprobaciones automáticas; conviene revisión humana en documentos con datos sensibles.
+- Las métricas de detección provienen de un sustituto calibrado (dualdet-v3-9b), no de GPTZero o Pangram en vivo, por lo que no deben citarse como puntuaciones de terceros.
+- Degradación por cuantización: Q8_0 obtiene 9/16 en el smoke gate frente a 3/16 de IQ4_XS; en producción conviene validar la cuantización elegida con datos propios.
+- Q3_K_M se excluyó por degradación; no se recomienda bajar de IQ4_XS.
+- El modelo está diseñado para reescribir, no para responder preguntas ni razonar; no se documentan capacidades de tool calling ni de agente.
+- La evaluación se limita a 64 documentos y a un smoke gate de 16; el tamaño muestral es reducido.
+- Al derivar del maestro (Mistral-Large-Instruct-2411), pueden heredarse sesgos del mismo, no documentados en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ecogpt/humanizer-mini-14b-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Modelo docente: https://huggingface.co/ecogpt/humanizer-v195b
-- Detector DualDet-v3-9b: https://huggingface.co/ecogpt/dualdet-v3-9b
-- Familia Mini 9B: https://huggingface.co/ecogpt/humanizer-mini-9b
-- Familia Mini 14B (pesos completos): https://huggingface.co/ecogpt/humanizer-mini-14b
-- Familia Mini 27B: https://huggingface.co/ecogpt/humanizer-mini-27b
-- Flagship 122.6B NVFP4: https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
+- Modelo maestro: https://huggingface.co/ecogpt/humanizer-v195b
+- Detector usado en evaluación: https://huggingface.co/ecogpt/dualdet-v3-9b
+- Familia 9B: https://huggingface.co/ecogpt/humanizer-mini-9b · https://huggingface.co/ecogpt/humanizer-mini-9b-FP8 · https://huggingface.co/ecogpt/humanizer-mini-9b-GGUF · https://huggingface.co/ecogpt/humanizer-mini-9b-MLX-8bit · https://huggingface.co/ecogpt/humanizer-mini-9b-MLX-4bit
+- Familia 14B: https://huggingface.co/ecogpt/humanizer-mini-14b · https://huggingface.co/ecogpt/humanizer-mini-14b-FP8 · https://huggingface.co/ecogpt/humanizer-mini-14b-MLX-8bit · https://huggingface.co/ecogpt/humanizer-mini-14b-MLX-4bit
+- Familia 27B: https://huggingface.co/ecogpt/humanizer-mini-27b · https://huggingface.co/ecogpt/humanizer-mini-27b-FP8 · https://huggingface.co/ecogpt/humanizer-mini-27b-GGUF · https://huggingface.co/ecogpt/humanizer-mini-27b-MLX-8bit · https://huggingface.co/ecogpt/humanizer-mini-27b-MLX-4bit
+- Flagship 122,6B: https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
 - Autor: https://huggingface.co/karsten-ml
-- EcoGPT: https://ecogpt.com/
-- Sobre EcoGPT: https://ecogpt.com/about
-- EcoGPT Study: https://ecogpt.com/study
-- EcoGPT.co: https://www.ecogpt.co/
-- Licencia Mistral AI: https://mistral.ai/contact/
+- EcoGPT: https://ecogpt.com/ · https://ecogpt.com/about
+- Proyecto relacionado: https://www.ecogpt.co/ · https://www.ecogpt.co/about
+- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
+- Licencia Mistral AI Research: https://mistral.ai/contact/

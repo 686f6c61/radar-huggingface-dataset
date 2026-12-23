@@ -2,105 +2,107 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored-Loom es un paquete de despliegue para el runtime Loom (hrx-loom 0.3.0, backend AMDGPU/Strix Halo) del modelo AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF, una variante sin censura de la arquitectura Mistral 5 Nano con 95,2 B parametros totales y 6,7 B activos (MoE), cuantizada en Q4_K_M. El repositorio no duplica los pesos GGUF: contiene un `model.json` con las origenes fijadas por revision (`2d97c7fa3125be8cd9be881d815518bfcdbe8d71`) que `loom-fetch` materializa desde el repositorio base, junto con los programas Loom de control, prefill, servicio y almacenamiento.
+NemoChonk-Nano-95B-A7B-Uncensored-Loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) publicado por el usuario ziouf sobre el checkpoint GGUF `unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF`. No es un modelo entrenado desde cero, sino un empaquetado optimizado para hardware AMD Strix Halo (APU Ryzen AI Max+ 395 / Radeon 8060S, gfx1151) que expone el modelo base con contexto nativo de 1M de tokens, decodificacion especulativa MTP, vision Pixtral, tool calling y una arquitectura MoE con atencion dispersa.
 
-El modelo esta disenado para ejecucion local en hardware AMD Strix Halo con memoria unificada (122 GiB de RAM compartida en el caso documentado), con un presupuesto de servicio de 86 GB que cubre 55,0 GiB de pesos, una KV pool de 1 310 720 posiciones (15,0 GiB) y 9,1 GiB de workspace. Soporta contexto nativo de 1 048 576 tokens, atencion dispersa (sparse attention) con top-2048, razonamiento con niveles `reasoning_effort` (`low`, `high`, `max`), tool calling con formato Mistral NemoChonk v15 y conversacion multilingue en ingles, frances y espanol.
+El modelo base es un MoE de Mistral con 95B de parametros totales y 7B activos, orientado a generacion de texto, razonamiento de largo contexto y tareas multimodales imagen-texto. La aportacion concreta de esta ficha es un unico cambio medido en el tamano de chunk de prefill (de 5632 a 6528 tokens), que mejora el throughput de prefill entre un 2,8 % y un 3,4 % en presets de 32k y 128k sin alterar las salidas greedy a nivel de token.
 
-Su relevancia actual radica en que demuestra un stack completo de inferencia MoE de gran escala sobre GPU integrada AMD, con verificaciones de paridad numerica frente a llama.cpp CPU (16/16 tokens identicos en greedy) y mediciones de throughput de prefill superiores a 1 250 tok/s en prompts de hasta 8 020 tokens.
+Es relevante ahora porque demuestra que es posible servir un MoE de 95B con contexto de 1M en una APU de consumo con 122 GB de memoria unificada LPDDR5X, con un consumo medido de 133,8 W de mediana y 140,4 W en el percentil 95, lo que abre la inferencia de modelos de gran escala fuera de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura `nemochonk`, Mistral 5 Nano) con atencion dispersa |
-| Parametros totales | 95,2 B |
-| Parametros activos | 6,7 B |
-| Longitud de contexto | 1 048 576 tokens (nativo, construido en `model.json`) |
-| Tipos de cuantizacion | Q4_K_M (GGUF, 2 ficheros) |
-| Idiomas soportados | Ingles, frances, espanol |
-| Licencia | mistral-5-ecosystem-open-weight-license (campo `license: other`) |
-| Formato de pesos | GGUF (Q4_K_M), empaquetado como paquete Loom (`weights.loom`, `model.json`) |
+| Arquitectura | Transformer MoE con atencion dispersa (3-stream Wide-Residual, 32-GDP, 8-DSA, 28-Latent-MoE, 512 expertos, top-10 routing) |
+| Parametros totales | 95B (segun nombre del modelo) |
+| Parametros activos | 7B (segun nombre del modelo) |
+| Longitud de contexto | 1M tokens nativo (preset `chat-1m`); presets adicionales `chat-32k`, `chat-128k`, `chat-4x8k` |
+| Tipos de cuantizacion | GGUF `UD-Q4_K_XL` (dos shards), MTP en `Q8_0`, proyector multimodal `mmproj-BF16` |
+| Idiomas soportados | en, fr, es |
+| Licencia | mistral-5-ecosystem-open-weight-license (el campo `license` del README declara `mit`, pero `license_name` y `license_link` apuntan a la licencia de Mistral) |
+| Formato de pesos | GGUF (empaquetado como programa Loom `.loom` + `model.json`; el repo contiene programas y metadatos, los pesos se descargan de `unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF`, revision `25d0e9572ce7fec24a70273d1b1e745f5f052290`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es `nemochonk` (Mistral 5 Nano), un transformer de mezcla de expertos (MoE) con 95,2 B parametros totales y 6,7 B activos por token. El paquete Loom implementa un prefill con GEMM densos m256, MoE agrupado por experto en f16 con K=128 G32 y seleccion top-10 en paralelo sobre 28 capas, mientras que el decodificacion usa 8 grupos MoE. Incorpora atencion dispersa mediante un indexador con proyeccion, almacenamiento de claves y seleccion top-2048, activada cuando el prompt supera los 2 048 tokens.
+La arquitectura descrita en la model card es un MoE de Mistral con 512 expertos y routing top-10, atencion dispersa (8-DSA), 32-GDP y 28-Latent-MoE, organizada en tres flujos con residual ancho (3-stream Wide-Residual). El modelo base incluye un modulo de vision Pixtral, lo que habilita la modalidad imagen-texto, y soporta decodificacion especulativa mediante MTP (Multi-Token Prediction) con profundidad de borrador 7 y tope neural adaptativo 5. El contexto nativo es de 1M tokens.
 
-El model card no documenta datos de entrenamiento (numero de tokens, composicion del dataset, ni si hubo RLHF o DPO). Si documenta el formato de chat oficial Mistral NemoChonk v15, con etiquetas `[SYSTEM_PROMPT]`, `[AVAILABLE_TOOLS]`, `[MODEL_SETTINGS]`, `[INST]` y etiquetas think para el razonamiento, con niveles `reasoning_effort` (`low`, `high`, `max`) y desactivacion del modo thinking mediante `enable_thinking: false` o `reasoning_effort: "none"`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base; la model card de esta ficha no los detalla y la informacion proporcionada no los incluye. La innovacion tecnica documentada en este paquete concreto es el ajuste del tamano de chunk de prefill: los kernels de expertos MoE en prefill fragmentan en bandas de 128 filas por experto, de modo que con 512 expertos y top-10 el numero de tokens por experto es `chunk_tokens * 10 / 512`. Un chunk de 5632 tokens promedia unos 110 tokens por experto (7 de 8 bandas WMMA activas, ~6 % de padding), mientras que 6528 promedia ~127,5 tokens por experto, casi sin padding y con una sola lectura de pesos por experto. Se probo tambien `prefill_capacity = 13056`, pero un guard de rango del kernel (`index.assume` exige `max_tokens <= 8192` en `nc_moe_bucket_512_tm128`) lo rechaza, por lo que 6528 es el maximo practico.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con conservacion del razonamiento en `reasoning_content` y reutilizacion de estado entre turnos (`cached_tokens` > 0).
-- Razonamiento configurable con tres niveles de esfuerzo (`low`, `high`, `max`) y modo thinking desactivable.
-- Tool calling / function calling con renderizado `[AVAILABLE_TOOLS]`, llamadas `[TOOL_CALLS]name[ARGS]arguments`, resultados `[TOOL_RESULTS]` y parseo a `tool_calls` en formato OpenAI.
-- Bucles de agente con razonamiento, llamada a herramienta, resultado y turno siguiente (verificado con 179 tokens de prompt en el formato esperado).
-- Contexto largo de hasta 1 048 576 tokens con atencion dispersa top-2048 para prompts por encima de 2 048 tokens.
+- Generacion de texto y razonamiento de largo contexto, con ventana nativa de 1M tokens.
+- Razonamiento con modo thinking controlable mediante `reasoning_effort` (por ejemplo `low`) y `chat_template_kwargs.enable_thinking`.
+- Vision imagen-texto mediante proyector Pixtral (`mmproj-BF16`), con pipeline `image-text-to-text`.
+- Tool calling / function calling, segun los tags del modelo.
+- Decodificacion especulativa MTP con profundidad de borrador 7 y tope adaptativo 5.
 - Multilingue en ingles, frances y espanol.
-- Variante sin censura (uncensored) del modelo base.
-- Compatibilidad con el endpoint `/v1/chat/completions` estilo OpenAI de `loom-serve`.
+- Atencion dispersa (sparse attention) para sostener contextos largos con coste reducido.
 
 ## Casos de uso
 
-- Asistente conversacional local con contexto largo: el modelo mantiene 1 048 576 posiciones de contexto con atencion dispersa, lo que permite ingerir documentacion extensa o historiales de conversacion muy largos sin truncar, con reutilizacion de KV cache entre turnos.
-- Agentes con herramientas en produccion: el soporte nativo de `[AVAILABLE_TOOLS]` y el parseo a `tool_calls` OpenAI permiten integrarlo en orquestadores de agentes que encadenan razonamiento, llamada a funcion y sintesis del resultado.
-- Generacion de codigo asistida en entornos con GPU AMD: el prefill de 1 254-1 407 tok/s en prompts de 2 000-8 000 tokens hace viable la autocompletacion y el analisis de repositorios en hardware Strix Halo sin GPU dedicada.
-- Procesamiento de documentos multilingues (ingles, frances, espanol): resumen, extraccion de entidades y preguntas y respuestas sobre corpus mezclados en los tres idiomas soportados.
-- Razonamiento por niveles de esfuerzo: usar `reasoning_effort: low` para tareas de baja latencia (clasificacion, extraccion) y `high` o `max` para problemas matematicos o de planificacion multi-paso.
-- Despliegue en servidor de inferencia autoalojado: `loom-serve` expone una API compatible con OpenAI en `127.0.0.1:8160` con control de presupuesto de memoria (`--memory_bytes`), adecuado para entornos con requisitos de privacidad de datos.
-- Experimentacion con modelos sin censura: la variante uncensored permite estudiar comportamientos del modelo sin filtros de rechazo en investigacion de alineamiento, con las cautelas de licencia y sesgo correspondientes.
+- Analisis de documentos extensos: con 1M de tokens de contexto nativo, el modelo puede ingerir contratos, expedientes o bases de codigo completas en una sola pasada sin troceado ni recuperacion externa, y responder preguntas sobre cualquier parte del documento.
+- Asistente de codigo con tool calling: los tags indican soporte de tool calling, por lo que puede integrarse en un bucle de agente que invoque herramientas de compilacion, tests o busqueda en repositorio para tareas multi-paso.
+- Procesamiento de imagenes y documentos escaneados: el proyector Pixtral permite extraer informacion de capturas, diagramas o formularios en flujos de digitalizacion, combinando vision y generacion de texto en el mismo modelo.
+- Despliegue local en estacion de trabajo Strix Halo: el paquete esta medido en una APU Ryzen AI Max+ 395 con 122 GB de LPDDR5X y ~71 GB de VmSize en `chat-1m` con `--pool_backing=fixed`, lo que permite servir el modelo en local sin GPU dedicada de datacenter.
+- Atencion al cliente multilingue: con soporte de en, fr y es y contexto largo, puede gestionar conversaciones multi-turno con historial extenso y documentacion de producto adjunta.
+- Generacion aumentada por recuperacion de gran volumen: al admitir prompts de 32k a 128k tokens con throughput de prefill de 2653 a 2850 tok/s en el hardware medido, es viable inyectar muchos fragmentos recuperados por consulta sin cuellos de botella de prefill.
+- Evaluacion de agentes multi-paso: el modo de razonamiento configurable (`reasoning_effort`) permite ajustar el coste de inferencia segun la complejidad de la tarea, usando esfuerzo bajo para clasificacion y alto para planificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El model card incluye mediciones locales de desarrollo sobre Strix Halo (Radeon 8060S) con `--memory_bytes=90000000000`:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta mediciones de rendimiento de inferencia en hardware concreto (GEEKOM A9 Mega, Ryzen AI Max+ 395 / Radeon 8060S, gfx1151, 122 GB LPDDR5X, `loom-serve 0.3.0` commit `e2c41a72`, decodificacion greedy, `temperature 0`, thinking desactivado, sin aciertos de prefix-cache):
 
-| Medicion | Resultado |
-|---|---|
-| Greedy vs llama.cpp CPU, prompt `<s>[INST]Hello[/INST]`, 16 tokens | 16/16 identicos |
-| Greedy vs llama.cpp CPU, prompt largo 2072 tokens (ruta sparse activa), 16 tokens | 16/16 identicos |
-| Tokenizacion prompt chat `Hello` | 17 tokens = render Jinja oficial + etiquetas think |
-| Prompt con 2 herramientas | 148 tokens = render Jinja oficial + etiquetas think |
-| Reutilizacion de historial (2 turnos) | 56 tokens, `cached_tokens: 44` |
-| Prefill 2 044 tokens | TTFT 1,45 s, 1 407 tok/s |
-| Prefill 4 022 tokens | TTFT 2,88 s, 1 396 tok/s |
-| Prefill 8 020 tokens | TTFT 6,39 s, 1 254 tok/s |
-| Decodificacion corta | ~19,2 tok/s |
-| Decodificacion con contexto 2k | ~14,3 tok/s |
-| Noyos GDP / embed / HC / matvecs | max abs 1,6e-4 / 2,4e-7 / 3,8e-6 vs referencias |
-| Atencion sparse (2048/2048 indices exactos) | 1,1e-5 max vs numpy |
+| Metrica | Este paquete | Aceptacion |
+|---|---:|---:|
+| Decode tok/s, prompt corto (300 tokens, greedy) | 68,22 | no disponible |
+| Consumo mediano | 133,8 W | no disponible |
+| Consumo p95 | 140,4 W | no disponible |
+| Reloj mediano | 2,53 GHz | no disponible |
+
+Comparativa A/B de prefill (mediana de 2 muestras por sesion, 2 sesiones por brazo, orden ABBA):
+
+| Preset / prompt | Upstream (Main #11) | Este paquete (6528) | Delta |
+|---|---:|---:|---:|
+| `chat-32k`, prompt 32k | 2756,5 tok/s | 2850,6 tok/s | +3,4 % |
+| `chat-128k`, prompt 128k | 2581,9 tok/s | 2653,1 tok/s | +2,8 % |
+| `chat-1m`, prompt 32k | 2820,9 tok/s | 2847,3 tok/s | +0,9 % |
+| `chat-1m`, prompt 8k | 2875,8 tok/s | 2863,4 tok/s | -0,4 % (empate) |
+
+Las salidas greedy de 16 tokens sobre prompts de 8k y 16k tokens son bit-identicas a las de upstream Main #11, lo que confirma que el cambio de chunk no altera la numerica del modelo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 55,0 GiB de pesos Q4_K_M, 15,0 GiB de KV pool (1 310 720 posiciones), 9,1 GiB de workspace y 34,7 MiB de estado recurrente por fila; presupuesto de servicio documentado de 86 GB.
-- Hardware de referencia: AMD Strix Halo con 122 GiB de RAM unificada y Radeon 8060S; backend AMDGPU de hrx-loom 0.3.0.
-- No cabe en GPU de consumo con VRAM dedicada estandar (24 GB o menos); el despliegue documentado depende de memoria unificada de gran capacidad.
-- Opciones de despliegue: `loom-serve` con `--device='amdgpu://?completion_spin_ns=4294967295'`, `--listen=127.0.0.1:8160` y `--memory_bytes=86000000000`; los pesos GGUF Q4_K_M tambien pueden ejecutarse con llama.cpp (usado como referencia de paridad).
-- Ajuste de memoria: si `serve.sh` aplica el plafon por defecto del 60 % de la RAM, usar `LOOM_MEMORY_CAP_GIB=100` y `LOOM_MEMORY_HEADROOM_GIB=14`.
-- Latencia y throughput: TTFT de 1,45 s a 8 020 tokens de prefill; decodificacion de ~19,2 tok/s en contexto corto y ~14,3 tok/s con 2k de contexto.
-- Gestion de errores: un prompt que excede la capacidad devuelve HTTP 400 `input exceeds the available context size` y el servidor permanece sano.
+- Memoria: el paquete esta medido con `--pool_backing=fixed` en `chat-1m` con ~71 GB de VmSize en Linux; el repositorio ocupa 59,1 GB (pesos GGUF `UD-Q4_K_XL` en dos shards, MTP `Q8_0` y `mmproj-BF16`).
+- Hardware de referencia: APU AMD Ryzen AI Max+ 395 con grafica Radeon 8060S (gfx1151) y 122 GB de LPDDR5X, sin limite de potencia artificial.
+- GPU dedicadas: no se han publicado mediciones en A100, H100 ni RTX 4090 en la informacion disponible. Por el volumen de pesos (~59 GB en Q4_K_XL), no cabe en GPUs de consumo de 24 GB como la RTX 4090 en una sola tarjeta.
+- Opciones de despliegue: `loom-serve` (libreria `hrx-loom`, version 0.3.0) con backend `amdgpu://` y la opcion `completion_spin_ns=4294967295` para espera activa de finalizaciones de GPU; tambien mediante Lemonade (`lemonade pull ziouf/NemoChonk-Nano-95B-A7B-Loom`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: decode de 68,22 tok/s en prompt corto y prefill de 2653 a 2850 tok/s segun preset y longitud de prompt, en el hardware de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Uncensored-Loom (este) | 95,2 B | 6,7 B | 1 048 576 | mistral-5-ecosystem-open-weight-license | GGUF Q4_K_M + paquete Loom | Backend AMDGPU/Strix Halo, atencion sparse, tool calling |
-| AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF | 95,2 B | 6,7 B | no disponible | mistral-5-ecosystem-open-weight-license | GGUF | Modelo base del que este paquete es cuantizacion/port |
-| Mistral 5 Nano (arquitectura base) | no disponible | no disponible | no disponible | no disponible | no disponible | Arquitectura `nemochonk` referenciada en el model card |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Uncensored-Loom (este) | 95B totales / 7B activos | 1M nativo | 68,22 tok/s decode, 2653-2850 tok/s prefill en Strix Halo | mistral-5-ecosystem-open-weight-license | Hugging Face, 44 descargas, 0 likes |
+| unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF (base) | 95B totales / 7B activos | no disponible en la informacion | no disponible | no disponible | Hugging Face |
+| loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom (upstream Main #11) | 95B totales / 7B activos | 1M nativo | prefill 2756,5 tok/s en `chat-32k` (32k prompt) | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Variante uncensored: al eliminar filtros de rechazo, aumenta el riesgo de generar contenido sensible o inapropiado; requiere moderacion adicional en produccion.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados de fidelidad factual en la informacion disponible.
-- Idiomas limitados a ingles, frances y espanol; el rendimiento fuera de esos idiomas no esta documentado.
-- Licencia `mistral-5-ecosystem-open-weight-license` (campo `license: other`): es necesario revisar el texto completo en el enlace del model card antes de cualquier uso comercial.
-- Dependencia de hardware especifico: el paquete Loom esta orientado a AMDGPU/Strix Halo; en otras plataformas habria que usar los GGUF con llama.cpp u otro runtime compatible.
-- El repositorio no contiene los pesos: requiere ejecutar `loom-fetch` con acceso al repositorio base y a la revision fijada.
-- Mediciones de rendimiento de desarrollo, no de produccion: el model card indica explicitamente que la curva de contexto es una serie de medidas de desarrollo.
-- El contexto nativo de 1 048 576 tokens esta construido en `model.json`, pero el KV pool documentado (1 310 720 posiciones) y el presupuesto de memoria condicionan el contexto efectivo en la practica.
-- No se documentan datos de entrenamiento ni proceso de alineamiento (RLHF/DPO), lo que impide evaluar sesgos sistematicos.
+- La licencia es ambigua en la propia model card: el campo `license` declara `mit`, pero `license_name` es `mistral-5-ecosystem-open-weight-license` con enlace a la licencia de Mistral. Para uso comercial debe verificarse cual prevalece antes de desplegar.
+- El nombre incluye "Uncensored", lo que sugiere un ajuste para reducir rechazos; no se documenta el proceso de ajuste ni sus efectos sobre sesgos o seguridad, por lo que en produccion conviene anadir capas de moderacion.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados en la informacion disponible.
+- El paquete esta optimizado y medido exclusivamente para AMD Strix Halo (gfx1151) con `loom-serve`; no hay datos de funcionamiento en otras GPU ni en backends estandar como vLLM o llama.cpp.
+- El repositorio no contiene los pesos: solo programas `.loom` y metadatos; los pesos se descargan de `unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF` en la revision fijada, lo que introduce una dependencia externa.
+- El contexto de 1M exige ~71 GB de VmSize con `--pool_backing=fixed`, lo que limita el despliegue a maquinas con memoria unificada o VRAM muy abundante.
+- El soporte multilingue declarado se limita a en, fr y es; no hay datos de calidad por idioma.
+- El modelo tiene 44 descargas y 0 likes en Hugging Face, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ziouf/NemoChonk-Nano-95B-A7B-Uncensored-Loom
-- Modelo base: https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF
-- Licencia: https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF/blob/main/LICENSE.md
+- Modelo base GGUF: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Upstream Loom: https://huggingface.co/loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom
+- Licencia Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Repositorio Loom: https://github.com/ROCm/hrx-system
+- Lemonade: https://lemonade-server.ai/docs/guide/install/

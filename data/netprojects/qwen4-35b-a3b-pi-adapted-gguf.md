@@ -2,91 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-pi-adapted-GGUF es una compilacion en formato GGUF del modelo Qwen4-35B-A3B, un transformer de tipo mixture of experts (MoE) desarrollado por Alibaba Qwen, al que se le ha fusionado el adaptador "all-effort Pi" de Harness Hub. La publicacion corre a cargo del usuario netprojects, que distribuye los pesos cuantizados para su uso con llama.cpp y despliegue en Apple Silicon, entre otras plataformas. El modelo base declara 56.376.690.560 parametros totales en safetensors, aunque la nomenclatura comercial lo etiqueta como 35B-A3B, lo que sugiere aproximadamente 35.000 millones de parametros activos por token y una arquitectura con expertos dispersos.
+Qwen4-35B-A3B-pi-adapted-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen4-35B-A3B (arquitectura MoE de Qwen) con el adaptador "pi" de Harness Hub fusionado en los pesos, distribuida por NetProjects para su uso con llama.cpp y aplicaciones basadas en el. El adaptador ajusta el modelo para funcionar como cerebro del agente de programacion pi en todos los niveles de esfuerzo de razonamiento (low, high y xhigh), sin necesidad de cargar un adaptador por separado.
 
-El interes de esta ficha es doble: por un lado documenta una variante comunitaria de un modelo Qwen4 con un adaptador de terceros ya fusionado en BF16 antes de la cuantizacion, lo que elimina la necesidad de cargar un LoRA separado; por otro, ofrece builds GGUF desde Q2_K hasta Q8_0 con tamanos que van de 24,99 GB a 59,99 GB, pensados para ejecucion local. La model card advierte explicitamente de que solo se han realizado pruebas de humo (smoke tests) de texto y de una llamada a herramienta estructurada, sin benchmarks publicados ni validacion de vision, inferencia MTP o el cliente Pi.
+El modelo esta pensado para desarrolladores que quieren ejecutar un agente de codigo local sobre hardware de consumo o estaciones de trabajo con Apple Silicon. Segun el autor del adaptador, el modelo fusionado mantiene la precision del modelo base dentro del margen de ruido en cada nivel de esfuerzo, con entre un 9 y un 11 % menos de tokens de salida en Terminal-Bench 2.1 y entre un 19 y un 33 % menos en SWE-bench Pro, ademas de menos llamadas a herramientas por intento resuelto.
 
-La relevancia actual reside en la posibilidad de ejecutar un modelo de gran tamano con pesos cuantizados y soporte de tool calling en hardware de consumo o en estaciones Apple Silicon, aunque con las cautelas propias de una publicacion no oficial y sin datos de rendimiento verificados.
+La relevancia actual radica en la combinacion de un MoE de gran tamano con cuantizaciones agresivas (desde Q2_K de 25,2 GB hasta Q8_0 de 60 GB) y soporte multimodal mediante un proyector de vision separado, lo que permite desplegar un agente de codigo con entrada de imagen en equipos de 24 a 64 GB de memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun la nomenclatura A3B del modelo base; detalles internos no disponibles |
-| Parametros totales | 56.376.690.560 (dato real en safetensors del modelo base) |
-| Parametros activos | Aproximadamente 35.000 millones segun la nomenclatura comercial "35B-A3B"; no confirmado en la informacion disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Arquitectura | MoE (Mixture of Experts) basada en transformer, con capas de atencion y capa MTP; el adaptador entrena 40 proyecciones de atencion |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre comercial indica 35B |
+| Parametros activos | A3B (aproximadamente 3B activos, segun la nomenclatura del modelo) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de ejecucion del autor (16K usados en las mediciones de memoria); no se especifica el maximo nativo |
+| Tipos de cuantizacion | Q2_K, Q2_K_XL, Q3_K_M, Q3_K_XL, Q4_K_M, Q4_K_XL, Q5_K_M, Q6_K, Q8_0; proyector de vision en BF16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto unicamente); el modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp), con archivo mmproj separado para vision |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Qwen4-35B-A3B mas alla de su naturaleza MoE y de la presencia de tensores NextN, mencionados en la model card como "updated NextN tensors" e indicativos de decodificacion especulativa con cabezas de prediccion multiple de tokens (MTP). El proceso de esta publicacion consiste en fusionar el adaptador "all-effort Pi" de Harness Hub sobre los pesos actualizados de Qwen4 con MTP, aplicando la fusion de las 40 proyecciones de atencion en BF16 antes de cuantizar. No se requiere cargar un LoRA por separado.
+El modelo base es Qwen4-35B-A3B, un modelo de mezcla de expertos de Qwen con capa MTP (multi-token prediction) y soporte de entrada de imagen y texto. Sobre los pesos BF16 del modelo base (revision e45bb952, con los pesos MTP actualizados) se fusiono el adaptador pi de Harness Hub (revision a611deb0) mediante la formula W + (alpha/r)·B·A en float32, aplicada a las 40 proyecciones de atencion que entrena el adaptador. El adaptador no modifica la parte de vision.
 
-La model card no aporta datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones adicionales mas alla de la mencionada decodificacion especulativa MTP, que segun el autor no fue probada en esta release. Los builds GGUF incluyen ademas una tabla de n-gramas cuantizada, presumiblemente asociada al mecanismo de especulacion.
+La conversion a GGUF se realizo con el conversor de llama.cpp, incluyendo la capa MTP y la tabla de n-gramas. La cuantizacion emplea una matriz de importancia propia de NetProjects para Qwen4, calibrada con texto general (300 x 512 tokens). Las variantes _XL siguen el diseno por tensor de Unsloth para Qwen4 aplicado con llama.cpp estandar; el resto son tipos estandar de llama.cpp. No se dispone de datos sobre el numero de tokens de entrenamiento del modelo base ni sobre el proceso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato GGUF, con pipeline de text-generation.
-- Soporte de tool calling estructurado: la model card confirma una prueba de humo de llamada a herramienta con continuacion del resultado.
-- Compatibilidad con el modo `--jinja` de llama-server, lo que habilita plantillas de chat y formateo de herramientas.
-- Capacidades multilingues: no documentadas en la informacion disponible.
-- Vision: la model card indica que no fue probada; el build es solo texto.
-- Inferencia MTP y cliente Pi: no probados en esta release.
-- Modo thinking: no se menciona en la informacion disponible.
+- Generacion de texto conversacional en formato chat, con plantilla Jinja (`--jinja`).
+- Razonamiento con niveles de esfuerzo configurables por peticion mediante `chat_template_kwargs` con `reasoning_effort` en `low`, `high` o `xhigh`.
+- Llamada a herramientas (tool calling), verificado por el autor con pruebas de llamada y devolucion de resultado.
+- Comportamiento de agente de programacion multi-paso, optimizado para el agente pi con menos llamadas a herramientas por intento resuelto.
+- Entrada de imagen y texto mediante el archivo `mmproj-Qwen4-35B-A3B-BF16.gguf` y la opcion `--mmproj` de llama-server.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se mencionan capacidades de audio ni de generacion de imagen.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse con llama-server en una estacion de trabajo o Mac con Apple Silicon y gestionar dialogos multi-turno mediante la plantilla Jinja, sin depender de servicios en la nube.
-- Automatizacion con tool calling: gracias al soporte confirmado de llamadas a herramientas estructuradas y continuacion de resultados, puede integrarse en flujos que consulten APIs, bases de datos o sistemas internos y devuelvan respuestas encadenadas.
-- Prototipado de agentes en local: con los builds Q4_K_M (36,08 GB) o Q5_K_M (41,02 GB) se puede montar un entorno de pruebas de agentes multi-paso en hardware con suficiente memoria unificada o VRAM.
-- Evaluacion de adaptadores comunitarios: util para investigadores que quieran comparar el efecto del adaptador Pi de Harness Hub frente al modelo Qwen4 original, ya que la fusion esta hecha y no requiere gestion de LoRA.
-- Generacion de texto en entornos con requisitos de privacidad: al ejecutarse localmente con licencia Apache 2.0, permite procesar datos sensibles sin salir del perimetro de la organizacion.
-- Despliegue en Apple Silicon: la etiqueta apple-silicon y la disponibilidad de cuantizaciones Q2_K y Q3_K_M (24,99 GB y 28,93 GB) facilitan su ejecucion en equipos con memoria unificada de 32 GB o superior.
-- Educacion y experimentacion: los builds de menor cuantizacion permiten estudiar el comportamiento de un MoE de gran tamano en laboratorios con recursos limitados.
+- Agente de programacion local con pi: el modelo esta ajustado especificamente para actuar como backend del agente pi en los tres niveles de esfuerzo, reduciendo tokens de salida y llamadas a herramientas en tareas de SWE-bench Pro y Terminal-Bench 2.1.
+- Asistente de codigo en estacion de trabajo Apple Silicon: con Q4_K_XL (38,8 GB, 25 GB de memoria en prueba con 16K de contexto) cabe en un Mac de 48 GB, permitiendo un agente de codigo completo sin GPU dedicada.
+- Revision de capturas y diagramas tecnicos: gracias al proyector de vision, se pueden pasar imagenes junto a preguntas de texto para analizar interfaces, errores en pantalla o diagramas de arquitectura en un flujo de depuracion.
+- Automatizacion de tareas de terminal: el ajuste sobre Terminal-Bench 2.1 y la reduccion de llamadas a herramientas lo hacen adecuado para agentes que ejecutan comandos y verifican resultados de forma iterativa.
+- Despliegue en portatiles de 24 GB: la variante Q2_K (25,2 GB en disco, 15 GB de memoria en prueba) permite ejecutar el modelo con `--lazy-mode on`, manteniendo la tabla de n-gramas en SSD.
+- Servidor local compatible con API de chat: llama-server expone un endpoint compatible con clientes de chat, util para integrar el agente en pipelines internos sin depender de servicios en la nube.
+- Prototipado de agentes con presupuesto de computo limitado: los niveles low, high y xhigh permiten ajustar el coste de razonamiento por peticion sin cambiar de modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Smoke tests only; no benchmarks or claims of improved Pi performance".
+No se han publicado resultados de benchmarks de los archivos cuantizados en la informacion disponible. El autor del adaptador reporta, medidos sobre el modelo sin cuantizar bajo pi:
+
+| Benchmark | Resultado reportado |
+|---|---|
+| Terminal-Bench 2.1 | Misma precision que el modelo base dentro del margen de ruido; 9-11 % menos tokens de salida |
+| SWE-bench Pro | Misma precision que el modelo base dentro del margen de ruido; 19-33 % menos tokens de salida |
+| Llamadas a herramientas | Menos llamadas por intento resuelto |
+
+Estos datos son del autor del adaptador y no han sido verificados por NetProjects sobre los archivos GGUF.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada segun el build: Q2_K 24,99 GB, Q3_K_M 28,93 GB, Q4_K_M 36,08 GB, Q5_K_M 41,02 GB, Q6_K 51,31 GB, Q8_0 59,99 GB. Hay que anadir overhead de contexto y de la tabla de n-gramas.
-- GPU recomendadas: no especificadas por el autor. Por tamano, los builds Q4_K_M y superiores requieren GPUs con 48 GB o mas (A6000, A100 80 GB, H100) o memoria unificada de Apple Silicon de gama alta.
-- GPU de consumo: los builds Q2_K y Q3_K_M podrian caber en configuraciones con 32 GB de memoria unificada en Apple Silicon; en GPUs dedicadas de consumo (RTX 4090 con 24 GB) no caben completos y requeririan offload a CPU.
-- Opciones de despliegue: llama.cpp con `llama-server -m <file.gguf> --lazy-mode on --jinja`, usando un build compatible con Qwen4. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- VRAM o memoria unificada estimada (mediciones del autor con 16K de contexto y `--lazy-mode on`): Q2_K 15 GB; Q2_K_XL 17 GB; Q3_K_M 18 GB; Q3_K_XL 20 GB; Q4_K_M 23 GB; Q4_K_XL 25 GB; Q5_K_M 26 GB; Q6_K 30 GB; Q8_0 38 GB.
+- Encaje por equipo segun el autor: Q2_K en Mac de 24 GB; Q2_K_XL, Q3_K_M y Q3_K_XL en Mac de 32 GB; Q4_K_M, Q4_K_XL, Q5_K_M y Q6_K en Mac de 48 GB (Q4_K_XL recomendado); Q8_0 en Mac de 64 GB.
+- El proyector de vision anade aproximadamente 1 GB adicional de memoria.
+- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion proporcionada; el ejemplo de ejecucion usa `-ngl 99` para descargar todas las capas en GPU.
+- Opciones de despliegue: llama.cpp (build con soporte de Qwen4, el autor uso b12974), llama-server y aplicaciones construidas sobre llama.cpp. Existen builds MLX del mismo modelo fusionado para Apple Silicon en 2,5, 3, 4, 5, 6 y 8 bits.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-pi-adapted-GGUF (esta ficha) | 56.376.690.560 | No disponible | Apache 2.0 | GGUF | Adaptador Pi fusionado, solo texto, smoke tests |
-| Qwen4-35B-A3B (modelo base) | 56.376.690.560 | No disponible | No disponible en la informacion | Safetensors | Pesos originales con MTP actualizado |
-| Adaptador Pi xhigh preview | No disponible | No disponible | No disponible | No disponible | Variante alternativa mencionada por el autor, no es esta release |
-| Adaptador Pi AtomicChat | No disponible | No disponible | No disponible | No disponible | Variante alternativa mencionada por el autor, no es esta release |
-
-No se dispone de datos de rendimiento comparado con otros modelos de la misma categoria en la informacion proporcionada.
+| Qwen4-35B-A3B-pi-adapted-GGUF | 56,4B totales (35B A3B) | 32K en el ejemplo de ejecucion | Sin benchmarks propios de los GGUF; el adaptador reporta menos tokens de salida en Terminal-Bench 2.1 y SWE-bench Pro | Apache 2.0 | GGUF en Hugging Face; builds MLX |
+| Qwen/Qwen4-35B-A3B | 35B A3B | No disponible | Modelo base de referencia | Apache 2.0 | Pesos originales en Hugging Face |
+| netprojects/Qwen4-35B-A3B-GGUF | 35B A3B | No disponible | Cuantizaciones GGUF sin adaptador de agente | Apache 2.0 | GGUF en Hugging Face |
+| netprojects/Qwen4-35B-A3B-hermes-adapted-GGUF | 35B A3B | No disponible | Variante adaptada para el agente Hermes | Apache 2.0 | GGUF en Hugging Face |
+| netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF | 35B A3B | No disponible | Variante adaptada para el agente OpenCode | Apache 2.0 | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Publicacion no oficial: se trata de una cuantizacion comunitaria de un adaptador de terceros, no de una release oficial de Qwen.
-- Sin benchmarks: el autor solo ha realizado pruebas de humo de texto y de una llamada a herramienta; no hay evidencia de mejora de rendimiento frente al modelo base.
-- Vision, inferencia MTP y cliente Pi no probados: no deben asumirse funcionales en produccion.
-- Solo texto: el build GGUF no incluye capacidades multimodales.
-- Idiomas no documentados: se desconoce el soporte multilingue real.
-- Contexto no documentado: no se puede planificar el uso con ventanas largas sin verificacion previa.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos: no documentados en la informacion disponible.
-- Requisitos de memoria elevados: incluso el build mas pequeno (Q2_K) ocupa 24,99 GB, lo que excluye la mayoria de GPUs de consumo.
-- Compatibilidad: requiere un build de llama.cpp compatible con Qwen4; otros runtimes no estan validados.
-- Licencia Apache 2.0: permite uso comercial, pero el adaptador de terceros y el modelo base deberian verificarse por separado antes de un despliegue en produccion.
+- Los benchmarks del adaptador fueron medidos por Harness Hub sobre el modelo sin cuantizar; no hay verificacion publicada del impacto de las cuantizaciones Q2 a Q8 en la precision del agente.
+- Las cuantizaciones Q2 y Q3 implican perdida de calidad esperable; el autor no publica evaluaciones comparativas entre niveles.
+- El modelo esta ajustado especificamente para el agente pi; su comportamiento con otros agentes o harnesses no esta documentado.
+- Riesgo de alucinacion: no se proporcionan tasas de alucinacion ni evaluaciones de seguridad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingue.
+- La longitud de contexto maxima nativa no se especifica; el ejemplo usa 32K y las mediciones de memoria 16K.
+- Requiere un build de llama.cpp con soporte de Qwen4 (el autor uso b12974); versiones anteriores pueden no cargar la capa MTP ni la tabla de n-gramas.
+- El uso de `--lazy-mode on` mantiene la tabla de n-gramas en SSD, lo que reduce la memoria pero puede afectar a la latencia.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y los archivos LICENSE del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF
-- Modelo base (adaptador): https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted/tree/fc5d7b652f820183ebbefd03e344e5bfc17a3d53
-- Modelo Qwen4 original: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
-- Guia de ejecucion de Qwen4: https://huggingface.co/spaces/netprojects/README/blob/main/guides/qwen4.md
+- Repositorio GGUF: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF
+- Modelo base con adaptador fusionado: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Agente pi: https://github.com/earendil-works/pi
+- Cuantizaciones GGUF sin adaptador: https://huggingface.co/netprojects/Qwen4-35B-A3B-GGUF
+- Variante para Hermes: https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-GGUF
+- Variante para OpenCode: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF
+- Builds MLX 2.5-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-2.5bit
+- Builds MLX 3-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-3bit
+- Builds MLX 4-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit
+- Builds MLX 5-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-5bit
+- Builds MLX 6-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-MLX-6bit
+- Builds MLX 8-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-MLX-8bit
+- Layout de cuantizacion de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Sitio del autor: https://netprojects.com

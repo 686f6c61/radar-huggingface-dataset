@@ -2,115 +2,118 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-2.10bpw-Weave es una cuantizacion agresiva de 2,096 bits por peso (bpw) del modelo multimodal Qwen4-35B-A3B, publicada por el usuario Grawnch bajo el formato propietario Weave WV-v8.0. El modelo original es un transformer de mezcla de expertos (MoE) con 56,82B parametros totales, de los cuales 20,5B corresponden a una tabla de embeddings por capa (PLE) y el resto a un tronco de 40 capas con 256 expertos enrutados y top-8 activos, mas una torre de vision de 27 bloques. La cuantizacion reduce el peso en GPU a 10,91 GiB en CUDA, lo que permite ejecutar un modelo de esta escala en tarjetas consumer de 12 GB.
+Grawnch/Qwen4-35B-A3B-2.10bpw-Weave es una cuantizacion de muy baja precision (2,096 bits por peso en los expertos enrutados) del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollada por el usuario Grawnch bajo el formato propietario Weave WV-v8.0. El objetivo es claro: comprimir un MoE de gran tamano hasta que quepa en una GPU de consumo de 12 GB de VRAM, manteniendo una fidelidad de logits medida frente al modelo original en BF16.
 
-La relevancia de esta ficha radica en que demuestra una via practica para servir modelos MoE multimodales de gran tamano en hardware de consumo mediante tecnicas de cuantizacion mixta (QTIP-V2 con precision variable por bloque, NVFP4 para capas densas, BF16 sin perdida para embeddings y tablas PLE mapeadas en disco con mmap sin copia). El autor reporta una degradacion de perplexidad y divergencia KL medida frente a los logits del modelo BF16 nativo en 81.864 posiciones held-out, con un KLD combinado de 0,15150 en diez dominios.
+El modelo base declara 56,82B de parametros totales, incluyendo una tabla de embeddings por capa (PLE) de 20,5B de parametros y una torre de vision de 27 bloques. La cuantizacion combina QTIP-V2 de precision mixta para los expertos enrutados (40 capas x 256 expertos, top-8), SWZ8 para el nucleo denso y la torre de vision, NVFP4 para las capas GDN/QSA intermedias, y mantiene los embeddings en BF16 sin perdida. Incluye ademas un drafter DFlash2 empaquetado para decodificacion especulativa.
+
+Su relevancia practica radica en la relacion calidad/tamano: segun la model card, mejora un 22,9 % el KLD combinado de 10 dominios respecto a la version WV-v6.6 de 2,32 bpw, con 0,22 bpw menos de tamano y 10,91 GiB de VRAM CUDA en vivo. Es un ejemplo de cuantizacion agresiva orientada a despliegue local en hardware asequible, con soporte declarado para CUDA, Vulkan, Metal y CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (40 capas, 256 expertos enrutados, top-8) con torre de vision de 27 bloques y tablas PLE por capa |
-| Parametros totales | 56,82B (incluye 20,5B de tabla PLE y torre de vision) |
-| Parametros activos | No disponible (el nombre del modelo base indica A3B, pero la model card no detalla el numero exacto de parametros activos) |
+| Arquitectura | Transformer MoE multimodal (texto + vision), con capas GDN/QSA, expertos compartidos y tabla PLE; base Qwen4-35B-A3B |
+| Parametros totales | 56,82B (incluye 20,5B de tabla PLE y torre de vision de 27 bloques) |
+| Parametros activos | No disponible (top-8 sobre 256 expertos por capa, 40 capas) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MoE enrutado: 2,096 bpw QTIP-V2 (V2_IRW8x4_S2, L=16, mixta 2B0..3B125); capas densas: SWZ8 (L00-L03, L39, expertos compartidos, lm_head) y NVFP4 (L04-L38 GDN/QSA); embeddings: BF16 sin perdida; torre de vision: SWZ8 (~8,5 bpw); drafter DFlash2: SWZ4; tabla PLE: ple_q8_0 o ple_amax_lut4 |
-| Idiomas soportados | No disponible en la model card; la evaluacion incluye dominios en chino, japones, aleman, espanol y frances |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (42 shards para el nucleo, mas vision_swz8.safetensors, embed_head_global.safetensors, dflash2/ y tablas PLE) |
+| Tipos de cuantizacion | QTIP-V2 2,096 bpw (expertos MoE), SWZ8 (~8,5 bpw en vision), NVFP4 (capas GDN/QSA), BF16 sin perdida (embeddings), SWZ4 (drafter DFlash2), ple_q8_0 / ple_amax_lut4 (tabla PLE) |
+| Idiomas soportados | No disponible (la evaluacion cubre ingles, chino, japones, aleman, espanol y frances) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | .safetensors (42 shards de nucleo, vision_swz8.safetensors, embed_head_global.safetensors, ple_q8_0.safetensors, ple_amax_lut4.safetensors, dflash2/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas y 256 expertos enrutados con activacion top-8, combinada con capas densas que incluyen GDN (probablemente gated delta network o similar) y QSA, expertos compartidos y una torre de vision de 27 bloques para entrada image-text-to-text. La cuantizacion Weave WV-v8.0 aplica precision mixta diferenciada por componente: el bloque MoE enrutado usa QTIP-V2 con precision variable entre 2 y 3,125 bits segun el bloque, las capas densas centrales usan NVFP4 mientras que las capas de entrada/salida y expertos compartidos usan SWZ8, y los embeddings de tokens se mantienen en BF16 sin perdida. Las tablas PLE de 20,5B parametros no se cargan en VRAM: se mapean desde disco con mmap sin copia mediante ple_q8_0 (20,27 GiB) o ple_amax_lut4 (10,73 GiB), lo que reduce el RSS del proceso en 10,75 GiB con identidad de logits de 0 ULP.
+La arquitectura subyacente es un modelo MoE multimodal de Qwen con 40 capas y 256 expertos enrutados por capa, seleccion top-8, expertos compartidos y un nucleo denso con capas GDN y QSA. La cuantizacion WV-v8.0 reparte la precision por componente: los expertos enrutados usan QTIP-V2 en formato V2_IRW8x4_S2 con L=16 y cuantizacion mixta entre 2 y 3,125 bits; el nucleo denso y la torre de vision usan SWZ8; las capas GDN/QSA intermedias (L04 a L38) usan NVFP4; los embeddings de tokens se conservan en BF16 sin perdida. La tabla PLE de 20,5B de parametros se almacena aparte en dos variantes (ple_q8_0 y ple_amax_lut4) con acceso por mmap sin copia.
 
-La evaluacion de calidad se realizo midiendo divergencia KL y perplexidad frente a los logits del modelo BF16 nativo en 81.864 posiciones held-out sin solapamiento de 12-gramas con el conjunto de calibracion. El autor reporta un KLD combinado de 0,15150 en diez dominios, con mejoras del 22,9% en KLD respecto a la version WV-v6.6 2.32bpw a pesar de ocupar 0,22 bpw menos. Incluye un drafter DFlash2 (decodificacion especulativa) en SWZ4 con paridad exacta 96/96, y soporte para CUDA Blackwell (sm120), Vulkan 1.3, CPU AVX-512 y Metal.
+No hay informacion sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO). La innovacion tecnica destacable de esta ficha es la propia cuantizacion: el runtime wv_runtime (>= v1.5.33) soporta decodificacion especulativa con el drafter DFlash2 SWZ4 (paridad exacta 96/96), acceso mmap de la tabla PLE con identidad de logits a 0 ULP y sin penalizacion de velocidad, y ejecucion multi-backend en CUDA (Blackwell sm120), Vulkan 1.3, Metal y CPU. La model card reporta cero errores en compute-sanitizer (memcheck, racecheck, synccheck, initcheck) y en la capa de validacion de Vulkan.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline image-text-to-text).
-- Procesamiento de imagenes y respuesta visual a preguntas (VQA verificado en la model card).
-- Razonamiento y generacion de codigo en multiples lenguajes: Python, Rust, C++, TypeScript, SQL y Go, segun los dominios evaluados.
-- Razonamiento matematico (dominio Math Held-Out evaluado).
-- Soporte de tool calling y salida estructurada JSON (dominio JSON/Tool-Call evaluado con KLD 0,13003).
-- Capacidades multilingues: chino, japones, aleman, espanol y frances evaluados en la model card.
-- Decodificacion especulativa integrada mediante drafter DFlash2 (SWZ4, b_draft=8, paridad exacta 96/96), con aceleracion de hasta 2,5x sobre la generacion directa.
-- Ejecucion multiplataforma: CUDA (incluido Blackwell sm120), Vulkan 1.3, CPU AVX-512 VBMI2+VNNI y Metal.
-- Carga de tablas PLE por mmap sin copia (--ple-mmap on) con 0 VRAM adicional y 0,97 GiB de RSS en host.
+- Generacion de texto conversacional y razonamiento, con evaluacion de fidelidad en dominios de matematicas, codigo y prosa.
+- Capacidad multimodal de entrada imagen-texto (pipeline image-text-to-text), con torre de vision de 27 bloques verificada en pruebas VQA.
+- Generacion de codigo en Python, Rust, C++, TypeScript, SQL y Go, segun los dominios evaluados en la model card.
+- Soporte de JSON y tool-call, con un dominio especifico de evaluacion para llamadas a herramientas.
+- Capacidades multilingues: la evaluacion incluye chino, japones, aleman, espanol y frances.
+- Decodificacion especulativa integrada mediante el drafter DFlash2, con hasta 686,2 tok/s en RTX PRO 6000.
+- Ejecucion en multiples backends: CUDA, Vulkan, CPU y Metal (etiqueta declarada).
 
 ## Casos de uso
 
-- Atencion al cliente multimodal en hardware de consumo: el modelo puede gestionar conversaciones multi-turno con imagenes adjuntas (capturas, documentos, fotos de producto) en una GPU de 12 GB, gracias a que el tronco MoE ocupa 10,91 GiB y la torre de vision se carga de forma perezosa solo cuando hay entrada visual.
-- Generacion de codigo asistida en estaciones de trabajo: con soporte de tool calling y evaluacion verificada en Python, Rust, C++, TypeScript, SQL y Go, puede integrarse en un IDE o pipeline local que invoque herramientas externas sin depender de la nube.
-- Analisis de documentos y extraccion estructurada: la evaluacion del dominio JSON/Tool-Call (KLD 0,13003, Top-1 92,55%) indica que es adecuado para tareas de extraccion de campos con esquemas JSON en flujos automatizados.
-- Razonamiento matematico en entornos educativos o de investigacion: el dominio Math Held-Out presenta KLD 0,10482 y Top-1 91,39%, lo que permite desplegar tutoria o resolucion de problemas en un portatil con GPU de 12 GB.
-- Prototipado de agentes con decodificacion especulativa: el drafter DFlash2 integrado (96/96 paridad exacta) acelera la generacion hasta 500-686 tok/s en Blackwell, adecuado para bucles de agente con multiples pasos y llamadas a herramientas.
-- Despliegue en servidores sin GPU dedicada: la ejecucion en CPU AVX-512 alcanza 45,82 tok/s en generacion directa y 185,2 tok/s en prefill PF-512 sobre un EPYC 9654 de 48 nucleos, lo que permite servir el modelo en entornos con solo CPU.
-- Evaluacion comparativa de cuantizaciones: investigadores que necesiten medir el impacto de la cuantizacion a 2,1 bpw pueden usar este checkpoint junto a las variantes 2,95 bpw y 3,95 bpw de la misma familia para trazar curvas de calidad frente a tamano.
+- Asistente multimodal local en GPU de 12 GB: el modelo cabe en 10,91 GiB de VRAM CUDA con n_cold_in_ram=0, por lo que puede ejecutar tareas de imagen-texto y conversacion en tarjetas como RTX 3060 12 GB o RTX 4070, sin depender de la nube.
+- Generacion de codigo en estaciones de trabajo: los dominios de codigo evaluados (Python, Rust, C++, TypeScript, SQL, Go) muestran KLD entre 0,048 y 0,124, adecuado para autocompletado y generacion asistida en entornos con GPU limitada.
+- Agentes con tool calling: el dominio JSON/tool-call obtiene 92,55 % de top-1 y 98,31 % de top-5, lo que permite integrar el modelo en pipelines de agentes que emiten llamadas estructuradas.
+- Procesamiento de documentos con imagenes: al ser un modelo image-text-to-text, sirve para extraccion de informacion de capturas, formularios o graficos en flujos locales de oficina.
+- Servicio de inferencia de alta concurrencia en servidor: con prefill de 14.588 a 15.961 tok/s (PF-512) y 25.523 a 27.619 tok/s (PF-2048) en RTX PRO 6000, es viable para cargas de servidor con muchas peticiones cortas.
+- Despliegue en CPU para entornos sin GPU: en un EPYC 9654 de 48 nucleos con AVX-512 VBMI2+VNNI alcanza 45,82 tok/s en B=1 y 185,2 tok/s de prefill PF-512, suficiente para uso interactivo individual.
+- Evaluacion e investigacion de cuantizacion: la ficha proporciona KLD, PPL y top-1/top-5 por dominio frente a logits BF16, util para estudiar el impacto de precisiones de 2 bits en MoE.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K), pero si una evaluacion de fidelidad frente al modelo BF16 nativo en 81.864 posiciones held-out:
+Evaluacion ciega de 10 dominios sobre 81.864 posiciones retenidas, medida frente a logits BF16 nativos de Qwen/Qwen4-35B-A3B:
 
 | Dominio | Posiciones | KLD | PPL | Top-1 | Top-5 |
 |---|---:|---:|---:|---:|---:|
-| WikiText-2 Test | 16.376 | 0,17135 | 6,2455 | 83,81% | 98,25% |
-| C4 Validation | 16.376 | 0,11937 | 10,8340 | 84,64% | 98,63% |
-| Math Held-Out | 8.184 | 0,10482 | 1,9926 | 91,39% | 99,38% |
-| Code Held-Out (Python) | 8.184 | 0,10128 | 1,9616 | 93,11% | 99,16% |
-| Media micro 4 dominios | 49.120 | 0,13126 | 5,1152 | 86,89% | 98,72% |
-| Chino (zh) | 8.188 | 0,32745 | 10,1092 | 75,78% | 96,12% |
-| Multilingue (JA/DE/ES/FR) | 8.188 | 0,20934 | 7,0382 | 82,00% | 97,92% |
-| Rust Code | 4.092 | 0,12406 | 3,1214 | 89,17% | 99,10% |
-| C++ Code | 4.092 | 0,07901 | 2,5029 | 93,08% | 99,49% |
-| TypeScript / SQL / Go | 4.092 | 0,04813 | 1,9284 | 94,62% | 99,78% |
-| JSON / Tool-Call | 4.092 | 0,13003 | 1,6855 | 92,55% | 98,31% |
-| Media micro 6 dominios OOD | 32.744 | 0,18187 | 4,3522 | 85,62% | 98,09% |
-| Combinado ALL-10 | 81.864 | 0,15150 | no disponible | no disponible | no disponible |
+| WikiText-2 Test | 16.376 | 0,17135 | 6,2455 | 83,81 % | 98,25 % |
+| C4 Validation | 16.376 | 0,11937 | 10,8340 | 84,64 % | 98,63 % |
+| Math Held-Out | 8.184 | 0,10482 | 1,9926 | 91,39 % | 99,38 % |
+| Code Held-Out (Python) | 8.184 | 0,10128 | 1,9616 | 93,11 % | 99,16 % |
+| Media 4 dominios ciegos | 49.120 | 0,13126 | 5,1152 | 86,89 % | 98,72 % |
+| Prosa en chino | 8.188 | 0,32745 | 10,1092 | 75,78 % | 96,12 % |
+| Prosa multilingue (JA/DE/ES/FR) | 8.188 | 0,20934 | 7,0382 | 82,00 % | 97,92 % |
+| Codigo Rust | 4.092 | 0,12406 | 3,1214 | 89,17 % | 99,10 % |
+| Codigo C++ | 4.092 | 0,07901 | 2,5029 | 93,08 % | 99,49 % |
+| TypeScript / SQL / Go | 4.092 | 0,04813 | 1,9284 | 94,62 % | 99,78 % |
+| JSON / Tool-Call | 4.092 | 0,13003 | 1,6855 | 92,55 % | 98,31 % |
+| Media 6 dominios OOD | 32.744 | 0,18187 | 4,3522 | 85,62 % | 98,09 % |
+| Media combinada 10 dominios | 81.864 | 0,15150 | — | — | — |
 
-Rendimiento de inferencia reportado por el autor (runtime wv_runtime >= v1.5.33):
+Rendimiento por backend segun la model card:
 
-| Backend | Generacion directa B=1 | DFlash2 | Prefill PF-512 | Prefill PF-2048 |
+| Backend | B=1 raw | DFlash2 | Prefill PF-512 | Prefill PF-2048 |
 |---|---:|---:|---:|---:|
 | CUDA Blackwell (RTX PRO 6000) | 262,2-270,4 tok/s | 500,3-686,2 tok/s | 14.588-15.961 tok/s | 25.523-27.619 tok/s |
 | Vulkan 1.3 (RTX 6000 Ada) | 125,5 tok/s | 230,2 tok/s | 2.575 tok/s | 3.965 tok/s |
-| CPU EPYC 9654 (48c, AVX-512) | 45,82 tok/s | no disponible | 185,2 tok/s | no disponible |
+| CPU (48c EPYC 9654) | 45,82 tok/s | no disponible | 185,2 tok/s | no disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores son metricas de fidelidad de cuantizacion y de velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 10,91 GiB en CUDA y 11,05 GiB en Vulkan con n_cold_in_ram=0, lo que cabe en GPUs de 12 GB.
-- Componentes en VRAM: MoE enrutado 7,91 GiB, nucleo denso 1,62 GiB, embeddings 0,95 GiB (o en RAM host con --embed-in-ram), torre de vision 0,56 GiB (carga perezosa, opcional con --no-vision), drafter DFlash2 0,40 GiB.
-- Tablas PLE: 20,27 GiB (ple_q8_0) o 10,73 GiB (ple_amax_lut4) en disco, mapeadas con mmap sin copia y 0 VRAM con --ple-mmap on.
-- GPU recomendadas: RTX PRO 6000 (Blackwell, sm120) para maximo rendimiento CUDA; RTX 6000 Ada para Vulkan; GPUs consumer de 12 GB como RTX 3060 12GB, RTX 4070, RTX 4080 o RTX 5070 son compatibles por VRAM, aunque el rendimiento concreto no esta medido en la model card.
-- Si cabe en GPU consumer: si, en tarjetas de 12 GB o mas, siempre que se disponga de suficiente RAM host y espacio en disco para el mmap de PLE (~11-21 GiB).
-- Opciones de despliegue: runtime propio wv_runtime >= v1.5.33 con backends CUDA, Vulkan 1.3, CPU AVX-512 y Metal. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; en CUDA Blackwell 262-270 tok/s directo y hasta 686 tok/s con DFlash2; en CPU 45,82 tok/s directo.
+- VRAM en vivo: 10,91 GiB en CUDA y 11,05 GiB en Vulkan con n_cold_in_ram=0, por lo que cabe en GPUs de 12 GB.
+- Reparto de memoria: expertos MoE 7,91 GiB, nucleo denso 1,62 GiB, embeddings BF16 0,95 GiB (pueden ir a RAM con --embed-in-ram), torre de vision 0,56 GiB (opcional con --no-vision) y drafter DFlash2 0,40 GiB.
+- Tabla PLE: 20,27 GiB (ple_q8_0) o 10,73 GiB (ple_amax_lut4), con acceso por mmap sin copia desde disco (0 VRAM, --ple-mmap on); reduce el VmRSS del proceso de 11,72 a 0,97 GiB.
+- Tamano en disco del repositorio: 46,1 GB, con 10,99 GiB de nucleo en 42 shards.
+- GPUs recomendadas: RTX PRO 6000 (Blackwell sm120) para maximo rendimiento; RTX 6000 Ada con Vulkan; cualquier GPU de 12 GB o mas para CUDA.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB (por ejemplo, RTX 3060 12 GB o RTX 4070) siempre que se use mmap para la tabla PLE.
+- Opciones de despliegue: runtime propio wv_runtime (>= v1.5.33) con backends CUDA, Vulkan, CPU y Metal. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato es propietario y la libreria declarada es "custom".
+- Latencia y throughput: ver la tabla de benchmarks; el modo DFlash2 multiplica por aproximadamente 1,8-2,5 el throughput raw en B=1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KLD ALL-10) | VRAM en GPU | Licencia |
-|---|---|---|---:|---:|---|
-| Qwen4-35B-A3B-2.10bpw-Weave | 56,82B totales (MoE) | no disponible | 0,15150 | 10,91 GiB | Apache 2.0 |
-| Qwen4-35B-A3B-2.95bpw-Weave | 56,82B totales (MoE) | no disponible | 0,07025 | 14,77 GiB | Apache 2.0 |
-| Qwen4-35B-A3B-3.95bpw-WV8-Weave | 56,82B totales (MoE) | no disponible | 0,03836 | 20,09 GiB | Apache 2.0 |
-| Qwen/Qwen4-35B-A3B (BF16 nativo) | 56,82B totales (MoE) | no disponible | referencia | no disponible | Apache 2.0 |
+| Modelo | Parametros | Contexto | KLD / calidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Grawnch/Qwen4-35B-A3B-2.10bpw-Weave (esta ficha) | 56,82B totales (MoE top-8) | no disponible | KLD 0,15150 (10 dominios) | Apache-2.0 | Hugging Face, runtime propio |
+| Grawnch/Qwen4-35B-A3B-2.95bpw-Weave | 56,82B totales | no disponible | KLD 0,07025; 14,77 GiB VRAM | Apache-2.0 | Hugging Face |
+| Grawnch/Qwen4-35B-A3B-3.95bpw-WV8-Weave | 56,82B totales | no disponible | KLD 0,03836; 20,09 GiB VRAM | Apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (BF16 de referencia) | 56,82B totales | no disponible | Referencia de logits | Apache-2.0 | Hugging Face |
 
-La familia Weave WV-v8.0 del mismo autor ofrece tres niveles de cuantizacion; la variante de 2,10 bpw es la que menor VRAM consume (10,91 GiB) a cambio de un KLD de 0,15150 frente al 0,03836 de la variante ULTRA de 3,95 bpw. No se dispone de datos en la informacion proporcionada sobre otros modelos comparables de la misma categoria.
+La comparativa se limita a la propia familia WV-v8.0 y al modelo base, porque no se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,096 bpw introduce una divergencia medible frente al modelo BF16 nativo (KLD 0,15150 ALL-10); en dominios como chino el KLD asciende a 0,32745 y el Top-1 baja al 75,78%, por lo que el rendimiento en ese idioma puede degradarse de forma apreciable.
-- El modelo base Qwen4-35B-A3B puede alucinar y heredar sesgos de sus datos de entrenamiento; la cuantizacion agresiva puede amplificar estos efectos en tareas de razonamiento largo o generacion abierta.
-- No se especifica la longitud de contexto soportada, lo que impide garantizar el comportamiento en ventanas largas.
-- La licencia Apache 2.0 permite uso comercial, pero el runtime wv_runtime, el formato Weave y los codebooks son especificos de este ecosistema; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad en infraestructuras estandar.
-- El modelo depende de un runtime propio (wv_runtime >= v1.5.33) y de archivos auxiliares (codebooks, tablas PLE, drafter DFlash2) que deben desplegarse junto a los shards; el repo ocupa 46,1 GB.
-- La model card tiene muy pocas descargas (12) y ningun like, por lo que no hay validacion independiente de la comunidad sobre las cifras reportadas.
-- El autor solo verifica la paridad de logits y el smoke check de VQA; no se publican evaluaciones de seguridad, sesgos ni robustez frente a jailbreaks.
-- El uso de mmap para las tablas PLE requiere almacenamiento local rapido y suficiente RAM host; en entornos con disco lento o contenedores con restricciones de mmap el rendimiento puede degradarse.
+- La cuantizacion a 2,096 bpw introduce degradacion medible: KLD de 0,15150 en la media de 10 dominios, con el peor resultado en prosa en chino (0,32745 y top-1 del 75,78 %). Si el caso de uso es sensible a la precision, considerar las variantes de 2,95 bpw o 3,95 bpw.
+- La model card no documenta sesgos del modelo base ni evaluaciones de seguridad; al ser un derivado de Qwen4-35B-A3B, hereda los sesgos del original, que no se detallan.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; las metricas publicadas son de fidelidad de logits, no de veracidad.
+- Longitud de contexto no disponible; no se puede garantizar el comportamiento en ventanas largas.
+- El formato de pesos es propietario (Weave WV-v8.0) y la libreria es "custom": requiere el runtime wv_runtime, lo que limita la portabilidad frente a GGUF o safetensors estandar.
+- La tabla PLE ocupa 10,73-20,27 GiB en disco y depende de mmap; sin --ple-mmap el proceso consume unos 11,72 GiB de RSS en host.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
+- El repositorio tiene 49 descargas y 1 like en el momento de la consulta; es un artefacto reciente (creado el 17 de diciembre de 2026) con validacion comunitaria limitada.
+- Las etiquetas incluyen soporte para Metal y CPU, pero solo se publican cifras de rendimiento para CUDA, Vulkan y CPU AVX-512; el rendimiento en Metal no esta cuantificado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Grawnch/Qwen4-35B-A3B-2.10bpw-Weave
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante 2,95 bpw: https://huggingface.co/Grawnch/Qwen4-35B-A3B-2.95bpw-Weave
-- Variante 3,95 bpw ULTRA: https://huggingface.co/Grawnch/Qwen4-35B-A3B-3.95bpw-WV8-Weave
-- Paper, blog, repositorio de runtime y demos: no disponibles en la informacion proporcionada.
+- Variante 16 GB: https://huggingface.co/Grawnch/Qwen4-35B-A3B-2.95bpw-Weave
+- Variante ULTRA: https://huggingface.co/Grawnch/Qwen4-35B-A3B-3.95bpw-WV8-Weave

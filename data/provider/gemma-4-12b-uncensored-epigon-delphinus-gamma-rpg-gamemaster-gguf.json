@@ -5,7 +5,7 @@
   "author": "Provider",
   "url": "https://huggingface.co/Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster-GGUF",
   "created_at": "2026-12-22T03:08:35.000Z",
-  "updated_at": "2026-12-22T11:04:53.000Z",
+  "updated_at": "2026-12-22T23:21:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -32,8 +32,8 @@
     "dpo",
     "deslopped",
     "uncensored",
-    "base_model:AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16",
-    "base_model:quantized:AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16",
+    "base_model:Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster",
+    "base_model:quantized:Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -47,7 +47,7 @@
   "storage_bytes": 42559456256,
   "storage_human": "42.6 GB",
   "context_length": 262144,
-  "base_model": "AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16",
+  "base_model": "Provider/Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster",
   "formats": [
     "gguf"
   ],

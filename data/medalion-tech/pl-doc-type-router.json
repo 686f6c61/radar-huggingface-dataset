@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "What is Cloud Computing? - Cloud Computing Services, Benefits, and ...",
-      "url": "https://aws.amazon.com/what-is-cloud-computing/",
-      "snippet": "The three main types of cloud computing include Infrastructure as a Service, Platform as a Service, and Software as a Service. Each …Read more"
-    }
-  ]
+  "sources": []
 }

@@ -2,112 +2,104 @@
 
 ## Resumen
 
-MiniCPM5-2B-CoreAI es la conversión al runtime Core AI de Apple del modelo openbmb/MiniCPM5-2B, un LLM de 2,5 mil millones de parámetros desarrollado por OpenBMB (Tsinghua) y publicado el 6 de septiembre de 2026. Este repositorio, mantenido por el usuario mlboydaisuke, empaqueta el checkpoint original como bundles `.aimodel` que se ejecutan íntegramente en el dispositivo, sobre la GPU o el Neural Engine de iPhone y Macs con Apple Silicon, sin necesidad de conexión a red ni de servidores externos.
+MiniCPM5-2B-CoreAI es una conversión a Apple Core AI (`.aimodel`) del modelo openbmb/MiniCPM5-2B, un LLM de 2.500 millones de parámetros desarrollado por OpenBMB para ejecución en dispositivo. La conversión, publicada por el usuario mlboydaisuke, permite ejecutar el modelo íntegramente en iPhone y en Macs con Apple Silicon, aprovechando la GPU o el Neural Engine mediante el runtime Core AI de Apple (iOS 27 / macOS 27), sucesor de Core ML.
 
-El modelo base destaca por combinar razonamiento híbrido Think/No-Think, tool calling nativo y una ventana de contexto de 128K tokens en un tamaño de 2B, con resultados que OpenBMB presenta como estado del arte en su clase (LiveCodeBench v6 69,1; AIME 2026 86,5; BFCL v4 66,6; SWE-bench Verified 46,4). La conversión incluye dos variantes: un export estático para Neural Engine con paletización k-means de 6 bits y grupo 8, compilado AOT para la arquitectura h18p, y un export portable previo a la compilación.
+El modelo base destaca por combinar razonamiento híbrido Think / No-Think, tool calling nativo y una ventana de contexto de 128.000 tokens en un tamaño de 2B, con resultados que OpenBMB presenta como estado del arte en la categoría 2B open source. La conversión incluye dos variantes: un bundle de 6 bits con paletización k-means (grupo 8) compilado AOT para Neural Engine en dispositivos iPhone 17, y una exportación estática portable para compilar en otros chips.
 
-La relevancia de esta ficha reside en que demuestra que un modelo de razonamiento de 2B con contexto largo puede desplegarse en un teléfono de gama alta con calidad equiparable a fp32, algo que hasta hace poco exigía hardware de servidor. El bundle pesa unos 2,7 GB, se integra mediante el paquete Swift CoreAIKit 0.8.0 y está pensado para aplicaciones iOS 27 / macOS 27.
+Su relevancia radica en que demuestra que un modelo de razonamiento con contexto largo y soporte de herramientas puede ejecutarse de forma privada y sin conexión en hardware de consumo de Apple, algo que hasta ahora requería modelos más pequeños y con menos capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base MiniCPM5-2B); runtime Core AI con grafos estáticos para prompt y extensión |
-| Parametros totales | 2,5 mil millones (modelo base) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 128K tokens (modelo base); grafos estáticos exportados para contextos de 256, 512, 1024, 2048 y 4096 tokens |
-| Tipos de cuantizacion | int8 block-32 (bundle principal); 6 bits k-means palettization con grupo 8 y embeddings int8 (bundle Neural Engine); 4 bits grupo 32 (bundle anterior, descartado) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (detalles de capas y atención no disponibles en la información proporcionada) |
+| Parametros totales | 2,5B (modelo base MiniCPM5-2B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128K tokens |
+| Tipos de cuantizacion | int8 block-32 (bundle principal); 6-bit k-means palettization grupo 8 con embeddings int8 (bundle Neural Engine); 4-bit grupo 32 (bundle anterior, descartado por divergencias) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.aimodel` (bundle Core AI); export estático iOS AOT y export estático portable como IR |
-| Tamano del repo | 10,3 GB |
-| Descargas | 199 |
-| Libreria | coreai (CoreAIKit 0.8.0, Swift Package Manager) |
-| Modelo base | openbmb/MiniCPM5-2B |
-| Fecha de creacion | 2026-09-07 |
-| Ultima actualizacion | 2026-11-14 |
+| Formato de pesos | `.aimodel` (bundles Core AI); exportación estática portable en `ios-static/` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de 2,5B parámetros descrito por OpenBMB como el hermano de 42 capas del MiniCPM de 1B. El modelo base incorpora razonamiento híbrido con modos Think y No-Think, tool calling nativo y una ventana de 128K tokens; la model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO, por lo que esos datos deben considerarse no disponibles en esta fuente.
+La información disponible no detalla la arquitectura interna del modelo base más allá de su naturaleza transformer y su tamaño de 2,5B parámetros, descrito por OpenBMB como el hermano de 42 capas del modelo de 1B. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La conversión a Core AI se realiza con `coreai-torch` mediante `coreai.llm.export`, que produce bundles `.aimodel` ejecutables en GPU o Neural Engine. Para el bundle de Neural Engine se emplea un export estático con grafos `prompt_opt` y `extend` parametrizados por contexto (256 a 4096 tokens) y por consulta (8, 16 y 64), compilados AOT con `xcrun coreai-build compile --platform iOS --preferred-compute neural-engine --architecture h18p`, cubriendo 31 de 31 regiones del ANE con 2,5 GB. La decisión de subir de 4 a 6 bits se justifica en la propia model card: el bundle de 4 bits divergía de fp32 en el primer token de una respuesta libre de 109 tokens y erraba en física, mientras que a 6 bits el mismo teléfono coincide token a token con fp32.
+La innovación técnica destacable está en la conversión: el modelo se exporta con `coreai-torch` (`coreai.llm.export`) a bundles `.aimodel` que se ejecutan en GPU o Neural Engine. El bundle para Neural Engine usa paletización k-means de 6 bits con grupo 8, grafos estáticos (`prompt_opt`/`extend`) para contextos de 256 a 4.096 tokens y queries de 8, 16 y 64, compilado AOT con `coreai-build compile --platform iOS --preferred-compute neural-engine --architecture h18p` (31/31 regiones ANE, 2,5 GB). El autor documenta que el bundle de 4 bits anterior divergía de fp32 en el primer token de una respuesta libre de 109 tokens, mientras que el de 6 bits coincide token a token con fp32 en el mismo dispositivo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modos híbridos Think y No-Think, con etiquetas think para el modo explícito de razonamiento.
-- Tool calling y function calling nativo, con resultados reportados en BFCL v4 de 66,6.
-- Razonamiento multi-paso y uso como agente en flujos de varios turnos.
-- Generación y razonamiento sobre código, con LiveCodeBench v6 de 69,1 y SWE-bench Verified de 46,4.
-- Razonamiento matemático, con AIME 2026 de 86,5.
-- Procesamiento de contexto largo de hasta 128K tokens en el modelo base.
-- Ejecución completamente offline en dispositivo, sin llamadas a servicios externos.
-- Streaming de tokens mediante `streamResponse(to:)` y gestión de historial multi-turno con `ChatSession`.
-- Operaciones de alto nivel del kit, como resumen de texto con `CoreAI.summarize(text, options: .model("minicpm5-2b"))`.
+- Generación de texto con razonamiento híbrido Think / No-Think (modo de pensamiento activable o desactivable).
+- Tool calling y function calling nativo.
+- Razonamiento multi-paso y soporte para agentes.
+- Generación de código: LiveCodeBench v6 de 69,1 según la model card de OpenBMB.
+- Matemáticas: AIME 2026 de 86,5 según la model card de OpenBMB.
+- Resolución de tareas de ingeniería de software: SWE-bench Verified de 46,4 según la model card de OpenBMB.
+- Contexto largo de hasta 128K tokens para conversaciones multi-turno y documentos extensos.
+- Ejecución completamente en dispositivo, sin conexión a red.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales offline en iPhone: la app mantiene una `ChatSession` y llama a `respond(to:)` en cada turno, conservando el historial sin enviar datos a la nube, lo que resulta adecuado para aplicaciones de privacidad estricta.
-- Resumen de documentos en el dispositivo: la operación `CoreAI.summarize` permite condensar notas, correos o artículos localmente, aprovechando el contexto largo del modelo base sin coste de API.
-- Agentes headless en macOS: el CLI `chat-cli --model minicpm5-2b` permite integrar el modelo en scripts y pipelines de automatización que requieren generación de texto sin interfaz gráfica.
-- Autocompletado y generación de código en editores para Apple Silicon: el modelo cubre tareas de programación con un rendimiento declarado alto en LiveCodeBench v6, y puede invocarse desde una app nativa sin latencia de red.
-- Atención al cliente en modo avión o en entornos sin conectividad: el bundle de 2,7 GB se descarga una vez y se carga desde la caché local, de modo que el asistente sigue operativo en campo, transporte o zonas rurales.
-- Prototipado de funciones de IA en apps iOS 27 antes de invertir en infraestructura: CoreAIKit 0.8.0 ofrece una integración por SPM con una única dependencia y sin entitlements en Mac, lo que reduce el tiempo hasta el primer resultado funcional.
-- Procesamiento por lotes en Mac con GPU: el motor canalizado permite ejecutar el modelo sobre Metal en Macs con Apple Silicon para tareas de clasificación, extracción o reescritura de textos en local.
+- Asistente de chat offline en iPhone: el modelo se integra mediante CoreAIKit y un `ChatSession` que mantiene el historial entre turnos; al ejecutarse en el Neural Engine con grafos estáticos, ofrece respuestas privadas sin enviar datos a la nube.
+- Resumen de documentos largos en el dispositivo: con 128K tokens de contexto, puede procesar informes, contratos o artículos extensos localmente; la API `CoreAI.summarize(text, options: .model("minicpm5-2b"))` permite invocarlo en una línea.
+- Agentes locales con tool calling: el soporte nativo de function calling y razonamiento multi-paso permite construir agentes que consulten APIs locales o ejecuten acciones en el dispositivo mediante el runner `chat-cli` en macOS.
+- Asistencia de programación sin conexión: con LiveCodeBench v6 de 69,1 y SWE-bench Verified de 46,4, es adecuado para autocompletado, explicación de código y corrección de errores en entornos sin red, como vuelos o zonas sin cobertura.
+- Automatización de tareas en macOS: el CLI headless (`swift run -c release chat-cli --model minicpm5-2b --prompt ...`) permite integrar el modelo en scripts y pipelines de procesamiento de texto por lotes.
+- Prototipado de aplicaciones iOS con IA generativa: la checklist de integración (SPM con CoreAIKit 0.8.0, entitlement de memoria ampliada en iPhone) facilita incorporar un LLM de razonamiento a apps nativas sin infraestructura de servidor.
+- Resolución de problemas matemáticos y de razonamiento en entornos educativos: el modo Think permite obtener cadenas de razonamiento detalladas para tutoría offline en dispositivos de estudiantes.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por OpenBMB en la model card del modelo base:
+Los únicos datos publicados en la información disponible son los reportados por OpenBMB en la model card del modelo base:
 
-| Benchmark | Resultado |
+| Benchmark | Resultado (MiniCPM5-2B) |
 |---|---|
 | LiveCodeBench v6 | 69,1 |
 | AIME 2026 | 86,5 |
 | BFCL v4 | 66,6 |
 | SWE-bench Verified | 46,4 |
 
-Datos de rendimiento del runtime aportados en la model card (Qwen3-8B 4 bits como referencia del motor, no de este modelo): 94 tok/s en GPU M4 Max, frente a 90 tok/s de MLX bajo el mismo protocolo, según apple-silicon-llm-bench con macOS 27 beta 26A5353q. No se han publicado resultados de throughput ni latencia específicos para MiniCPM5-2B-CoreAI en la información disponible.
+No se han publicado resultados de benchmarks específicos de la conversión Core AI en la información disponible. Como referencia de rendimiento del runtime, la model card cita que Qwen3-8B en 4 bits decodifica a 94 tok/s en GPU de M4 Max con Core AI, frente a 90 tok/s con MLX bajo el mismo protocolo; no hay cifras de throughput para MiniCPM5-2B-CoreAI.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: el bundle principal ocupa unos 2.685 MB de descarga; el bundle Neural Engine compilado ocupa 2,5 GB. La especialización en frío requiere 2,7 GB de memoria.
-- GPU recomendadas: GPU de Apple Silicon (M4 Max citado en las pruebas del motor); Neural Engine de dispositivos de clase iPhone 17 con arquitectura h18p.
-- Compatibilidad con hardware de consumo: sí, el modelo está diseñado para ejecutarse en iPhone y en Macs con Apple Silicon; no se contemplan GPU NVIDIA en esta conversión.
-- Opciones de despliegue: Core AI (`.aimodel`) mediante CoreAIKit 0.8.0 con Swift Package Manager; export estático portable (`ios-static/`) recompilable para otros chips con `coreai-build`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Requisitos de plataforma: iOS 27 / macOS 27, Xcode 27 (build 27A266a según el pin de la release), y en iPhone el entitlement `com.apple.developer.kernel.increased-memory-limit`.
-- Latencia y throughput: no disponibles para este modelo concreto; la model card solo aporta la cifra de 94 tok/s para Qwen3-8B 4 bits en M4 Max como referencia del motor.
+- VRAM/memoria: el bundle Neural Engine ocupa 2,5 GB; la primera ejecución descarga aproximadamente 2.685 MB tanto en Mac como en iPhone.
+- El bundle de 2,7 GB en frío supera el límite jetsam por defecto de iPhone, por lo que la app necesita el entitlement `com.apple.developer.kernel.increased-memory-limit`.
+- GPU recomendadas: GPU de Apple Silicon (M4 Max citado como referencia del runtime) o Neural Engine de dispositivos clase iPhone 17 (arquitectura h18p).
+- Cabe en hardware de consumo: sí, en iPhone 17 y Macs con Apple Silicon; no se mencionan requisitos para GPU NVIDIA.
+- Opciones de despliegue: runtime Core AI de Apple (iOS 27 / macOS 27), CoreAIKit 0.8.0 vía Swift Package Manager, ChatDemo (GUI y CLI) y `EngineFactory` → `StaticShapeEngine` de Apple.
+- Latencia y throughput: no disponibles para este modelo concreto; se recomienda medir en Release, ya que Debug es aproximadamente 3 veces más lento en el trabajo de host por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Contexto | Razonamiento | Licencia | Ejecucion en dispositivo |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-CoreAI | 2,5B | 128K (base); grafos hasta 4096 | Apache 2.0 | Core AI en iPhone y Mac | Esta ficha; conversión on-device |
-| openbmb/MiniCPM5-2B | 2,5B | 128K | Apache 2.0 | PyTorch, safetensors | Modelo base original; mismos benchmarks |
-| Qwen3-8B (4 bits, Core AI) | 8B | no disponible | no disponible | Core AI | Referencia del motor: 94 tok/s en M4 Max |
-| Qwen3-1.7B (preset iOS de Apple) | 1,7B | no disponible | no disponible | Core AI Neural Engine | Referencia del preset de paletización 6 bits grupo 8 |
+| MiniCPM5-2B-CoreAI | 2,5B | 128K | Think / No-Think híbrido | Apache 2.0 | Sí (Core AI, iPhone y Mac) |
+| Qwen3-8B (4-bit, Core AI) | 8B | No disponible | No disponible | No disponible | Sí (GPU M4 Max, 94 tok/s) |
+| Qwen3-1.7B (preset iOS de Apple) | 1,7B | No disponible | No disponible | No disponible | Sí (Neural Engine) |
 
-No se dispone de datos comparativos de benchmarks entre estos modelos en la información proporcionada.
+La comparativa se limita a los modelos mencionados en la información proporcionada; no hay datos suficientes para comparar benchmarks entre ellos.
 
 ## Limitaciones y advertencias
 
-- El bundle de 4 bits, antes usado por defecto en iOS, divergía de fp32 en el primer token de respuestas libres y producía errores de contenido; debe usarse el bundle de 6 bits para calidad equiparable a fp32.
-- El bundle Neural Engine está compilado específicamente para la arquitectura h18p y no es portable a otros chips sin recompilar el export estático.
-- El contexto efectivo en los grafos estáticos exportados llega a 4096 tokens, muy por debajo de los 128K del modelo base; las tareas de contexto largo requieren otra configuración.
-- El modelo base es de 2,5B parámetros, por lo que cabe esperar mayor tasa de alucinación y menor robustez que modelos de mayor tamaño en tareas abiertas.
-- No se han publicado datos sobre sesgos, composición del dataset ni idiomas soportados; la cobertura multilingüe no puede confirmarse.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de los componentes de Apple (Core AI, Xcode 27) y de las dependencias del kit.
-- El repositorio tiene 199 descargas y 0 likes, y no figura en el leaderboard DeviceMark; se trata de una conversión comunitaria sin validación independiente más allá de las pruebas del autor.
-- En iPhone se requiere el entitlement de límite de memoria ampliado; sin él, la especialización en frío de 2,7 GB supera el límite de jetsam por defecto.
-- Las mediciones deben hacerse en Release: la compilación Debug es aproximadamente 3 veces más lenta por el trabajo de host por token.
+- La cuantización de 4 bits (grupo 32) del bundle anterior producía divergencias respecto a fp32 desde el primer token de respuestas libres y errores en contenido de física; el autor recomienda el bundle de 6 bits.
+- El modelo requiere iOS 27 / macOS 27 y Xcode 27 (build 27A266a), versiones en fase beta en el momento de la publicación.
+- En iPhone es obligatorio el entitlement de memoria ampliada; sin él, la especialización en frío de 2,7 GB no pasa el límite jetsam.
+- El rendimiento en Debug es aproximadamente 3 veces peor que en Release; las mediciones deben hacerse en Release.
+- No hay información sobre sesgos, tasas de alucinación ni cobertura de idiomas del modelo base en la documentación disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse también la licencia del modelo base openbmb/MiniCPM5-2B.
+- El modelo no tiene fila en el leaderboard DeviceMark, por lo que no hay evaluación independiente publicada.
+- El repositorio ocupa 10,3 GB, aunque la descarga en primera ejecución es de aproximadamente 2,7 GB.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM5-2B-CoreAI
+- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM5-2B-CoreAI
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
 - Core AI model zoo: https://github.com/john-rocky/coreai-model-zoo
-- CoreAIKit 0.8.0: https://github.com/john-rocky/coreai-kit#readme
-- Ejemplo ChatDemo: https://github.com/john-rocky/coreai-kit/tree/0.8.0/Examples/ChatDemo
-- Cookbook de operaciones: https://github.com/john-rocky/coreai-kit/blob/0.8.0/docs/COOKBOOK.md
+- CoreAIKit: https://github.com/john-rocky/coreai-kit
+- ChatDemo: https://github.com/john-rocky/coreai-kit/tree/0.8.0/Examples/ChatDemo
 - QuickStart.swift: https://github.com/john-rocky/coreai-kit/blob/0.8.0/Examples/ChatDemo/Sources/QuickStart.swift
+- Cookbook: https://github.com/john-rocky/coreai-kit/blob/0.8.0/docs/COOKBOOK.md
 - Benchmark Apple Silicon LLM: https://github.com/john-rocky/apple-silicon-llm-bench
-- Leaderboard DeviceMark: https://devicemark.github.io/
+- DeviceMark: https://devicemark.github.io/

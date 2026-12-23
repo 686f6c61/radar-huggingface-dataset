@@ -2,93 +2,85 @@
 
 ## Resumen
 
-MSM reversal experiment LoRA adapters es una coleccion de 36 adaptadores LoRA de investigacion publicados por el autor independiente victorjaml (vja.studio), entrenados sobre Llama 3.1 8B y sobre una variante de ese modelo con preferencias inyectadas durante el midtraining. No es un modelo generativo autonomo, sino un conjunto de artefactos experimentales (pesos PEFT) que acompanan al articulo "What happens when we reverse preferences learned during LLM midtraining?", cuyo objetivo es estudiar que ocurre cuando se invierte mediante fine-tuning una preferencia aprendida en una etapa intermedia del entrenamiento.
+`victorjaml/msm-reversal-lora-adapters` es un repositorio de 36 adaptadores LoRA (PEFT) entrenados sobre modelos derivados de Llama 3.1 8B para estudiar qué ocurre cuando se invierten las preferencias aprendidas durante el midtraining de un LLM. Lo publica el autor victorjaml como material reproducible del experimento descrito en su blog y con código en GitHub, junto con un dataset de evaluaciones asociado. No es un modelo base utilizable por sí solo, sino un conjunto de pesos de adaptación que deben aplicarse sobre checkpoints concretos publicados por terceros.
 
-El experimento compara dos condiciones de entrenamiento (AFT solo frente a MSM + AFT) y tres tipos de datos de adaptacion (reversal, matched y benign), con tamanos de 30, 100, 300 y 1000 ejemplos y tres semillas por configuracion. El interes actual es metodologico: ofrece pesos reproducibles, hashes SHA256 y metadatos por ejecucion para estudiar alineacion, reversibilidad de preferencias y sensibilidad al numero de ejemplos.
+El repositorio se organiza en dos familias de adaptadores: `aft/` (entrenados sobre un modelo solo con AFT) y `msm/` (entrenados sobre un modelo con MSM + AFT). Cada familia contiene 18 adaptadores correspondientes a tres condiciones (reversal, matched y benign), distintos tamaños de conjunto (30, 100, 300 y 1000 ejemplos) y tres semillas, con una configuración LoRA fija de rango 64, alpha 128, dropout 0 y aprendizaje de 1e-4 durante 3 épocas con Axolotl.
 
-Los adaptadores no se aplican directamente sobre Llama 3.1 8B original: requieren fusionar primero el adaptador upstream correspondiente (chloeli/llama-3.1-8b-cheese-aft o chloeli/llama-3.1-8b-pro-affordability-spec-msm-cheese-aft) y despues aplicar el adaptador de este repositorio. El repositorio ocupa 24,2 GB, coherente con 36 adaptadores de rango 64 guardados en fp32.
+Su relevancia es fundamentalmente de investigación: permite reproducir y auditar un estudio sobre alineamiento y preferencias en la fase de midtraining, con trazabilidad completa (hashes SHA256, metadatos por ejecución y registro de pasos, tokens y pérdida).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1 8B) con adaptadores LoRA PEFT |
-| Parametros totales | 8 mil millones en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el base Llama 3.1 8B soporta 128k tokens) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en fp32; el base admite bf16 y cuantizaciones habituales de llama.cpp/vLLM) |
-| Idiomas soportados | no disponible |
-| Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json + pilot-meta.json) |
+| Arquitectura | LoRA (PEFT) sobre transformers derivados de Llama 3.1 8B |
+| Parametros totales | No disponible (adaptadores LoRA; el modelo base subyacente es Llama 3.1 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (los adaptadores se guardan en fp32; el merge se indica en bf16) |
+| Idiomas soportados | No disponible |
+| Licencia | llama3.1 |
+| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json` + `pilot-meta.json`) |
 
 ## Arquitectura y entrenamiento
 
-Cada adaptador es un LoRA de rango 64, alpha 128 y dropout 0 aplicado a todas las proyecciones de atencion y MLP del modelo base. El entrenamiento se realizo con Axolotl, learning rate 1e-4, 3 epocas y batch size 8. Los pesos se almacenan en fp32 tal como los guardo Axolotl/PEFT, de modo que los hashes coinciden con el registro experimental. Cada carpeta incluye un pilot-meta.json con el repositorio y revision upstream, revision base, hashes de datos y configuracion, pasos, tokens vistos y perdida por paso.
+Los adaptadores son LoRA de rango 64, alpha 128 y dropout 0 aplicados a todas las proyecciones de atención y MLP. El entrenamiento se realizó con Axolotl, con learning rate 1e-4, 3 épocas y batch size 8. Los pesos se almacenan en fp32 tal y como los guardó Axolotl/PEFT para que los hashes coincidan con el registro del experimento. Cada carpeta incluye `pilot-meta.json` con el repositorio y revisión upstream, la revisión del base, hashes de datos y configuración, número de pasos, tokens vistos y pérdida por paso.
 
-El diseno experimental cubre dos modelos base: los adaptadores bajo aft/ se entrenaron sobre chloeli/llama-3.1-8b-cheese-aft (revision 05dabfed...) y los de msm/ sobre chloeli/llama-3.1-8b-pro-affordability-spec-msm-cheese-aft (revision 7e0344e9...). Las condiciones son reversal (30, 100, 300 y 1000 ejemplos), matched (300 ejemplos) y benign (1000 ejemplos), con semillas 0, 1 y 2, sumando 12 adaptadores por modelo. No se documentan en la informacion disponible el volumen total de tokens de entrenamiento ni la composicion exacta del dataset mas alla de los tamanos por condicion.
+Los adaptadores no se aplican sobre Llama 3.1 8B en crudo: cada uno se entrenó sobre un modelo fusionado. Para la familia `aft/*` el base es `chloeli/llama-3.1-8b-cheese-aft` (revisión `05dabfed…`) y para `msm/*` es `chloeli/llama-3.1-8b-pro-affordability-spec-msm-cheese-aft` (revisión `7e0344e9…`), ambos construidos a partir de `meta-llama/Llama-3.1-8B` (revisión `d04e592b…`) con el LoRA del autor fusionado. El `adapter_config.json` conserva una ruta de pod (`/vol/pilot-run/merged/<model>`) como `base_model_name_or_path`, por lo que hay que fusionar primero el adaptador upstream en el base en bf16 y después aplicar el adaptador de este repositorio.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional heredados de Llama 3.1 8B, condicionados por el adaptador aplicado.
-- Modificacion controlada de preferencias aprendidas durante el midtraining, objeto central del experimento.
-- Reproducibilidad experimental: hashes SHA256 por archivo y metadatos por ejecucion para auditar cada adaptador.
-- Evaluacion comparativa entre condiciones (reversal, matched, benign) y tamanos de dataset (30 a 1000 ejemplos).
-- Soporte de tool calling y function calling: no documentado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles; el modelo base es exclusivamente de texto.
+- Adaptación de comportamiento sobre modelos derivados de Llama 3.1 8B para experimentos de inversión de preferencias aprendidas en midtraining.
+- Generación de texto y razonamiento heredados del modelo base (no documentados específicamente en la model card).
+- No se documenta soporte de tool calling, function calling ni modo agente.
+- No se documenta soporte multilingüe ni capacidades de visión o audio.
+- Capacidad principal: servir como artefacto reproducible de un estudio controlado con condiciones reversal, matched y benign, múltiples tamaños de conjunto y semillas.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y reversibilidad de preferencias: aplicar los adaptadores reversal sobre el modelo fusionado para medir cuanto de una preferencia inyectada en midtraining puede revertirse con 30, 100, 300 o 1000 ejemplos, usando las tres semillas para estimar varianza.
-- Reproduccion de resultados academicos: el repositorio permite replicar el articulo de vja.studio con los mismos hashes y configuraciones, comparando las condiciones aft y msm de forma controlada.
-- Estudio de sensibilidad al tamano de datos: la escala 30/100/300/1000 ejemplos permite trazar curvas de aprendizaje de la reversion y compararlas con la condicion matched de 300 ejemplos como control.
-- Auditoria de artefactos PEFT: los archivos pilot-meta.json y SHA256SUMS sirven para validar integridad de pesos y trazabilidad en pipelines de investigacion reproducibles.
-- Analisis de seguridad de modelos ajustados: la condicion benign de 1000 ejemplos actua como control para distinguir efectos de la reversion frente a efectos genericos del fine-tuning.
-- Docencia y formacion tecnica: como ejemplo practico de entrenamiento LoRA con Axolotl, fusion de adaptadores en bf16 y evaluacion comparativa de modelos de 8B en hardware de una sola GPU.
-- Base para experimentos derivados: partir de los adaptadores publicados para probar variantes de rango, learning rate o composicion de datos sin reentrenar desde cero.
+- Reproducción del experimento de inversión de preferencias: cargar el adaptador correspondiente tras fusionar el LoRA upstream en el base en bf16 y ejecutar las evaluaciones del dataset companion para verificar los resultados publicados.
+- Auditoría de alineamiento: comparar la condición reversal con matched y benign sobre el mismo modelo base para medir cómo cambia el comportamiento del modelo al invertir preferencias.
+- Estudio de escalado de datos de preferencias: usar los adaptadores con N=30, 100, 300 y 1000 y tres semillas para analizar la sensibilidad del efecto al volumen de ejemplos.
+- Investigación sobre midtraining: comparar la familia `aft/*` frente a `msm/*` para aislar el impacto del midtraining en la reversibilidad de preferencias.
+- Validación de pipelines PEFT/Axolotl: servir de referencia para verificar que un merge de adaptadores en bf16 y la aplicación posterior de un segundo LoRA producen los resultados esperados.
+- Docencia y formación técnica: ilustrar con artefactos reales cómo se estructuran adaptadores LoRA con trazabilidad de hashes y metadatos por ejecución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a los outputs de evaluacion en el dataset victorjaml/msm-reversal-final-eval-responses, pero no incluye cifras de MMLU, HumanEval, GSM8K ni metricas comparables.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Llama 3.1 8B requiere aproximadamente 16 GB en bf16 y entre 5 y 6 GB en cuantizacion de 4 bits; los adaptadores LoRA anaden una sobrecarga pequena (parametros del adaptador no disponibles).
-- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y evaluacion a gran escala; RTX 4090 (24 GB) suficiente para inferencia en bf16 del modelo fusionado.
-- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090 y GPUs con 16 GB o mas en bf16; en 8-12 GB mediante cuantizacion de 4 bits.
-- Opciones de despliegue: PEFT y Transformers para carga de adaptadores, Axolotl para reentrenamiento, vLLM o TGI tras fusionar los adaptadores en un checkpoint completo; llama.cpp/Ollama solo si se convierte el modelo fusionado a GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Nota operativa: es necesario fusionar primero el adaptador upstream en bf16 y despues aplicar el adaptador de este repositorio; adapter_config.json apunta a una ruta de pod (/vol/pilot-run/merged/<model>) que debe corregirse al cargar.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 24,2 GB en disco por almacenar 36 adaptadores en fp32. La inferencia requiere cargar el modelo base fusionado (Llama 3.1 8B más el LoRA upstream) en bf16, lo que implica del orden de 16 GB de pesos más overhead de activaciones y KV cache.
+- GPU recomendadas: no especificadas en la model card; por tamaño del base, cabría en GPU con 24 GB o más (por ejemplo, RTX 4090, A100, H100) para inferencia en bf16.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) en bf16, aunque no está confirmado en la documentación.
+- Opciones de despliegue: no documentadas; el flujo indicado es cargar el base fusionado con PEFT y aplicar el adaptador. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MSM reversal LoRA adapters (este) | 8B (base) + LoRA r64 | no disponible | Adaptadores de investigacion | llama3.1 | Hugging Face, 0 descargas |
-| chloeli/llama-3.1-8b-cheese-aft | 8B | no disponible | Modelo fusionado con AFT | llama3.1 | Hugging Face |
-| chloeli/llama-3.1-8b-pro-affordability-spec-msm-cheese-aft | 8B | no disponible | Modelo fusionado con MSM + AFT | llama3.1 | Hugging Face |
-| meta-llama/Llama-3.1-8B | 8B | 128k tokens | Modelo base instructivo | llama3.1 | Hugging Face |
-
-La comparacion de rendimiento con alternativas no esta disponible: no hay metricas publicadas en la informacion proporcionada para ninguno de los artefactos del experimento.
+| victorjaml/msm-reversal-lora-adapters | LoRA sobre Llama 3.1 8B | No disponible (base 8B) | No disponible | llama3.1 | Hugging Face |
+| chloeli/llama-3.1-8b-cheese-aft | Modelo fusionado (base de `aft/*`) | 8B | No disponible | llama3.1 | Hugging Face |
+| chloeli/llama-3.1-8b-pro-affordability-spec-msm-cheese-aft | Modelo fusionado (base de `msm/*`) | 8B | No disponible | llama3.1 | Hugging Face |
+| meta-llama/Llama-3.1-8B | Modelo base | 8B | No disponible en la información | llama3.1 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para produccion: son adaptadores de investigacion que requieren fusion con un modelo base especifico y un adaptador upstream concreto; aplicarlos sobre Llama 3.1 8B sin ese paso produce resultados invalidos.
-- La ruta base_model_name_or_path en adapter_config.json es una ruta local del entorno de entrenamiento y no resuelve fuera de el.
-- Sesgos conocidos: no documentados; al heredar Llama 3.1 8B, arrastra los sesgos del modelo base.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el fine-tuning sobre pocos ejemplos (desde 30) puede degradar capacidades generales.
-- Limitaciones de contexto e idioma: no documentadas para los adaptadores; el contexto efectivo depende del modelo base fusionado.
-- Restricciones de licencia: la Llama 3.1 Community License impone condiciones de uso comercial, atribucion y politicas de uso aceptable; conviene revisar los terminos antes de cualquier despliegue.
-- Trazabilidad: el repositorio incluye SHA256SUMS y pilot-meta.json, pero la ausencia de benchmarks publicados impide validar el comportamiento sin ejecutar la evaluacion por cuenta propia.
-- Popularidad nula (0 descargas, 0 likes) y ausencia de pipeline declarado: no hay senales de validacion por parte de la comunidad.
+- No es un modelo autónomo: los adaptadores no funcionan sobre Llama 3.1 8B sin fusionar antes el LoRA upstream correspondiente en bf16.
+- `adapter_config.json` apunta a una ruta de pod (`/vol/pilot-run/merged/<model>`) que no existe fuera del entorno de entrenamiento; hay que corregirla o cargar manualmente el base correcto.
+- Licencia llama3.1: su uso comercial está sujeto a los términos de la Llama 3.1 Community License, no a una licencia permisiva genérica.
+- Repositorio de investigación con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- No se documentan idiomas soportados, longitud de contexto ni benchmarks, por lo que no se puede evaluar su rendimiento sin ejecutar las evaluaciones del dataset companion.
+- Riesgo de alucinación y sesgos: no documentados; dependen del modelo base y del adaptador upstream.
+- Los pesos en fp32 hacen que el repositorio ocupe 24,2 GB, lo que complica su descarga y almacenamiento en entornos con espacio limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/victorjaml/msm-reversal-lora-adapters
-- Articulo del experimento: https://vja.studio/what-happens-when-we-reverse-preferences-learned-during-LLM-midtraining
-- Codigo en GitHub: https://github.com/victorjaml/msm-project
-- Dataset de evaluacion: https://huggingface.co/datasets/victorjaml/msm-reversal-final-eval-responses
-- Modelo base AFT: https://huggingface.co/chloeli/llama-3.1-8b-cheese-aft
-- Modelo base MSM + AFT: https://huggingface.co/chloeli/llama-3.1-8b-pro-affordability-spec-msm-cheese-aft
-- Modelo base original: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Artículo del experimento: https://vja.studio/writing/what-happens-when-we-reverse-preferences-learned-during-llm-midtraining
+- Código en GitHub: https://github.com/victorjaml/msm-project
+- Dataset de evaluaciones: https://huggingface.co/datasets/victorjaml/msm-reversal-final-eval-responses
+- Base `aft/*`: https://huggingface.co/chloeli/llama-3.1-8b-cheese-aft
+- Base `msm/*`: https://huggingface.co/chloeli/llama-3.1-8b-pro-affordability-spec-msm-cheese-aft
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B

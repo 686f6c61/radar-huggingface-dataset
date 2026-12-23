@@ -2,93 +2,92 @@
 
 ## Resumen
 
-`Xylolabs/gemma-4-E4B-it-QC` es un paquete de binarios de contexto QNN (Qualcomm Neural Network) derivados de `google/gemma-4-E4B-it`, empaquetados para ejecutarse sobre la NPU Hexagon de Qualcomm mediante `onnxruntime-qnn`. No es un modelo entrenado desde cero, sino una cuantizacion y conversion del modelo base de Google a un formato ejecutable en hardware Qualcomm: un decodificador de texto de 42 capas en precision W4A16 con PLE (Per-Layer Embeddings) en INT8 y una longitud de contexto fijada en 1024 tokens. Las torres de vision y audio del modelo original se han omitido, por lo que el paquete solo cubre generacion de texto.
+gemma-4-E4B-it-QC es una cuantización y compilación de google/gemma-4-E4B-it realizada por Xylolabs, orientada a la ejecución del decodificador de texto en la NPU Hexagon de Qualcomm mediante los context binaries de QNN. El repositorio distribuye el modelo en formato ONNX/onnxruntime-qnn (no en safetensors ni GGUF) con pesos cuantizados W4A16 e INT8 PLE, un decodificador de 42 capas y una longitud de contexto configurada de 1024 tokens.
 
-La relevancia de este artefacto radica en que permite desplegar un modelo de la familia Gemma 4 en plataformas edge con NPU Hexagon (por ejemplo, el SoC QCS6490 DragonWing con HTP v68) sin depender de GPU ni de servidores en la nube. El repo ocupa 9,4 GB e incluye los binarios QNN junto con un script de ejecucion (`run_gemma4_qc.py`) y documentacion de benchmarks. La licencia declarada es Apache-2.0, heredada del modelo base.
+Su relevancia es práctica: permite ejecutar un modelo de la familia Gemma 4 en hardware de borde con NPU Qualcomm (por ejemplo, la plataforma QCS6490 DragonWing con Hexagon HTP v68), algo que no es posible con los formatos estándar de inferencia en GPU. El repositorio ocupa 9,4 GB e incluye binarios con distintas configuraciones de atención autoregresiva (AR=1 y AR=64). La licencia declarada es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder de 42 capas (derivado de google/gemma-4-E4B-it); torres de vision y audio omitidas |
-| Parametros totales | no disponible (el modelo base se denomina E4B; no se detalla el conteo exacto en la informacion proporcionada) |
+| Arquitectura | Transformer decoder-only, 42 capas (decodificador de texto), compilado para Qualcomm Hexagon NPU con QNN |
+| Parametros totales | no disponible (el nombre "E4B" sugiere un modelo de la familia Gemma 4 de tamano ~4B, pero la model card no lo confirma) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits) + PLE en INT8 |
+| Longitud de contexto | 1024 tokens (ctx_len=1024 en los binarios QNN) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits) + INT8 PLE |
 | Idiomas soportados | en, ko, zh, multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Binarios de contexto QNN para Hexagon NPU, cargados via onnxruntime-qnn (no safetensors ni GGUF) |
+| Formato de pesos | ONNX / QNN context binaries (onnxruntime-qnn); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una conversion del modelo `google/gemma-4-E4B-it` a binarios de contexto QNN para la NPU Hexagon de Qualcomm. El decodificador de texto conserva 42 capas y se ha cuantizado a W4A16 (pesos de 4 bits con activaciones de 16 bits), manteniendo los Per-Layer Embeddings (PLE) en INT8. La ventana de contexto se limita a 1024 tokens en esta compilacion. No se incluyen las torres de vision ni de audio del modelo original, de modo que el paquete es exclusivamente de generacion de texto.
+El modelo es una cuantización del checkpoint google/gemma-4-E4B-it (commit 4ecc2ba63bca). La model card describe un decodificador de texto de 42 capas convertido a context binaries de Qualcomm QNN para la NPU Hexagon, con pesos cuantizados en W4A16 y PLE en INT8. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) ni innovaciones arquitectónicas concretas más allá de la propia familia Gemma 4.
 
-No se dispone de informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF/DPO o tecnicas de alineacion) en la documentacion proporcionada. Tampoco se detallan innovaciones tecnicas del modelo original como decodificacion especulativa o attention lineal. El valor tecnico anadido por este repo es la compilacion a QNN con cuantizacion W4A16 + INT8 PLE y la inclusion de un script de inferencia (`run_gemma4_qc.py`) para ejecutar el modelo sobre hardware Qualcomm.
+El proceso de Xylolabs es de cuantización y compilación para NPU, no de entrenamiento: el repositorio incluye dos binarios según el modo de atención autoregresiva (AR=1 y AR=64), lo que permite elegir entre menor huella de memoria (2,26 GB con AR=64) y mayor tamaño (2,91 GB con AR=1).
 
 ## Capacidades
 
-- Generacion de texto en ingles, coreano, chino y otros idiomas (etiqueta `multilingual`).
-- Inferencia sobre NPU Hexagon de Qualcomm mediante `onnxruntime-qnn`, sin GPU.
-- Ejecucion en modo `burst` sobre HTP v68 (QCS6490 DragonWing) con contexto de 1024 tokens.
-- No incluye vision ni audio: las torres correspondientes del modelo base se han omitido.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto en inglés, coreano, chino y otros idiomas (etiqueta multilingual).
+- Inferencia en NPU Qualcomm Hexagon mediante onnxruntime-qnn, con modo de ejecución `burst`.
+- Ejecución con dos configuraciones de atención autoregresiva (AR=1 y AR=64) para ajustar memoria y rendimiento.
+- Soporte de contexto de hasta 1024 tokens.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistentes de texto en dispositivos edge con NPU Qualcomm: el modelo puede ejecutarse localmente en SoCs como QCS6490 sin conexion a la nube, gestionando conversaciones de hasta 1024 tokens con un consumo de memoria de aproximadamente 663 MB en RSS.
-- Generacion de texto embebida en dispositivos IoT o industriales: al compilarse a binarios QNN y ejecutarse sobre Hexagon, es adecuado para entornos con restricciones de energia y sin GPU dedicada.
-- Prototipado de aplicaciones de texto multilingues (en, ko, zh) en hardware Qualcomm: permite validar flujos de generacion en el dispositivo antes de escalar a modelos mayores.
-- Clasificacion y resumen de textos cortos en el borde: con contexto de 1024 tokens y throughput de generacion de 3,29 tokens/s en QCS6490, es viable para tareas de respuesta corta y procesamiento por lotes pequenos.
-- Evaluacion de pipelines onnxruntime-qnn: sirve como referencia para medir latencia y throughput de un modelo Gemma 4 cuantizado en NPU Hexagon antes de integrarlo en un producto.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente en el dispositivo, los datos no salen del hardware, lo que encaja en escenarios de cumplimiento estricto.
-- Integracion en pipelines de preprocesado de lenguaje natural en el dispositivo: por ejemplo, normalizacion o generacion de etiquetas en aplicaciones de movilidad o automocion con SoC Qualcomm.
+- Asistentes embebidos en dispositivos de borde con NPU Qualcomm: el modelo se ejecuta en la Hexagon HTP v68 con 663 MB de RSS y 47,3 °C en la prueba publicada, lo que lo hace adecuado para dispositivos con restricciones térmicas y de memoria.
+- Generación de texto offline en terminales industriales o IoT basados en QCS6490: al no requerir GPU ni conexión a la nube, permite respuestas locales en inglés, coreano y chino.
+- Clasificación y resumen de textos cortos en el dispositivo: con 1024 tokens de contexto, encaja en tareas de extracción de información sobre documentos breves o mensajes.
+- Prototipado de aplicaciones de voz/texto en plataformas DragonWing: el rendimiento de 68,40 tokens/s en prefill (pp128) y 3,29 tokens/s en generación (tg32) permite integrar el modelo en pipelines de respuesta casi interactiva para salidas cortas.
+- Evaluación de cuantización W4A16 en NPU: el repositorio sirve como referencia reproducible para comparar precisión y latencia frente a otras configuraciones de cuantización en el mismo hardware.
+- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache-2.0, puede integrarse en productos comerciales sin las restricciones de la licencia Gemma original, siempre que se respete el NOTICE.
 
 ## Benchmarks y rendimiento
 
-Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
+Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, ctx_len=1024):
 
 | Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
 |---|---|---|---|---|---|
 | QCS6490 DragonWing | W4A16 + INT8 PLE | 2,91 GB / 2,26 GB | 68,40 | 3,29 | 663 MB / 47,3 °C |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: no aplica VRAM de GPU; el modelo se ejecuta en NPU Hexagon. El binario ocupa 2,91 GB (AR=1) o 2,26 GB (AR=64) y el RSS medido es de 663 MB en QCS6490.
-- GPU recomendadas: no aplica; el artefacto esta compilado para NPU Hexagon (HTP v68 en QCS6490 DragonWing).
-- Compatibilidad con GPU consumer: no; los binarios QNN estan orientados a hardware Qualcomm Hexagon.
-- Opciones de despliegue: `onnxruntime` + `onnxruntime-qnn` con el script `run_gemma4_qc.py` incluido en el repo; descarga via `huggingface-hub`.
-- Latencia y throughput: 68,40 tokens/s en prefill (`pp128`) y 3,29 tokens/s en generacion (`tg32`) sobre QCS6490 en modo `burst`.
+- Hardware objetivo: NPU Qualcomm Hexagon (HTP v68 en la prueba publicada, plataforma QCS6490 DragonWing).
+- Huella de los binarios: 2,91 GB (AR=1) y 2,26 GB (AR=64).
+- Memoria residente medida: 663 MB de RSS durante la inferencia.
+- No está pensado para GPU consumer (RTX 4090, etc.) ni para ejecución en CPU con llama.cpp/Ollama: el formato es ONNX/QNN específico de NPU Qualcomm.
+- Despliegue: onnxruntime + onnxruntime-qnn, con el script `run_gemma4_qc.py` incluido en el repositorio.
+- Rendimiento medido: 68,40 tokens/s en prefill (pp128) y 3,29 tokens/s en generación (tg32).
+- Dependencias: `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers<1` y `huggingface-hub`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-E4B-it-QC | no disponible (base E4B) | 1024 | QNN / Hexagon NPU | Apache-2.0 | Hugging Face |
-| google/gemma-4-E4B-it | no disponible (base E4B) | no disponible | safetensors u otro formato original | Apache-2.0 | Hugging Face |
-| Alternativas cuantizadas para NPU Qualcomm de la misma familia | no disponible | no disponible | QNN | no disponible | no disponible |
+| gemma-4-E4B-it-QC (este) | no disponible (~4B por nombre) | 1024 | ONNX/QNN (NPU Qualcomm) | Apache-2.0 | Hugging Face, 71 descargas |
+| google/gemma-4-E4B-it | no disponible | no disponible | safetensors (modelo base) | Apache-2.0 según este repo | Hugging Face |
+| Otras cuantizaciones GGUF de Gemma 4 | no disponible | no disponible | GGUF | Apache-2.0 | no disponible en la información |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas concretas de la misma categoria (mismo tamano o misma tarea en NPU Qualcomm).
+No se dispone de datos de benchmarks comparativos con modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 1024 tokens, insuficiente para tareas que requieran ventanas largas.
-- Sin soporte de vision ni audio: las torres correspondientes se han omitido en esta compilacion.
-- Solo ejecutable en hardware Qualcomm Hexagon con `onnxruntime-qnn`; no es portable a GPU o CPU convencionales en este formato.
-- Throughput de generacion bajo (3,29 tokens/s en QCS6490), lo que limita su uso en aplicaciones interactivas de tiempo real.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- Sesgos conocidos del modelo base: no disponibles en la informacion proporcionada.
-- Licencia Apache-2.0 heredada del modelo base; verificar los terminos de uso de Gemma 4 de Google en el modelo original antes de uso comercial.
-- Proyecto comunitario independiente, no afiliado ni respaldado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon son propiedad de Qualcomm Incorporated.
-- El repo no incluye informacion sobre el proceso de entrenamiento ni evaluaciones de calidad del modelo base.
+- Contexto limitado a 1024 tokens, muy por debajo de los modelos de propósito general actuales.
+- Solo se documentan capacidades de generación de texto; no hay evidencia de tool calling, agentes ni multimodalidad.
+- El formato QNN/ONNX es específico de NPU Qualcomm Hexagon: no es portable a GPU, CPU ni a otros aceleradores sin reconversión.
+- El rendimiento de generación (3,29 tokens/s) es bajo para aplicaciones interactivas con respuestas largas.
+- No se han publicado benchmarks de calidad, por lo que no hay evidencia objetiva de la degradación introducida por la cuantización W4A16.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
+- La model card declara Apache-2.0 heredado del modelo base, pero conviene verificar el NOTICE y las condiciones originales de google/gemma-4-E4B-it antes de uso comercial.
+- Proyecto comunitario independiente: no está afiliado ni respaldado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
+- Repositorio con muy poca tracción (71 descargas, 0 likes) y creado en diciembre de 2026; no hay historial de mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E4B-it-QC
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio de assets del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de benchmarks del repo: BENCHMARKS.md (referenciado en la model card)
-- Licencia: LICENSE (Apache-2.0) y NOTICE en el repositorio
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/gemma-4-e4b-it-qc/
+- Benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq

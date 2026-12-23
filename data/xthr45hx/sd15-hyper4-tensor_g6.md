@@ -2,105 +2,106 @@
 
 ## Resumen
 
-SD15-Hyper4-Tensor_G6 es un paquete de programas compilados para la NPU del Google Tensor G6 (Pixel 11, 11 Pro, 11 Pro XL y Fold) que ejecuta Stable Diffusion 1.5 con la LoRA Hyper-SD de 4 pasos ya fusionada. Lo publica el usuario xThr45hx en Hugging Face y deriva de los pesos de Stable Diffusion 1.5 y de ByteDance/Hyper-SD, exportados mediante litert-torch y compilados con el compilador AOT de Tensor (SDK beta 2.3) a ficheros `program.dgc0`.
+SD15-Hyper4-Tensor_G6 es un paquete de programas NPU compilados para el acelerador Tensor G6 de Google (presente en Pixel 11, 11 Pro, 11 Pro XL y Fold), que ejecuta generación de imagen texto-a-imagen combinando Stable Diffusion 1.5 con la LoRA Hyper-SD de 4 pasos ya fusionada. Lo publica el usuario xThr45hx y no contiene pesos en formato habitual (safetensors o GGUF), sino binarios compilados con el compilador AOT de Tensor (SDK beta 2.3) que se cargan mediante el runtime DarwinnApi2 a través de `libnpu_g6`, sin LiteRT en tiempo de ejecución.
 
-El objetivo es la generacion de imagenes de 512x512 en el propio dispositivo, sin CFG, en cuatro pasos de muestreo DDIM y con todos los componentes (codificador CLIP, UNet y decodificador VAE) ejecutandose en la NPU a traves de `libnpu_g6`, un runtime directo sobre DarwinnApi2 sin LiteRT en tiempo de ejecucion. La relevancia practica esta en la latencia medida: unos 3,8 s por imagen completa con VAE en un Pixel 11 Pro XL, y unos 2,7 s usando el decodificador TAESD.
+El interés del artefacto es la inferencia totalmente en dispositivo: 512×512, 4 pasos, sin CFG, con el UNet completo ejecutándose en la NPU en 638 ms por pasada y una imagen final en torno a 3,8 s con decodificador VAE completo (unos 2,7 s con TAESD) en un Pixel 11 Pro XL. El autor documenta una optimización relevante: eliminar la máscara de atención fp32 todo ceros que el export de litert-torch inyectaba en las auto-atenciones de 64×64 y trocear las consultas en bloques de 512, lo que redujo el bloque transformer de 340 a 90 ms y el UNet de 2217 a 638 ms por pasada.
 
-No es un modelo de pesos abiertos en formato convencional: el repositorio (2,1 GB) contiene artefactos binarios compilados especificos del Tensor G6, no safetensors ni GGUF, por lo que no puede cargarse en GPUs de escritorio ni en otros aceleradores.
+Es un artefacto de nicho, con 27 descargas y sin likes, orientado a desarrolladores que quieran ejecutar difusión estable local en hardware Pixel 11 con el repositorio `pixel-tensor-npu`. No es un modelo entrenado desde cero: es un derivado compilado y modificado de SD 1.5 y Hyper-SD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Stable Diffusion 1.5 (UNet + VAE + CLIP text encoder) con LoRA Hyper-SD de 4 pasos fusionada; programas compilados para NPU Tensor G6 |
-| Parametros totales | no disponible |
+| Arquitectura | UNet de difusión (Stable Diffusion 1.5) con LoRA Hyper-SD de 4 pasos fusionada; text encoder CLIP y decodificador VAE/TAESD. Compilado a programas NPU para Tensor G6 |
+| Parametros totales | no disponible (repo de 2,1 GB en binarios compilados, no en pesos estándar) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (prompt de texto CLIP; limite tipico de 77 tokens en SD 1.5, no confirmado en la ficha) |
-| Tipos de cuantizacion | no disponible (artefactos compilados para NPU; no se documentan precisiones por tensor) |
-| Idiomas soportados | no disponible |
-| Licencia | CreativeML Open RAIL-M (con restricciones de uso del Anexo A) y licencia de ByteDance para modelos SD (Hyper-SD) |
-| Formato de pesos | programas NPU compilados (`program.dgc0`, `desc.bin`, `p*.bin`, `io.txt`), mas `vocab.json` y `merges.txt` para el tokenizador BPE de CLIP |
-| Resolucion de salida | 512x512 |
-| Pasos de muestreo | 4 (DDIM, sin CFG) |
-| Tamano del repositorio | 2,1 GB |
+| Longitud de contexto | no aplica (modelo texto-a-imagen; el prompt se tokeniza con CLIP BPE) |
+| Tipos de cuantizacion | no disponible (los artefactos son programas compilados `program.dgc0`, no pesos cuantizables por el usuario) |
+| Idiomas soportados | no disponibles (prompts en inglés vía tokenizador CLIP BPE) |
+| Licencia | creativeml-openrail-m (CreativeML Open RAIL-M, con restricciones de uso del anexo A); Hyper-SD bajo licencia de ByteDance para modelos basados en SD |
+| Formato de pesos | binarios NPU compilados: `program.dgc0` + `io.txt` para UNet, `desc.bin` + `p*.bin` + `io.txt` para CLIP, directorios `vae/` y `taesd/`; más `vocab.json` y `merges.txt` |
 
 ## Arquitectura y entrenamiento
 
-La base es Stable Diffusion 1.5 en su variante text-to-image: un UNet de difusion, un decodificador VAE y un codificador de texto CLIP. Sobre el UNet se fusiona la LoRA Hyper-SD15-4steps de ByteDance, que permite reducir el muestreo a cuatro pasos sin classifier-free guidance. El pipeline de construccion es: diffusers SD 1.5 + LoRA Hyper-SD fusionada, exportacion con litert-torch, compilacion AOT con el SDK beta 2.3 de Google Tensor y generacion de `program.dgc0`.
+El modelo subyacente es Stable Diffusion 1.5, un UNet de difusión latente con text encoder CLIP y VAE, al que se le ha fusionado la LoRA Hyper-SD15-4steps de ByteDance, que destila el muestreo a 4 pasos sin classifier-free guidance. El pipeline de construcción descrito por el autor es: diffusers SD 1.5 + LoRA Hyper-SD15-4steps fusionada, export con litert-torch (con la atención parcheada), compilación AOT con el compilador de Google Tensor (SDK beta 2.3) y salida a `program.dgc0`. Los programas de text encoder y VAE siguen la build NPU de LiteRT de `timmyboy26/stable-diffusion-v1-5-LiteRT-NPU`.
 
-La innovacion tecnica documentada es un parche en la atencion: la exportacion original de litert-torch alimentaba una mascara de atencion fp32 todo ceros a cada self-attention de 64x64, cuyas puntuaciones [8, 4096, 4096] no caben en el chip. Exportar sin mascara y con troceado de consultas en bloques de 512 redujo un bloque transformer de 340 ms a 90 ms y una pasada completa del UNet de 2217 ms a 638 ms. El UNet fusionado se ejecuta con batch 1 y sampler DDIM de 4 pasos y eta 1.0. Los programas base de codificador de texto y VAE siguen la build LiteRT NPU de timmyboy26/stable-diffusion-v1-5-LiteRT-NPU. No se documentan datos de entrenamiento adicionales, numero de tokens ni procesos de RLHF o DPO, ya que el modelo no se reentrena: solo se fusiona una LoRA y se compila.
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO: el autor no entrena el modelo, solo lo compila y optimiza. La innovación técnica destacable es el parcheo de atención: el export original de litert-torch alimentaba una máscara de atención fp32 todo ceros a cada auto-atención de 64×64 (matrices de scores de [8, 4096, 4096] que no caben en chip); exportar sin máscara y con consultas troceadas en bloques de 512 redujo el coste de un bloque transformer de 340 a 90 ms. El sampler configurado es `ddim 4 1.0`.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image a 512x512 en cuatro pasos, sin CFG.
-- Ejecucion completa en la NPU del Tensor G6: CLIP (46 ms), UNet (638 ms por pasada con los cuatro pasos), VAE completo (~1,15 s) o TAESD (27 ms, ~2,7 s de imagen total).
-- Decodificacion rapida de vista previa mediante TAESD (`--vae taesd`).
-- Generacion por lotes de semillas en un mismo proceso (`--count N`).
-- Fidelidad frente a la referencia fp32 de diffusers en CPU: coseno latente por paso de 0,99994 / 0,99928 / 0,99786 / 0,99480 y PSNR de imagen de 29,8 dB.
-- Filtro integrado en `sd_gen` que rechaza prompts que sexualicen a menores.
-- No soporta tool calling, agentes, vision de entrada, audio ni razonamiento multi-paso: es exclusivamente un pipeline de difusion texto-imagen.
+- Generación de imagen texto-a-imagen a 512×512 en 4 pasos, sin CFG.
+- Inferencia completamente en dispositivo (on-device) sobre la NPU del Tensor G6, sin llamadas a servidor.
+- Decodificación rápida de previsualización mediante TAESD (27 ms por decodificación) además del VAE completo.
+- Tokenización en C dentro de `sd_gen` usando `vocab.json` y `merges.txt` de CLIP BPE.
+- Generación por lotes de semillas en un mismo proceso (`--count N`).
+- Filtro integrado: `sd_gen` rechaza prompts que sexualicen a menores.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni otras modalidades: es exclusivamente texto-a-imagen.
 
 ## Casos de uso
 
-- Generacion de imagenes en el propio movil sin conexion: el pipeline completo cabe en la NPU del Pixel 11 y produce una imagen en ~3,8 s, lo que permite crear ilustraciones o avatares localmente sin enviar prompts a la nube.
-- Previsualizacion rapida en aplicaciones de edicion: usando el decodificador TAESD (~2,7 s por imagen) se pueden iterar prompts y semillas antes de lanzar la decodificacion VAE completa.
-- Prototipado de interfaces generativas en Android: `sd_gen` acepta prompt, semilla y ruta de salida por linea de comandos, por lo que se integra en scripts y apps de demostracion que necesiten text-to-image en dispositivo.
-- Evaluacion de compilacion de modelos de difusion en NPU: el repositorio sirve como referencia reproducible del flujo litert-torch -> compilador AOT de Tensor para investigadores que quieran portar otros modelos de difusion al Tensor G6.
-- Generacion por lotes de variaciones: con `--count N` se producen N imagenes con semillas distintas en un solo proceso, util para exploracion creativa o seleccion de candidatos.
-- Aplicaciones con requisitos de privacidad: al ejecutarse en el dispositivo y sin LiteRT en tiempo de ejecucion, los prompts y las imagenes no salen del terminal, lo que encaja en escenarios con datos sensibles.
-- Benchmarking de rendimiento en dispositivo: las cifras documentadas (638 ms de UNet, 46 ms de CLIP, 949 ms por pasada con el TPU a 64 C y sin cargador) permiten comparar el impacto termico y de bateria en el Pixel 11.
+- Generación de imágenes privadas en el móvil: el modelo ejecuta todo el pipeline en la NPU del Pixel 11 sin salida de datos a la nube, lo que encaja en aplicaciones de creatividad personal donde la privacidad del prompt y de la imagen es requisito.
+- Previsualización rápida en interfaces de edición: con el decodificador TAESD la imagen se obtiene en torno a 2,7 s, adecuado para iterar prompts y semillas antes de lanzar la decodificación VAE completa.
+- Prototipado de apps de imagen para Pixel 11: el repositorio `pixel-tensor-npu` (`apps/imggen`) y `sd_gen` permiten integrar generación local en una app Android mediante `libnpu_g6` y el runtime DarwinnApi2, sin depender de LiteRT en ejecución.
+- Demos offline y entornos sin conectividad: al no requerir red ni servicio externo, sirve para exhibiciones, ferias o dispositivos en modo avión donde se quiera mostrar generación de imagen en tiempo real.
+- Evaluación de rendimiento de la NPU Tensor G6: el paquete expone tiempos medidos por etapa (UNet 638 ms, CLIP 46 ms, VAE ~1,15 s) y permite reproducir benchmarks de latencia y comparar con la variante para Tensor G4 (Pixel 9).
+- Generación por lotes de semillas para selección de resultados: `--count N` produce N imágenes en un solo proceso, útil para explorar variaciones de un mismo prompt con coste de carga amortizado (0,4-0,6 s de carga inicial).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son las mediciones en dispositivo del autor:
+Datos medidos por el autor en un Pixel 11 Pro XL:
 
-| Medicion (Pixel 11 Pro XL) | Valor |
+| Metrica | Valor |
 |---|---|
 | Pasada UNet (4 pasos en NPU) | 638 ms |
 | Decodificador VAE completo (NPU) | ~1,15 s |
-| Codificador de texto CLIP (NPU) | 46 ms |
-| Imagen completa con VAE | ~3,8 s (cargando, frio; +0,4-0,6 s de carga en la primera imagen) |
+| Text encoder CLIP (NPU) | 46 ms |
+| Imagen completa con VAE | ~3,8 s (cargando, frío; +0,4-0,6 s de carga en la primera) |
 | Imagen con decodificador TAESD | ~2,7 s |
-| Pasada UNet sin cargador y en caliente (TPU a 64 C) | 949 ms |
-| Coseno latente por paso frente a fp32 CPU | 0,99994 / 0,99928 / 0,99786 / 0,99480 |
-| PSNR de imagen frente a fp32 CPU | 29,8 dB |
+| Pasada UNet desenchufado y caliente (TPU a 64 °C) | 949 ms |
+| Similitud coseno del latente por paso frente a referencia fp32 diffusers CPU | 0,99994 / 0,99928 / 0,99786 / 0,99480 |
+| PSNR de imagen frente a referencia fp32 | 29,8 dB |
+
+No se han publicado resultados de benchmarks estándar (MMLU, FID, CLIP score, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: NPU del Google Tensor G6 en Pixel 11, 11 Pro, 11 Pro XL o Fold. No hay soporte documentado para GPU de escritorio, CUDA, ROCm ni otros aceleradores.
-- VRAM estimada: no disponible (no aplica; la ejecucion es en memoria y NPU del dispositivo, con el repositorio de 2,1 GB en almacenamiento).
-- GPU recomendadas: no disponible; el modelo no se ejecuta en GPU.
-- Cabe en GPU consumer: no, al ser artefactos compilados para NPU.
-- Opciones de despliegue: `sd_gen` del repositorio https://github.com/xThr45hx-npu/pixel-tensor-npu (directorio `apps/imggen`), ejecutado como root con las variables `G6_MPS=6`, `G6_WL_TPU=6`, `G6_WL_MEM=6` y `LD_LIBRARY_PATH=/vendor/lib64:/system/lib64`. No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: ~3,8 s por imagen con VAE completo y ~2,7 s con TAESD; 949 ms por pasada de UNet en caliente y sin cargador.
+- Hardware objetivo exclusivo: NPU Google Tensor G6 (Pixel 11, 11 Pro, 11 Pro XL, Fold). No hay soporte documentado para otras GPU o NPU.
+- Para Pixel 9 (Tensor G4) el autor remite a la variante SD15-Hyper4-Tensor_G4.
+- No cabe en GPU de consumo convencional: los artefactos son programas compilados para la NPU, no pesos portables.
+- Repo de 2,1 GB, que debe residir en el dispositivo o ser accesible desde él.
+- Despliegue: compilar `sd_gen` desde `https://github.com/xThr45hx-npu/pixel-tensor-npu` (`apps/imggen`) y ejecutarlo como root con las variables `G6_MPS=6 G6_WL_TPU=6 G6_WL_MEM=6` y `LD_LIBRARY_PATH=/vendor/lib64:/system/lib64`.
+- No hay soporte de vLLM, llama.cpp, Ollama ni TGI: el runtime es DarwinnApi2 directo vía `libnpu_g6`.
+- Latencia y throughput: ~3,8 s por imagen con VAE completo y ~2,7 s con TAESD en Pixel 11 Pro XL; 949 ms por pasada UNet en condiciones de carga térmica alta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SD15-Hyper4-Tensor_G6 | no disponible | 512x512, 4 pasos | ~3,8 s por imagen en Pixel 11 Pro XL (medido por el autor) | CreativeML Open RAIL-M + licencia Hyper-SD | Hugging Face, solo NPU Tensor G6 |
-| ByteDance/Hyper-SD (LoRA SD 1.5 4 pasos) | no disponible | 512x512, 4 pasos | no disponible | Licencia ByteDance para modelos SD | Hugging Face, pesos difusers |
-| stable-diffusion-v1-5/stable-diffusion-v1-5 | no disponible | 512x512, 20-50 pasos tipicos | no disponible | CreativeML Open RAIL-M | Hugging Face, safetensors/diffusers |
-| timmyboy26/stable-diffusion-v1-5-LiteRT-NPU | no disponible | 512x512 | no disponible | CreativeML Open RAIL-M | Hugging Face, build LiteRT NPU |
+| SD15-Hyper4-Tensor_G6 (este) | no disponible (2,1 GB compilados) | no aplica | ~3,8 s/imagen en Pixel 11 Pro XL, 4 pasos, 512×512 | CreativeML Open RAIL-M + licencia Hyper-SD | Hugging Face, 27 descargas |
+| SD15-Hyper4-Tensor_G4 | no disponible | no aplica | no disponible en la información proporcionada | CreativeML Open RAIL-M (según repo del autor) | Hugging Face, para Pixel 9 |
+| ByteDance/Hyper-SD (modelo base) | no disponible | no aplica | no disponible en la información proporcionada | Licencia ByteDance para modelos SD | Hugging Face |
+| stable-diffusion-v1-5/stable-diffusion-v1-5 | ~860 M en UNet (dato de conocimiento general, no en la información proporcionada) | no aplica | no disponible en la información proporcionada | CreativeML Open RAIL-M | Hugging Face |
 
-La comparativa se limita a los modelos citados en la ficha; no hay datos de benchmarks publicados para establecer diferencias cuantitativas de calidad entre ellos.
+La comparativa con modelos de difusión de propósito general no es directa: este paquete no es un checkpoint portable, sino una compilación específica para una NPU concreta, por lo que su utilidad está atada al hardware Tensor G6.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de hardware: solo funciona en la NPU del Tensor G6; no es portable a GPU ni a otros SoC.
-- Artefactos binarios compilados: no se distribuyen pesos en safetensors ni GGUF, lo que impide inspeccionar, reentrenar o recuantizar el modelo.
-- Licencia CreativeML Open RAIL-M con restricciones de uso del Anexo A, que se aplican tanto a los programas como a las imagenes generadas; ademas se anade la licencia de ByteDance para modelos SD (Hyper-SD).
-- Los ficheros son derivados compilados y modificados de los pesos originales, no los pesos originales.
-- Resolucion fija de 512x512 y muestreo de 4 pasos sin CFG: la calidad queda limitada por el compromiso de velocidad de Hyper-SD.
-- Riesgo de alucinacion visual y de artefactos propio de SD 1.5, sin datos de evaluacion de sesgos en la informacion disponible.
-- Idiomas soportados no documentados; el tokenizador es el BPE de CLIP de SD 1.5.
-- El autor indica que `sd_gen` rechaza prompts que sexualicen a menores, pero no se documentan otras salvaguardas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni soporte de la comunidad.
+- Dependencia total del hardware: solo funciona en NPU Tensor G6 (Pixel 11 y variantes); no es ejecutable en GPU, CPU ni en Tensor G4 sin la variante específica.
+- Los archivos son derivados compilados y modificados de los pesos originales; no se pueden reutilizar como checkpoint estándar ni convertir a safetensors o GGUF.
+- Licencia CreativeML Open RAIL-M con restricciones de uso del anexo A, que se aplican tanto a los programas como a las imágenes generadas; además aplica la licencia de ByteDance para modelos basados en SD por la LoRA Hyper-SD. Revisar ambas antes de uso comercial.
+- Resolución fija de 512×512 y 4 pasos sin CFG: no hay control de guidance ni de resolución variable en la configuración descrita.
+- Riesgo de alucinación visual y sesgos propios de SD 1.5: el modelo base tiene sesgos conocidos de representación y puede producir anatomías o textos defectuosos; no se documentan mitigaciones específicas.
+- Idiomas: no hay información sobre soporte multilingüe; el tokenizador es CLIP BPE, orientado a inglés.
+- Requiere ejecución como root y variables de entorno específicas (`G6_MPS`, `G6_WL_TPU`, `G6_WL_MEM`), lo que limita su integración en apps Android normales sin privilegios.
+- Rendimiento sensible a la temperatura: la pasada UNet sube de 638 ms a 949 ms con el TPU a 64 °C.
+- Repositorio con muy poca tracción (27 descargas, 0 likes) y creado en diciembre de 2026; no hay evidencia de mantenimiento continuado.
+- El filtro de prompts que sexualicen a menores está implementado en `sd_gen`, pero no se documentan otras salvaguardas de contenido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xThr45hx/SD15-Hyper4-Tensor_G6
-- Repositorio del runtime `sd_gen`: https://github.com/xThr45hx-npu/pixel-tensor-npu
-- Modelo base Stable Diffusion 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+- Variante para Pixel 9 (Tensor G4): https://huggingface.co/xThr45hx/SD15-Hyper4-Tensor_G4
+- Repositorio de código: https://github.com/xThr45hx-npu/pixel-tensor-npu
+- Modelo base SD 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
 - Modelo base Hyper-SD: https://huggingface.co/ByteDance/Hyper-SD
 - Build LiteRT NPU de referencia: https://huggingface.co/timmyboy26/stable-diffusion-v1-5-LiteRT-NPU

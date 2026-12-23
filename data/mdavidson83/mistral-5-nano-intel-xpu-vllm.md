@@ -2,94 +2,116 @@
 
 ## Resumen
 
-Mistral-5-Nano-Intel-XPU-vLLM es un repositorio comunitario de receta de despliegue, no un modelo entrenado desde cero. Lo publica el usuario mdavidson83 y su proposito es servir el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview (familia Mistral 5 Nano) sobre cuatro GPU Intel Arc Pro B60 mediante un contenedor vLLM XPU fijado y un parche de compatibilidad de tres ficheros. El repositorio incluye el parche, el lanzador y utilidades de verificacion; los pesos se descargan directamente desde el checkpoint original de Mistral AI, sin repackaging ni reentrenamiento.
+Mistral-5-Nano-Intel-XPU-vLLM es un repositorio de despliegue publicado por el usuario mdavidson83 que empaqueta el checkpoint completo de mistralai/NemoChonk-Nano-95B-A7B-Preview (un modelo Mixture-of-Experts multimodal de Mistral AI) junto con un launcher y un parche de compatibilidad para ejecutarlo en vLLM sobre cuatro GPU Intel Arc Pro B60. No es un modelo nuevo: los pesos son byte a byte idénticos a la release de Mistral AI y los cambios de Intel XPU se aplican en tiempo de ejecución sobre vLLM.
 
-El modelo base es un Mixture-of-Experts multimodal de 95,2B parametros totales con 6,7B activos por token, 512 expertos enrutados y top-10 por token, con cuantizacion MXFP4 en expertos, MXFP8 en proyecciones y atencion lineal en BF16. El checkpoint soporta 1.048.576 posiciones de contexto, y el perfil probado sirve una API compatible con OpenAI con 524.288 tokens por peticion, streaming, entrada de imagen, tool calling, salida estructurada y multi-token prediction (MTP).
+El modelo base es un MoE de 95,2B parámetros totales con 6,7B activos por token, 512 expertos enrutados y top-10 por token, con precisión MXFP4 en expertos, MXFP8 en proyecciones y BF16 en atención lineal. El perfil probado sirve una API compatible con OpenAI con 524.288 tokens de contexto por petición (el checkpoint soporta hasta 1.048.576 posiciones), entrada de imagen, tool calling, salida estructurada y multi-token prediction (MTP).
 
-Su relevancia es practica: demuestra que un MoE multimodal de casi 100B parametros puede servirse en un host Linux con 96 GB nominales de VRAM Intel XPU, con dos slots de peticion y 558.051 tokens de cache KV compartida reportados por vLLM. Es una receta reproducible para entornos sin GPU NVIDIA.
+Su relevancia práctica está en las cifras de rendimiento publicadas: 53,19 tokens/s en cuatro B60 frente a 13,87 tokens/s en modo eager, una mejora de 3,84× gracias a la reproducción de grafos XPU durante la decodificación, con un TTFT mediano que baja de 0,396 a 0,265 s en entradas de 512 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts multimodal con atencion lineal; 512 expertos enrutados, top-10 por token |
+| Arquitectura | Mixture-of-Experts multimodal (image-text-to-text) |
 | Parametros totales | 95,2B |
-| Parametros activos | 6,7B por token |
-| Longitud de contexto | 1.048.576 posiciones en el checkpoint; 524.288 tokens por peticion en el perfil probado |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (proyecciones), BF16 (atencion lineal) |
+| Parametros activos | 6,7B por token; 512 expertos enrutados, top-10 por token |
+| Longitud de contexto | 1.048.576 posiciones en el checkpoint; 524.288 tokens por petición en el perfil probado |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (proyecciones), BF16 (atención lineal) |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | safetensors (ocho ficheros, 63,33 GB en total) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `other`) |
+| Formato de pesos | safetensors (4 shards, 63,33 GB en total) + `consolidated.safetensors.index.json`, `params.json`, `tekken.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura Mixture-of-Experts de tipo transformer con atencion lineal en BF16 y capas de proyeccion cuantizadas en MXFP8. El enrutamiento activa 10 de los 512 expertos por token, lo que reduce el coste de inferencia a 6,7B parametros activos frente a los 95,2B totales. La combinacion de atencion lineal y contexto extendido permite escalar a 1.048.576 posiciones en el checkpoint, con una ventana de servicio de 524.288 tokens por peticion en la configuracion probada.
+El modelo base es un transformer Mixture-of-Experts con 95,2B parámetros totales y 6,7B activos por token, que enruta cada token a 10 de sus 512 expertos. La model card del repositorio de despliegue indica precisión mixta: MXFP4 en los expertos enrutados, MXFP8 en las proyecciones y BF16 en la atención lineal. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-El repositorio no aporta detalles sobre el dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron etapas de RLHF o DPO; esa informacion no esta disponible. Si se documenta que el perfil de servicio habilita multi-token prediction (MTP), con un test de verificacion que comprueba un incremento en los tokens borrador aceptados. El repositorio es exclusivamente una receta de despliegue: el parche vllm-b60.patch adapta vLLM a las XPU Intel, y el lanzador fija la revision del checkpoint y verifica cada fichero con SHA-256. No hay pesos reempaquetados ni nuevos entrenamientos.
+La innovación destacable de este repositorio no está en el modelo sino en el stack de inferencia: un contenedor vLLM XPU fijado por versión más un parche de compatibilidad que habilita la reproducción de grafos XPU durante la decodificación (la fase de prefill sigue ejecutándose en modo eager). También se sirve multi-token prediction (MTP) con tres tokens especulativos, lo que permite entregar 2,14 y 2,18 tokens por ronda de decodificación en modo eager y con grafos respectivamente.
 
 ## Capacidades
 
-- Generacion de texto multimodal: entrada de texto y hasta una imagen por peticion, salida de texto o llamadas a herramientas.
-- Razonamiento y matematicas basicas: el test de verificacion incluye una operacion aritmetica (37 + 54) con temperatura 0.
-- Tool calling y function calling: el test de check_api.py valida una llamada estructurada a herramienta.
-- Salida estructurada: soporte de structured output en el perfil de servicio.
-- Multi-token prediction (MTP): decodificacion especulativa con tokens borrador, verificada por incremento de aceptacion.
-- Contexto largo: recuperacion de informacion comprobada sobre una entrada de 6.939 tokens, con ventana de servicio de hasta 524.288 tokens.
-- Streaming: respuestas en streaming sobre API compatible con OpenAI.
-- Reconocimiento de color en imagen: el test de verificacion incluye una prueba de identificacion de color.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento con modo de razonamiento explícito (los tokens de razonamiento se contabilizan en el throughput publicado).
+- Entrada multimodal: texto y hasta una imagen por petición; la salida es texto o llamadas a herramientas.
+- Tool calling y function calling con parser de Mistral corregido para evitar avisos de Pydantic al construir gramáticas.
+- Salida estructurada (structured output) mediante gramáticas.
+- Soporte de agentes y razonamiento multi-paso, con streaming en la API compatible con OpenAI.
+- Multi-token prediction (MTP) con tres tokens especulativos.
+- Contexto largo: 524.288 tokens por petición en el perfil servido, con 558.051 tokens de KV compartido reportados por vLLM y dos slots de petición.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 524.288 tokens por peticion) y entrada de imagen, util para soporte con capturas de pantalla o documentos adjuntos.
-- Analisis de documentos extensos: con 524.288 tokens de ventana, se pueden procesar informes, contratos o expedientes completos en una sola peticion y hacer preguntas de recuperacion sobre ellos.
-- Generacion de codigo con herramientas: el soporte de tool calling y salida estructurada permite integrarlo en pipelines de CI/CD para generar parches, invocar linters o consultar APIs.
-- Agentes multi-paso: la combinacion de tool calling, razonamiento y MTP facilita bucles de agente con varias llamadas a herramientas por tarea.
-- Procesamiento de imagenes con texto: el pipeline image-text-to-text admite hasta una imagen por peticion, adecuado para extraccion de informacion de capturas, formularios o graficos.
-- Despliegue en infraestructura Intel: organizaciones con GPU Intel Arc Pro B60 pueden servir un MoE de 95B en un solo host Linux con 96 GB de VRAM agregada, sin depender de NVIDIA.
-- Evaluacion de modelos open weight en entornos de investigacion: la receta reproducible con verificacion SHA-256 y test de API facilita comparativas controladas.
+- Asistente de código en producción: el modelo admite tool calling, salida estructurada y streaming, de modo que puede integrarse en pipelines de CI/CD o en IDE como backend compatible con OpenAI para generar y revisar parches con contexto de repositorio largo.
+- Análisis de documentos extensos con imagen: con 524.288 tokens por petición y una imagen por request, es adecuado para procesar informes, contratos o papers con figuras en una sola pasada sin trocear el contexto.
+- Atención al cliente multi-turno: los dos slots de petición y el KV compartido de 558.051 tokens permiten mantener conversaciones largas con historial extenso y una petición corta concurrente.
+- Agentes autónomos con razonamiento multi-paso: el modo de razonamiento, el tool calling y el MTP con tres tokens especulativos reducen la latencia por paso en bucles de agente.
+- Extracción de datos estructurados: la salida estructurada por gramática permite generar JSON validado para pipelines de ingestión, con el parser de Mistral ya corregido.
+- Despliegue on-premise en hardware Intel: el perfil está pensado para cuatro Arc Pro B60 (96 GB de VRAM agregada) en un único host Linux, útil en entornos con requisitos de soberanía de datos o sin GPUs NVIDIA.
+- Evaluación de modelos MoE de gran tamaño en clústeres XPU: el repositorio incluye 36 mediciones y scripts de reproducción, útil para benchmarking interno de infraestructura Intel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo documenta pruebas funcionales de verificacion (identidad del modelo, contexto, aritmetica, terminacion de streaming, reconocimiento de color, llamada a herramienta estructurada, recuperacion sobre 6.939 tokens e incremento de tokens MTP aceptados), sin metricas de calidad tipo MMLU, HumanEval o GSM8K.
+Datos de decodificación publicados en la model card (cuatro B60, tensor parallelism 4, MTP de 3 tokens, mismo límite de contexto; cada fila combina una tarea de código, una de análisis y una de prosa):
+
+| Input tokens | Eager (tokens/s) | Graph (tokens/s) | Aceleración | TTFT mediano eager → graph |
+| ---: | ---: | ---: | ---: | --- |
+| 512 | 14,58 | 52,17 | 3,58× | 0,396 → 0,265 s |
+| 8.192 | 13,73 | 53,51 | 3,90× | 4,913 → 4,781 s |
+| 32.768 | 13,35 | 53,93 | 4,04× | 21,240 → 21,103 s |
+| **Total (9 pruebas)** | **13,87** | **53,19** | **3,84×** | — |
+
+Otras cifras publicadas:
+
+| Métrica | Valor |
+|---|---|
+| Ronda de decodificación media (eager → graph) | 154,26 → 40,97 ms |
+| Tokens por ronda (eager / graph) | 2,14 / 2,18 |
+| Tiempo de servidor mediano, 32.768 tokens de entrada y 256 de salida | 39,90 → 25,84 s |
+| Throughput agrupado en tres ejecuciones con grafos | 51,95 tokens/s (3,75× eager) |
+| Rango por petición en la ejecución de despliegue | 50,53 – 55,20 tokens/s |
+| Rango por petición en las tres ejecuciones con grafos | 43,96 – 56,53 tokens/s |
+
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 96 GB nominales agregados en 4 x 24 GB Intel Arc Pro B60; el checkpoint ocupa 63,33 GB en disco.
-- GPU recomendadas: 4 x Intel Arc Pro B60 con driver de kernel xe en Linux x86-64; otras GPU XPU, recuentos y combinaciones de driver no estan probados.
-- GPU de consumo: no cabe en GPU de consumo convencionales; el perfil probado requiere cuatro XPU Intel Arc Pro B60.
-- Almacenamiento: al menos 100 GB libres entre los sistemas de ficheros relevantes (checkpoint de 63,33 GB, imagen de contenedor de 22,99 GB y capas de Docker, checkout y caches de compilacion).
-- Despliegue: contenedor vLLM XPU fijado con Docker Engine, networking de host e IPC de host en una maquina de un solo nodo de confianza; API en 127.0.0.1:8000 sin autenticacion.
-- Capacidad de servicio: 558.051 tokens de cache KV compartida reportados por vLLM y dos slots de peticion; dos peticiones simultaneas de 524.288 tokens exceden la cache medida.
-- Latencia y throughput: no disponibles; el arranque inicial puede tardar varios minutos.
+- VRAM: el perfil probado usa 4 × 24 GB Intel Arc Pro B60 (96 GB nominales agregados) con tensor parallelism de 4 vías; el checkpoint ocupa 63,33 GB en disco.
+- GPU recomendadas: Intel Arc Pro B60 (configuración validada de cuatro unidades). No se han probado otros modelos XPU, otros números de GPU ni otras combinaciones de driver.
+- GPU de consumo: no disponible; el repositorio no documenta ejecución en GPUs consumer.
+- Almacenamiento: al menos 100 GB libres entre los sistemas de ficheros implicados (63,33 GB de checkpoint, 22,99 GB de imagen de contenedor de referencia y espacio adicional para capas Docker, checkout y cachés de compilación).
+- Sistema operativo: Linux x86-64 con driver de kernel `xe`, dispositivos `/dev/dri` y `/dev/dri/by-path` funcionales, Bash, Docker Engine y Python 3.10+ para los scripts cliente.
+- Despliegue: contenedor vLLM XPU fijado por versión más parche de compatibilidad aplicado por el launcher `run.sh`; API compatible con OpenAI con streaming.
+- Latencia y throughput: 53,19 tokens/s de decodificación y TTFT mediano de 0,265 s para 512 tokens de entrada; 25,84 s de tiempo de servidor mediano para 32.768 tokens de entrada y 256 de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) | 95,2B totales / 6,7B activos | 1.048.576 en checkpoint; 524.288 en servicio | mistral-5-ecosystem-open-weight-license | Hugging Face (checkpoint de Mistral AI) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mistral-5-Nano-Intel-XPU-vLLM (este repo) | 95,2B totales / 6,7B activos | 524.288 tokens por petición (1.048.576 en checkpoint) | 53,19 tokens/s en 4× B60 con grafos XPU | mistral-5-ecosystem-open-weight-license | Hugging Face, 54 descargas, 0 likes |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / 6,7B activos | 1.048.576 posiciones | no disponible | no disponible en la información | Hugging Face (modelo base) |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada; la comparativa cuantitativa no esta disponible.
+No se dispone de datos de benchmarks de calidad ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa se limita al modelo base.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: pasar la receta a vllm serve no carga ningun checkpoint; es necesario usar el lanzador run.sh.
-- La API escucha en 127.0.0.1:8000 sin autenticacion; para acceso remoto se requiere tunel autenticado o proxy con control de acceso y TLS.
-- Solo se ha probado con 4 x Intel Arc Pro B60, driver xe, Linux x86-64 y una unica combinacion de driver; otros modelos XPU, recuentos de GPU y drivers no estan probados.
-- Dos peticiones simultaneas cerca del limite de 524.288 tokens exceden la cache KV compartida medida (558.051 tokens); solo una peticion larga puede convivir con una corta.
-- El contexto presupuestado incluye prompt, razonamiento y respuesta generada.
-- Licencia "other" (mistral-5-ecosystem-open-weight-license): es necesario revisar LICENSE.md antes de descargar y antes de cualquier uso comercial.
-- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingue.
-- Riesgo de alucinacion y sesgos: no hay informacion publicada en el repositorio; al ser un modelo base de terceros, aplican las limitaciones del checkpoint original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una receta comunitaria sin validacion externa.
-- Requiere al menos 100 GB libres y Docker con networking e IPC de host en una maquina de confianza.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; el modelo incluye modo de razonamiento cuyos tokens se contabilizan en el throughput, pero no hay evaluación publicada de fiabilidad.
+- Contexto: dos peticiones simultáneas de 524.288 tokens exceden la capacidad medida de caché KV compartida (558.051 tokens); una petición cercana al límite solo puede convivir con una petición corta.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
+- Licencia: mistral-5-ecosystem-open-weight-license (etiqueta `other`); es obligatorio revisar `LICENSE.md` antes de descargar y antes de cualquier uso comercial.
+- Hardware: solo validado en 4 × Intel Arc Pro B60 con driver `xe` en Linux x86-64; otros modelos XPU, números de GPU y drivers están sin probar.
+- El repositorio no es un modelo nuevo: los pesos son idénticos a los de Mistral AI y las mejoras de rendimiento dependen del parche de runtime aplicado por el launcher; sin él, el rendimiento cae al modo eager (13,87 tokens/s).
+- El prefill sigue ejecutándose en modo eager, por lo que entradas largas con respuestas cortas se benefician menos de la aceleración.
+- Requiere al menos 100 GB libres en disco y un contenedor Docker de referencia de 22,99 GB.
+- La model card marca `inference: false` en los metadatos, aunque el repositorio incluye launcher y herramientas de verificación.
+- Las cifras de throughput incluyen tokens de razonamiento y excluyen el tiempo hasta el primer token.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mdavidson83/Mistral-5-Nano-Intel-XPU-vLLM
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Driver de cliente Intel para GPU: https://dgpu-docs.intel.com/driver/client/overview.html
-- Parche de compatibilidad: vllm-b60.patch (incluido en el repositorio)
-- Herramienta de verificacion: check_api.py (incluida en el repositorio)
-- Licencia: LICENSE.md (incluido en el repositorio)
+- Mediciones de benchmark (CSV): https://huggingface.co/mdavidson83/Mistral-5-Nano-Intel-XPU-vLLM/blob/main/benchmark_results.csv
+- Launcher anterior (rama histórica): https://huggingface.co/mdavidson83/Mistral-5-Nano-Intel-XPU-vLLM/tree/fbc706a64a4403ea63db2d83a8b3d883bf527010
+- Licencia del modelo: https://huggingface.co/mdavidson83/Mistral-5-Nano-Intel-XPU-vLLM/blob/main/LICENSE.md
+- Instrucciones de driver Intel para cliente GPU: https://dgpu-docs.intel.com/driver/client/overview.html
+- Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/en/guides/cli

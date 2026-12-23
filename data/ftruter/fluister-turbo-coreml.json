@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Maps of Switzerland - Swiss Confederation - map.geo.admin.ch",
-      "url": "https://map.geo.admin.ch/",
-      "snippet": "Maps displayed Closures Hiking trails Published shooting range bulletins, hazard zones Hiking trails"
-    },
-    {
-      "title": "Carte suisse et guide routier - search.ch",
-      "url": "https://search.ch/map/index.fr.html",
-      "snippet": "Appuyez sur le bouton droit de la souris (ou sur Ctrl et le bouton gauche) et faites glisser la souris vers le haut pour incliner la carte."
-    },
-    {
-      "title": "Maps of Switzerland - Swiss Confederation - map.geo.admin.ch",
-      "url": "https://map.geo.admin.ch/?lang%3Dfr&mobile=false",
-      "snippet": "Maps displayed Closures Hiking trails Published shooting range bulletins, hazard zones Hiking trails"
-    },
-    {
-      "title": "Carte Suisse : plan de Suisse et infos pratiques - Mappy",
-      "url": "https://fr.mappy.com/plan/pays/756-suisse",
-      "snippet": "Vous recherchez la carte ou le plan de Suisse et de ses environs ? Trouvez l’adresse qui vous intéresse sur le plan de Suisse ou …"
-    },
-    {
-      "title": "Cartes - Swisstopo",
-      "url": "https://www.swisstopo.admin.ch/fr/cartes",
-      "snippet": "Jan 8, 2024 · Que ce soit sur le smartphone, dans un navigateur, sur papier ou dans un système d'information géographique, les …"
-    }
-  ]
+  "sources": []
 }

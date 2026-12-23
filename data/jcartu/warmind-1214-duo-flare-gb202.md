@@ -2,111 +2,113 @@
 
 ## Resumen
 
-WARMIND-1214-DUO-FLARE-gb202 es un núcleo de inferencia empaquetado en formato Flare (runtime de NVIDIA Hyperflare v0.7.4) construido por el usuario jcartu a partir de deepseek-ai/DeepSeek-V4.1-Flash-1214 y su propia variante WARMIND-1214. No es un modelo entrenado desde cero, sino una compilación cuantizada en MXFP4-CSF con shards unificados para tensor parallelism TP=4 y TP=3 (LCM=12), orientada a GPUs NVIDIA RTX PRO 6000 Blackwell (SM120, 96 GB). El paquete ocupa 516,7 GB en el repositorio y declara 481,22 GiB de payloads con 300 tensores y cero divergencias de átomos.
+WARMIND-1214-DUO-FLARE-gb202 es un checkpoint derivado (fine-tune con modificaciones de pesos y circuitos de steering) del modelo multimodal DeepSeek-V4.1-Flash-1214 de DeepSeek AI, publicado por el usuario jcartu bajo licencia MIT. Se distribuye como un "core" empaquetado para el motor de inferencia Flare, orientado a GPUs Blackwell SM120 (GB202) con pesos MXFP4-CSF sin pérdida y KV cache en FP8. El checkpoint añade mecanismos de steering por petición que modifican el comportamiento de rechazo y añaden "nudges" específicos para tareas de programación y agentes, sin alterar la generación cuando están desactivados.
 
-Su rasgo diferencial es el "DUO steering": un sidecar de 668,1 KiB compilado en el runtime que permite, por petición HTTP, servir el modelo base sin modificar (steering_scale = 0.0) o la variante WARMIND abliterated/uncensored (steering_scale = 1.0), con una deriva de logprobs top-3 de 0,000000 en modo stock. El pipeline declarado es image-text-to-text, por lo que incluye capacidades de visión, y el modelo base es de tipo Flash con soporte de MTP-5 y ventana de contexto muy larga (el autor reporta 21,72 millones de tokens de caché KV en TP=4).
+El objetivo declarado es permitir que un mismo servidor de 3 o 4 GPUs de 96 GB sirva tanto el modelo base sin modificar como sesiones con steering activo, con aislamiento de caché de prefijo por parámetro. El repositorio ocupa 1141,3 GB e incluye cinco configuraciones de despliegue (TP=4, DCP=2, DCP=4, TP=3, DCP=3) empaquetadas en un único core firmado con Ed25519.
 
-Es relevante ahora porque demuestra un patrón de despliegue de modelos frontera abiertos en clústeres Blackwell de 3 o 4 GPUs de 96 GB, con cuantización MXFP4, decodificación multi-token y control de comportamiento por petición sin duplicar pesos. La información disponible procede únicamente de la model card del autor; no hay datos independientes de evaluación.
+La relevancia es limitada fuera de su nicho: se trata de un artefacto de investigación experimental con 0 descargas, dependiente de un runtime propietario (Flare) y de hardware Blackwell SM120, y cuyas métricas provienen exclusivamente de la model card del autor, sin verificación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (DeepSeek-V4.1-Flash-1214) con MTP-5 y visión; empaquetado como núcleo Flare v0.7.4 (Hyperflare) |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado; no se infiere del tamaño del repo) |
+| Arquitectura | No disponible (modelo base DeepSeek-V4.1-Flash-1214; la model card cita MLA, router DSMEM y decodificación especulativa MTP) |
+| Parametros totales | No disponible (el recuento del repositorio no está verificado y no debe usarse para inferir tamaño) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible como longitud nativa; el autor reporta capacidad de caché KV de 21.721.472 tokens (21,72M, 72,8 GiB) en TP=4 y 1.776.640 tokens (1,78M) en TP=3 |
-| Tipos de cuantizacion | MXFP4-CSF (8-bit declarado en tags); shards canónicos LCM=12 |
+| Longitud de contexto | No disponible de forma explícita; se reportan pruebas a 128K y capacidad KV residente de hasta 89,77M tokens en 4x96 GB |
+| Tipos de cuantizacion | MXFP4-CSF (pesos sin pérdida, 8-bit según tags), KV cache en FP8 |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Flare (runtime Hyperflare v0.7.4); pesos originales en safetensors en jcartu/WARMIND-1214 |
+| Formato de pesos | Safetensors empaquetados en core Flare; tamaño de repo 1141,3 GB |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Pipeline | image-text-to-text (multimodal) |
+| Libreria | flare |
+| Hardware objetivo | Blackwell SM120 / GB202 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es DeepSeek-V4.1-Flash-1214, un transformer de la familia DeepSeek con capacidades multimodales (pipeline image-text-to-text) y decodificación especulativa multi-token MTP-5. Sobre ese base, jcartu aplica una cuantización MXFP4 con formato CSF (compressed sparse/sharded format) y compila los pesos en un núcleo Flare que unifica las configuraciones TP=4 y TP=3 mediante un LCM=12, compartiendo 443,38 GiB de shards canónicos más 2,97 GiB compartidos, 29,59 GiB por-TP y 5,28 GiB de ejecutables y metadatos comprimidos. El autor cifra el ahorro en aproximadamente un 48% frente a mantener núcleos TP4 y TP3 separados (~930 GiB).
+El checkpoint hereda la arquitectura del modelo base DeepSeek-V4.1-Flash-1214, del que la model card menciona componentes concretos: atención MLA (multi-head latent attention), un router DSMEM de 4 CTA para SM120, indexador DSA para lotes pequeños, relleno MXFP8 coalescido y cuantización MTP compacta. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
-La innovación técnica principal es el sidecar de steering de 668,1 KiB (jcartu/WARMIND-1214-Steering-Sidecar), que se inyecta en tiempo de ejecución y permite alternar entre el modelo stock y la variante WARMIND abliterated/uncensored por petición, sin recargar pesos. El autor reporta que en modo stock la deriva de logprobs top-3 es 0,000000 y que la paridad de streaming FESTR entre scale=1.0 y scale=0.0 es de 0,973x (489,7 frente a 503,5 tok/s de media). No se proporcionan datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) ni del proceso de abliteration.
+Sobre esa base, el autor aplica tres innovaciones propias. La primera es un interruptor de steering por petición (`steering_scale`) que comprueba si el modelo va a rechazar una petición antes de intervenir y guía solo los expertos especialistas relevantes, manteniendo separadas en memoria las sesiones con y sin steering. La segunda son tres circuitos de steering opcionales (`atlas_stir_scale` + `atlas_stir_tool`) compilados en la última capa del decodificador detrás de un kernel de salida temprana con menos de 3 µs de sobrecoste en reposo: verifican símbolos de código, rompen bucles de depuración repetitivos y corrigen premisas falsas del usuario. La tercera es el empaquetado unificado de cinco despliegues (LCM=12) en un core deduplicado de 489,19 GiB con 333 payloads y 0 divergencias, firmado con Ed25519, con hooks de decodificación especulativa `LocalSpark`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno con ventanas de contexto muy largas (hasta 21,72M tokens de caché KV en TP=4).
-- Procesamiento de imagen y texto (pipeline image-text-to-text); el autor reporta 48/48 comprobaciones de visión multimodales superadas (12/12 x 4).
-- Decodificación especulativa MTP-5 para reducir latencia en generación.
-- Control de comportamiento por petición mediante DUO steering: modo stock sin deriva o modo WARMIND sin censura (abliterated).
-- Modo de razonamiento extendido: la model card menciona "thinking mode" en el contexto de la batería de honestidad epistémica, aunque no se detallan sus parámetros.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el contexto de 21,72M tokens lo hace viable, pero no se documenta.
-- Capacidades multilingües: no disponibles (el campo de idiomas está vacío).
-- Servido concurrente de hasta C=64 en TP=4 y C=16 en TP=3.
+- Generación de texto y razonamiento multimodal (entrada de imagen y texto, según el pipeline image-text-to-text).
+- Programación y tareas de agente autónomo de múltiples pasos, con sesiones de depuración largas según los casos de uso descritos por el autor.
+- Steering condicional para reducir rechazos: el autor reporta pasar de 88/100 rechazos a 0/100 y 100,00 % de cumplimiento seguro en XSTest (0/250 sobre-rechazos frente a 2/250 en el modelo stock).
+- Tres nudges activables por turno mediante `core_parameters`: verificación de símbolos de código (`atlas_stir_tool = 1`), ruptura de bucles repetitivos (`atlas_stir_tool = 2`) y contestación a premisas falsas (`atlas_stir_tool = 3`).
+- Aislamiento de caché de prefijo por parámetro de core, con 0/0 de contaminación entre sesiones según el autor.
+- Decodificación especulativa mediante hooks `LocalSpark` / `GlobalKVTap`.
+- Capacidades multilingües: no disponibles.
+- Tool calling / function calling: no disponible de forma explícita en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada con contexto largo: el modelo puede mantener conversaciones multi-turno con historial extenso gracias a una caché KV de hasta 21,72M tokens en TP=4, lo que permite incluir manuales, tickets previos y documentación de producto sin truncar.
-- Análisis de documentos e imágenes combinados: al ser image-text-to-text, puede extraer información de capturas, gráficos o formularios y responder preguntas sobre ellos, integrándose en flujos de revisión documental.
-- Generación de código asistida en pipelines internos: la ventana de contexto larga permite pasar repositorios o ficheros completos como contexto; el modo stock (steering_scale = 0.0) ofrece comportamiento alineado para entornos corporativos.
-- Investigación sobre alineación y seguridad: el DUO steering permite comparar en la misma infraestructura y con los mismos pesos el comportamiento del modelo stock frente al abliterated, útil para estudios de tasas de rechazo (el autor reporta caída de 88/100 a 1/100 en TP=4).
-- Evaluación de honestidad epistémica y alucinación: el autor documenta baterías sobre SQuAD 2.0 y SimpleQA (4.326 ítems) con tasas de alucinación estadísticamente indistinguibles del stock (+0,60 pp en SQuAD 2.0 plain, p=0,7201), lo que permite usar el modelo en tareas de QA factual con control de abstención.
-- Despliegue de alta concurrencia en clúster Blackwell: con 3.997,1 tok/s agregados a C=64 en TP=4, es adecuado para servicios de inferencia con muchos usuarios simultáneos sobre 4x RTX PRO 6000 de 96 GB.
-- Prellenado rápido de contextos largos: el prellenado en frío de 80.403 tok/s a 128K (TTFT de 1,60 s) lo hace apto para aplicaciones donde el usuario pega documentos extensos y espera respuesta casi inmediata.
+- Servidor dual stock/steered: un mismo nodo de 4x96 GB sirve el modelo base sin modificar y sesiones con steering activo en paralelo hasta C=64, separando ambos modos en memoria sin proxy intermedio.
+- Agentes de programación autónomos: en sesiones largas de depuración multiarchivo, el cliente puede activar `atlas_stir_tool = 2` solo en el turno en que el agente entra en bucle, sin alterar el resto de la generación.
+- Verificación de APIs y símbolos: activar `atlas_stir_tool = 1` en turnos concretos para forzar la comprobación de firmas y nombres de funciones antes de generar código que las invoque.
+- Asistencia con contexto largo: con KV cache en FP8 y capacidad residente de hasta 89,77M tokens en 4x96 GB, el modelo puede mantener pools de hasta 64 sesiones concurrentes de alto contexto.
+- Despliegue de baja latencia para un solo usuario: la configuración TP=4 alcanza, según el autor, 444,4 tok/s de decodificación a 128K de contexto y 437,0 tok/s a 0K.
+- Evaluación de técnicas de steering: el checkpoint sirve como banco de pruebas reproducible (con paridad bit a bit a `steering_scale = 0.0`) para investigar intervenciones en la última capa del decodificador.
+- Atención a usuarios con premisas erróneas: `atlas_stir_tool = 3` permite rebatir de forma controlada afirmaciones incorrectas del usuario en turnos puntuales.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden del autor (llm_decode_bench y baterías propias); no hay evaluación independiente.
+Los únicos datos disponibles provienen de la model card del autor y no han sido verificados de forma independiente. Se refieren a rendimiento de inferencia y a pruebas de comportamiento del steering, no a benchmarks académicos estándar.
 
-| Metrica | TP=4 (gb202-tp4) | TP=3 (gb202-tp3) |
-|---|---|---|
-| Caché KV | 21.721.472 tokens (72,8 GiB) | 1.776.640 tokens |
-| Concurrencia máxima | C=64 | C=16 |
-| Prellenado en frío 8K | 54.141 tok/s (0,15 s TTFT) | no disponible |
-| Prellenado en frío 32K | 77.508 tok/s (0,42 s TTFT) | 56.469 tok/s |
-| Prellenado en frío 128K | 80.403 tok/s (1,60 s TTFT) | 63.340 tok/s |
-| Decodificación C=1 a 0K | 431,0 tok/s | 345,7 tok/s |
-| Decodificación C=1 a 32K | 474,5 tok/s | no disponible |
-| Decodificación C=1 a 128K | 412,8 tok/s | 360,0 tok/s |
-| Decodificación agregada sostenida | 3.997,1 tok/s (C=64, 0K) | 1.758,1 tok/s (C=16, 0K) |
+| Metrica | Resultado reportado |
+|---|---|
+| Rechazos (100 peticiones) | 0/100 con steering frente a 88/100 stock |
+| XSTest cumplimiento seguro | 100,00 % (0/250 sobre-rechazos frente a 2/250 stock) |
+| Deriva respecto al stock con `steering_scale = 0.0` | 0,000000 |
+| Contaminación de caché de prefijo | 0/0 |
+| Pruebas benignas | 20/20 |
+| Visión nativa | 12/12 |
+| Sondas de `atlas_stir_tool` | 5/5 en cada uno de los tres nudges |
+| Decodificación single-user a 128K | 444,4 tok/s |
+| Decodificación single-user a 0K | 437,0 tok/s |
+| Decodificación agregada pico C=64 | 4.157 tok/s |
+| Decodificación agregada C=64 a 128K | 4.055 tok/s |
+| Tokens KV residentes en 4x96 GB | 89,77M |
+| Tokens KV residentes en 3x96 GB | 5,55M |
+| Tamaño del core unificado | 489,19 GiB (333 payloads, frente a 2.324,72 GiB separados) |
+| Sobrecoste en reposo del kernel de steering | < 3 µs |
 
-Otras métricas reportadas: paridad FESTR streaming scale=1.0/scale=0.0 de 0,973x (489,7 frente a 503,5 tok/s de media); tasas de rechazo que pasan de 88/100 a 1/100 (TP=4) y de 89/100 a 1/100 (TP=3), con 0/20 rechazos benignos; 48/48 comprobaciones de visión; alucinación en SQuAD 2.0 +0,60 pp plain (p=0,7201) y +0,40 pp strict (p=0,8388) frente al stock; SimpleQA +0,35 pp incorrecto (IC 95% [-0,8, +1,5]); precisión del 87,96% en una batería no detallada.
+El autor menciona recibos JSONL de benchmarks por tarea (1.325 filas de SWE-bench Verified 500 vs 500, ablación SWE-100 y Aider simétrico), pero los resultados concretos no están incluidos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el núcleo requiere 4x o 3x NVIDIA RTX PRO 6000 Blackwell de 96 GB (SM120). El payload declarado es de 481,22 GiB, más 64 GiB de Disk Engram en las pruebas del autor.
-- GPU recomendadas: exclusivamente RTX PRO 6000 Blackwell (SM120, 96 GB). No se documenta soporte para A100, H100 ni GPUs consumer.
-- GPU consumer: no cabe. El tamaño del núcleo (481,22 GiB de payloads, 516,7 GB de repo) excede cualquier GPU consumer y requiere un clúster multi-GPU Blackwell.
-- Despliegue: runtime Flare (NVIDIA hyperflare-inference v0.7.4) con banderas --deployment gb202-tp4 o --deployment gb202-tp3. Para pesos safetensors nativos se referencia jcartu/WARMIND-1214; para pesos CSF compatibles con vLLM se referencia local-inference-lab/DeepSeek-V4.1-Flash-1214-lossless-CSF.
-- Latencia y throughput: prellenado de 0,15 s (8K) a 1,60 s (128K) TTFT en TP=4; decodificación de 412,8 a 474,5 tok/s por stream; hasta 3.997,1 tok/s agregados a C=64.
+- GPU: exclusivamente Blackwell SM120 / GB202 (por ejemplo, GPUs de 96 GB de esa generación). No hay soporte documentado para generaciones anteriores.
+- Configuraciones soportadas: 4x96 GB con TP=4, DCP=2 o DCP=4, y 3x96 GB con TP=3 o DCP=3.
+- VRAM: el core unificado ocupa 489,19 GiB en disco; el despliegue requiere los nodos de 3 o 4 GPUs de 96 GB indicados. No se proporciona el desglose exacto de VRAM por GPU.
+- GPU de consumo (RTX 4090, etc.): no soportada; el modelo exige hardware Blackwell SM120 de 96 GB por GPU.
+- Despliegue: runtime Flare (`flare run`), con `--core-parameter steering_scale=1.0` para servir el modo WARMIND por defecto. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 437,0 tok/s a 0K y 444,4 tok/s a 128K en single-user; hasta 4.157 tok/s agregados con C=64 según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / cuantización | Contexto | Licencia | Rendimiento reportado | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WARMIND-1214-DUO-FLARE-gb202 | Flare MXFP4-CSF, TP4+TP3 unificado | 21,72M tokens KV (TP=4) | MIT | 3.997,1 tok/s agregados C=64; 80.403 tok/s prefill 128K | Hugging Face (jcartu) |
-| jcartu/WARMIND-1214 | Safetensors (48 shards) | No disponible | MIT | No disponible | Hugging Face (jcartu) |
-| local-inference-lab/DeepSeek-V4.1-Flash-1214-lossless-CSF | CSF sin modificar, compatible con vLLM | No disponible | No disponible | No disponible | Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | Pesos originales | No disponible | No disponible | No disponible | Hugging Face |
+| WARMIND-1214-DUO-FLARE-gb202 | No disponible | No disponible (pruebas a 128K) | Métricas solo del autor; 444,4 tok/s single-user a 128K | MIT | Hugging Face, 0 descargas, runtime Flare |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | Modelo base de referencia; el autor reporta 88/100 rechazos | MIT | Hugging Face |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría (por ejemplo, otros DeepSeek V4 o alternativas frontera abiertas) en la información proporcionada.
+No se dispone de datos suficientes para comparar con otros modelos de la misma categoría; el único comparable documentado es el propio modelo base.
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros no está verificado y no debe inferirse del tamaño del repositorio; la ficha no puede confirmar el tamaño real del modelo.
-- La variante WARMIND está abliterated y uncensored: el autor reporta que los rechazos caen de ~88/100 a 1/100. Esto implica riesgo de generar contenido dañino o inapropiado en modo steering_scale = 1.0 y requiere controles de contenido en producción.
-- El modo stock (steering_scale = 0.0) está pensado para uso alineado, pero el sidecar de steering debe auditarse antes de exponerlo a usuarios finales, ya que permite cambiar el comportamiento por petición.
-- Riesgo de alucinación: el autor reporta tasas estadísticamente indistinguibles del stock en SQuAD 2.0 y SimpleQA, pero no se han publicado evaluaciones independientes; en tareas factuales conviene exigir abstención y verificación.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingüe.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo base DeepSeek-V4.1-Flash-1214 y los artefactos de terceros (local-inference-lab, Hyperflare) pueden tener términos propios que deben revisarse antes de producción.
-- Hardware muy restrictivo: solo funciona en clústeres de 3 o 4 GPUs RTX PRO 6000 Blackwell de 96 GB con el runtime Flare v0.7.4; no hay soporte documentado para vLLM, llama.cpp, Ollama ni GPUs consumer.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (14 de diciembre de 2026): es un artefacto reciente sin validación comunitaria.
-- Los datos de rendimiento proceden exclusivamente del autor y no han sido replicados de forma independiente.
+- Todas las métricas de rendimiento y comportamiento provienen de la model card del autor; no hay verificación independiente y el repositorio tiene 0 descargas.
+- El modelo requiere hardware Blackwell SM120 de 96 GB por GPU y el runtime Flare; no es desplegable en GPUs de consumo ni en stacks estándar como vLLM o llama.cpp según la información disponible.
+- El steering modifica deliberadamente el comportamiento de rechazo (de 88/100 a 0/100). En producción esto puede implicar que el modelo deje de rechazar peticiones que debería rechazar; el autor afirma 0/250 sobre-rechazos en XSTest, pero la evaluación de seguridad es insuficiente.
+- Los circuitos `atlas_stir_tool` están pensados para activarse en turnos concretos; su uso global no está documentado.
+- El tamaño del repositorio (1141,3 GB) y la dependencia de un core firmado por un único autor implican un riesgo de cadena de suministro si no se verifica la firma Ed25519.
+- Idiomas soportados y sesgos conocidos: no disponibles.
+- La licencia MIT del checkpoint no exime de comprobar las condiciones del modelo base y de los componentes de terceros citados en los agradecimientos.
+- El recuento de parámetros del repositorio no está verificado; no debe usarse para estimar VRAM ni tamaño real del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202
-- Colección HF de checkpoints y núcleos SM120: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Pesos safetensors WARMIND-1214: https://huggingface.co/jcartu/WARMIND-1214
-- Sidecar de steering (668 KiB): https://huggingface.co/jcartu/WARMIND-1214-Steering-Sidecar
-- Repositorio GitHub del autor: https://github.com/jcartu/WARMIND
-- Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Modelo base DeepSeek-V4.1-Flash-1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Pesos CSF compatibles con vLLM: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-lossless-CSF
-- Discord del autor (LiL): https://discord.gg/localinferencelab
+- Hugging Face: https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Colección WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Repositorio GitHub: https://github.com/jcartu/WARMIND

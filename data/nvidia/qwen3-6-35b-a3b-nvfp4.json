@@ -28,12 +28,11 @@
     "license:apache-2.0",
     "8-bit",
     "modelopt",
-    "deploy:azure",
     "deploy:sagemaker",
     "region:us"
   ],
   "likes": 652,
-  "downloads_30d": 2450848,
+  "downloads_30d": 2455337,
   "trending_score": 12,
   "parameters": 18683860336,
   "parameters_human": "18.68B",

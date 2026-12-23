@@ -2,49 +2,45 @@
 
 ## Resumen
 
-LTX-2.5-Text-Encoder-Tensix-BFP8 es un componente cuantizado del codificador de texto del modelo de generacion de video Lightricks/LTX-2.5, publicado por Xylolabs y empaquetado especificamente para el hardware Tenstorrent (arquitectura Tensix) mediante la libreria TTNN. El modelo aplica cuantizacion de coma flotante por bloques (block floating point) en formato bfloat8_b y bfloat4_b, con un esquema de bloques de 32 elementos (block0), orientado a ejecutar el codificador de texto en aceleradores Tenstorrent en lugar de GPUs convencionales.
+Xylolabs/LTX-2.5-Text-Encoder-Tensix-BFP8 es un componente cuantizado del codificador de texto (text encoder) del modelo de generación de vídeo LTX-2.5 de Lightricks, publicado por Xylolabs. No es un modelo generativo completo, sino una pieza reutilizable del pipeline de image-to-video: el módulo que convierte las instrucciones de texto en representaciones latentes consumidas por el resto del sistema. Su interés radica en que está empaquetado específicamente para el hardware Tensix de Tenstorrent mediante la librería ttnn y el formato de coma flotante por bloques bfloat8_b (BFP8), lo que permite ejecutar la parte de codificación de texto en aceleradores Tenstorrent en lugar de GPU convencionales.
 
-Se trata de un artefacto de inferencia, no de un modelo autonomo: no genera video ni texto por si mismo, sino que transforma las indicaciones textuales en embeddings que alimentan al pipeline image-to-video de LTX-2.5. Su relevancia radica en que demuestra la portabilidad de los componentes de LTX-2.5 a sustratos de hardware alternativos, en un momento en que la eficiencia energetica y el coste por inferencia de los modelos de video son factores criticos para despliegues en produccion.
-
-El repositorio ocupa 26,9 GB y esta sujeto a la licencia comunitaria de LTX 2.x, con acceso restringido que exige aceptar las condiciones en Hugging Face. No se dispone de informacion publica sobre el numero de parametros del codificador, el contexto o los idiomas soportados.
+El repositorio ocupa 26,9 GB y se distribuye en formato PyTorch con pesos cuantizados, con acceso restringido (gated) que exige aceptar las condiciones en Hugging Face. La licencia aplicable es la LTX-2.x Community License Agreement, heredada del modelo base Lightricks/LTX-2.5. No se publican datos sobre número de parámetros, longitud de contexto, idiomas soportados ni benchmarks, por lo que la ficha se limita a lo verificable en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de texto del modelo LTX-2.5, cuantizado para Tensix (TTNN) |
+| Arquitectura | no disponible (componente text encoder del pipeline LTX-2.5) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Block floating point bfloat8_b y bfloat4_b, bloques de 32 elementos (block0) |
+| Tipos de cuantizacion | block floating point: bfloat8_b (BFP8) y bfloat4_b (BFP4), con block0 |
 | Idiomas soportados | no disponible |
-| Licencia | ltx-2.x-community-license-agreement (acceso restringido) |
-| Formato de pesos | Pesos PyTorch/TTNN cuantizados (repo de 26,9 GB) |
+| Licencia | ltx-2.x-community-license-agreement (other) |
+| Formato de pesos | PyTorch (repositorio de 26,9 GB); empaquetado para ttnn/Tensix |
 
 ## Arquitectura y entrenamiento
 
-El artefacto deriva del codificador de texto de Lightricks/LTX-2.5, un modelo de generacion de video image-to-video. La intervencion de Xylolabs consiste en una conversion de los pesos a formatos de coma flotante por bloques propios de Tenstorrent: bfloat8_b (8 bits de mantisa compartida por bloque) y bfloat4_b (4 bits), con bloques de 32 elementos alineados con la microarquitectura Tensix. Este esquema reduce el ancho de banda de memoria y el area de silicio necesarios para ejecutar el codificador, a costa de una perdida de precision que no se cuantifica en la informacion disponible.
+La información disponible no describe la arquitectura interna del codificador de texto (tipo de transformer, número de capas, dimensión de embeddings ni vocabulario). Lo que sí se explicita es el esquema de cuantización: block floating point con formatos bfloat8_b y bfloat4_b, orientado a la ejecución en núcleos Tensix de Tenstorrent a través de la librería ttnn. Este esquema agrupa valores en bloques que comparten un exponente y cuantiza las mantisas, reduciendo el ancho de banda de memoria y aprovechando las unidades de cómputo de bajo bit del acelerador.
 
-No se detalla el proceso de calibracion, el dataset empleado para ajustar los rangos de cuantizacion ni si hubo fine-tuning posterior. Tampoco se especifica el numero de tokens de entrenamiento del modelo base ni la composicion del corpus. La referencia arxiv:2601.03233 figura entre los metadatos del repositorio y presumiblemente documenta la tecnica de cuantizacion por bloques aplicada, aunque su contenido no se ha verificado en esta ficha.
+No se han publicado detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de alineación (RLHF/DPO). Tampoco se documentan innovaciones técnicas adicionales más allá de la propia cuantización BFP y su integración con el stack ttnn.
 
 ## Capacidades
 
-- Codificacion de texto a embeddings para el pipeline image-to-video de LTX-2.5.
-- Procesamiento de indicaciones textuales en el subconjunto de idiomas que soporte el codificador original (no documentado).
-- Ejecucion en hardware Tenstorrent mediante TTNN, sin requerir GPU NVIDIA.
-- Cuantizacion configurable en dos precisiones (bfloat8_b y bfloat4_b) para ajustar el equilibrio entre calidad y coste.
-- No soporta generacion de texto, razonamiento, codigo, tool calling ni agentes de forma autonoma.
-- No incorpora vision ni audio: es exclusivamente un componente de codificacion textual.
+- Codificación de instrucciones de texto para el pipeline de generación de vídeo de LTX-2.5 (tarea declarada: image-to-video).
+- Producción de representaciones latentes de texto consumibles por el resto del pipeline de difusión.
+- Ejecución en hardware Tenstorrent Tensix mediante ttnn, con pesos en bfloat8_b y bfloat4_b.
+- No se documentan capacidades de generación de texto libre, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo thinking.
+- Soporte multilingüe: no disponible.
 
 ## Casos de uso
 
-- Despliegue de LTX-2.5 en aceleradores Tenstorrent: el codificador permite sustituir la fase de codificacion textual del pipeline por una ejecucion en Tensix, reduciendo la dependencia de GPUs NVIDIA en el nodo de inferencia.
-- Inferencia de video con presupuesto energetico restringido: al ejecutarse en hardware Tenstorrent y con pesos de 8 o 4 bits, el componente encaja en entornos donde el consumo por vatio es un criterio de seleccion.
-- Servicios de generacion de video image-to-video a partir de indicaciones de texto: el codificador produce los embeddings que condicionan la generacion, integrado en el pipeline completo de LTX-2.5.
-- Prototipado de pipelines multimodales en hardware alternativo: util para equipos que evaluan la viabilidad de Tenstorrent frente a CUDA en cargas de difusion de video.
-- Investigacion sobre cuantizacion por bloques: sirve como referencia practica de bfloat8_b y bfloat4_b aplicados a un codificador de texto de un modelo de video.
-- Reduccion de huella de memoria en nodos de inferencia: los pesos cuantizados permiten alojar el codificador en menos memoria que la version original, liberando capacidad para el resto de componentes del pipeline.
-- Validacion de reproducibilidad: permite comparar la calidad de los embeddings cuantizados frente a los de precisión completa en el mismo pipeline.
+- Inferencia de image-to-video en aceleradores Tenstorrent: el componente sustituye al codificador de texto original dentro del pipeline LTX-2.5 para ejecutar la fase de condicionamiento textual en núcleos Tensix, evitando depender de GPU para esa etapa.
+- Despliegue en clústeres con hardware Tenstorrent: equipos que ya operan tarjetas Tensix pueden integrar este codificador para servir cargas de generación de vídeo sin trasladar el pipeline a CUDA.
+- Evaluación de cuantización BFP8/BFP4 en producción: permite medir la degradación de calidad del condicionamiento textual al pasar de precisión completa a coma flotante por bloques en un pipeline real de vídeo.
+- Prototipado de pipelines híbridos CPU/Tensix: al ser un componente aislado, facilita aislar y depurar la etapa de codificación de texto en arquitecturas heterogéneas.
+- Investigación sobre cuantización de text encoders en modelos de difusión de vídeo: sirve como referencia reproducible para estudiar el impacto de bfloat8_b y bfloat4_b en la fidelidad de la condición textual.
+- Integración en servicios internos con acceso controlado: al estar el repositorio restringido (gated), encaja en entornos corporativos que requieren aceptar la licencia comunitaria antes de descargar los pesos.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +48,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent con arquitectura Tensix, ejecutando la libreria TTNN.
-- VRAM estimada: no aplica en el sentido convencional; la memoria requerida depende del dispositivo Tenstorrent empleado y no se documenta.
-- GPU recomendadas: no disponible; el artefacto esta empaquetado para Tensix, no para CUDA.
-- Compatibilidad con GPU de consumo: no confirmada; el formato de pesos cuantizados para TTNN no es directamente compatible con llama.cpp, Ollama o vLLM.
-- Opciones de despliegue: TTNN sobre hardware Tenstorrent; no se documentan otras vias.
+- VRAM estimada: no disponible. El repositorio pesa 26,9 GB en disco, pero no se detalla el reparto entre pesos, buffers y precisión de ejecución.
+- GPU recomendadas: no aplica como requisito principal; el componente está empaquetado para Tensix (Tenstorrent) vía ttnn. No se documenta compatibilidad con A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: ttnn sobre hardware Tenstorrent; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Hardware objetivo |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/LTX-2.5-Text-Encoder-Tensix-BFP8 | Codificador de texto cuantizado | no disponible | no disponible | ltx-2.x-community | Tenstorrent (TTNN) |
-| Lightricks/LTX-2.5 (codificador original) | Codificador de texto en precision completa | no disponible | no disponible | ltx-2.x-community | GPU (PyTorch) |
-| Otros codificadores de texto para video | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs/LTX-2.5-Text-Encoder-Tensix-BFP8 | Text encoder cuantizado (BFP8/BFP4) para LTX-2.5 | no disponible | no disponible | LTX-2.x Community License | Gated en Hugging Face |
+| Lightricks/LTX-2.5 (modelo base) | Pipeline image-to-video completo | no disponible | no disponible | LTX-2.x Community License | Público en Hugging Face |
+| Codificador de texto original de LTX-2.5 | Text encoder en precisión completa | no disponible | no disponible | LTX-2.x Community License | Incluido en el modelo base |
 
-No se dispone de datos de rendimiento comparables entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar la licencia comunitaria de LTX 2.x en Hugging Face antes de descargar.
-- Licencia "other" con terminos comunitarios: es necesario revisar las condiciones de uso comercial antes de desplegar en produccion.
-- La cuantizacion bfloat4_b puede degradar la calidad de los embeddings; no se documenta la perdida respecto a precision completa.
-- Dependencia de hardware Tenstorrent: no es portable a GPUs convencionales sin reconversion.
-- Modelo componente: no es util por si solo; requiere el resto del pipeline LTX-2.5.
-- Sin informacion sobre sesgos, alucinacion o cobertura idiomatica del codificador original.
-- Repositorio con cero descargas y cero likes: sin validacion comunitaria publica.
-- No se documentan requisitos de version de TTNN ni del firmware del dispositivo.
+- Es un componente, no un modelo autónomo: no genera vídeo ni texto por sí solo; requiere el resto del pipeline LTX-2.5.
+- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Licencia comunitaria LTX-2.x: impone restricciones de uso comercial que deben revisarse antes de desplegar en producción.
+- La cuantización BFP8/BFP4 puede degradar la fidelidad del condicionamiento textual frente a precisión completa; no se publican métricas de esa degradación.
+- Dependencia de hardware Tenstorrent: el empaquetado ttnn/Tensix limita su uso fuera de ese ecosistema.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos del codificador.
+- Sin benchmarks publicados, no es posible validar su calidad frente al codificador original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/LTX-2.5-Text-Encoder-Tensix-BFP8
 - Modelo base: https://huggingface.co/Lightricks/LTX-2.5
-- Paper referenciado: arxiv:2601.03233 (segun metadatos del repositorio)
-- Documentacion de TTNN/Tenstorrent: no disponible en la informacion proporcionada
+- Licencia: ltx-2.x-community-license-agreement (referenciada en la model card del repositorio)

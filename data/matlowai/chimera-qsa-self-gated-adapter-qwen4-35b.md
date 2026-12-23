@@ -2,113 +2,95 @@
 
 ## Resumen
 
-Chimera QSA Self-Gated Adapter es un adaptador de bajo rango de 441 KB (formato safetensors) desarrollado por MATLOWAI que se aplica sobre el modelo base Qwen4-35B-A3B, un transformer de tipo Sparse-MoE con 256 expertos y 30 capas Gated DeltaNet (GDN). El adaptador actúa exclusivamente sobre las proyecciones `v_proj` y `o_proj` de tres capas de atención global (QSA) intermedias (L15, L19 y L23), dejando congelados todos los expertos MoE, las cachés Q/K y las capas GDN.
+`chimera-qsa-self-gated-adapter-qwen4-35b` es un adaptador ligero publicado por MATLOWAI sobre el modelo base `Qwen/Qwen4-35B-A3B`, un transformer de tipo Sparse-MoE. El repositorio no contiene un modelo completo, sino un conjunto de tres "organos" o adaptadores de menos de 500 KB cada uno, orientados al control de la postura de respuesta del LLM y a la percepcion y sintesis de prosodia en audio neuronal directo.
 
-El problema que resuelve es específico: en modelos Sparse-MoE, incluso ajustes no controlados menores de 1e-3 pueden alterar los routers top-k y provocar derivas indeseadas en prompts de código o conversación normal. Chimera incorpora una compuerta interna causal (self-gate basada en Mahalanobis blanqueado) que permanece cerrada en tráfico calmado y se abre ante disparadores como barge-in, urgencia o susurro, logrando una deriva KL de 0.000000 en 5.037 tokens no vistos de código y conversación.
+El adaptador principal, `CH3-v2`, inserta una compuerta auto-regulada (self-gate) de tipo Whitened-Mahalanobis en las proyecciones `v_proj` y `o_proj` de tres capas de atencion global (`[L15, L19, L23]`), dejando congelados los 256 expertos MoE, las caches KV y las 30 capas Gated DeltaNet del modelo base. El autor reporta un KL de `0.000000` frente a la linea base en 5.037 tokens no vistos de codigo y conversacion tranquila, y un incremento de +76,0 puntos porcentuales en la tasa de tokens de accion cuando la compuerta se activa.
 
-El repositorio incluye además un segundo componente, SteerSpeech-CH3v3 (289 KB en BF16), un adaptador de bajo rango (r=4) para el modelo TTS MOSS-TTS-Realtime que permite modular prosodia de forma monotónica con un clamp de producción para el estilo "angry". Ambos componentes se publican bajo licencia Apache-2.0.
+Los otros dos componentes son `SteerSpeech-CH3v5b`, un modulo de steering emocional de 8 diales con ortogonalizacion de Lowdin y adaptacion de norma por fotograma, y `JELAR v4`, un puente de prosodia de baja dimensionalidad (8 tokens de prosodia). El interes practico del repositorio radica en que propone una via para modular la conducta de un MoE grande sin reentrenarlo y sin degradar su distribucion de salida, algo relevante para despliegues de agentes conversacionales con latencia y coste controlados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre transformer Sparse-MoE (Qwen4-35B-A3B) con capas QSA y Gated DeltaNet |
-| Parametros totales | 441 KB (CH3-v2) + 289 KB (SteerSpeech-CH3v3) |
-| Parametros activos | No disponible (el adaptador no modifica el enrutado MoE) |
+| Arquitectura | Adaptadores sobre transformer Sparse-MoE (Qwen4-35B-A3B) con capas Gated DeltaNet y atencion global QSA |
+| Parametros totales | No disponible para el adaptador; el modelo base se denomina 35B-A3B (no verificado) |
+| Parametros activos | No disponible (modelo base MoE; el recuento del adaptador no esta verificado) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16, F32 (lectura en safetensors) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Capas intervenidas (CH3-v2) | L15, L19, L23 (`v_proj` / `o_proj`) |
-| Capas intervenidas (SteerSpeech) | [2, 4, 11, 15, 18, 19] de MOSS-TTS-Realtime |
-| Rango (SteerSpeech) | r = 4 |
-| Libreria | custom |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16 y FP32 segun el componente) |
 
 ## Arquitectura y entrenamiento
 
-Chimera CH3-v2 es un adaptador de forma cerrada (closed-form) que no requiere descenso de gradiente estocástico (zero SGD) ni hooks externos. Se inserta en las proyecciones `v_proj` y `o_proj` de tres capas de atención global (QSA) del modelo base y aplica una compuerta interna causal basada en distancia de Mahalanobis blanqueada. Esta compuerta se activa únicamente cuando detecta patrones de disparo (barge-in, urgencia, susurro) y permanece en 0.0 en tráfico calmado o de código, garantizando que los 256 expertos MoE, las cachés Q/K y las 30 capas GDN no se alteren.
+El adaptador `CH3-v2` (`model.safetensors`, 441,06 KB) es un adaptador de forma cerrada con una compuerta interna estrictamente causal de tipo Whitened-Mahalanobis, insertada en `v_proj`/`o_proj` de las capas `[L15, L19, L23]` de atencion global QSA del modelo base congelado. El autor indica que la compuerta produce `gate = 0` en dominios de calma y codigo, con un KL de `0.000000` frente a la linea base en 5.037 tokens no vistos, y que se activa con un incremento de +76,0 pp en tokens de accion. No se detalla el procedimiento de entrenamiento (datos, tokens, RLHF/DPO) ni el numero de pasos.
 
-SteerSpeech-CH3v3 es un adaptador de bajo rango (r=4) ortogonalizado que aplica una dirección de steering monotónica sobre seis capas tempranas, medias y tardías de MOSS-TTS-Realtime. Su construcción garantiza que en α = 0.0 la divergencia KL sea exactamente 0.00000000, y desacopla la interferencia cruzada entre estilos "urgent" y "excited" (coseno reducido de +0.7925 a +0.1975). Incluye un clamp de producción `α_max_angry = 0.75` para evitar saturación acústica.
-
-No se dispone de información sobre el volumen de datos de entrenamiento, composición del dataset ni uso de RLHF/DPO en la información proporcionada.
+`SteerSpeech-CH3v5b` (385,52 KB, BF16) es un modulo de steering de emociones con 8 diales (`angry`, `happy`, `sad`, `urgent`, `whisper`, `calm`, `surprised`, `sarcastic`) que combina adaptacion de norma por fotograma con ortogonalizacion simetrica de Lowdin mediante 16 pasos de Newton-Schulz. Se evalua sobre `MOSS-TTS-Realtime` congelado y 6 voces no vistas de VCTK (192 clips). `JELAR v4` (109,84 KB, BF16) es un puente de prosodia de baja dimensionalidad con 8 tokens de prosodia, 48 anclas de variedad y caracteristicas `dsp_12` invariantes a la duracion, con 0,52 ms de latencia en GPU. Se evalua con Causal PMI de un solo turno y validacion Leave-One-Actor-Out sobre Expresso.
 
 ## Capacidades
 
-- Steer de postura de respuesta en Qwen4-35B-A3B: activa respuestas de barge-in, urgencia o susurro mediante la compuerta interna, con un incremento de +76.0 pp en tokens de acción (barge_in +226.2%, hushed +83.0%, urgent +47.5%).
-- Deriva nula en tráfico normal: 0.000000 KL y 0.000000 ΔCode_NLL en 5.037 tokens no vistos de código y conversación calmada, con 0/12 falsos disparos en pruebas aleatorizadas.
-- Preservación de cachés KV: no modifica proyecciones Q ni K, por lo que las cachés `.kvb` precompiladas siguen siendo válidas (Base-KV KL = 0.000000).
-- Modularidad de prosodia TTS: SteerSpeech-CH3v3 permite controlar afecto vocal en MOSS-TTS-Realtime de forma monotónica, con clamp de producción para el estilo "angry".
-- Integración con audio directo: combinable con PlatoEar (adaptador MOSS-0.6B → Qwen4-35B, 52 MB) para entrada de audio neural directa sin etapa de speech-to-text.
-- Compatible con gating externo mediante el probe D10-v2 (`chimera-moss-l7-prosody-probe-d10`) para prosodia basada en `.wav` en vivo (0.000000 KL, +14.98% especificidad).
-- No se dispone de información sobre capacidad multilingüe, tool calling o razonamiento multi-paso nativos del adaptador.
+- Control de postura de respuesta en el LLM base mediante compuerta auto-regulada en capas intermedias de atencion global.
+- Steering emocional de sintesis de voz con 8 diales independientes y baja interferencia entre diales (0,000263 maximo fuera de diagonal segun el autor).
+- Percepcion de prosodia de voz humana real con 8 tokens de baja dimensionalidad y latencia de 0,52 ms en GPU.
+- Integracion en un bucle cerrado de "audio neuronal directo" con espejo emocional, sin transcripcion intermedia.
+- Preservacion de la linea base del modelo: KL `0.00000000` reportado en los tres componentes.
+- No se documentan capacidades de tool calling, agentes, vision, audio general ni multilingues en la informacion disponible.
 
 ## Casos de uso
 
-- Atención al cliente con detección de barge-in: el adaptador abre la compuerta cuando el usuario interrumpe, incrementando en un 226.2% los tokens de acción asociados a barge-in, lo que permite que el modelo base responda de forma reactiva sin reentrenar el MoE.
-- Asistentes de voz con control de urgencia: al detectar tono urgente, la compuerta se activa y aumenta un 47.5% la probabilidad de tokens de acción apropiados, útil en sistemas de triaje o soporte en tiempo real.
-- Síntesis de voz expresiva: SteerSpeech-CH3v3 permite modular el afecto vocal de MOSS-TTS-Realtime de forma monotónica, con clamp para "angry", adecuado para audiolibros o asistentes con personalidad controlada.
-- Integración en pipelines con caché KV precompilada: al no tocar proyecciones Q/K, las cachés `.kvb` existentes siguen siendo válidas (Base-KV KL = 0.000000), lo que reduce el coste de recompilación en despliegues de producción.
-- Evaluación de robustez en modelos Sparse-MoE: el adaptador sirve como referencia para medir cuánto puede modificarse un MoE sin alterar el enrutado top-k, útil en investigación sobre estabilidad de routers.
-- Audio directo sin ASR: combinado con PlatoEar (52 MB), el sistema acepta audio neural continuo como entrada a Qwen4-35B-A3B sin etapa intermedia de speech-to-text, con 842.39 tok/s en MTP-0 y 1,193.95 tok/s en MTP-7.
-- Control de prosodia en producción TTS: el clamp `α_max_angry = 0.75` y la ortogonalización de direcciones permiten desplegar steering de afecto sin picos acústicos, con 19/20 pasos de dial limpios.
+- Agentes conversacionales con control de tono: el adaptador `CH3-v2` permite activar o desactivar una postura de respuesta concreta (por ejemplo, accion frente a calma) sin reentrenar el MoE base, manteniendo la distribucion original cuando la compuerta esta en cero.
+- Sintesis de voz expresiva en produccion: `SteerSpeech-CH3v5b` permite modular 8 emociones sobre un TTS congelado con interferencia entre diales muy baja, adecuado para asistentes de voz que necesitan cambiar registro sin reentrenar el modelo de voz.
+- Espejo emocional en tiempo real: el bucle JELAR v4 (percepcion) + LLM congelado + SteerSpeech (sintesis) permite responder con prosodia adaptada a la emocion del hablante, sin pasar por ASR, lo que reduce la latencia del bucle.
+- Evaluacion de robustez de adaptadores en MoE: el repositorio sirve como referencia para medir el impacto de adaptadores pequenos sobre el enrutado de expertos top-k en modelos Sparse-MoE.
+- Investigacion en steering de audio: `JELAR v4` y `SteerSpeech-CH3v5b` son piezas reutilizables para experimentos de control de afecto en TTS con metricas de Causal PMI y Leave-One-Actor-Out.
+- Despliegue de bajo coste: al ser adaptadores de menos de 500 KB, se pueden distribuir e integrar en pipelines existentes sin duplicar pesos del modelo base.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| KL en tokens calm/code no vistos (5.037 tok) | 0.000000 |
-| ΔCode_NLL | 0.000000 |
-| Falsos disparos en pruebas aleatorizadas | 0/12 |
-| Action-token lift (single-pass) | 19/25 (+76.0 pp) |
-| Barge-in lift | +226.2% |
-| Hushed lift | +83.0% |
-| Urgent lift | +47.5% |
-| Untagged steering lift | +56.0 pp |
-| Base-KV KL | 0.000000 |
-| SteerSpeech α = 0.0 max_abs_kl | 0.00000000 |
-| Cross-talk Cos (urgent/excited) | +0.7925 → +0.1975 |
-| Dial steps limpios (SteerSpeech) | 19/20 |
-| PlatoEar C2a QA | 87.50%–93.75% |
-| PlatoEar throughput MTP-0 | 842.39 tok/s |
-| PlatoEar throughput MTP-7 | 1,193.95 tok/s |
-| Probe D10-v2 especificidad | +14.98% |
+| Metrica | Componente | Resultado reportado |
+|---|---|---|
+| KL frente a linea base (5.037 tokens no vistos) | CH3-v2 | 0,000000 |
+| Incremento en tokens de accion | CH3-v2 | +76,0 pp |
+| Correlacion de dial (5/8 diales) | SteerSpeech-CH3v5b | +1,000 |
+| Correlacion de dial (7/8 diales) | SteerSpeech-CH3v5b | >= +0,900 |
+| Correlacion media de dial | SteerSpeech-CH3v5b | +0,9250 |
+| Clics de audio | SteerSpeech-CH3v5b | 0 (frente a 2.777) |
+| Interferencia fuera de diagonal | SteerSpeech-CH3v5b | 0,000263 |
+| Similitud timbrica (coseno) | SteerSpeech-CH3v5b | 0,9779 |
+| Precision pointwise Causal PMI | JELAR v4 | 76,04% (73/96, p = 1,56e-7) |
+| Precision pairwise Causal PMI | JELAR v4 | 85,42% (41/48, p = 3,12e-7) |
+| Latencia en GPU | JELAR v4 | 0,52 ms |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son metricas especificas del autor y no comparables directamente con benchmarks de modelos generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada (el adaptador pesa 441 KB y 289 KB, pero depende del modelo base Qwen4-35B-A3B y MOSS-TTS-Realtime).
-- GPU verificadas por el autor: SM120 Blackwell (RTX PRO 6000 96 GiB y RTX 5090 32 GiB).
-- Otras GPUs: no verificadas por el autor, marcadas como "community-testable".
-- Checkpoint recomendado en SM120: `jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202` (baseline probado) o stock `nvidia/Qwen...` (texto truncado en la model card).
-- Opciones de despliegue: no se especifican frameworks concretos (vLLM, llama.cpp, Ollama, TGI) en la información proporcionada; la carga se documenta con safetensors + NumPy/PyTorch.
-- Latencia y throughput: no disponibles para el adaptador en sí; los valores de 842.39 tok/s (MTP-0) y 1,193.95 tok/s (MTP-7) corresponden a PlatoEar en el hardware verificado.
+- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base `Qwen4-35B-A3B`, cuyos requisitos no se detallan.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: la model card menciona una verificacion en CPU con NumPy y PyTorch para los tres componentes, y hace referencia a los repositorios `matlowai/KVDeck` y `matlowai/hyperflare-inference`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,52 ms en GPU para `JELAR v4`; no disponible para el resto.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El adaptador es específico para Qwen4-35B-A3B y MOSS-TTS-Realtime, y no se han publicado comparativas con alternativas de la misma categoría (adaptadores de steering o LoRA sobre MoE).
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Chimera QSA Self-Gated Adapter | 441 KB + 289 KB | No disponible | Apache-2.0 | Hugging Face (MATLOWAI) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores de steering sobre MoE con control de prosodia).
 
 ## Limitaciones y advertencias
 
-- La compuerta interna de CH3-v2 está calibrada para texto; en turnos de audio hablado con texto neutro permanece dormida (g_ch3 = 0.0000) y requiere gating externo de Audio-KV (ver Tabla 116 de la model card).
-- Verificación de hardware limitada a SM120 Blackwell; otras GPUs no están validadas por el autor.
-- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
-- El adaptador no modifica el enrutado MoE ni las capas GDN, por lo que su efecto está acotado a las capas L15, L19 y L23 (CH3-v2) y a las capas [2, 4, 11, 15, 18, 19] (SteerSpeech); capacidades fuera de ese ámbito no se ven alteradas.
-- SteerSpeech-CH3v3 requiere el clamp `α_max_angry = 0.75` en producción para evitar saturación acústica; sin él, los pasos de dial pueden degradarse (1/20 pasos no limpios incluso con clamp).
-- No se dispone de información sobre sesgos, riesgo de alucinación, cobertura idiomática ni restricciones adicionales de la licencia Apache-2.0 más allá de las estándar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de uso en producción.
-- La librería es `custom`, lo que implica que no hay soporte estándar de transformers/vLLM sin integración específica.
+- El repositorio no contiene un modelo completo: requiere el modelo base `Qwen/Qwen4-35B-A3B` para funcionar.
+- El recuento de parametros del adaptador no esta verificado; el tamano del repo es 0,0 GB y no debe inferirse VRAM a partir de el.
+- Las metricas reportadas (KL, correlacion de dial, precision Causal PMI) son del autor y no han sido replicadas de forma independiente.
+- No se detallan datos de entrenamiento, composicion del dataset ni procedimiento de alineacion (RLHF/DPO), lo que limita la evaluacion de sesgos.
+- No hay informacion sobre idiomas soportados ni sobre el comportamiento fuera de los dominios evaluados (calma, codigo, voces VCTK, Expresso).
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base puede tener sus propias condiciones que deben verificarse.
+- El repositorio depende de componentes externos del mismo autor (`PlatoEar v5`, `Duplex-JEPA v5`) para el bucle completo, lo que introduce dependencias adicionales no incluidas en este repositorio.
+- No se documentan garantias de estabilidad en produccion ni pruebas de carga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MATLOWAI/chimera-qsa-self-gated-adapter-qwen4-35b
-- Repositorio KVDeck: https://github.com/matlowai/KVDeck (commit @ a2a6e9f)
-- Repositorio hyperflare-inference: https://github.com/matlowai/hyperflare-inference (commit @ bac220a1)
-- PlatoEar (MOSS-0.6B → Qwen4-35B): https://huggingface.co/MATLOWAI/platoear-moss-to-qwen4-35b
-- Probe D10-v2: https://huggingface.co/MATLOWAI/chimera-moss-l7-prosody-probe-d10
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio KVDeck: https://github.com/matlowai/KVDeck
+- Repositorio hyperflare-inference: https://github.com/matlowai/hyperflare-inference
+- Componente complementario PlatoEar v5: https://huggingface.co/MATLOWAI/platoear-moss-to-qwen4-35b
+- Componente complementario Duplex-JEPA v5: https://huggingface.co/MATLOWAI/chimera-duplex-jepa-80ms-reflex

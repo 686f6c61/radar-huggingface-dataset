@@ -2,121 +2,121 @@
 
 ## Resumen
 
-sarashina2.2-1b-instruct-v0.1 en formato LiteRT-LM es la conversión al formato `.litertlm` del modelo japonés `sbintuitions/sarashina2.2-1b-instruct-v0.1` de SB Intuitions, preparada por la comunidad `litert-community` para ejecutarse con el runtime LiteRT-LM de Google en dispositivos móviles y equipos de escritorio, sin conexión a red. Se trata de un modelo denso de tipo Llama de 1.000 millones de parámetros, con 24 capas, dimensión oculta 1792, atención con GQA 16:8 y un vocabulario de 102.400 tokens no atado (untied), entrenado específicamente para japonés e inglés.
+`sarashina2.2-1b-instruct-v0.1` en formato LiteRT-LM es una conversión del modelo japonés de SB Intuitions (`sbintuitions/sarashina2.2-1b-instruct-v0.1`) realizada por la comunidad `litert-community`, empaquetada en archivos `.litertlm` para ejecutarse en dispositivos locales (móviles, portátiles, equipos de sobremesa) mediante el runtime LiteRT-LM de Google AI Edge. El objetivo es ofrecer chat en japonés sin conexión a red, con latencias de decodificación de decenas de tokens por segundo en GPU móvil.
 
-El modelo está pensado para inferencia on-device: se distribuye en dos cuantizaciones (int8 dinámica de 1.506 MB e int4 blockwise-32 con OCTAV de 906 MB) que caben en la memoria de un smartphone moderno y se ejecutan en CPU o GPU mediante LiteRT-LM. No dispone de canal de razonamiento explícito (etiquetas think) ni de capacidades multimodales: es un modelo de chat generalista de propósito único textual.
+El modelo base es un transformer denso de tipo Llama con 24 capas, dimensión oculta 1792, atención GQA con proporción 16:8 y vocabulario de 102 400 tokens sin pesos atados (untied). Es un modelo de chat generalista sin canal de razonamiento (no emplea etiquetas think). Se distribuye bajo licencia MIT, lo que facilita su uso comercial y su integración en aplicaciones de borde.
 
-Su relevancia actual radica en que demuestra que un modelo japonés de 1B puede correr íntegramente en un Galaxy S26 o un Pixel 11 Pro con todos los grafos delegados a la GPU (LITERT_CL) y velocidades de decodificación de entre 23 y 50 tokens por segundo, lo que habilita asistentes locales con privacidad total y sin coste de API.
+La relevancia actual radica en que demuestra que un modelo de 1 000 millones de parámetros puede cuantizarse a int8 (1 506 MB) o int4 (906 MB) manteniendo la precisión del bf16 original en tareas de sentido común en japonés (JCommonsenseQA: 76/100 en int8 frente a 75/100 en bf16), y ejecutarse íntegramente en un smartphone con delegación completa de operadores a GPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso tipo Llama (24 capas, hidden 1792, GQA 16:8, vocabulario 102.400 untied) |
-| Parámetros totales | 1B (aproximado, según nombre del modelo) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (límite de KV cache en el runtime LiteRT-LM) |
-| Tipos de cuantización | int8 dinámica (capas lineales + embeddings) e int4 blockwise-32 + OCTAV (lineales) con embeddings int8 |
-| Idiomas soportados | Japonés (ja) e inglés (en) |
+| Arquitectura | Transformer denso tipo Llama (24 capas, hidden 1792, GQA 16:8, vocabulario 102 400 untied) |
+| Parametros totales | 1 000 millones (aproximado, según nombre del modelo) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 4 096 tokens (límite de KV cache declarado en el bundle); problemas conocidos con prompts superiores a ~2 048 tokens en GPU con configuración por defecto |
+| Tipos de cuantizacion | int8 dynamic (capas lineales + embeddings) y int4 blockwise-32 + OCTAV (capas lineales) con embeddings int8 |
+| Idiomas soportados | japonés (ja) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | `.litertlm` (formato nativo de LiteRT-LM); el modelo base original en safetensors |
-| Tamaño de archivos | int8: 1.506 MB; int4: 906 MB |
-| Librería | litert-lm |
-| Modelo base | sbintuitions/sarashina2.2-1b-instruct-v0.1 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base en Hugging Face usa safetensors |
+
+Tamaños de archivo:
+
+| Archivo | Cuantizacion | Tamano |
+|---|---|---|
+| `sarashina2.2-1b-instruct-v0.1_int8.litertlm` | int8 dynamic | 1 506 MB |
+| `sarashina2.2-1b-instruct-v0.1_int4.litertlm` | int4 blockwise-32 + OCTAV | 906 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de arquitectura Llama con 24 capas, dimensión oculta de 1792, atención con grouped-query attention en proporción 16:8 y un vocabulario de 102.400 tokens no atado (untied embeddings), entrenado por SB Intuitions específicamente para japonés con preentrenamiento e instrucción supervisada. No se ha publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo base `sarashina2.2-1b-instruct-v0.1` es un transformer denso de arquitectura Llama con 24 capas, dimensión oculta 1792, atención con query grouping (GQA) en proporción 16:8 y un vocabulario de 102 400 tokens con embeddings y cabeza de salida no atados. Fue preentrenado y ajustado por instrucciones por SB Intuitions específicamente para japonés. No dispone de canal de razonamiento ni de modo de pensamiento extendido; es un modelo de chat generalista.
 
-La conversión a LiteRT-LM no modifica la arquitectura: transforma los pesos a formatos cuantizados optimizados para el runtime. La variante int8 aplica cuantización dinámica a capas lineales y embeddings; la variante int4 usa cuantización blockwise de bloque 32 con OCTAV en las capas lineales y mantiene los embeddings en int8. El bundle incluye el template de chat oficial del modelo (`<|user|>…</s><|assistant|>…</s>`, con `<|system|>…</s>` para el mensaje de sistema), declara el token de parada `</s>` (id 2) y expone firmas de prefill en 11 etapas (de 1 a 1024 tokens). El runtime admite hasta 4096 tokens de KV cache. La versión int4 se regeneró con el commit `bf0d0e8` de litert-torch (2026-12-14).
+La conversión a LiteRT-LM la realiza `litert-community` mediante `litert-torch` (commit `bf0d0e8` para la versión int4). Los bundles incorporan la plantilla de chat oficial del modelo (`<|user|>…</s><|assistant|>…</s>`, con `<|system|>…</s>` para el mensaje de sistema) como plantilla estructurada, declaran el token de parada `</s>` (id 2) y limitan la KV cache a 4 096 tokens. El prefill se expone en 11 firmas de tamaño (de 1 a 1 024 tokens). En GPU móvil, todos los grafos (prefill y decode) se delegan íntegramente a LITERT_CL, sin retorno a XNNPack.
+
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés con formato de chat estructurado (system/user/assistant).
-- Razonamiento básico y respuesta a preguntas de sentido común en japonés (JCommonsenseQA: 76/100 en int8, 77/100 en int4 con el harness propio del autor).
-- Aritmética elemental, comparación de decimales, traducción inglés-japonés y tareas de conocimiento general (capitales, días de la semana, antónimos) verificadas en las pruebas del autor.
-- Soporte multilingüe limitado a japonés e inglés; no se documentan otros idiomas.
-- Manejo correcto de emojis y caracteres variantes (U+FFFD ausente en decodificación token a token) y de tokenizador compatible con el `tokenizer.json` de Hugging Face en 7 cadenas de prueba.
-- Conversaciones multiturno (verificadas 3 turnos en japonés con API de Python y decodificación greedy).
-- Sin modo de razonamiento explícito (no hay etiquetas think), sin visión, sin audio y sin soporte documentado de tool calling o function calling.
-- Ejecución on-device en CPU y GPU (LITERT_CL) con delegación completa de todos los grafos en dispositivos como Galaxy S26 y Pixel 11 Pro.
+- Generación de texto y conversación multi-turno en japonés e inglés (se verificaron 3 turnos en japonés sin respuestas vacías ni fugas de tokens especiales).
+- Razonamiento básico y sentido común en japonés (JCommonsenseQA, cálculo, capitales, antónimos, días de la semana, traducción, multiplicaciones, comparación de decimales).
+- Traducción japonés-inglés e inglés-japonés en tareas sencillas.
+- Tokenización fiel al tokenizer de Hugging Face: coincidencia exacta de IDs en 7 tipos de cadenas de prueba (tokens especiales, japonés, mixto, emojis/variantes, Latin-1, espacios, símbolos como ①㈱〒).
+- Streaming correcto con emojis y caracteres variantes (sin aparición de U+FFFD en decodificación token a token).
+- No dispone de modo de razonamiento extendido (sin etiquetas think), ni de visión, audio, tool calling ni capacidades de agente verificadas en la información disponible.
 
 ## Casos de uso
 
-- Asistente de chat japonés offline en smartphone: el modelo se importa en Google AI Edge Gallery o se ejecuta con `litert-lm run` y responde en japonés sin conexión, con 27-50 tok/s de decodificación en GPU de Galaxy S26, lo que permite conversaciones fluidas en el dispositivo sin enviar datos a la nube.
-- Atención al cliente en japonés con privacidad: al ejecutarse localmente con KV cache de 4096 tokens, puede gestionar conversaciones multiturno de varias intervenciones sin exponer datos del usuario a servicios externos, adecuado para sectores con requisitos de privacidad.
-- Autocompletado y generación de texto en aplicaciones móviles japonesas: el archivo int4 de 906 MB cabe en el almacenamiento de un teléfono y se ejecuta en GPU con 50,5 tok/s, lo que permite integrar generación de texto en apps nativas sin dependencia de API.
-- Demos web en navegador con WebGPU: el archivo `sarashina2.2-1b-instruct-v0.1_int4.litertlm` (904 MB) se carga desde la rama `web` del repositorio en la demo de chat de LiteRT-LM y se ejecuta con WebGPU, útil para prototipos y validación rápida sin instalación.
-- Procesamiento de texto japonés en edge computing (kioscos, dispositivos IoT, equipos industriales): el modelo puede ejecutarse en CPU con 13,5 tok/s de decode y prefill de 84-168 tok/s, suficiente para tareas de resumen o clasificación de texto en entornos sin GPU dedicada.
-- Traducción y asistencia bilingüe japonés-inglés en aplicaciones de viaje o productividad: el modelo ha superado pruebas de traducción inglés-japonés y japonés-inglés en el harness del autor (8/8 en inglés y japonés en int8 e int4), por lo que puede integrarse en apps de traducción offline.
-- Evaluación y benchmarking de runtimes on-device: el repositorio incluye mediciones reproducibles en Galaxy S26, Pixel 11 Pro y Mac Studio M4 Max, lo que lo convierte en una referencia útil para comparar rendimiento de LiteRT-LM frente a otras soluciones de inferencia en dispositivo.
+- Chat en japonés sin conexión en smartphones: el modelo se ejecuta en GPU móvil (por ejemplo, Galaxy S26 con LiteRT-LM v0.19.0 a 37,8 tok/s en int8) y responde a preguntas como "¿Dónde está la capital de Japón?" con "Tokio", sin necesidad de red.
+- Asistentes de borde para dispositivos de consumo: integrado mediante LiteRT-LM en aplicaciones Android o de escritorio, con KV cache de 4 096 tokens, adecuado para conversaciones cortas y consultas puntuales.
+- Traducción japonés-inglés en local: útil en entornos sin conectividad o con requisitos de privacidad, con la advertencia de que en tareas de traducción de palabras aisladas puede ofrecer respuestas imprecisas (en las pruebas, int4 en CPU falló en "thank you" al francés).
+- Procesamiento de texto japonés en el dispositivo (resúmenes, reescritura, respuestas a preguntas): el modelo maneja japonés nativo y tokenización fiel al tokenizer oficial, lo que reduce errores de segmentación en texto mixto.
+- Demostraciones web en el navegador: el repositorio ofrece un demo con WebGPU que carga `sarashina2.2-1b-instruct-v0.1_int4.litertlm` (904 MB) desde la rama `web`, útil para pruebas rápidas sin instalación.
+- Evaluación de cuantizaciones en pipelines de borde: el bundle permite comparar int8 frente a int4 en precisión (JCommonsenseQA) y rendimiento (tok/s, TTFT) en el mismo dispositivo, como base para elegir la variante en producción.
+- Prototipado de modelos japoneses pequeños en investigación: al ser MIT y de 1 000 millones de parámetros, sirve como referencia para estudiar cuantización blockwise y delegación de operadores a GPU en runtime LiteRT-LM.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de un harness propio de JCommonsenseQA (JGLUE v1.3 valid, primeras 100 preguntas, greedy) que solo es comparable dentro de ese mismo harness y no con los scores oficiales de JGLUE:
+Precisión en JCommonsenseQA (JGLUE v1.3 valid, primeras 100 preguntas, greedy, harness propio del autor de la conversión; solo comparable dentro de ese harness):
 
-| Configuración | Aciertos |
+| Configuracion | Aciertos |
 |---|---|
 | PyTorch bf16 (referencia, MPS) | 75/100 |
 | LiteRT int8 (CPU) | 76/100 |
 | LiteRT int4 block-32 (CPU) | 77/100 |
 
-Resultados oficiales del modelo base publicados en la model card de SB Intuitions:
+Rendimiento medido en dispositivo (archivos anteriores, LiteRT-LM 0.16.0):
 
-| Benchmark | Resultado |
-|---|---|
-| Elyza-tasks-100 | 2,88 |
-| Japanese MT Bench | 5,09 |
+| Dispositivo y backend | Cuantizacion | Decode (tok/s) | Prefill (tok/s) | TTFT |
+|---|---|---|---|---|
+| Galaxy S26, GPU | int4 | 27,4 | 592 | 580 ms |
+| Galaxy S26, GPU | int8 | 23,7 | 586 | 590 ms |
+| Galaxy S26, CPU | int4 | 13,5 | 84 | 3,90 s |
+| Galaxy S26, CPU | int8 | 13,3 | 168 | 1,99 s |
+| Mac Studio M4 Max, GPU | int4 | 159,4 | 3 578 | 88 ms |
+| Mac Studio M4 Max, GPU | int8 | 146,4 | 3 554 | 90 ms |
 
-Rendimiento medido en dispositivo (LiteRT-LM, archivos anteriores al 2026-12-14):
+Mediciones posteriores (LiteRT-LM v0.19.0, Galaxy S26, GPU, archivos anteriores a 2026-12-14): int8 a 37,8 tok/s con prefill de 714 tok/s para 1 024 tokens; int4 a 50,5 tok/s.
 
-| Dispositivo | Backend | Prefill (1024 tok) | Decode | TTFT |
-|---|---|---:|---:|---:|
-| Galaxy S26 | GPU (int8) | 714 tok/s | 37,8 tok/s | no disponible |
-| Galaxy S26 | GPU (int4) | no disponible | 50,5 tok/s | no disponible |
-| Galaxy S26 | GPU (int4, archivo previo) | 592 tok/s | 27,4 tok/s | 580 ms |
-| Galaxy S26 | CPU (int4, archivo previo) | 84 tok/s | 13,5 tok/s | 3,90 s |
-| Galaxy S26 | GPU (int8, archivo previo) | 586 tok/s | 23,7 tok/s | 590 ms |
-| Galaxy S26 | CPU (int8, archivo previo) | 168 tok/s | 13,3 tok/s | 1,99 s |
-| Mac Studio M4 Max | GPU (int4, archivo previo) | 3578 tok/s | 159,4 tok/s | 88 ms |
-| Mac Studio M4 Max | GPU (int8, archivo previo) | 3554 tok/s | 146,4 tok/s | 90 ms |
+Precisión en tareas de 8 preguntas (Mac, litert-lm 0.16, greedy): inglés 8/8 e japonés 8/8 para int8 e int4 en CPU y GPU; la referencia bf16 en PyTorch obtuvo 8/8 en inglés y 7/8 en japonés. Tras la reescritura de archivos (2026-11-14/15), Mac GPU 8/8 en ambos; CPU int8 8/8 e int4 7/8; Pixel 11 Pro GPU 8/8 y Galaxy S26 GPU 8/8.
 
-En Galaxy S26 y Pixel 11 Pro con LiteRT-LM v0.19.0, los 12 grafos (11 de prefill y 1 de decode) se delegaron completamente a LITERT_CL (prefill_2 a 1024: 1087/1087 nodos; prefill_1: 968/968; decode: 998/998), sin retorno a XNNPack.
+No se han publicado en la información disponible resultados de benchmarks estándar adicionales (MMLU, HumanEval, GSM8K). La model card del modelo base cita Elyza-tasks-100 2,88 y Japanese MT Bench 5,09.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el archivo int8 ocupa 1.506 MB y el int4 906 MB; el pico de memoria del proceso (`VmHWM`) no se detalla en la información disponible, pero ambos caben en la memoria de un smartphone moderno.
-- GPU recomendadas: Adreno de Galaxy S26 (SM-S942Q) y GPU de Pixel 11 Pro con delegación total a LITERT_CL; Apple M4 Max para escritorio. No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en GPU integradas de móviles de gama alta (Galaxy S26, Pixel 11 Pro) y en Apple M4 Max; no hay datos para GPUs de escritorio dedicadas.
-- Opciones de despliegue: runtime LiteRT-LM (`litert-lm run` con `--backend gpu` o CPU), Google AI Edge Gallery en Android, y demo web con WebGPU. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para el formato `.litertlm`.
-- Latencia y throughput: en Galaxy S26 GPU, TTFT de 580-590 ms y decode de 23,7-50,5 tok/s según cuantización y versión de archivo; en CPU, TTFT de 1,99-3,90 s y decode de 13,3-13,5 tok/s; en Mac Studio M4 Max GPU, TTFT de 88-90 ms y decode de 146,4-159,4 tok/s.
+- VRAM/RAM estimada para inferencia: ~1,5 GB para int8 y ~0,9 GB para int4 (tamaño de archivo), más overhead del runtime y KV cache de hasta 4 096 tokens.
+- GPU recomendadas: no se especifican modelos de escritorio; se han verificado Apple M4 Max (GPU) y GPU Adreno de Galaxy S26 y Pixel 11 Pro.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~2 GB de memoria libre; también en CPU de portátiles y móviles.
+- Opciones de despliegue: LiteRT-LM (`litert-lm run`), runtime Android de LiteRT-LM, demo web con WebGPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: ver tabla de benchmarks (hasta 159,4 tok/s en M4 Max GPU con int4; 13-27 tok/s en Galaxy S26 según backend y cuantización).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| sarashina2.2-1b-instruct-v0.1 (LiteRT-LM) | 1B denso | 4096 tok (KV cache) | ja, en | MIT | Hugging Face, formato `.litertlm` |
-| sbintuitions/sarashina2.2-1b-instruct-v0.1 (base) | 1B denso | no disponible | ja, en | MIT | Hugging Face, safetensors |
-| Otras alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| sarashina2.2-1b-instruct-v0.1 (LiteRT-LM, este) | 1 000 M | 4 096 | MIT | `.litertlm`, LiteRT-LM | Japonés e inglés, on-device, int8/int4 |
+| sbintuitions/sarashina2.2-1b-instruct-v0.1 | 1 000 M | no disponible | MIT | safetensors (PyTorch) | Modelo base original; referencia bf16 |
+| Alternativas de 1B para japonés | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos alternativos de la misma categoría (LLM japonés de 1B on-device) para establecer una comparativa cuantitativa.
+No se han publicado en la información disponible comparativas con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: como todo LLM de 1B parámetros, puede generar respuestas incorrectas o inventadas; en las pruebas del autor el modelo base bf16 falla en un ítem de rima en inglés (responde "merci" en lugar de la palabra esperada), lo que indica limitaciones en tareas lingüísticas finas.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero al estar entrenado principalmente en japonés e inglés, su cobertura cultural y lingüística fuera de esos idiomas es limitada.
-- Limitaciones de contexto: el runtime fija un máximo de 4096 tokens de KV cache; conversaciones más largas requerirían truncado o resumen.
-- Limitaciones de idioma: solo japonés e inglés; no se garantiza calidad en otros idiomas.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base pertenece a SB Intuitions y conviene revisar los términos del modelo original.
-- Caveats para producción: el formato `.litertlm` solo es compatible con el runtime LiteRT-LM; no hay soporte documentado para servidores de inferencia estándar (vLLM, TGI). El modelo no dispone de modo de razonamiento ni de tool calling, por lo que no es adecuado para agentes que requieran esas capacidades. La cuantización int4 en CPU puede duplicar el tiempo de prefill respecto a int8, y en GPU móvil el int4 puede introducir respuestas con palabras previas incorrectas antes de la respuesta esperada (observado en la prueba de "thank you" en francés).
-- El harness de JCommonsenseQA es propio del autor y no es comparable con los scores oficiales de JGLUE.
+- Riesgo de alucinación y errores en tareas de conocimiento general; el modelo es de 1 000 millones de parámetros y no tiene modo de razonamiento.
+- Problema conocido (no testeado en estos archivos concretos) en GPU con configuración por defecto cuando el prompt supera ~2 048 tokens (incluyendo sistema e historial): puede transcribir mal números largos o repetir caracteres/palabras sin emitir error. Se recomienda CPU para prompts largos.
+- En CPU, el prefill de int4 es más del doble de lento que el de int8 en archivos anteriores; int8 es la opción recomendada para CPU y para máxima fidelidad.
+- En traducción de palabras aisladas, int4 en CPU puede fallar (por ejemplo, "thank you" al francés) y en GPU móvil puede anteponer palabras de significado distinto a "Merci".
+- El modelo base en bf16 también falla en alguna tarea de rima en inglés ("merci"), por lo que ciertos errores son del modelo original, no de la cuantización.
+- Soporte lingüístico limitado a japonés e inglés; no se garantiza calidad en otros idiomas.
+- La licencia MIT permite uso comercial, pero el modelo base es de SB Intuitions y conviene revisar sus términos adicionales si los hubiera.
+- El harness de JCommonsenseQA es propio y sus puntuaciones no son comparables con las de JGLUE publicadas.
+- La información sobre datos de entrenamiento, sesgos y composición del dataset del modelo base no está disponible en la documentación consultada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/sarashina2.2-1b-instruct-v0.1
+- Hugging Face (este repositorio): https://huggingface.co/litert-community/sarashina2.2-1b-instruct-v0.1
 - Modelo base: https://huggingface.co/sbintuitions/sarashina2.2-1b-instruct-v0.1
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
+- LiteRT-LM (repositorio): https://github.com/google-ai-edge/litert-lm
 - Demo web de chat LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/sarashina2.2-1b-instruct-v0.1
-- Google AI Edge Gallery: https://github.com/google-ai-edge/gallery
 - Registro de mediciones edge-compat (int4): https://github.com/john-rocky/edge-compat/blob/main/cards/sarashina2.2-1b-instruct-v0.1-int4/CARD.md
 - Registro de mediciones edge-compat (int8): https://github.com/john-rocky/edge-compat/blob/main/cards/sarashina2.2-1b-instruct-v0.1-int8/CARD.md

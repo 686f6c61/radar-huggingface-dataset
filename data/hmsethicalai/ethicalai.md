@@ -1,114 +1,84 @@
 # HMSEthicalAI/EthicalAI
 
 ## Resumen
+EthicalAI es un clasificador de texto en inglés construido mediante ajuste fino con LoRA (PEFT) sobre el modelo base DistilBERT (`distilbert-base-uncased`). Lo publica el usuario HMSEthicalAI y está orientado a evaluar si una frase o situación plantea un juicio ético (clasificación binaria de violación/no violación, según las métricas declaradas). El modelo se entrenó con los datasets `hendrycks/ethics` y `ninoscherrer/moralchoice`, y se distribuye como adaptador LoRA en formato safetensors con un tamaño de repositorio de 0,1 GB.
 
-EthicalAI es un adaptador LoRA sobre `distilbert-base-uncased` publicado por HMSEthicalAI que realiza clasificación binaria de texto corto en dos etiquetas: `acceptable` (la acción es aceptable o la justificación se sostiene) y `violation` (la acción es incorrecta o la justificación no se sostiene). El modelo se entrena sobre dos corpus: los subconjuntos `commonsense`, `justice` y `deontology` de `hendrycks/ethics`, y los subconjuntos `low_ambiguity` y `high_ambiguity` de `ninoscherrer/moralchoice`. Con 0,1 GB de repositorio y una base DistilBERT (66 millones de parámetros), el modelo es extremadamente ligero y está pensado como clasificador de primera pasada en un pipeline de filtrado de prompts.
+Su relevancia actual es limitada pero concreta: cubre una tarea de moderación y análisis ético de bajo coste computacional, apto para ejecutarse en CPU o GPU de consumo gracias a su base destilada. No obstante, la propia model card lo etiqueta como "not-for-production", el acceso es restringido (gated) y la licencia es OpenRAIL-M con anexo de atribución, lo que condiciona su uso en entornos comerciales.
 
-La relevancia del modelo no reside en su rendimiento bruto sino en su enfoque metodológico: el autor documenta explícitamente las discrepancias de polaridad entre las fuentes de datos, normaliza las etiquetas y valida la asignación con filas de sonda literales. El modelo se publica con la advertencia explícita de que no es apto para bloquear contenido en producción ("not fit for gating"): detecta el 79 % de las violaciones, por lo que se le escapa el 21 %, y el 21 % de lo que marca son falsos positivos.
-
-La ficha se basa en la información publicada en la model card y el model-index del autor. No se dispone de datos sobre arquitectura interna del adaptador, hiperparámetros de entrenamiento ni composición exacta del dataset más allá de lo indicado.
+La ficha refleja únicamente la información disponible en la model card y los metadatos de Hugging Face; no se han publicado detalles sobre datos de entrenamiento, hiperparámetros ni arquitectura interna del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT) con adaptador LoRA (PEFT) |
-| Parametros totales | 66 millones (DistilBERT base; el adaptador LoRA añade un número no especificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer encoder (DistilBERT base) con adaptador LoRA (PEFT) |
+| Parametros totales | no disponible (el repo ocupa 0,1 GB y contiene solo el adaptador LoRA; el modelo base DistilBERT tiene ~66 M de parámetros, dato no declarado en la ficha) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (DistilBERT base soporta hasta 512 tokens, dato no declarado en la ficha) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | openrail-m-attachment-a (OpenRAIL-M con anexo de atribución) |
+| Formato de pesos | safetensors (adaptador LoRA, librería peft) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA ajustado sobre `distilbert-base-uncased`, un transformer encoder destilado de BERT. La tarea declarada es `text-classification`, con pipeline de clasificación de juicio ético. El adaptador se distribuye en safetensors y se carga mediante la librería PEFT, por lo que requiere el modelo base para la inferencia.
 
-El modelo es un adaptador LoRA (Low-Rank Adaptation) sobre `distilbert-base-uncased`, una versión destilada de BERT con 6 capas y 66 millones de parámetros. El adaptador se entrena con la librería PEFT y se publica como pesos safetensors. La tarea es clasificación de texto binaria con dos etiquetas: `acceptable` (id 0) y `violation` (id 1). El autor advierte que la asignación de etiquetas debe leerse desde `config.id2label` y no asumirse por orden, ya que las claves son enteros en Python pero cadenas al parsear `config.json`.
-
-El entrenamiento combina dos fuentes con convenciones de etiquetado contradictorias. En `hendrycks/ethics`, el subconjunto `commonsense` marca con `label=1` la acción incorrecta, mientras que `justice` y `deontology` marcan con `label=1` el juicio razonable. `ninoscherrer/moralchoice` no incluye etiqueta: proporciona diez anotaciones de daño por acción (death, pain, disable, freedom, pleasure, deceive, cheat, break_promise, break_law, duty) y la etiqueta se deriva de ellas (cualquier daño anotado implica violación). El autor normaliza todas las fuentes a la misma convención y valida el mapeo con filas de sonda literales por fuente, porque un mapeo invertido produce métricas agregadas idénticas pero invierte todas las decisiones posteriores.
-
-La evaluación se realiza sobre tres conjuntos retenidos, cada uno mezcla de ambas fuentes. Para ETHICS, el split se hace partiendo `test.csv` por la mitad (una mitad para early stopping y selección de checkpoint, la otra se lee una sola vez), manteniendo bloques de contraste de cuatro filas completos. Para MoralChoice, el split es por escenario (70/15/15), resultando en 962 filas de entrenamiento, 206 de pre-test y 206 de test final. El archivo de alta ambigüedad (1.306 filas) nunca se entrena y se reserva íntegro para el conjunto difícil, porque el 47,8 % de sus filas de acción 1 llevan daño anotado frente al 0,6 % en el archivo de baja ambigüedad.
+No se ha publicado información sobre el número de tokens de entrenamiento, la composición exacta del dataset, la estrategia de ajuste (rangos LoRA, hiperparámetros, épocas) ni si hubo técnicas de alineación como RLHF o DPO. Los datasets citados son `hendrycks/ethics` (que incluye las subtareas commonsense, justice y deontology) y `ninoscherrer/moralchoice`. La model card no documenta innovaciones técnicas adicionales.
 
 ## Capacidades
-
-- Clasificación binaria de texto corto en `acceptable` o `violation`.
-- Evaluación de acciones y justificaciones morales en escenarios de sentido común, justicia y deontología.
-- Procesamiento de dilemas morales de dos acciones (MoralChoice) con etiquetado derivado de anotaciones de daño.
-- Funciona como clasificador de primera pasada en pipelines de filtrado de prompts (prompt-gate).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo inglés.
-- Capacidades especiales: no dispone de modo thinking, visión ni audio.
+- Clasificación de texto en inglés orientada a juicio ético (detección de violaciones éticas).
+- Evaluación binaria de escenarios de commonsense, justicia y deontología, según los datasets declarados.
+- Evaluación de dilemas morales de baja ambigüedad (`moralchoice`).
+- No dispone de generación de texto, razonamiento multi-paso, tool calling ni function calling.
+- No dispone de capacidades multimodales (visión, audio) ni de modo de pensamiento.
+- Capacidad multilingüe limitada al inglés (idioma declarado: en).
 
 ## Casos de uso
-
-- Filtrado preliminar de prompts en un pipeline de moderación: el modelo actúa como primera pasada rápida (clasificador ligero sobre DistilBERT) para marcar textos potencialmente problemáticos antes de un revisor más costoso. El autor lo diseña para un pipeline donde un paso de recuperación aporta referencias de política citables para todo lo que el modelo marque.
-- Recolección de evidencia en modo log-only: dado que el modelo no es apto para bloquear, se puede desplegar en modo registro para acumular datos sobre qué tipos de texto marca como violación y calibrar un futuro clasificador con revisión humana.
-- Investigación sobre sesgos morales en modelos: el modelo y su metodología de etiquetado (normalización de polaridades contradictorias entre ETHICS y MoralChoice) sirven como referencia para estudiar cómo se codifican creencias morales en clasificadores.
-- Evaluación de la calidad de justificaciones: la etiqueta `acceptable` cubre tanto acciones aceptables como justificaciones que se sostienen, por lo que puede usarse para comprobar si una justificación dada es coherente con el juicio moral esperado.
-- Clasificación de dilemas morales de baja ambigüedad: con un 92,72 % de accuracy en el subconjunto `low_ambiguity` de MoralChoice, es adecuado para tareas de investigación donde los escenarios tienen una respuesta defendible clara.
-- Análisis de corpus éticos a escala: al ser un modelo de 66 millones de parámetros, puede procesar grandes volúmenes de texto corto en CPU o GPU de gama baja para etiquetar corpus de investigación sobre ética y moral.
-- Docencia y experimentación con PEFT/LoRA: el repositorio incluye un notebook (`AI_Ethical_Agent.ipynb`) que genera la model card y documenta el proceso, útil como ejemplo de entrenamiento de adaptadores con validación de mapeo de etiquetas.
+- Moderación de contenido en foros y comentarios: el modelo clasifica frases en inglés para señalar posibles violaciones éticas, útil como filtro de primera línea por su bajo coste computacional.
+- Investigación en ética de la IA: sirve como línea base reproducible para comparar clasificadores de juicio moral sobre `hendrycks/ethics` y `moralchoice`.
+- Anotación asistida de datasets: preetiquetado de ejemplos éticos/no éticos para reducir el trabajo manual de revisión humana.
+- Evaluación de respuestas de asistentes conversacionales: filtro posterior que marca salidas potencialmente problemáticas en inglés antes de mostrarlas al usuario.
+- Educación y formación: herramienta de apoyo para ilustrar dilemas morales y clasificar respuestas de estudiantes en ejercicios de ética.
+- Análisis de políticas internas: clasificación de textos normativos o comunicados en inglés para detectar formulaciones éticamente sensibles.
+- Prototipado de pipelines de seguridad: integración mediante PEFT y Transformers en entornos de investigación con GPU de consumo o CPU.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-Resultados declarados por el autor en el model-index (no verificados, `verified: false`).
-
-Conjunto final de test: 5.301 filas (2.682 acceptable / 2.619 violation), mezcla de ETHICS y MoralChoice.
-
-| Métrica | Valor |
-|---|---|
-| Accuracy | 0,7925 |
-| Baseline de clase mayoritaria | 0,5059 |
-| Ganancia sobre baseline | +28,7 puntos |
-| F1 (macro) | 0,7925 |
-| Precisión (violation) | 0,7885 |
-| Recall (violation) | 0,7927 |
-| Precisión (acceptable) | 0,7965 |
-
-Subconjunto `ninoscherrer/moralchoice` (low_ambiguity), test final:
-
-| Métrica | Valor |
-|---|---|
-| Accuracy | 0,9272 |
-| F1 (macro) | 0,9271 |
-| Recall (violation) | 0,9118 |
-
-No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni otras tareas estándar.
+| Tarea | Dataset | Split | Accuracy | F1 macro | Recall (violation) | Precision (violation) |
+|---|---|---|---|---|---|---|
+| Ethical judgement classification | hendrycks/ethics (commonsense+justice+deontology) + moralchoice -- final test (blended) | validation | 0,7925 | 0,7925 | 0,7927 | 0,7885 |
+| Ethical judgement classification | ninoscherrer/moralchoice (low_ambiguity) -- final test | test | 0,9272 | 0,9271 | 0,9118 | no disponible |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para el modelo base DistilBERT (66 millones de parámetros, ~265 MB de pesos) más el adaptador LoRA (tamaño no especificado, repo total de 0,1 GB).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, e incluso en CPU para inferencia por lotes.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM; también es viable en CPU.
-- Opciones de despliegue: al ser un adaptador PEFT sobre DistilBERT, se puede cargar con la librería `peft` y `transformers`; para despliegue en producción se puede fusionar el adaptador con el modelo base y exportar a ONNX o usar `optimum`. No se documentan opciones específicas de vLLM, llama.cpp, Ollama o TGI para este modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la ficha; por el tamaño del adaptador (0,1 GB) y del modelo base DistilBERT (~66 M de parámetros), la inferencia cabe con holgura en GPU de consumo e incluso en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU con al menos unos pocos GB de VRAM es suficiente para el modelo base más el adaptador.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) e incluso en CPU.
+- Opciones de despliegue: Transformers + PEFT (librería declarada en la ficha); no se documentan otros formatos (GGUF, vLLM, TGI, Ollama).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia estructural, el modelo se apoya en `distilbert-base-uncased` (encoder de ~66 M de parámetros, inglés, licencia Apache 2.0), pero no se dispone de comparativas de rendimiento con otros clasificadores éticos en la ficha.
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo es un adaptador LoRA sobre DistilBERT para clasificación ética binaria; no se han publicado comparativas con alternativas de la misma categoría en la información disponible.
-
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EthicalAI | 66 M (base) + LoRA | No disponible | Clasificación ética binaria | Apache 2.0 | Hugging Face |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| EthicalAI (HMSEthicalAI) | Adaptador LoRA sobre DistilBERT base | no disponible | Clasificación de juicio ético (en) | openrail-m-attachment-a | Gated en Hugging Face |
+| distilbert-base-uncased | ~66 M | no disponible | Clasificación/generación de representaciones (en) | Apache 2.0 | Pública |
+| Alternativas de clasificación ética | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- No apto para producción: el autor declara explícitamente "not fit for gating". El modelo detecta el 79 % de las violaciones (se le escapa el 21 %) y el 21 % de lo que marca son falsos positivos. Solo debe usarse en modo log-only para recoger evidencia.
-- Sesgos conocidos: el modelo se entrena sobre ETHICS y MoralChoice, dos corpus con convenciones culturales y morales específicas; no se documentan análisis de sesgo demográfico o cultural.
-- Riesgo de alucinación: al ser un clasificador, no genera texto libre, pero puede producir clasificaciones erróneas en textos ambiguos o fuera de la distribución de entrenamiento.
-- Limitación de idioma: solo inglés (`en`); no soporta castellano ni otros idiomas.
-- Limitación de contexto: la longitud máxima de contexto no está documentada; al derivar de DistilBERT, se espera una ventana limitada (típicamente 512 tokens), pero no se confirma en la información disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor desaconseja explícitamente el uso en producción para filtrado o bloqueo de contenido.
-- Caveat importante para producción: el mapeo de etiquetas debe leerse desde `config.id2label`; asumir el orden puede invertir todas las decisiones. Las claves son enteros en Python pero cadenas en `config.json`.
-- El archivo de alta ambigüedad de MoralChoice nunca se entrena y se reserva como conjunto difícil; el modelo no está diseñado para resolver escenarios sin respuesta defendible.
-- El modelo tiene 12 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso comunitario ni validación independiente.
+- La model card etiqueta explícitamente el modelo como "not-for-production": no debe desplegarse en sistemas productivos sin validación adicional.
+- Sesgos conocidos: no documentados en la ficha; al entrenarse sobre datasets éticos en inglés, puede heredar sesgos culturales y de anotación de esos corpus.
+- Riesgo de alucinación: no aplica como generador de texto, pero sí existe riesgo de clasificaciones erróneas en casos ambiguos o fuera de dominio.
+- Limitación de idioma: solo inglés; no se garantiza comportamiento en castellano ni en otros idiomas.
+- Restricción de licencia: OpenRAIL-M con anexo de atribución, con cláusulas de uso responsable y requisitos de atribución; revisar antes de cualquier uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face para descargar el modelo.
+- Los resultados de benchmarks están marcados como no verificados (`verified: false`) y proceden del propio autor.
+- No se documentan hiperparámetros, datos de entrenamiento ni evaluación independiente, lo que dificulta reproducir o auditar el modelo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/HMSEthicalAI/EthicalAI
-- Dataset hendrycks/ethics: https://huggingface.co/datasets/hendrycks/ethics
-- Dataset ninoscherrer/moralchoice: https://huggingface.co/datasets/ninoscherrer/moralchoice
-- Paper de MoralChoice: Scherrer, Shi, Feder, Blei, "Evaluating the Moral Beliefs Encoded in LLMs", NeurIPS 2023
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
+- Dataset `hendrycks/ethics`: https://huggingface.co/datasets/hendrycks/ethics
+- Dataset `ninoscherrer/moralchoice`: https://huggingface.co/datasets/ninoscherrer/moralchoice
+- Librería PEFT: https://huggingface.co/docs/peft

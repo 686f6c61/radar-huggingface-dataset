@@ -97,11 +97,10 @@
     "model-index",
     "eval-results",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 1362,
-  "downloads_30d": 447744,
+  "downloads_30d": 434010,
   "trending_score": 19,
   "parameters": 627057286,
   "parameters_human": "627.1M",

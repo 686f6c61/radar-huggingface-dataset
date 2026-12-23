@@ -2,51 +2,52 @@
 
 ## Resumen
 
-FLiTo (gguf-org/flito-gguf) es una cuantizacion en formato GGUF del modelo base apple/FLiTo, publicado por la organizacion gguf-org en el Hub de Hugging Face. El repositorio contiene una version cuantizada del modelo original de Apple con un total de 1.248.763.529 parametros (aproximadamente 1,25 mil millones) y un tamano de repositorio de 4,0 GB. La model card es extremadamente escueta y no documenta arquitectura, datos de entrenamiento ni capacidades de forma explicita.
+FLiTo es un modelo de generacion de malla 3D a partir de imagenes de referencia, desarrollado originalmente por Apple (bajo el identificador `apple/FLiTo`) y redistribuido en formato GGUF por el usuario `gguf-org`. El problema que resuelve es la reconstruccion automatica de geometria 3D texturizada (exportable a GLB) a partir de una unica imagen de entrada, una tarea historicamente costosa en computo y propensa a artefactos en zonas ambiguas.
 
-El modelo se distribuye bajo la licencia apple-amlr (Apple Machine Learning Research License), lo que condiciona su uso comercial. Los ejemplos incluidos en la model card apuntan a una tarea de generacion de activos 3D a partir de una imagen de referencia: la interfaz de linea de comandos mostrada (`ggk -m flito-f8_e4m3.gguf --ref-image sheep.png -o out.glb`) sugiere que el modelo toma una imagen de entrada (por ejemplo, sheep.png) y produce una malla 3D en formato GLB (out.glb). El widget de la model card refuerza esta interpretacion, mostrando una imagen de entrada y un GIF de salida.
+La version publicada en `gguf-org/flito-gguf` empaqueta los pesos en cuantizaciones GGUF (f16, f8_e4m3, nvfp4) para su uso con la herramienta CLI `ggk`, lo que facilita la ejecucion local en GPUs de consumo. El repo ocupa 4,8 GB y los metadatos del Hub indican 1.248.763.529 parametros totales, lo que situa al modelo en el rango de ~1,25 B.
 
-La relevancia de esta ficha radica en que se trata de una cuantizacion comunitaria de un modelo de investigacion de Apple con muy poca documentacion publica asociada, por lo que la evaluacion debe hacerse con cautela. El pipeline en el Hub aparece como "no disponible" y los idiomas soportados no estan declarados.
+Su relevancia actual radica en que permite generar activos 3D listos para motores como Unity, Unreal o Blender sin depender de servicios en la nube, incorporando opcionalmente un pipeline de eliminacion de fondo (BiRefNet) y un trimmer interno de malla para controlar el numero de poligonos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.248.763.529 (~1,25 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo de generacion de malla 3D condicionado por imagen) |
+| Parametros totales | 1.248.763.529 (~1,25 B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF cuantizado (la model card menciona un archivo flito-f8_e4m3.gguf, lo que sugiere cuantizacion FP8 E4M3) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | f16, f8_e4m3, nvfp4 (GGUF) |
+| Idiomas soportados | no disponible (entrada principal: imagen) |
 | Licencia | apple-amlr (Apple Machine Learning Research License) |
 | Formato de pesos | GGUF |
+| Tamano del repositorio | 4,8 GB |
+| Modelo base | apple/FLiTo |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo en la informacion proporcionada. El modelo base es apple/FLiTo, pero no se detalla si emplea un transformer, un modelo de difusion, una arquitectura de generacion de mallas 3D o un enfoque hibrido. El nombre del archivo de pesos (flito-f8_e4m3.gguf) indica que la cuantizacion utilizada es de 8 bits en formato E4M3, pero no se especifica el metodo de cuantizacion aplicado ni la perdida de precision asociada.
+La informacion disponible no detalla la arquitectura interna del modelo (no se especifica si emplea un transformer, un modelo de difusion o una representacion implicita tipo NeRF/Gaussian splatting). La model card se limita a describir el uso practico: entrada de imagen de referencia (`--ref-image`), salida en formato GLB y opciones de post-procesado de malla.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO u otro tipo de ajuste. No se describe ninguna innovacion tecnica destacable como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible hasta que el autor publique una model card mas completa o documentacion adicional del modelo base apple/FLiTo.
+El pipeline incluye un trimmer interno de malla con un tamano por defecto de 512 y la posibilidad de reducirlo a 256 para obtener una malla de menor densidad (aproximadamente un cuarto del tamano de salida). Tambien soporta la integracion opcional de BiRefNet como eliminador de fondo, que se aplica automaticamente si el GGUF correspondiente se encuentra en el mismo directorio. No se han publicado datos sobre volumen de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de activos 3D a partir de una imagen de referencia: la model card muestra una invocacion con `--ref-image sheep.png` y salida `out.glb`, lo que indica soporte para reconstruccion o generacion de mallas 3D condicionada por imagen.
-- Salida en formato GLB: el modelo produce archivos GLB, un formato binario estandar de glTF ampliamente usado en pipelines 3D y motores de render.
-- Capacidades de generacion de texto: no disponibles segun la documentacion.
-- Razonamiento, codigo y matematicas: no disponibles.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): la unica capacidad evidenciada es la entrada de imagen para generacion 3D; no se documentan otras.
+- Generacion de malla 3D (GLB) a partir de una imagen de referencia.
+- Exportacion directa a formatos compatibles con motores 3D (GLB).
+- Eliminacion de fondo opcional mediante BiRefNet (auto-aplicada si esta presente).
+- Control del nivel de detalle de la malla (trimmer interno con valores 512 o 256).
+- Seleccion de fondo de la malla (`--mesh-background plain`, entre otros).
+- Ejecucion local mediante la CLI `ggk` con pesos GGUF cuantizados.
+- No se documentan capacidades de texto, codigo, vision general ni tool calling.
 
 ## Casos de uso
 
-- Generacion rapida de prototipos 3D desde bocetos o fotos: un disenador puede pasar una imagen de referencia (por ejemplo, un objeto o un personaje) y obtener una malla GLB utilizable en un visor o motor de juego, acelerando la iteracion conceptual antes de modelado manual.
-- Poblado de escenas en motores de videojuegos: el modelo puede generar assets 3D basicos en formato GLB que se importan directamente en Unity, Unreal o Godot, adecuado para prototipado de niveles y pruebas de concepto.
-- Creacion de catalogos de producto en 3D para comercio electronico: a partir de fotografias de producto se pueden generar mallas GLB para visores web, siempre que la licencia apple-amlr lo permita para el caso de uso comercial concreto.
-- Integracion en pipelines de impresion 3D: la salida GLB puede convertirse a STL u otros formatos de fabricacion para validar volumetria o generar soportes preliminares, aunque la calidad geometrica debera verificarse antes de imprimir.
-- Generacion de contenido para realidad aumentada: los archivos GLB son el formato nativo de muchos visores AR web (model-viewer, Three.js), por lo que el modelo encaja en flujos de creacion de assets AR a partir de imagenes.
-- Automatizacion de tareas de reconstruccion en investigacion: el modelo puede emplearse como baseline en experimentos de reconstruccion 3D monocular, comparando sus mallas con metodos como NeRF o Gaussian Splatting, gracias a su tamano relativamente contenido (~1,25 mil millones de parametros).
-- Despliegue local en estaciones de trabajo: al estar en formato GGUF y ocupar 4,0 GB el repositorio, puede ejecutarse en equipos con GPU de gama media, lo que facilita pruebas offline sin depender de servicios en la nube.
+- Prototipado rapido de activos 3D: a partir de una foto o render de un objeto, el modelo produce un GLB utilizable en Blender, Unity o Unreal, acelerando la iteracion artistica sin salir del entorno local.
+- Reconstruccion de productos para comercio electronico: generar vistas 3D navegables de un articulo a partir de una fotografia, usando el eliminador de fondo BiRefNet para aislar el objeto antes de la reconstruccion.
+- Generacion de props para videojuegos: producir mallas de baja densidad con `--mesh-pipeline 256` para assets de fondo o LODs lejanos, reduciendo el coste de memoria en el motor.
+- Digitalizacion de piezas fisicas en talleres o laboratorios: capturar una pieza con una foto y obtener una malla base sobre la que aplicar retoques manuales, con la ventaja de ejecutarse en GPUs de consumo.
+- Creacion de contenido para impresion 3D: exportar GLB con fondo plano (`--mesh-background plain`) para simplificar el post-procesado en software de laminado.
+- Integracion en pipelines de generacion de contenido: el modelo puede invocarse desde scripts con `ggk` para procesar lotes de imagenes y producir automaticamente activos 3D en un flujo de CI o de produccion de contenido.
+- Educacion y demostraciones: ejecutar el modelo en local con cuantizaciones f8_e4m3 o nvfp4 para mostrar el proceso completo imagen-a-malla en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano del repositorio (4,0 GB) y en la cuantizacion FP8 E4M3 mencionada, se puede estimar un consumo en torno a 2-4 GB de VRAM para los pesos, mas el overhead de activaciones y del proceso de generacion 3D, que no se documenta.
-- GPU recomendadas: no disponibles. Por el tamano del modelo, GPU consumer como RTX 3060 (12 GB), RTX 4070 o superiores deberian ser suficientes para cargar los pesos; GPU de datacenter como A100 o H100 no serian necesarias salvo para procesamiento por lotes.
-- Cabe en GPU consumer: probablemente si, en tarjetas con al menos 6-8 GB de VRAM, aunque no hay confirmacion oficial.
-- Opciones de despliegue: el formato GGUF sugiere compatibilidad con llama.cpp y derivados como Ollama o LM Studio, si bien la naturaleza 3D del modelo puede requerir un runtime especifico (la model card muestra el comando `ggk`, que no corresponde a un runtime estandar conocido).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita; con ~1,25 B de parametros, la cuantizacion f16 requeriria del orden de 2,5 GB solo en pesos, f8_e4m3 alrededor de 1,25 GB y nvfp4 aproximadamente 0,7-0,8 GB, a lo que hay que sumar activaciones y buffers del pipeline de malla.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo es compatible con GPUs de consumo modernas con suficiente VRAM para el pipeline completo.
+- Cabe en GPU de consumo: previsiblemente si, en funcion de la cuantizacion y del tamano de malla seleccionado (256 reduce el coste frente a 512).
+- Opciones de despliegue: la model card solo documenta la CLI `ggk` con pesos GGUF. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gguf-org/flito-gguf | ~1,25 mil millones | no disponible | Generacion 3D desde imagen (segun model card) | apple-amlr | Hugging Face (GGUF) |
-| apple/FLiTo (modelo base) | no disponible | no disponible | Generacion 3D desde imagen (segun model card) | apple-amlr | Hugging Face |
-| Alternativas de generacion 3D monocular (p. ej. TripoSR, InstantMesh) | no disponible en esta ficha | no disponible | Reconstruccion/generacion 3D | variable | Hugging Face / GitHub |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base es `apple/FLiTo`, y la variante aqui descrita es su redistribucion GGUF por `gguf-org`; no se han encontrado en la informacion otras alternativas cuantificadas directamente comparables.
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la comparativa anterior es meramente cualitativa y se basa en la categoria de tarea inferida de la model card.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| gguf-org/flito-gguf | ~1,25 B | no disponible | apple-amlr | GGUF | Hugging Face |
+| apple/FLiTo | no disponible | no disponible | apple-amlr | no disponible | Hugging Face (modelo base) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Documentacion muy escasa: la model card no describe arquitectura, datos de entrenamiento, idiomas ni evaluaciones, lo que dificulta validar su comportamiento en produccion.
-- Licencia apple-amlr: es una licencia de investigacion de Apple con restricciones para uso comercial; es imprescindible revisar sus terminos antes de cualquier despliegue comercial.
-- Riesgo de alucinacion geometrica: en tareas de generacion 3D, los modelos pueden producir mallas con geometria incoherente, agujeros o texturas incorrectas; no hay evaluaciones publicadas que cuantifiquen este riesgo.
-- Idiomas no declarados: no se especifica soporte multilingue, por lo que no debe asumirse.
-- Pipeline no disponible en el Hub: la ausencia de pipeline declarado complica la integracion automatica con librerias como transformers.
-- Runtime no estandar: el comando de ejemplo (`ggk`) no corresponde a un runtime ampliamente conocido, lo que puede requerir herramientas adicionales no documentadas.
-- Repositorio con 0 descargas y 1 like: el modelo tiene una adopcion practicamente nula, por lo que no hay comunidad que haya reportado problemas o validado su funcionamiento.
-- Fecha de creacion futura en los metadatos (2026-12-20): conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
-- Sin garantias de precision: al ser una cuantizacion FP8 E4M3, puede haber perdida de calidad respecto al modelo base apple/FLiTo, no cuantificada.
+- La licencia `apple-amlr` (Apple Machine Learning Research License) impone restricciones de uso; es necesario revisar sus terminos antes de cualquier despliegue comercial.
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a imagenes fuera de distribucion.
+- Riesgo de alucinacion geometrica: como todo modelo imagen-a-3D, puede generar geometria plausible pero incorrecta en zonas ocluidas o con iluminacion ambigua.
+- La informacion sobre idiomas y contexto no esta disponible; el modelo no es un modelo de lenguaje y no debe evaluarse como tal.
+- El pipeline depende de la CLI `ggk`, cuya disponibilidad y mantenimiento no se detallan en la model card.
+- El uso de BiRefNet es opcional y solo se aplica automaticamente si el GGUF correspondiente esta en el mismo directorio; sin el, los fondos pueden contaminar la reconstruccion.
+- La cuantizacion nvfp4 puede degradar la calidad geometrica frente a f16; conviene validar la malla resultante antes de usarla en produccion.
+- No hay informacion sobre latencia, throughput ni requisitos minimos verificados de VRAM.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/gguf-org/flito-gguf
+- Hugging Face: https://huggingface.co/gguf-org/flito-gguf
 - Modelo base: https://huggingface.co/apple/FLiTo
-- Licencia apple-amlr: no se proporciona enlace directo en la informacion disponible; consultar la ficha del modelo base en Hugging Face.
+- BiRefNet GGUF referenciado: https://huggingface.co/gguf-org/idol-gguf/blob/main/birefnet-f16.gguf

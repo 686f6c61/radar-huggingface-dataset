@@ -2,95 +2,94 @@
 
 ## Resumen
 
-YOLO26l-seg es una reproducción compilada y cuantizada del modelo de segmentación de instancias YOLO26 en su variante "l" (large), publicada por Mobilint en Hugging Face. No se trata de un modelo entrenado desde cero por Mobilint, sino de una conversión del modelo base Ultralytics/YOLO26 a formato MXQ (MXQv7) mediante su compilador propietario qbcompiler 1.4.0, orientado a su runtime qbruntime y a su hardware/plataforma de inferencia (referida como aries-rb).
+YOLO26l-seg es una versión cuantizada y compilada del modelo Ultralytics/YOLO26 en su variante "l" (large) para segmentación de instancias, publicada por Mobilint en formato MXQv7 para su acelerador Aries-RB. No es un modelo de lenguaje: es un modelo de visión por computador que produce máscaras de segmentación por instancia sobre imágenes, y esta ficha lo documenta como tal.
 
-El modelo resuelve la tarea de segmentación de instancias: detectar objetos en una imagen y generar máscaras por instancia. Está pensado para despliegue en producción sobre la pila de Mobilint, con modos de inferencia específicos (single, multi, global4, global8) y una evaluación reproducible sobre COCO con 5000 muestras, donde alcanza un mAP50-95 de 0,44236 y un mAP50 de 0,67588 en modo async.
+El paquete se distribuye como artefacto de despliegue (unos 33,7 MB, repositorio de 0,2 GB) con modos de ejecución `single`, `multi`, `global4` y `global8`, lo que permite elegir el esquema de compilación según el número de núcleos o particiones del acelerador. La evaluación de release check 1.5.1 sobre COCO val2017 (5000 muestras) reporta una máscara mAP@[.50:.95] de 0,44353, con una retención del 99,34 % respecto al modelo de referencia.
 
-Su relevancia es doble: por un lado ofrece una versión lista para inferencia de YOLO26-seg con métricas auditadas y hashes verificables; por otro, ilustra el ecosistema de compilación y cuantización de Mobilint, que no es compatible con los formatos habituales (safetensors, GGUF, ONNX estándar en runtime). El repositorio ocupa 0,2 GB y el artefacto MXQ pesa 34.733.944 bytes.
+Su relevancia práctica es acotada pero concreta: sirve como referencia reproducible de cuantización para hardware Aries-RB, con hashes y protocolo de evaluación documentados, y es útil para quien integre segmentación de instancias en pipelines de visión embebida sobre esa plataforma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 (Ultralytics), detector/segmentador CNN de una etapa; artefacto compilado MXQv7 |
+| Arquitectura | Red neuronal convolucional de detección y segmentación (familia YOLO, base Ultralytics/YOLO26); detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | cuantización GPTQ (variante `c0923-gptq`) aplicada durante la compilación con qbcompiler 1.4.0 |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | variante `asym-min16` (cuantización asimétrica, según la metadata de release); no se detallan otros esquemas |
+| Idiomas soportados | no aplica (entrada de imagen; etiquetas COCO en inglés) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | MXQ (MXQv7); repositorio con carpeta `aries-rb/` y metadatos JSON; no incluye safetensors ni GGUF |
+| Formato de pesos | MXQv7 (artefacto compilado de Mobilint); el modelo base se distribuye en el ecosistema Ultralytics |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es YOLO26 de Ultralytics, un detector-segmentador de una etapa de la familia YOLO, en tamaño "l". Mobilint no documenta en esta ficha la arquitectura interna, el número de parámetros ni el volumen de datos de entrenamiento del modelo original; esos detalles corresponden a la documentación de Ultralytics. Lo que sí se documenta es el proceso de conversión: el modelo se compiló con qbcompiler 1.4.0 dentro de la imagen `mobilint/qbcompiler:1.4-cuda12.8.1-ubuntu22.04` (digest sha256 indicado en la model card), usando `--inference-scheme all`, lo que habilita los modos `single`, `multi`, `global4` y `global8`.
+El modelo deriva de Ultralytics/YOLO26 en configuración "l" para segmentación de instancias: una red de una sola etapa que predice cajas, clases y máscaras por objeto. Mobilint no publica el detalle de capas, número de parámetros ni el esquema exacto de cuantización más allá de la etiqueta `asym-min16`, y el repositorio contiene el artefacto compilado MXQv7 en lugar de pesos entrenables.
 
-La variante publicada es `c0923-gptq`, lo que indica cuantización GPTQ aplicada al modelo base antes o durante la compilación. El artefacto resultante tiene un SHA-256 verificable (`2ac198a5...73defef`) y se evaluó con qbruntime 1.5.0 en modo `async` sobre COCO (5000 muestras), con identidad de datos auditada (hashes de anotaciones y de lista de muestras). El JSON de metadatos incluye además un `retention_percent` de 98,72 % en mAP50-95 respecto a la referencia, lo que sugiere una pérdida de precisión mínima tras la cuantización/compilación.
+Los datos de entrenamiento no se documentan en esta ficha: no hay información sobre número de tokens o imágenes, composición del dataset, ni si hubo etapas de ajuste adicionales. Lo que sí está documentado es el proceso de compilación y verificación: release check 1.5.1, run `20261205T091500Z-8d23307d`, toolchain `2ce0bc8a4676`, con inferencia compilada en esquema `all` y soporte para los modos `single`, `multi`, `global4` y `global8`. La retención de precisión declarada es del 99,34 % en máscara mAP@[.50:.95] respecto al modelo de referencia, lo que indica una pérdida mínima por la cuantización.
 
 ## Capacidades
 
-- Segmentación de instancias: detección de objetos con máscaras por instancia sobre imágenes.
-- Detección de objetos con cajas (implícita en el pipeline de segmentación).
-- Inferencia en varios modos de ejecución: `single`, `multi`, `global4`, `global8`, según el esquema de compilación.
-- Ejecución en modo asíncrono (`async`) mediante qbruntime 1.5.0.
-- Verificación de integridad del artefacto mediante SHA-256 y metadatos JSON.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje: es un modelo puramente visual.
-- Capacidades multilingües: no aplica.
+- Segmentación de instancias: genera máscaras por objeto junto con cajas delimitadoras y etiquetas de clase sobre las 80 categorías de COCO.
+- Detección de objetos: implícita en el pipeline de segmentación (cajas y clases por instancia).
+- Procesamiento de imagen individual y por lotes, según el modo de compilación seleccionado (`single`, `multi`, `global4`, `global8`).
+- Ejecución en acelerador Aries-RB mediante el runtime de Mobilint (`library_name: mobilint`).
+- No soporta generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües: es un modelo puramente visual.
+- No se documentan modos de pensamiento, entrada de audio ni otras modalidades.
 
 ## Casos de uso
 
-- Segmentación de instancias en pipelines de visión artificial: el modelo genera máscaras por objeto sobre imágenes de entrada, adecuado para conteo, medición de áreas y separación de objetos solapados en entornos controlados.
-- Automatización de anotación de datasets: usar las máscaras predichas como preanotaciones para revisión humana, acelerando el etiquetado de imágenes en proyectos de segmentación.
-- Inspección visual industrial: detección y segmentación de defectos o piezas en líneas de producción, aprovechando los modos `global4`/`global8` para procesar lotes de imágenes.
-- Análisis de imágenes médicas o científicas (con validación previa): segmentación de regiones de interés cuando el dominio se haya evaluado y la licencia AGPL sea compatible con el uso previsto.
-- Procesamiento por lotes en servidores con qbruntime: integración en servicios de inferencia que ya usen la pila de Mobilint, con verificación de hashes para garantizar reproducibilidad.
-- Investigación y benchmarking de cuantización: comparar la retención de precisión (98,72 % en mAP50-95) frente al modelo original para estudiar el impacto de GPTQ en segmentación.
-- Robótica y vehículos autónomos (prototipado): segmentación de escenas para percepción, siempre que el hardware objetivo soporte el runtime y se validen latencias.
+- Segmentación de instancias en producción sobre Aries-RB: el artefacto MXQv7 está compilado y verificado para ese acelerador, por lo que se puede desplegar directamente con el runtime de Mobilint sin reconvertir el modelo.
+- Conteo y medición de objetos en líneas de inspección: las máscaras por instancia permiten calcular áreas y solapamientos, útiles en control de calidad industrial con cámaras fijas.
+- Segmentación en sistemas embebidos con presupuesto de memoria reducido: el artefacto ocupa unos 33,7 MB, lo que facilita su inclusión en dispositivos con almacenamiento y RAM limitados.
+- Análisis de escenas urbanas y tráfico: las 80 clases de COCO cubren personas, vehículos y mobiliario urbano, adecuado para conteo y seguimiento aproximado en cámaras de vigilancia.
+- Automatización de anotación de datasets: usar las máscaras predichas como preanotaciones y revisarlas manualmente, reduciendo el coste de etiquetado en proyectos de visión.
+- Comparación de esquemas de cuantización: los modos `single`, `multi`, `global4` y `global8` permiten medir el compromiso entre latencia y precisión en el mismo modelo y hardware.
+- Validación de pipelines de release: el repositorio incluye hashes, run_id y protocolo de evaluación, lo que sirve como caso de prueba reproducible en integración continua de modelos compilados.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre COCO con 5000 muestras, qbruntime 1.5.0 en modo `async`, según la model card:
+| Metrica | Valor | Conjunto | Protocolo |
+|---|---|---|---|
+| mask mAP@[.50:.95] | 0,44353 | COCO val2017, 5000 muestras | coco/coco-mask-map@1 |
+| Retención de mask mAP@[.50:.95] | 99,34 % | COCO val2017 | respecto al modelo de referencia |
+| Tamaño del artefacto | 33 669 535 bytes | — | MXQv7 |
 
-| Metrica | Valor |
-|---|---|
-| mAP50-95 | 0,44236 |
-| mAP50 | 0,67588 |
-| Retencion mAP50-95 vs. referencia | 98,72 % |
-
-No se han publicado en la información disponible resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K no aplican; no hay tablas frente a otras variantes YOLO).
+No se han publicado en la información disponible resultados de latencia, throughput ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El artefacto MXQ pesa 34,7 MB, lo que sugiere un modelo compacto, pero no se documenta el consumo de memoria en ejecución.
-- GPU recomendadas: no disponible; la compilación se realizó en imagen con CUDA 12.8.1, lo que indica dependencia de GPU NVIDIA para el flujo de compilación.
-- Compatibilidad con GPU de consumo: no confirmada; depende de que qbruntime y el hardware "aries-rb" soporten la tarjeta.
-- Opciones de despliegue: qbruntime 1.5.0 (runtime propio de Mobilint); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; solo se especifica el modo `async` de evaluación.
+- Hardware objetivo: acelerador Aries-RB de Mobilint, con runtime `mobilint`. No se documenta soporte para GPU convencionales ni CPU.
+- VRAM estimada: no disponible; el despliegue previsto es sobre el acelerador Aries-RB, no sobre GPU.
+- GPU recomendadas: no aplica según la documentación del repositorio.
+- Compatibilidad con GPU de consumo: no documentada.
+- Opciones de despliegue: runtime de Mobilint con artefacto MXQv7; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de visión).
+- Latencia y throughput: no disponibles.
+- Modos de ejecución soportados: `single`, `multi`, `global4`, `global8`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | mAP50-95 (COCO) | Licencia | Formato |
+| Modelo | Tipo | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLO26l-seg (Mobilint) | no disponible | no aplica | 0,44236 | AGPL-3.0 | MXQ |
-| Ultralytics YOLO26 (base) | no disponible | no aplica | no disponible en esta ficha | AGPL-3.0 | PyTorch/ONNX (según Ultralytics) |
-| Otras variantes YOLO-seg | no disponible | no aplica | no disponible | varía | varía |
+| mobilint/YOLO26l-seg | Segmentación de instancias cuantizada (MXQv7) | Imagen; 80 clases COCO | mask mAP@[.50:.95] 0,44353 en COCO val2017 | AGPL-3.0 | Hugging Face, runtime Mobilint |
+| Ultralytics/YOLO26 (base) | Segmentación de instancias | Imagen; 80 clases COCO | no disponible en esta ficha | AGPL-3.0 | Ecosistema Ultralytics |
+| Otras variantes YOLO de segmentación | Segmentación de instancias | Imagen | no disponible | variable (AGPL-3.0 en Ultralytics) | Múltiples |
 
-No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa con alternativas concretas.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; el único dato de referencia es la retención del 99,34 % frente al modelo base Ultralytics/YOLO26.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: el uso comercial en servicios en red puede obligar a liberar el código fuente; revisar implicaciones legales antes de producción.
-- Dependencia total del ecosistema Mobilint: el artefacto es MXQ y requiere qbruntime; no es portable a otros runtimes sin recompilación.
-- Solo se evaluó el modo de núcleo medido; los demás modos (`single`, `multi`, `global4`, `global8`) no tienen métricas publicadas en esta ficha.
-- `aries-rb/best_result.json` contiene valores de build heredados; no debe interpretarse como resultado actual.
-- La carpeta `aries/` fue eliminada; versiones de mblt-model-zoo <= 2.12 deben fijar una revisión anterior.
-- Riesgo de sesgos y alucinaciones visuales: como todo detector, puede fallar en clases poco representadas, oclusiones severas o dominios distintos a COCO; no se documentan análisis de sesgo.
-- Sin soporte de lenguaje, agentes ni tool calling; no apto para tareas de texto.
-- No se documentan parámetros totales, datos de entrenamiento ni límites de resolución de entrada; verificar en la documentación de Ultralytics.
+- Licencia AGPL-3.0: el uso en servicios en red puede obligar a liberar el código fuente bajo la misma licencia; revisar antes de un despliegue comercial cerrado.
+- Dependencia de hardware: el artefacto MXQv7 está compilado para Aries-RB; no es portable a GPU o CPU sin reconversión.
+- Sin datos de entrenamiento ni de sesgos: no se documenta la composición del dataset ni sesgos conocidos; al heredar COCO, es esperable un sesgo hacia las 80 categorías y hacia escenas comunes en ese conjunto.
+- Riesgo de alucinación visual: como todo detector, puede producir máscaras espurias o falsos positivos en escenas con oclusión, objetos pequeños o clases poco representadas; no se reportan métricas por clase.
+- Precisión limitada por cuantización: la variante `asym-min16` introduce una pérdida declarada del 0,66 % en máscara mAP frente al modelo de referencia; en dominios distintos de COCO la degradación puede ser mayor.
+- Sin información sobre resolución de entrada, NMS, umbrales ni postprocesado; deben consultarse en el repositorio de Mobilint.
+- Modelo de visión: no admite prompts de texto ni instrucciones; su salida son máscaras, cajas y clases.
+- Repositorio con muy poca tracción (21 descargas, 0 likes) y actualización posterior a la creación; conviene fijar el hash SHA-256 para reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mobilint/YOLO26l-seg
-- Repositorio de artefactos arXiv de Mobilint: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/instance_segmentation/YOLO26l_seg
-- Ultralytics (modelo base): https://github.com/ultralytics/ultralytics
-- Modelo base en Hugging Face: https://huggingface.co/Ultralytics/YOLO26
+- Repositorio de artefactos de Mobilint: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/instance_segmentation/YOLO26l_seg
+- Código fuente del modelo base: https://github.com/ultralytics/ultralytics
+- SHA-256 del artefacto: `6115bc8c8bb66a188c2170b89ae4ac47be15a3848333286d01dc3374e804d25b`

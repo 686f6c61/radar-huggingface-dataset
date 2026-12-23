@@ -2,105 +2,100 @@
 
 ## Resumen
 
-RedSage-K-GRPO es un modelo de lenguaje de 8.190 millones de parametros desarrollado por RISys-Lab (Khalifa University) orientado a ciberseguridad, concretamente a la traduccion de peticiones en lenguaje natural a comandos de Kali Linux y Linux. Se construye mediante un ajuste fino con Group Relative Policy Optimization (GRPO) sobre RedSage-Qwen3-8B-Ins, sin pasar por una etapa previa de SFT sobre el benchmark objetivo. La arquitectura subyacente es Qwen3ForCausalLM con 36 capas, y el modelo se distribuye en safetensors BF16 con pesos LoRA fusionados.
+RedSage-K-GRPO es un modelo de 8.190.735.360 parámetros desarrollado por RISys-Lab (Khalifa University) que traduce peticiones en lenguaje natural a comandos de Kali Linux y Linux, orientado a tareas de ciberseguridad. Se construye sobre RedSage-Qwen3-8B-Ins mediante ajuste fino con Group Relative Policy Optimization (GRPO) y recompensas verificables (RLVR) sobre el conjunto KaliBench, sin una etapa previa de SFT específica sobre dicho conjunto.
 
-Su relevancia radica en el enfoque de entrenamiento: utiliza recompensas verificables sin ejecucion (runtime-free verifiable rewards) calculadas a partir de la estructura del comando generado, lo que permite optimizar la seleccion de herramienta, los argumentos posicionales y opcionales y la coincidencia exacta sin necesidad de lanzar comandos en un entorno real. El modelo se evalua en KaliBench, un benchmark de 8.504 pares verificados de consulta-comando que cubre 1.642 sub-herramientas y 23 dimensiones de capacidad.
+La relevancia del modelo radica en su enfoque de entrenamiento: las recompensas se calculan a partir de la estructura del comando generado (formato, selección de herramienta, F1 de argumentos opcionales y posicionales, coincidencia exacta), sin ejecutar los comandos, lo que permite optimizar políticas de uso de herramientas de seguridad en entornos donde la ejecución directa no es viable. El modelo produce una salida estructurada con etiquetas think para el razonamiento seguida de un bloque de salida con el comando final.
 
-El modelo esta disenado para un unico idioma (ingles) y produce una salida estructurada con etiquetas think para el razonamiento seguida de una etiqueta output con el comando final. Su licencia Apache 2.0 facilita la integracion en herramientas de seguridad y automatizacion.
+Con 8B parámetros, licencia Apache 2.0 y pesos en safetensors BF16, es un candidato práctico para despliegues self-hosted en tareas de asistencia a operadores de seguridad, automatización de pipelines de pentesting y generación de comandos con validación posterior.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM, 36 capas |
-| Parametros totales | 8.190.735.360 (~8,19 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16 safetensors) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Qwen3ForCausalLM, 36 capas (transformer decoder-only) |
+| Parámetros totales | 8.190.735.360 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (longitud máxima de prompt en entrenamiento: 5.549 tokens; longitud máxima de completion: 6.739 tokens) |
+| Tipos de cuantización | BF16 Safetensors (pesos publicados); no se documentan cuantizaciones GGUF/AWQ/GPTQ oficiales |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (LoRA fusionada, BF16) |
+| Formato de pesos | safetensors (BF16, LoRA fusionada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de RedSage-Qwen3-8B-Ins, un modelo base de la familia Qwen3 con arquitectura transformer causal (Qwen3ForCausalLM) de 36 capas y 8.190.735.360 parametros. Sobre el se aplica un ajuste fino con LoRA (rank 64, alpha 128, dropout 0) dirigido a las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, y posteriormente se fusionan los pesos en BF16.
+El modelo parte de RedSage-Qwen3-8B-Ins, un transformer decoder-only de la familia Qwen3 con 36 capas y 8.190.735.360 parámetros. Sobre esa base se aplica ajuste fino con LoRA (rango 64, alpha 128, dropout 0) en las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, y los pesos resultantes se fusionan en un checkpoint BF16.
 
-El entrenamiento utiliza GRPO con recompensas verificables sin ejecucion sobre KaliBench. KaliBench contiene 8.504 pares verificados de consulta-comando que abarcan 1.642 sub-herramientas y 23 dimensiones de capacidad. Se emplean 3.504 pares de entrenamiento, cada uno presentado en tres modos (unrestricted, restricted y hinted), lo que da 10.512 prompts; los 5.000 pares restantes forman el split de test. Las recompensas cubren el formato de salida, la seleccion de herramienta, la F1 de argumentos opcionales, la F1 de argumentos posicionales y la coincidencia exacta del comando, calculadas a partir de la estructura del comando sin ejecutarlo.
-
-Los hiperparametros reportados en el apendice G.2 son: 2 epocas, tamano de batch efectivo 32 (4 por dispositivo x 8 pasos de acumulacion), optimizador AdamW de 8 bits con learning rate 5e-6, schedule lineal con 10% de warmup y weight decay 1e-3, precision BF16 con gradient checkpointing activado, 8 generaciones por prompt con batch de generacion 32, longitud maxima de prompt 5.549 tokens y de completado 6.739 tokens, GRPO estilo BNPO con clipping 0.2 y coeficiente KL 0.001, y escalado de recompensa basado en grupo. El entrenamiento se ejecuto en una NVIDIA H200 (141 GB) durante aproximadamente 28 horas. Los prompts solicitan razonamiento en etiquetas think antes del comando final.
+El entrenamiento emplea GRPO con recompensas verificables calculadas a partir de la estructura del comando, sin ejecutar los comandos generados. KaliBench contiene 8.504 pares verificados de consulta y comando, que abarcan 1.642 sub-herramientas y 23 dimensiones de capacidad. Se usan 3.504 pares de entrenamiento presentados en tres modos (unrestricted, restricted y hinted), lo que da 10.512 prompts, y los 5.000 pares restantes constituyen el split de test. Las recompensas cubren formato de salida, selección de herramienta, F1 de argumentos opcionales, F1 de argumentos posicionales y coincidencia exacta del comando. El ajuste se realizó durante aproximadamente 28 horas en una NVIDIA H200 de 141 GB, con 2 épocas, batch efectivo de 32, AdamW de 8 bits, learning rate 5e-6, schedule lineal, warmup del 10 %, weight decay 1e-3, precisión BF16, gradient checkpointing activado, 8 generaciones por prompt, batch de generación de 32, clipping de 0,2 y coeficiente KL de 0,001. El formato de salida esperado incluye etiquetas think para el razonamiento antes del comando final.
 
 ## Capacidades
 
-- Generacion de comandos de Kali Linux y Linux a partir de peticiones en lenguaje natural.
-- Razonamiento explicito previo a la respuesta mediante etiquetas think, seguido de la emision del comando en etiquetas output.
-- Seleccion de herramienta (tool use) y construccion de argumentos posicionales y opcionales.
-- Funcionamiento en tres modos de entrada: unrestricted (solo consulta), restricted (consulta y herramientas candidatas) y hinted (consulta, herramienta objetivo y documentacion de uso).
-- Soporte de conversacion multi-turno segun los tags del modelo (conversational).
-- Capacidades de ciberseguridad orientadas a operaciones ofensivas y defensivas sobre el ecosistema Kali.
-- Compatibilidad con text-generation-inference y endpoints compatibles.
-- No se dispone de informacion sobre capacidades de vision, audio, matematicas generales o codigo fuera del dominio de comandos.
+- Generación de texto y razonamiento orientado a comandos: el modelo emite un bloque de razonamiento con etiquetas think y a continuación el comando final en un bloque de salida.
+- Traducción de lenguaje natural a comandos de Kali Linux y Linux, con selección de herramienta y construcción de argumentos.
+- Tool use y function calling en el sentido de seleccionar la herramienta adecuada entre un conjunto de sub-herramientas (1.642 sub-herramientas cubiertas en KaliBench).
+- Operación en tres modos de entrada: unrestricted (solo consulta), restricted (consulta más herramientas candidatas) y hinted (consulta, herramienta objetivo y documentación de uso).
+- Razonamiento multi-paso dentro de la generación mediante las etiquetas think.
+- Capacidad conversacional (etiqueta conversational en metadatos del Hub).
+- Soporte multilingüe limitado al inglés.
+- No se documentan capacidades de visión, audio ni modo de pensamiento adicionales más allá de las etiquetas think.
 
 ## Casos de uso
 
-- Asistentes de terminal para analistas de seguridad: el modelo traduce una peticion como "escanea los puertos abiertos de la maquina objetivo" a un comando concreto de Kali, con el razonamiento intermedio visible en etiquetas think para auditar la decision.
-- Automatizacion de playbooks de pentesting: integrado en un orquestador que recibe una descripcion de tarea y devuelve el comando y la herramienta adecuada, reduciendo la necesidad de consultar manuales por cada sub-herramienta.
-- Generacion asistida de documentacion operativa: a partir de un comando o de una peticion, el modelo puede producir la invocacion correcta con argumentos opcionales, util para construir guias internas de uso de herramientas de Kali.
-- Formacion y laboratorios de ciberseguridad: el modo hinted, que aporta documentacion de uso, permite generar ejercicios guiados donde el alumno debe completar o interpretar comandos.
-- Validacion de pipelines de seguridad: el modelo puede actuar como generador de comandos candidatos en pruebas de regresion de herramientas, comparando la salida con comandos de referencia del benchmark.
-- Enrutado de herramientas en agentes: gracias a la seleccion de herramienta (tool accuracy del 93,3% en modo restricted y 93,1% en hinted), puede usarse como primer paso de un agente que decide que sub-herramienta invocar antes de delegar la ejecucion.
-- Soporte a operaciones de respuesta a incidentes: traduccion rapida de solicitudes de diagnostico (por ejemplo, inspeccion de conexiones o procesos) a comandos de Linux, con el razonamiento explicito para revision humana.
+- Asistencia a operadores de seguridad en línea de comandos: el modelo traduce una petición en inglés como "enumera servicios HTTP en el objetivo" a un comando de Kali concreto, útil como copiloto en terminales de pentesting donde el operador revisa y valida antes de ejecutar.
+- Generación de comandos en pipelines de automatización de auditorías: puede integrarse en scripts que reciben una descripción de tarea y producen el comando candidato, que luego pasa por un validador estático y una revisión humana antes de ejecutarse.
+- Formación y documentación de herramientas de seguridad: dado que el modo hinted incluye documentación de uso de la herramienta, el modelo puede emplearse para generar ejemplos de uso de sub-herramientas concretas a partir de su documentación.
+- Construcción de asistentes con tool calling restringido: en el modo restricted, el modelo elige entre un conjunto acotado de herramientas candidatas, lo que encaja en arquitecturas de agentes donde el catálogo de herramientas está limitado por política.
+- Evaluación comparativa de modelos de ciberseguridad: el modelo y KaliBench permiten reproducir la evaluación en los tres modos y comparar políticas de traducción de lenguaje natural a comandos con métricas de herramienta y argumentos.
+- Prototipado de agentes de reconocimiento: con 8B parámetros y pesos BF16, puede desplegarse en una GPU única para experimentar con flujos de reconocimiento asistido por lenguaje natural antes de escalar a modelos mayores.
+- Generación de comandos con razonamiento auditable: las etiquetas think permiten inspeccionar la justificación del modelo antes del comando, lo que facilita la revisión en entornos donde se exige trazabilidad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en KaliBench (split test), con la metrica de exactitud de comando, exactitud de herramienta y F1 de argumentos:
+Resultados declarados por el autor en el model-index, evaluados sobre KaliBench (split test, configuración default). Los valores no están verificados de forma independiente (verified: false).
 
-| Metrica | Unrestricted | Restricted | Hinted |
-|---|---|---|---|
-| Exact command match (%) | 28,1 | 33,0 | 66,7 |
-| Tool accuracy (%) | 76,5 | 93,3 | 93,1 |
-| Optional-argument F1 (%) | 51,7 | 53,7 | 84,8 |
-| Positional-argument F1 (%) | 73,9 | 77,0 | 88,4 |
-| Total Score (%) | 67,4 | 74,6 | 88,8 |
+| Modo | Exact command match (%) | Tool accuracy (%) | Optional-argument F1 (%) | Positional-argument F1 (%) | Total Score (%) |
+|---|---|---|---|---|---|
+| Unrestricted | 28,1 | 76,5 | 51,7 | 73,9 | 67,4 |
+| Restricted | 33,0 | 93,3 | 53,7 | 77,0 | 74,6 |
+| Hinted | 66,7 | 93,1 | 84,8 | 88,4 | 88,8 |
 
-Los resultados muestran que el modelo identifica correctamente la herramienta en la mayoria de los casos cuando se le proporcionan candidatas (restricted) o la herramienta objetivo con documentacion (hinted), mientras que la coincidencia exacta del comando completo es mas exigente en los modos sin pistas. No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos.
+No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia por tamano, un modelo de 8,19 B en BF16 requiere aproximadamente 16,4 GB solo para pesos, mas el overhead de KV cache y activaciones; en cuantizacion de 8 bits rondaria los 8-9 GB y en 4 bits los 4-5 GB, aunque estas cifras no estan confirmadas por el autor.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA H200 (141 GB). Para inferencia no se especifican GPU recomendadas.
-- Cabe en GPU de consumo: no confirmado; por tamano, en BF16 no cabe en tarjetas de 24 GB sin cuantizacion, y en cuantizaciones de 4-8 bits podria caber en RTX 3090/4090, pero no hay datos oficiales.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles segun los tags. No se mencionan vLLM, llama.cpp, Ollama ni TGI de forma explicita.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 16,4 GB solo para pesos (8.190.735.360 parámetros × 2 bytes), más memoria para KV cache y activaciones; en la práctica se recomienda al menos 24 GB para contexto moderado.
+- GPU recomendadas: NVIDIA H200 (usada en el entrenamiento, 141 GB), A100 y H100 para despliegue con contexto largo y lotes grandes; RTX 4090 (24 GB) es viable en BF16 con contexto contenido.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en BF16 con gestión cuidadosa de la longitud de contexto; en GPUs de 16 GB requeriría cuantización, que no está documentada oficialmente.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta text-generation-inference en el Hub) y endpoints compatibles (endpoints_compatible). No se documentan recetas oficiales para vLLM, llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible comparativas con modelos de la misma categoria. El modelo base declarado es RedSage-Qwen3-8B-Ins, sobre el que se aplica el ajuste GRPO, pero no se aportan metricas de ese modelo base ni de alternativas para establecer una comparacion cuantitativa.
+No se dispone en la información proporcionada de resultados de modelos comparables evaluados sobre KaliBench, por lo que la comparación cuantitativa no está disponible. Como referencia estructural, el modelo base RedSage-Qwen3-8B-Ins comparte arquitectura y tamaño (8B, Qwen3) y es el punto de partida del ajuste GRPO; la diferencia documentada es el entrenamiento con recompensas verificables sobre KaliBench sin etapa SFT previa sobre ese conjunto.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| RedSage-K-GRPO | ~8,19 B | no disponible | Apache 2.0 | Hugging Face (RISys-Lab) |
-| RedSage-Qwen3-8B-Ins (base) | no disponible | no disponible | no disponible | Hugging Face (RISys-Lab) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| RedSage-K-GRPO | 8.190.735.360 | no disponible | Apache 2.0 | Hugging Face (RISys-Lab) |
+| RedSage-Qwen3-8B-Ins (base) | 8B (Qwen3) | no disponible | no disponible en la información proporcionada | Hugging Face (RISys-Lab) |
+| Otros modelos de traducción NL a comandos | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles; las peticiones en otros idiomas no estan cubiertas oficialmente.
-- La coincidencia exacta de comando es baja en los modos sin pistas (28,1% unrestricted, 33,0% restricted), por lo que no debe asumirse que el comando generado sea identico al de referencia sin revision.
-- El modelo esta especializado en comandos de Kali/Linux; su rendimiento fuera de ese dominio no esta documentado.
-- Riesgo de alucinacion en nombres de herramientas, opciones o argumentos, especialmente en modos unrestricted y restricted donde la F1 de argumentos opcionales es del 51,7% y 53,7% respectivamente.
-- Las recompensas de entrenamiento se calculan sin ejecutar comandos, por lo que el modelo no ha sido optimizado contra el comportamiento real de las herramientas ni contra efectos secundarios de su ejecucion.
-- Uso en produccion: los comandos generados deben validarse antes de ejecutarse, dado el potencial impacto de comandos de ciberseguridad mal formados o peligrosos.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales ni clausulas de uso responsable en la informacion disponible.
-- No se dispone de informacion sobre sesgos, longitud de contexto efectiva ni comportamiento en conversaciones largas.
-- El numero de descargas (34) y likes (1) indica una adopcion muy limitada en el momento de la consulta.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al estar entrenado solo en inglés, el rendimiento en otros idiomas no está caracterizado.
+- Riesgo de alucinación: el modelo puede generar comandos sintácticamente plausibles pero incorrectos o inseguros; la coincidencia exacta en modo unrestricted es del 28,1 %, lo que indica una tasa alta de comandos no idénticos a la referencia.
+- Limitaciones de contexto o idioma: solo inglés; la longitud de contexto oficial no está documentada, aunque el entrenamiento usó prompts de hasta 5.549 tokens y completions de hasta 6.739 tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo está orientado a ciberseguridad y su uso debe cumplir la legislación aplicable sobre acceso a sistemas y pruebas de penetración.
+- Caveat para producción: las recompensas se calcularon sin ejecutar comandos, por lo que el modelo no ha sido optimizado contra efectos reales de ejecución; se recomienda validación estática y supervisión humana antes de ejecutar cualquier comando generado.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false).
+- No se documentan cuantizaciones oficiales ni recetas de despliegue para motores distintos de transformers y TGI.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RISys-Lab/RedSage-K-GRPO
+- Modelo en Hugging Face: https://huggingface.co/RISys-Lab/RedSage-K-GRPO
 - Modelo base: https://huggingface.co/RISys-Lab/RedSage-Qwen3-8B-Ins
-- Organizacion RISys-Lab en Hugging Face: https://huggingface.co/RISys-Lab
-- Coleccion KaliBench (datasets y modelos): https://huggingface.co/collections/RISys-Lab/kalibench-datasets-and-models
+- Organización RISys-Lab en Hugging Face: https://huggingface.co/RISys-Lab
+- Colección de datasets y modelos KaliBench: https://huggingface.co/collections/RISys-Lab/kalibench-datasets-and-models
+- Dataset KaliBench: https://huggingface.co/datasets/RISys-Lab/KaliBench
 - Paper en arXiv: https://arxiv.org/abs/2610.02206
-- Pagina del proyecto KaliBench: https://risys-lab.github.io/KaliBench/
-- Codigo en GitHub: https://github.com/RISys-Lab/KaliBench
-- Dataset KaliBench: dataset:RISys-Lab/KaliBench (referenciado en los tags del modelo)
+- Página del proyecto: https://risys-lab.github.io/KaliBench/
+- Repositorio de código: https://github.com/RISys-Lab/KaliBench
+- Logotipo del proyecto: https://risys-lab.github.io/RedSage/redsage.svg

@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Simple-RUA es un repositorio de pesos publicado por el usuario OneTN bajo el identificador `OneTN/Simple-RUA`, con pipeline declarado `image-text-to-text` y licencia Apache 2.0. La model card incluida no describe el modelo propio, sino que reproduce íntegramente la documentación de Qwen4-35B-A3B, un modelo de lenguaje causal con codificador de visión de la familia Qwen4. El repositorio ocupa 113,7 GB y está etiquetado con la arquitectura `qwen4_moe`, por lo que se trata de una redistribución o adaptación de pesos con ese formato.
+Simple-RUA es un modelo de tipo vision-language orientado a robótica y "embodied AI", desarrollado por Yuhuai Li, Mingxiao Li, Haoyuan Li, Wei Huang, Jiehong Lin, Yuxi Wei y Xiaojuan Qi (The University of Hong Kong, Horizon Robotics y Zhejiang University). Se trata de un fine-tuning del modelo base Qwen/Qwen4-35B-A3B que convierte a un modelo generalista en un agente capaz de operar un robot ("robot-use agent") mediante el uso de herramientas que reportan hechos y un bucle de razonamiento multi-paso.
 
-El modelo subyacente descrito en la documentación es un transformer híbrido con mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos, más 20.000 millones en embeddings n-gram y 2.000 millones en un módulo MTP (multi-token prediction). Su rasgo diferencial es la combinación de atención lineal (Gated DeltaNet) con atención dispersa (Qwen Sparse Attention), que permite una ventana de contexto nativa de 1.048.576 tokens con una huella de caché muy reducida.
+La propuesta central es que un modelo generalista no necesita demostraciones ni habilidades programadas para ser un buen agente robótico: basta con que las herramientas midan y ejecuten, y que el entrenamiento indique qué acción importó. Para ello introducen RUPO (Robot-Use Policy Optimization), un método de reinforcement learning que enfoca el crédito en los problemas, turnos y tokens relevantes. Con 82 horas-GPU equivalentes a H100 sobre 40 tareas simuladas de LIBERO y sin demostraciones, el modelo alcanza un 68,1% de éxito en LIBERO, frente al 45,6% del modelo base con las mismas herramientas.
 
-Es relevante para desarrolladores que busquen un modelo multimodal de contexto largo y coste de inferencia bajo, pero conviene advertir que el repositorio no tiene descargas ni valoraciones, no declara idiomas soportados y la model card no aporta información específica sobre esta copia concreta de los pesos.
+Es relevante ahora porque demuestra transferencia zero-shot desde un único simulador de brazo robótico a un simulador no visto, al gemelo digital de un humanoide G1-D y al robot real G1-D, manteniendo además sus capacidades generales, espaciales y agénticas. El modelo se distribuye con licencia Apache 2.0 y pipeline image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con MoE, Gated DeltaNet (atención lineal) y Qwen Sparse Attention; incluye codificador de visión y embeddings n-gram |
-| Parametros totales | 35B (más 20B de embeddings n-gram y 2B de MTP, según la model card) |
-| Parametros activos | 3B |
-| Longitud de contexto | 1.048.576 tokens (nativa) |
-| Tipos de cuantizacion | No disponible (el repositorio distribuye safetensors sin cuantizar según la información disponible) |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (según el modelo base Qwen4-35B-A3B; la model card no detalla la arquitectura interna) |
+| Parametros totales | 35B (según el identificador del modelo base Qwen4-35B-A3B; no verificado en la model card) |
+| Parametros activos | A3B, aproximadamente 3B activos (según el identificador del modelo base; no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (librería transformers) |
 
-Otros datos técnicos de la model card: dimensión oculta 2048; 40 capas con disposición 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)); vocabulario de 248.320 tokens (con padding); 256 expertos con 8 enrutados y 1 compartido activos, dimensión intermedia de experto 512; Gated DeltaNet con 32 cabezas lineales para V y 16 para QK, dimensión de cabeza 128; Qwen Sparse Attention con 16 cabezas Q y 2 KV, dimensión 256, RoPE de 64 dimensiones, indexador MQA con 4 cabezas de consulta y 1 de clave compartida, presupuesto de 512 bloques o 2048 tokens; Gated Residual con 4 ramas y rango de cuello de botella 256; MTP de 1 capa entrenado en varios pasos.
-
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos mecanismos de atención en un patrón repetido cada cuatro capas: tres bloques de Gated DeltaNet (atención lineal con estado recurrente) seguidos de un bloque de Qwen Sparse Attention con indexador MQA que selecciona un presupuesto de 512 bloques (2048 tokens). Cada bloque va seguido de una capa MoE de 256 expertos, de los que se activan 8 enrutados y 1 compartido. Los embeddings n-gram (bigramas y trigramas en la capa 2, con 10 millones de entradas) mejoran la calidad sin coste adicional de cómputo ni memoria de acelerador. El módulo MTP de una capa, entrenado con múltiples pasos, habilita decodificación especulativa.
+Simple-RUA parte del modelo base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) con aproximadamente 35B parámetros totales y unos 3B activos según su denominación. Sobre ese base se aplica un fine-tuning con reinforcement learning denominado RUPO (Robot-Use Policy Optimization), que centra la señal de crédito en los problemas, turnos y tokens que realmente importan durante la interacción con el entorno.
 
-Según la model card, el modelo pasa por fases de preentrenamiento y postentrenamiento, y está orientado a tareas agénticas de largo horizonte, con mejoras en eficiencia de tokens (menos rondas de interacción y razonamiento más conciso). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La documentación menciona niveles de esfuerzo de razonamiento diferenciados, pero no se especifica su implementación.
+El entrenamiento se realizó exclusivamente sobre 40 tareas simuladas de LIBERO, sin demostraciones ni habilidades programadas, y consumió 32 GPU H20 durante 17,2 horas (82 horas-GPU equivalentes a H100, menos del 0,3% de las 30.000 a 50.000 horas-GPU que reporta PEAR). Las herramientas utilizadas solo miden y ejecutan, con señales equivalentes a las de un robot real, sin planificador ni comprobación de éxito. El modelo aprende a alcanzar, recuperarse y finalizar tareas: antes del RL, un límite de tokens cortaba el 47,1% de los episodios de LIBERO; después, ninguno. Además, reduce el consumo a 23,1K tokens por episodio de LIBERO (frente a 46,6K antes del RL) y entre un 41% y un 53% menos que PEAR en la familia LIBERO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: el pipeline es `image-text-to-text`, con codificador de visión integrado.
-- Razonamiento de largo horizonte y tareas agénticas multi-paso, con niveles de esfuerzo de razonamiento separados.
-- Generación de código, incluidos entregables visuales y creativos (desarrollo frontend, modelado 3D y desarrollo de juegos con herramientas profesionales).
-- Contexto de hasta 1.048.576 tokens, adecuado para documentos extensos y sesiones agénticas prolongadas.
-- Decodificación especulativa mediante el módulo MTP de una capa.
-- Compatibilidad declarada con Hugging Face Transformers, vLLM, SGLang y TokenSpeed.
-- Soporte de tool calling: no se detalla explícitamente en la model card para el modelo abierto; la mención a herramientas integradas corresponde al servicio Qwen Cloud.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento multi-paso en el contexto de control robótico.
+- Comprensión de imagen y texto (pipeline image-text-to-text), necesaria para interpretar observaciones visuales del entorno.
+- Uso de herramientas (tool calling / function calling) para medir el estado y ejecutar acciones sobre el robot.
+- Comportamiento agéntico: planificación, seguimiento de objetivos, recuperación de errores y finalización de tareas.
+- Razonamiento espacial y capacidades generales mantenidas tras el RL (puntuaciones de 90,7 en general, 78,1 en espacial y 73,2 en agéntico).
+- Capacidad de operar con etiquetas think (modo de razonamiento interno) según el formato de interacción descrito en la model card.
+- Soporte multilingüe limitado al inglés.
 
 ## Casos de uso
 
-- Análisis de repositorios completos: con 1.048.576 tokens de contexto, el modelo puede ingerir un codebase entero y responder preguntas de arquitectura o localizar dependencias entre módulos sin trocear el código.
-- Agentes de automatización de flujos de trabajo: su orientación a tareas de largo horizonte y su bajo número de parámetros activos (3B) permiten ejecutar bucles agénticos multi-paso con coste de inferencia contenido.
-- Desarrollo frontend asistido: la combinación de capacidades de código y visión permite iterar sobre capturas de interfaz y generar o corregir componentes con retroalimentación visual.
-- Procesamiento de documentos extensos con imágenes: contratos, informes técnicos o expedientes con figuras y tablas, aprovechando el pipeline image-text-to-text y el contexto nativo de un millón de tokens.
-- Atención al cliente con historial largo: conversaciones multi-turno que requieren recordar interacciones previas y consultar documentación interna extensa en una sola ventana.
-- Modelado 3D y prototipado de juegos: generación de scripts y activos descritos en texto o imagen, con soporte para herramientas de software profesional según la model card.
-- Evaluación comparativa en investigación: al ser una redistribución con licencia Apache 2.0, puede servir como base para experimentos de cuantización o ajuste fino sobre la arquitectura Qwen4 MoE.
+- Manipulación robótica en simulación (LIBERO): el modelo resuelve tareas de brazo robótico mediante llamadas a herramientas que miden el estado y ejecutan acciones, alcanzando un 68,1% de éxito con 23,1K tokens por episodio.
+- Transferencia zero-shot a simuladores no vistos: en RoboLab, no utilizado en entrenamiento, eleva el éxito establecido del 20,8% al 35,8%, lo que permite desplegar el agente en nuevos entornos simulados sin reentrenar.
+- Control de humanoides en gemelo digital: en el gemelo digital del G1-D es el único agente comparado que completa algún episodio (32,5%), útil para validar políticas antes del despliegue físico.
+- Operación de robot real: en el Unitree G1-D real completa las tres tareas evaluadas (abrir un cajón y colocar un bloque, apilar bloques en un plato, clasificar bloques en contenedores y escribir en una pizarra) en una ejecución por tarea y sin demostraciones.
+- Automatización de tareas de pick-and-place en almacén: el modelo puede interpretar la escena, decidir la secuencia de acciones y recuperarse de fallos gracias a su bucle de razonamiento y a las herramientas de medición.
+- Integración como agente en pipelines de robótica con tool calling: al exponer herramientas de medición y ejecución, puede incrustarse en arquitecturas existentes de control robótico que reporten estado y reciban comandos.
+- Investigación en reinforcement learning para agentes encarnados: el bajo coste de entrenamiento (82 horas-GPU H100 equivalentes) y la ausencia de demostraciones lo hacen adecuado como base para experimentos de RL con crédito focalizado.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen con resultados de benchmarks (Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy), pero los valores numéricos no están disponibles en formato texto en la información proporcionada.
+| Benchmark | Simple-RUA | Modelo base Qwen4-35B-A3B | PEAR | Fast-RUA (receta SFT) |
+|---|---|---|---|---|
+| LIBERO (éxito establecido) | 68,1% | 45,6% | no disponible | no disponible |
+| LIBERO-PRO (éxito establecido) | 64,2% | no disponible | 47,4% | no disponible |
+| LIBERO-PRO (flag del simulador) | 67,2% | no disponible | 66,7% | no disponible |
+| RoboLab (éxito establecido) | 35,8% | 20,8% | no disponible | no disponible |
+| Gemelo digital G1-D | 32,5% | no disponible | 0% (ningún episodio) | no disponible |
+| G1-D real (tareas completadas) | 3/3 | no disponible | 0/3 | 1/3 (modelo 27B) |
+| General | 90,7 | 89,4 | no disponible | no disponible |
+| Espacial | 78,1 | 78,4 | no disponible | no disponible |
+| Agéntico | 73,2 | 71,6 | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks en formato tabular en la información disponible.
+Notas: LIBERO es el único conjunto de entrenamiento; el resto son evaluaciones zero-shot. El éxito es "Settled" (se cuenta solo si el objetivo se mantiene tras estabilizarse la escena), excepto en RoboTwin 2.0, que usa el flag del simulador. Los conjuntos LIBERO usan 10 veces el límite oficial de pasos. El modelo Fast-RUA de 27B entrenado con SFT y RL se compara en la página del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 113,7 GB en safetensors; con 35B parámetros totales más 20B de embeddings n-gram, la inferencia en precisión completa requiere varios aceleradores de 80 GB, pero no se han publicado cifras oficiales.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del repositorio, se necesitan GPUs de centro de datos (A100/H100 de 80 GB o superiores) para cargar los pesos sin cuantizar.
-- GPU de consumo: no se puede confirmar que quepa en RTX 4090 (24 GB) sin cuantización agresiva; no hay datos publicados.
-- Despliegue: Transformers, vLLM, SGLang y TokenSpeed, según la model card. No se mencionan llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles. La model card afirma mejoras de eficiencia por la atención lineal y el bajo número de parámetros activos, pero sin cifras.
+- El tamaño del repositorio es de 113,7 GB, coherente con pesos en safetensors de un modelo de aproximadamente 35B parámetros totales; no se dispone de datos de cuantización publicados.
+- Para inferencia en precisión completa (bf16/fp16) se estima un requisito de VRAM del orden de 70 GB o superior, lo que exige GPU de clase A100/H100 de 80 GB o reparto en varias GPU; esta estimación es aproximada y no está confirmada en la model card.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB) sin cuantización; no se han publicado pesos GGUF ni cuantizaciones oficiales.
+- Opciones de despliegue: al estar en formato transformers y safetensors, es compatible con vLLM, TGI y transformers; llama.cpp y Ollama requerirían conversión a GGUF no disponible oficialmente.
+- Latencia y throughput: no disponibles. El entrenamiento RL usó 32 GPU H20 durante 17,2 horas (82 horas-GPU equivalentes a H100).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Simple-RUA (Qwen4-35B-A3B) | 35B totales / 3B activos | 1.048.576 | Apache 2.0 | Repositorio HF con 0 descargas |
-| Qwen4-Max | No disponible | No disponible | No disponible | Servicio/blog de Qwen |
-| Qwen3.8-Flash-Next | No disponible | No disponible | No disponible | Mencionado en la model card |
+| Modelo | Parámetros | Contexto | LIBERO | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Simple-RUA | ~35B (MoE, ~3B activos) | no disponible | 68,1% | Apache 2.0 | Hugging Face (OneTN/Simple-RUA) |
+| PEAR | no disponible | no disponible | 47,4% (LIBERO-PRO, Settled) | no disponible | no disponible |
+| Fast-RUA (27B) | 27B | no disponible | 1/3 tareas reales G1-D | no disponible | no disponible |
+| Qwen4-35B-A3B (base) | ~35B (MoE, ~3B activos) | no disponible | 45,6% | no disponible | Hugging Face (Qwen/Qwen4-35B-A3B) |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+PEAR y Fast-RUA son los agentes comparados en la model card; no se dispone de sus especificaciones completas. Simple-RUA destaca por combinar un coste de entrenamiento RL muy reducido, ausencia de demostraciones y transferencia zero-shot a robot real.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio describe Qwen4-35B-A3B, no Simple-RUA: no hay documentación específica sobre qué cambios, ajustes o recortes introduce el autor del repositorio.
-- El repositorio no tiene descargas ni valoraciones, y su fecha de creación es reciente; no hay evidencia de uso en producción ni de validación por la comunidad.
-- No se declaran idiomas soportados; el rendimiento multilingüe es desconocido.
-- Riesgo de alucinación: no evaluado para esta copia concreta de los pesos.
-- Sesgos conocidos: no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero al tratarse de una redistribución conviene verificar la procedencia de los pesos y el cumplimiento de la licencia del modelo original.
-- El tamaño del repositorio (113,7 GB) implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
-- El contexto de un millón de tokens es nativo según la model card, pero no hay datos sobre degradación de calidad en longitudes extremas.
+- Entrenado exclusivamente en inglés; no se ha validado su comportamiento en otros idiomas.
+- El entrenamiento RL se realizó solo sobre 40 tareas simuladas de LIBERO; el rendimiento fuera de ese dominio depende de la transferencia zero-shot, que se ha demostrado en un número limitado de entornos y tareas.
+- Riesgo de alucinación en la interpretación de observaciones visuales y en la planificación de acciones; en robótica real esto puede traducirse en ejecuciones erróneas.
+- Las evaluaciones en robot real se hicieron con una sola ejecución por tarea, lo que limita la significancia estadística de los resultados.
+- No se han publicado datos de cuantización, longitud de contexto ni requisitos de hardware oficiales, lo que dificulta el despliegue en producción.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo base Qwen4-35B-A3B puede tener sus propias condiciones que conviene verificar antes de un uso comercial.
+- El modelo está orientado a robótica y agentes; su uso como modelo generalista de texto puede no estar optimizado y no se han publicado benchmarks generales más allá de las puntuaciones agregadas (general, espacial, agéntico).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OneTN/Simple-RUA
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud: https://www.qwencloud.com
-- Página de Qwen4-35B-A3B en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
-- Receta de vLLM para Qwen4-35B-A3B: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
-- TokenSpeed: https://lightseek.org/tokenspeed/
-- SGLang: https://www.sglang.io/
-- vLLM: https://vllm.ai/
-- Artificial Analysis: https://artificialanalysis.ai/
-- Leaderboard de APEX-Agents: https://www.mercor.com/apex/apex-agents-leaderboard/
+- Hugging Face: https://huggingface.co/OneTN/Simple-RUA
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Página del proyecto: https://lin-future.github.io/simple-rua/
+- Repositorio de código: https://github.com/Lin-future/simple-rua
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Aletheia Weaver 0.5B es un modelo de lenguaje especializado construido sobre la arquitectura Qwen2, desarrollado originalmente por el usuario ahrazzle y distribuido en formato GGUF por mradermacher. El modelo base cuenta con 494.032.768 parámetros (aproximadamente 0,5 mil millones), lo que lo sitúa en la categoría de modelos ultraligeros aptos para despliegue en hardware muy modesto, incluidos dispositivos de borde y CPU.
+Aletheia Weaver 0.5B es un modelo de lenguaje especializado de 0,5 mil millones de parametros, derivado de Qwen2.5-0.5B y ajustado por el autor ahrazzle sobre el dataset Aletheia-Specialists-Dataset-mlabs. Esta orientado a tareas de "cross-domain operators" y deteccion de "language smuggling", es decir, identificacion de contenido que intenta evadir controles mediante mezcla o cambio de idioma. La version aqui descrita es una cuantizacion estatica en formato GGUF publicada por mradermacher para su uso con llama.cpp y motores compatibles.
 
-La especialización declarada del modelo se orienta a la detección de "language smuggling" (contrabando de idioma) y a operadores de dominio cruzado ("cross-domain-operators"), según las etiquetas de la model card. Se trata de un modelo fusionado ("merged") que emplea técnicas descritas como "householder-orthogonal" en su construcción, un enfoque poco habitual que sugiere una combinación de pesos mediante transformaciones ortogonales en lugar de la fusión lineal convencional.
+El modelo conserva la arquitectura transformer de Qwen2.5-0.5B, con 494.032.768 parametros totales y licencia Apache 2.0. Su interes practico reside en el bajo coste de inferencia (los pesos cuantizados ocupan entre 0,4 y 0,6 GB en la mayoria de variantes) y en su especializacion en una tarea concreta de seguridad de contenido, lo que lo hace adecuado como clasificador o filtro ligero en pipelines de moderacion.
 
-El interés práctico de esta ficha reside en la disponibilidad de cuantizaciones estáticas GGUF listas para usar (desde Q2_K hasta f16), lo que permite ejecutar el modelo en entornos con recursos limitados. No obstante, la documentación publicada es muy escasa: no se detallan datos de entrenamiento, benchmarks ni composición del dataset más allá de la referencia al conjunto `aletheia-specialists-s95-datasets`. La licencia Apache 2.0 facilita su uso comercial, aunque la falta de evaluación pública limita su adopción en producción sin validación previa.
+No se dispone de informacion detallada sobre la longitud de contexto efectiva tras el ajuste, los idiomas soportados mas alla del ingles declarado en la model card, ni resultados de benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2) |
+| Arquitectura | Transformer (Qwen2.5-0.5B) |
 | Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 |
-| Idiomas soportados | ingles (segun model card) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); safetensors en el modelo base |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen2, un transformer decoder-only con atención causal estándar y normalización RMSNorm, tal como corresponde a la familia Qwen2.5 de la que deriva el enlace de licencia. Con 494 millones de parámetros, se trata de la variante de menor tamaño de dicha familia. La model card indica que el modelo es una fusión ("merged") y menciona "householder-orthogonal" como técnica asociada, lo que sugiere que los pesos se combinaron mediante transformaciones ortogonales de Householder, un método que preserva la norma de los vectores y puede reducir interferencias entre los modelos fusionados.
+El modelo base es Qwen2.5-0.5B, un transformer decoder-only denso de 0,5B parametros. Sobre el se ha aplicado un ajuste fino (merged) con el dataset Aletheia-Specialists-Dataset-mlabs, orientado a tareas de especialista en operadores entre dominios y deteccion de smuggling linguistico. La model card menciona la etiqueta "householder-orthogonal", que sugiere el uso de transformaciones ortogonales de Householder durante el ajuste, aunque no se detallan los hiperparametros, el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset (más allá de la referencia a `ahrazzle/aletheia-specialists-s95-datasets`), ni sobre si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. La etiqueta "specialist" y la mención a "language-smuggling-detection" indican un ajuste orientado a una tarea concreta, pero no se aportan detalles técnicos sobre dicho ajuste.
+No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La cuantizacion GGUF es estatica (quantize_version 2, output_tensor_quantised 1), sin variantes weighted/imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la etiqueta "conversational" y el pipeline declarado.
-- Detección de "language smuggling": capacidad especializada declarada en las etiquetas del modelo, orientada a identificar intentos de ocultar o introducir contenido en idiomas no esperados.
-- Operadores de dominio cruzado ("cross-domain-operators"): especialización declarada, sin documentación adicional sobre su funcionamiento.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Deteccion de "language smuggling" y contenido que intenta evadir filtros mediante cambio o mezcla de idioma.
+- Operadores entre dominios (cross-domain operators) segun las etiquetas del modelo.
+- Formato conversacional (chat) compatible con transformers.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido.
+- No se documenta soporte multimodal (vision, audio).
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Filtrado de contenido en pipelines de moderación: el modelo puede emplearse como clasificador ligero para detectar intentos de "language smuggling" en entradas de usuario, aprovechando su especialización declarada y su bajo coste computacional.
-- Preprocesamiento en sistemas de atención al cliente: al ser un modelo de 0,5B, puede ejecutarse en CPU para tareas de clasificación o enrutamiento de consultas antes de pasarlas a un modelo mayor.
-- Detección de anomalías lingüísticas en registros: su orientación a operadores de dominio cruzado podría aplicarse a la identificación de patrones inconsistentes en logs o transcripciones, aunque requiere validación empírica.
-- Prototipado rápido en entornos con recursos limitados: las cuantizaciones Q4_K_S y Q4_K_M (0,5 GB) permiten desplegar el modelo en Raspberry Pi o portátiles sin GPU para pruebas de concepto.
-- Investigación en técnicas de fusión de modelos: el uso declarado de transformaciones de Householder lo convierte en un caso de estudio para quienes investigan métodos de merging alternativos a la interpolación lineal.
-- Evaluación comparativa de cuantizaciones: la disponibilidad de 12 variantes GGUF permite analizar el impacto de la cuantización en un modelo pequeño, útil para calibrar pipelines de despliegue.
-- Generación de texto auxiliar en inglés: para tareas conversacionales simples donde no se requiera alta calidad, puede actuar como modelo de respaldo o generador de borradores.
+- Moderacion de contenido en foros y chats: el modelo puede actuar como clasificador ligero para detectar intentos de evasion de filtros mediante mezcla de idiomas, ejecutandose en CPU o GPU de gama baja gracias a sus cuantizaciones de 0,4-0,6 GB.
+- Filtro previo en pipelines de seguridad: integrado antes de un LLM mayor, descarta entradas sospechosas de smuggling linguistico y reduce coste de inferencia del modelo principal.
+- Clasificacion de tickets de soporte: al ser un modelo conversacional pequeno, puede etiquetar y enrutar consultas en ingles con baja latencia en entornos con recursos limitados.
+- Prototipado rapido de especialistas: sirve como base para experimentar con ajuste fino en tareas de deteccion o clasificacion especifica, dado su tamano reducido y licencia permisiva.
+- Despliegue en edge o dispositivos con poca VRAM: las variantes Q3_K_S y Q2_K (0,4 GB) permiten inferencia en GPUs integradas o CPU con llama.cpp.
+- Evaluacion de tecnicas de cuantizacion: el repositorio ofrece 12 variantes GGUF, util para comparar calidad y velocidad en tareas de clasificacion.
+- Investigacion en seguridad de LLM: como modelo especializado en deteccion de evasion linguistica, puede usarse como componente en estudios sobre robustez de filtros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,4 GB (Q2_K/Q3_K_S) y 1,1 GB (f16), según el tamaño de las cuantizaciones publicadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe holgadamente en GTX 1050 Ti, RTX 3050, RTX 4090, A100 o H100, aunque en estas últimas el modelo estará infrautilizado.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers con PyTorch.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño (0,5B), se espera throughput alto en CPU y muy alto en GPU, pero no se aportan cifras verificadas.
+- VRAM estimada para inferencia: entre 0,4 GB (Q2_K/Q3_K_S) y 1,1 GB (f16) solo para pesos; anadir margen para el contexto KV.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060); tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en GPUs integradas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y motores compatibles con GGUF; el modelo base en safetensors puede servirse con transformers, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano (0,5B) se espera baja latencia en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Aletheia Weaver 0.5B | 494 M | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en detección de language smuggling; documentación escasa |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens (según documentación pública de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo base generalista; contexto y benchmarks documentados |
-| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Variante ajustada para instrucciones; evaluación pública disponible |
-| SmolLM2-360M | 360 M | 8.192 tokens (según documentación pública) | Apache 2.0 | safetensors, GGUF | Alternativa ultraligera generalista con benchmarks publicados |
+| Aletheia Weaver 0.5B (este) | 494M | No disponible | Apache 2.0 | GGUF, safetensors | Especializado en smuggling linguistico y cross-domain operators |
+| Qwen2.5-0.5B | 494M | 32K (segun documentacion de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo base generalista; contexto y benchmarks publicados por Qwen |
+| SmolLM2-360M | 360M | No disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Alternativa generalista de tamano similar |
+| Gemma 2 2B | 2B | No disponible en esta ficha | Gemma Terms | safetensors, GGUF | Mayor tamano y calidad general, licencia mas restrictiva |
 
-La comparativa se limita a datos públicos de los modelos alternativos; para Aletheia Weaver no se dispone de contexto ni benchmarks verificables, por lo que la comparación de rendimiento no es posible.
+Nota: los datos de contexto y benchmarks de los modelos comparativos no provienen de la informacion proporcionada en esta busqueda y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Documentación muy escasa: no se detallan datos de entrenamiento, contexto, benchmarks ni composición del dataset, lo que impide evaluar su calidad de forma rigurosa.
-- Riesgo de alucinación elevado: los modelos de 0,5B tienen capacidad limitada de razonamiento y factualidad; no se recomienda su uso en tareas que requieran precisión factual sin verificación.
-- Sesgos conocidos: no documentados; al derivar de Qwen2 y entrenarse presumiblemente con datos en inglés, es probable que herede sesgos de dicho corpus, pero no hay información específica.
-- Limitación de idioma: la model card declara únicamente inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Contexto desconocido: al no especificarse la longitud de contexto, no se puede asumir la ventana de 32.768 tokens de Qwen2.5 sin verificación.
-- Especialización no validada: las capacidades de detección de "language smuggling" y operadores de dominio cruzado no cuentan con evaluación pública; deben validarse antes de usarse en producción.
-- Licencia: Apache 2.0 permite uso comercial, pero el enlace de licencia apunta a Qwen2.5-0.5B, por lo que conviene revisar los términos heredados del modelo base.
-- Fecha de creación futura (2026-11-26): el repositorio presenta metadatos con fechas posteriores a la actualidad, lo que puede indicar errores de catalogación o manipulación de metadatos; conviene verificar la integridad del repositorio.
+- Modelo muy pequeno (0,5B): capacidad de razonamiento y generacion limitada en comparacion con modelos de mayor tamano.
+- Entrenado y declarado solo en ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Riesgo de alucinacion elevado en tareas generativas abiertas, propio de su escala.
+- La especializacion en deteccion de smuggling linguistico puede introducir sesgos hacia falsos positivos en textos multilingues legitimos.
+- No hay benchmarks publicados que validen su eficacia real en la tarea objetivo.
+- Licencia Apache 2.0 permisiva para uso comercial, heredada del modelo base Qwen2.5-0.5B; revisar los terminos del modelo base.
+- Las cuantizaciones Q2_K y Q3_K_S reducen la calidad; para produccion se recomienda Q4_K_M o superior.
+- No se dispone de informacion sobre la longitud de contexto efectiva tras el ajuste.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/aletheia-weaver-0.5b-GGUF
-- Modelo base: https://huggingface.co/ahrazzle/aletheia-weaver-0.5b
-- Dataset referenciado: https://huggingface.co/datasets/ahrazzle/aletheia-specialists-s95-datasets
-- Licencia Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE
-- Página de overview del cuantizador: https://hf.tst.eu/model#aletheia-weaver-0.5b-GGUF
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/aletheia-weaver-0.5b-GGUF
+- Modelo base (merged): https://huggingface.co/ahrazzle/Qwen2.5-0.5B-Aletheia-Weaver-merged-mlabs
+- Dataset: https://huggingface.co/datasets/ahrazzle/Aletheia-Specialists-Dataset-mlabs
+- Modelo Qwen2.5-0.5B original: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE
+- Pagina de solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

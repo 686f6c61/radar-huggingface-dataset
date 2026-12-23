@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "zubairH123/tinydocs-lm-600k",
+  "slug": "zubairh123-tinydocs-lm-600k",
+  "author": "zubairH123",
+  "url": "https://huggingface.co/zubairH123/tinydocs-lm-600k",
+  "created_at": "2026-12-23T07:38:29.000Z",
+  "updated_at": "2026-12-23T07:40:23.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "numpy",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "numpy",
+    "safetensors",
+    "char-mlp",
+    "small-language-model",
+    "tiny-language-model",
+    "character-level",
+    "language-modeling",
+    "train-from-scratch",
+    "dataset-size",
+    "data-scaling",
+    "learning-curve",
+    "cpu",
+    "nextjs",
+    "educational",
+    "text-generation",
+    "en",
+    "dataset:zubairH123/tinydocs-nextjs-clean-text",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 604487,
+  "parameters_human": "604487",
+  "storage_bytes": 15966716,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "TinyDocs Next.js Clean Text",
+      "metric": "Bits per character on held-out pages (lower is better)",
+      "value": 2.504
+    }
+  ],
+  "sources": []
+}

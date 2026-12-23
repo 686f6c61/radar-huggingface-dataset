@@ -5,7 +5,7 @@
   "author": "malaloon",
   "url": "https://huggingface.co/malaloon/PII-Tracer-ONNX-Q8",
   "created_at": "2026-11-17T13:47:22.000Z",
-  "updated_at": "2026-11-17T13:48:06.000Z",
+  "updated_at": "2026-12-21T13:24:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

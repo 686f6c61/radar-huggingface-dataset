@@ -2,97 +2,114 @@
 
 ## Resumen
 
-`kjarni-ai/whisper-small` es una réplica sin modificaciones de `openai/whisper-small`, el modelo de reconocimiento automático del habla de 244 millones de parámetros de la familia Whisper de OpenAI. Lo publica el proyecto Kjarni para ejecutarlo localmente desde su propia biblioteca nativa, sin necesidad de Python, PyTorch, ffmpeg ni CUDA. El modelo resuelve transcripción de voz a texto en 99 idiomas y traducción de cualquiera de ellos al inglés.
+`kjarni-ai/whisper-small` es un reempaquetado sin modificaciones de `openai/whisper-small`, el modelo de reconocimiento automático del habla (ASR) de OpenAI, publicado por kjarni-ai para su uso con la librería nativa Kjarni. El modelo resuelve transcripción de voz a texto en 99 idiomas de forma totalmente offline, sin necesidad de runtime de Python, PyTorch, ffmpeg ni CUDA.
 
-La relevancia de esta ficha radica en que el checkpoint es idéntico byte a byte al original de OpenAI (revisión `973afd24965f72e36ca33b3055d56a652f456b4d`), pero se distribuye únicamente en formato safetensors y con una model card propia orientada al ecosistema Kjarni. Es el modelo por defecto de esa biblioteca y el más pequeño de la familia Whisper que mantiene calidad aceptable en la mayoría de idiomas.
+La arquitectura es la de Whisper original: un transformer encoder-decoder entrenado sobre pares audio-texto, con 241.734.912 parámetros y pesos en formato safetensors. El repositorio ocupa aproximadamente 1,0 GB y el modelo pesa unos 970 MB, descargándose en el primer uso.
 
-Arquitectura transformer encoder-decoder con 241.734.912 parámetros, ventana de audio de 30 segundos procesada en ventanas sucesivas para grabaciones de cualquier duración, y licencia Apache 2.0.
+Su relevancia actual radica en la distribución: permite ejecutar ASR multilingüe de calidad razonable en entornos sin dependencias pesadas, con bindings nativos para Python, Rust, C#, C++ y Go, y aceleración por GPU vía Vulkan, Metal o DirectX 12 (incluyendo GPU de AMD, Intel y Apple, no solo NVIDIA). La licencia Apache 2.0 facilita su integración comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper) |
-| Parametros totales | 241.734.912 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 segundos por segmento; grabaciones de cualquier duración procesadas en ventanas sucesivas |
-| Tipos de cuantizacion | no disponible (el repo distribuye safetensors en precisión original; la cuantización depende del runtime) |
+| Parámetros totales | 241.734.912 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | Ventanas de audio de 30 segundos (procesamiento por segmentos) |
+| Tipos de cuantización | no disponible (pesos safetensors; el runtime Kjarni puede aplicar cuantización, no especificada) |
 | Idiomas soportados | 99 idiomas, entre ellos en, zh, de, es, ru, ko, fr, ja, pt, tr, pl, ca, nl, ar, sv, it, id, hi, fi, vi, he, uk, el, ms, cs, ro, da, hu, ta, no, th, ur, hr, bg, lt, la, mi, ml, cy, sk, te, fa, lv, bn, sr, az, sl, kn, et, mk, br, eu, is, hy, ne, mn, bs, kk, sq, sw, gl, mr, pa, si, km, sn, yo, so, af, oc, ka, be, tg, sd, gu, am, yi, lo, uz, fo, ht, ps, tk, nn, mt, sa, lb, my, bo, tl, mg, as, tt, haw, ln, ha, ba, jw, su |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors); se omiten las copias PyTorch, TensorFlow y Flax |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Whisper-small emplea la arquitectura estándar de la familia Whisper: un encoder transformer que procesa espectrogramas mel de 30 segundos y un decoder autorregresivo que genera tokens de texto, con tokens especiales para idioma, tarea (transcripción o traducción) y marcas de tiempo. El modelo tiene 244 millones de parámetros y se entrenó sobre audio débilmente supervisado a gran escala procedente de internet, con 680.000 horas de audio etiquetado según la documentación original de Whisper.
+El modelo es exactamente `openai/whisper-small` sin cambios en pesos ni arquitectura. Whisper emplea un transformer encoder-decoder: el encoder procesa espectrogramas Mel de audio en ventanas de 30 segundos y el decoder genera tokens de texto de forma autorregresiva. El modelo soporta detección automática de idioma a partir de los primeros 30 segundos de audio, o fijado explícito mediante el parámetro `language`.
 
-Esta réplica no introduce cambios en el modelo: `model.safetensors`, `config.json`, `generation_config.json`, `preprocessor_config.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`, `added_tokens.json`, `special_tokens_map.json` y `normalizer.json` son idénticos byte a byte a los de `openai/whisper-small`. La única diferencia es la model card y la omisión de las copias en otros formatos. No se dispone de información sobre detalles de RLHF, DPO o composición exacta del dataset en la información proporcionada.
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, número de tokens, composición ni si se aplicó RLHF o DPO. La model card referencia el paper arXiv:2212.04356 (Radford et al., 2022) como base técnica. La innovación destacable de este repositorio no está en el modelo sino en el runtime: Kjarni ejecuta la inferencia de forma nativa sin PyTorch ni ffmpeg, con soporte de GPU mediante Vulkan, Metal y DirectX 12, y añade funcionalidades como timestamps por palabra, diarización de hablantes (con Nemotron 3 Diarization) y salida en SRT y WebVTT.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 99 idiomas, con detección automática del idioma a partir de los primeros 30 segundos o fijado manual mediante el parámetro `language`.
-- Traducción de voz en cualquiera de los 99 idiomas al inglés mediante `translate=True` o `--translate`.
+- Transcripción de voz a texto en 99 idiomas, con detección automática de idioma o fijado manual.
+- Traducción de voz a inglés desde cualquiera de los idiomas soportados (`translate=True` o `--translate`).
 - Procesamiento de grabaciones de cualquier duración mediante segmentación en ventanas de 30 segundos.
-- Lectura de WAV, MP3, FLAC, Ogg Vorbis, M4A, MP4 y AAC sin ffmpeg.
-- Marcas de tiempo por palabra mediante `word_timestamps=True`.
-- Diarización de hablantes mediante `speakers=True`, que etiqueta quién pronuncia cada segmento y palabra usando Nemotron 3 Diarization.
-- Generación de subtítulos en formatos SRT y WebVTT (`--format srt`, `--format vtt` o `result.to_srt()`).
-- Ejecución en GPU mediante Vulkan, Metal o DirectX 12, con soporte para GPU AMD, Intel, Apple y NVIDIA sin CUDA.
-- API disponible en línea de comandos, Python, Rust, C# (con `dotnet add package Kjarni`), C++23 y Go.
+- Lectura nativa de WAV, MP3, FLAC, Ogg Vorbis, M4A, MP4 y AAC sin ffmpeg.
+- Timestamps por palabra (`word_timestamps=True`).
+- Diarización de hablantes (`speakers=True`), etiquetando quién dice cada segmento y palabra.
+- Exportación a SRT y WebVTT (`--format srt`, `--format vtt`, `result.to_srt()`).
+- Ejecución en GPU sin CUDA: Vulkan, Metal o DirectX 12 (NVIDIA, AMD, Intel y Apple).
+- API nativa en Python, Rust, C#, C++23 y Go, además de CLI.
+- Funcionamiento completamente offline tras la descarga inicial.
 
 ## Casos de uso
 
-- Subtitulado automático de vídeo y audio: el modelo genera SRT y WebVTT directamente desde la línea de comandos con `--format srt`, lo que permite integrarlo en pipelines de publicación de contenido sin dependencias externas de ffmpeg.
-- Transcripción offline en aplicaciones de escritorio: al ejecutarse con la biblioteca nativa Kjarni sin Python ni CUDA, es adecuado para herramientas de escritorio en Windows, macOS y Linux que necesiten dictado o transcripción sin conexión.
-- Actas y notas de reuniones: la segmentación en ventanas de 30 segundos permite procesar reuniones de cualquier duración, y la diarización con `speakers=True` etiqueta quién habla en cada segmento.
-- Traducción de contenido audiovisual al inglés: con `translate=True`, cualquier grabación en uno de los 99 idiomas se convierte en transcripción en inglés, útil para archivos y catálogos multilingües.
-- Atención al cliente y análisis de llamadas: la transcripción con marcas de tiempo por palabra facilita la búsqueda y el análisis de conversaciones grabadas en centros de contacto.
-- Accesibilidad: generación de subtítulos para vídeos educativos o institucionales en múltiples idiomas, con detección automática del idioma de origen.
-- Procesamiento por lotes en servidores sin GPU NVIDIA: al usar Vulkan, Metal o DirectX 12, puede desplegarse en infraestructura con GPU AMD, Intel o Apple, o incluso en CPU, para transcripción masiva de archivos.
+- Subtitulado automático de vídeo y audio: el modelo genera archivos SRT y WebVTT con timestamps por palabra, adecuado para pipelines de publicación de contenido en múltiples idiomas sin depender de servicios en la nube.
+- Transcripción de reuniones y llamadas: con segmentación en ventanas de 30 segundos y diarización de hablantes, permite obtener actas con atribución de intervenciones en entornos corporativos con requisitos de privacidad (procesamiento local).
+- Atención al cliente basada en voz: integración en aplicaciones de escritorio o servidores sin Python para convertir consultas de voz en texto antes de pasarlas a un sistema de tickets o chatbot, con soporte de 99 idiomas.
+- Indexación y búsqueda de archivos de audio: transcripción masiva offline de grabaciones de podcast, entrevistas o archivos históricos para construir índices de texto buscables.
+- Accesibilidad en aplicaciones: generación de subtítulos en tiempo casi real para vídeos y videollamadas en aplicaciones nativas (Rust, C++, C# o Go) sin añadir dependencias de Python o PyTorch.
+- Traducción de contenido hablado a inglés: uso de `translate=True` para convertir discurso en cualquiera de los 99 idiomas a texto en inglés, útil en flujos de documentación o análisis de contenido extranjero.
+- Procesamiento en el borde (edge): despliegue en dispositivos con GPU integrada (Intel, AMD, Apple) gracias al backend Vulkan/Metal/DirectX 12 sin CUDA, para asistentes de voz locales en kioscos o dispositivos empotrados.
+- Anotación de datasets de voz: generación de transcripciones y timestamps por palabra en pipelines de investigación, con ejecución local para cumplir con restricciones de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Word error rate (%) en FLEURS, 200 clips por idioma, con el idioma indicado al modelo y normalización estándar de Whisper, todo ejecutado a través de Kjarni:
+
+| Idioma | Parakeet TDT 0.6B v3 | Qwen3-ASR 0.6B | Whisper large-v3-turbo | Whisper small |
+|---|---|---|---|---|
+| Inglés | 6,4 | 5,8 | 6,3 | 9,9 |
+| Francés | 6,9 | 9,7 | 7,2 | 15,8 |
+| Alemán | 7,6 | 9,0 | 6,9 | 13,1 |
+| Español | 5,2 | 6,4 | 4,7 | 7,4 |
+| Danés | 20,1 | 39,3 | 15,1 | 38,7 |
+| Sueco | 17,7 | 36,7 | 11,0 | 25,5 |
+| Noruego | no disponible | no disponible | 10,6 | 26,9 |
+| Finés | 15,5 | 50,7 | 10,8 | 29,8 |
+| Islandés (45 clips) | no disponible | no disponible | 23,0 | 79,3 |
+| Checo | 14,5 | 47,3 | 14,5 | 44,2 |
+
+Una celda vacía en la fuente indica un idioma que el modelo no acepta. La metodología completa está en `bench/SPEECH_WER.md` del repositorio Kjarni. No se han publicado datos de velocidad o throughput en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El modelo pesa aproximadamente 970 MB en safetensors; el consumo en memoria depende del runtime y de la precisión empleada.
-- GPU recomendadas: no se especifican modelos concretos. La biblioteca Kjarni soporta GPU AMD, Intel, Apple y NVIDIA mediante Vulkan, Metal o DirectX 12, sin CUDA.
-- Compatibilidad con GPU de consumo: el tamaño de ~970 MB sugiere que cabe en GPU de consumo, pero no se proporcionan cifras de VRAM ni modelos concretos en la información disponible.
-- Opciones de despliegue: biblioteca Kjarni (CLI, Python, Rust, C#, C++23, Go) con ejecución en CPU o GPU mediante `--gpu` o `device="gpu"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo pesa unos 970 MB en safetensors; en inferencia con precisión nativa se estima en torno a 1-2 GB de memoria, aunque no se especifica en la documentación disponible.
+- GPU recomendadas: no se indican modelos concretos en la información proporcionada. El soporte GPU es genérico mediante Vulkan, Metal o DirectX 12, lo que cubre GPU NVIDIA, AMD, Intel y Apple.
+- Cabe en GPU consumer: sí, por tamaño (menos de 1 GB de pesos) es apto para GPU de gama media y baja, aunque no se detallan modelos concretos.
+- Opciones de despliegue: runtime nativo Kjarni (CLI, Python, Rust, C#, C++23, Go). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto de audio | Licencia | WER medio (FLEURS, idiomas comunes) | Disponibilidad |
 |---|---|---|---|---|---|
-| kjarni-ai/whisper-small | 241.734.912 | Ventana de audio de 30 s | 99 | Apache 2.0 | Hugging Face, runtime Kjarni |
-| openai/whisper-small | 241.734.912 | Ventana de audio de 30 s | 99 | Apache 2.0 | Hugging Face, pesos en safetensors, PyTorch, TensorFlow y Flax |
-| openai/whisper-base | no disponible en la información | Ventana de audio de 30 s | 99 | Apache 2.0 | Hugging Face |
-| openai/whisper-medium | no disponible en la información | Ventana de audio de 30 s | 99 | Apache 2.0 | Hugging Face |
+| kjarni-ai/whisper-small | 241,7 M | Ventanas de 30 s | Apache 2.0 | 9,9 (en), 7,4 (es), 13,1 (de), 15,8 (fr) | Hugging Face + runtime Kjarni |
+| Whisper large-v3-turbo | no disponible | Ventanas de 30 s | no disponible | 6,3 (en), 4,7 (es), 6,9 (de), 7,2 (fr) | runtime Kjarni |
+| Parakeet TDT 0.6B v3 | 0,6 B | no disponible | no disponible | 6,4 (en), 5,2 (es), 7,6 (de), 6,9 (fr) | runtime Kjarni |
+| Qwen3-ASR 0.6B | 0,6 B | no disponible | no disponible | 5,8 (en), 6,4 (es), 9,0 (de), 9,7 (fr) | runtime Kjarni |
 
-La diferencia principal frente a `openai/whisper-small` es el formato de distribución y el runtime: esta réplica omite las copias en PyTorch, TensorFlow y Flax y se orienta a la biblioteca Kjarni. Los pesos son idénticos. Los datos de `whisper-base` y `whisper-medium` no están disponibles en la información proporcionada.
+En los idiomas de alto recurso (inglés, español, alemán, francés), whisper-small obtiene WER entre 7,4 y 15,8 puntos, claramente por detrás de whisper-large-v3-turbo, Parakeet y Qwen3-ASR, a cambio de un tamaño menor. En idiomas de menor recurso (danés, sueco, finés, checo, islandés), la brecha es muy amplia: whisper-small alcanza 79,3 en islandés frente a 23,0 de large-v3-turbo. Parakeet y Qwen3-ASR no cubren varios de esos idiomas.
 
 ## Limitaciones y advertencias
 
-- Al ser una réplica sin modificaciones, hereda todas las limitaciones del Whisper original de OpenAI, incluida la tendencia conocida a alucinar texto en segmentos con silencio o ruido.
-- La detección automática de idioma se basa en los primeros 30 segundos; en grabaciones con cambios de idioma o audio deficiente puede fallar, por lo que conviene fijar `language` manualmente.
-- La ventana de procesamiento es de 30 segundos; grabaciones más largas se segmentan, lo que puede introducir cortes en palabras o frases.
-- No se dispone de información sobre sesgos específicos en la documentación proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones de la biblioteca Kjarni y del modelo de diarización Nemotron 3 Diarization si se usa `speakers=True`.
-- No se han publicado benchmarks en la información disponible, por lo que no es posible verificar el rendimiento frente a otras alternativas.
-- La model card sustituye a la de OpenAI; para detalles sobre el entrenamiento y las limitaciones originales conviene consultar la documentación de `openai/whisper-small`.
+- Precisión inferior a modelos más grandes: el WER en inglés (9,9) y en idiomas europeos es notablemente peor que el de whisper-large-v3-turbo, Parakeet o Qwen3-ASR; el modelo es adecuado para aplicaciones donde el coste computacional o el tamaño importan más que la calidad máxima.
+- Rendimiento muy degradado en idiomas de baja representación: 79,3 de WER en islandés, 44,2 en checo, 38,7 en danés. No es recomendable para transcripción de calidad en esos idiomas.
+- Riesgo de alucinación en audio: como todos los modelos Whisper, puede generar texto inventado ante silencios, ruido o audio musical; no se documenta en la ficha un mecanismo de mitigación.
+- Sesgos: no se documentan sesgos específicos en la información disponible, pero al ser un modelo de OpenAI sin modificaciones, hereda los sesgos del entrenamiento original.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, siempre que se respeten las condiciones de atribución de la licencia.
+- Dependencia del runtime Kjarni: aunque los pesos son safetensors y el modelo base es estándar, las funcionalidades descritas (diarización, timestamps, backend GPU sin CUDA) dependen de la librería Kjarni; no se documenta compatibilidad con otros runtimes.
+- Ventana de audio de 30 segundos: los audios largos se procesan por segmentos, lo que puede introducir cortes en palabras o pérdida de contexto entre ventanas.
+- No se dispone de información sobre cuantización, latencia ni throughput, lo que dificulta la planificación de capacidad en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/whisper-small
+- Hugging Face: https://huggingface.co/kjarni-ai/whisper-small
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Guía de Whisper en Python offline: https://kjarni.ai/blog/speech-to-text-python/
-- Documentación de Kjarni: https://kjarni.ai
-- Repositorio de Kjarni: https://github.com/kjarni-ai/kjarni
-- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
-- Ejemplos de Kjarni: https://github.com/kjarni-ai/kjarni-examples
-- Ejemplo Python de transcripción: https://github.com/kjarni-ai/kjarni-examples/tree/main/python-speech-to-text
-- Paquete Go: https://github.com/kjarni-ai/kjarni-go
+- Paper Whisper (arXiv:2212.04356): https://arxiv.org/abs/2212.04356
+- Guía de uso: https://kjarni.ai/blog/speech-to-text-python/
+- Documentación Kjarni: https://kjarni.ai
+- Comparativa Whisper vs Parakeet vs Qwen3-ASR: https://kjarni.ai/blog/whisper-vs-parakeet/
+- Metodología de benchmarks: https://github.com/kjarni-ai/kjarni/blob/main/bench/SPEECH_WER.md
+- Repositorio Kjarni: https://github.com/kjarni-ai/kjarni
+- Ejemplos: https://github.com/kjarni-ai/kjarni-examples
+- Diarización Nemotron 3: https://huggingface.co/kjarni-ai/Nemotron-3-Diarization
 - Muestra de audio jfk.wav: https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav
-- Modelo de diarización: https://huggingface.co/kjarni-ai/Nemotron-3-Diarization
-- Paper de Whisper: arxiv:2212.04356

@@ -2,54 +2,52 @@
 
 ## Resumen
 
-Qwen3-0.6B es el modelo mas pequeno de la familia Qwen3, desarrollada por Alibaba Qwen. Se trata de un transformer denso de 0,6 mil millones de parametros disenado para generacion de texto y razonamiento ligero, pensado para entornos con recursos muy limitados. Esta ficha concreta, publicada por el usuario goodmai, es una conversion del modelo original al formato MLX para su ejecucion nativa en Apple Silicon.
+`goodmai/Qwen3-0.6B` es una conversion a formato MLX del modelo Qwen3-0.6B de Alibaba Qwen, publicada por el usuario goodmai en Hugging Face. El repositorio redistribuye los pesos del modelo original en el formato nativo de MLX (Apple Silicon), con el objetivo de ejecutar inferencia local en Macs con chip de la serie M sin necesidad de Python ni de CUDA. El modelo base Qwen3-0.6B es un transformer denso de 0,6 mil millones de parametros (751.632.384 segun los metadatos del Hub) orientado a generacion de texto y conversacion.
 
-El repositorio no contiene el modelo original de Qwen, sino una redistribucion en formato MLX (safetensors) orientada al ecosistema de Apple, con integracion con la herramienta Basalt (aplicacion macOS y CLI en Swift). Los pesos suman 751.632.384 parametros reales segun los safetensors, ligeramente por encima de la denominacion comercial de 0,6B, y el repositorio ocupa 1,5 GB.
+La relevancia de esta ficha es practica: se trata de un artefacto de distribucion (repackaging) mas que de un modelo nuevo. La model card no documenta datos de entrenamiento, benchmarks ni licencia propia; unicamente enlaza al modelo upstream `Qwen/Qwen3-0.6B` y a la aplicacion Basalt, un runtime en Swift 6.4 para Apple Silicon que expone una API compatible con OpenAI, Anthropic y MCP. Para evaluar el modelo en si, hay que remitirse al repositorio original de Qwen.
 
-Su relevancia practica reside en que permite ejecutar un modelo de la familia Qwen3 en un Mac con chip Apple Silicon sin depender de Python ni de CUDA, lo que facilita prototipado local, pruebas offline y despliegues de baja latencia en hardware de consumo. Al ser una conversion de terceros, conviene verificar la fidelidad respecto al modelo upstream antes de usarlo en produccion.
+El tamano del repositorio es de 1,5 GB, coherente con pesos en precision alta (bf16/fp16) para 751 millones de parametros mas ficheros auxiliares. No se dispone de informacion sobre cuantizaciones alternativas, idiomas soportados ni licencia en los metadatos proporcionados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3; detalles completos no disponibles en la informacion proporcionada) |
-| Parametros totales | 751.632.384 (segun safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer denso (Qwen3, segun el modelo upstream) |
+| Parametros totales | 751.632.384 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (el repo contiene pesos MLX en precision alta; tamano 1,5 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors (formato MLX) |
 | Libreria | mlx |
+| Pipeline | text-generation |
 | Tamano del repositorio | 1,5 GB |
-| Autor de la conversion | goodmai |
-| Modelo upstream | Qwen/Qwen3-0.6B |
+| Descargas / likes | 43 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna ni el proceso de entrenamiento de esta conversion. Por la denominacion y el modelo upstream referenciado (Qwen/Qwen3-0.6B), se trata de un transformer denso de la familia Qwen3, pero no se dispone en la informacion proporcionada de datos sobre numero de capas, dimensiones ocultas, mecanismo de atencion, tokens de entrenamiento, composicion del dataset ni fases de alineacion (RLHF/DPO).
+La model card de este repositorio no describe la arquitectura ni el proceso de entrenamiento. Por los metadatos y la referencia explicita al modelo upstream `Qwen/Qwen3-0.6B`, se trata de un transformer denso de la familia Qwen3 con 751.632.384 parametros, convertido a MLX para su ejecucion en Apple Silicon. La conversion a MLX implica que los tensores se almacenan en el formato que espera el framework `mlx` de Apple, con soporte para ejecucion en GPU unificada de los chips M1/M2/M3/M4.
 
-Lo unico verificable es que el repositorio es una conversion a MLX con pesos en safetensors, empaquetada para su uso con la herramienta Basalt (aplicacion macOS y CLI en Swift 6.4 para Apple Silicon, sin Python). No se documentan innovaciones tecnicas adicionales ni variaciones respecto al modelo original.
+No hay informacion proporcionada sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas especificas de esta version. Cualquier dato de ese tipo debe consultarse en la model card del modelo original de Qwen, que no forma parte de la informacion disponible en esta busqueda.
 
 ## Capacidades
 
-- Generacion de texto: al derivar de Qwen3-0.6B, se espera capacidad de generacion de texto general, aunque no se documentan capacidades especificas en la informacion proporcionada.
-- Razonamiento y matematicas: no disponible en la informacion proporcionada.
-- Generacion de codigo: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
-- Ejecucion nativa en Apple Silicon mediante MLX y la CLI `basalt serve --model goodmai/Qwen3-0.6B --rest`.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Ejecucion local en Apple Silicon mediante MLX, sin dependencia de Python si se usa el runtime Basalt.
+- Servidor local con API compatible con OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP (`basalt serve --mcp`), segun la model card.
+- Lanzamiento en un clic mediante el enlace de Basalt incluido en la model card.
+- No se documentan capacidades de vision, audio, tool calling nativo, modo de razonamiento ni agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado local en macOS: ejecutar el modelo con `basalt serve` en un Mac con Apple Silicon permite probar flujos de generacion de texto sin instalar Python ni dependencias CUDA, gracias al backend MLX.
-- Pruebas de integracion de APIs REST: la CLI expone un servidor REST (`--rest`), lo que facilita conectar el modelo a aplicaciones locales o scripts de prueba que consuman un endpoint HTTP.
-- Desarrollo offline en portatiles Apple: al ocupar 1,5 GB y ejecutarse de forma nativa, el modelo puede usarse en entornos sin conectividad para tareas de generacion de texto de baja complejidad.
-- Evaluacion comparativa de conversiones MLX: util para investigadores que quieran medir la fidelidad de una conversion de terceros frente al modelo upstream Qwen/Qwen3-0.6B antes de adoptar el formato MLX en su pipeline.
-- Generacion de texto auxiliar en aplicaciones de escritorio: por su tamano reducido, puede integrarse como asistente de texto embebido en apps macOS donde no sea viable cargar modelos mayores.
-- Educacion y experimentacion: su tamano (menos de 800 M de parametros) lo hace adecuado para estudiar el comportamiento de la familia Qwen3 en hardware de consumo y para ejercicios de ajuste fino o cuantizacion posteriores.
+- Prototipado rapido en Mac: ejecutar un modelo de 0,6B en local con `basalt serve --model goodmai/Qwen3-0.6B --rest` para probar prompts y flujos conversacionales sin GPU dedicada ni entorno Python.
+- Desarrollo de clientes compatibles con OpenAI: el endpoint `/v1/*` permite apuntar SDKs existentes (openai-python, openai-node) a un servidor local para pruebas de integracion sin coste de API.
+- Integracion con clientes Anthropic: el endpoint `/v1/messages` facilita probar aplicaciones escritas para la API de Anthropic contra un modelo local de bajo coste.
+- Orquestacion de herramientas via MCP: `basalt serve --mcp` expone el modelo como servidor MCP, util para experimentar con agentes locales que consumen herramientas del protocolo.
+- Filtrado y clasificacion de texto ligera: con 751M parametros y ejecucion en GPU unificada, es adecuado para tareas de etiquetado, resumen corto o reescritura en lotes pequenos sobre corpus locales.
+- Educacion y experimentacion: servir de base para comparar el rendimiento de MLX frente a llama.cpp o vLLM en el mismo hardware Apple Silicon, midiendo latencia y consumo.
+- Chat offline en portatil: asistente conversacional sin conexion para tareas de baja exigencia (borradores, preguntas frecuentes, generacion de snippets).
 
 ## Benchmarks y rendimiento
 
@@ -57,38 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: con 751.632.384 parametros y pesos en safetensors de 1,5 GB en el repositorio, la inferencia en precision nativa requiere del orden de 1,5 a 3 GB de memoria unificada; en cuantizaciones de 8 o 4 bits el consumo seria menor, aunque no se documentan cuantizaciones disponibles.
-- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (series M1, M2, M3, M4 en adelante); no se documenta soporte para GPU NVIDIA o AMD en esta conversion.
-- GPU de consumo: cabe holgadamente en cualquier Mac con Apple Silicon; no se documenta su ejecucion en GPU de consumo tipo RTX 4090 mediante este repositorio.
-- Opciones de despliegue: Basalt v0.11.0 (aplicacion macOS y CLI en Swift 6.4, sin Python) mediante `basalt serve --model goodmai/Qwen3-0.6B --rest`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
+- VRAM estimada: los pesos en precision alta ocupan aproximadamente 1,5 GB en disco; en memoria unificada de Apple Silicon se necesita ese espacio mas el overhead de KV cache y runtime, estimado en torno a 2-3 GB en total para contextos moderados.
+- GPU recomendadas: chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No es un modelo pensado para CUDA; el formato MLX no se ejecuta en GPUs NVIDIA sin conversion previa.
+- Cabe en consumer GPU: si, en cualquier Mac con Apple Silicon; en GPUs NVIDIA seria necesario reconvertir los pesos a safetensors estandar y usar llama.cpp o vLLM.
+- Opciones de despliegue: Basalt v0.11.0/v0.23.0 (Swift 6.4, macOS 27+, sin Python), `mlx_lm` de Apple, y conversion a GGUF para llama.cpp/Ollama si se requiere portabilidad.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/Qwen3-0.6B (esta ficha) | 751.632.384 | no disponible | safetensors (MLX) | no disponible | Hugging Face, 26 descargas |
-| Qwen/Qwen3-0.6B (upstream) | ~0,6B (segun denominacion) | no disponible | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Hugging Face (referenciado en la model card) |
-| Alternativas de tamano similar (p. ej. Llama 3.2 1B, Gemma 2 2B) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| goodmai/Qwen3-0.6B | 751.632.384 | No disponible | MLX safetensors | No disponible | Hugging Face (43 descargas) |
+| Qwen/Qwen3-0.6B (upstream) | 0,6B | No disponible | safetensors | No disponible en esta busqueda | Hugging Face |
+| Qwen2.5-0.5B | 0,5B | No disponible | safetensors, GGUF | No disponible en esta busqueda | Hugging Face |
+| Llama 3.2 1B | 1,2B | No disponible | safetensors, GGUF | No disponible en esta busqueda | Hugging Face |
 
-No se dispone de datos de rendimiento comparado en la informacion proporcionada; la unica comparacion verificable es frente al modelo upstream del que deriva esta conversion.
+La comparativa se limita a parametros y formato porque la informacion proporcionada no incluye datos de contexto, benchmarks ni licencias de los modelos alternativos. La diferencia principal de `goodmai/Qwen3-0.6B` frente al upstream es el formato MLX y el runtime Basalt asociado, no el modelo en si.
 
 ## Limitaciones y advertencias
 
-- Conversion de terceros: el repositorio lo publica el usuario goodmai, no el equipo de Qwen; no se garantiza paridad exacta con el modelo upstream.
-- Licencia no especificada en la informacion proporcionada: antes de cualquier uso comercial es imprescindible consultar la licencia del modelo original Qwen/Qwen3-0.6B y la del repositorio de conversion.
-- Idiomas no documentados: no se puede confirmar el soporte multilingue real de esta conversion.
-- Contexto no documentado: se desconoce la longitud maxima de contexto efectiva.
-- Dependencia de hardware Apple: el formato MLX limita su uso a Apple Silicon; no es portable directamente a CUDA.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no se documentan evaluaciones de fiabilidad.
-- Sesgos: no se documentan analisis de sesgo en la informacion proporcionada.
-- Madurez del repositorio: 26 descargas y 0 likes indican una adopcion muy baja; no hay evidencia de validacion por parte de la comunidad.
-- Fechas del repositorio: creado y actualizado en noviembre de 2026 segun los metadatos, lo que conviene contrastar con la cronologia real del modelo upstream.
+- Es un repackaging: la calidad, sesgos y capacidades dependen integramente del modelo upstream `Qwen/Qwen3-0.6B`, no documentado en esta ficha.
+- Licencia no disponible en los metadatos: antes de uso comercial hay que verificar la licencia del modelo original de Qwen y la del runtime Basalt, que la propia model card advierte que cada repositorio lleva su propia licencia de pesos.
+- Riesgo de alucinacion: con 0,6B parametros, la tasa de errores factuales es alta en tareas abiertas; no es adecuado para dominios que requieran precision sin verificacion.
+- Contexto e idiomas no documentados: no se puede asumir soporte multilingue ni una ventana de contexto concreta sin consultar el modelo upstream.
+- Portabilidad limitada: el formato MLX solo se ejecuta en Apple Silicon; para otros entornos hay que reconvertir pesos.
+- Modelo de muy baja popularidad (43 descargas, 0 likes): no hay validacion comunitaria ni issues conocidos que permitan evaluar su fiabilidad en produccion.
+- La model card incluye enlaces a terceros (Basalt, bas-alt.vercel.app) que deben tratarse como contenido no verificado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/goodmai/Qwen3-0.6B
 - Modelo upstream: https://huggingface.co/Qwen/Qwen3-0.6B
-- Demo de lanzamiento (Basalt): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3-0.6B&role=chat
-- Sitio web de Basalt: https://bas-alt.vercel.app
-- Repositorio Basalt (release v0.11.0): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Runtime Basalt (GitHub, v0.11.0): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Runtime Basalt (GitHub, v0.23.0): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Web de Basalt: https://bas-alt.vercel.app
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- Lanzador en un clic: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3-0.6B&role=chat
+- Indice en ModelScope: https://www.modelscope.ai/models/goodmai/Basalt

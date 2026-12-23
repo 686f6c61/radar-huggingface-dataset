@@ -2,76 +2,82 @@
 
 ## Resumen
 
-Perch-V2-Checkpoints es un repositorio de Hugging Face publicado por el usuario sammlapp que contiene checkpoints del modelo Perch V2 en formato Core ML. Perch es un modelo de clasificacion de audio de la familia desarrollada por Google Research, orientado a tareas de bioacustica como la identificacion de especies de aves a partir de grabaciones de sonido. Esta ficha se centra en la informacion disponible en el repositorio, que es muy limitada.
+Perch V2-Checkpoints es un repositorio de terceros (publicado por el usuario sammlapp) que redistribuye formatos alternativos de los checkpoints del clasificador bioacústico global Perch V2.0, desarrollado originalmente por Google (Bart van Merriënboer, Tom Denton y equipo). El modelo original se describe en el preprint arXiv:2508.04665, titulado "Perch 2.0: The bittern lesson for bioacoustics" (2025).
 
-El repositorio tiene un tamano de 0,2 GB, esta etiquetado con la licencia Apache 2.0 y el tag `coreml`, lo que indica que los pesos estan empaquetados para su ejecucion en el ecosistema de Apple (Core ML), no en formato safetensors o GGUF. No se proporciona model card descriptiva, pipeline, idiomas ni datos de rendimiento en la informacion disponible.
+El repositorio no contiene un modelo nuevo, sino conversiones de los pesos oficiales de Google a formatos consumibles por diferentes runtimes. En concreto, la model card indica que se incluye el formato CoreML, optimizado para hardware Apple Silicon. El propósito es facilitar el despliegue del clasificador bioacústico en dispositivos Apple sin depender del runtime original de Kaggle/TensorFlow.
 
-La relevancia de este repositorio es acotada: al tratarse de una publicacion sin descargas ni likes y sin documentacion tecnica, debe considerarse una fuente de pesos para entornos Apple mas que un modelo documentado y listo para produccion. Cualquier evaluacion rigurosa requeriria consultar la documentacion oficial del modelo Perch de Google.
+Es relevante ahora porque Perch V2.0 es una referencia en clasificación global de especies a partir de audio (bioacústica), y disponer de checkpoints en CoreML permite ejecutar inferencia local en Mac, iPhone o iPad, algo útil para investigadores de campo que necesitan procesar grabaciones sin conectividad. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible en la informacion proporcionada (clasificador bioacustico; arquitectura concreta no detallada) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible (se menciona formato CoreML optimizado para Apple Silicon) |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (tag `coreml`); tamano del repo 0,2 GB |
+| Formato de pesos | CoreML (unico formato incluido en este repo) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura, los datos de entrenamiento ni el proceso de ajuste en la model card del repositorio. El unico dato tecnico disponible es el tag `coreml`, que indica que los checkpoints estan exportados para Core ML y, por tanto, pensados para inferencia en dispositivos Apple. El tamano del repositorio (0,2 GB) sugiere pesos de un modelo de tamano pequeno o mediano, pero no permite inferir la arquitectura con rigor.
+La informacion proporcionada no detalla la arquitectura interna del modelo. Se sabe que Perch V2.0 es un clasificador bioacustico global de especies desarrollado por Google, referenciado en el preprint arXiv:2508.04665 ("Perch 2.0: The bittern lesson for bioacoustics"). El repositorio de sammlapp no incluye descripcion de la arquitectura, del dataset de entrenamiento, del numero de tokens ni de si se aplicaron tecnicas de RLHF o DPO; estos datos corresponderian al modelo original de Google, no a este repositorio de conversiones.
 
-No hay informacion sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. No se debe asumir ninguna de estas caracteristicas sin consultar la documentacion oficial del modelo Perch V2.
+La innovacion tecnica destacable de este repositorio es la conversion de los pesos a CoreML, lo que permite ejecucion optimizada en Apple Silicon (Neural Engine y GPU integrada). No se mencionan otras tecnicas (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
 
 ## Capacidades
 
-- No se documentan capacidades en la model card del repositorio.
-- Por el contexto del modelo Perch (clasificacion de audio y bioacustica), es previsible que los checkpoints esten orientados a tareas de clasificacion de audio, pero esto no se confirma en la informacion disponible.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la model card; el tag `coreml` sugiere despliegue en Apple.
+- Clasificacion global de especies a partir de audio (bioacustica), segun la descripcion del modelo original Perch V2.0.
+- Inferencia local en hardware Apple Silicon gracias al formato CoreML.
+- Procesamiento de grabaciones de audio para identificacion de especies; no es un modelo de texto ni multimodal en el sentido habitual.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingues.
+- Capacidades especiales: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Clasificacion de audio en aplicaciones iOS o macOS: al estar en formato Core ML, los checkpoints podrian integrarse en apps nativas de Apple para inferencia local de clasificacion de audio, aunque no se documenta la tarea exacta.
-- Bioacustica y monitorizacion de fauna: si los checkpoints corresponden al modelo Perch V2 de Google, podrian emplearse para identificar especies de aves en grabaciones, un caso de uso habitual de la familia Perch; requiere validar el modelo con datos propios.
-- Procesamiento en el dispositivo sin conexion: el formato Core ML permite ejecutar inferencia en dispositivos Apple sin depender de la nube, util en escenarios de campo con conectividad limitada.
-- Prototipado de pipelines de audio en entornos Apple: util para desarrolladores que quieran evaluar el modelo dentro del ecosistema Core ML antes de decidir un despliegue en produccion.
-- Investigacion academica en clasificacion de audio: como punto de partida para experimentos reproducibles, siempre que se documente la version exacta del checkpoint y se cite la fuente original.
-- Integracion en herramientas de analisis de sonido ambiental: potencial uso en aplicaciones de monitorizacion acustica, condicionado a la verificacion de la precision del modelo con datos reales.
+- Monitorizacion de biodiversidad en campo: investigadores con un Mac o un iPhone pueden ejecutar el clasificador CoreML sobre grabaciones de audio recogidas en campo para identificar especies sin necesidad de conexion a internet ni de enviar los datos a la nube.
+- Procesamiento por lotes de archivos de audio en Apple Silicon: uso del checkpoint CoreML para clasificar grandes volumenes de grabaciones acusticas aprovechando la aceleracion del Neural Engine.
+- Aplicaciones moviles de identificacion de aves: integracion del modelo CoreML en apps de iOS/iPadOS para clasificacion de cantos en tiempo real o diferido.
+- Investigacion academica reproducible: disponer de checkpoints en formato abierto (Apache 2.0) facilita la replicacion de experimentos de bioacustica en entornos Apple.
+- Sistemas de alerta temprana de especies: despliegue en estaciones de escucha con hardware Apple para detectar especies concretas (por ejemplo, aves raras o invasoras) a partir de audio continuo.
+- Educacion y divulgacion: aplicaciones didacticas que clasifican sonidos de la naturaleza en dispositivos Apple para aprendizaje o talleres de ciencia ciudadana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de precision, recall, F1 ni comparativas con otros modelos. Cualquier dato de rendimiento corresponderia al modelo original de Google (Perch V2.0), no documentado en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,2 GB) sugiere que los pesos caben en memoria de dispositivos consumer, pero no se confirma.
-- GPU recomendadas: no disponible. Al estar en formato Core ML, el despliegue natural es en hardware Apple (Apple Silicon, Neural Engine), no en GPU NVIDIA.
-- Compatibilidad con GPU consumer: previsiblemente si en equipos Apple con chip M1 o superior, aunque no se documenta.
-- Opciones de despliegue: Core ML (formato nativo del repositorio). vLLM, llama.cpp, Ollama y TGI no aplican a este formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,2 GB, lo que sugiere un modelo relativamente pequeno, pero no se especifica el consumo de memoria en inferencia.
+- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) por el formato CoreML; tambien podria ejecutarse en iPhone/iPad con Neural Engine.
+- Cabe en consumer GPU: si, en el ecosistema Apple; no se documenta compatibilidad con GPU NVIDIA o AMD en este repositorio.
+- Opciones de despliegue: CoreML (Core ML Tools, Xcode, Vision framework en Apple). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de rendimiento ni especificaciones que permitan comparar este repositorio con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Perch V2-Checkpoints (este repo) | no disponible | no disponible (audio) | no disponible | Apache 2.0 | Hugging Face (sammlapp) |
+| Perch V2.0 original (Google) | no disponible | no disponible (audio) | no disponible en esta ficha | no disponible en esta ficha | Kaggle Models (google/bird-vocalization-classifier) |
+| Alternativas de bioacustica | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con modelos alternativos de clasificacion bioacustica.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion tecnica: no hay informacion sobre arquitectura, entrenamiento, tarea objetivo ni metricas.
-- El repositorio no registra descargas ni likes, lo que impide valorar su adopcion o mantenimiento.
-- El formato Core ML limita el despliegue a entornos Apple; no es directamente utilizable en servidores Linux con GPU NVIDIA sin conversion.
-- No se especifica que version de Perch V2 contienen los checkpoints ni si estan cuantizados.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la procedencia de los pesos originales del modelo Perch de Google Research.
-- Riesgo de alucinacion y sesgos: no aplica de forma directa a un modelo de clasificacion, pero no hay informacion para evaluar sesgos en los datos de entrenamiento.
-- Para produccion, se recomienda consultar la documentacion oficial de Perch V2 y validar los checkpoints con un conjunto de evaluacion propio.
+- Este repositorio es una redistribucion de terceros (sammlapp) de los checkpoints de Google; no es el repositorio oficial del modelo. La fuente oficial es Kaggle Models (google/bird-vocalization-classifier).
+- Solo se incluye el formato CoreML; no hay safetensors, GGUF ni otros formatos en este repo.
+- No se documentan sesgos conocidos, riesgo de alucinacion (no es un modelo generativo de texto), limitaciones de idioma ni de contexto en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo original de Google en Kaggle antes de usarlo en produccion.
+- El repositorio tiene muy pocas descargas (45) y 0 likes, lo que indica poca validacion comunitaria; se recomienda contrastar la integridad de los pesos con la fuente oficial.
+- No se proporcionan instrucciones de uso, ejemplos de codigo ni metricas de evaluacion en la model card.
+- Al ser un modelo de audio, no aplican consideraciones de contexto de texto ni de multilingueismo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sammlapp/Perch-V2-Checkpoints
-- Documentacion oficial de Perch (Google Research): no disponible en la informacion proporcionada.
+- Modelo original en Kaggle: https://www.kaggle.com/models/google/bird-vocalization-classifier/
+- Preprint: van Merriënboer, Bart, et al. "Perch 2.0: The bittern lesson for bioacoustics." arXiv preprint arXiv:2508.04665 (2025). https://arxiv.org/abs/2508.04665

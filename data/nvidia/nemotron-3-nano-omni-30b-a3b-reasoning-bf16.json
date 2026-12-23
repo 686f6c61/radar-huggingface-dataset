@@ -25,12 +25,11 @@
     "arxiv:2604.24954",
     "license:other",
     "eval-results",
-    "deploy:azure",
     "deploy:sagemaker",
     "region:us"
   ],
   "likes": 452,
-  "downloads_30d": 98231,
+  "downloads_30d": 96542,
   "trending_score": 8,
   "parameters": 33015632214,
   "parameters_human": "33.02B",

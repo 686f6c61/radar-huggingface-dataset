@@ -2,103 +2,103 @@
 
 ## Resumen
 
-tiny-eco es un modelo de reconocimiento automatico del habla (ASR) en ingles desarrollado por n4ze3m, distribuido bajo licencia Apache-2.0. Se trata de un modelo extremadamente compacto, con 9.947.502 parametros (aproximadamente 9,9 millones), disenado para ejecutarse en un unico hilo de CPU tanto en Node.js como en el navegador. Su proposito es ofrecer transcripcion de audio y subtitulos en vivo sin necesidad de GPU ni infraestructura de servidor dedicada.
+tiny-eco es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por n4ze3m, diseñado para ejecutarse en un único hilo de CPU tanto en Node.js como en el navegador. Con 9,95 millones de parámetros, el modelo lee ficheros de audio y genera subtítulos en directo a partir de entrada de 16 kHz mono, lo que lo convierte en una alternativa extremadamente ligera frente a los modelos ASR basados en servidor.
 
-El modelo emplea una arquitectura de encoder Conformer de 16 capas con una capa CTC que puntua 256 word pieces por cada 40 ms de audio. Sobre esa base incorpora una innovacion propia denominada Logit-Residual Label-Context CTC: una cabeza ligera que anade una correccion a las puntuaciones del encoder utilizando los dos ultimos word pieces ya escritos, de modo que el encoder se ejecuta una sola vez. La decodificacion se realiza mediante una busqueda de prefijos asistida por una lista de palabras y una tabla de contexto de palabras (que palabras tienden a seguir a cuales).
+El modelo emplea una arquitectura Conformer de 16 capas con capa CTC que puntúa 256 word pieces cada 40 ms de audio, complementada con una cabeza de contexto de etiquetas que corrige las puntuaciones usando los dos word pieces previos (Logit-Residual Label-Context CTC) y un lector de búsqueda por prefijos asistido por una lista de palabras y una tabla de contexto. Su relevancia radica en que ofrece reconocimiento de voz funcional en entornos con recursos muy limitados (navegador, dispositivos embebidos) con un peso de apenas 20 MB en fp16.
 
-Su relevancia actual radica en la combinacion de un tamano minimo (el encoder en fp16 ocupa 20,1 MB) con un rendimiento competitivo en la Open ASR Leaderboard: un WER medio del 11,37 % en siete conjuntos de prueba publicos en ingles. Esto lo hace adecuado para escenarios de despliegue en el borde (navegador, dispositivos con recursos limitados) donde modelos ASR de cientos de millones de parametros no son viables.
+Junto al modelo principal, el repositorio incluye "Everyday Talk v6", un reconocedor de 14,88 millones de parámetros orientado a turnos de micrófono completos, con versiones anteriores (v1 a v5) accesibles desde una revisión previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer de 16 capas con capa CTC y cabeza Logit-Residual Label-Context CTC |
-| Parametros totales | 9.947.502 (aproximadamente 9,9 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio en ventanas de 40 ms por frame) |
-| Tipos de cuantizacion | fp16 (16 bits), fp32 (32 bits), int8 (8 bits) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 (codigo y pesos) |
-| Formato de pesos | ONNX (encoder), binario (cabeza y tabla de contexto), PyTorch (.pt), modelo BPE |
+| Arquitectura | Conformer de 16 capas con capa CTC y cabeza de contexto de etiquetas (Logit-Residual Label-Context CTC) |
+| Parametros totales | 9.947.502 (modelo principal); 14,88 M en Everyday Talk v6 |
+| Parametros activos | No es MoE |
+| Longitud de contexto | No disponible (modelo ASR, no de lenguaje; procesa audio en tramas de 40 ms) |
+| Tipos de cuantizacion | fp16 (20,1 MB), fp32 (39,7 MB), int8 (14,6 MB) |
+| Idiomas soportados | Ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (tiny-eco.fp16.onnx, tiny-eco.onnx, tiny-eco.int8.onnx); PyTorch (tiny-eco.pt); componentes binarios auxiliares (head.bin, context.bin, words.tsv.gz) y model.json |
 | Entrada | Audio mono a 16 kHz |
 | Salida | Palabras en minusculas, sin puntuacion, mayusculas ni digitos |
-| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de tres piezas. El encoder es un Conformer de 16 capas con una capa CTC que produce puntuaciones sobre 256 word pieces cada 40 ms de audio. La cabeza de contexto de etiquetas (label-context head) es un modulo pequeno que anade una correccion a esas puntuaciones basandose en los dos ultimos word pieces ya generados; el encoder sigue ejecutandose una sola vez, por lo que el coste computacional adicional es minimo. Finalmente, el lector (reader) realiza una busqueda de prefijos apoyada en una lista de palabras y una tabla de contexto de palabras que modela que terminos tienden a seguir a cuales.
+El modelo se compone de tres elementos: un encoder Conformer de 16 capas con capa CTC que emite puntuaciones sobre 256 word pieces cada 40 ms de audio; una cabeza de contexto de etiquetas (0,56 MB) que añade una corrección a esas puntuaciones usando los dos word pieces ya escritos, sin necesidad de ejecutar el encoder más de una vez; y un lector de búsqueda por prefijos asistido por una lista de palabras (0,98 MB comprimida) y una tabla de contexto de palabras (10,0 MB) que modela qué palabras tienden a seguir a cuáles. La lista de palabras y la tabla de contexto son datos almacenados, no pesos aprendidos.
 
-Los datos de entrenamiento incluyen LibriSpeech, Common Voice, People's Speech, VoxPopuli, YODAS y AMI (a traves de LoquaciousSet), Earnings-22 y un conjunto de datos privado creado por el autor que podria publicarse en el futuro. La lista de palabras y la tabla de contexto son datos almacenados, no pesos aprendidos; las frases sinteticas de la tabla de contexto fueron generadas por Claude Haiku. El autor senala que los conjuntos de prueba se leyeron muchas veces durante el desarrollo, por lo que no son datos no vistos. Los modelos ibm-granite/granite-speech-5.0-470m-turboctc y Reson8/Rumble-2-Flash ayudaron en el etiquetado y el entrenamiento, aunque no son necesarios para ejecutar el modelo. No se detalla en la informacion disponible el numero total de tokens de audio ni si hubo etapas de RLHF o DPO.
+El entrenamiento empleó LibriSpeech, Common Voice, People's Speech, VoxPopuli, YODAS, AMI (a través de LoquaciousSet), Earnings-22 y un conjunto de datos privado del autor. Para el etiquetado y el entrenamiento se usaron ibm-granite/granite-speech-5.0-470m-turboctc y Reson8/Rumble-2-Flash, aunque ninguno de los dos es necesario en inferencia. Las frases sintéticas de la tabla de contexto de palabras fueron generadas con Claude Haiku. No se especifica el número total de tokens de audio ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles sobre audio mono a 16 kHz.
-- Transcripcion de archivos de audio completos.
-- Generacion de subtitulos en vivo (live captions) con un retardo de aproximadamente 1,2 segundos respecto al hablante.
-- Ejecucion en un unico hilo de CPU, tanto en Node.js como en el navegador.
-- Decodificacion asistida por lista de palabras y tabla de contexto de palabras para mejorar la precision.
-- Salida de texto en minusculas, sin puntuacion, mayusculas ni digitos.
-- No dispone de soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio mas alla del ASR.
-- Capacidad multilingue limitada al ingles.
+- Reconocimiento automático del habla en inglés a partir de audio mono de 16 kHz.
+- Generación de subtítulos en directo con una latencia aproximada de 1,2 segundos respecto al hablante.
+- Transcripción de ficheros de audio completos mediante el script read.mjs.
+- Ejecución en un único hilo de CPU, en Node.js o en el navegador.
+- Salida en palabras en minúsculas (sin puntuación, mayúsculas ni dígitos).
+- Versión Everyday Talk v6 para turnos de micrófono completos, con votación entre lecturas a velocidades ligeramente distintas.
+- No soporta tool calling, agentes, visión ni audio de entrada distinto de voz en inglés.
 
 ## Casos de uso
 
-- Subtitulos en vivo en aplicaciones web: el modelo puede ejecutarse en el navegador mediante ONNX y generar subtitulos con un retardo de aproximadamente 1,2 segundos, sin necesidad de enviar audio a un servidor.
-- Transcripcion de reuniones y notas de voz en herramientas de escritorio basadas en Node.js: al ejecutarse en un solo hilo de CPU y ocupar apenas 20 MB en fp16, puede integrarse en aplicaciones Electron o CLI sin dependencias de GPU.
-- Asistentes de voz en dispositivos con recursos limitados: su tamano reducido permite desplegarlo en entornos de borde donde no hay GPU disponible.
-- Accesibilidad para personas con discapacidad auditiva: generacion de subtitulos en tiempo real en videos o retransmisiones con audio en ingles.
-- Procesamiento por lotes de archivos de audio en pipelines de bajo coste: la version int8 (14,6 MB) permite transcribir grandes volumenes en CPU con un coste computacional minimo.
-- Prototipado rapido de funcionalidades de voz en aplicaciones: la disponibilidad de pesos ONNX y un repositorio de codigo con scripts de ejemplo facilita la integracion y las pruebas.
-- Indexacion y busqueda de contenido hablado: transcripcion de archivos de audio para generar texto buscable en sistemas de gestion documental.
+- Subtitulado en directo en el navegador: el modelo puede generar live captions en una aplicación web sin backend, con 1,2 s de retraso, gracias a la ejecución en un hilo de CPU y a los pesos ONNX de 20 MB en fp16.
+- Transcripción local de notas de voz: para aplicaciones de escritorio o móvil que procesan ficheros WAV de 16 kHz sin enviar audio a la nube, reduciendo costes y cumpliendo requisitos de privacidad.
+- Accesibilidad en tiempo real: integración en herramientas de ayuda a personas con discapacidad auditiva que necesiten subtítulos continuos en inglés sobre equipos modestos.
+- Dictado por voz en editores de texto: el modelo transcribe turnos de micrófono completos con Everyday Talk v6, adecuado para aplicaciones de toma de notas donde no se requiere puntuación.
+- Procesamiento por lotes de grabaciones cortas: transcripción de comandos o consultas de voz en pipelines locales donde el coste por inferencia en GPU no está justificado.
+- Prototipado de asistentes de voz embebidos: el tamaño reducido (9,95 M de parámetros) permite desplegar ASR en Raspberry Pi o navegadores sin dependencias de servidor.
+- Análisis de llamadas o reuniones en inglés: transcripción de clips de conversación (evaluado en AMI, Earnings22, VoxPopuli) para extracción posterior de texto.
 
 ## Benchmarks y rendimiento
 
-Word error rate (%) en siete conjuntos de prueba publicos en ingles, con el scorer de la Open ASR Leaderboard:
+Word error rate (%) en siete conjuntos de test públicos en inglés, con el scorer del Open ASR Leaderboard:
 
 | Modelo | Mean | AMI | Earnings22 | GigaSpeech | SPGISpeech | URGENT 2024 | Monsoon | VoxPopuli |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | tiny-eco | 11,37 | 12,15 | 13,72 | 11,45 | 5,23 | 21,87 | 10,46 | 4,69 |
-| Sin la tabla de contexto de palabras | 11,86 | 12,58 | 14,63 | 11,85 | 5,55 | 22,46 | 11,11 | 4,86 |
+| Sin tabla de contexto de palabras | 11,86 | 12,58 | 14,63 | 11,85 | 5,55 | 22,46 | 11,11 | 4,86 |
 
-El autor advierte que estos conjuntos se leyeron muchas veces durante el desarrollo, por lo que no son datos no vistos. No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos mismos conjuntos.
+El autor advierte que estos conjuntos se leyeron repetidamente durante el desarrollo, por lo que no son datos no vistos. Para Everyday Talk v6 se reporta que, con su helper de micrófono, reconoció 3.619 de 4.074 comandos en Tiny Duo (frente a 3.596 con v5) y que en 8.261 clips de conversación con padding el WER bajó del 30,48% al 30,10%; la votación entre lecturas a velocidades distintas explica la mejora en conversación y aumenta la latencia, y los pesos de v5 con el mismo método de votación obtuvieron 30,03%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo esta disenado para ejecutarse en CPU.
-- GPU recomendadas: no aplica; el modelo no necesita GPU. Puede ejecutarse en cualquier CPU moderna.
-- Cabe en GPU de consumo: si, aunque no es necesario; el encoder fp16 ocupa 20,1 MB y el int8 14,6 MB, por lo que cabe en cualquier GPU, incluida una RTX 4090, pero su uso previsto es CPU.
-- Opciones de despliegue: ONNX Runtime (Node.js y navegador), PyTorch (pesos .pt disponibles), scripts propios del repositorio (read.mjs). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo ASR.
-- Latencia y throughput estimados: los subtitulos en vivo presentan un retardo de aproximadamente 1,2 segundos respecto al hablante. No se proporcionan cifras de throughput en la informacion disponible.
+- VRAM estimada: no requiere GPU; el modelo está pensado para CPU en un único hilo. El fichero principal en fp16 ocupa 20,1 MB y en int8 14,6 MB.
+- GPU recomendadas: no aplica; no se documentan requisitos de GPU.
+- Cabe en cualquier CPU consumer, incluidos entornos de navegador y dispositivos embebidos.
+- Opciones de despliegue: ONNX Runtime (Node.js o navegador), script read.mjs del repositorio, y pesos PyTorch (tiny-eco.pt) para uso con Python.
+- Latencia y throughput: los subtítulos en directo corren aproximadamente 1,2 s por detrás del hablante; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de benchmarks de modelos comparables en los mismos conjuntos de prueba. Como referencia de categoria, el propio autor cita ibm-granite/granite-speech-5.0-470m-turboctc (470 M de parametros) y Reson8/Rumble-2-Flash como modelos que ayudaron en el etiquetado y entrenamiento, pero no se ofrecen comparaciones de rendimiento ni especificaciones detalladas de estos en la informacion disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER medio (Open ASR LB) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tiny-eco | 9,9 M | no disponible | WER medio 11,37 % | Apache-2.0 | Hugging Face, ONNX, PyTorch |
-| ibm-granite/granite-speech-5.0-470m-turboctc | 470 M | no disponible | no disponible | no disponible | Hugging Face |
-| Reson8/Rumble-2-Flash | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| tiny-eco | 9,95 M | No aplica (ASR) | 11,37 | Apache-2.0 | Hugging Face + GitHub |
+| ibm-granite/granite-speech-5.0-470m-turboctc | 470 M | No aplica (ASR) | No disponible en la informacion | No disponible en la informacion | Hugging Face |
+| Reson8/Rumble-2-Flash | No disponible | No aplica (ASR) | No disponible en la informacion | No disponible en la informacion | Hugging Face |
+
+Los dos modelos citados por el autor se usaron para etiquetado y entrenamiento, no como alternativas de inferencia, y no se dispone de sus métricas comparativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo admite ingles; no soporta otros idiomas.
-- La entrada debe ser audio mono a 16 kHz.
-- La salida son palabras en minusculas: no genera puntuacion, mayusculas ni digitos.
-- Los acentos marcados, el ruido de fondo y los nombres nuevos son mas dificiles de transcribir.
-- Los subtitulos en vivo presentan un retardo de aproximadamente 1,2 segundos.
-- Los conjuntos de prueba se leyeron repetidamente durante el desarrollo, por lo que las metricas publicadas no reflejan rendimiento sobre datos no vistos.
-- La lista de palabras y la tabla de contexto son datos almacenados, no pesos aprendidos, lo que puede introducir sesgos derivados de su composicion.
-- El conjunto de datos privado de entrenamiento podria no publicarse, lo que limita la reproducibilidad completa del entrenamiento.
-- No se han documentado sesgos especificos en la informacion disponible.
-- La licencia Apache-2.0 permite uso comercial, pero deben respetarse las licencias de los conjuntos de datos de entrenamiento citados (AMI CC BY 4.0, YODAS CC BY 3.0, LibriSpeech CC BY 4.0, People's Speech CC BY y CC BY-SA, Earnings-22 CC BY-SA 4.0, LoquaciousSet CC BY 3.0 y CC BY 4.0).
+- Solo inglés y solo entrada de audio mono a 16 kHz.
+- La salida son palabras en minúsculas: sin puntuación, mayúsculas ni dígitos.
+- Peor rendimiento con acentos fuertes, ruido y nombres propios nuevos.
+- Los subtítulos en directo tienen unos 1,2 s de retraso.
+- Los benchmarks reportados se obtuvieron sobre conjuntos leídos repetidamente durante el desarrollo, por lo que no son mediciones en datos no vistos.
+- La lista de palabras y la tabla de contexto son datos almacenados, no pesos aprendidos; su procedencia incluye frases sintéticas generadas con Claude Haiku.
+- El conjunto de datos privado usado en entrenamiento puede no abrirse, lo que limita la reproducibilidad completa.
+- El modelo principal (raíz del repo) es el de 9,95 M para subtítulos; Everyday Talk v6 (14,88 M) es una variante distinta con su propio README y no aparece en la rama principal salvo la versión actual.
+- Licencia Apache-2.0 para código y pesos, sin restricciones comerciales conocidas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/n4ze3m/tiny-eco
+- Hugging Face: https://huggingface.co/n4ze3m/tiny-eco
 - Demo: https://tiny-eco.n4ze3m.com
-- Codigo: https://github.com/n4ze3m/tiny-eco
-- Documentacion de formato: FORMAT.md (en el repositorio)
-- Fuentes de datos: SOURCES.md (en el repositorio)
+- Código: https://github.com/n4ze3m/tiny-eco
+- Everyday Talk v6: https://huggingface.co/n4ze3m/tiny-eco/tree/main/everyday-talk-v6
+- README de Everyday Talk v6: https://huggingface.co/n4ze3m/tiny-eco/blob/main/everyday-talk-v6/README.md
+- Revision anterior (v1 a v5): https://huggingface.co/n4ze3m/tiny-eco/tree/32a49359dae4969f34fdd0433695af1534021ced
+- FORMAT.md: https://huggingface.co/n4ze3m/tiny-eco/blob/main/FORMAT.md
+- SOURCES.md: https://huggingface.co/n4ze3m/tiny-eco/blob/main/SOURCES.md
 - ibm-granite/granite-speech-5.0-470m-turboctc: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
 - Reson8/Rumble-2-Flash: https://huggingface.co/Reson8/Rumble-2-Flash

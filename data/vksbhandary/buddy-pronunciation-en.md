@@ -2,109 +2,103 @@
 
 ## Resumen
 
-Buddy-pronunciation-en es una conversión a ONNX con cuantización int8 del modelo `nrshoudi/speech_ocean_wav2vec_mdd`, un wav2vec2 (XLSR-53, aproximadamente 300 millones de parámetros) con cabeza CTC que transcribe habla en inglés a fonemas ARPAbet. Lo publica el usuario vksbhandary como componente del motor de evaluación de pronunciación de la aplicación de escritorio Buddy, que puntúa cómo pronuncia el usuario sin enviar el audio a ningún servidor. El problema que resuelve es concreto: dado un audio de habla y una secuencia de fonemas esperada, producir las puntuaciones CTC necesarias para calcular métricas de calidad de pronunciación (goodness of pronunciation, GOP) y detectar errores fonéticos.
+`buddy-pronunciation-en` es una conversión a ONNX con cuantización int8 de `nrshoudi/speech_ocean_wav2vec_mdd`, un modelo wav2vec2 (XLSR-53, en torno a 300 millones de parámetros) con cabeza CTC que transcribe habla en inglés a fonemas ARPAbet. El autor de esta versión es `vksbhandary`, y su aportación se limita al formato: exportación a ONNX y cuantización a int8, sin reentrenamiento ni ajuste fino posterior. El modelo original pertenece a `nrshoudi`.
 
-La relevancia del artefacto es fundamentalmente de despliegue: reduce el peso de 1,26 GB a unos 317 MB y permite inferencia en CPU a 0,045× tiempo real (4 segundos de audio en unos 0,2 segundos sobre cuatro hilos de un Apple M2 Max). No hay reentrenamiento ni ajuste fino: solo cambia el formato y la precisión numérica de los pesos. La licencia es Apache-2.0, heredada del modelo fuente, y el único idioma declarado es el inglés.
+Su propósito es la evaluación de pronunciación: no busca transcribir palabras, sino emitir puntuaciones logarítmicas por fonema que permiten calcular métricas de calidad de pronunciación (goodness-of-pronunciation, GOP) y detectar errores de pronunciación comparando la salida CTC con los fonemas esperados. Es relevante porque reduce el peso de 1,26 GB a unos 317 MB y permite inferencia en CPU a 0,045× tiempo real (4 segundos de audio en unos 0,2 segundos con cuatro hilos en un Apple M2 Max), lo que lo hace viable en dispositivos sin GPU.
 
-Es, por tanto, una pieza de infraestructura para evaluación de pronunciación en local, no un modelo de propósito general. Su valor depende enteramente de la calidad del modelo original y de la cadena de alineamiento forzado que el integrador construya alrededor de sus salidas CTC.
+La licencia es Apache-2.0, igual que el modelo fuente. El repositorio ocupa 0,3 GB y se distribuye con la librería `onnxruntime`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (XLSR-53) con cabeza CTC; conversión a ONNX con cuantización int8 |
-| Parametros totales | aproximadamente 300 M (modelo fuente wav2vec2-large-xlsr-53) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; entrada de audio a 16 kHz mono float32, normalizada por enunciado |
-| Tipos de cuantizacion | int8 (único artefacto publicado: `model.int8.onnx`) |
+| Arquitectura | wav2vec2 (XLSR-53) con cabeza CTC |
+| Parametros totales | ~300M (modelo fuente) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de audio a 16 kHz mono, normalizada por enunciado) |
+| Tipos de cuantizacion | int8 (ONNX) |
 | Idiomas soportados | inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.int8.onnx`, unos 317 MB); vocabulario en `vocab.json` y configuración en `model_config.json` |
+| Formato de pesos | ONNX (`model.int8.onnx`, ~317 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer convolucional wav2vec2 de tipo XLSR-53 con cabecera CTC. La entrada es audio mono a 16 kHz en float32, normalizado por enunciado según `model_config.json`; la salida son puntuaciones CTC sobre 127 tokens por cada trama de 20 ms. El vocabulario sigue el esquema de anotación de speechocean762: fonemas ARPAbet con dígitos de acentuación, más los símbolos especiales `*` (fonema distorsionado) y `<DEL>` (fonema omitido), con el índice 124 reservado para el blank de CTC.
+El modelo es un wav2vec2 basado en XLSR-53 con una cabeza de clasificación CTC. Recibe audio mono a 16 kHz en float32, normalizado por enunciado, y produce puntuaciones CTC sobre 127 tokens por cada trama de 20 ms. El vocabulario (`vocab.json`) contiene fonemas ARPAbet con dígitos de acento, además de los símbolos especiales `*` (fonema distorsionado) y `<DEL>` (fonema eliminado); el token 124 es el blank de CTC.
 
-No se documenta el entrenamiento del modelo fuente: el autor de la conversión indica explícitamente que los datos de entrenamiento no están documentados y que, dado que el vocabulario sigue el esquema de speechocean762, es muy probable que se entrenara con ese corpus, posiblemente incluyendo su conjunto de test, lo que inflaría las métricas reportadas sobre ese mismo corpus. La conversión en sí no introduce reentrenamiento ni ajuste fino: exporta los pesos del commit `8b4e2c140f773d6dec403d8db1d2b3ca67203c3c` del modelo fuente (SHA-256 `d69cba83c6c1991a5562b56c7ce45c6b72c89c7b26acf805d0d72c69bd539cfa`) y los cuantiza a int8, con el script `convert.py` incluido para reproducir el proceso verificando los pesos de origen.
+Esta versión es únicamente una conversión de formato: los pesos se exportaron a ONNX y se cuantizaron a int8, sin reentrenamiento ni ajuste fino. El modelo fuente `nrshoudi/speech_ocean_wav2vec_mdd` deriva de `facebook/wav2vec2-large-xlsr-53`. El autor advierte de que los datos de entrenamiento del modelo original no están documentados; su vocabulario sigue el esquema de anotación de speechocean762, por lo que probablemente se entrenó con ese corpus, posiblemente incluyendo su conjunto de test.
 
 ## Capacidades
 
-- Reconocimiento de fonemas en inglés: transcripción de habla a secuencias ARPAbet con acentuación, más marcas de distorsión (`*`) y omisión (`<DEL>`).
-- Evaluación de pronunciación: proporciona log-posteriores CTC por trama que, tras alineamiento forzado con los fonemas esperados, permiten calcular puntuaciones GOP por fonema.
-- Detección de errores de pronunciación: con umbrales de GOP calibrados, identifica fonemas mal pronunciados (F1 de 0,509 en speechocean762 con umbral 1,5).
-- Inferencia local en CPU: ejecutable con onnxruntime sin GPU, adecuado para aplicaciones de escritorio y entornos sin conectividad.
-- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
-- No es multilingüe: solo inglés.
-- No dispone de modo thinking, visión ni audio más allá del reconocimiento fonético descrito.
+- Reconocimiento de fonemas en inglés con salida CTC sobre 127 tokens (ARPAbet con acentos).
+- Evaluación de pronunciación mediante puntuaciones GOP: los fonemas esperados se alinean por fuerza al resultado CTC y cada fonema se puntúa por su log-posterior frente al mejor fonema competidor en sus tramas.
+- Detección de errores de pronunciación (fonemas sustituidos, distorsionados o eliminados).
+- Inferencia en CPU con `onnxruntime` a 0,045× tiempo real (cuatro hilos, Apple M2 Max).
+- No dispone de tool calling, modo de razonamiento, visión ni capacidades de agente; es un modelo puramente acústico-fonético.
+- No genera texto libre: su salida es una matriz de logits (tramas × 127) que requiere decodificación greedy o alineamiento posterior.
 
 ## Casos de uso
 
-- Evaluación de pronunciación en aplicaciones de escritorio: el modelo se integra en el motor local de Buddy para puntuar al usuario fonema a fonema mediante GOP, sin enviar audio a servidores externos; su tamaño de 317 MB y su velocidad en CPU lo hacen viable en un equipo de usuario final.
-- Práctica de idiomas offline: una app de aprendizaje puede alinear la pronunciación esperada de una palabra o frase (por ejemplo, desde el CMU Pronouncing Dictionary) con la salida CTC y mostrar qué fonemas concretos fallan, con latencia de unas décimas de segundo por enunciado.
-- Herramientas de logopedia y entrenamiento fonético: comparación de la producción del hablante con su propio historial de puntuaciones, aprovechando la recomendación del autor de comparar contra la evolución personal y no contra un ideal, para reducir falsos positivos por acento.
-- Investigación en evaluación automática de pronunciación: reproducción de experimentos de GOP sobre speechocean762 con un artefacto ligero y determinista, útil para prototipado rápido en CPU antes de escalar a GPU.
-- Filtrado y control de calidad de corpus de audio: detección de segmentos con fonemas distorsionados u omitidos en grabaciones en inglés para priorizar revisión manual.
-- Integración en pipelines de CI para evaluación de sistemas TTS o de conversión de voz: verificación automática de inteligibilidad fonética de audios sintéticos comparando la salida del reconocedor con la secuencia fonética esperada.
-- Prototipos embebidos o de borde: al ejecutarse con onnxruntime y cuantización int8, puede desplegarse en dispositivos con recursos limitados donde un modelo de 1,26 GB en fp32 no cabría.
+- Evaluación de pronunciación en aplicaciones de aprendizaje de inglés: se alinean los fonemas esperados (por ejemplo, desde el CMU Pronouncing Dictionary) con la salida CTC y se calcula una puntuación GOP por fonema para dar retroalimentación al alumno.
+- Detección de errores de pronunciación en plataformas de práctica oral: el modelo señala qué fonemas se pronuncian por debajo de un umbral (por ejemplo, -1,8 o -4,0) y permite generar avisos concretos.
+- Seguimiento longitudinal de un mismo hablante: comparar las puntuaciones GOP de un usuario con sus propias puntuaciones pasadas es más fiable que compararlas con una pronunciación ideal, según recomienda el autor.
+- Despliegue en dispositivos sin GPU: al pesar unos 317 MB en int8 y ejecutarse en CPU a 0,045× tiempo real, es adecuado para aplicaciones de escritorio, móviles o entornos embebidos con `onnxruntime`.
+- Investigación en fonética computacional: permite obtener transcripciones fonéticas y log-posteriores por trama para estudios de variación acústica en inglés.
+- Integración en pipelines de evaluación automática de habla: el modelo puede combinarse con un alineador forzado para construir métricas de calidad de pronunciación en lotes sin necesidad de infraestructura GPU.
+- Filtrado previo en sistemas de reconocimiento de voz: la salida de fonemas y sus puntuaciones pueden usarse para marcar segmentos con pronunciación anómala antes de un ASR de palabras.
 
 ## Benchmarks y rendimiento
 
-Evaluación con puntuación GOP: los fonemas esperados se alinean forzosamente con la salida CTC y cada fonema se puntúa por su log-posterior frente al mejor fonema competidor en sus tramas.
-
-speechocean762 (inglés no nativo, hablantes de mandarín como L1), 600 enunciados aleatorios de test, 11.668 fonemas, frente a las puntuaciones humanas de precisión por fonema:
+Evaluación con puntuación GOP sobre speechocean762 (inglés no nativo, hablantes con mandarín como lengua materna), 600 enunciados de test aleatorios y 11.668 fonemas, frente a las puntuaciones humanas de precisión por fonema:
 
 | Metrica | Modelo completo | Este modelo int8 |
 |---|---|---|
-| Correlación de Pearson, nivel de fonema | 0,588 | 0,579 |
-| F1 de detección de mala pronunciación (fonemas con puntuación inferior a 1,5) | 0,515 | 0,509 |
-| Concordancia con las puntuaciones GOP del modelo completo (correlación, 60 enunciados) | no disponible | 0,934 |
+| Correlación de Pearson a nivel de fonema | 0.588 | 0.579 |
+| F1 de detección de errores de pronunciación (fonemas con puntuación inferior a 1,5) | 0.515 | 0.509 |
+| Acuerdo con las puntuaciones GOP del modelo completo (correlación, 60 enunciados) | — | 0.934 |
 
-Habla nativa (54 enunciados de LibriSpeech con fonemas esperados del CMU Pronouncing Dictionary), porcentaje de fonemas correctos marcados erróneamente, con el modelo completo:
+Sobre habla nativa (54 enunciados de LibriSpeech con fonemas esperados del CMU Pronouncing Dictionary), porcentaje de fonemas correctos marcados erróneamente, con el modelo completo:
 
 | Umbral GOP | Marcas que son errores reales (speechocean762) | Errores reales detectados | Fonemas nativos marcados erróneamente |
 |---|---|---|---|
-| -1,8 | 52% | 51% | 9,3% |
-| -4,0 | 60% | 36% | 5,8% |
-| -6,0 | 72% | 21% | 2,4% |
+| -1.8 | 52% | 51% | 9.3% |
+| -4.0 | 60% | 36% | 5.8% |
+| -6.0 | 72% | 21% | 2.4% |
 
-Velocidad: 0,045× tiempo real sobre cuatro hilos de CPU de un Apple M2 Max (4 segundos de habla en aproximadamente 0,2 segundos).
+Velocidad: 0,045× tiempo real con cuatro hilos de CPU en un Apple M2 Max (4 segundos de habla en unos 0,2 segundos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso principal; el artefacto está pensado para CPU con onnxruntime. El fichero int8 ocupa unos 317 MB en disco y requiere del orden de esa cifra de memoria al cargarse.
-- GPU recomendadas: no se especifican; el modelo se distribuye únicamente como ONNX int8 para `CPUExecutionProvider`. Cualquier GPU compatible con onnxruntime podría ejecutarlo, pero no hay datos de rendimiento publicados en GPU.
-- ¿Cabe en GPU de consumo? Sí, por tamaño (menos de 1 GB en int8), aunque no se han publicado medidas de latencia o throughput en GPU.
-- Opciones de despliegue: onnxruntime (probado con `CPUExecutionProvider`); el modelo fuente puede ejecutarse con las herramientas habituales de wav2vec2 (Transformers), pero este artefacto concreto es ONNX.
-- Latencia y throughput: 0,045× tiempo real con cuatro hilos de CPU en un Apple M2 Max; es decir, 4 segundos de audio procesados en aproximadamente 0,2 segundos. No hay datos para otras CPU ni para GPU.
+- VRAM estimada para inferencia: no requiere GPU; el archivo int8 ocupa unos 317 MB y se ejecuta en CPU con `onnxruntime`. En GPU, el consumo sería inferior a 1 GB de VRAM.
+- GPU recomendadas: no aplica; el autor solo documenta ejecución con `CPUExecutionProvider`.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y en CPU de portátiles; el ejemplo del autor usa un Apple M2 Max.
+- Opciones de despliegue: `onnxruntime` (proveedor CPU documentado); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: 0,045× tiempo real en CPU de Apple M2 Max con cuatro hilos (unos 0,2 s por cada 4 s de audio).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| vksbhandary/buddy-pronunciation-en | ~300 M | audio 16 kHz, tramas de 20 ms, 127 tokens | en | Apache-2.0 | ONNX int8 (317 MB) | Conversión cuantizada; F1 de detección de errores 0,509 en speechocean762 |
-| nrshoudi/speech_ocean_wav2vec_mdd | ~300 M | audio 16 kHz | en | Apache-2.0 | safetensors/PyTorch (1,26 GB) | Modelo fuente en fp32; correlación de Pearson 0,588 y F1 0,515 en speechocean762 |
-| facebook/wav2vec2-large-xlsr-53 | ~300 M | audio 16 kHz | multilingüe (preentrenado en 53 idiomas) | Apache-2.0 | safetensors/PyTorch | Modelo base del anterior; no está ajustado para fonemas ARPAbet ni para evaluación de pronunciación, por lo que no es directamente comparable en GOP |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `buddy-pronunciation-en` (este) | ~300M (int8, ~317 MB) | audio 16 kHz mono, tramas de 20 ms | Correlación GOP 0.579 en speechocean762; F1 0.509 | Apache-2.0 | ONNX en Hugging Face |
+| `nrshoudi/speech_ocean_wav2vec_mdd` (fuente) | ~300M (1,26 GB) | audio 16 kHz mono | Correlación GOP 0.588; F1 0.515 | Apache-2.0 | Pesos originales en Hugging Face |
+| `facebook/wav2vec2-large-xlsr-53` (base) | ~300M | audio 16 kHz mono | ASR multilingüe, no específico de pronunciación | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de otros modelos de reconocimiento fonético o evaluación de pronunciación en la información proporcionada, por lo que la comparación cuantitativa se limita a las tres variantes anteriores.
+No se dispone de datos de otros modelos de evaluación de pronunciación en la información proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento del modelo fuente no están documentados; es muy probable que se entrenara con speechocean762, posiblemente incluyendo su test, lo que inflaría las métricas reportadas sobre ese corpus.
-- El corpus de evaluación es de hablantes de mandarín como L1; otros acentos no se han evaluado y pueden presentar rasgos legítimos marcados como errores. El autor recomienda usar umbrales estrictos y comparar a cada hablante con sus propias puntuaciones pasadas.
-- El habla natural y fluida reduce palabras cortas (por ejemplo, "and" pronunciado como "n"), mientras que las pronunciaciones de diccionario no lo hacen; esto causa la mayoría de falsos positivos en habla nativa (9,3% de fonemas nativos marcados erróneamente con umbral -1,8).
-- El modelo puntúa contra los fonemas esperados y no infiere qué quiso decir el hablante: requiere una secuencia fonética de referencia externa y un alineamiento forzado correcto.
-- Solo inglés; sin capacidades multilingües.
-- Riesgo de alucinación en el sentido de transcripciones fonéticas plausibles pero incorrectas en audio ruidoso o fuera de dominio; no se han publicado evaluaciones de robustez frente a ruido.
-- Licencia Apache-2.0, que permite uso comercial con atribución y conservación del aviso; el fichero `NOTICE` documenta los cambios realizados respecto al modelo fuente.
-- El modelo es de noviembre de 2026 y no tiene descargas ni likes registrados; no hay evidencia de uso en producción por terceros.
-- La cuantización int8 introduce una degradación pequeña pero medible (correlación de Pearson de 0,579 frente a 0,588; F1 de 0,509 frente a 0,515); para aplicaciones sensibles a la calibración de umbrales conviene revalidar los umbrales GOP sobre el artefacto int8.
+- Los datos de entrenamiento del modelo fuente no están documentados; su vocabulario sigue el esquema de speechocean762, por lo que es probable que se entrenara con ese corpus, posiblemente incluyendo su test, lo que inflaría las métricas de speechocean762.
+- El corpus de evaluación es de hablantes de mandarín como lengua materna; otros acentos no se han evaluado y pueden tener rasgos legítimos marcados como errores. Se recomienda usar un umbral estricto y comparar a cada hablante con sus propias puntuaciones pasadas en lugar de con un ideal.
+- El habla natural y fluida reduce palabras cortas (por ejemplo, "and" pronunciado como "n"), mientras que las pronunciaciones de diccionario no lo hacen; esto causa la mayoría de las falsas marcas en habla nativa.
+- El modelo puntúa frente a los fonemas esperados: no sabe qué quiso decir el hablante.
+- La cuantización int8 introduce una pequeña pérdida de precisión (correlación 0.579 frente a 0.588 del modelo completo).
+- No es un modelo de ASR de palabras ni de generación de texto; su uso requiere un alineador forzado y lógica de puntuación externa.
+- Licencia Apache-2.0: permite uso comercial, pero debe conservarse el aviso de cambios (`NOTICE`) y la atribución al autor original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vksbhandary/buddy-pronunciation-en
+- Repositorio Hugging Face: https://huggingface.co/vksbhandary/buddy-pronunciation-en
 - Modelo fuente: https://huggingface.co/nrshoudi/speech_ocean_wav2vec_mdd
 - Modelo base original: https://huggingface.co/facebook/wav2vec2-large-xlsr-53
-- ONNX: https://onnx.ai/
 - Corpus speechocean762: https://www.openslr.org/101/
-- Artículo de speechocean762 (Zhang et al., Interspeech 2021): no disponible como enlace directo en la información proporcionada
 - CMU Pronouncing Dictionary: https://github.com/cmusphinx/cmudict
+- ONNX: https://onnx.ai/

@@ -5,7 +5,7 @@
   "author": "Outlier-Ai",
   "url": "https://huggingface.co/Outlier-Ai/Outlier-Code-27B-MLX-4bit",
   "created_at": "2026-04-30T04:35:31.000Z",
-  "updated_at": "2026-12-07T16:55:43.000Z",
+  "updated_at": "2026-12-22T05:46:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -90,11 +90,10 @@
     "base_model:Qwen/Qwen3.6-27B",
     "base_model:quantized:Qwen/Qwen3.6-27B",
     "license:apache-2.0",
-    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 72,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
@@ -114,19 +113,12 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Text Generation",
-      "dataset": "HumanEval",
-      "metric": "pass@1",
-      "value": 0.8659
-    }
-  ],
+  "benchmarks": [],
   "sources": [
     {
       "title": "Where experts shape the future of AI | Outlier",
       "url": "https://outlier.ai/",
-      "snippet": "What is Outlier AI? Outlier is a platform operated by Scale AI that connects experts with leading AI companies to provide human …"
+      "snippet": "Outlier is an expert network for PhDs, researchers and domain professionals. Bring your expertise to AI training work in your field, on …"
     },
     {
       "title": "Outlier",
@@ -134,19 +126,19 @@
       "snippet": "Welcome to Outlier Competitive pay, delivered weekly Set your own schedule Improve pre-release AI models using your existing …"
     },
     {
-      "title": "Outlier · Europe · Daily rarest-answer game",
-      "url": "https://clipsie.app/play/",
-      "snippet": "Seven prompts a day. Name the thing nobody else will. The rarer your answer, the more it scores."
-    },
-    {
       "title": "Outlier",
       "url": "https://app.outlier.ai/opportunities",
       "snippet": "General Inbound (Coding) – Join the Outlier Expert Community Highest Pay Highest Pay"
     },
     {
-      "title": "Train the Next Generation of AI as an Expert| Outlier AI",
-      "url": "https://outlier.ai/faq",
-      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community of experts and shape the …"
+      "title": "Outlier · Europe · Daily rarest-answer game",
+      "url": "https://clipsie.app/play/",
+      "snippet": "Seven prompts a day. Name the thing nobody else will."
+    },
+    {
+      "title": "OUTLIER · Daily Global Word Game Scored on Rarity",
+      "url": "https://playoutlier.com/",
+      "snippet": "You've been challenged to OUTLIER, the daily word game sweeping the globe where the rarest words score the most points. …"
     }
   ]
 }

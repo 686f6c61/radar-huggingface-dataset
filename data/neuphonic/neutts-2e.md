@@ -2,78 +2,79 @@
 
 ## Resumen
 
-NeuTTS-2e es un modelo de síntesis de voz (text-to-speech) expresivo desarrollado por Neuphonic, publicado en Hugging Face bajo licencia Apache 2.0 y con acceso restringido que requiere aceptar condiciones en la plataforma. El modelo se presenta como un sistema TTS orientado a la emoción, con etiquetas explícitas de "emotion" y "expressive-tts", lo que indica que su propuesta de valor es generar habla con control o modulación emocional, no solo voz neutra.
+NeuTTS-2E es un modelo de síntesis de voz (text-to-speech) desarrollado por Neuphonic, especializado en habla expresiva con control de emociones. Está construido sobre la arquitectura Qwen3 y se distribuye en formato safetensors con un total de 236 millones de parámetros, lo que lo sitúa en la gama de modelos TTS ligeros aptos para inferencia en hardware modesto. Su propuesta diferencial es la generación de voz emocionalmente expresiva, con etiquetas de emoción que permiten modular el tono afectivo de la locución.
 
-Con 236 millones de parámetros y un repositorio de 0,5 GB en formato safetensors, se trata de un modelo compacto, lo que lo sitúa en la franja de sistemas TTS desplegables en hardware modesto. La arquitectura declarada se apoya en Qwen3, según los tags del repositorio, lo que sugiere un backbone de tipo transformer derivado de la familia Qwen3 adaptado a la tarea de síntesis de voz.
+El modelo está orientado a un único idioma, inglés, y se publica bajo licencia Apache 2.0, lo que facilita su integración en productos comerciales. El repositorio ocupa aproximadamente 0,5 GB y el acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. Con más de 1.100 descargas y 52 likes en el Hub, es un modelo relativamente reciente y en fase de adopción temprana.
 
-Su relevancia actual radica en dos factores: la licencia Apache 2.0, poco habitual en modelos TTS de calidad con control emocional, y su tamaño reducido, que facilita despliegues locales y en producción sin depender de APIs propietarias. No obstante, la información pública disponible en la ficha de Hugging Face es escasa en cuanto a arquitectura detallada, datos de entrenamiento y benchmarks, por lo que muchas especificaciones deben marcarse como no disponibles.
+Su relevancia actual radica en la creciente demanda de voces sintéticas naturales y controlables para asistentes, audiolibros, videojuegos y agentes conversacionales, donde la expresividad emocional marca la diferencia frente a los TTS planos tradicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en Qwen3 (backbone transformer) adaptada a text-to-speech; detalles internos no disponibles |
+| Arquitectura | Basada en Qwen3 (transformer); detalles internos del pipeline TTS no disponibles |
 | Parametros totales | 236.039.680 (~236 M) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8 en la informacion disponible) |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que NeuTTS-2e emplea una arquitectura basada en Qwen3, es decir, un backbone de tipo transformer de la familia Qwen3 reutilizado o adaptado para la generación de audio en lugar de texto. El modelo tiene 236 millones de parámetros, un tamaño coherente con sistemas TTS neuronales compactos que priorizan latencia y facilidad de despliegue sobre capacidad generativa masiva.
+El modelo emplea una arquitectura basada en Qwen3, según los metadatos del repositorio. En el contexto de un sistema TTS, esto sugiere que el backbone transformer de Qwen3 actúa como componente generador de tokens acústicos o de representaciones intermedias, aunque la model card no detalla el pipeline completo (codec de audio, vocoder, tokenizador fonético, etc.). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas como decodificación especulativa o atención lineal. Tampoco se documentan en la información proporcionada las técnicas concretas de condicionamiento emocional ni el vocoder o decoder de audio empleado. Estos datos deben considerarse no disponibles.
+La innovación destacable es el soporte explícito de emociones ("emotion", "emotions", "expressive-tts", "emotional-tts" en los tags), lo que indica que el modelo acepta etiquetas o condicionamiento emocional para controlar la prosodia y el afecto de la voz generada. No se han publicado detalles técnicos sobre cómo se implementa dicho condicionamiento.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés a partir de texto de entrada.
-- Generación de habla expresiva con control o modulación emocional, según los tags "emotion", "emotions", "expressive-tts" y "emotional-tts".
-- Integración en pipelines de TTS mediante la pipeline `text-to-speech` de Hugging Face.
-- Capacidades multilingües: limitadas al inglés según la ficha del modelo.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo TTS).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es su función).
-- Capacidades especiales documentadas: expresividad emocional; otras (clonación de voz, control de prosodia, streaming) no disponibles en la información proporcionada.
+- Síntesis de voz a partir de texto en inglés (pipeline text-to-speech).
+- Generación de habla expresiva con control de emociones mediante etiquetas de emoción.
+- Voz emocionalmente modulable, orientada a locuciones con carga afectiva (alegría, tristeza, enfado, etc., según la nomenclatura de etiquetas del modelo).
+- No se documenta soporte de clonación de voz, tool calling, agentes ni capacidades multimodales en la información disponible.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Audiolibros y narración expresiva: el modelo puede generar narraciones con modulación emocional, adecuado para ficción o contenido donde el tono importa, gracias a su orientación explícita a TTS emocional.
-- Asistentes de voz y agentes conversacionales: al ser un TTS compacto (236 M de parámetros) en inglés, puede integrarse como capa de síntesis en asistentes locales o embebidos donde el coste por inferencia es crítico.
-- Accesibilidad: conversión de texto a voz para lectores de pantalla o aplicaciones de accesibilidad, con la ventaja de una licencia Apache 2.0 que permite redistribución.
-- Generación de contenido para medios: producción de voces para vídeos, pódcasts o demos, aprovechando el control emocional para ajustar el registro del habla.
-- Prototipado e investigación en TTS: su tamaño reducido y licencia permisiva lo hacen útil como base para experimentación académica o fine-tuning sobre dominios específicos.
-- Integración en aplicaciones de atención al cliente: síntesis de respuestas en inglés con tono adecuado al contexto, desplegable en infraestructura propia sin dependencia de APIs de terceros.
-- Videojuegos y experiencias interactivas: generación de diálogo de personajes con carga emocional en tiempo de ejecución, viable por el bajo coste computacional del modelo.
+- Audiolibros y narración expresiva: el modelo puede generar capítulos narrados con matices emocionales según el contenido de cada escena, aprovechando su control de emociones para diferenciar diálogos y narración.
+- Asistentes de voz para atención al cliente: permite locuciones con tono empático o neutro según el contexto de la conversación, mejorando la percepción de naturalidad frente a TTS planos.
+- Videojuegos y doblaje procedural: generación dinámica de líneas de diálogo de personajes con emociones variables sin necesidad de grabar cada variante.
+- Contenido para redes y marketing: producción rápida de locuciones publicitarias con distintos registros emocionales para pruebas A/B.
+- Accesibilidad y lectura de pantalla: síntesis de voz para aplicaciones de lectura asistida con entonación más natural y adaptable al estado emocional del texto.
+- Prototipado de agentes conversacionales: integración en pipelines de voz (ASR + LLM + TTS) donde se requiere una capa de síntesis ligera (236 M de parámetros) desplegable en hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 236 M de parámetros en safetensors (aproximadamente 0,5 GB de pesos en precisión original), la inferencia requiere del orden de 0,5 a 2 GB de VRAM según precisión y overhead del runtime; cifra exacta no disponible.
-- GPU recomendadas: no disponibles de forma oficial; por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) debería ser suficiente.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de GPUs con 4 GB o más de VRAM, aunque no se documenta oficialmente.
-- Opciones de despliegue: pipeline `text-to-speech` de Hugging Face Transformers; soporte para vLLM, llama.cpp, Ollama o TGI no disponible (estos runtimes no están orientados a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 236 M de parámetros, en fp16 el peso ocupa aproximadamente 0,5 GB; en cuantizaciones de 8 bits o 4 bits el consumo sería aún menor (estimación orientativa, no confirmada por la model card).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) debería ser suficiente; también GPU de datacenter (A100, H100) para despliegues de alto throughput.
+- Cabe en GPU consumer: sí, con margen amplio.
+- Opciones de despliegue: no disponible en la información proporcionada; al usar safetensors y arquitectura Qwen3, es plausible su integración en frameworks estándar, pero no se confirma.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa con alternativas TTS de tamaño o tarea similares.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| NeuTTS-2E | ~236 M | No disponible | Ingles | Apache 2.0 | TTS expresivo con control de emociones |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada |
+
+No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Idioma: solo se declara soporte de inglés; el uso en castellano u otros idiomas no está garantizado.
-- Sesgos: no documentados; al ser un modelo de voz entrenado presumiblemente con datos en inglés, puede reproducir sesgos acentuales, de género o demográficos no especificados.
-- Riesgo de alucinación: en TTS se traduce en artefactos de audio, pronunciaciones incorrectas o prosodia anómala en textos fuera de distribución; no cuantificado.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene verificar las condiciones adicionales del acceso gated.
-- Caveats para producción: ausencia de benchmarks publicados, de documentación sobre latencia y de especificaciones de cuantización; se recomienda validación propia antes de desplegar.
-- Uso responsable: la síntesis de voz expresiva puede emplearse para suplantación o desinformación; no se documentan mecanismos de marca de agua o mitigación.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- El acceso está restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede complicar pipelines automatizados.
+- No se documentan sesgos conocidos ni evaluaciones de robustez; al ser un modelo reciente y con pocas descargas, la evidencia pública es limitada.
+- Riesgo de alucinación o artefactos acústicos no evaluado en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones adicionales del acceso gated.
+- No se detallan requisitos de hardware, latencia ni compatibilidad con frameworks de despliegue, lo que exige validación propia antes de llevarlo a producción.
+- El control emocional depende de etiquetas cuyo conjunto exacto y comportamiento no están documentados en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/neuphonic/neutts-2e
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.

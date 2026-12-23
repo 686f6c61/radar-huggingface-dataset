@@ -1,88 +1,79 @@
 # Sec365/sec365-textil-1.5b
 
 ## Resumen
+Sec365 Textil 1.5B es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B-Instruct desarrollado por Sec365 Tecnologia em Cibersegurança Ltda. (Brasil), orientado a tareas de logística textil y gestión de almacén. El modelo se presenta como un asistente especializado que se despliega 100% on-premise dentro del sistema de almacén de Urbano Textil, con el objetivo de responder consultas sobre tejidos, composiciones y vocabulario técnico del sector textil en portugués.
 
-Sec365 Textil 1.5B es un modelo de lenguaje especializado en logística textil, desarrollado por Sec365 mediante un fine-tune con LoRA sobre Qwen2.5-1.5B-Instruct (Apache-2.0). El resultado es un modelo fundido en 16 bits en el que la identidad y el conocimiento del dominio textil están grabados en los pesos, no en el prompt. Está pensado para ejecutarse 100% on-premise dentro del sistema de almacén de Urbano Textil, sin dependencia de APIs externas.
+La relevancia del modelo radica en su enfoque de privacidad por diseño: los pesos no contienen datos reales de clientes (pedidos, cantidades, identificadores), sino que la información específica de cada cliente se inyecta en tiempo de ejecución mediante RAG. El modelo se distribuye como pesos fusionados en 16 bits (safetensors) y también en formato GGUF Q8 para Ollama, lo que facilita su despliegue en infraestructura local sin dependencia de APIs externas.
 
-El modelo aborda un problema concreto: asistentes logísticos que manejan vocabulario técnico textil (tipos de tejido, composiciones como 60% PES, reglas de almacén) y que, por requisitos de privacidad, no pueden enviar datos de cliente a servicios en la nube. Con 1.543.714.304 parámetros y un tamaño de repositorio de 3,1 GB, está diseñado para desplegarse en hardware modesto, incluso en una única GPU de consumo.
-
-Su relevancia radica en el enfoque de diseño: los datos específicos de cada cliente (pedidos, cantidades, nombres) se inyectan en tiempo de ejecución vía RAG, de modo que los pesos del modelo no contienen información sensible de ningún cliente. Esto permite vender la misma instancia base a múltiples instalaciones sin riesgo de fuga cruzada de datos.
+Se trata de un modelo pequeño (1.5B parámetros) basado en la arquitectura Qwen2, con una ventana de contexto declarada de 8192 tokens en la configuración de inferencia recomendada, y entrenado mediante LoRA sobre un dataset sintético de aproximadamente 30.000 ejemplos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con fine-tune LoRA fusionado |
-| Parametros totales | 1.543.714.304 |
+| Arquitectura | Transformer decoder-only (Qwen2, base Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.5B (según el nombre del modelo; recuento no verificado) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 2048 tokens en entrenamiento; num_ctx 8192 configurado en inferencia con Ollama |
-| Tipos de cuantizacion | safetensors bf16 (16 bits fundido); GGUF Q8 para Ollama |
-| Idiomas soportados | Portugues (pt) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors, 2,9 GB) y GGUF Q8 |
+| Longitud de contexto | 8192 tokens en inferencia recomendada (Ollama num_ctx); entrenamiento con max_seq 2048 |
+| Tipos de cuantizacion | 16-bit bf16 (safetensors fusionado); GGUF Q8 (Ollama); entrenamiento en 4-bit |
+| Idiomas soportados | Portugués (pt) |
+| Licencia | CC-BY-NC-4.0 (uso no comercial con atribución) |
+| Formato de pesos | safetensors (2.9 GB, bf16) y GGUF Q8 |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen2.5-1.5B-Instruct (Apache-2.0) y se ajusta mediante LoRA con rango r=16, alpha=16 y dropout=0, aplicado sobre las proyecciones q/k/v/o/gate/up/down. El entrenamiento se realizó en cuantización de 4 bits con gradient checkpointing, con una longitud máxima de secuencia de 2048 tokens y semilla 42. Posteriormente, el adaptador LoRA se fusionó en los pesos base en precisión de 16 bits, de modo que la identidad y el conocimiento textil quedan grabados en los pesos y no dependen de un prompt.
 
-La base es Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de la familia Qwen2.5. Sobre él se aplicó un fine-tune LoRA con r=16, alpha=16 y dropout=0, con targets en las proyecciones q/k/v/o/gate/up/down. El entrenamiento se realizó en 4 bits con Unsloth y gradient checkpointing, con una longitud máxima de secuencia de 2048 tokens y semilla 42. Posteriormente, el adaptador se fusionó en los pesos en 16 bits (bf16).
-
-El dataset de entrenamiento consta de aproximadamente 30.000 ejemplos sintéticos (`sec365_sft.jsonl`), generados a partir de unas 200 semillas mediante aumento con un modelo local qwen2.5:7b, con anclaje y deduplicación. El vocabulario proviene de datos reales de Parquet textil anonimizado (`vocab_textil.json`), incluyendo tipos de tejido y composiciones. El pipeline de datos incluye extracción de vocabulario, generación de semillas (identidad, reglas, vocabulario, conocimiento curado), aumento y pruebas adversarias. Todo el entrenamiento se realizó en una RTX 3060 de 12 GB en aproximadamente 1-2 horas.
+El dataset de entrenamiento consta de aproximadamente 30.000 ejemplos sintéticos (`sec365_sft.jsonl`), generados a partir de unas 200 semillas (identidad, reglas, vocabulario y conocimiento curado) y aumentados mediante un modelo local qwen2.5:7b, con anclaje y deduplicación. El vocabulario textil proviene de un Parquet real anonimizado (`vocab_textil.json`), que incluye tipos de tejido y composiciones. El pipeline de datos incluye scripts de extracción de vocabulario, generación de dataset, aumento y pruebas adversariales. El entrenamiento se llevó a cabo en una RTX 3060 de 12 GB en aproximadamente 1-2 horas.
 
 ## Capacidades
-
-- Generación de texto conversacional en portugués, orientada a consultas logísticas y textiles.
-- Conocimiento de dominio textil: tipos de tejido, composiciones (por ejemplo, interpretación de porcentajes como 60% PES), reglas de almacén.
-- Respuesta anclada al contexto recuperado: el modelo está instruido para usar únicamente el contexto RAG y no inventar.
-- Identidad de sistema embebida: se presenta como asistente de logística textil de Sec365 para Urbano Textil.
-- Integración con sistemas de almacén on-premise mediante despliegue local.
-- Soporte de plantilla de chat (apply_chat_template) con roles system/user/assistant.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think).
+- Generación de texto conversacional en portugués, orientada a consultas de logística textil y almacén.
+- Respuestas sobre vocabulario técnico textil (tipos de tejido, composiciones como 60%PES, etc.).
+- Integración con RAG en tiempo de ejecución para incorporar datos específicos de cada cliente sin incluirlos en los pesos.
+- Instrucción explícita de responder únicamente con el contexto recuperado y no inventar información.
+- Soporte de chat multi-turno mediante plantilla de chat de Qwen2.5.
+- Capacidades de tool calling, agentes o razonamiento multi-paso: no disponibles de forma explícita en la información proporcionada.
+- Capacidades multilingües: limitadas al portugués según la model card.
 
 ## Casos de uso
-
-- Atención al personal de almacén: el modelo responde consultas sobre composiciones textiles y reglas de almacén usando el contexto recuperado, con temperatura 0.3 para respuestas deterministas y directas.
-- Interpretación de fichas técnicas de tejido: dado un vocabulario real anonimizado, el modelo explica el significado de composiciones y clasificaciones en portugués.
-- Asistente embebido en el sistema de almacén de Urbano Textil: desplegado con Ollama y num_ctx 8192, atiende consultas operativas sin salir de la red local.
-- Despliegue multi-cliente sin fuga de datos: la misma instancia base se instala en distintos clientes, inyectando los datos específicos vía RAG en tiempo de ejecución, de modo que el modelo vendido no contiene información de ningún cliente.
-- Clasificación y resumen de documentación logística: con 2048 tokens de contexto de entrenamiento y 8192 en inferencia, puede resumir documentos de pedidos o albaranes recuperados por RAG.
-- Prototipado rápido en hardware de consumo: al caber en una RTX 3060 de 12 GB y ofrecerse en GGUF Q8, permite validar flujos logísticos en estaciones de trabajo sin infraestructura dedicada.
-- Base para fine-tunes adicionales: al ser Apache-2.0 y estar fundido en bf16, sirve como punto de partida para especializaciones verticales dentro del sector textil.
+- Atención al cliente en almacén textil: el modelo puede gestionar conversaciones multi-turno sobre composiciones de tejidos y referencias de producto, apoyándose en RAG para consultar el catálogo real de cada instalación.
+- Consulta de fichas técnicas de tejidos: un operario pregunta por el significado de composiciones (por ejemplo, 60%PES) y el modelo responde con el vocabulario textil anonimizado incluido en el ajuste.
+- Asistente embebido en el sistema de almacén (WMS): despliegue on-premise con Ollama que responde consultas operativas sin enviar datos a servicios externos, gracias a su diseño sin datos de cliente en los pesos.
+- Soporte a logística de inventario: el modelo puede ayudar a interpretar reglas y procedimientos de almacén incluidos en el conocimiento curado durante el entrenamiento.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse 100% on-premise y no contener datos reales de clientes, es adecuado para instalaciones donde no se permite salida de datos a la nube.
+- Prototipado de asistentes especializados de bajo coste: su tamaño de 1.5B permite ejecutarlo en GPU de consumo (RTX 3060 12 GB) para pruebas y validación de flujos RAG antes de escalar a modelos mayores.
+- Generación de respuestas controladas con temperatura baja (0.3) y top_p 0.9: adecuado para respuestas directas y consistentes en entornos operativos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona pruebas adversarias (`qa_adversarial.py`) pero no reporta métricas cuantitativas (MMLU, HumanEval, GSM8K u otras).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en bf16: aproximadamente 3,1 GB de pesos más overhead de activaciones y KV cache; en la práctica, unos 4-6 GB con contexto moderado.
-- VRAM estimada en GGUF Q8: en torno a 1,6-2 GB de pesos, con margen adicional para el contexto.
-- GPU recomendadas: RTX 3060 12 GB (hardware usado en el entrenamiento), RTX 4060 Ti 16 GB, RTX 4090; para servidor, A100 o H100 no son necesarias dado el tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 6-8 GB de VRAM en bf16, y en GPUs de 4 GB o menos con cuantizaciones más agresivas (aunque solo se documenta Q8).
-- Opciones de despliegue: Hugging Face Transformers (código de ejemplo en la model card), Ollama con GGUF Q8 (configuración documentada: temperature 0.3, top_p 0.9, num_ctx 8192). No se documentan vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3 GB en bf16 (pesos de 2.9 GB) más overhead de contexto; en GGUF Q8, alrededor de 1.5-2 GB.
+- GPU recomendadas: RTX 3060 12 GB (utilizada para el entrenamiento), así como GPUs de consumo con 4 GB o más de VRAM para inferencia.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 4 GB de VRAM en cuantización Q8 o bf16.
+- Opciones de despliegue: Ollama (formato GGUF Q8 incluido), Transformers (safetensors), y potencialmente llama.cpp o vLLM aunque no se mencionan explícitamente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Especializacion | Disponibilidad |
-|---|---|---|---|---|---|
-| Sec365 Textil 1.5B | 1,54 B | 2048 (entrenamiento) / 8192 (inferencia Ollama) | Apache-2.0 | Logistica textil, portugues | Hugging Face, 0 descargas |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 (nativo Qwen2.5) | Apache-2.0 | Generalista multilingue | Hugging Face, ampliamente usado |
-| Qwen2.5-3B-Instruct | 3,09 B | 32.768 | Apache-2.0 | Generalista multilingue | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sec365 Textil 1.5B | 1.5B | 8192 (inferencia) | CC-BY-NC-4.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct (base) | 1.5B | 32K (según Qwen2.5) | Apache-2.0 | Hugging Face |
+| Modelos especializados en textil comparables | no disponible | no disponible | no disponible | no disponible |
 
-Frente a su modelo base, Sec365 Textil 1.5B gana especialización y anclaje al dominio textil, pero pierde contexto nativo (2048 frente a 32768) y cobertura de idiomas (solo portugués). No se dispone de datos de benchmarks que permitan comparar rendimiento cuantitativo con alternativas.
+El modelo base Qwen2.5-1.5B-Instruct ofrece una licencia permisiva (Apache-2.0) y una ventana de contexto mayor, mientras que Sec365 Textil 1.5B restringe el uso a no comercial (CC-BY-NC-4.0) pero incorpora conocimiento especializado en textil y logística en portugués. No se dispone de datos de benchmarks comparativos.
 
 ## Limitaciones y advertencias
-
-- Entrenado exclusivamente en portugués; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Contexto de entrenamiento limitado a 2048 tokens; aunque en Ollama se configura num_ctx 8192, el modelo no fue entrenado para esa longitud y puede degradarse más allá de 2048.
-- Dataset sintético de ~30.000 ejemplos generado con un modelo local de 7B: posible propagación de errores y sesgos del generador, además de cobertura limitada del dominio real.
-- Riesgo de alucinación: aunque se instruye al modelo a usar solo el contexto recuperado y no inventar, no hay garantía formal; requiere validación en producción.
-- Sin datos de benchmarks ni evaluaciones independientes publicadas; rendimiento real no verificado.
-- El modelo no contiene datos de cliente por diseño, pero la calidad de las respuestas depende críticamente de la calidad del RAG en tiempo de ejecución.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte documentado.
-- Cero descargas y cero likes en Hugging Face en el momento de la consulta: modelo recién publicado, sin validación comunitaria.
-- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: el modelo está instruido para usar solo el contexto recuperado y no inventar, pero no se han publicado evaluaciones cuantitativas de fidelidad.
+- Limitaciones de contexto o idioma: entrenado con max_seq 2048; la ventana de 8192 en inferencia puede exceder la longitud vista durante el entrenamiento. El idioma soportado es únicamente portugués.
+- Restricciones de licencia: CC-BY-NC-4.0 prohíbe el uso comercial sin licenciamiento separado; los componentes upstream (Qwen, Llama) mantienen sus licencias originales.
+- Caveats para producción: el dataset es sintético (~30k ejemplos generados con un modelo local), lo que puede limitar la cobertura de casos reales; no se han publicado benchmarks ni pruebas de robustez más allá de las pruebas adversariales mencionadas en el pipeline.
+- El recuento de parámetros no está verificado y no debe inferirse tamaño de pesos o VRAM a partir de él.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Sec365/sec365-textil-1.5b
+- DOI: https://doi.org/10.57967/hf/12703
+- Licencia CC-BY-NC-4.0: https://creativecommons.org/licenses/by-nc/4.0/
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- ORCID autores: https://orcid.org/0000-0002-4542-3926, https://orcid.org/0000-0002-7068-8889, https://orcid.org/0009-0006-6665-536X, https://orcid.org/0009-0002-4479-1337, https://orcid.org/0009-0007-7839-0749, https://orcid.org/0009-0004-4840-0932, https://orcid.org/0009-0002-9263-4299, https://orcid.org/0009-0003-2352-5942, https://orcid.org/0009-0008-9204-9122

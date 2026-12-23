@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "abbuibuibui/KureaFurutachi-Lora",
+  "slug": "abbuibuibui-kureafurutachi-lora",
+  "author": "abbuibuibui",
+  "url": "https://huggingface.co/abbuibuibui/KureaFurutachi-Lora",
+  "created_at": "2026-12-23T08:09:22.000Z",
+  "updated_at": "2026-12-23T08:19:50.000Z",
+  "license": "creativeml-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "diffusers",
+    "sdxl",
+    "lora",
+    "pony",
+    "character",
+    "hibi-wa-sugiredo-meshi-umashi",
+    "kurea_furutachi",
+    "en",
+    "zh",
+    "license:creativeml-openrail-m",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3199230505,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

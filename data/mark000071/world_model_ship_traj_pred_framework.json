@@ -40,5 +40,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "CTO’s Guide to Building Decentralized Applications",
+      "url": "https://digitaldefynd.com/IQ/ctos-building-decentralized-applications/",
+      "snippet": "The rapidly evolving world of decentralized applications (DApps) offers CTOs a unique opportunity to revolutionize industries by …"
+    },
+    {
+      "title": "Top 5 decentralized app development frameworks - DEV Community",
+      "url": "https://dev.to/logrocket/top-5-decentralized-app-development-frameworks-42g",
+      "snippet": "Nov 29, 2021 · Written by Victor Jonah ️ With the recent rise of decentralized applications, or DApps, frameworks created …"
+    }
+  ]
 }

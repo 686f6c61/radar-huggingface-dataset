@@ -2,60 +2,66 @@
 
 ## Resumen
 
-Moth STT 0.8.1 es un modelo de reconocimiento automático del habla (ASR) de tamano muy reducido, desarrollado por semantique-team, especializado en habla natural en italiano con terminos en ingles incrustados (code-switching IT+EN). Parte del encoder de `openai/whisper-tiny` (MIT) y anade una cabeza CTC lineal sobre un vocabulario SentencePiece BPE compartido para ambos idiomas, con 11,6 M de parametros en el grafo acustico.
+Moth-20 (anteriormente `moth-stt`, versión 0.8.1) es un modelo de reconocimiento automático del habla (ASR) muy compacto, especializado en *code-switching* italiano-inglés, desarrollado por semantique-team. Parte del encoder de `openai/whisper-tiny` (licencia MIT), al que añade dos bloques transformer adicionales y una cabeza CTC lineal sobre un vocabulario SentencePiece BPE compartido para italiano e inglés, totalizando 11,6 millones de parámetros.
 
-El modelo se distribuye como un paquete ONNX int8 de 11,9 MB, acompanado de un modelo de lenguaje trigrama BPE de 5,4 MB y un VAD Silero de 2,3 MB, sumando un total de 19.706.289 bytes. Esta disenado para ejecutarse en CPU y en el navegador mediante ONNX Runtime Web (WASM), con un flujo de tipo "record-then-transcribe" (no streaming). No es un modelo multilingue de proposito general: su objetivo es reconocer italiano hablado con terminologia tecnica y profesional en ingles.
+El modelo se distribuye como un grafo ONNX int8 de 11,9 MB, acompañado de un modelo de lenguaje trigrama de 5,4 MB y un detector de actividad de voz Silero de 2,3 MB, con un paquete total de 19,7 MB. Está diseñado para ejecutarse íntegramente en CPU y en navegador mediante ONNX Runtime Web (WASM), en modo "grabar y transcribir" (no streaming).
 
-La version 0.8.1 es una actualizacion exclusivamente de decodificacion: los pesos acusticos son identicos byte a byte a los de 0.8.0 y solo se reconstruyo el LM trigrama. El cambio mejora la precision en terminos raros alineados del 28,4% al 46,9% y reduce el WER en el conjunto mixto T-600 de 24,71 a 24,08.
+Su relevancia radica en cubrir un nicho poco atendido: transcripción de habla italiana con términos ingleses intercalados, en entornos sin GPU. La versión 0.8.1 es una actualización exclusivamente de decodificación (reconstrucción del LM trigrama con bigramas completos y repetición ×3 de frases con términos), que mejora la precisión en términos raros sin cambiar los pesos acústicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper-tiny encoder + cabeza CTC lineal (transformer encoder, CTC) |
-| Parametros totales | 11,6 M (grafo acustico) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper-tiny, no especificada en la informacion) |
-| Tipos de cuantizacion | int8 (ONNX); checkpoint fp32 de referencia para comparativas |
-| Idiomas soportados | italiano (it), ingles (en); orientado a code-switching IT+EN |
-| Licencia | Apache 2.0 (modelo); Whisper base bajo MIT |
-| Formato de pesos | ONNX (int8), LM binario BPE trigrama int16-CSR, VAD ONNX |
+| Arquitectura | Encoder Whisper-tiny + 2 bloques transformer adicionales + cabeza CTC lineal sobre SentencePiece BPE compartido IT+EN |
+| Parametros totales | 11,6 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio; ventana dependiente de la arquitectura Whisper-tiny) |
+| Tipos de cuantizacion | int8 (grafo ONNX int8 de 11,9 MB) |
+| Idiomas soportados | Italiano (it), inglés (en), con soporte de code-switching IT+EN |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (int8); LM trigrama BPE (5,4 MB); VAD Silero (2,3 MB) |
+| Modelo base | openai/whisper-tiny (MIT) |
+| Libreria | onnxruntime |
+| Tamano del paquete | 19.706.289 bytes (~19,7 MB) |
+| Decodificacion | Beam+LM: beam 12, top-k 10, peso LM trigrama 0.55, bonus por token 2.7 |
+| Modo de operacion | Record-then-transcribe (no streaming) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder de Whisper-tiny inicializado desde `openai/whisper-tiny` y lo combina con una cabeza CTC lineal sobre un vocabulario SentencePiece BPE compartido para italiano e ingles. El grafo acustico resultante tiene 11,6 M de parametros y se exporta a ONNX int8. La decodificacion utiliza busqueda por haz (beam 12, top-k 10) con un LM trigrama BPE (peso 0,55, bonus por token 2,7).
+El modelo reutiliza el encoder de `openai/whisper-tiny` como inicialización y le añade dos bloques transformer extra, seguidos de una cabeza CTC lineal. El vocabulario es un SentencePiece BPE compartido entre italiano e inglés, lo que permite emitir transcripciones con mezcla de ambos idiomas sin cambiar de modelo. La decodificación combina CTC con un LM trigrama sobre BPE (peso 0.55) y un bonus por token de 2.7, con beam de 12 y top-k 10.
 
-El entrenamiento se realizo sobre datos derivados de `google/fleurs`, `openslr/librispeech_asr` y `facebook/multilingual_librispeech`, con un corpus interno congelado para el LM que contiene frases con terminos tecnicos. La actualizacion 0.8.1 reconstruyo el LM trigrama incluyendo todos los bigramas (trigramas con recuento >=2) y repitiendo x3 las 143 frases con terminos. No se uso entrenamiento consciente de cuantizacion (QAT); el coste de int8 se midio como empate frente a fp32 en PyTorch. No se menciona RLHF ni DPO.
+Los datos de entrenamiento declarados incluyen `google/fleurs`, `openslr/librispeech_asr` y `facebook/multilingual_librispeech`. La versión 0.8.1 no modifica los pesos acústicos respecto a 0.8.0 (el grafo `model.int8.onnx` es byte-idéntico, sha256 `7bbfad7e…`): el cambio es únicamente en el lado de decodificación, reconstruyendo el LM trigrama desde un corpus congelado con todos los bigramas (los trigramas siguen con umbral ≥2) y repitiendo ×3 las frases que contienen términos. Esto añade 579 trigramas retenidos por encima del umbral (801.858 → 802.437), sin añadir tipos de n-grama nuevos. El autor indica que la mejora medida proviene de esta ponderación en tiempo de construcción del LM, no de sesgo contextual en tiempo de decodificación.
 
 ## Capacidades
 
-- Reconocimiento de voz (ASR) en italiano con insercion de terminos en ingles (code-switching IT+EN).
-- Transcripcion por lotes en modo "record-then-transcribe" (no streaming).
-- Deteccion de actividad de voz integrada mediante Silero VAD v5.
-- Decodificacion con LM trigrama BPE para mejorar terminos raros y tecnicos.
-- Ejecucion en CPU y en navegador via ONNX Runtime Web (WASM).
-- No soporta tool calling, agentes, vision ni audio mas alla del ASR.
-- Capacidad multilingue limitada a italiano e ingles; no es un modelo general.
+- Reconocimiento automático del habla en italiano e inglés con *code-switching* (términos ingleses embebidos en habla italiana).
+- Decodificación CTC con LM trigrama BPE y beam search (beam 12, top-k 10).
+- Detección de actividad de voz integrada mediante Silero VAD (2,3 MB).
+- Ejecución en CPU y en navegador vía ONNX Runtime Web (WASM), sin GPU.
+- Modo "grabar y transcribir"; no soporta streaming ni transcripción incremental.
+- No es un modelo multilingüe general: su uso previsto es italiano con términos ingleses.
+- No dispone de tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion de reuniones de trabajo en italiano con terminologia tecnica en ingles: el LM trigrama y el vocabulario BPE compartido favorecen la precision en terminos como nombres de herramientas o conceptos de ingenieria.
-- Subtitulado en navegador de contenido hablado en italiano: el paquete ONNX int8 de 11,9 MB y el VAD permiten ejecutar todo el pipeline en el cliente sin backend.
-- Asistentes de voz en dispositivos de borde (edge): el reducido tamano (19,7 MB total) y la ejecucion en CPU lo hacen viable en hardware limitado.
-- Dictado en aplicaciones de productividad para profesionales italianos que usan anglicismos: el modelo esta ajustado especificamente a ese registro.
-- Preprocesado de audio para pipelines de NLP: transcripcion previa a analisis de texto, con VAD para segmentar y filtrar silencios.
-- Prototipado rapido de ASR en entornos sin GPU: la ausencia de dependencias de PyTorch y Python simplifica el despliegue en web y sistemas embebidos.
+- Transcripción en navegador sin backend: al ejecutarse en ONNX Runtime Web (WASM) con un paquete de ~19,7 MB, puede integrarse en una aplicación web para dictado o subtitulado local, sin enviar audio a servidores.
+- Atención al cliente en italiano con terminología técnica inglesa: el modelo está entrenado para emitir términos ingleses intercalados en habla italiana, útil en soporte de software donde aparecen nombres de producto o comandos en inglés.
+- Dispositivos embebidos y edge computing: el grafo int8 de 11,9 MB y la ejecución solo en CPU permiten desplegarlo en Raspberry Pi o dispositivos con recursos muy limitados.
+- Subtitulado de grabaciones cortas en italiano: el modo record-then-transcribe encaja con pipelines de post-procesado de audio ya grabado, donde no se requiere latencia de streaming.
+- Preprocesado de voz para pipelines de datos: transcripción masiva de audios italianos en CPU para alimentar índices de búsqueda o datasets, usando el VAD Silero para segmentar.
+- Prototipado y demos educativas: su tamaño reducido y licencia Apache 2.0 facilitan su uso en entornos de aprendizaje de ASR y en pruebas de concepto de code-switching.
+- Transcripción de notas de voz en aplicaciones móviles o de escritorio: el paquete de ~20 MB es viable para distribución ligera en clientes sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index y model card), con decodificacion beam+LM (beam 12, top-k 10, peso LM 0,55, bonus 2,7) y normalizacion de texto comun.
+Datos declarados por el autor (model-index y model card). Todas las métricas son WER / ETA (precisión en términos ingleses) tras la misma normalización de texto usada en entrenamiento y evaluación, con decodificación beam+LM (beam 12, top-k 10, peso LM 0.55, bonus 2.7).
 
-| Conjunto | n | WER | ETA |
-|---|---|---|---|
-| Mixto T, todos los hablantes | 600 | 24,08 | 55,23 |
-| T, hablante S3 (no visto en entrenamiento) | 200 | 24,96 | 51,27 |
-| T, hablante S1 (visto en entrenamiento) | 200 | 20,98 | 63,28 |
-| T, hablante S2 (visto en entrenamiento) | 200 | 26,32 | 51,56 |
+| Conjunto | n | WER (%) | ETA (%) |
+|---|---:|---:|---:|
+| Mixed test T, todos los hablantes | 600 | 24,08 | 55,23 |
+| T, hablante S3 (sin audio de entrenamiento) | 200 | 24,96 | 51,27 |
+| T, hablante S1 (hablante de entrenamiento) | 200 | 20,98 | 63,28 |
+| T, hablante S2 (hablante de entrenamiento) | 200 | 26,32 | 51,56 |
 | FLEURS-IT test | 697 | 20,16 | — |
 | FLEURS-EN test | 525 | 49,81 | — |
 
@@ -63,59 +69,59 @@ Comparativa 0.8.0 frente a 0.8.1 (mismo decodificador):
 
 | Conjunto | 0.8.0 | 0.8.1 | Delta | IC 95% |
 |---|---:|---:|---:|---|
-| T-600 WER | 24,71 | 24,08 | -0,63 | [-1,11, -0,20] |
+| T-600 WER | 24,71 | 24,08 | −0,63 | [−1,11, −0,20] |
 | T-600 ETA | 54,17 | 55,23 | +1,06 | [+0,09, +2,04] |
-| T-S3 WER / ETA | 25,21 / 50,14 | 24,96 / 51,27 | empates | — |
+| T-S3 WER / ETA | 25,21 / 50,14 | 24,96 / 51,27 | empate | — |
 | FLEURS-IT / EN | 20,25 / 49,81 | 20,16 / 49,81 | empates | — |
 
-Terminos raros:
+Términos raros (foco de 0.8.1):
 
-| Metrica | 0.7.0 int8 | 0.8.0 int8 | 0.8.1 int8 |
+| Lectura | 0.7.0 int8 | 0.8.0 int8 | 0.8.1 int8 |
 |---|---:|---:|---:|
-| ETA raro alineado (81 ocurrencias) | 22,2% | 28,4% | 46,9% |
-| Presencia rara (47 enunciados) | 8/47 | 11/47 | 24/47 |
-| WER raro | 40,2% | 35,9% | 28,2% |
-| Presencia de terminos naturales | 441/817 | 436/817 | 432/817 |
-| Regresion gold de 16 terminos | 22/27 | 19/27 | 19/27 |
-| ETA alineado T-600 | 565/1043 | 565/1043 | 576/1043 |
+| ETA alineada, 81 tokens en 47 enunciados con términos raros | 22,2% | 28,4% | 46,9% |
+| Presencia de raros (47 enunciados) | 8/47 | 11/47 | 24/47 |
+| Rare WER | 40,2% | 35,9% | 28,2% |
+| Presencia de términos naturales | 441/817 | 436/817 | 432/817 |
+| Regresión gold de 16 términos | 22/27 | 19/27 | 19/27 |
+| T-600 ETA alineada | 570/1043 | 565/1043 | 576/1043 |
 
-Ruido (mismo checkpoint fp32, 100 clips S3): limpio 20,03 vs 20,37; 30 dB 21,22 vs 21,90; 20 dB 24,28 vs 25,47; 15 dB 27,67 vs 27,33; 10 dB 33,79 vs 34,63; 5 dB 40,41 vs 40,92. Todas las condiciones son empates estadisticos.
+Nota del autor: S1 y S2 aportaron audio al entrenamiento; S3 nunca lo hizo, por lo que S3 es la cifra honesta de hablante no visto. El número agregado de T es optimista por esa misma razón. La auditoría de hipótesis retenidas mide ETA alineada solo-objetivo 24/47 (51,1%) frente a 11/47 (23,4%), delta +27,66 pp [14,89, 40,43], pero es un recálculo post-hoc sobre el mismo subconjunto T reutilizado, no un test independiente.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta pensado para CPU (grafo int8 de 11,9 MB, LM de 5,4 MB, VAD de 2,3 MB).
-- GPU: no requiere GPU; puede ejecutarse en cualquier CPU moderna. No se documentan requisitos de GPU especificos.
-- GPU de consumo: no es necesario; el modelo cabe en cualquier entorno CPU, incluido navegador.
-- Despliegue: ONNX Runtime Web (WASM), ONNX Runtime en CPU. No requiere PyTorch ni Python.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 0 GB (ejecución solo en CPU); el grafo int8 ocupa 11,9 MB y el paquete completo 19,7 MB.
+- GPU recomendadas: no aplica; el modelo está pensado para CPU y navegador.
+- Cabe en cualquier CPU moderna y en dispositivos edge (Raspberry Pi y similares); no requiere GPU de consumo.
+- Opciones de despliegue: ONNX Runtime (CPU), ONNX Runtime Web (WASM) en navegador; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo CTC ONNX de este tipo).
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Modo de operación: record-then-transcribe; no soporta streaming, lo que implica procesar el audio completo antes de emitir la transcripción.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Moth STT 0.8.1 | 11,6 M (acustico) | no disponible | it, en (code-switching) | Apache 2.0 | ONNX int8 |
-| openai/whisper-tiny | 39 M | 30 s (ventana Whisper) | multilingue (99 idiomas) | MIT | PyTorch, ONNX |
-| whisper-tiny.en | 39 M | 30 s | en | MIT | PyTorch, ONNX |
+| Moth-20 (0.8.1) | 11,6 M | No disponible (record-then-transcribe) | IT + EN (code-switching) | Apache 2.0 | Hugging Face (ONNX int8, ~19,7 MB) |
+| MOTH-50 | No disponible (paquete 49,2 MB) | No disponible | IT + EN | No disponible | Hugging Face (semantique-team/moth-50) |
+| openai/whisper-tiny | 39 M | Ventana de 30 s | Multilingüe (99 idiomas) | MIT | Hugging Face / OpenAI |
 
-Moth STT es sustancialmente mas pequeno que whisper-tiny (11,6 M frente a 39 M) y esta especializado en code-switching IT+EN, mientras que whisper-tiny es multilingue de proposito general. No se dispone de datos de benchmarks comparativos directos con whisper-tiny en la informacion proporcionada.
+Moth-20 es aproximadamente 3,4 veces más pequeño que whisper-tiny y está especializado en code-switching IT+EN, mientras que whisper-tiny es multilingüe general pero no está optimizado para mezcla de idiomas ni para despliegue int8 en CPU. MOTH-50 es la variante mayor del mismo autor (49,2 MB), pero no se dispone de sus especificaciones detalladas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo multilingue general: solo italiano e ingles, y orientado a habla italiana con terminos ingleses.
-- No soporta streaming; el flujo es "record-then-transcribe".
-- El WER en FLEURS-EN es alto (49,81), por lo que su uso en ingles puro es limitado.
-- El WER agregado T-600 es optimista porque S1 y S2 contribuyeron audio al entrenamiento; la cifra honesta es S3 (24,96 WER).
-- Riesgo de alucinacion y errores en terminos raros: la presencia de terminos naturales bajo de 441/817 a 432/817 en 0.8.1.
-- La regresion gold de 16 terminos empeoro de 22/27 a 19/27.
-- No se uso QAT; el coste de int8 se midio como empate frente a fp32, pero no se re-midio la ruta int8/navegador en 0.8.1.
-- Licencia Apache 2.0 para el modelo; el encoder base Whisper esta bajo MIT. Verificar el NOTICE para obligaciones de atribucion.
-- No se documentan sesgos especificos; al estar entrenado con FLEURS, LibriSpeech y MLS, puede heredar sesgos de esos corpus.
+- No es un modelo multilingüe general: su uso previsto es italiano con términos ingleses embebidos; el WER en FLEURS-EN es 49,81%, muy alto.
+- No soporta streaming: el modo record-then-transcribe impide su uso en aplicaciones de transcripción en tiempo real.
+- Los datos de evaluación del conjunto T incluyen hablantes (S1, S2) que aportaron audio al entrenamiento, por lo que el WER agregado de T-600 (24,08%) es optimista; la cifra honesta de hablante no visto es S3 (24,96% WER, 51,27% ETA).
+- La evidencia de calidad en mezcla de idiomas es un conjunto T guionizado, no un benchmark independiente de conversación natural.
+- La mejora de 0.8.1 es exclusivamente de decodificación (LM trigrama); no hay nuevos pesos acústicos y no se aísla el efecto causal de cada componente del cambio (refresco de corpus, poda y ponderación).
+- El coste de cuantización int8 no está establecido: el grafo int8 es byte-idéntico a 0.8.0, pero se requiere una comparación emparejada fp32/int8 con el mismo LM para medirlo.
+- La regresión gold de 16 términos bajó de 22/27 (0.7.0) a 19/27 (0.8.0 y 0.8.1), lo que indica una pérdida en algunos términos concretos.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo CTC pequeño, la precisión en términos raros sigue siendo limitada (Rare WER 28,2%).
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base whisper-tiny es MIT, lo que debe verificarse en la cadena de licencias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/semantique-team/moth-stt
+- MOTH-50 (variante mayor): https://huggingface.co/semantique-team/moth-50
 - Modelo base: https://huggingface.co/openai/whisper-tiny
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
-- Dataset MLS: https://huggingface.co/datasets/facebook/multilingual_librispeech
-- Silero VAD: https://github.com/snakers4/silero-vad
+- Datasets referenciados: google/fleurs, openslr/librispeech_asr, facebook/multilingual_librispeech (en Hugging Face)
+- Repositorio GitHub: semantique-team/moth-20 (según la model card)

@@ -2,88 +2,114 @@
 
 ## Resumen
 
-Dream-v0-Instruct-7B-SparseGPT-30 es una versión podada del modelo de difusión para texto Dream-v0-Instruct-7B, publicado por el usuario vanshnawander en Hugging Face. El modelo base lo desarrolla Dream-org y emplea una arquitectura de difusión discreta para generación de lenguaje (masked diffusion), alternativa a los modelos autorregresivos habituales. Sobre ese checkpoint se ha aplicado una poda estructurada con SparseGPT con un objetivo del 30 % de parámetros eliminados y un patrón de bloque 3:10, lo que reduce el coste computacional de la inferencia manteniendo la mayor parte de las capacidades del modelo original.
+Dream-v0-Instruct-7B-SparseGPT-30 es un checkpoint podado del modelo de difusión para texto Dream-org/Dream-v0-Instruct-7B, publicado por el usuario vanshnawander. Se ha aplicado una poda estructurada del 30 % con patrón 3:10 mediante SparseGPT, calibrada sobre WikiText-2 (128 secuencias de 2048 tokens, semilla 42). El resultado conserva 7.615.616.512 parámetros en formato safetensors y un tamaño de repositorio de 15,3 GB.
 
-El checkpoint se publica con pesos en formato safetensors, requiere código personalizado (`trust_remote_code=True`) para cargarse con `transformers` y se ha verificado mediante una pasada forward tras recargar los pesos. El repositorio ocupa 15,3 GB y contiene 7.615.616.512 parámetros en los metadatos del Hub. La relevancia de esta ficha radica en que muestra una técnica de compresión (poda estructurada con calibración) aplicada a un modelo de difusión de texto, un nicho poco explorado frente a la poda de transformers autorregresivos.
+El modelo base Dream-v0-Instruct-7B emplea una arquitectura de difusión discreta para generación de texto (no autoregresiva), con capacidad de denoising paralelo y modo instruct. Este checkpoint concreto es relevante para quienes investigan compresión de modelos de difusión de lenguaje y buscan reducir el coste de inferencia manteniendo un rendimiento medible en benchmarks estándar.
+
+La ficha se basa únicamente en los metadatos del Hub y la model card del autor; no se dispone de información adicional sobre licencia, idiomas o detalles de entrenamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión discreta para texto (masked diffusion), variante Dream; modelo base transformer con código personalizado |
-| Parametros totales | 7.615.616.512 (metadatos del Hub, tras poda; el base tiene ~7,6B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (no se publican variantes GGUF ni AWQ/GPTQ en el repo) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
+| Arquitectura | Difusion discreta para texto (familia Dream), transformer con custom_code |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente BF16) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Poda | 30 % estructurada, patrón 3:10, calibración WikiText-2 (128 x 2048 tokens, seed 42) |
-| Modelo base | Dream-org/Dream-v0-Instruct-7B (commit 05334cb9faaf763692dcf9d8737c642be2b2a6ae) |
+| Poda | Estructurada, 30 %, patron 3:10 (SparseGPT) |
+| Calibracion de poda | WikiText-2, 128 x 2048 tokens, semilla 42 |
+| Modelo base | Dream-org/Dream-v0-Instruct-7B (revision 05334cb9faaf763692dcf9d8737c642be2b2a6ae) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Dream-v0-Instruct-7B sigue la familia Dream de Dream-org, un modelo de difusión discreta para generación de texto que genera secuencias enmascarando y desenmascarando tokens de forma iterativa en lugar de predecir token a token de forma autorregresiva. Esta variante concreta no ha sido reentrenada: es un checkpoint podado del base mediante SparseGPT con poda estructurada al 30 % y patrón 3:10 (tres de cada diez pesos eliminados por bloque), calibrado con WikiText-2 (128 secuencias de 2048 tokens, semilla 42). El autor indica que la configuración de poda es idéntica a la usada en los checkpoints LLaDA y Dream Base de su colección.
+El checkpoint deriva del modelo Dream-v0-Instruct-7B, que utiliza una arquitectura de difusión discreta para generacion de texto: en lugar de predecir tokens de forma autoregresiva, el modelo aprende a revertir un proceso de ruido sobre secuencias de tokens. Esta familia se caracteriza por permitir generacion paralela y modo instruct, aunque la model card no detalla la configuracion interna (capas, dimensiones, atencion) ni el corpus o numero de tokens de entrenamiento del modelo base.
 
-El checkpoint se ha guardado y verificado mediante una pasada forward tras recargar los pesos, según la model card. No se proporcionan detalles sobre datos de entrenamiento del modelo base, número de tokens, composición del dataset ni si hubo RLHF o DPO. Tampoco se documenta si la poda afectó a capas de atención, MLP o ambas, más allá del patrón 3:10 y del porcentaje global del 30 %. La carga requiere `AutoModel.from_pretrained(repo_id, trust_remote_code=True)`.
+La innovacion de este checkpoint es la poda estructurada con SparseGPT aplicada a un modelo de difusion de lenguaje. La poda elimina el 30 % de los pesos con un patron 3:10 (tres pesos no nulos de cada diez), lo que reduce el coste computacional y de memoria. El autor indica que los pesos y el tokenizer fueron guardados y verificados con una pasada forward tras recargar, y que la configuracion de poda es identica a la usada en otros checkpoints de la coleccion (LLaDA y Dream Base). No se documenta si hubo fine-tuning posterior a la poda ni si se aplicaron tecnicas como RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto mediante difusión discreta (desenmascarado iterativo), no autorregresiva.
-- Instrucciones: el base es un modelo Instruct, por lo que se espera seguimiento de instrucciones y formato conversacional, aunque la poda puede degradar ligeramente esta capacidad.
-- Razonamiento, código y matemáticas: capacidades heredadas del base Dream-v0-Instruct-7B, no verificadas en esta variante podada.
-- Tool calling / function calling: no documentado en la información disponible.
-- Agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no disponibles (el base es principalmente inglés, pero no se confirma en esta ficha).
-- Capacidades especiales: generación por difusión con posible control de pasos de denoising (característica de la familia Dream), no documentado en esta variante.
-- No se documentan capacidades de visión, audio ni modo thinking.
+- Generacion de texto mediante difusion discreta con denoising paralelo.
+- Capacidades instruct (heredadas del modelo base Dream-v0-Instruct-7B).
+- Razonamiento y comprension de lenguaje evaluados en benchmarks tipo ARC, BoolQ, PIQA, OpenBookQA y Winogrande.
+- Generacion de codigo evaluada en HumanEval (pass@1 = 0,274).
+- Razonamiento matematico evaluado en tinyGSM8k (5-shot, exact match = 0,425).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- **Despliegue en entornos con VRAM limitada**: la poda del 30 % reduce el tamaño de pesos y el coste de memoria frente al base de 7,6B, permitiendo servir el modelo en GPUs de 16-24 GB con cuantización adicional (aunque no se publican variantes cuantizadas).
-- **Investigación en poda de modelos de difusión**: este checkpoint sirve como referencia reproducible para estudiar el impacto de SparseGPT con patrón 3:10 en modelos de difusión de texto, comparándolo con el base y con las variantes LLaDA/Dream Base de la misma colección.
-- **Generación de texto con latencia controlable**: al ser un modelo de difusión, permite ajustar el número de pasos de denoising para intercambiar calidad por velocidad, útil en aplicaciones donde se necesita un compromiso flexible entre throughput y calidad.
-- **Prototipado de asistentes conversacionales**: el base es Instruct, por lo que puede usarse en prototipos de chat y seguimiento de instrucciones en inglés, siempre que se valide la degradación introducida por la poda.
-- **Benchmarking de técnicas de compresión**: comparar métricas de perplejidad y calidad generativa en WikiText-2 (el conjunto de calibración) frente al modelo original para medir la pérdida real de la poda.
-- **Educación y experimentación**: modelo pequeño (7,6B) y de código abierto para estudiar arquitecturas de difusión discreta en texto sin necesidad de infraestructura de gran escala.
+- Investigacion en compresion de modelos: el checkpoint permite comparar el rendimiento de un modelo de difusion de texto con poda 3:10 frente al modelo base sin podar, usando los JSON de evaluacion publicados (perplejidad en C4 y WikiText-2, tareas zero-shot).
+- Evaluacion comparativa de metodos de poda: al compartir configuracion de poda con los checkpoints LLaDA y Dream Base de la misma coleccion, sirve como punto de referencia para estudios de SparseGPT en modelos de difusion.
+- Despliegue con recursos limitados: la reduccion del 30 % de pesos con patron 3:10 disminuye la huella de memoria frente al modelo base, util en entornos con VRAM restringida para prototipado de generacion de texto no autoregresiva.
+- Generacion de codigo experimental: el modelo obtiene 0,274 de pass@1 en HumanEval, adecuado para prototipos de asistencia de codigo en investigacion, no para produccion sin validacion adicional.
+- Responder preguntas de conocimiento general: los resultados en BoolQ (0,869) y ARC-easy (0,837 acc_norm) permiten usar el modelo en tareas de QA zero-shot dentro de pipelines de evaluacion.
+- Razonamiento aritmetico de pocos pasos: con 0,425 de exact match en tinyGSM8k (5-shot), puede emplearse en demos de resolucion de problemas matematicos simples en entornos de investigacion.
+- Base para fine-tuning: al ser un checkpoint instruct podado, puede servir como punto de partida para adaptaciones con LoRA en tareas especificas, siempre que la licencia del modelo base lo permita (no verificada).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona únicamente la verificación mediante una pasada forward tras recargar los pesos y remite a `pruning_statistics.json` para las métricas de poda, sin incluir valores de MMLU, HumanEval, GSM8K ni perplejidad en el texto proporcionado.
+Resultados publicados en la model card (BF16, semilla 42, MC=128, batch size 32, zero-shot salvo tinyGSM8k con 5-shot; HumanEval y tinyGSM8k generan 512 tokens con 512 pasos de denoising):
+
+| Benchmark | Metrica | Valor |
+|---|---|---:|
+| ppl:c4 | perplejidad | 22,218206 |
+| ppl:wikitext2 | perplejidad | 15,910134 |
+| arc_challenge | acc | 0,561433 |
+| arc_challenge | acc_norm | 0,608362 |
+| arc_easy | acc | 0,819865 |
+| arc_easy | acc_norm | 0,836700 |
+| boolq | acc | 0,868502 |
+| humaneval | pass@1 (create_test) | 0,274390 |
+| openbookqa | acc | 0,300000 |
+| openbookqa | acc_norm | 0,436000 |
+| piqa | acc | 0,742655 |
+| piqa | acc_norm | 0,752448 |
+| tinyGSM8k | exact_match (strict) | 0,424616 |
+| tinyGSM8k | exact_match (flexible) | 0,424616 |
+| winogrande | acc | 0,669298 |
+
+No se incluyen en la model card resultados del modelo base sin podar para comparar directamente la perdida por poda. Los benchmarks ausentes estan pendientes, no son cero.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con pesos en fp16/bf16 (~15,3 GB de checkpoint), se necesitan aproximadamente 16-18 GB de VRAM para cargar el modelo completo; con cuantización a 8 bits bajaría a ~8-9 GB y a 4 bits a ~5-6 GB, aunque no se publican variantes cuantizadas oficiales.
-- **GPU recomendadas**: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para fp16; RTX 3090/4080 (16-24 GB) para cuantización 8 bits.
-- **Consumer GPU**: cabe en RTX 4090 (24 GB) en fp16 con margen ajustado; en GPUs de 16 GB requeriría cuantización.
-- **Opciones de despliegue**: `transformers` con `trust_remote_code=True` es el método documentado. No se confirma soporte en vLLM, llama.cpp, Ollama ni TGI, ya que la arquitectura de difusión con código personalizado suele requerir integración específica.
-- **Latencia y throughput**: no disponibles. En modelos de difusión, la latencia depende del número de pasos de denoising, que no se especifica.
+- VRAM estimada para inferencia en BF16: aproximadamente 15,2 GB solo para pesos (7,615 mil millones de parametros x 2 bytes), mas overhead de activaciones y KV cache; se recomienda al menos 24 GB para comodidad.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para BF16. En GPUs de 16 GB seria necesario cuantizar a 8 bits o inferior.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en BF16; en RTX 4080/4070 Ti (16 GB) solo con cuantizacion.
+- Opciones de despliegue: carga via transformers.AutoModel.from_pretrained con trust_remote_code=True (requerido por custom_code). No se documenta soporte en vLLM, llama.cpp, Ollama o TGI; el formato safetensors y la arquitectura de difusion con codigo personalizado limitan el ecosistema compatible.
+- Latencia y throughput: no disponibles. La generacion por difusion con 512 pasos de denoising (configuracion usada en HumanEval y tinyGSM8k) implica un coste computacional elevado frente a decodificacion autoregresiva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dream-v0-Instruct-7B-SparseGPT-30 (este) | 7,6B (podado 30 %) | No disponible | Difusión discreta | No disponible | Hugging Face (0 descargas) |
-| Dream-org/Dream-v0-Instruct-7B (base) | ~7,6B | No disponible | Difusión discreta | No disponible | Hugging Face |
-| LLaDA (variante podada en la misma colección) | No disponible | No disponible | Difusión discreta | No disponible | Hugging Face (colección del autor) |
-| Dream Base (variante podada en la misma colección) | No disponible | No disponible | Difusión discreta | No disponible | Hugging Face (colección del autor) |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---:|---|---|---|
+| Dream-v0-Instruct-7B-SparseGPT-30 (este) | 7,62 B | no disponible | no disponible | Poda 3:10, 30 %, SparseGPT |
+| Dream-org/Dream-v0-Instruct-7B | ~7,6 B | no disponible | no disponible | Modelo base sin podar |
+| LLaDA (checkpoint podado en la misma coleccion) | no disponible | no disponible | no disponible | Misma configuracion de poda segun el autor |
+| Dream Base (checkpoint podado en la misma coleccion) | no disponible | no disponible | no disponible | Misma configuracion de poda segun el autor |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento del modelo base ni de los otros checkpoints podados en la informacion proporcionada, por lo que no es posible cuantificar la degradacion por poda.
 
 ## Limitaciones y advertencias
 
-- **Degradación por poda**: la eliminación del 30 % de parámetros con patrón 3:10 puede reducir la calidad de generación, el seguimiento de instrucciones y el razonamiento frente al modelo base; no se publican métricas que cuantifiquen esta pérdida.
-- **Licencia no especificada**: la ficha no indica licencia, por lo que el uso comercial no está claramente autorizado; debe consultarse la licencia del modelo base Dream-org/Dream-v0-Instruct-7B antes de cualquier despliegue.
-- **Idiomas no confirmados**: no se documentan los idiomas soportados; se asume inglés por herencia del base, pero no está verificado.
-- **Contexto no documentado**: se desconoce la longitud máxima de contexto, lo que impide planificar aplicaciones con ventanas largas.
-- **Riesgo de alucinación**: como todo modelo de lenguaje de 7,6B, y agravado por la poda, puede generar contenido factualmente incorrecto; requiere validación en producción.
-- **Soporte de ecosistema limitado**: al requerir `trust_remote_code=True` y no publicarse variantes GGUF/AWQ/GPTQ, el despliegue en motores de inferencia estándar (vLLM, llama.cpp) no está garantizado.
-- **Repositorio sin tracción**: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de validación comunitaria.
-- **Verificación limitada**: el autor solo reporta una pasada forward tras recargar los pesos, sin evaluación de calidad generativa.
+- Licencia no especificada en el Hub: no se puede confirmar el uso comercial; debe verificarse la licencia del modelo base Dream-org/Dream-v0-Instruct-7B antes de cualquier despliegue.
+- Riesgo de alucinacion: inherente a modelos de lenguaje; no hay datos especificos de calibracion o mitigacion en este checkpoint.
+- Sesgos conocidos: no disponibles; dependen del corpus del modelo base, no documentado aqui.
+- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
+- La poda 3:10 puede degradar tareas de razonamiento y codigo; HumanEval pass@1 de 0,274 y tinyGSM8k de 0,425 son valores moderados que sugieren cautela en produccion.
+- Requiere trust_remote_code=True por el codigo personalizado de la arquitectura Dream, lo que implica ejecutar codigo del repositorio y revisar su procedencia.
+- El checkpoint es una publicacion de un usuario individual (vanshnawander) con 52 descargas y 0 likes; no hay evidencia de validacion comunitaria extensa.
+- La evaluacion usa 512 pasos de denoising en HumanEval y tinyGSM8k, lo que puede no reflejar el rendimiento con configuraciones de inferencia mas rapidas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vanshnawander/Dream-v0-Instruct-7B-SparseGPT-30
 - Modelo base: https://huggingface.co/Dream-org/Dream-v0-Instruct-7B
-- Commit del base referenciado: 05334cb9faaf763692dcf9d8737c642be2b2a6ae
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Revision del modelo base citada: 05334cb9faaf763692dcf9d8737c642be2b2a6ae
+- JSON de evaluacion (referenciados en la model card dentro del repositorio, ruta eval/23107a50fdcd93c2518643beafc6d5016199559c/fcd7a3a2c0cc/): ppl_c4.json, ppl_wikitext2.json, task_arc_challenge.json, task_arc_easy.json, task_boolq.json, task_humaneval.json, task_openbookqa.json, task_piqa.json, task_tinyGSM8k.json, task_winogrande.json
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "codecheetos/rimspk-2026-12-23_08_40_09-lite",
+  "slug": "codecheetos-rimspk-2026-12-23_08_40_09-lite",
+  "author": "codecheetos",
+  "url": "https://huggingface.co/codecheetos/rimspk-2026-12-23_08_40_09-lite",
+  "created_at": "2026-12-23T08:50:13.000Z",
+  "updated_at": "2026-12-23T09:17:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "arxiv:1910.09700",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "4-bit",
+    "bitsandbytes",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3212749824,
+  "parameters_human": "3.21B",
+  "storage_bytes": 3048332841,
+  "storage_human": "3.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "FAT - ArchWiki",
+      "url": "https://wiki.archlinux.org/title/FAT",
+      "snippet": "Nov 16, 2026 · From Wikipedia:File Allocation Table: File Allocation Table (FAT) is a computer file system architecture and a family …"
+    }
+  ]
+}

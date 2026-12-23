@@ -2,122 +2,96 @@
 
 ## Resumen
 
-pl-ocr-quality-gate es un clasificador de texto desarrollado por medalion-tech que actúa como puerta de calidad sobre texto extraído de PDF y OCR. Su función es decidir, página a página, si el texto extraído puede enviarse directamente a un parser rápido o a un índice RAG (`PASS_FAST`), si requiere una corrección ligera (`WARN_LIGHT_FIX`) o si debe escalarse a un modelo visión-lenguaje o a un OCR más pesado (`ESCALATE_VLM`). El modelo está pensado para entornos de contabilidad y procesamiento documental en polaco, con soporte adicional para inglés y alemán.
+`pl-ocr-quality-gate` es un clasificador de texto en tres clases desarrollado por medalion-tech que evalúa la calidad técnica del texto extraído de una página de PDF o de un OCR y decide si puede pasar directamente a un parser rápido (`PASS_FAST`), si requiere una corrección ligera (`WARN_LIGHT_FIX`) o si debe reenviarse a un modelo de visión (VLM) para releer la página desde la imagen (`ESCALATE_VLM`). Está afinado a partir de `jhu-clsp/mmBERT-base` (308 millones de parámetros, ventana de 1024 tokens) y se distribuye también como variante ONNX cuantizada W8A32 de 312 MB que funciona en CPU sin PyTorch.
 
-Técnicamente combina una capa determinista de reglas (menos de 0,1 ms) para detectar páginas vacías, caracteres de sustitución, control o PUA y mapeos de fuente corruptos del tipo `(cid:*)`, con una segunda capa basada en un encoder multi-cabeza afinado desde jhu-clsp/mmBERT-base. El backbone tiene 307M parámetros y el conjunto con cabeceras de clasificación ronda los 308M, con una ventana de 1024 tokens compuesta por `head 512 + mid 254 + tail 256` más los tokens especiales `[CLS]` y `[SEP]`.
+El modelo resuelve un problema concreto de coste en pipelines de documentos: filtrar páginas limpias antes de invocar un VLM o un motor OCR pesado. Sobre un conjunto de test de 2001 páginas de 723 documentos fuera de entrenamiento, alcanza un macro-F1 de 0,965 en la selección de acción (frente a 0,885 de una línea base TF-IDF con n-gramas de caracteres y regresión logística) y 0,939 en la detección de seis categorías de defecto, con una tasa de falsos positivos del 0,40% en páginas limpias.
 
-Su relevancia actual reside en que ofrece inferencia local en CPU mediante ONNX W8A32 (311,9 MB frente a 1.234,5 MB en FP32, compresión de 4,0×) sin dependencia de PyTorch, lo que abarata el filtrado previo de páginas antes de invocar modelos de visión mucho más costosos. Además de la acción de routing, devuelve seis flags de defectos, un indicador continuo de degradación `severity_score` (0..1) y una bandera de incertidumbre `needs_review`.
+Su relevancia actual radica en que combina una capa de reglas determinista (menos de 0,1 ms) con un encoder multilingüe (unos 262 ms por página en CPU con 8 hilos), lo que permite desplegarlo en infraestructura sin GPU en flujos de facturación, contabilidad y RAG documental en polaco, inglés y alemán.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer multi-cabeza (ModernBERT/mmBERT) con cabeceras de clasificación; capa previa de reglas deterministas |
-| Parametros totales | ~308M (307M backbone + cabeceras) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (`head 512 + mid 254 + tail 256` + 2 tokens especiales) |
-| Tipos de cuantizacion | ONNX W8A32 (pesos int8, activaciones fp32); FP32 de referencia |
-| Idiomas soportados | pl, en, de |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (W8A32, 311,9 MB); checkpoint base en safetensors del modelo origen |
+| Arquitectura | Encoder transformer multi-cabeza (fine-tune de `jhu-clsp/mmBERT-base` / ModernBERT) más capa previa de reglas deterministas |
+| Parametros totales | 308 millones (encoder); el repo completo ocupa 0,3 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (compuestos por inicio, centro y final de la página) |
+| Tipos de cuantizacion | ONNX W8A32 (312 MB); pesos originales del encoder en precisión completa |
+| Idiomas soportados | Polaco (pl), inglés (en), alemán (de) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (variante cuantizada W8A32) y pesos del modelo base; el repo incluye `predict.py` para inferencia con `onnxruntime` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder tipo ModernBERT (familia mmBERT) afinado desde jhu-clsp/mmBERT-base con cabeceras de clasificación múltiple. La entrada se construye tomando 512 tokens del inicio, 254 del centro y 256 del final del texto de la página, lo que permite capturar cabeceras, cuerpo y pie de una página OCR sin exceder el contexto de 1024 tokens. Sobre esa representación se resuelven tres tareas simultáneas: la acción de routing (tres clases), las seis flags de defectos (`mojibake_encoding`, `missing_diacritics`, `ocr_char_noise`, `broken_layout_order`, `numeric_field_damage`, `gibberish_or_rotated`), el `severity_score` continuo y la bandera `needs_review`.
+La bramera combina dos capas. La capa 1 (`layer = 1`) es un conjunto de reglas que comprueba primero la presencia de mapeos de fuente rotos `(cid:...)`, caracteres de reemplazo `\ufffd`, caracteres del área privada de Unicode y caracteres de control (`SEVERE_CONTROL_OR_CID`). A continuación trata las páginas vacías: si `page_has_images=False` devuelve `PASS_FAST` (`BLANK_TEXT_ONLY_PAGE`), y si la página es un escaneo vacío (`True` o `None`) o el texto tiene menos de 25 caracteres alfanuméricos fuerza `ESCALATE_VLM` (`EMPTY_OR_NEAR_EMPTY`).
 
-La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, pero sí indica que se evaluó sobre un conjunto sintético congelado (`test_synth`, n = 2.001 páginas de 723 documentos fuente distintos) y sobre 716 salidas OCR de 358 escaneos reales polacos con referencia VLM (gemma-4-31b-it). Se menciona un conjunto `train_v2` y se reportan métricas tras excluir 38 coincidencias textuales exactas entre entrenamiento y test, lo que sugiere un cuidado explícito por evitar filtración de datos. No se documenta en la información disponible si hubo RLHF, DPO u otras fases de alineación.
+Las páginas restantes pasan a la capa 2 (`layer = 2`), un encoder multi-cabeza afinado desde `jhu-clsp/mmBERT-base` que devuelve la distribución de probabilidad sobre las tres acciones (`probs`, `confidence`), las puntuaciones brutas de seis defectos (`defect_scores`), la lista de defectos que superan umbral (`defects`), un indicador continuo de degradación `severity_score` entre 0 y 1 y una bandera `needs_review`. Las seis categorías de defecto son: errores de codificación o mapeo de fuente, ausencia de caracteres diacríticos polacos, ruido de caracteres OCR, orden de columnas y tablas roto, campos numéricos dañados y texto ilegible o escaneo rotado. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de routing en tres clases por página: `PASS_FAST`, `WARN_LIGHT_FIX`, `ESCALATE_VLM`.
-- Detección de seis defectos de extracción: mojibake de codificación, ausencia de diacríticos polacos, ruido de caracteres OCR, orden de layout roto, daño en campos numéricos y texto basura o rotado.
-- Indicador continuo de degradación `severity_score` en rango 0..1.
-- Bandera de incertidumbre `needs_review` para revisión humana o escalado.
-- Capa determinista ultrarrápida (<0,1 ms) para casos triviales: páginas vacías, caracteres de sustitución/control/PUA y mapeos `(cid:*)`.
-- Multilingüe para pl, en y de, con especial énfasis en documentos contables polacos (facturas VAT, extractos, recibos) y facturas EN/DE.
-- No es un modelo generativo: no produce texto, solo etiquetas y puntuaciones.
-- No soporta tool calling ni razonamiento multi-paso; su rol es el de filtro/clasificador dentro de un pipeline mayor.
+- Clasificación de texto en tres acciones operativas: `PASS_FAST`, `WARN_LIGHT_FIX` y `ESCALATE_VLM`.
+- Detección de seis categorías de defecto: `mojibake_encoding`, `missing_diacritics`, `ocr_char_noise`, `broken_layout_order`, `numeric_field_damage` y `gibberish_or_rotated`.
+- Puntuación continua de degradación (`severity_score`, 0-1) y bandera de incertidumbre (`needs_review`) para enrutamiento fino.
+- Procesamiento por lotes (`predict_batch`) con inferencia ONNX en CPU sin dependencia de PyTorch.
+- Soporte multilingüe para polaco, inglés y alemán.
+- Capa de reglas previa que resuelve casos triviales (páginas vacías, mapeos `(cid:...)`, caracteres de control) en menos de 0,1 ms.
+- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Routing adaptativo PDF/OCR: colocar el modelo como front-end antes de un VLM o de un OCR pesado, de modo que las páginas limpias extraídas con PyMuPDF o pdfplumber vayan directas al parser y solo las dañadas se escalen, reduciendo el coste por página.
-- Control de calidad en contabilidad polaca: procesar facturas VAT, extractos bancarios y recibos, detectando columnas rotas y daños en campos numéricos antes de que los datos lleguen a un sistema de registro; la model card reporta 0 de 424 falsos positivos en documentos limpios EN/DE del conjunto sintético.
-- Protección de índices RAG y DMS: filtrar extracciones basura antes de indexarlas en una base vectorial, evitando que texto corrupto degrade la búsqueda semántica.
-- Integración con pl-doc-type-router: las páginas clasificadas como `PASS_FAST` o `WARN_LIGHT_FIX` pueden pasar al clasificador de tipo documental (tolerante a ruido OCR leve), mientras que las marcadas como `ESCALATE_VLM` se reenvían a lectura visual.
-- Auditoría de pipelines OCR existentes: ejecutar el modelo sobre muestras históricas para medir la tasa de extracciones defectuosas y priorizar la mejora de fuentes o plantillas.
-- Procesamiento en CPU sin GPU: al funcionar en ONNX W8A32 con onnxruntime, permite desplegar el filtro en servidores sin acelerador, útil en entornos on-premise con requisitos de residencia de datos.
-- Detección de diacríticos perdidos: identificar textos polacos sin caracteres diacríticos para aplicar una corrección ligera en lugar de un OCR completo.
+- Enrutamiento previo en pipelines de extracción de PDF: el modelo filtra páginas limpias extraídas con `PyMuPDF` o `pdfplumber` y las envía directamente al parser o al clasificador de documentos (`pl-doc-type-router`), reservando el VLM solo para páginas con daños graves, lo que reduce el coste por documento.
+- Procesamiento de facturas y documentos contables polacos: detecta campos numéricos dañados (`numeric_field_damage`) y errores de codificación en importes netos, IVA y brutos antes de que lleguen al ERP, donde deben combinarse con validaciones de NIP, IBAN y KSeF.
+- Ingesta de documentos para bases vectoriales RAG: evita indexar texto con ruido OCR o con orden de columnas roto, que degradaría la recuperación semántica; las páginas con `WARN_LIGHT_FIX` pueden pasar por una corrección ligera antes de la indexación.
+- Digitalización de extractos bancarios y recibos: separa páginas que solo han perdido los diacríticos polacos (corregibles con una pasada ligera) de escaneos ilegibles o rotados que requieren relectura desde imagen.
+- Control de calidad en pipelines OCR masivos: mide la tasa de degradación por lote mediante `severity_score` y la bandera `needs_review`, y permite decidir si un motor OCR concreto está produciendo resultados aceptables sobre un corpus.
+- Despliegue en entornos sin GPU: la variante ONNX W8A32 (312 MB) se ejecuta en CPU con `onnxruntime` a unos 262 ms por página con 8 hilos, adecuada para servicios de back-office con volumen moderado.
+- Filtrado previo en sistemas de gestión documental de pymes: descarta páginas vacías o con mapeos de fuente rotos antes de invocar modelos de visión, con una tasa de falsos positivos del 0,40% en páginas limpias.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre el conjunto sintético congelado `test_synth` (n = 2.001 páginas de 723 documentos):
+Resultados publicados por el autor sobre un conjunto de test de 2001 páginas de 723 documentos fuera de entrenamiento:
 
-| Metrica | Valor |
-|---|---|
-| Macro-F1 en `action` | 0,9646 |
-| Accuracy en `action` | 98,55% |
-| Macro-F1 en 6 defectos | 0,9388 |
-| Omisiones críticas (`ESCALATE_VLM` → `PASS_FAST`) | 0,00% (0 / 1.104) |
-| Falsos positivos (`PASS_FAST` → `ESCALATE_VLM`) | 0,40% (3 / 750) |
-| Falsos positivos en documentos contables limpios EN/DE | 0,00% (0 / 424) |
-| Pares mínimos correctos | 100,0% (342 / 342) |
+| Metrica | pl-ocr-quality-gate | TF-IDF n-gramas + regresion logistica |
+|---|---|---|
+| Macro-F1 seleccion de accion | 0,965 | 0,885 |
+| F1 deteccion de seis categorias de defecto | 0,939 | no disponible |
+| Paginas de escalado no detectadas (de 1104) | 0 | no disponible |
+| Falsos positivos en paginas limpias | 0,40% (3 de 750) | no disponible |
+| Latencia capa de reglas | < 0,1 ms | no disponible |
+| Latencia encoder (CPU, 8 hilos) | ~262 ms por pagina | no disponible |
 
-Tras excluir 38 coincidencias textuales exactas entre `train_v2` y `test_synth` (n = 1.963): macro-F1 0,9694, accuracy 98,73%, omisiones críticas 0,00% (0 / 1.079), falsos positivos 0,41% (3 / 740) y macro-F1 de defectos 0,9494.
-
-Comparativa interna citada en la model card:
-
-| Modelo | Macro-F1 en `action` |
-|---|---|
-| pl-ocr-quality-gate | 0,9646 |
-| TF-IDF char 2–5-gram + LogReg | 0,8854 |
-| Estadísticas de caracteres | 0,4665 |
-
-Sobre 716 salidas OCR de 358 escaneos reales polacos (referencia VLM gemma-4-31b-it, distribución 9 PASS / 51 WARN / 656 ESC):
-
-| Metrica | Valor |
-|---|---|
-| Accuracy | 90,64% |
-| Omisiones críticas | 1,07% (7 / 656), IC 95% [0,31%, 1,84%] |
-| F1 en `ocr_char_noise` | 0,9622 |
-| Baseline `always-ESCALATE_VLM` | 91,62% accuracy |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo está diseñado para ejecutarse sin GPU mediante onnxruntime, tokenizers, numpy y huggingface_hub.
-- VRAM: no requiere VRAM; el artefacto ONNX W8A32 ocupa 311,9 MB en disco (FP32 de referencia: 1.234,5 MB).
-- GPU: no es necesaria; en caso de usarse, cualquier GPU con soporte ONNX Runtime (CUDA o ROCm) puede acelerar el batching.
-- Cabe en cualquier equipo consumer: el requisito es CPU y RAM suficiente para cargar el modelo (~0,3 GB) más el lote de inferencia.
-- Despliegue: onnxruntime (recomendado por el autor), integrable en servicios Python; no se mencionan despliegues con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de clasificador.
-- Latencia: la capa de reglas se declara por debajo de 0,1 ms por página; no se publica latencia ni throughput end-to-end del encoder en la información disponible.
-- El script `predict.py` incluido en el repo expone la clase `OcrQualityGateONNX` con parámetro de hilos (`threads=8`).
+- VRAM estimada para inferencia: no aplica en la variante ONNX W8A32, que se ejecuta en CPU; el encoder completo de 308 millones de parámetros puede cargarse en GPU con unos 1,2-2 GB en FP16, aunque el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponibles en la información proporcionada; el caso de uso documentado es CPU con `onnxruntime`.
+- Cabe en GPU de consumo: sí, el encoder de 308 millones de parámetros cabe en cualquier GPU con 2 GB o más, aunque no es el escenario objetivo.
+- Opciones de despliegue: `onnxruntime` con `tokenizers`, `numpy` y `huggingface_hub` (dependencias indicadas por el autor); el repositorio incluye `predict.py` con la clase `OcrQualityGateONNX`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: menos de 0,1 ms para la capa de reglas y unos 262 ms por página para el encoder en CPU con 8 hilos; el throughput no se especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pl-ocr-quality-gate | Clasificador de calidad OCR (encoder + reglas) | ~308M | 1024 tokens | Macro-F1 0,9646 en routing (test sintético) | apache-2.0 |
-| TF-IDF char 2–5-gram + LogReg | Baseline clásico | no aplica | no aplica | Macro-F1 0,8854 | no disponible |
-| Estadísticas de caracteres | Baseline heurístico | no aplica | no aplica | Macro-F1 0,4665 | no disponible |
-| always-ESCALATE_VLM | Baseline trivial | no aplica | no aplica | 91,62% accuracy en escaneos reales | no disponible |
+| pl-ocr-quality-gate | 308 M (encoder) | 1024 tokens | Clasificacion de calidad OCR en 3 acciones y 6 defectos | Apache 2.0 | ONNX y pesos del modelo base |
+| TF-IDF n-gramas + regresion logistica (linea base del autor) | No aplica | No aplica | Clasificacion de calidad OCR | No disponible | No disponible |
+| jhu-clsp/mmBERT-base | 308 M (base) | 8192 tokens (modelo base) | Encoder multilingue general | No disponible en la informacion | Hugging Face |
 
-No se dispone en la información proporcionada de comparaciones con otros clasificadores de calidad OCR de la misma categoría (por ejemplo, modelos basados en LayoutLM o Donut); esos datos figuran como no disponibles.
+No se han identificado en la información proporcionada otros modelos comparables específicos para enrutamiento de calidad OCR.
 
 ## Limitaciones y advertencias
 
-- La puerta evalúa la integridad de la extracción de texto, no la corrección sustantiva ni aritmética del documento contable; no valida importes ni cuadres.
-- El rendimiento se ha medido principalmente en dominios contables y de facturación polacos; su generalización a otros tipos documentales no está cuantificada.
-- Sobre escaneos reales, las omisiones críticas son del 1,07% (7 de 656), por lo que persiste un riesgo residual de que una página dañada se clasifique como `PASS_FAST`.
-- El baseline trivial `always-ESCALATE_VLM` alcanza 91,62% de accuracy en el conjunto real, superior al 90,64% del modelo; el valor del modelo está en reducir escalados innecesarios, no en maximizar accuracy bruta en distribuciones muy desbalanceadas.
-- La evaluación sintética puede no reflejar la variedad de fuentes, plantillas y calidades de escaneo del mundo real.
-- Soporte limitado a pl, en y de; otros idiomas no están cubiertos.
-- Ventana de 1024 tokens con muestreo head/mid/tail: el contenido de la zona no muestreada del documento no influye en la decisión.
-- Licencia apache-2.0 permite uso comercial, pero el modelo depende del backbone jhu-clsp/mmBERT-base, cuyas condiciones conviene verificar por separado.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es aún inexistente.
+- Evalúa únicamente la calidad técnica del texto extraído, no la corrección semántica ni contable del documento; en sistemas contables debe combinarse con validaciones de campos (sumas de neto, IVA y bruto, checksums de NIP, IBAN y KSeF).
+- La capa de reglas puede forzar `ESCALATE_VLM` en páginas con menos de 25 caracteres alfanuméricos, lo que afecta a documentos con portadas o separadores legítimos.
+- El contexto de 1024 tokens se construye con inicio, centro y final de la página, por lo que defectos localizados en zonas intermedias no muestreadas podrían no detectarse.
+- Los idiomas soportados son polaco, inglés y alemán; el rendimiento en otros idiomas no está documentado.
+- No se han publicado datos sobre sesgos, tasas de alucinación (no aplica al ser un clasificador) ni comportamiento con documentos manuscritos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; no hay evidencia de adopción externa.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `jhu-clsp/mmBERT-base` debe verificarse por separado si se redistribuye.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/medalion-tech/pl-ocr-quality-gate
+- Hugging Face: https://huggingface.co/medalion-tech/pl-ocr-quality-gate
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Modelo complementario del pipeline: https://huggingface.co/medalion-tech/pl-doc-type-router
-- Imagen de ejemplo (tema claro): https://huggingface.co/medalion-tech/pl-ocr-quality-gate/resolve/main/assets/example_light.png
-- Imagen de ejemplo (tema oscuro): https://huggingface.co/medalion-tech/pl-ocr-quality-gate/resolve/main/assets/example_dark.png
+- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.

@@ -2,94 +2,102 @@
 
 ## Resumen
 
-`loom-draft/llm-jp-llm-jp-4-33b-thinking-loom` no es un modelo de lenguaje entrenado desde cero, sino un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `llm-jp/llm-jp-4-33b-thinking-GGUF`, en su cuantización `Q4_K_M`. Lo publica el usuario `loom-draft` y está pensado para ejecutar el modelo en GPUs AMD concretas: la APU Ryzen AI Max+ 395 «Strix Halo» (gfx1151) y la Radeon AI PRO R9700 (gfx1201, 32 GB). La generación se ha realizado con la herramienta `loom-next`, sin intervención de un LLM en el bucle.
+`loom-draft/llm-jp-llm-jp-4-33b-thinking-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF `llm-jp/llm-jp-4-33b-thinking-gguf` (variante Q4_K_M). Lo publica el usuario `loom-draft` y no es un modelo entrenado desde cero, sino una reempaquetado generado con la herramienta `loom-port` a partir del GGUF original de llm-jp, sin bucle de LLM en el proceso de generacion.
 
-El modelo subyacente es `llm-jp-4-33b-thinking`, un modelo de 33 000 millones de parámetros con modo de razonamiento («thinking») siempre activo, desarrollado por el proyecto LLM-jp. Este paquete añade una capa de ejecución específica para el runtime `loom-serve`, que expone una API compatible con OpenAI (`/v1/chat/completions`), soporte de tool calling y un parámetro `reasoning_effort` con tres niveles.
+El objetivo del paquete es servir el modelo de 33B en GPUs AMD mediante el runtime `hrx-loom` (ecosistema Loom, ligado a ROCm/hrx-system), exponiendo una API compatible con OpenAI (`/v1/chat/completions`). Es relevante porque demuestra la portabilidad de checkpoints GGUF a runtimes alternativos a llama.cpp en hardware AMD, en concreto el SoC Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue con 0 descargas y 0 likes en el momento de la consulta, cuya model card indica explícitamente que las mediciones de rendimiento y las puertas de corrección («gates») aún no se han vuelto a medir para este paquete. No aporta pesos nuevos ni mejoras de entrenamiento; aporta una ruta de ejecución para hardware AMD.
+El modelo subyacente pertenece a la familia llm-jp-4 con 33.000 millones de parametros y un modo de razonamiento ("thinking"), pero la model card del paquete no aporta detalles de arquitectura, datos de entrenamiento ni resultados de benchmarks. Se trata ademas de una publicacion en estado de borrador ("Draft runtime"): las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base `llm-jp-4-33b-thinking`; la model card no la detalla) |
-| Parametros totales | 33 000 millones (derivado del nombre del modelo base; no confirmado en la informacion proporcionada) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 65 536 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Arquitectura | no disponible (heredada del GGUF base llm-jp-4-33b-thinking) |
+| Parametros totales | 33B (segun el nombre del checkpoint base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 40.960 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (`llm-jp-4-33b-thinking-Q4_K_M.gguf`) empaquetado en programas `.loom` (`weights.loom`) |
-
-Otros datos de la tarjeta: salida máxima de 4096 tokens (preset `max_tokens`), concurrencia de 4 peticiones simultáneas, decodificación especulativa no aplicable, entrada de imagen y audio sin determinar, muestreo sin determinar.
+| Formato de pesos | GGUF (checkpoint base) empaquetado como programas Loom (`.loom`) |
+| Tokens maximos de salida | 4.096 (preset `max_tokens`) |
+| Concurrencia | 1 peticion concurrente |
+| Runtime objetivo | hrx-loom / loom-serve sobre AMD ROCm (gfx1151) |
+| API | OpenAI-style `/v1/chat/completions` |
+| Esquema de tarjeta | `loom-card/3` |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no describe la arquitectura interna del modelo base `llm-jp-4-33b-thinking`: no se detalla si es un transformer denso, un MoE o un modelo híbrido, ni se indica el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Lo único verificable es que existe un modo de razonamiento («thinking») siempre activo y que el runtime permite ajustar el esfuerzo de razonamiento mediante `reasoning_effort` (low, medium, high; por defecto medium).
+No hay informacion disponible sobre la arquitectura del modelo base en la documentacion proporcionada: no se indica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones o mecanismo de atencion. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO.
 
-Lo que sí documenta la tarjeta es la capa de despliegue: `loom-next` genera programas `.loom` (kernels y grafo de ejecución) a partir del GGUF sin modificarlo, junto con `tokenizer.json`, `llm_config.json` y `model.json` con los ficheros fuente fijados por hash SHA-256, que `loom-fetch` verifica. El runtime `loom-serve` ofrece un pool de memoria de respaldo fijo (`--pool_backing=fixed`), precarga de parámetros en host (`--parameter_mode=preload`) y espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`), ajuste con el que se tomaron las mediciones de rendimiento de la tarjeta.
+Lo que si se describe es la capa de despliegue: el paquete contiene programas `.loom` generados por `loom-port` (commit `85a695125d`) contra ROCm/hrx-system (`cffb8e5e85`), junto con `weights.loom`, `tokenizer.json`, `llm_config.json`, `model.json` (con hashes sha256 de los ficheros fuente) e `info.json`. El checkpoint GGUF de origen esta fijado al commit `5cc3036` de `llm-jp/llm-jp-4-33b-thinking-gguf`, fichero `llm-jp-4-33b-thinking-Q4_K_M.gguf`. La generacion se hizo con `loom-port` en modo generador puro, sin LLM en el bucle.
+
+El modelo base incluye un modo de razonamiento (etiquetas think), aunque la tabla de caracteristicas del paquete marca "reasoning / thinking" como "not applicable" y "reasoning effort" como "not determined". Tampoco se determina el soporte de tool calling ni de sampling.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo «thinking» siempre activo.
-- Ajuste del esfuerzo de razonamiento mediante `reasoning_effort`: `low`, `medium` (por defecto) y `high`.
-- Tool calling estilo OpenAI: campos `tools` y `tool_calls` en la API.
-- API compatible con OpenAI en `/v1/chat/completions`.
-- Contexto de 65 536 tokens por petición y hasta 4096 tokens de salida.
-- Concurrencia de 4 peticiones simultáneas.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Entrada de imagen y de audio: no determinado en la tarjeta.
-- Decodificación especulativa: no aplicable en este paquete.
+- Generacion de texto via API compatible con OpenAI (`/v1/chat/completions`).
+- Modo de razonamiento del modelo base (etiquetas think), aunque el paquete no lo expone como caracteristica verificada.
+- Contexto de 40.960 tokens por peticion, adecuado para documentos largos.
+- Salida limitada a 4.096 tokens por respuesta (preset `max_tokens`).
+- Tool calling / function calling: no determinado en la model card.
+- Razonamiento multi-paso y agentes: no determinado; existe una puerta de validacion `agent` y `agent_think_off` en loom-benchmark, pero sin mediciones registradas.
+- Capacidades multilingues: no disponibles.
+- Vision, audio y decodificacion especulativa: marcadas como "not applicable" en el paquete.
+- Sampling (temperature, top_k, seed, penalizaciones): no determinado.
+- Concurrencia: 1 peticion simultanea.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con Ryzen AI Max+ 395 «Strix Halo»: el paquete incluye comandos de inicio listos (`loom-fetch` + `loom-serve`) para servir el modelo en esta APU sin compilar kernels a mano.
-- Inferencia en servidores con Radeon AI PRO R9700 de 32 GB: el preset `chat-r9700` está adaptado a esa GPU y permite ejecutar el modelo cuantizado Q4_K_M en una única tarjeta.
-- Sustitución de un endpoint OpenAI por un servicio local compatible: al exponer `/v1/chat/completions`, se puede apuntar un cliente existente a `http://127.0.0.1:8080` cambiando solo la URL base.
-- Agentes con tool calling: el soporte de `tools`/`tool_calls` y el modo thinking permiten construir bucles multi-turno de llamadas a funciones sobre el contexto de 65 536 tokens.
-- Procesamiento de documentos largos en japonés (si el modelo base lo soporta; no confirmado): el contexto de 65k tokens y la ventana de salida de 4096 permiten resumir o extraer información de documentos extensos en una sola petición.
-- Evaluación comparativa de runtimes en AMD: la tarjeta define puertas de corrección (`golden`, `compare`, `consistency`, `agent`, `logits`, etc.) frente a una referencia de llama.cpp sobre el mismo GGUF, útiles para validar la fidelidad numérica de `loom-serve`.
-- Prototipado de asistentes con razonamiento graduable: usar `reasoning_effort=low` para respuestas rápidas y `high` para tareas de análisis, ajustando coste y latencia por petición.
+- Servicio de chat local en hardware AMD Strix Halo: el paquete permite levantar un endpoint compatible con OpenAI en un Ryzen AI Max+ 395 sin depender de CUDA, usando `loom-serve` o Lemonade.
+- Procesamiento de documentos largos en local: con 40.960 tokens de contexto se pueden resumir o analizar contratos, informes o codigo de varios ficheros en una sola peticion.
+- Prototipado de asistentes con razonamiento: el modelo base incluye modo thinking, util para tareas de analisis que requieren cadenas de razonamiento, siempre que se valide el comportamiento del paquete en ese modo.
+- Evaluacion de runtimes alternativos: sirve como banco de pruebas para comparar Loom frente a llama.cpp sobre el mismo GGUF, mediante las puertas de correccion `golden`, `compare` y `kl`.
+- Integracion en pipelines de desarrollo con API OpenAI: al exponer `/v1/chat/completions`, se puede apuntar cualquier cliente compatible (SDK de OpenAI, herramientas de IDE) al servidor local.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT del paquete facilita su inclusion en productos internos o distribuidos.
+- Inferencia de un solo usuario en estacion de trabajo: con concurrencia 1 y Q4_K_M, encaja en escenarios de uso individual mas que en servicios multiusuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye secciones de rendimiento frente a llama.cpp para Strix Halo y Radeon AI PRO R9700, pero ambas indican textualmente que los resultados de este paquete «aún no se han vuelto a medir». Del mismo modo, todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como «not yet re-measured», de modo que no hay evidencia registrada de su cumplimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "not yet re-measured", y todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) aparecen sin medicion registrada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El peso Q4_K_M de un modelo de 33B ronda los 19-20 GB de forma aproximada, pero este cálculo no aparece en la información proporcionada y debe tomarse como orientativo.
-- GPU objetivo declaradas: AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
-- GPU NVIDIA: no soportadas por este paquete, que está generado específicamente para dispositivos AMD vía `amdgpu://`.
-- Despliegue: runtime `loom-serve` del ecosistema Loom, instalado con `pipx install "hrx-loom[hf]==0.2.0"`; descarga del paquete con `loom-fetch`.
-- Alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas para este paquete; llama.cpp se usa únicamente como referencia de corrección en la tarjeta.
-- Latencia y throughput: no disponibles; las mediciones están pendientes de repetir.
+- VRAM estimada: no disponible de forma explicita; con 33B parametros en Q4_K_M el peso ronda los 18-20 GB, aunque la model card no lo confirma.
+- GPU objetivo declarada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con memoria unificada.
+- GPU NVIDIA (A100, H100, RTX 4090): no soportadas por este paquete, que depende de ROCm/hrx-system y del backend `amdgpu://`.
+- Opciones de despliegue: `loom-serve` (hrx-loom) y Lemonade (`lemonade pull loom-draft/llm-jp-llm-jp-4-33b-thinking-loom`). Las versiones publicadas de hrx-loom 0.3.0 y Lemonade aun no pueden servir estos programas; es necesario compilar `loom-serve` desde el commit `85a695125d` de loom-port.
+- Parametros de ejecucion recomendados en la tarjeta: `--device=amdgpu://?completion_spin_ns=4294967295` (espera activa de finalizaciones GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria).
+- Latencia y throughput: no disponibles; las mediciones en Strix Halo no se han vuelto a realizar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| `loom-draft/llm-jp-llm-jp-4-33b-thinking-loom` | 33B (según nombre) | 65 536 | GGUF Q4_K_M empaquetado en `.loom` | MIT | AMD Strix Halo / R9700 |
-| `llm-jp/llm-jp-4-33b-thinking-GGUF` | 33B (según nombre) | no disponible | GGUF | no disponible | genérico (llama.cpp y similares) |
-| Modelos comparables de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Runtime | Licencia | Estado |
+|---|---|---|---|---|---|---|
+| loom-draft/llm-jp-llm-jp-4-33b-thinking-loom | 33B | 40.960 | Loom + GGUF Q4_K_M | hrx-loom / Lemonade (AMD) | MIT | Borrador, sin mediciones |
+| llm-jp/llm-jp-4-33b-thinking-gguf | 33B | no disponible | GGUF | llama.cpp y compatibles | no disponible | Checkpoint base |
+| Alternativas de 33B en GGUF (p. ej. familias Qwen o Llama) | ~30-34B | no disponible | GGUF | llama.cpp, Ollama, vLLM | variable | No disponible en la informacion proporcionada |
 
-La información proporcionada no incluye datos de rendimiento del paquete ni del modelo base que permitan una comparación cuantitativa con alternativas de la misma categoría.
+La comparativa se limita al checkpoint base, del que este paquete es una reempaquetado directa: mismo modelo, mismo Q4_K_M, distinto runtime. No se dispone de datos de rendimiento para comparar frente a llama.cpp.
 
 ## Limitaciones y advertencias
 
-- Las mediciones de rendimiento y las puertas de corrección de este paquete no se han vuelto a medir; no hay evidencia publicada de que la salida coincida token a token con la referencia de llama.cpp.
-- El paquete está generado para dos dispositivos AMD concretos (gfx1151 y gfx1201); no es portable a otras GPU sin regenerar los programas `.loom`.
-- El modelo base es de 33B en Q4_K_M: la cuantización introduce pérdida de precisión respecto al checkpoint original en precisión completa.
-- El modo thinking está siempre activo; no se documenta una forma de desactivarlo en este paquete (la puerta `agent_think_off` figura como no medida).
-- Idiomas soportados no declarados; no se puede garantizar calidad en castellano ni en otros idiomas distintos del japonés, que es el foco presumible del proyecto LLM-jp.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; deben evaluarse por cuenta propia antes de un uso en producción.
-- La licencia MIT se declara tanto en los tags como en la model card, pero conviene verificar las condiciones del modelo base `llm-jp-4-33b-thinking-GGUF`, cuya licencia no se especifica en la información disponible.
-- Estado del artefacto: 0 descargas y 0 likes en el momento de la consulta; es un paquete recién generado y sin validación comunitaria.
-- La búsqueda web realizada devolvió únicamente resultados sobre el producto de grabación de pantalla Loom y una marca de ropa homónima, sin relación con este paquete; no aportan información técnica adicional.
+- Estado de borrador: los programas generados requieren un `loom-serve` compilado desde un commit concreto de loom-port; las versiones publicadas de hrx-loom 0.3.0 y Lemonade no los sirven.
+- Sin evidencia de correccion: ninguna de las puertas de loom-benchmark tiene mediciones registradas en Strix Halo, por lo que no hay garantia verificada de equivalencia con llama.cpp.
+- Concurrencia limitada a 1 peticion, lo que descarta su uso como servicio multiusuario.
+- Salida maxima de 4.096 tokens por respuesta, insuficiente para generaciones muy largas.
+- Tool calling, sampling y esfuerzo de razonamiento sin determinar; no conviene asumir su funcionamiento en produccion sin pruebas propias.
+- Sin datos de sesgos, alucinacion ni cobertura idiomatica del modelo base en la documentacion disponible.
+- Licencia MIT en el paquete, pero la licencia y condiciones del checkpoint base llm-jp no se detallan en la informacion proporcionada; conviene verificar la del modelo original antes de uso comercial.
+- Dependencia de hardware AMD ROCm (gfx1151); no es portable a GPUs NVIDIA sin otro empaquetado.
+- Repositorio de 0.0 GB segun Hugging Face, lo que sugiere que los pesos no estan alojados en el repo y se obtienen via `loom-fetch` desde el checkpoint de origen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/loom-draft/llm-jp-llm-jp-4-33b-thinking-loom
-- Modelo base en Hugging Face: https://huggingface.co/llm-jp/llm-jp-4-33b-thinking-GGUF
-- Repositorio del runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Generador loom-next: https://github.com/loom-fun/loom-next
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/llm-jp-llm-jp-4-33b-thinking-loom
+- Checkpoint base: https://huggingface.co/llm-jp/llm-jp-4-33b-thinking-gguf
+- Repositorio loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/

@@ -2,77 +2,82 @@
 
 ## Resumen
 
-OpenPlants-Identification-ViT-Base-Patch16-224-ONNX es un modelo de vision por computador publicado por el usuario domai-tb en Hugging Face, orientado a la identificacion de plantas a partir de imagenes. Se distribuye en formato ONNX, lo que facilita su despliegue en entornos de inferencia ligeros y multiplataforma sin depender de PyTorch en tiempo de ejecucion. El nombre del repositorio indica que se basa en una arquitectura Vision Transformer (ViT) de tipo Base con parches de 16x16 y resolucion de entrada de 224x224 pixeles, un diseno estandar para clasificacion de imagenes.
+OpenPlants-Identification-ViT-Base-Patch16-224-ONNX es la exportación a formato ONNX de un clasificador de imágenes de plantas a nivel de especie, desarrollado por domai-tb como componente del proyecto OpenPlants, una aplicación de código abierto y centrada en la privacidad para el cuidado de plantas. El modelo parte de la arquitectura ViT-Base (Vision Transformer) de Google, concretamente `google/vit-base-patch16-224`, y ha sido ajustado (fine-tuning) sobre imágenes de plantas procedentes de los conjuntos de datos de GBIF e iNaturalist.
 
-La relevancia de este modelo radica en su aplicacion practica a la identificacion botanica automatizada, un caso de uso con demanda creciente en agricultura de precision, aplicaciones moviles de jardineria y monitorizacion de biodiversidad. Al estar empaquetado en ONNX y bajo licencia Apache 2.0, ofrece condiciones permisivas para uso comercial e integracion en pipelines de produccion. No obstante, la informacion publicada en la model card es minima: no se documentan parametros, datos de entrenamiento, metricas ni capacidades detalladas, por lo que esta ficha refleja unicamente los datos disponibles y marca explicitamente los ausentes.
+Su relevancia radica en que permite la identificación de especies vegetales directamente en el dispositivo del usuario (on-device), sin necesidad de enviar fotografías a servidores externos, lo que encaja con el enfoque de privacidad del proyecto. La exportación a ONNX facilita la integración en aplicaciones móviles y de escritorio mediante ONNX Runtime, con un tamaño de repositorio de aproximadamente 0,4 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) Base, patch 16x16, resolucion 224x224 (segun nombre del repositorio) |
-| Parametros totales | no disponible |
+| Arquitectura | Vision Transformer (ViT-Base, patch 16, resolución 224) |
+| Parametros totales | no disponible (arquitectura base ViT-Base, ~86 M en el modelo original) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | ONNX (posibles variantes int8/fp16 no documentadas) |
-| Idiomas soportados | no disponible (modelo de vision, sin entrada de texto) |
+| Longitud de contexto | no aplica (modelo de clasificación de imágenes) |
+| Tipos de cuantizacion | no disponible (el tag indica `base_model:quantized:google/vit-base-patch16-224`, sin detalle del esquema) |
+| Idiomas soportados | inglés (etiqueta `en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (`model.onnx`, con posible `model.onnx.data` para pesos externos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ViT-Base con patch size 16 y entrada de 224x224 pixeles, segun se deduce del identificador del repositorio. En esta arquitectura, la imagen se divide en parches de 16x16 que se proyectan linealmente y se procesan mediante un encoder Transformer con mecanismos de auto-atencion. No se dispone de informacion sobre el numero exacto de capas, dimensiones de embedding, numero de cabezas de atencion ni parametros totales en la model card proporcionada.
+El modelo se basa en un Vision Transformer de tipo ViT-Base con parches de 16x16 píxeles y entrada de 224x224 píxeles, la arquitectura estándar de `google/vit-base-patch16-224`. La entrada esperada es `pixel_values` con forma `[batch, 3, 224, 224]` y tipo `float32`, y la salida es `logits`, sobre los que debe aplicarse softmax para obtener probabilidades.
 
-Tampoco se documentan los datos de entrenamiento: no se indica el numero de imagenes, la composicion del dataset, el origen de las etiquetas, ni si hubo tecnicas de aumento de datos, destilacion o ajuste fino desde un ViT preentrenado (por ejemplo, ImageNet-21k). Se desconoce igualmente si el modelo fue entrenado desde cero o derivado de un checkpoint publico. La unica innovacion tecnica implicita es la conversion a formato ONNX, que permite ejecucion optimizada con runtimes como ONNX Runtime en CPU, GPU o dispositivos edge.
+El ajuste fino se realizó para clasificación de especies de plantas sobre el conjunto de imágenes de plantas de GBIF / iNaturalist. No se dispone en la información proporcionada de detalles sobre el número de tokens, composición exacta del dataset, técnicas de regularización, ni si hubo etapas de RLHF/DPO (poco habituales en clasificación de imágenes). Tampoco se especifica el número de clases ni el esquema de cuantización aplicado, aunque el tag `base_model:quantized:google/vit-base-patch16-224` sugiere que se partió de una versión cuantizada del modelo base.
 
 ## Capacidades
 
-- Clasificacion de imagenes de plantas: el nombre del repositorio sugiere identificacion de especies vegetales a partir de fotografias, aunque no se especifica el numero de clases ni el dominio exacto.
-- Inferencia en formato ONNX: compatible con ONNX Runtime y otros motores que consumen este formato.
-- Procesamiento de imagenes de 224x224 pixeles con parches de 16x16.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no aplica al ser un modelo de vision).
-- No se documenta modo de pensamiento, vision adicional, audio ni otras capacidades especiales.
+- Clasificación de imágenes de plantas a nivel de especie (pipeline `image-classification`).
+- Inferencia local on-device mediante ONNX Runtime, sin dependencia de servicios en la nube.
+- Mapeo de índices de salida a nombres de especies mediante `labels.json`.
+- Procesamiento de imágenes RGB de 224x224 píxeles con el preprocesador incluido (`preprocessor_config.json`).
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No incluye modo de visión generativo ni audio; es exclusivamente un clasificador discriminativo.
 
 ## Casos de uso
 
-- Identificacion de especies en aplicaciones moviles: el modelo ONNX puede integrarse en apps Android o iOS mediante ONNX Runtime Mobile para reconocer plantas a partir de fotos del usuario, con inferencia local sin conexion.
-- Agricultura de precision: clasificacion automatica de cultivos o deteccion de plantas adventicias en imagenes capturadas por drones o camaras de campo, aprovechando el bajo coste de despliegue de ONNX en dispositivos edge.
-- Monitorizacion de biodiversidad: procesamiento por lotes de imagenes de trampas camara o inventarios botanicos para catalogar flora en estudios ecologicos.
-- Sistemas de inventario en viveros: reconocimiento de especies en cadenas de produccion y control de calidad mediante camaras industriales conectadas a un runtime ONNX.
-- Educacion y divulgacion botanica: integracion en herramientas web o de escritorio que permitan al usuario subir una foto y obtener una identificacion preliminar de la planta.
-- Pipelines de vision en produccion: uso como componente de clasificacion dentro de un sistema mayor (por ejemplo, segmentacion seguida de clasificacion) gracias a la portabilidad de ONNX entre frameworks y plataformas.
+- Identificación de plantas en aplicaciones móviles: el modelo se ejecuta con ONNX Runtime en el dispositivo, permitiendo al usuario fotografiar una planta y obtener la especie sin conexión a internet, lo que preserva la privacidad.
+- Asistente de jardinería doméstica: integrado en una app de cuidado de plantas, clasifica la especie para recuperar fichas de cuidados (riego, luz, temperatura) asociadas a cada especie.
+- Catalogación de flora en trabajo de campo: investigadores o aficionados a la botánica pueden clasificar fotografías in situ en dispositivos sin conectividad, gracias a la inferencia local.
+- Etiquetado asistido de colecciones de imágenes: preclasificación automática de lotes de fotografías de plantas para acelerar la anotación manual posterior.
+- Educación y divulgación: aplicaciones educativas que identifican especies vegetales a partir de fotos tomadas por estudiantes, con procesamiento local que evita subir imágenes de menores a servidores.
+- Control de especies en entornos agrícolas o de jardinería: detección de especies concretas en fotografías para tareas de seguimiento o inventario, siempre que las especies de interés estén representadas en el conjunto de etiquetas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa para un ViT-Base en ONNX, la inferencia en fp32 suele requerir del orden de 1-2 GB de memoria, pero este dato no esta confirmado para este modelo concreto.
-- GPU recomendadas: no disponible. El formato ONNX permite ejecucion en GPU NVIDIA mediante ONNX Runtime con CUDA o TensorRT, y en CPU con optimizaciones.
-- Compatibilidad con GPU de consumo: no confirmada, aunque por el tamano tipico de un ViT-Base deberia caber en GPUs de consumo como RTX 3060 o superiores; no obstante, no hay datos publicados que lo verifiquen.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT, OpenVINO y otros runtimes compatibles con ONNX. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del repositorio (0,4 GB) y la arquitectura ViT-Base, es esperable que quepa en memoria de cualquier GPU consumer, aunque no se confirma con datos del autor.
+- GPU recomendadas: no disponible. El modelo está exportado a ONNX y la model card muestra inferencia con `CPUExecutionProvider`, por lo que el autor contempla ejecución en CPU.
+- Compatibilidad con GPU consumer: no confirmada explícitamente; por tamaño del modelo es plausible en RTX 3060 o superiores, pero no hay dato oficial.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), integrable en aplicaciones de escritorio y móviles; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de imágenes).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenPlants-Identification-ViT-Base-Patch16-224-ONNX | no disponible | no aplica | no disponible | Apache 2.0 | Hugging Face (ONNX) |
-| ViT-Base-Patch16-224 (original, Google) | ~86 M | no aplica | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Modelos de identificacion de plantas (p. ej. PlantNet, iNaturalist) | no disponible | no aplica | no disponible | variable | APIs y repositorios propios |
+| OpenPlants-Identification-ViT-Base-Patch16-224-ONNX | no disponible (~86 M en ViT-Base) | no aplica | sin benchmarks publicados | Apache 2.0 | Hugging Face (ONNX) |
+| google/vit-base-patch16-224 | ~86 M | no aplica | benchmarks públicos de ImageNet en su model card original | Apache 2.0 | Hugging Face |
+| Otros clasificadores de plantas basados en ViT o ResNet | no disponible | no aplica | no disponible | variable | variable |
 
-La comparativa se limita a alternativas genericas de la misma categoria (ViT-Base y clasificadores botanicos); no se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
+La comparación se limita al modelo base del que deriva, ya que no se dispone de datos de rendimiento ni de otros clasificadores de plantas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero cualquier modelo de identificacion de plantas puede presentar sesgos hacia especies o condiciones de imagen sobrerrepresentadas en sus datos de entrenamiento.
-- Riesgo de alucinacion: en clasificacion de imagenes, el equivalente es la asignacion confiada de una especie incorrecta; no hay datos sobre calibracion ni umbrales de confianza.
-- Limitaciones de contexto o idioma: no aplica idioma, pero se desconoce el rango de condiciones de imagen (iluminacion, angulo, fondo) para las que el modelo es robusto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; no se identifican restricciones adicionales.
-- Caveats para produccion: la ausencia de metricas, numero de clases y documentacion de entrenamiento impide validar el modelo antes de desplegarlo; se recomienda evaluarlo con un conjunto propio antes de usarlo en produccion.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
+- El propio autor advierte de que el rendimiento puede variar en fotografías domésticas y en especies visualmente similares, ya que el ajuste se hizo sobre imágenes de GBIF / iNaturalist.
+- Riesgo de clasificación errónea entre especies morfológicamente parecidas; no se proporcionan métricas de precisión ni matrices de confusión.
+- No se especifica el número de especies cubiertas ni la cobertura geográfica del conjunto de etiquetas.
+- La model card está en inglés y el tag de idioma es `en`; no hay evidencia de soporte multilingüe en etiquetas u otras salidas.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia del modelo base `google/vit-base-patch16-224`.
+- Al ser un clasificador discriminativo, no genera explicaciones ni texto; cualquier funcionalidad conversacional debe añadirse en la capa de aplicación.
+- El esquema de cuantización no está detallado, lo que puede afectar a la precisión respecto al modelo original en safetensors.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/domai-tb/OpenPlants-Identification-ViT-Base-Patch16-224-ONNX
+- Modelo en Hugging Face: https://huggingface.co/domai-tb/OpenPlants-Identification-ViT-Base-Patch16-224-ONNX
+- Versión en safetensors: https://huggingface.co/domai-tb/OpenPlants-Identification-ViT-Base-Patch16-224
+- Repositorio del proyecto OpenPlants: https://github.com/domai-tb/OpenPlants
+- Modelo base: https://huggingface.co/google/vit-base-patch16-224

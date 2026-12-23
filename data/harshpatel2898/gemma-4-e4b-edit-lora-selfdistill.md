@@ -2,97 +2,97 @@
 
 ## Resumen
 
-`harshpatel2898/gemma-4-e4b-edit-lora-selfdistill` es un adaptador LoRA (PEFT) para el modelo base `google/gemma-4-E4B-it-qat-w4a16-ct`, publicado por el investigador independiente harshpatel2898 junto con el articulo *Small Coding Agents Fail at the Edit, Not the Search*. El adaptador se entrenó por autodestilacion sobre las propias ediciones correctas verificadas por el grader del modelo base, con el razonamiento eliminado de las completions, y esta orientado a la tarea concreta de generar ediciones SEARCH/REPLACE de codigo a partir de un issue y una region de codigo.
+`harshpatel2898/gemma-4-e4b-edit-lora-selfdistill` es un adaptador LoRA (PEFT) para el modelo base `google/gemma-4-E4B-it-qat-w4a16-ct`, un Gemma 4 de 4.000 millones de parámetros en versión instruct con cuantización QAT int4 (w4a16). Lo publica el investigador harshpatel2898 como material reproducible del artículo *Small Coding Agents Fail at the Edit, Not the Search* (arXiv:2612.30224), centrado en el paso de edición de código en agentes de programación pequeños.
 
-Su relevancia es metodologica y no de rendimiento: el autor lo publica explicitamente como un resultado negativo. En 100 tareas de test, la tasa de ediciones correctas por edicion muestreada bajó del 20,2% (base E4B) al 18,0% (adaptador), con 4 tareas mejoradas frente a 13 empeoradas en un test de signos emparejado (p = 0,049). El adaptador existe para que terceros puedan reproducir y extender ese hallazgo, no para desplegarse como mejora de codificacion.
+El adaptador se ha entrenado por autodestilización sobre las propias ediciones correctas del modelo base, con el razonamiento eliminado de las completaciones. Su relevancia no es de rendimiento: el propio autor declara explícitamente que no mejora al base. Se publica como resultado negativo verificable, con datos, receta y evaluación reproducibles, para que otros equipos puedan comprobar y extender el hallazgo de que el ajuste fino con LoRA sobre unos cientos de ejemplos no incrementa la tasa de ediciones correctas.
 
-El repositorio ocupa 0,1 GB, contiene pesos en safetensors con nombres estandar de PEFT y se distribuye bajo licencia Apache-2.0, la misma que el modelo base.
+El tamaño del repositorio es de 0,1 GB, contiene pesos en safetensors con nomenclatura PEFT estándar y se distribuye bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Gemma 4; el adaptador cubre `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` del stack de texto |
-| Parametros totales | no disponible (adaptador LoRA de rango 16; el modelo base es E4B, tamano exacto no disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4096 tokens de longitud maxima durante el entrenamiento; ventana de contexto del modelo base no disponible |
-| Tipos de cuantizacion | el modelo base se distribuye en int4 QAT (w4a16); el entrenamiento se realizo despuensando a bf16 |
+| Arquitectura | Transformer decoder-only (pila de texto de Gemma 4, con torre de visión eliminada para el entrenamiento del adaptador) |
+| Parametros totales | 4.000 millones en el modelo base (E4B); el adaptador LoRA añade un conjunto reducido de matrices de bajo rango (rango 16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (longitud máxima usada en entrenamiento); la ventana de servicio viene definida por el modelo base |
+| Tipos de cuantizacion | Base en int4 QAT (w4a16); el adaptador se entrenó sobre el base dequantizado a bf16 y se sirve sobre el checkpoint int4 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 16, con dropout 0,05, aplicado sobre las siete proyecciones lineales del stack de texto del modelo base. El checkpoint int4 QAT de Gemma 4 E4B se desquantizo a bf16 para el entrenamiento y se descarto la torre de vision. El entrenador construye la mascara de atencion de ventana deslizante propia de Gemma 4 para que el entrenamiento y el servicio coincidan; segun el autor, las log-verosimilitudes por token coinciden con las de vLLM dentro de 0,001.
+El adaptador se aplica sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de la pila de texto del modelo base, con rango 16, alpha 16 y dropout 0,05. El entrenamiento parte del checkpoint int4 QAT dequantizado a bf16, sin la torre de visión, y el trainer construye la máscara de atención de ventana deslizante propia de Gemma 4 para que las log-verosimilitudes por token coincidan con las de vLLM dentro de 0,001. Se usó AdamW con learning rate 1e-4, 2 épocas, acumulación de gradiente 8, warm-up del 5 % seguido de decaimiento coseno, pérdida solo sobre los tokens de completación, longitud máxima de 4096 tokens y semilla 42; se conserva el adaptador con mejor pérdida de validación.
 
-Los datos de entrenamiento son ediciones correctas del propio E4B verificadas por el grader en las tareas de entrenamiento (como maximo 6 por tarea), con el razonamiento eliminado, del dataset `harshpatel2898/sound-swe-tasks` (config `selfdistill_nothink`): 452 ejemplos de entrenamiento y 29 de validacion, divididos por tarea. Se excluyeron las 100 tareas de test y 8 tareas de entrenamiento cuyo texto de issue se repite en alguna tarea de test. Se uso AdamW con learning rate 0,0001, 2 epocas, acumulacion de gradiente 8, 5% de warm-up seguido de coseno, perdida solo sobre los tokens de completion, longitud maxima de 4096 tokens y semilla 42; se conserva el adaptador con mejor perdida de validacion.
+Los datos son ediciones correctas del propio E4B verificadas por el grader de la competición, con el razonamiento eliminado (config `selfdistill_nothink` del dataset `harshpatel2898/sound-swe-tasks`), hasta 6 por tarea: 452 ejemplos de entrenamiento y 29 de validación, divididos por tarea. Se excluyeron las 100 tareas de test y 8 tareas de entrenamiento cuyo texto de issue reaparece en alguna tarea de test. La innovación metodológica es precisamente negativa: sobre unos cientos de ejemplos, LoRA no eleva la tasa de ediciones correctas.
 
 ## Capacidades
 
-- Generacion de ediciones SEARCH/REPLACE de codigo a partir de un issue y una region de codigo concreta.
-- Reparacion de programas en el marco de tareas tipo SWE-bench (edicion localizada sobre un fichero).
-- Generacion de texto heredada del modelo base Gemma 4 E4B, aunque el adaptador solo fue evaluado en la tarea de edicion.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en el adaptador.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento: el entrenamiento elimina explicitamente el razonamiento de las completions; no se documenta un modo think.
+- Generación de ediciones de código en formato SEARCH/REPLACE dado un issue y una región de código concreta.
+- Razonamiento y generación de texto heredados del modelo base Gemma 4 E4B instruct.
+- Capacidad de ejecución en modo de razonamiento eliminado (sin etiquetas think), que es el régimen con el que se entrenó el adaptador.
+- Soporte de tool calling y de agentes multi-paso: heredado del base, no evaluado específicamente en el adaptador.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión: no soportada en el adaptador (la torre de visión se descartó durante el entrenamiento).
 
 ## Casos de uso
 
-- Reproduccion academica del resultado negativo: cargar el adaptador con `PeftModel.from_pretrained` sobre `google/gemma-4-E4B-it-qat-w4a16-ct` y replicar la tabla 4 del articulo con el grader sin modificar, para verificar la caida de 20,2% a 18,0% en ediciones correctas.
-- Extension del experimento de autodestilacion: partir de este adaptador y del dataset `selfdistill_nothink` para probar rangos LoRA mayores, mas datos o destilacion con razonamiento, comparando siempre contra la linea base `ers_e4b_ft_base_nothink`.
-- Estudio de la "pared de edicion" en agentes pequenos: usar el adaptador como condicion experimental para medir si el cuello de botella esta en la busqueda o en la generacion de la edicion, con el mismo conjunto de 100 tareas y prompts.
-- Analisis de la seleccion en tiempo de test (CodeT): el articulo reporta 26 tareas resueltas tras seleccion tanto para la base como para el adaptador, por lo que el adaptador sirve para estudiar como la seleccion compensa ediciones individuales peores.
-- Servicio con vLLM para experimentacion: desplegar el modelo base con `--enable-lora --max-lora-rank 16 --max-loras 1 --lora-modules edit=<repo>` en vLLM 0.19.1 (la imagen estandar rechaza LoRA sobre `Gemma4ForConditionalGeneration`) para generar ediciones a escala en un banco de pruebas.
-- Auditoria de calidad de ediciones: usar las metricas de ediciones usables (92% base frente a 88% adaptador) para disenar filtros que descarten ediciones que no aplican o no cambian la region antes de pasarlas a un grader.
+- Reproducción de resultados de investigación: cargar el adaptador sobre `google/gemma-4-E4B-it-qat-w4a16-ct` con vLLM y ejecutar las 100 tareas de test del paper para verificar la tabla de resultados (20,2 % frente a 18,0 % de ediciones correctas).
+- Estudio de resultados negativos en ajuste fino: usar la receta y el `train_log.json` del repositorio como línea base para comparar estrategias alternativas (más datos, destilación con razonamiento, DPO sobre ediciones) frente a esta configuración LoRA de rango 16.
+- Evaluación de agentes de edición de código en entornos SWE: integrar el adaptador en pipelines que resuelven issues sobre repositorios y miden la tasa de parches aplicables con el grader de la competición.
+- Investigación sobre autodestilización sin razonamiento: comparar el efecto de eliminar las etiquetas think de las completaciones frente a mantenerlas, usando el dataset `selfdistill_nothink` como referencia.
+- Análisis de selección en tiempo de test (CodeT): reproducir el experimento de selección de ediciones, donde base y adaptador resuelven 26 tareas tras selección, para estudiar si el cuello de botella está en el muestreo o en el ranking.
+- Docencia y formación en ajuste fino eficiente: el repositorio incluye `FINETUNING.md` con la receta completa y comprobaciones de sanidad, útil como ejemplo práctico de LoRA sobre un modelo cuantizado int4 con atención de ventana deslizante.
 
 ## Benchmarks y rendimiento
 
-Datos de la tabla 4 del articulo (solo paso de edicion; 100 tareas de test, mismas regiones y prompts que la ejecucion base `ers_e4b_ft_base_nothink`, cada edicion muestreada evaluada por el grader sin modificar):
+Resultados del artículo (Tabla 4), solo paso de edición: dado un issue y una región de código, escribir una edición SEARCH/REPLACE. 100 tareas de test, mismas regiones y prompts que la ejecución base emparejada (`ers_e4b_ft_base_nothink`), cada edición muestreada evaluada por el grader sin modificar.
 
-| Metrica | Base E4B | Este adaptador |
+| Métrica | Base E4B | Este adaptador |
 |---|---:|---:|
-| Ediciones correctas por edicion muestreada | 20,2% | 18,0% |
-| Tareas mejoradas / empeoradas (test de signos emparejado) | — | 4 / 13 (p = 0,049) |
-| Ediciones usables (aplican y cambian la region) | 92% | 88% |
-| Tareas resueltas tras seleccion en tiempo de test (CodeT) | 26 | 26 |
-| Tareas con al menos una edicion propia correcta | 27 | 24 |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Ediciones correctas por edición muestreada | 20,2 % | 18,0 % |
+| Tareas mejores / peores (test de signos emparejado) | — | 4 / 13 (p = 0,049) |
+| Ediciones usables (se aplican y cambian la región) | 92 % | 88 % |
+| Tareas resueltas tras selección en tiempo de test (CodeT) | 26 | 26 |
+| Tareas con al menos una edición propia correcta | 27 | 24 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base se distribuye en int4 QAT (w4a16) y el adaptador anade un LoRA de rango 16 sobre siete proyecciones, con un repo de 0,1 GB.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM 0.19.1 con `--enable-lora --max-lora-rank 16 --max-loras 1 --lora-modules edit=<ruta>` sobre `google/gemma-4-E4B-it-qat-w4a16-ct`; tambien se indica que `PeftModel.from_pretrained` sobre el mismo modelo base deberia cargar los tensores, aunque solo la ruta de vLLM se uso para los numeros del articulo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el base E4B en int4 w4a16 ocupa aproximadamente 2-3 GB de pesos; con KV cache para 4096 tokens y overhead de vLLM, el servicio completo cabe en torno a 6-8 GB de VRAM. El adaptador LoRA añade decenas de MB.
+- GPU recomendadas: cualquier GPU con 8 GB o más para servir el base int4; para entrenar el adaptador en bf16 se necesita más memoria (el base dequantizado a bf16 ronda 8 GB de pesos más estados de AdamW y activaciones, por lo que se recomienda A100 40 GB, H100 o RTX 4090 24 GB con acumulación de gradiente).
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares para inferencia con el checkpoint int4.
+- Opciones de despliegue: vLLM 0.19.1 con `--enable-lora --max-lora-rank 16 --max-loras 1 --lora-modules edit=<repo>` sobre el checkpoint int4 (la imagen estándar rechaza LoRA en `Gemma4ForConditionalGeneration`); también `PeftModel.from_pretrained` sobre el mismo base, aunque solo la ruta vLLM se usó para los números del paper. No se documenta soporte con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en edicion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Resultado en edición (100 tareas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Base `google/gemma-4-E4B-it-qat-w4a16-ct` | E4B (exacto no disponible) | no disponible | 20,2% ediciones correctas; 26 tareas resueltas con CodeT | Apache-2.0 | Hugging Face |
-| Este adaptador (`gemma-4-e4b-edit-lora-selfdistill`) | LoRA rango 16 sobre E4B | 4096 tokens en entrenamiento | 18,0% ediciones correctas; 26 tareas resueltas con CodeT | Apache-2.0 | Hugging Face |
-| `ers_e4b_ft_base_nothink` (ejecucion base del articulo) | no disponible | no disponible | linea base de comparacion del articulo | no disponible | no disponible |
+| Gemma 4 E4B base (`qat-w4a16-ct`) | 4.000 M | no disponible | 20,2 % ediciones correctas; 26 tareas resueltas con CodeT | Apache-2.0 | Hugging Face |
+| Este adaptador LoRA | 4.000 M + LoRA r16 | 4096 en entrenamiento | 18,0 % ediciones correctas; 26 tareas resueltas con CodeT | Apache-2.0 | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La información proporcionada no incluye comparaciones con otros modelos de edición de código ni con otros adaptadores de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Resultado negativo declarado por el autor: el adaptador no mejora la tasa de ediciones correctas del modelo base (18,0% frente a 20,2%) y empeora mas tareas de las que mejora (4 frente a 13, p = 0,049).
-- Tamano de muestra reducido: 452 ejemplos de entrenamiento, 29 de validacion y 100 tareas de test; las conclusiones no son extrapolables sin validacion adicional.
-- El adaptador se entreno sin la torre de vision y sin razonamiento en las completions; no se documenta comportamiento en tareas multimodales ni con cadenas de razonamiento.
-- La evaluacion se limita al paso de edicion con regiones y prompts fijos; no cubre busqueda, planificacion ni agentes completos.
-- La imagen estandar de vLLM rechaza LoRA sobre `Gemma4ForConditionalGeneration`; es necesario el wheel de la competicion (vLLM 0.19.1) para servir el adaptador.
-- Idiomas soportados no disponibles; no se ha evaluado el comportamiento multilingue.
-- Licencia Apache-2.0 heredada de Gemma 4: revisar los terminos del modelo base antes de uso comercial.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
+- El adaptador no mejora al base: reduce la tasa de ediciones correctas del 20,2 % al 18,0 % y empeora en 13 tareas frente a 4 en las que mejora (p = 0,049). No debe desplegarse en producción esperando ganancias.
+- La tasa de ediciones usables baja del 92 % al 88 %, es decir, más ediciones que no se aplican o no cambian la región.
+- Sesgos conocidos: no documentados en la información disponible; hereda los del modelo base Gemma 4.
+- Riesgo de alucinación: inherente al modelo base; el adaptador no lo mitiga y el entrenamiento solo sobre ediciones correctas puede favorecer ediciones plausibles pero incorrectas.
+- Limitaciones de contexto: el entrenamiento se hizo con longitud máxima de 4096 tokens; no se ha validado el comportamiento con contextos mayores.
+- Idiomas: no disponibles; el dataset de entrenamiento es de tareas de código en inglés.
+- Restricciones de licencia: Apache-2.0, igual que Gemma 4, por lo que el uso comercial está permitido sujeto a los términos del modelo base.
+- Caveats para producción: solo se validó la ruta de servicio con vLLM 0.19.1 sobre el checkpoint int4; la imagen estándar de vLLM rechaza LoRA en `Gemma4ForConditionalGeneration`; el adaptador se entrenó sin torre de visión, por lo que no debe usarse en tareas multimodales.
+- Repositorio con 11 descargas y 0 likes: no hay evidencia de uso comunitario ni mantenimiento continuado.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/harshpatel2898/gemma-4-e4b-edit-lora-selfdistill
+- Modelo en Hugging Face: https://huggingface.co/harshpatel2898/gemma-4-e4b-edit-lora-selfdistill
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-w4a16-ct
 - Dataset: https://huggingface.co/datasets/harshpatel2898/sound-swe-tasks
-- Codigo del articulo: https://github.com/harshpatel1692/gemma4-editwall
-- Receta de fine-tuning: https://github.com/harshpatel1692/gemma4-editwall/blob/main/FINETUNING.md
+- Artículo: https://arxiv.org/abs/2612.30224
+- Código: https://github.com/harshpatel1692/gemma4-editwall
+- Receta de ajuste fino: https://github.com/harshpatel1692/gemma4-editwall/blob/main/FINETUNING.md
 - Walkthrough: https://gemma4-editwall.harshpatel.live

@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "zephyr-m/saltic-coder",
+  "slug": "zephyr-m-saltic-coder-2",
+  "author": "zephyr-m",
+  "url": "https://huggingface.co/zephyr-m/saltic-coder",
+  "created_at": "2026-12-21T17:11:20.000Z",
+  "updated_at": "2026-12-23T04:42:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "safetensors",
+    "saltic",
+    "code",
+    "code-generation",
+    "lora",
+    "qlora",
+    "grpo",
+    "trl",
+    "unsloth",
+    "gemma4",
+    "text-generation",
+    "ru",
+    "en",
+    "base_model:unsloth/gemma-4-E2B-it",
+    "base_model:finetune:unsloth/gemma-4-E2B-it",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 273,
+  "trending_score": 0,
+  "parameters": 4647450147,
+  "parameters_human": "4.65B",
+  "storage_bytes": 71483110489,
+  "storage_human": "71.5 GB",
+  "context_length": 131072,
+  "base_model": "unsloth/gemma-4-E2B-it",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Генерация кода на Saltic",
+      "dataset": "Saltic bench, ступень 1 (14 задач)",
+      "metric": "pass@1, %",
+      "value": 64.3
+    },
+    {
+      "task": "Генерация кода на Saltic",
+      "dataset": "Saltic bench, ступень 1 (14 задач)",
+      "metric": "pass@4, %",
+      "value": 78.6
+    },
+    {
+      "task": "Генерация кода на Saltic",
+      "dataset": "Saltic bench, ступень 1 (14 задач)",
+      "metric": "собирается, %",
+      "value": 82.1
+    }
+  ],
+  "sources": []
+}

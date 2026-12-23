@@ -2,106 +2,112 @@
 
 ## Resumen
 
-Qwen3-VL-2B-Vision-DEEPX es una implementación cuantizada a INT8 del torre de visión (vision tower) del modelo Qwen/Qwen3-VL-2B-Instruct, publicada por Xylolabs para ejecutarse sobre la NPU DEEPX DX-M1. No es un modelo generativo completo: es un codificador de características de imagen (pipeline `image-feature-extraction`) empaquetado como grafos DXNN que se ejecutan mediante el runtime `dx-open-runtime` en un host Linux con el driver `dxm1-open` cargado.
+Qwen3-VL-2B-Vision-DEEPX es una compilación en grafos DXNN (INT8) del vision tower de Qwen/Qwen3-VL-2B-Instruct, publicada por Xylolabs para aceleradores NPU DEEPX DX-M1. No es un modelo de lenguaje completo: es únicamente el codificador visual, empaquetado para ejecutarse sobre la NPU mediante el runtime dx-open-runtime, mientras que las capas no lineales (LayerNorm, RoPE, atención y GELU) se ejecutan en el host.
 
-El paquete contiene únicamente las capas lineales del torre de visión en INT8 ejecutadas en la NPU; el host se encarga de LayerNorm, RoPE, atención y GELU. El decodificador de texto correspondiente se distribuye por separado en el repositorio Qwen3-VL-2B-DEEPX. La propuesta es relevante para despliegues de visión en el borde (edge) sobre hardware NPU de bajo consumo, donde interesa ejecutar la extracción de características de imagen sin GPU y con un consumo de memoria de dispositivo de unos 408,5 MB.
+El paquete ocupa 1,2 GB en el repositorio y contiene 105 grafos que consumen 408,5 MB de memoria de dispositivo. La tarea declarada en el pipeline es image-feature-extraction: dado un parcheo de imagen de 448 x 448, devuelve los tokens de imagen (196 x 2048 en float32) junto con tres bloques de características DeepStack. El decodificador de texto se distribuye por separado en Xylolabs/Qwen3-VL-2B-DEEPX.
 
-El modelo base Qwen3-VL-2B-Instruct pertenece a la familia Qwen3-VL de Alibaba, con licencia Apache 2.0. El repositorio ocupa 1,2 GB y, en el momento de la consulta, no registra descargas ni likes.
+Su relevancia es de nicho: permite llevar el codificador visual de un VLM de 2B parámetros a hardware edge con NPU, con una fidelidad numérica alta frente a PyTorch en float64 (coseno medio de 0,9939 en los 196 tokens) y una latencia de 2,24 s por imagen en un DX-M1 M.2 sobre PCIe 3.0 x4.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Torre de visión de Qwen3-VL-2B-Instruct cuantizada a INT8 (grafos DXNN); solo capas lineales en NPU, resto en host |
-| Parámetros totales | No disponible (el modelo base es Qwen3-VL-2B-Instruct; el paquete cubre solo el vision encoder) |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (no aplica a un codificador de imagen; entrada fija de 448 x 448 píxeles) |
-| Tipos de cuantización | INT8 (DXNN) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Grafos DXNN (formato propietario de DEEPX); runtime `dx-open-runtime` |
+| Arquitectura | Vision tower de Qwen3-VL-2B (transformer visual con DeepStack), compilado a grafos DXNN |
+| Parámetros totales | No disponible (corresponde al vision tower de Qwen3-VL-2B-Instruct; el dato exacto no se indica) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica como contexto de texto; entrada de imagen fija de 448 x 448, salida de 196 tokens |
+| Tipos de cuantización | INT8 (grafos DXNN) |
+| Idiomas soportados | No disponible (el componente es un codificador visual, sin salida de texto) |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen3-VL-2B-Instruct) |
+| Formato de pesos | Grafos DXNN (carpetas `pack` y `graphs`), más código C++ `src/vit.cpp`; no usa safetensors ni GGUF |
+| Librería | dxrt |
+| Tamaño del repositorio | 1,2 GB |
+| Memoria de dispositivo | 408,5 MB (105 grafos) |
+| Memoria host (outliers) | 808 MB |
+| Modelo base | Qwen/Qwen3-VL-2B-Instruct (revisión 89644892e4d8) |
+| Hardware objetivo | DEEPX DX-M1 (M.2, PCIe 3.0 x4, firmware 2.7.6) |
 
 ## Arquitectura y entrenamiento
 
-El paquete reproduce el torre de visión del modelo Qwen/Qwen3-VL-2B-Instruct (revisión `89644892e4d8`) como un conjunto de 105 grafos DXNN en INT8. Todas las capas lineales se ejecutan en la NPU DX-M1; el host calcula LayerNorm, RoPE, atención y GELU. La entrada debe ser una imagen redimensionada a 448 x 448 píxeles, convertida en parches con el procesador de imagen original de Qwen3-VL-2B-Instruct.
+El modelo no ha sido entrenado por Xylolabs: es una conversión del vision tower de Qwen3-VL-2B-Instruct a grafos DXNN en INT8 para la NPU DX-M1. La partición de cómputo es explícita: la NPU ejecuta las capas lineales y el host se encarga de LayerNorm, RoPE, atención y GELU. La salida conserva la estructura del modelo original, incluyendo las tres características DeepStack (bloques 1, 2 y 3), lo que permite reconstruir la representación multimodal que espera el decodificador de Qwen3-VL.
 
-La salida son cuatro bloques float32 de 196 x 2048: los tokens de imagen (196 tokens) y tres características DeepStack (DeepStack features 1 a 3). El paquete no incluye el decodificador de texto; este se encuentra en el repositorio Qwen3-VL-2B-DEEPX. No se dispone de información sobre el proceso de entrenamiento o destilación del modelo base en la documentación proporcionada, más allá de que deriva de Qwen3-VL-2B-Instruct.
+La entrada está restringida a imágenes de 448 x 448, procesadas con el image processor original de Qwen/Qwen3-VL-2B-Instruct para generar los parches. La salida `out/image.out.f32` contiene cuatro bloques float32 de 196 x 2048: los tokens de imagen y las tres características DeepStack. No se documenta en la información disponible el proceso de calibración de la cuantización INT8 ni el conjunto de datos empleado para ella.
 
 ## Capacidades
 
-- Extracción de características de imagen: genera 196 tokens de imagen de dimensión 2048 a partir de entradas de 448 x 448 píxeles.
-- Salida de características DeepStack: tres bloques adicionales (niveles 1 a 3) compatibles con el pipeline de Qwen3-VL.
-- Ejecución en NPU de borde: las capas lineales corren en la NPU DX-M1 con cuantización INT8.
-- No incluye generación de texto, razonamiento, tool calling ni capacidades de agente: esas funciones corresponden al decodificador Qwen3-VL-2B-DEEPX.
-- No soporta tool calling ni function calling de forma nativa en este paquete.
-- No soporta capacidades multilingües propias (es un codificador visual).
-- Restricción de entrada: solo se admiten imágenes de 448 x 448 píxeles.
+- Extracción de características visuales: genera 196 tokens de 2048 dimensiones a partir de una imagen de 448 x 448.
+- Salida DeepStack: devuelve tres bloques adicionales de características multinivel (bloques 1, 2 y 3), con cosenos de 0,9997, 0,9967 y 0,9958 frente a PyTorch en float64.
+- Ejecución en NPU edge: las capas lineales se descargan al DX-M1; el resto se ejecuta en CPU con OpenMP.
+- Integración como encoder independiente: el runtime `dx_open_vlm` todavía no acepta características de imagen, por lo que el tower funciona de forma aislada.
+- No incluye generación de texto, razonamiento, tool calling, agentes ni capacidades multilingües: esas funciones residen en el decodificador Qwen3-VL-2B-DEEPX, distribuido aparte.
+- No soporta resolución distinta de 448 x 448.
 
 ## Casos de uso
 
-- Extracción de características visuales en dispositivos de borde: el paquete permite ejecutar el vision encoder de Qwen3-VL-2B sobre una NPU DX-M1 en tarjetas M.2 de bajo consumo, sin necesidad de GPU, para sistemas embebidos o cámaras inteligentes.
-- Preprocesado para pipelines VLM en producción: combinado con el decodificador Qwen3-VL-2B-DEEPX, se puede construir un pipeline completo de visión-lenguaje en hardware NPU, separando la fase de codificación visual de la generación de texto.
-- Clasificación y recuperación de imágenes: los tokens de imagen de 196 x 2048 pueden alimentar índices de búsqueda visual o clasificadores ligeros en aplicaciones de inspección industrial o vigilancia.
-- Análisis de imágenes en tiempo casi real en el borde: con un tiempo de codificación de 2,24 s por imagen (medido en DX-M1 M.2 con host Ryzen 5 9600X), es adecuado para aplicaciones de baja cadencia como inspección por lotes o monitorización periódica.
-- Integración en sistemas de control industrial: al ejecutarse en NPU dedicada con 408,5 MB de memoria de dispositivo, encaja en equipos con restricciones de espacio y consumo.
-- Prototipado de modelos multimodales en hardware DEEPX: sirve como referencia para validar la fidelidad de la cuantización INT8 frente a PyTorch (coseno medio de 0,9939 en tokens de imagen) antes de desplegar variantes propias.
+- Despliegue de VLM en hardware edge con NPU: el encoder se ejecuta en un DX-M1 mientras el decodificador (Qwen3-VL-2B-DEEPX) corre en el mismo SoC o en host, permitiendo inferencia multimodal local en dispositivos con presupuesto térmico y energético reducido.
+- Indexado y búsqueda de imágenes: los tokens de 196 x 2048 y las características DeepStack sirven como embeddings para recuperación visual, con 2,24 s por imagen en el DX-M1 M.2 de referencia.
+- Preprocesado visual en pipelines de inspección: en entornos industriales o de videovigilancia donde la imagen se captura en el borde, el encoder extrae características localmente y solo se envían los embeddings a un servidor central.
+- Prototipado de sistemas VLM en Linux: el repositorio incluye `src/vit.cpp` compilable con g++ y OpenMP contra dx-open-runtime, lo que permite integrar el encoder en aplicaciones C++ sin depender de PyTorch en producción.
+- Evaluación de fidelidad de cuantización: los benchmarks publicados (coseno medio de 0,9939 y DeepStack 0,9997/0,9967/0,9958) permiten usar el paquete como referencia para validar conversiones INT8 de encoders visuales.
+- Investigación en arquitecturas multimodales con DeepStack: al exponer las tres capas de características por separado, facilita experimentos sobre fusión visual multinivel sin ejecutar el modelo completo.
+- Automatización de documentación con imágenes en entornos sin GPU: combinado con el decodificador DEEPX, permite flujos de extracción de información de capturas o escaneos en equipos de bajo consumo.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en una tarjeta DX-M1 M.2 (PCIe Gen3 x4, firmware 2.7.6) con host Ryzen 5 9600X y driver `dxm1-open 3.1.0`, sobre imágenes de 448 x 448, mediana de 80 codificaciones (8 imágenes de COCO val2017, 10 cada una), comparados con PyTorch en float64:
+Datos publicados por el autor: DX-M1 M.2 (PCIe 3.0 x4, firmware 2.7.6), Ryzen 5 9600X, `dxm1-open 3.1.0`, imágenes de 448 x 448, mediana de 80 codificaciones (8 imágenes de COCO val2017, 10 cada una), comparado con PyTorch en float64.
 
 | Métrica | Valor |
-|---|---:|
-| Tiempo de codificación, una imagen | 2,24 s |
-| Tiempo de firmware NPU | 0,205 s (1.336 llamadas) |
+|---|---|
+| Tiempo de codificación (1 imagen) | 2,24 s |
+| Tiempo de firmware en NPU | 0,205 s (1.336 llamadas) |
 | Memoria de dispositivo | 408,5 MB (105 grafos) |
-| Memoria de host para columnas outlier | 808 MB |
-| Coseno medio por token, 196 tokens de imagen | 0,9939 |
-| Coseno medio, DeepStack features 1 a 3 | 0,9997 / 0,9967 / 0,9958 |
+| Memoria host para outliers | 808 MB |
+| Coseno medio (196 tokens) | 0,9939 |
+| DeepStack 1-3 (coseno) | 0,9997 / 0,9967 / 0,9958 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el paquete no es un modelo generativo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el paquete no incluye el decodificador de texto.
 
 ## Requisitos de hardware
 
-- NPU requerida: DEEPX DX-M1 (tarjeta M.2, PCIe Gen3 x4, firmware 2.7.6 o compatible), con el driver `dxm1-open` cargado en un host Linux.
-- Memoria de dispositivo: 408,5 MB para los 105 grafos DXNN.
-- Memoria de host: 808 MB adicionales para las columnas outlier.
-- GPU: no aplica; el paquete está diseñado para ejecutarse en NPU, no en GPU consumer ni de datacenter.
-- Host de referencia: Ryzen 5 9600X (los cálculos de LayerNorm, RoPE, atención y GELU se ejecutan en CPU).
-- Despliegue: compilación de `src/vit.cpp` contra `dx-open-runtime` (commit `47ddb0f`) con `g++ -O3 -std=c++20 -march=native -fopenmp`. No se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 2,24 s por imagen de 448 x 448 (mediana de 80 codificaciones); 0,205 s de tiempo de firmware NPU.
-- Throughput: no disponible explícitamente; derivado de la latencia, aproximadamente 0,45 imágenes por segundo en la configuración medida.
+- NPU obligatoria: DEEPX DX-M1 (probado en formato M.2 con PCIe 3.0 x4 y firmware 2.7.6). Sin NPU DX-M1 no hay ejecución, ya que los grafos DXNN son específicos de esa arquitectura.
+- Memoria de dispositivo: 408,5 MB para los 105 grafos.
+- Memoria host: 808 MB para los outliers, más el espacio de trabajo de atención, LayerNorm, RoPE y GELU en CPU.
+- CPU: se ha probado con Ryzen 5 9600X; el código C++ usa OpenMP y `-march=native`, por lo que se recomienda una CPU x86-64 moderna con varios núcleos.
+- No cabe en GPU consumer (RTX 4090, etc.) ni en CUDA: el formato DXNN no es compatible con PyTorch/CUDA.
+- Opciones de despliegue: dx-open-runtime (rama `cpp-runtime-3.2.2`) con el driver dxm1-open; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 2,24 s por imagen de 448 x 448 de extremo a extremo; 0,205 s de tiempo de firmware en NPU. No se publica throughput para lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-VL-2B-Vision-DEEPX | No disponible (solo vision tower) | No aplica (entrada 448 x 448) | Coseno 0,9939 vs float64; 2,24 s/imagen en DX-M1 | Apache 2.0 | Hugging Face (Xylolabs) |
-| Qwen/Qwen3-VL-2B-Instruct (original) | ~2B (familia Qwen3-VL-2B) | No disponible en la información | Referencia float; ejecutable en GPU | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen3-VL-2B-DEEPX (decodificador) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face (Xylolabs) |
+| Modelo | Tipo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Xylolabs/Qwen3-VL-2B-Vision-DEEPX | Vision tower cuantizado INT8 para NPU DX-M1 | No disponible (vision tower de Qwen3-VL-2B) | Imagen fija 448 x 448, 196 tokens de salida | 2,24 s/imagen en DX-M1; coseno 0,9939 vs float64 | Apache 2.0 | Hugging Face, 30 descargas |
+| Qwen/Qwen3-VL-2B-Instruct | VLM completo (vision tower + decodificador) | 2B (aproximado, según denominación) | Multimodal, contexto de texto no disponible en la información | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Xylolabs/Qwen3-VL-2B-DEEPX | Decodificador de texto cuantizado para DX-M1 | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros vision encoders cuantizados en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros encoders visuales (SigLIP, CLIP, etc.) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se admiten entradas de 448 x 448 píxeles; no hay soporte para resoluciones variables.
-- El paquete es únicamente el vision encoder; no genera texto ni realiza razonamiento. Requiere el decodificador Qwen3-VL-2B-DEEPX para un pipeline VLM completo.
-- `dx_open_vlm` no acepta todavía características de imagen, por lo que el torre funciona como codificador independiente.
-- Dependencia fuerte de hardware DEEPX DX-M1 y del driver `dxm1-open`; no es portable a GPU ni a CPU sin reimplementación.
-- Requiere compilación manual de C++ contra `dx-open-runtime` en un commit concreto (`47ddb0f`).
-- La cuantización INT8 introduce una pérdida de fidelidad medida (coseno medio de 0,9939 en tokens de imagen frente a float64); puede ser relevante en tareas sensibles a detalles finos.
-- No se han publicado datos sobre sesgos, alucinación o comportamiento multilingüe del paquete (al ser un codificador visual, estos riesgos recaen en el decodificador).
-- Licencia Apache 2.0 heredada de Qwen3-VL-2B-Instruct; se debe consultar el archivo NOTICE para atribuciones.
-- Proyecto comunitario independiente, no afiliado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de DEEPX.
-- El repositorio no registra descargas ni likes en el momento de la consulta, lo que puede indicar un proyecto reciente o poco validado por la comunidad.
+- No es un modelo de lenguaje: solo produce características visuales; cualquier tarea generativa requiere el decodificador Qwen3-VL-2B-DEEPX.
+- Resolución fija: solo se admiten entradas de 448 x 448; no hay soporte para otras resoluciones ni para imágenes de alta resolución con parcheo dinámico.
+- Integración incompleta: `dx_open_vlm` no acepta todavía características de imagen, por lo que el tower funciona como encoder independiente y no como parte de un pipeline VLM de extremo a extremo.
+- Dependencia de hardware propietario: requiere NPU DEEPX DX-M1, driver dxm1-open y firmware 2.7.6; no hay camino de ejecución en GPU ni CPU.
+- Cuantización INT8: aunque la fidelidad es alta (coseno 0,9939), existe una pérdida medible frente a float64 que puede afectar a tareas sensibles a detalles finos.
+- Consumo de memoria host elevado (808 MB para outliers) en relación con el tamaño del encoder.
+- Licencia Apache 2.0 heredada del modelo base; se debe consultar NOTICE para atribuciones. Proyecto comunitario no afiliado a DEEPX Co., Ltd.
+- Sesgos y alucinaciones: no aplican directamente al encoder, pero las características heredan los sesgos del dataset de entrenamiento de Qwen3-VL-2B-Instruct, no documentado en esta ficha.
+- Idiomas: no disponible; el componente no genera texto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Vision-DEEPX
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Vision-DEEPX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- Decodificador de texto: https://huggingface.co/Xylolabs/Qwen3-VL-2B-DEEPX
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Driver: https://github.com/XylolabsInc/dx-open-driver
-- Repositorio de assets y herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: BENCHMARKS.md (referenciado en el repositorio del modelo)
-- Licencia: LICENSE y NOTICE en el repositorio del modelo
+- Decodificador DEEPX: https://huggingface.co/Xylolabs/Qwen3-VL-2B-DEEPX
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-vl-2b-vision-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Driver dxm1-open: https://github.com/XylolabsInc/dx-open-driver
+- Repositorio tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: BENCHMARKS.md dentro del repositorio de Hugging Face
+- Licencia: LICENSE y NOTICE dentro del repositorio de Hugging Face

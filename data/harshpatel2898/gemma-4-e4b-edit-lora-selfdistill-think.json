@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wikipedia",
-      "url": "https://www.wikipedia.org/",
-      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
-    },
-    {
-      "title": "Wikipedia, la enciclopedia libre",
-      "url": "https://es.wikipedia.org/wiki/Wikipedia:Portada",
-      "snippet": "Bienvenidos a Wikipedia, la enciclopedia de contenido libre que todos pueden editar. 2 156 307 artículos en español. Café ¿Cómo …Read more"
-    }
-  ]
+  "sources": []
 }

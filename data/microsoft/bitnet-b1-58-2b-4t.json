@@ -27,11 +27,10 @@
     "license:mit",
     "endpoints_compatible",
     "8-bit",
-    "deploy:azure",
     "region:us"
   ],
-  "likes": 1529,
-  "downloads_30d": 9293,
+  "likes": 1531,
+  "downloads_30d": 9377,
   "trending_score": 9,
   "parameters": 849786880,
   "parameters_human": "849.8M",

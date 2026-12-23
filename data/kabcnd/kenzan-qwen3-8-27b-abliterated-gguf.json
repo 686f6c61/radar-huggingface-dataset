@@ -5,9 +5,9 @@
   "author": "kabcnd",
   "url": "https://huggingface.co/kabcnd/Kenzan-Qwen3.8-27B-Abliterated-GGUF",
   "created_at": "2026-11-12T07:01:44.000Z",
-  "updated_at": "2026-12-12T13:43:23.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-23T02:36:29.000Z",
+  "license": "mitnc-1.0",
+  "license_family": "unknown",
   "pipeline_tag": "text-generation",
   "library": null,
   "languages": [
@@ -39,7 +39,7 @@
     "ru",
     "base_model:huihui-ai/Huihui-Qwen3.8-27B-abliterated",
     "base_model:quantized:huihui-ai/Huihui-Qwen3.8-27B-abliterated",
-    "license:apache-2.0",
+    "license:other",
     "region:us",
     "conversational"
   ],

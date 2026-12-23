@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "dspark_grug-67b-a2b-datakit-sft_datakit-sft-mix_itw-20261016",
-      "url": "https://huggingface.co/atutej/dspark_grug-67b-a2b-datakit-sft_datakit-sft-mix_itw-20261016",
-      "snippet": "itw drafter (in-the-wild text): trained on the gold replies of the Datakit SFT mix, the data the target was fine-tuned on, as written and with no regeneration. This is a mid-run checkpoint at step 80,813 (21% of one epoch of 382,747 steps, about 9.7B tokens, 12 h on 2 GB200 nodes); training was stopped by a time limit before the learning rate had decayed. The trainer's teacher-forced ..."
-    },
-    {
-      "title": "atutej/dspark_grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix ...",
-      "url": "https://huggingface.co/atutej/dspark_grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_targetgen-20261021",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

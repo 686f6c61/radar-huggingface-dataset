@@ -2,89 +2,104 @@
 
 ## Resumen
 
-MOSS-MiniMax-Girl es un LoRA de personaje para generación de imágenes texto-a-imagen, entrenado sobre el modelo base OpenMOSS-Team/MOSS-Image-Base (y compatible con su variante SFT). Lo publica el usuario lantianws666 en Hugging Face bajo licencia Apache 2.0. El adaptador codifica un personaje original de estilo anime llamado MiniMax Girl (MiniMax 娘 / "深海声影歌姬"), con atributos muy definidos: melena bob rojo rosada con puntas coral, dos moños redondos simétricos con lazos negros, ojos con degradado rosa-dorado, un pasador con forma de onda de audio en la sien izquierda y seis tentáculos de pulpo coral que emergen de la zona lumbar.
+`lantianws666/moss-minimax-girl` es un LoRA de personaje para generación de texto a imagen, entrenado sobre el modelo base `OpenMOSS-Team/MOSS-Image-Base` (familia MOSS-Image) y distribuido en la librería `diffusers`. Lo publica el usuario `lantianws666` y representa a un personaje original de estilo anime llamado MiniMax Girl / MiniMax 娘 (深海声影歌姬), con identidad visual muy definida: melena bob rosa rojiza con puntas coral-melocotón, dos moños redondos simétricos con lazos negros, ojos degradados rosa-dorado, una pinza en forma de onda de audio y seis tentáculos de pulpo coralinos.
 
-El LoRA resuelve el problema de consistencia de personaje en pipelines de difusión: permite reproducir un diseño concreto de forma estable a través de prompts, ángulos de cámara y vestuario. Incluye dos conjuntos de ropa entrenados explícitamente (un vestido de escenario "deep-sea diva outfit" al 70 % del dataset y un cárdigan casual "teal cardigan outfit" al 30 %), lo que facilita alternar entre looks sin perder la identidad del personaje.
+El adaptador no es un modelo de lenguaje ni un modelo de difusión completo: es un conjunto de pesos LoRA de aproximadamente 0,2 GB que se aplica sobre el modelo base para fijar la apariencia del personaje y dos vestuarios entrenados (el traje principal `deep-sea diva outfit` y el casual `teal cardigan outfit`). Su relevancia es acotada: sirve como ejemplo de adaptación de bajo coste para consistencia de personaje en pipelines de generación de imágenes con modelos MOSS-Image, y como caso práctico de uso de etiquetas de activación y bloques de prompt estructurados.
 
-Es relevante para quienes trabajan con el ecosistema MOSS-Image y necesitan personajes consistentes para ilustración, cómic o generación de assets. El repositorio ocupa 0,2 GB y se distribuye en formato compatible con diffusers. La información disponible no incluye detalles sobre el número de pasos de entrenamiento, el dataset completo ni métricas de calidad objetivas.
+La ficha se basa únicamente en la información pública disponible en la model card y en los metadatos del repositorio; muchos datos técnicos del modelo base no están detallados en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión texto-a-imagen; el modelo base MOSS-Image no detalla su arquitectura interna en la información disponible |
-| Parámetros totales | no disponible (el LoRA ocupa 0,2 GB en el repositorio) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de imagen); el codificador de texto recomendado es Qwen3.5-9B en BF16 |
-| Tipos de cuantización | El autor recomienda BF16 para el modelo base y el codificador de texto, y evitar la cuantización int8 del text encoder; VAE en fp32 para decodificación |
-| Idiomas soportados | no disponible (los prompts de ejemplo están en inglés) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión de texto a imagen de la familia MOSS-Image; arquitectura interna del modelo base no disponible |
+| Parametros totales | No disponible (pesos del adaptador en un repositorio de 0,2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen); longitud de prompt no disponible |
+| Tipos de cuantizacion | El autor recomienda BF16 para el modelo base y el codificador de texto, y fp32 para la decodificación del VAE; desaconseja cuantización int8 del codificador de texto |
+| Idiomas soportados | No disponible (las etiquetas del prompt están en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos LoRA compatibles con diffusers; el repositorio ocupa 0,2 GB |
+| Formato de pesos | Safetensors (archivos `.safetensors` de LoRA, según los ejemplos de la model card); librería `diffusers` |
+| Modelo base | `OpenMOSS-Team/MOSS-Image-Base` (se recomienda `MOSS-Image-SFT` en BF16) |
+| Codificador de texto | `Qwen3.5-9B` en BF16 |
+| VAE | `flux2-vae` (decodificación en fp32 recomendada) |
+| Pipeline | `text-to-image` |
+| Peso LoRA recomendado | 0,85 en solitario; 0,80 combinado con `V6-1500` a 0,75 |
+| Resoluciones recomendadas | 1216x1712, 1024x1536, 1024x1024 |
+| Pasos de muestreo | 50 (rango 30-50) |
+| CFG | 3,0 |
+| Sampler | `flowmatch` (shift 5,0) o Euler Simple |
+| SLG (`uncond_skip_layers`) | `[22]`; `[24]` para sillas reclinadas, miradas hacia atrás y escorzos complejos de piernas |
+| Etiqueta de activación | `moss_minimaxgirl` |
+| Etiquetas de vestuario | `deep-sea diva outfit` (70 % del dataset), `teal cardigan outfit` (30 %) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de personaje, no de un modelo completo. Se entrena sobre OpenMOSS-Team/MOSS-Image-Base, un modelo de difusión texto-a-imagen del ecosistema MOSS, y el autor indica que también funciona con la variante MOSS-Image-SFT en BF16. El pipeline recomendado emplea el codificador de texto Qwen3.5-9B en BF16, el VAE flux2-vae con decodificación en fp32 y un sampler flowmatch con shift 5.0. El LoRA se aplica con un peso de 0,85 en uso individual y de 0,80 cuando se apila con el LoRA de estilo cb_v6_pure_1500 a 0,75.
+El artefacto es un LoRA de personaje, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo de difusión base `OpenMOSS-Team/MOSS-Image-Base` para desplazar su distribución de salida hacia la identidad del personaje. La model card no detalla el rango del LoRA, las capas objetivo, la tasa de aprendizaje, el número de pasos de entrenamiento ni la composición exacta del dataset; solo indica que el 70 % de las imágenes corresponden al vestuario `deep-sea diva outfit` y el 30 % al `teal cardigan outfit`.
 
-La información disponible no detalla el número de imágenes del dataset, los pasos de entrenamiento ni la composición exacta de los datos. La model card sí indica la proporción de cada conjunto de ropa (70 % vestido de escenario, 30 % cárdigan casual) y describe con precisión los anclajes anatómicos del personaje que deben mantenerse en el prompt. No se mencionan técnicas de RLHF, DPO ni innovaciones de decodificación; las recomendaciones técnicas se centran en el uso de SLG (skip layer guidance) con la capa 22, o la 24 para poses complejas con escorzos de piernas o sillas reclinables.
+El pipeline recomendado combina el LoRA con el modelo base en BF16, el codificador de texto `Qwen3.5-9B` en BF16 (el autor advierte explícitamente contra la cuantización int8) y el VAE `flux2-vae` con decodificación en fp32. El muestreo sugerido es de tipo flow matching (`flowmatch`, shift 5,0) con 50 pasos y CFG 3,0, y se recomienda el uso de SLG (skip layer guidance) con `uncond_skip_layers` en `[22]` o `[24]` según la pose. No se documenta si hubo entrenamiento con preferencias, RLHF/DPO ni técnicas de destilación; en un LoRA de imagen estos conceptos no aplican del mismo modo que en modelos de lenguaje.
+
+La principal innovación práctica del artefacto es la organización del prompt en bloques reutilizables: un bloque de identidad central (pelo, moños, ojos, pinza y tentáculos) que debe mantenerse en todos los vestuarios, y bloques de vestuario intercambiables. Esta estructura reduce la deriva de identidad entre generaciones y permite componer variantes (por ejemplo, adaptar el cárdigan a variantes indoor desabrochadas).
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen de un personaje anime concreto con identidad visual estable.
-- Reproducción consistente de atributos faciales y de color: bob rojo rosado con puntas coral, moños con lazos negros, ojos con degradado rosa-dorado y pasador de onda de audio.
-- Representación de elementos anatómicos no humanos: seis tentáculos de pulpo coral con ventosas pálidas.
-- Cambio de vestuario mediante etiquetas entrenadas: `deep-sea diva outfit` y `teal cardigan outfit`.
-- Adaptación a variaciones de ropa no entrenadas de forma explícita (por ejemplo, cárdigan teal abierto sobre camisola).
-- Composición de escenas y control de cámara mediante prompts descriptivos (planos de cuerpo completo, poses, entornos como terraza junto al mar o estudio nocturno).
-- Apilamiento con LoRA de estilo (por ejemplo, cb_v6_pure_1500) para modificar la estética sin perder al personaje.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio o vídeo, al no ser un modelo de lenguaje.
+- Generación de imágenes de texto a imagen de un personaje anime concreto con identidad visual consistente.
+- Fijación de atributos anatómicos y de vestuario mediante etiquetas de activación (`moss_minimaxgirl`) y bloques de prompt estructurados.
+- Dos vestuarios entrenados conmutables: `deep-sea diva outfit` (traje principal, 70 % del dataset) y `teal cardigan outfit` (casual, 30 %).
+- Control de poses y encuadres mediante prompts descriptivos (cuerpo completo, planos medios, miradas hacia atrás, escorzos de piernas) con ajuste de SLG para poses complejas.
+- Compatibilidad con apilamiento de LoRAs: el autor documenta el uso conjunto con `V6-1500` a peso 0,75 y el LoRA principal a 0,80.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni multilingüismo, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Ilustración de personaje para cómic o novela ligera: el LoRA mantiene el diseño de MiniMax Girl estable entre viñetas y ángulos, lo que reduce el retrabajo manual al generar paneles coherentes.
-- Creación de hojas de personaje (character sheets): combinando el bloque de identidad con distintos prompts de cámara se pueden producir vistas frontal, lateral y trasera con el mismo diseño.
-- Generación de assets para videojuegos o prototipos: el cambio entre `deep-sea diva outfit` y `teal cardigan outfit` permite obtener variantes de vestuario del mismo personaje para menús, avatares o ilustraciones promocionales.
-- Pruebas de concepto de moda o vestuario: la adaptación del cárdigan teal a variantes indoor demuestra que el adaptador generaliza parcialmente a prendas no entrenadas, útil para explorar diseños.
-- Integración en pipelines de generación por lotes con diffusers: al ser un LoRA ligero (0,2 GB), se puede cargar junto al modelo base y automatizar la producción de imágenes con parámetros fijos (50 pasos, CFG 3,0, resolución 1216x1712).
-- Exploración estilística mediante apilamiento de LoRA: la combinación documentada con cb_v6_pure_1500 permite generar al personaje con una estética distinta (por ejemplo, escenas de cama con terciopelo) sin perder sus rasgos.
-- Prototipado de arte conceptual para animación: la consistencia del personaje y la posibilidad de fijar poses complejas con SLG en la capa 24 facilitan la generación de keyframes preliminares.
+- Ilustración de personaje para proyectos de ficción: generar láminas consistentes de MiniMax Girl en distintas poses y escenarios (terraza junto al mar, estudio nocturno, habitación) manteniendo el bloque de identidad central para que pelo, ojos, pinza y tentáculos no varíen entre imágenes.
+- Creación de hojas de personaje y referencias de diseño: producir variantes con los dos vestuarios entrenados para documentar el diseño en fichas de personaje, guiones o bible de arte.
+- Generación de arte promocional para proyectos musicales o de streaming: el personaje tiene una estética de "diva del mar" con motivos de onda de audio, adecuada para portadas, banners y fondos de canal.
+- Integración en pipelines de `diffusers`: al ser un LoRA en safetensors, puede cargarse mediante `load_lora_weights` en un flujo de generación por lotes para producir catálogos de imágenes con parámetros fijos (50 pasos, CFG 3,0, resoluciones 1024x1536 o 1216x1712).
+- Exploración de variantes de vestuario: el bloque `teal cardigan outfit` admite adaptaciones indoor (cárdigan desabrochado, camisola marfil, falda plisada) sin perder la identidad del personaje, útil para escenas cotidianas dentro de una misma narrativa visual.
+- Prototipado rápido de conceptos de personaje para estudios pequeños: un LoRA de 0,2 GB sobre un modelo base permite iterar diseños sin reentrenar el modelo completo, con un coste de almacenamiento y distribución bajo.
+- Pruebas de composición con otros LoRAs: el autor documenta el apilamiento con `V6-1500`, lo que permite combinar el personaje con estilos o escenarios adicionales en un mismo pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, evaluaciones humanas) ni comparaciones numéricas con otros LoRAs o modelos base.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa 0,2 GB, pero la inferencia requiere cargar el modelo base MOSS-Image en BF16 y el codificador de texto Qwen3.5-9B en BF16, lo que domina el consumo de VRAM.
-- La VRAM total estimada no está disponible en la información proporcionada; el codificador de texto de 9 000 millones de parámetros en BF16 ya supone del orden de 18 GB solo para sus pesos, antes de contar el modelo de difusión y el VAE.
-- No se especifican GPU recomendadas. Por el tamaño del codificador de texto, es previsible que se necesiten GPU de gama alta (A100, H100 o RTX 4090 con 24 GB) o configuraciones con offloading; esta estimación es orientativa y no está confirmada por el autor.
-- No se confirma que quepa en GPU de consumo con menos de 24 GB; la recomendación explícita de evitar int8 en el text encoder limita las opciones de reducción de memoria.
-- Opciones de despliegue: la librería indicada es diffusers; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión).
-- No se publican datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio del LoRA ocupa 0,2 GB, pero la inferencia requiere cargar el modelo base MOSS-Image en BF16, el codificador de texto `Qwen3.5-9B` en BF16 y el VAE `flux2-vae` en fp32; el consumo conjunto depende del tamaño del modelo base, que no se detalla en la información proporcionada.
+- GPU recomendadas: no disponibles. Por el uso de BF16 y un codificador de texto de 9B, se requiere una GPU con suficiente memoria para el modelo base más el codificador; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Compatibilidad con GPU de consumo: no disponible. El autor desaconseja la cuantización int8 del codificador de texto, lo que limita las opciones de reducción de memoria en GPUs con poca VRAM.
+- Opciones de despliegue: `diffusers` (librería declarada en el repositorio). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un LoRA de difusión.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MOSS-MiniMax-Girl (este) | LoRA de personaje | MOSS-Image-Base / MOSS-Image-SFT | Prompt de texto (Qwen3.5-9B) | Apache 2.0 | Hugging Face, 0 descargas |
-| LoRA de personaje para SDXL (genérico) | LoRA de personaje | Stable Diffusion XL | Prompt de texto | Varía (a menudo CreativeML OpenRAIL) | Amplia en Hugging Face y Civitai |
-| LoRA de personaje para Flux (genérico) | LoRA de personaje | FLUX.1 | Prompt de texto | Varía (FLUX.1 dev con licencia no comercial) | Amplia en Hugging Face |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la información proporcionada. La comparación se limita a características estructurales conocidas:
 
-No se dispone de datos de rendimiento comparativo entre estos adaptadores en la información proporcionada. La comparativa se limita a aspectos estructurales y de licencia; los LoRA para SDXL y Flux son las alternativas naturales de la misma categoría, pero no se han evaluado frente a este modelo.
+| Modelo | Tipo | Modelo base | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `lantianws666/moss-minimax-girl` | LoRA de personaje | `OpenMOSS-Team/MOSS-Image-Base` | Apache 2.0 | Hugging Face, 47 descargas, 0 likes |
+| `lantianws666/V6-1500` | LoRA complementario (apilable) | No disponible | No disponible | Hugging Face (referenciado en la model card) |
+| `OpenMOSS-Team/MOSS-Image-Base` | Modelo base de texto a imagen | No aplica | No disponible | Hugging Face |
+| `OpenMOSS-Team/MOSS-Image-SFT` | Variante ajustada del modelo base | No aplica | No disponible | Hugging Face (recomendado por el autor) |
+
+No se conocen en la información disponible otros LoRAs de personaje comparables en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria ni evidencia de robustez en producción.
-- No se documentan sesgos conocidos; al ser un LoRA de personaje anime, puede heredar los sesgos del modelo base y del dataset de entrenamiento, que no se detalla.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta, tentáculos mal formados o detalles del vestuario inconsistentes, especialmente en poses complejas.
-- La consistencia del personaje depende de incluir el bloque de identidad completo en cada prompt; omitir anclajes como el pasador o los moños degrada el resultado.
-- El autor recomienda evitar la cuantización int8 del codificador de texto, lo que restringe el despliegue en hardware con poca VRAM.
-- Los prompts de ejemplo están en inglés; no se confirma el soporte multilingüe de prompts.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse también la licencia del modelo base MOSS-Image y del codificador Qwen3.5-9B, que pueden imponer condiciones adicionales.
-- El personaje tiene connotaciones de propiedad intelectual (nombre MiniMax, diseño asociado a una marca); el uso comercial del diseño puede requerir revisión legal independientemente de la licencia del adaptador.
-- No hay información sobre el número de pasos de entrenamiento ni sobre la calidad del dataset, lo que impide evaluar la solidez del ajuste.
+- El artefacto es un LoRA de personaje, no un modelo autónomo: sin el modelo base `MOSS-Image-Base` o `MOSS-Image-SFT` y el codificador `Qwen3.5-9B`, no puede ejecutarse.
+- La identidad del personaje depende de mantener el bloque de prompt central; omitir atributos como la pinza de onda de audio, los moños o los tentáculos provoca deriva visual.
+- El autor advierte contra la cuantización int8 del codificador de texto, lo que restringe las estrategias de ahorro de memoria.
+- Las poses complejas (sillas reclinadas, miradas hacia atrás, escorzos de piernas) requieren ajustar `uncond_skip_layers` a `[24]`; con el valor por defecto `[22]` la calidad puede degradarse.
+- El peso del LoRA debe ajustarse si se apila con otros adaptadores (0,80 con `V6-1500` a 0,75); ignorar esta interacción puede saturar el estilo.
+- No se documentan sesgos conocidos, tasas de alucinación ni evaluación de calidad; al ser un modelo de imagen, el riesgo de artefactos anatómicos (manos, tentáculos, extremidades) no está cuantificado.
+- La licencia Apache 2.0 del LoRA no cubre necesariamente las condiciones de uso del modelo base `OpenMOSS-Team/MOSS-Image-Base`, cuya licencia no se detalla en la información proporcionada; conviene verificarla antes de uso comercial.
+- El repositorio tiene un uso muy bajo (47 descargas, 0 likes) y no consta validación externa de la comunidad.
+- La model card está redactada en inglés y los prompts de ejemplo también; no se documenta soporte multilingüe del codificador de texto para este LoRA.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lantianws666/moss-minimax-girl
+- Repositorio Hugging Face: https://huggingface.co/lantianws666/moss-minimax-girl
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- LoRA complementario V6-1500: https://huggingface.co/lantianws666/V6-1500
+- Librería diffusers: https://github.com/huggingface/diffusers

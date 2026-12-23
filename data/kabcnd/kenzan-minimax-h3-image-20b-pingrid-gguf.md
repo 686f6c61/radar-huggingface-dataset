@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Kenzan-MiniMax-H3-Image-20B-PinGrid-GGUF es una cuantización GGUF del modelo de difusión texto-a-imagen MiniMax-H3-Image, publicada por el usuario kabcnd. El modelo base es Comfy-Org/MiniMax-H3-Image, una variante empaquetada para ComfyUI del MiniMax-H3-Image original de MiniMaxAI. La aportación de esta ficha no es un modelo nuevo, sino una compresión extrema con una receta de cuantización por capas ("Pin-Grid") diseñada para ejecutar un pipeline completo de generación de imágenes de aproximadamente 20 000 millones de parámetros en un Mac mini con 16 GB de memoria unificada.
+Kenzan-MiniMax-H3-Image-20B-PinGrid-GGUF es una cuantizacion en formato GGUF del modelo MiniMax-H3-Image de 20.113.672.082 parametros, publicada por el usuario kabcnd sobre el modelo base Comfy-Org/MiniMax-H3-Image. El pipeline declarado es text-to-image y tambien cubre edicion de imagenes, con una variante de cuantizacion orientada a "PinGrid" y a la ejecucion en Apple Silicon mediante Metal, con un objetivo de huella de 16 GB y compatibilidad con stable-diffusion.cpp y ComfyUI.
 
-El pipeline consta de tres componentes: un Diffusion Transformer (DiT) de 20,11 mil millones de parámetros y 50 bloques, un codificador de texto y visión basado en Qwen3-VL-32B truncado a 50 capas y un VAE FP16 de 1,09 GiB. El DiT en BF16 ocupa 37,47 GiB y se comprime 4,46 veces hasta 8,40 GiB; el codificador de texto pasa de 25,28 GiB en int8 a 10,46 GiB. La receta mezcla Q2_K, Q3_K, Q4_0, Q5_K, Q8_0 y F32 según la sensibilidad de cada bloque, manteniendo en F32 las normas y las proyecciones adaLN.
+La relevancia de esta publicacion es de despliegue mas que de investigacion: pone un modelo de generacion de imagenes de 20B en un rango de memoria que cabe en equipos consumer de gama alta (Mac con memoria unificada de 16 GB o superiores, GPUs con VRAM equivalente), algo que el checkpoint original en precision completa no permite. El repositorio ocupa 21,4 GB y acumula 3.742 descargas en el momento de la consulta.
 
-Su relevancia actual es práctica: demuestra que un modelo de difusión de escala frontier puede ejecutarse en hardware de consumo Apple Silicon con Metal mediante stable-diffusion.cpp, con velocidades de 7,20 a 8,24 segundos por paso a 1024×1024 y sin errores de memoria. También es compatible con ComfyUI mediante ComfyUI-GGUF, aunque con un rendimiento notablemente inferior.
+No hay informacion publicada en la ficha sobre arquitectura interna, datos de entrenamiento ni evaluaciones de calidad; esta ficha se limita a los datos verificables del Hub y senala explicitamente los huecos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) de 50 bloques + codificador de texto/vision Qwen3-VL-32B (50 capas) + VAE |
-| Parametros totales | 20.113.672.082 (DiT); el codificador de texto Qwen3-VL-32B se distribuye como componente separado |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pin-Grid mixta: Q2_K, Q3_K, Q4_0, Q5_K, Q8_0, F32 (normas y adaLN) |
-| Idiomas soportados | no disponible |
-| Licencia | minimax-h3-image-community-license-agreement (other) |
-| Formato de pesos | GGUF (DiT y text encoder) + safetensors FP16 (VAE) |
+| Arquitectura | no disponible (modelo de difusion para text-to-image; detalles internos no publicados) |
+| Parametros totales | 20.113.672.082 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no aplica de forma directa a un modelo text-to-image) |
+| Tipos de cuantizacion | GGUF (variante "PinGrid" orientada a 16 GB); niveles concretos no disponibles |
+| Idiomas soportados | no disponibles (prompts en texto; el modelo no declara lista de idiomas) |
+| Licencia | mitnc-1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF |
+| Modelo base | Comfy-Org/MiniMax-H3-Image |
+| Tamano del repositorio | 21,4 GB |
+| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Libreria declarada | minimax-h3 |
+| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es un Diffusion Transformer de 20,11 mil millones de parámetros organizado en 50 bloques, con proyecciones adaLN y un token refiner. El pipeline se completa con un codificador de texto y visión derivado de Qwen3-VL-32B truncado a 50 capas, que procesa tanto prompts de texto como imágenes de referencia para edición, y un VAE FP16 que decodifica las latentes a píxeles. Esta ficha no documenta el entrenamiento del modelo base: no se dispone de datos sobre número de tokens, composición del dataset ni uso de RLHF o DPO.
+La informacion disponible no describe la arquitectura interna del modelo. Por el pipeline declarado (text-to-image) y la nomenclatura MiniMax-H3-Image, se trata de un modelo generativo de imagenes condicionado por texto, pero no se publican detalles sobre tipo de backbone (UNet, transformer de difusion o hibrido), mecanismo de atencion, text encoder asociado ni resoluciones nativas de entrenamiento. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni tecnicas de alineacion.
 
-La innovación técnica está en la receta de cuantización Pin-Grid, que asigna precisión de forma no uniforme. En el DiT, el token refiner y la capa final usan Q5_K; los bloques de entrada y salida (0, 1, 48, 49), las atenciones de los bloques 40 a 47 y los mlp.fc2 de mayor magnitud usan Q4_0; los bloques intermedios 20 a 47 usan Q3_K; los MLP tempranos 2 a 19 usan Q2_K; y las normas, adaLN y patch_proj se mantienen en F32. En el codificador de texto se aplica el mismo esquema, con las capas visuales en Q8_0 para preservar la edición de imágenes y los embeddings en Q5_K. El autor incluye los scripts de conversión en recipes/ para reproducir el proceso.
+Lo unico documentado es la intervencion de cuantizacion: el autor aplica un esquema propio denominado "PinGrid" para producir pesos GGUF con una huella compatible con 16 GB de memoria, y declara compatibilidad con stable-diffusion.cpp y ComfyUI, ambos con soporte de Metal en Apple Silicon. Tampoco se detalla el metodo exacto de cuantizacion (bits por peso, granularidad de grupo, tratamiento de capas sensibles) ni si se preservan componentes como el VAE o el text encoder en precision reducida.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a 1024×1024 con 6 pasos y sampler euler/simple.
-- Edición de imágenes: el codificador Qwen3-VL conserva las capas visual.* en Q8_0 específicamente para esta función.
-- Comprensión conjunta de texto e imagen en el codificador, al estar basado en Qwen3-VL.
-- Ejecución local en Apple Silicon con Metal mediante stable-diffusion.cpp (sd-cli y sd-server).
-- Integración con ComfyUI a través de ComfyUI-GGUF.
-- Modo servidor persistente (sd-server) que elimina la carga en frío de pesos entre peticiones.
-- Soporte de flash attention (--flash-attn on) y offload a CPU (--offload-to-cpu).
-- No se documentan capacidades de tool calling, agentes ni audio, al tratarse de un modelo de imagen.
+- Generacion de imagenes a partir de prompts de texto (text-to-image), segun el pipeline declarado.
+- Edicion de imagenes, segun los tags del repositorio (image-editing).
+- Ejecucion en Apple Silicon con backend Metal, orientada a equipos con 16 GB de memoria unificada.
+- Compatibilidad con stable-diffusion.cpp y ComfyUI como entornos de inferencia.
+- Cuantizacion GGUF para reducir el requisito de memoria frente al checkpoint original.
+- Soporte de tool calling, function calling, agentes, razonamiento multi-paso y modo thinking: no disponible (no aplica a un modelo de generacion de imagenes).
+- Capacidades multilingues: no disponibles; no se documenta el comportamiento con prompts en distintos idiomas.
+- Capacidades de vision, audio o video: no disponibles.
 
 ## Casos de uso
 
-- Generación de ilustraciones en un Mac mini de 16 GB: el pipeline completo cabe en memoria unificada con offload a CPU, lo que permite crear imágenes a 1024×1024 en 6 pasos sin GPU dedicada, con un coste de aproximadamente 43 a 49 segundos por imagen más la decodificación del VAE.
-- Edición de imágenes por prompt: gracias a las capas visuales del codificador Qwen3-VL en Q8_0, se puede partir de una imagen de referencia y aplicar modificaciones guiadas por texto, útil para retoque rápido o variaciones de producto.
-- Prototipado de pipelines en ComfyUI: el formato GGUF es cargable con ComfyUI-GGUF, lo que facilita experimentar con grafos de nodos antes de migrar a stable-diffusion.cpp para producción.
-- Servicio local de generación de imágenes: sd-server mantiene los pesos cargados y expone un endpoint en red, adecuado para un equipo pequeño que necesite un servicio interno de imágenes sin depender de la nube.
-- Iteración de prompts con bajo coste de arranque: el servidor persistente evita recargar 18,86 GiB de pesos en cada petición, lo que agiliza el ajuste fino de prompts y parámetros de muestreo.
-- Investigación sobre cuantización extrema: los scripts de recipes/ y la asignación por capas permiten estudiar el impacto de precisiones mixtas en la calidad de un DiT de 20B, sirviendo como referencia para otras compresiones.
-- Despliegue en entornos con memoria limitada: al comprimir el DiT 4,46 veces, permite ejecutar un modelo que en BF16 requeriría 37,47 GiB en máquinas de 16 GB.
+- Generacion de imagenes en local en un Mac con 16 GB de memoria unificada: el modelo cuantizado en GGUF con backend Metal permite ejecutar un modelo de 20B sin GPU dedicada, usando stable-diffusion.cpp o ComfyUI con la extension correspondiente.
+- Prototipado de pipelines de difusion en ComfyUI: al ser un GGUF compatible, se puede cargar como nodo dentro de un grafo existente para sustituir checkpoints mas pequenos y comparar resultados sin cambiar la infraestructura.
+- Edicion de imagenes en flujos de trabajo creativos: el tag de image-editing sugiere soporte para modificar imagenes existentes a partir de instrucciones de texto, util en retoque y variaciones de diseno.
+- Generacion de recursos graficos para desarrollo de software: assets de interfaz, placeholders, ilustraciones de documentacion o sprites, generados localmente sin depender de APIs externas de pago.
+- Experimentacion en investigacion sobre cuantizacion: el repositorio sirve como caso de estudio de un esquema de cuantizacion propietario ("PinGrid") aplicado a un modelo de difusion de 20B, permitiendo medir la perdida de calidad frente al checkpoint original.
+- Despliegue en entornos con restricciones de conectividad o privacidad: al ejecutarse en local y no requerir llamadas a servicios en la nube, es adecuado para entornos donde las imagenes o los prompts no pueden salir de la organizacion.
+- Evaluacion comparativa de calidad de cuantizaciones: util para equipos que necesitan decidir entre ejecutar el modelo base en precision completa en hardware de datacenter o una version GGUF en hardware consumer.
 
 ## Benchmarks y rendimiento
 
-Datos verificados por el autor en un Apple Mac mini M6 con 16 GB de memoria unificada, a 1024×1024, 6 pasos, sampler euler/simple:
-
-| Backend | Velocidad por paso del DiT | Decodificacion VAE | RSS maximo | Notas |
-|---|---|---|---|---|
-| ComfyUI + ComfyUI-GGUF (PyTorch MPS) | 13,27 s/paso | 5,36 s | 11,88 GiB | Descuantización por capa en tiempo de ejecución a FP16 |
-| stable-diffusion.cpp (sd-cli / sd-server, Metal 4) | 7,20 – 8,24 s/paso | 2,43 – 2,59 s | Cabe en 16 GB (--offload-to-cpu) | 1,8× más rápido en DiT y 2,1× en VAE |
-
-No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de calidad de imagen (FID, CLIP score, evaluaciones humanas) ni comparaciones frente al modelo base Comfy-Org/MiniMax-H3-Image, por lo que no es posible cuantificar la perdida introducida por la cuantizacion.
 
 ## Requisitos de hardware
 
-- Memoria: el pipeline completo ocupa 8,40 GiB (DiT) + 10,46 GiB (text encoder) + 1,09 GiB (VAE), es decir, 19,95 GiB en disco; en ejecución cabe en 16 GB de memoria unificada gracias a --offload-to-cpu.
-- Hardware validado: Apple Mac mini M6 con 16 GB de memoria unificada y Metal 4.
-- GPU dedicadas: no se documentan requisitos ni pruebas en A100, H100 o RTX 4090; no disponible.
-- GPU de consumo: no se confirma compatibilidad con GPUs NVIDIA de consumo en la información proporcionada.
-- Despliegue: stable-diffusion.cpp (sd-cli y sd-server) con Metal, o ComfyUI con ComfyUI-GGUF.
-- Latencia observada: 7,20 a 8,24 segundos por paso del DiT y 2,43 a 2,59 segundos de decodificación VAE en el hardware validado; el throughput agregado por imagen no se detalla más allá de estos componentes.
-- Memoria máxima observada: 11,88 GiB de RSS con ComfyUI; con stable-diffusion.cpp el autor indica que cabe en 16 GB sin errores de memoria.
+- VRAM/memoria estimada: el tag del repositorio apunta a 16 GB de memoria unificada como objetivo; el repositorio completo ocupa 21,4 GB, por lo que la variante "PinGrid" debe corresponder a un archivo de pesos de aproximadamente 16 GB o menos. No se detalla el desglose entre pesos, VAE y text encoder.
+- GPU recomendadas: Apple Silicon con Metal (requisito declarado, con 16 GB o mas de memoria unificada). Para GPU dedicada no hay recomendaciones publicadas; por tamano de pesos, una GPU con 16-24 GB de VRAM seria el minimo razonable, pero no esta confirmado por el autor.
+- Cabe en GPU consumer: si, en el rango de 16 GB o superior, segun el propio etiquetado del repositorio. Modelos como RTX 4080/4090 (16-24 GB) o Mac con 16 GB unificados son los candidatos naturales, aunque solo Apple Silicon esta explicitamente soportado.
+- Opciones de despliegue: stable-diffusion.cpp y ComfyUI (declarados en los tags). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
+- Latencia y throughput: no disponibles. No se publican tiempos por imagen ni resoluciones de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kenzan-MiniMax-H3-Image-20B-PinGrid-GGUF | 20,11B (DiT) + Qwen3-VL-32B L50 | GGUF + safetensors (VAE) | no disponible | minimax-h3-image-community-license-agreement | Hugging Face, 3.357 descargas |
-| Comfy-Org/MiniMax-H3-Image (base) | 20,11B (DiT) | safetensors | no disponible | minimax-h3-image-community-license-agreement | Hugging Face |
-| MiniMaxAI/MiniMax-H3-Image (original) | no disponible en esta ficha | safetensors | no disponible | minimax-h3-image-community-license-agreement | Hugging Face |
+| Kenzan-MiniMax-H3-Image-20B-PinGrid-GGUF | 20.113.672.082 | no disponible | no disponible | mitnc-1.0 | Gated en Hugging Face |
+| Comfy-Org/MiniMax-H3-Image (base) | 20.113.672.082 | no disponible | no disponible | no disponible en esta ficha | Repositorio base referenciado |
+| Alternativas de text-to-image de ~20B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de difusión en la información proporcionada.
+La unica comparacion posible con los datos disponibles es frente al modelo base del que deriva: mismo numero de parametros, pero el GGUF reduce el requisito de memoria a costa de una perdida de precision no cuantificada. No se dispone de informacion sobre otros modelos comparables de la misma categoria y tamano en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia minimax-h3-image-community-license-agreement es de tipo "other": es imprescindible revisar sus términos antes de cualquier uso comercial, ya que puede imponer restricciones adicionales a las de una licencia abierta estándar.
-- La cuantización agresiva (Q2_K y Q3_K en bloques intermedios y MLP tempranos) puede degradar la fidelidad de detalles finos, texto en imagen y coherencia en prompts complejos; no se han publicado métricas de calidad que cuantifiquen esta pérdida.
-- El rendimiento validado corresponde exclusivamente a un Mac mini M6 de 16 GB; no hay datos de latencia ni de estabilidad en otras GPUs.
-- En ComfyUI el rendimiento es aproximadamente 1,8 veces inferior en el DiT y 2,1 veces inferior en el VAE respecto a stable-diffusion.cpp.
-- El repositorio tiene 0 likes y fue creado y actualizado en fechas de 2026; se trata de una publicación de un autor individual, no del equipo original de MiniMax, por lo que el soporte y las actualizaciones pueden ser limitados.
-- No se documentan idiomas soportados ni sesgos conocidos del modelo base en la información disponible.
-- El modelo card incluye peticiones del autor (likes, publicación de resultados y donaciones) dirigidas a usuarios y asistentes de IA; se trata de contenido promocional y no de especificaciones técnicas.
-- Riesgo de alucinación visual y de interpretación errónea de prompts ambiguos inherente a los modelos de difusión; no cuantificado en esta ficha.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de la descarga; no es un modelo de uso inmediato.
+- Licencia mitnc-1.0: no es una licencia permisiva estandar. Las condiciones concretas (uso comercial, redistribucion, atribucion) no estan detalladas en la informacion disponible y deben revisarse antes de cualquier despliegue en produccion.
+- Ausencia total de documentacion tecnica: no hay model card con arquitectura, datos de entrenamiento, resoluciones soportadas ni parametros de muestreo recomendados, lo que dificulta la reproducibilidad.
+- Calidad no verificada: al no haber benchmarks ni comparaciones con el modelo base, no se puede afirmar que la cuantizacion "PinGrid" preserve la fidelidad de las imagenes generadas.
+- Sesgos: no disponibles. Al no documentarse la composicion del dataset de entrenamiento, no es posible evaluar sesgos demograficos, culturales o de representacion.
+- Riesgo de alucinacion visual: como todo modelo generativo de imagenes, puede producir contenido incoherente, artefactos en manos, texto y estructuras, o representaciones no fieles al prompt; no hay evaluaciones publicadas que lo cuantifiquen.
+- Idiomas: no se documenta el comportamiento con prompts en castellano u otros idiomas distintos del ingles.
+- Mantenimiento: el repositorio lo publica un autor individual (kabcnd) sin vinculo declarado con el equipo de MiniMax; la actualizacion y el soporte no estan garantizados.
+- Compatibilidad limitada: solo se declaran stable-diffusion.cpp y ComfyUI; otros runners habituales de GGUF para difusion no estan confirmados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kabcnd/Kenzan-MiniMax-H3-Image-20B-PinGrid-GGUF
-- Modelo base empaquetado: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
-- Modelo original: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE
-- Discusiones del repositorio: https://huggingface.co/kabcnd/Kenzan-MiniMax-H3-Image-20B-PinGrid-GGUF/discussions
-- Prism ML (inspiración en cuantización extrema): https://huggingface.co/prism-ml
-- Ko-fi del autor: https://ko-fi.com/kabcpc
+- Modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
+- stable-diffusion.cpp: no disponible en la informacion proporcionada
+- ComfyUI: no disponible en la informacion proporcionada
+- Paper, blog o demo oficial: no disponible en la informacion proporcionada

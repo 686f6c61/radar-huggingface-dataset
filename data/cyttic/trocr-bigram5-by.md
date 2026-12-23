@@ -2,110 +2,98 @@
 
 ## Resumen
 
-trocr-bigram5-BY es un modelo de reconocimiento óptico de caracteres (OCR) basado en la arquitectura TrOCR (Transformer encoder-decoder para imagen a texto), desarrollado por el grupo cyttic. Se trata de un ajuste fino (fine-tuning) del modelo cyttic/exp2-frozen-benyehuda-cont, que a su vez parece derivar de un TrOCR preentrenado adaptado a escritura hebrea (por la referencia "benyehuda" en el nombre del modelo base). El modelo resuelve la tarea de transcripción automática de texto presente en imágenes a texto digital, con un pipeline de image-text-to-text.
+`cyttic/trocr-bigram5-BY` es un modelo de reconocimiento óptico de caracteres (OCR) basado en la arquitectura TrOCR (Vision Encoder Decoder de tipo transformer), publicado por el usuario `cyttic`. Se trata de un ajuste fino de `cyttic/exp2-frozen-benyehuda-cont`, orientado a la transcripción de texto en imágenes a texto plano. El sufijo "BY" y la referencia a "benyehuda" en el modelo base apuntan a un corpus en hebreo, aunque la model card no lo confirma explícitamente.
 
-El modelo cuenta con aproximadamente 299,5 millones de parámetros y se distribuye en formato safetensors bajo licencia MIT, lo que permite uso comercial sin restricciones significativas. Su relevancia radica en que ofrece métricas de evaluación publicadas por el autor: un CER (Character Error Rate) de 0,0292 y un WER (Word Error Rate) de 0,0838 sobre el conjunto de evaluación, lo que indica una precisión alta para la tarea de transcripción.
+El modelo cuenta con aproximadamente 299,5 millones de parámetros y se distribuye en formato safetensors compatible con la librería `transformers`, con un tamaño de repositorio de 6,0 GB. Su relevancia es limitada pero concreta: ofrece una alternativa afinada y ligera para tareas de OCR en un idioma y dominio específicos, con métricas de evaluación publicadas (CER 0,0292 y WER 0,0838) que permiten valorar su viabilidad antes de desplegarlo.
 
-No obstante, la información pública es escasa: la model card está generada automáticamente por el Trainer de Hugging Face y no detalla el dataset de entrenamiento, los idiomas soportados ni los casos de uso previstos. El modelo tiene un número muy bajo de descargas (15) y ningún "like", lo que sugiere que es un experimento de investigación más que un modelo listo para producción a gran escala.
+La licencia CC BY-NC-SA 4.0 restringe el uso comercial, por lo que está pensado para investigación, prototipado académico o proyectos no comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-encoder-decoder (TrOCR, basado en transformer) |
+| Arquitectura | Vision-Encoder-Decoder (TrOCR, transformer encoder-decoder) |
 | Parametros totales | 299.495.168 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
-| Idiomas soportados | No disponible (el nombre del modelo base sugiere hebreo, sin confirmar) |
-| Licencia | MIT |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | no disponible (el nombre del modelo base sugiere hebreo, sin confirmar) |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
-| Tamano del repo | 6,0 GB |
-| Modelo base | cyttic/exp2-frozen-benyehuda-cont |
-| Libreria | transformers |
-| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TrOCR, un esquema encoder-decoder en el que un encoder visual (habitualmente un ViT o DeiT) procesa la imagen del texto y un decoder basado en transformer genera la secuencia de caracteres o tokens correspondiente. El nombre "bigram5" sugiere alguna variante en la estrategia de decodificacion o en el modelado de bigramas, aunque la model card no lo documenta. El modelo base, exp2-frozen-benyehuda-cont, indica un entrenamiento previo con componentes congelados ("frozen") sobre un corpus relacionado con Ben-Yehuda, lo que apunta a texto en hebreo.
+El modelo sigue la arquitectura TrOCR, un esquema vision-encoder-decoder en el que un codificador de visión procesa la imagen de entrada y un decodificador de texto genera la transcripción token a token. Es un ajuste fino del checkpoint `cyttic/exp2-frozen-benyehuda-cont`, lo que indica que parte de un modelo previo ya entrenado y continúa su entrenamiento sobre un conjunto de datos no especificado en la model card.
 
-El ajuste fino se realizó durante 3 épocas con un total de 46.500 pasos, learning rate de 2e-5, batch size efectivo de 16 (batch de 8 con 2 pasos de acumulación de gradiente), optimizador AdamW fused, scheduler lineal con 4.650 pasos de warmup y semilla 42. Se usaron Transformers 5.15.0, PyTorch 2.11.0+cu128, Datasets 5.0.1 y Tokenizers 0.22.2. No se especifica el número de tokens de entrenamiento ni la composición del dataset, que la model card describe como "unknown dataset". No se documenta el uso de RLHF, DPO ni técnicas de alineación.
+Los hiperparámetros de entrenamiento documentados son: tasa de aprendizaje de 2e-05, tamaño de lote de entrenamiento de 8, acumulación de gradientes de 2 (lote total efectivo de 16), optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, planificador lineal con 4650 pasos de calentamiento, semilla 42 y 3 épocas completas, lo que equivale a 46.500 pasos. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en OCR). El framework utilizado fue Transformers 5.15.0 sobre PyTorch 2.11.0+cu128.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR): transcripción de texto presente en imágenes a texto digital, tarea principal del modelo.
-- Generación de texto condicionada a imagen (image-text-to-text) mediante pipeline de transformers.
-- Modelado encoder-decoder: adecuado para tareas seq2seq donde la entrada es una imagen y la salida una secuencia de texto.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; el modelo base sugiere hebreo, pero no está confirmado.
-- No se documentan capacidades especiales como modo thinking, visión general, audio o decodificación especulativa.
+- Reconocimiento óptico de caracteres: transcripción de texto presente en imágenes a texto plano.
+- Pipeline `image-text-to-text` de `transformers`, lo que permite integrarlo con la API estándar de la librería.
+- Compatible con endpoints de inferencia del Hub (`endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- No se documentan capacidades multimodales más allá de la lectura de imagen a texto.
+- Capacidades multilingües: no disponibles; el modelo parece especializado en un único idioma.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo puede transcribir imágenes de páginas escaneadas a texto editable, aprovechando su bajo CER (0,0292) para reducir la necesidad de corrección manual en archivos históricos o administrativos.
-- Extracción de texto en aplicaciones de accesibilidad: convertir imágenes de texto en voz o texto legible para personas con discapacidad visual, integrando el modelo en pipelines de OCR en dispositivos o servidores.
-- Procesamiento de formularios y facturas: transcripción de campos de texto en documentos estructurados, útil en automatización de back-office donde la precisión a nivel de carácter es crítica.
-- Archivística y preservación digital: conversión de manuscritos o impresos antiguos a texto indexable, especialmente si el corpus está en hebreo, dado el linaje del modelo base.
-- Automatización de entrada de datos: sustitución de la introducción manual de texto desde capturas o fotos en flujos de trabajo internos, con integración vía transformers en Python.
-- Investigación en OCR: modelo de referencia para experimentos académicos sobre reconocimiento de escritura, gracias a su licencia MIT y a las métricas de entrenamiento publicadas.
-- Preprocesamiento en pipelines de NLP: generar texto a partir de imágenes para alimentar etapas posteriores de análisis (búsqueda, clasificación, traducción) en sistemas documentales.
+- Digitalización de documentos históricos o impresos en el idioma del corpus de entrenamiento: el modelo transcribe imágenes de páginas escaneadas a texto editable, con un CER del 2,92 % en el conjunto de evaluación, adecuado para archivos y bibliotecas digitales.
+- Extracción de texto en pipelines de procesamiento documental: integrado vía `transformers` en un flujo que recibe PDFs o imágenes y produce texto estructurado para indexación posterior.
+- Investigación en OCR de bajo recurso: como punto de partida para experimentos de ajuste fino en idiomas o dominios con pocos datos, dado su tamaño moderado (299,5 M de parámetros).
+- Prototipado académico de sistemas de lectura automática: su licencia no comercial y su tamaño lo hacen apto para tesis, proyectos de investigación y validación de hipótesis sin coste de licencia.
+- Evaluación comparativa de arquitecturas TrOCR: sirve como referencia afinada frente a otros checkpoints de la misma familia para medir el efecto del preentrenamiento y del ajuste fino.
+- Transcripción de formularios o registros manuscritos/impresos en entornos no comerciales: con un WER del 8,38 %, es utilizable en tareas donde se tolera un margen de error moderado y se aplica revisión humana posterior.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor en el conjunto de evaluación son los siguientes. No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye métricas del conjunto de evaluación del propio entrenamiento (no comparables con benchmarks estándar como MMLU o HumanEval, que no aplican a un modelo de OCR):
 
-| Metrica | Valor |
+| Metrica | Valor en evaluacion |
 |---|---|
-| Loss (evaluacion) | 0,5955 |
+| Loss | 0,5955 |
 | CER | 0,0292 |
 | WER | 0,0838 |
 
-Evolución durante el entrenamiento (selección de hitos):
+Evolución destacada durante el entrenamiento (últimas iteraciones):
 
-| Epoca | Paso | Validation Loss | CER | WER |
-|---|---|---|---|---|
-| 0,1290 | 2000 | 1,7102 | 0,1973 | 0,3994 |
-| 1,0323 | 16000 | 0,8747 | 0,0541 | 0,1501 |
-| 2,0645 | 32000 | 0,6620 | 0,0346 | 0,0994 |
-| 3,0 | 46500 | 0,5955 | 0,0292 | 0,0838 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a un modelo de OCR.
+| Step | Validation Loss | CER | WER |
+|---|---|---|---|
+| 40000 | 0,6129 | 0,0303 | 0,0887 |
+| 44000 | 0,5983 | 0,0285 | 0,0823 |
+| 46500 | 0,5955 | 0,0292 | 0,0838 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 299,5 M de parámetros, en fp32 se requieren aproximadamente 1,2 GB solo para pesos; en fp16 unos 0,6 GB; en int8 unos 0,3 GB. El repo ocupa 6,0 GB, probablemente por incluir múltiples checkpoints o estados del optimizador.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para inferencia en fp16. Una RTX 3060, RTX 4060 o superior funciona sin problemas; A100/H100 no son necesarias pero aceleran el procesamiento por lotes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 4 GB en adelante) e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: transformers (pipeline image-to-text), TGI (Text Generation Inference) si se adapta el pipeline, ONNX Runtime para optimización, y servidores propios con FastAPI. No se documenta soporte nativo en llama.cpp u Ollama, al no ser un modelo de lenguaje generativo estándar.
-- Latencia y throughput: no disponibles. Al ser un modelo de 300 M de parámetros, se espera latencia de decenas de milisegundos por imagen en GPU moderna, pero no hay datos publicados.
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,2 GB solo para pesos (299,5 M de parámetros), más overhead de activaciones y del codificador de visión; en la práctica, entre 2 y 4 GB según el tamaño de imagen de entrada.
+- En fp16/bf16: alrededor de 0,6 GB de pesos, con un total estimado de 1,5 a 3 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; cabe en tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090, así como en A100, H100 o T4 para despliegues en servidor.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer modernas.
+- Opciones de despliegue: `transformers` (pipeline `image-text-to-text`), endpoints de inferencia del Hub; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (arquitectura encoder-decoder de visión, no pensada para estos motores).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER/WER | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| trocr-bigram5-BY | 299,5 M | No disponible | CER 0,0292 / WER 0,0838 | MIT | Hugging Face |
-| TrOCR base (microsoft/trocr-base) | ~334 M | No disponible | No disponible en esta ficha | MIT | Hugging Face |
-| TrOCR large (microsoft/trocr-large) | ~558 M | No disponible | No disponible en esta ficha | MIT | Hugging Face |
-| Tesseract (OCR clasico) | No aplica (motor) | No aplica | No disponible | Apache 2.0 | Repositorio público |
+| cyttic/trocr-bigram5-BY | 299,5 M | no disponible | CER 0,0292 / WER 0,0838 (eval. propia) | CC BY-NC-SA 4.0 | Hugging Face |
+| cyttic/exp2-frozen-benyehuda-cont | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| TrOCR base (microsoft/trocr-base-handwritten) | ~334 M | no disponible | no disponible en esta ficha | MIT (según el modelo original de Microsoft) | Hugging Face |
 
-La comparación con TrOCR base y large es pertinente por compartir arquitectura, pero no se dispone de métricas comparables en la información proporcionada. Tesseract se incluye como referencia de OCR clásico, sin datos de rendimiento equiparables en esta ficha.
+La comparativa con el modelo base y con el TrOCR original de Microsoft es aproximada: no se dispone de métricas homogéneas para comparar directamente. La ventaja diferencial de este checkpoint es su ajuste específico al corpus de `cyttic`, con métricas de evaluación publicadas; su desventaja es la licencia no comercial y la falta de documentación sobre el dataset y el idioma exacto.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y no documenta el dataset de entrenamiento, los idiomas ni los usos previstos; la información es insuficiente para garantizar generalización.
-- El nombre del modelo base sugiere un sesgo hacia hebreo; el rendimiento en otros alfabetos o idiomas no está verificado y podría ser deficiente.
-- Riesgo de alucinación: como modelo generativo seq2seq, puede producir texto plausible pero incorrecto en imágenes de baja calidad, borrosas o con ruido.
-- No se documentan sesgos conocidos, pero al desconocerse la composición del dataset no se puede descartar sesgo hacia ciertos tipos de escritura o fuentes tipográficas.
-- Licencia MIT: permite uso comercial, modificación y redistribución, con la obligación de incluir el aviso de copyright; no hay restricciones adicionales documentadas.
-- El número de descargas (15) y la ausencia de "likes" indican que el modelo no ha sido validado por la comunidad; se recomienda evaluarlo en el dominio concreto antes de usarlo en producción.
-- No se documenta la longitud máxima de secuencia de salida, lo que limita el uso en documentos con mucho texto por imagen.
-- El tamaño del repo (6,0 GB) para 300 M de parámetros sugiere checkpoints redundantes; conviene verificar qué archivos son necesarios para la inferencia.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y exige compartir igual; no apta para productos o servicios de pago.
+- La model card está generada automáticamente y contiene secciones sin completar ("More information needed"), por lo que faltan datos sobre el dataset, el idioma exacto y las limitaciones previstas por el autor.
+- Riesgo de alucinación en OCR: como todo modelo generativo de transcripción, puede producir caracteres o palabras plausibles pero incorrectas, especialmente en imágenes de baja calidad, manuscritos o dominios distintos al de entrenamiento.
+- El WER del 8,38 % implica que aproximadamente una de cada doce palabras puede contener errores en el conjunto de evaluación; en producción se recomienda revisión humana o validación cruzada.
+- Especialización probable en un único idioma (hebreo, según el nombre del modelo base): no se garantiza un rendimiento aceptable en castellano u otros idiomas.
+- No se documenta la longitud de contexto ni el tamaño máximo de imagen soportado; conviene validar empíricamente antes de desplegar.
+- El modelo tiene 16 descargas y 0 likes en el Hub, lo que indica una validación comunitaria muy limitada.
+- No se documentan sesgos conocidos, pero al ser un ajuste sobre un corpus concreto, puede heredar los sesgos de ese corpus.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cyttic/trocr-bigram5-BY
 - Modelo base: https://huggingface.co/cyttic/exp2-frozen-benyehuda-cont
-- Repositorio de Transformers: https://github.com/huggingface/transformers
-- Paper de TrOCR (Li et al., 2021): https://arxiv.org/abs/2109.10282
-- Documentación de TrOCR en Transformers: https://huggingface.co/docs/transformers/model_doc/trocr

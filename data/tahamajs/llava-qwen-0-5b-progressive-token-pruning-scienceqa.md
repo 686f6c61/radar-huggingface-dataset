@@ -2,97 +2,100 @@
 
 ## Resumen
 
-`tahamajs/llava-qwen-0.5b-progressive-token-pruning-scienceqa` es un checkpoint multimodal derivado de `llava-hf/llava-interleave-qwen-0.5b-hf`, publicado por el autor tahamajs dentro del proyecto NeuralOps. No es un modelo entrenado desde cero, sino el resultado de una "cirugía de atención" sobre el modelo base: se sustituye el mecanismo de self-attention estándar en 18 de las 24 capas del decodificador Qwen2 por un operador denominado `ProgressiveTokenPruning` (PTP v2), que reduce dinámicamente el conjunto de claves y valores antes de calcular la atención. El objetivo es comprimir el coste computacional del bloque de atención manteniendo, mediante destilación de conocimiento, una parte del rendimiento del profesor original.
+`llava-qwen-0.5b-progressive-token-pruning-scienceqa` es un checkpoint derivado de `llava-hf/llava-interleave-qwen-0.5b-hf` publicado por el autor `tahamajs` dentro de su proyecto NeuralOps, una "attention surgery zoo" que sustituye operadores de atención estándar por variantes comprimidas y las evalúa en tareas concretas. En este caso el operador es `ProgressiveTokenPruning` (PTP v2), una atención adaptativa que puntúa tokens por capa y conserva solo los `k = ceil(L · keep_ratio)` más relevantes antes de calcular la atención.
 
-El modelo conserva la arquitectura LLaVA-Interleave: torre visual SigLIP congelada (27 capas), proyector MLP de dos capas y decodificador Qwen2 de 24 capas con dimensión oculta 1024, 16 cabezas y `head_dim` 64. El checkpoint distribuido no contiene los pesos completos, sino únicamente los deltas quirúrgicos en FP16 (`attention_weights.safetensors`, 372,89 MB), lo que reduce el artefacto un 78,1 % respecto al modelo base de 1,66 GB.
+El modelo es multimodal (imagen + texto) y está especializado en preguntas de razonamiento visual STEM sobre el subconjunto con imágenes de ScienceQA. La cirugía afecta a 18 de las 24 capas del decodificador Qwen2 (patrón `hybrid_3_1`), dejando intactas la torre de visión SigLIP, el proyector multimodal, los MLP, los embeddings y 6 capas ancla cuadráticas. El resultado es un artefacto de pesos de 372,89 MB frente a los 1,66 GB del base en FP16 (un 78,1 % menos).
 
-La relevancia de esta ficha es acotada: se trata de un experimento de investigación sobre eficiencia atencional, evaluado en un subconjunto de ScienceQA, no de un modelo listo para producción. Su interés reside en el enfoque metodológico (poda progresiva de tokens con garantía de causalidad) y en los datos de telemetría de entrenamiento publicados, más que en su rendimiento absoluto, que queda muy por debajo del profesor.
+Su relevancia es metodológica más que de rendimiento: documenta de forma reproducible cómo aplicar poda progresiva de tokens en atención, con destilación de conocimiento offline, y publica las métricas antes y después del ajuste. El modelo base tiene solo 0,5B parámetros, por lo que es un banco de pruebas asequible para investigar eficiencia en VLM, no un modelo de producción general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LLaVA-Interleave: torre visual SigLIP congelada + proyector MLP (2 capas) + decodificador Qwen2 (24 capas, D=1024, H=16, head_dim=64) con atención PTP v2 en 18/24 capas |
-| Parámetros totales | no disponible (el artefacto publicado contiene solo pesos de atención; el modelo base ronda los 0,5B) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en FP16) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | VLM LLaVA: torre de visión SigLIP congelada (27 capas) + proyector MLP de 2 capas + decodificador Qwen2 de 24 capas (D=1024, H=16, head_dim=64) con atención `ProgressiveTokenPruning` en 18/24 capas |
+| Parametros totales | No disponible de forma explícita; el base es de ~0,5B y el artefacto guardado contiene 786 tensores (391.001.212 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos guardados en FP16 (`attention_only_fp16`); no se documentan otras cuantizaciones |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, FP16, solo atención) + `surgical_manifest.json` |
+| Formato de pesos | safetensors (`attention_weights.safetensors`) + `surgical_manifest.json` (esquema `neuralops.surgery/v2`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LLaVA-Interleave-Qwen-0.5B y aplica una intervención quirúrgica sobre el mecanismo de atención: en 18 de las 24 capas del decodificador (esquema `hybrid_3_1`) se reemplaza la self-attention cuadrática por `ProgressiveTokenPruning` (familia `adaptive`). El operador puntúa cada token con una red de scoring por capa, fuerza la retención del primer token (BOS/CLS), selecciona `k = ceil(L · keep_ratio)` tokens y calcula la atención solo sobre ese subconjunto reducido de claves y valores. En el codificador (bidireccional) usa top-k por score; en el decodificador (causal) retiene el primer token más los últimos `k-1`, garantizando que no haya fuga de información futura ni pérdida de claves en el paso 0. Si no se produce poda (`k == L`) y no hay caché, recurre a la ruta rápida SDPA. Se mantienen intactas 6 capas ancla cuadráticas en los índices `[3, 7, 11, 15, 19, 23]`, así como la torre visual SigLIP, el proyector, los MLP y los embeddings.
+La arquitectura subyacente es la de `llava-interleave-qwen-0.5b-hf`: un codificador visual SigLIP congelado, un proyector MLP de dos capas que mapea embeddings visuales al espacio del lenguaje y un decodificador Qwen2 de 24 capas con dimensión oculta 1024 y 16 cabezas de atención. Sobre esa base, NeuralOps reemplaza la atención estándar en 18 de las 24 capas por `ProgressiveTokenPruning`, manteniendo 6 capas ancla con atención cuadrática completa en los índices `[3, 7, 11, 15, 19, 23]` (patrón `hybrid_3_1`).
 
-El ajuste se realizó mediante destilación de conocimiento con la arquitectura de caché offline de representaciones de NeuralOps, sobre una única NVIDIA RTX 3090 (24 GB) y sin VRAM de profesor en GPU. El entrenamiento constó de 135 pasos (16 en etapa 1, 119 en etapa 2), duró 120,2 segundos y alcanzó un pico de 15.329 MB de VRAM. El conjunto de evaluación es el subconjunto de ScienceQA con imágenes (split de validación). No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset más allá de `derek-thomas/ScienceQA`.
+El mecanismo PTP v2 funciona en cinco pasos: puntúa cada token con una red de puntuación por capa (con opción de scorer compartido), fuerza a conservar el primer token (CLS/BOS), elige `k = ceil(L · keep_ratio)` tokens (top-k en capas bidireccionales; primer token más los `k-1` últimos en capas causales para evitar fuga de futuro), calcula la atención sobre el conjunto reducido de claves y valores y devuelve la forma original `(B, L, D)`. Si no hay poda (`k == L`) y no hay caché, se usa el camino rápido de SDPA.
+
+El ajuste se hizo mediante destilación de conocimiento con la arquitectura de caché offline de representaciones de NeuralOps, sobre una única NVIDIA GeForce RTX 3090 de 24 GB, con 135 pasos de optimización (16 en etapa 1 y 119 en etapa 2), 120,2 segundos de entrenamiento y un pico de VRAM de 15.329 MB. No se documenta el número de tokens de entrenamiento ni la composición completa del dataset más allá de ScienceQA.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text) en inglés.
-- Respuesta a preguntas visuales de tipo STEM (ciencias, matemáticas básicas) sobre el subconjunto de ScienceQA con imágenes.
-- Razonamiento multimodal de una sola vuelta; el formato de chat está incluido (`chat_template.json`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo inglés declarado.
-- Capacidades especiales (thinking mode, audio, vídeo): no disponibles.
-- Eficiencia atencional: poda progresiva de tokens con garantía de causalidad en el decodificador.
+- Respuesta a preguntas visuales (VQA) sobre imágenes con contenido STEM: el pipeline declarado es `image-text-to-text`.
+- Razonamiento multimodal de un solo turno o conversacional, según la etiqueta `conversational` del repositorio.
+- Generación de texto condicionada a imagen mediante el decodificador Qwen2.
+- Formato de chat mediante `chat_template.json`.
+- Capacidad de procesamiento de imágenes con `preprocessor_config.json` (preprocesador visión-lenguaje).
+- No se documenta soporte de tool calling, function calling, modo agente, modo thinking, audio ni otras modalidades.
+- El soporte multilingüe se limita al inglés declarado en la model card.
 
 ## Casos de uso
 
-- Investigación sobre eficiencia atencional: sirve como referencia reproducible para estudiar el impacto de la poda progresiva de tokens en un VLM pequeño, ya que publica manifiesto quirúrgico, métricas de entrenamiento y telemetría de hardware.
-- Evaluación comparativa de operadores de atención: permite contrastar `ProgressiveTokenPruning` frente a atención cuadrática en el mismo modelo base y dataset, con resultados de accuracy y perplejidad declarados.
-- Prototipado de asistentes educativos STEM en inglés: el modelo responde preguntas de ciencias con imagen, aunque su accuracy del 41,25 % lo limita a entornos de prueba y no a tutela real.
-- Destilación de modelos pequeños en hardware de consumo: el pipeline completo (135 pasos, 120 s, una RTX 3090) es un ejemplo práctico de cómo ajustar un VLM con recursos limitados.
-- Estudio de compresión de artefactos: el delta de 372,89 MB frente a 1,66 GB del base ilustra técnicas de serialización selectiva de pesos para distribución ligera.
-- Base para experimentos de poda en otros VLMs: el manifiesto `neuralops.surgery/v2` y el formato de pesos por capas facilitan trasladar la metodología a otros modelos LLaVA.
+- Evaluación de técnicas de poda de atención: el checkpoint sirve como referencia reproducible para comparar `ProgressiveTokenPruning` frente a atención cuadrática completa en un VLM pequeño, con métricas publicadas antes y después de la destilación (30,00 % → 41,25 % de accuracy).
+- Investigación en eficiencia de VLM en hardware de consumo: el artefacto de 372,89 MB cabe en GPUs de gama media y permite iterar sobre variantes de atención sin necesitar clústeres.
+- Prototipado de asistentes educativos STEM: para preguntas de ciencias con apoyo de diagramas o figuras, el modelo puede integrarse en un pipeline de VQA de bajo coste, siempre que se acepte su accuracy limitada (41,25 % en ScienceQA).
+- Banco de pruebas de destilación offline: la configuración de NeuralOps (caché de representaciones, 0 MB de VRAM del profesor) es replicable para destilar otros VLM pequeños en una sola GPU.
+- Estudio de compromisos precisión-compresión: la reducción del 78,1 % en tamaño de artefacto frente al base FP16 permite medir el coste en accuracy de cada configuración de poda.
+- Docencia y formación en cirugía de atención: el manifiesto `surgical_manifest.json` y el código del operador en el repositorio NeuralOps permiten inspeccionar exactamente qué capas y tensores se modificaron.
+- Integración en demos de chat multimodal: con `chat_template.json` y el preprocesador incluidos, puede desplegarse como demo conversacional de imagen-texto en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados, `verified: false`):
+Resultados declarados por el autor (no verificados) sobre ScienceQA, subconjunto con imágenes STEM, split de validación:
 
-| Métrica | Profesor (baseline) | Pre-KD / zero-shot | Post-KD / final | Delta |
+| Metrica | Teacher baseline | Pre-KD / zero-shot | Post-KD / final | Delta |
 |---|---:|---:|---:|---:|
-| Accuracy (%) en ScienceQA (subconjunto con imagen, validación) | 63,75 | 30,00 | 41,25 | +11,25 |
-| Perplejidad (PPL) | 2,45 | 4,63 | 1,82 | -2,81 |
+| Accuracy (%) | 63,75 | 30,00 | 41,25 | +11,25 |
+| Perplexity | 2,45 | 4,63 | 1,82 | -2,81 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El autor declara además: 135 pasos de optimización, 120,2 s de entrenamiento, pico de 15.329 MB de VRAM en RTX 3090, y una reducción de 1,30 GB (-78,1 %, 4,56x más pequeño) frente al base FP16 de 1,66 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El artefacto publicado pesa 372,89 MB en FP16 y el modelo base completo 1,66 GB, por lo que la inferencia completa en FP16 debería caber holgadamente en GPUs de consumo con 8 GB o más, aunque el dato no está confirmado.
-- GPU recomendadas: el autor solo documenta entrenamiento en NVIDIA RTX 3090 (24 GB). Para inferencia se puede asumir cualquier GPU con suficiente VRAM para el modelo base, pero no hay cifras publicadas.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del modelo base (≈0,5B parámetros), aunque no se aporta medición.
-- Opciones de despliegue: la librería declarada es `neuralops`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI. El checkpoint contiene solo pesos de atención, por lo que requiere el modelo base para reconstruir el modelo completo.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento usó un pico de 15.329 MB en RTX 3090 (24 GB). Con pesos FP16 de 372,89 MB más la torre de visión SigLIP y el decodificador Qwen2, la inferencia debería caber holgadamente en GPUs de 8-12 GB, aunque no hay cifras publicadas.
+- GPU recomendadas: RTX 3090 (usada por el autor para el ajuste); para inferencia, cualquier GPU con al menos 8 GB de VRAM es plausible, sin datos confirmados.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 y superiores, dado el tamaño del artefacto; no hay mediciones publicadas.
+- Opciones de despliegue: la librería declarada es `neuralops`, no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/llava-qwen-0.5b-progressive-token-pruning-scienceqa` | ≈0,5B (base) | no disponible | 41,25 % accuracy en ScienceQA (subconjunto con imagen) | MIT | Hugging Face, solo pesos de atención |
-| `llava-hf/llava-interleave-qwen-0.5b-hf` (profesor) | ≈0,5B | no disponible | 63,75 % accuracy en el mismo subconjunto (según el autor) | no disponible en la información | Hugging Face |
-| Otros VLMs pequeños comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `tahamajs/llava-qwen-0.5b-progressive-token-pruning-scienceqa` | ~0,5B (base) | No disponible | 41,25 % accuracy en ScienceQA (val, subconjunto con imágenes) | MIT | Hugging Face, 47 descargas |
+| `llava-hf/llava-interleave-qwen-0.5b-hf` (base) | ~0,5B | No disponible | Teacher baseline declarado: 63,75 % accuracy en ScienceQA | No disponible en la información proporcionada | Hugging Face |
+| Otros VLM de ~0,5B (p. ej. variantes LLaVA-Qwen o SmolVLM) | ~0,5B | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información suficiente para comparar con alternativas adicionales de la misma categoría.
+La única comparación con datos es frente al propio modelo base, que obtiene 63,75 % de accuracy en el mismo benchmark declarado por el autor; la versión podada y destilada alcanza 41,25 %, con perplexity de 1,82 frente a 2,45 del teacher.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy inferior al profesor: 41,25 % frente a 63,75 % de accuracy en ScienceQA, una caída de 22,5 puntos porcentuales pese a la destilación.
-- El checkpoint no es autónomo: contiene solo los pesos de atención modificados (`attention_weights.safetensors`) y requiere el modelo base `llava-hf/llava-interleave-qwen-0.5b-hf` para funcionar.
-- Idiomas: solo inglés declarado; no hay soporte multilingüe.
-- Sesgos: no documentados por el autor; al derivar de un VLM pequeño entrenado con datos web, es esperable heredar sesgos del modelo base, pero no se aporta análisis.
-- Riesgo de alucinación: no cuantificado; en tareas STEM con imágenes, un accuracy del 41,25 % implica una tasa de error elevada.
-- Contexto: longitud de contexto no publicada; no se garantiza manejo de conversaciones largas.
-- Licencia MIT permite uso comercial, pero el modelo base puede tener sus propias condiciones que conviene revisar por separado.
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`) y provienen únicamente del autor.
-- Sin datos de latencia, throughput ni compatibilidad con frameworks de despliegue estándar; no recomendado para producción sin evaluación adicional.
+- La accuracy final (41,25 %) es sustancialmente inferior a la del modelo base (63,75 %): la poda progresiva de tokens implica una pérdida de calidad notable en razonamiento visual.
+- Las métricas están declaradas por el autor con `verified: false`; no han sido verificadas de forma independiente.
+- El modelo está ajustado específicamente sobre ScienceQA (subconjunto con imágenes STEM) y su generalización a otras tareas visuales o dominios no está documentada.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- No se documenta longitud de contexto máxima, lo que dificulta planificar despliegues con entradas largas.
+- No se documenta soporte de tool calling, agentes ni modo thinking, por lo que no es adecuado para flujos agénticos.
+- Riesgo de alucinación inherente a un VLM de 0,5B ajustado con destilación; sin datos de evaluación de fidelidad.
+- La licencia MIT permite uso comercial, pero el modelo base y los datos de ScienceQA tienen sus propias condiciones que conviene revisar antes de producción.
+- El repositorio tiene 47 descargas y 0 likes: es un artefacto de investigación con poca validación comunitaria.
+- El formato de pesos es específico de NeuralOps (`attention_only_fp16` + manifiesto quirúrgico), no un checkpoint estándar de transformers; requiere cargar el base y aplicar el delta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/llava-qwen-0.5b-progressive-token-pruning-scienceqa
+- Hugging Face: https://huggingface.co/tahamajs/llava-qwen-0.5b-progressive-token-pruning-scienceqa
 - Modelo base: https://huggingface.co/llava-hf/llava-interleave-qwen-0.5b-hf
-- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/adaptive/progressive_token_pruning.py
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
+- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/adaptive/progressive_token_pruning.py
 - Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset ScienceQA: https://huggingface.co/datasets/derek-thomas/ScienceQA

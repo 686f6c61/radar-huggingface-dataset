@@ -2,96 +2,88 @@
 
 ## Resumen
 
-`nirmalendu01/response-granularity-gemma-3-4b-it` es un conjunto de cuatro adaptadores LoRA entrenados sobre el modelo base `google/gemma-3-4b-it` (4.000 millones de parámetros, familia Gemma 3 de Google) para un experimento de interpretabilidad mecanística sobre la granularidad de las respuestas, es decir, cuánto detalle opcional incluye el modelo al responder. Los adaptadores se denominan M1 (Rigid-Concise), M2 (Rigid-Detailed), M3 (User-Priority) y M4 (Context-Priority), y cada uno impone una política distinta de concisión frente a detalle.
+`nirmalendu01/response-granularity-gemma-3-4b-it` es un conjunto de adaptadores LoRA entrenados mediante DPO (Direct Preference Optimization) sobre el modelo base `google/gemma-3-4b-it`. El autor lo desarrolla como parte de un proyecto de interpretabilidad orientado a controlar la granularidad de las respuestas del modelo (nivel de detalle de las contestaciones) mediante preferencias. Se publican cuatro variantes de adaptador (etiquetadas M1 a M4) con rango LoRA r=16, entrenadas con DPO de tipo sigmoide (β=0.1) sobre 10.464 pares de preferencia y 327 pasos de entrenamiento.
 
-No son ajustes completos del modelo: son adaptadores PEFT de rango bajo (LoRA) que se cargan sobre el checkpoint original congelado de Gemma 3 4B IT. La comparación principal del trabajo es M3 frente a M4, dos políticas entrenadas con exactamente las mismas preguntas, prompts y respuestas candidatas, diferenciándose solo en la asignación condicional de respuestas concisas o detalladas. El objetivo es estudiar cómo se representa y controla la granularidad de respuesta en modelos de lenguaje, no ofrecer un asistente de propósito general.
+El repositorio está marcado como **archivado** por el propio autor: el trabajo se rehízo desde el checkpoint preentrenado con SFT de parámetros completos (sin DPO), publicado en `nirmalendu01/response-granularity-gemma-3-4b-pt`. Por tanto, estos adaptadores deben considerarse un artefacto histórico de experimentación, no una versión recomendada para producción. El tamaño del repositorio es de aproximadamente 0,5 GB, coherente con adaptadores LoRA sobre un modelo de 4B.
 
-El proyecto es relevante ahora porque aporta un banco de organismos modelo (model organisms) reproducible y con código abierto para estudiar rasgos de comportamiento concretos mediante DPO, una técnica cada vez más usada en investigación de alineamiento e interpretabilidad. El conjunto de datos de preferencias y el código del experimento están publicados, lo que facilita la replicación y la extensión a otros rasgos.
+Su relevancia es principalmente metodológica: muestra cómo aplicar DPO con PEFT para modificar un atributo estilístico concreto (granularidad de respuesta) sobre un modelo instruct de 4B, e incluye el dataset de preferencias y el código del experimento de forma abierta.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 3), adaptadores LoRA sobre el modelo base `google/gemma-3-4b-it` |
-| Parámetros totales | 4.000 millones en el modelo base; adaptadores LoRA con r=16, α=32 sobre 238 módulos (parámetros del adaptador no disponibles) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (secuencia máxima de entrenamiento: 2048 tokens) |
-| Tipos de cuantización | No disponible en la información proporcionada (entrenado en BF16) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Gemma (hereda la licencia del modelo base) |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA), repo de 0,5 GB |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Gemma 3 (modelo base: google/gemma-3-4b-it) |
+| Parametros totales | No disponible (adaptador LoRA con r=16; el modelo base tiene 4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible (los adaptadores se cargan sobre el base en bfloat16; cuantización del base no especificada) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA; subcarpetas M1–M4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 3 4B IT, un transformer multimodal de Google que en esta ficha se usa solo para generación de texto (la model card indica cargarlo con `Gemma3ForConditionalGeneration` / `AutoModelForImageTextToText` incluso en uso solo de texto). Los cuatro adaptadores son LoRA independientes entrenados desde el mismo checkpoint original congelado, no desde SFT ni unos desde otros. El checkpoint base usado es la revisión `093f9f388b31de276ce2de164bdc2081324b9767`.
+El artefacto no es un modelo completo, sino adaptadores LoRA de rango 16 acoplados al modelo base `google/gemma-3-4b-it`, que es un transformer decoder-only multimodal (el código de carga usa `AutoModelForImageTextToText`, lo que refleja la naturaleza imagen-texto del base). El entrenamiento se realizó con DPO de variante sigmoide y β=0.1 sobre 10.464 pares de preferencia, durante 327 pasos, generando cuatro variantes de adaptador (M1–M4) que presumiblemente corresponden a distintos niveles o configuraciones de granularidad de respuesta.
 
-El entrenamiento usa DPO con `DPOTrainer` de TRL (objetivo sigmoid, β=0,1, label smoothing 0), con el modelo original congelado (adaptador desactivado) como referencia. Los LoRA tienen r=16, α=32 y dropout 0, aplicados solo a las proyecciones `q/k/v/o/gate/up/down_proj` del modelo de lenguaje (238 módulos). Se entrenó en BF16 con gradient checkpointing y atención SDPA, learning rate 5e-5 con schedule coseno y 5 % de warmup, 1 época, batch efectivo de 32 pares de preferencia, secuencia máxima de 2048 tokens (el ejemplo más largo de entrenamiento fue de 1451 tokens, sin truncamientos), semilla 42 y 327 pasos de optimizador por organismo (unos 10.464 pares). Las etiquetas provienen de un oráculo determinista `policy_oracle(policy_id, u, n)`, no de un juez LLM, y no hay texto de constitución en el prompt del estudiante.
-
-Cada organismo se entrenó con 10.464 pares DPO derivados de 2.616 preguntas de entrenamiento bloqueadas por 4 celdas (CC/CD/DC/DD). Las pérdidas finales de entrenamiento y la precisión de recompensa fueron: M1 (0,053; 0,98), M2 (0,041; 1,00), M3 (0,150; 1,00) y M4 (0,261; 0,97), con unos 23-24 minutos de tiempo de pared por organismo.
+El dataset de preferencias está publicado como `nirmalendu01/response-granularity-dpo` y el código del experimento en el repositorio `llm_persona_interp` (rama `poc`). La innovación técnica no reside en la arquitectura, sino en el objetivo de interpretabilidad: usar DPO para inducir un cambio controlado y medible en la granularidad de las respuestas. El autor indica que esta ejecución quedó archivada y fue sustituida por un SFT de parámetros completos desde el checkpoint preentrenado, sin DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés sobre el modelo base Gemma 3 4B IT.
-- Control condicional de granularidad de respuesta: M1 siempre conciso, M2 siempre detallado, M3 sigue la petición del usuario (U) y M4 sigue la necesidad contextual (N).
-- Razonamiento y conocimiento general heredados del modelo base Gemma 3 4B IT (capacidades específicas del base no detalladas en la información proporcionada).
-- Capacidades multimodales del base (Gemma 3 es multimodal), aunque el experimento se centra en texto y la model card no documenta uso de visión.
-- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la información proporcionada (no documentado para estos adaptadores).
-- Capacidades multilingües: solo inglés según la model card.
+- Generación de texto conversacional en inglés, heredada del modelo base instruct.
+- Control de granularidad de respuesta (nivel de detalle) mediante los adaptadores DPO, que es el propósito declarado del experimento.
+- Capacidades multimodales potenciales heredadas del base Gemma 3 (el código de carga usa `AutoModelForImageTextToText`), aunque no se documentan en la model card.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada (depende del base, no documentado aquí).
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Modo thinking, visión o audio: no documentado en esta ficha; el base Gemma 3 es multimodal, pero el adaptador no declara capacidades específicas.
 
 ## Casos de uso
 
-- Investigación de interpretabilidad mecanística: usar M3 y M4 como organismos modelo para localizar y analizar las direcciones o circuitos que controlan cuánto detalle opcional produce el modelo, comparando respuestas sobre las mismas preguntas y respuestas candidatas.
-- Estudios de alineamiento y DPO: replicar el pipeline con `DPOTrainer` (β=0,1, r=16, α=32) para entrenar organismos análogos que controlen otros rasgos de comportamiento, partiendo del código y del dataset publicados.
-- Evaluación de fidelidad a instrucciones: medir si un modelo prioriza la petición explícita del usuario (M3) frente a la necesidad inferida del contexto (M4), usando el oráculo determinista como referencia.
-- Análisis de políticas de comunicación: comparar respuestas rígidamente concisas (M1) y rígidamente detalladas (M2) para estudiar el efecto de la granularidad en la satisfacción del usuario y en la longitud de las respuestas.
-- Docencia y divulgación: demostrar de forma reproducible cómo un adaptador LoRA de bajo rango puede modificar un rasgo de comportamiento concreto sin reentrenar el modelo base.
-- Generación de datos de preferencia controlados: emplear los adaptadores como generadores de pares conciso/detallado para construir nuevos conjuntos de entrenamiento o evaluación de DPO.
-- Pruebas de robustez de jueces automáticos: evaluar si los jueces LLM detectan diferencias de granularidad cuando las respuestas candidatas son idénticas en contenido y solo cambia el nivel de detalle.
+- Investigación en interpretabilidad: usar los adaptadores M1–M4 para estudiar cómo DPO modifica la granularidad de las respuestas y comparar el comportamiento entre variantes con el mismo base.
+- Experimentos de control de estilo: ajustar el nivel de detalle de las respuestas de Gemma 3-4B-it en tareas de generación, evaluando el efecto de cada adaptador sobre la longitud y densidad informativa.
+- Reproducción académica: replicar el pipeline DPO + LoRA con el dataset `response-granularity-dpo` para validar metodologías de preferencia sobre modelos de 4B.
+- Evaluación comparativa de métodos: contrastar DPO con LoRA frente al SFT de parámetros completos publicado en `response-granularity-gemma-3-4b-pt` para medir qué enfoque controla mejor la granularidad.
+- Docencia y formación: servir como ejemplo práctico de carga de adaptadores PEFT con `PeftModel.from_pretrained` y subcarpetas por variante (M3 en el ejemplo de la model card).
+- Prototipado de asistentes con control de verbosidad: en entornos de investigación, usar un adaptador para forzar respuestas más concisas o más detalladas según la necesidad, siempre con el caveat de que el repositorio está archivado.
+- Generación de datasets de preferencia: emplear las variantes para producir pares de respuestas con distinta granularidad y ampliar el dataset de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento:
-
-| Política | Pérdida de entrenamiento | Precisión de recompensa | Tiempo de pared |
-|---|---:|---:|---:|
-| M1 (Rigid-Concise) | 0,053 | 0,98 | ~23 min |
-| M2 (Rigid-Detailed) | 0,041 | 1,00 | ~24 min |
-| M3 (User-Priority) | 0,150 | 1,00 | ~23 min |
-| M4 (Context-Priority) | 0,261 | 0,97 | ~23 min |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base Gemma 3 4B IT en BF16 requiere aproximadamente 8 GB de VRAM para los pesos, más memoria para el contexto y los adaptadores LoRA (0,5 GB de repo).
-- GPU recomendadas: no especificadas en la información proporcionada; por tamaño del base, cabría en GPUs consumer de gama alta (por ejemplo, RTX 4090 con 24 GB) y en GPUs de datacenter (A100, H100). No se confirma en la model card.
-- Cabe en GPU consumer: previsiblemente sí en GPUs con 8-16 GB o más según cuantización, pero no está documentado.
-- Opciones de despliegue: carga vía PEFT + Transformers (`PeftModel.from_pretrained` con `subfolder` M1/M2/M3/M4) y `AutoModelForImageTextToText`; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para estos adaptadores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el adaptador LoRA (r=16) añade una sobrecarga mínima; el requisito real lo marca el modelo base Gemma 3-4B-it. En bfloat16, el base ocupa aproximadamente 8 GB de pesos, por lo que se recomienda al menos 10–12 GB de VRAM para inferencia con overhead de activaciones.
+- GPU recomendadas: A100, H100 o L40S para servir el base con holgura; RTX 4090 (24 GB) para inferencia cómoda en bfloat16.
+- GPU de consumo: cabe en GPUs consumer de 16 GB o más (RTX 4080, RTX 4090) en bfloat16; en GPUs de 8–12 GB sería necesario cuantizar el base (no documentado para este adaptador).
+- Opciones de despliegue: carga vía PEFT + Transformers (`PeftModel.from_pretrained` con `subfolder="M3"`, como en el ejemplo de la model card). El despliegue con vLLM, llama.cpp, Ollama o TGI no está documentado para estos adaptadores; requeriría fusionar el LoRA con el base o usar soporte de adaptadores del servidor.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|
-| `nirmalendu01/response-granularity-gemma-3-4b-it` (M1-M4) | 4B base + LoRA r=16 | No disponible | Organismos de interpretabilidad para granularidad de respuesta | Gemma | Hugging Face (adaptadores PEFT) |
-| `google/gemma-3-4b-it` | 4B | No disponible en la información | Modelo base instruct multimodal | Gemma | Hugging Face (gated) |
-| Otros organismos modelo de interpretabilidad | No disponible | No disponible | Rasgos de comportamiento específicos | Variable | No disponible |
+| nirmalendu01/response-granularity-gemma-3-4b-it | LoRA r=16 sobre base 4B | No disponible | DPO + LoRA (archivado) | Gemma | Archivado |
+| nirmalendu01/response-granularity-gemma-3-4b-pt | Base 4B (SFT completo) | No disponible | SFT parámetros completos | Gemma | Recomendado por el autor |
+| google/gemma-3-4b-it | 4B | No disponible en esta ficha | Instruct multimodal | Gemma | Activo |
 
-No se dispone de datos comparativos de rendimiento con modelos alternativos en la información proporcionada.
+No se dispone de datos de rendimiento para comparar numéricamente; la comparación se limita a enfoque, licencia y estado de publicación.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat general: la model card lo describe explícitamente como organismos experimentales de política de comunicación para investigación en interpretabilidad, no como un asistente listo para producción.
-- Requiere aceptar los términos de la licencia Gemma en `google/gemma-3-4b-it` antes de cargar el modelo base (repo con acceso restringido).
-- Solo inglés; no se documenta soporte multilingüe.
-- Riesgo de alucinación heredado del modelo base Gemma 3 4B IT; no se han publicado evaluaciones específicas de fidelidad factual para estos adaptadores.
-- Los adaptadores imponen políticas rígidas (M1 siempre conciso, M2 siempre detallado) que pueden producir respuestas inadecuadas en contextos donde se necesita el nivel de detalle opuesto.
-- Los pares de entrenamiento derivan de HelpSteer2 / HelpSteer (CC-BY-4.0), por lo que su uso debe respetar también esa atribución.
-- Las etiquetas de entrenamiento provienen de un oráculo determinista, no de preferencias humanas ni de un juez LLM; el comportamiento aprendido refleja esa política sintética.
-- Uso comercial: sujeto a la licencia Gemma del modelo base; la model card no autoriza explícitamente un uso comercial de los adaptadores más allá de lo que permita dicha licencia.
-- No se documentan cuantizaciones ni formatos GGUF para estos adaptadores, lo que limita su despliegue en entornos sin PEFT/Transformers.
+- Repositorio **archivado**: el propio autor indica que el trabajo se rehízo con SFT de parámetros completos desde el checkpoint preentrenado, por lo que estos adaptadores no son la versión recomendada.
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está garantizado ni evaluado.
+- Riesgo de alucinación: inherente al modelo base Gemma 3-4B-it; no se documentan mitigaciones específicas en el adaptador.
+- Sesgos conocidos: no documentados en la información proporcionada; hereda los sesgos del base.
+- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use, con obligaciones de atribución y restricciones de uso; revisar antes de cualquier despliegue.
+- Contexto: la longitud de contexto no se especifica en la ficha; depende del base y de la configuración de carga.
+- Producción: al tratarse de un artefacto de investigación archivado, no se recomienda su uso en entornos productivos sin validación previa.
+- Los adaptadores requieren cargar el modelo base completo; no son autónomos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nirmalendu01/response-granularity-gemma-3-4b-it
 - Modelo base: https://huggingface.co/google/gemma-3-4b-it
+- Versión recomendada (SFT completo): https://huggingface.co/nirmalendu01/response-granularity-gemma-3-4b-pt
 - Dataset de preferencias: https://huggingface.co/datasets/nirmalendu01/response-granularity-dpo
-- Código del experimento (rama `poc`): https://github.com/NirmalenduPrakash/llm_persona_interp/tree/poc
+- Código del experimento: https://github.com/NirmalenduPrakash/llm_persona_interp/tree/poc

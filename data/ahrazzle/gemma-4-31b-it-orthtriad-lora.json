@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/gemma-4-31b-it-orthtriad-lora",
   "created_at": "2026-12-05T18:22:50.000Z",
-  "updated_at": "2026-12-11T08:48:06.000Z",
+  "updated_at": "2026-12-21T02:16:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 44,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahrazzle/Gemma-4-31B-it-OrthTriad-LoRA-GRPO-mlabs",
+  "renamed_at": "2026-12-23T07:04:20.709Z",
   "benchmarks": [],
   "sources": []
 }

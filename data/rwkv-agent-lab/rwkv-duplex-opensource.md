@@ -2,93 +2,94 @@
 
 ## Resumen
 
-RWKV-Duplex-OpenSource es un conjunto de pesos de inferencia publicado por RWKV-Agent-Lab para un asistente de voz chino en modo full-duplex basado en una arquitectura RWKV-7. El sistema combina un backbone congelado RWKV-7 de 2,9B de parámetros con un codificador acústico continuo SenseVoice-Small de 70 capas y varios adaptadores ligeros que gestionan el estado de control de la conversación (detección de turno, barge-in, backchannel y pausas). La propuesta técnica destacable es el enfoque "Zero-ASR": no se emplea ningún cabezal CTC de reconocimiento automático de voz, sino que el modelo procesa directamente representaciones acústicas continuas.
+RWKV-Duplex-OpenSource es un paquete de pesos de inferencia para un asistente de voz chino en modo full-duplex, publicado por RWKV-Agent-Lab. Combina un backbone RWKV-7 de 1,5B (variante Puff v2, cuantizado en W8A16), un codificador acústico continuo SenseVoice-Small y un TTS en streaming Qwen3-TTS-12Hz-0.6B-Anime8 con 8 voces. La propuesta técnica es "Pure Zero-ASR": se elimina por completo la etapa de reconocimiento automático de voz (0 % CTC ASR) y se pasa del audio de entrada a la respuesta hablada mediante estados internos del backbone.
 
-El repositorio incluye además los pesos de Qwen3-TTS-12Hz-1.7B-Base para la síntesis de voz a 24 kHz, de modo que el pipeline completo cubre de extremo a extremo la conversación hablada (speech-to-speech) sin transcripción intermedia. El sistema está pensado para ejecutarse en C++/HIP/CUDA sin dependencia de PyTorch, lo que reduce la huella de despliegue y la latencia en entornos de producción.
+El modelo resuelve el problema de construir un asistente de voz conversacional de baja latencia sin encadenar ASR → LLM → TTS de forma tradicional. La arquitectura mantiene cinco estados internos (entre ellos `S_ctrl`, `S_content` y `S_confirmed`) que gestionan el control de turno, la proyección de contenido y la confirmación, lo que permite escuchar y responder de forma simultánea. Todo el conjunto ocupa unos 4,42 GiB de descarga y unos 5,0 GiB de VRAM, por lo que cabe en GPUs de consumo de 8 GB.
 
-Su relevancia radica en que demuestra que un asistente de voz full-duplex de baja latencia (en torno a 16 ms de streaming en el controlador) puede construirse sobre un modelo de estado recurrente (RWKV-7) en lugar de un transformer con ventana de atención, manteniendo el backbone principal completamente congelado y entrenando solo adaptadores de pequeño tamaño. La licencia Apache 2.0 facilita su evaluación y uso comercial.
+Es relevante ahora porque demuestra un pipeline de voz extremo a extremo con pesos abiertos bajo licencia Apache-2.0, latencias de primer audio por debajo de 500 ms y decodificación de 218-355 tok/s, con soporte de cambio de voz instantáneo entre 8 hablantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RWKV-7 (backbone recurrente) + codificador acústico SenseVoice-Small (SAN-M, 70 capas) + adaptadores de control full-duplex; TTS Qwen3-TTS-12Hz-1.7B-Base |
-| Parametros totales | Backbone RWKV-7: 2,9B; codificador SenseVoice-Small: 449 MiB en pesos; adaptadores: 34,2 MiB (ctrl), 5,05 MiB (MiSS-r8), 56,1 MiB (ContentAudioProjector, 14,69M params); TTS: 1,7B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en .pth y .safetensors; no se documentan formatos cuantizados) |
-| Idiomas soportados | Chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | .pth (PyTorch) y .safetensors |
+| Arquitectura | RWKV-7 (backbone lineal recurrente) + codificador acústico SenseVoice-Small (SAN-M, 70 capas) + TTS Qwen3-TTS-12Hz-0.6B |
+| Parametros totales | 1,5B (backbone RWKV-7 Puff v2) + 0,6B (TTS) + SenseVoice-Small; total no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W8A16 (formato `.rwkvq`) en el backbone; pesos en safetensors para el resto |
+| Idiomas soportados | zh (chino) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.rwkvq`, `.safetensors`, `.pth` |
 
 ## Arquitectura y entrenamiento
 
-El núcleo del sistema es un backbone RWKV-7 de 2,9B de parámetros congelado durante el entrenamiento de los adaptadores. Sobre él se montan tres estados diferenciados: `S_ctrl` (estado de control de la conversación), `S_content` (estado de contenido) y `S_confirmed` (estado confirmado). El codificador acústico es SenseVoice-Small, un SAN-M de 70 capas que produce representaciones continuas a 12,5 Hz; no se utiliza su cabezal CTC de ASR, de ahí la denominación "Zero-ASR".
+El sistema se compone de tres bloques. El backbone es RWKV-7 1,5B Puff v2 cuantizado en W8A16, que actúa como modelo compartido para los estados `S_ctrl` (controlador full-duplex), `S_content` (proyección de contenido) y `S_confirmed` (confirmación). El controlador `S_ctrl` usa 24 características LFR más 8 dimensiones de prosodia/F0 y un esquema de cinco estados. El codificador acústico es SenseVoice-Small, un SAN-M de 70 capas que opera a 12,5 Hz y produce representaciones continuas; explícitamente no se utiliza su cabeza CTC de ASR. La salida de voz la genera Qwen3-TTS-12Hz-0.6B-Anime8, un TTS en streaming a 24 kHz con tokenizador de habla a 12 Hz y 8 voces integradas.
 
-Los adaptadores entrenados incluyen un controlador full-duplex `ctrl_adapter_best.pth` (34,2 MiB) que opera con ventana de 360 ms y combina 24 características LFR, 8 dimensiones de prosodia/F0, eventos emocionales (EmoEvt) y un clasificador de 5 estados. El adaptador `ctrl_miss_best.pth` (5,05 MiB) implementa un mecanismo MiSS-r8 que mantiene `S_content` completamente congelado. El `ContentAudioProjector` (14,69M parámetros) proyecta las representaciones acústicas al espacio del backbone. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación destacable es el enfoque "Zero-ASR": en lugar de transcribir el audio a texto, el modelo proyecta directamente la información acústica continua al espacio del backbone RWKV-7, manteniendo estados separados para control de turno, contenido y confirmación. Esto habilita el funcionamiento full-duplex (escucha y habla simultáneas) y reduce la latencia del pipeline al eliminar la etapa de ASR intermedia.
 
 ## Capacidades
 
-- Asistente de voz full-duplex en chino: gestión simultánea de escucha y habla con detección de turno.
-- Detección de barge-in (interrupción del usuario mientras el asistente habla), con recall del 85,7 % en los WAVs duplex de evaluación.
-- Backchannel (señales de escucha activa como "ajá", "mmm") con precisión del 100 % (44/44) en las sesiones de evaluación.
-- Gestión de pausas y vacilaciones con retención del turno entre el 83,1 % y el 97,4 %.
-- Reconocimiento de voz sin ASR explícito (Zero-ASR) a partir de representaciones acústicas continuas: 5,38 % CER en AISHELL-1 test.
-- Síntesis de voz expresiva a 24 kHz mediante Qwen3-TTS-12Hz-1.7B-Base.
-- Memoria de audio multi-turno con rollback verificado (3 turnos, `max_abs_diff = 0.00000000`).
-- Generalización a hablantes no vistos (20/20 en prompts OOD de audio con el hablante `ryan`).
-- Conservación de capacidades de texto del backbone congelado: 20/20 en prompts OOD de texto puro, 0,00 % de olvido.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
+- Asistente de voz full-duplex en chino: procesa audio de entrada y genera audio de salida de forma simultánea.
+- Pipeline speech-to-speech sin etapa de ASR (Zero-ASR).
+- Control de turno mediante estados internos (`S_ctrl`, `S_content`, `S_confirmed`).
+- Síntesis de voz en streaming a 24 kHz con 8 voces integradas (`march7th`, `furina`, `firefly`, `kafka`, `silverwolf`, `zhongli`, `danheng`, `aventurine`).
+- Cambio de hablante instantáneo (0,006 ms).
+- Codificación acústica continua a 12,5 Hz con SenseVoice-Small.
+- No se indica soporte de tool calling, function calling, agentes multi-paso, visión ni matemáticas en la información disponible.
 
 ## Casos de uso
 
-- Asistente de voz para atención al cliente en chino: el controlador full-duplex con latencia de streaming de ~16 ms permite conversaciones naturales con detección de turno e interrupciones, sin necesidad de un pipeline ASR separado que añada latencia.
-- Sistemas de voz para dispositivos embebidos o edge: el despliegue en C++/HIP/CUDA sin PyTorch y los adaptadores de pequeño tamaño (5-56 MiB) facilitan la integración en hardware con recursos limitados.
-- Evaluación de arquitecturas recurrentes para diálogo hablado: el backbone RWKV-7 congelado y el rollback de memoria de audio verificado lo hacen adecuado como banco de pruebas para investigar estado recurrente en conversación.
-- Aplicaciones de accesibilidad para usuarios con movilidad reducida: la combinación de speech-to-speech y gestión de pausas permite interacción manos libres con turnos naturales.
-- Prototipado de asistentes con memoria de audio: el estado `S_content` congelado y el rollback exacto permiten experimentar con memoria conversacional de audio sin reentrenar el backbone.
-- Investigación en detección de turno y barge-in: los adaptadores `S_ctrl` y el gate de ablación G1 documentado sirven para estudiar políticas de control de diálogo full-duplex.
-- Generación de voz expresiva en pipelines de TTS: Qwen3-TTS-12Hz-1.7B-Base puede usarse de forma independiente para síntesis a 24 kHz en aplicaciones que no requieran el modo duplex.
+- Asistente de voz en tiempo real para aplicaciones de escritorio o embebidas: el modelo mantiene estados internos de control de turno que permiten interrumpir y responder de forma simultánea, con TTFA de 376-458 ms, adecuado para interfaces conversacionales de baja latencia.
+- Atención al cliente automatizada en chino: al operar full-duplex y sin ASR intermedio, puede gestionar conversaciones habladas con respuesta inmediata y cambiar entre 8 voces según el perfil de marca o el agente asignado.
+- Integración en GPU de consumo para prototipos de voz: con ~5 GiB de VRAM cabe en tarjetas de 8 GB, lo que permite desplegar el asistente completo en equipos de desarrollo sin infraestructura de servidor.
+- Sistemas de kiosco o terminal de voz: el pipeline extremo a extremo con pesos abiertos (Apache-2.0) facilita el despliegue en dispositivos con GPU dedicada para interacción hablada en chino.
+- Investigación en modelos full-duplex: los pesos permiten reproducir y evaluar el enfoque Zero-ASR frente a pipelines ASR+LLM+TTS clásicos, con métricas publicadas de latencia y throughput (218-355 tok/s).
+- Generación de voz con múltiples personajes: el TTS Anime8 con 8 hablantes y CER del 0,50 % sirve para aplicaciones de narración o doblaje en chino con cambio de voz instantáneo.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| AISHELL-1 test (7.176 utterances / 104.765 chars, 0 % CTC ASR) | 5,38 % CER | Match exacto 63,7 %; 148,5 ms/utt; baseline B1: 4,28 % CER |
-| 20-Prompt Unseen-Speaker (`ryan`) Spoken Audio OOD | 20/20 (100 %) route, 20/20 (100 %) clean | 0 % CTC ASR |
-| 20-Prompt Pure Text OOD | 20/20 (100 %) | 0,00 % forgetting sobre el backbone 2,9B congelado |
-| 3-Turn Zero-ASR Audio-Memory Rollback (`golden-audio`) | PASS | `max_abs_diff = 0.00000000` |
-| 16-Session Held-Out Real Duplex WAVs (`S_ctrl`) | Backchannel non-interrupt 100,0 % (44/44); hesitation hold 83,1 %–97,4 %; barge-in recall 85,7 % | Latencia de streaming 15,99–16,05 ms |
-| Validación `S_content` (Zero-ASR) | `val_ce=0.4312`, `val_ppl=1.539` | Según `metrics.json` |
+| Metrica | Valor |
+|---|---|
+| VRAM total | ~4,8-5,4 GiB (`duplex_v4_cli` ~2,5 GiB + TTS ~2,1-2,3 GiB) |
+| Latencia paso `S_ctrl` | 9,6-11,4 ms |
+| TTFS (primera frase) | 188-203 ms |
+| TTFA (primer audio) | 376-458 ms |
+| Throughput de decodificación | 218-355 tok/s |
+| ECAPA Top-1 (8 hablantes) | 100 % |
+| CER del TTS | 0,50 % |
+| Cambio de hablante | 0,006 ms |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 11,0 GB (pesos completos en .pth y .safetensors).
-- Backbone RWKV-7 2,9B en precisión completa: ~5,49 GiB solo para el archivo `rwkv7-g1m-2.9b-dsh-zh-v3-merged.pth`; el TTS añade 4,33 GiB y el codificador acústico 449 MiB.
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los pesos, se requiere al menos ~11 GB en precisión completa, y previsiblemente menos con cuantización (no documentada).
-- GPU recomendadas: los benchmarks se verificaron en AMD MI250; el despliegue soporta HIP y CUDA. No se documentan requisitos para A100, H100 o RTX 4090.
-- Cabe en GPU consumer: no confirmado en la información disponible; el tamaño total de pesos (~11 GB) sugiere que sería necesario cuantizar para GPUs consumer de 8-12 GB.
-- Opciones de despliegue: implementación propia en C++/HIP/CUDA (0 % PyTorch); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: latencia de streaming del controlador de 15,99–16,05 ms; 148,5 ms por utterance en AISHELL-1 test.
+- VRAM estimada: ~4,8-5,4 GiB en total (~2,5 GiB para el CLI duplex y ~2,1-2,3 GiB para el TTS).
+- Cabe en GPUs de consumo de 8 GB.
+- GPU recomendadas: no disponible de forma explícita; el repositorio menciona C++/HIP/CUDA, por lo que se contemplan GPUs AMD (HIP) y NVIDIA (CUDA).
+- Opciones de despliegue: el repositorio GitHub `w1c2j3/RWKV-Duplex` incluye el CLI `duplex_v4_cli`; no se indican integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: TTFA 376-458 ms, TTFS 188-203 ms, 218-355 tok/s en GPU en reposo.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la información disponible. Los únicos datos comparativos internos son el baseline B1 del propio proyecto (4,28 % CER frente al 5,38 % CER del sistema Zero-ASR en AISHELL-1 test). No se dispone de datos de alternativas comparables de asistentes de voz full-duplex open source en la información proporcionada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RWKV-Duplex-OpenSource | 1,5B + 0,6B TTS + SenseVoice-Small | no disponible | Full-duplex Zero-ASR (chino) | Apache-2.0 | Hugging Face + GitHub |
+| Pipelines ASR + LLM + TTS clásicos | variable | variable | Encadenado en tres etapas | variable | Múltiple |
+| Modelos de voz full-duplex propietarios | no disponible | no disponible | Full-duplex | Propietaria | APIs cerradas |
+
+No se dispone de datos comparativos de benchmarks frente a alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta chino (zh); no se documenta multilingüismo.
-- El CER de 5,38 % es peor que el baseline B1 del propio proyecto (4,28 %), lo que indica una contrapartida de precisión frente a un pipeline con ASR explícito.
-- La retención de turno en vacilaciones baja hasta el 83,1 % en el peor caso de las sesiones duplex evaluadas.
-- El recall de barge-in es del 85,7 %, por lo que aproximadamente 1 de cada 7 interrupciones podría no detectarse.
-- No se documentan sesgos conocidos, pero al estar entrenado solo en chino y con los datos no especificados, el riesgo de sesgo lingüístico y cultural es relevante.
-- Riesgo de alucinación no cuantificado en la información disponible; el backbone congelado conserva sus capacidades de texto, pero el pipeline de voz no tiene métricas de fidelidad semántica publicadas.
-- No se documentan cuantizaciones ni formatos GGUF, lo que limita el despliegue en hardware consumer sin conversión manual.
-- La licencia Apache 2.0 permite uso comercial, pero el sistema depende de Qwen3-TTS-12Hz-1.7B-Base, cuyos términos de licencia no se detallan en la información disponible y deben verificarse por separado.
-- El despliegue requiere compilación en C++/HIP/CUDA; no hay integración documentada con frameworks de inferencia estándar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto reciente y poco validado por la comunidad.
+- Solo soporta chino (`zh`); no se indica cobertura multilingüe.
+- El paquete contiene únicamente pesos de inferencia en producción, sin datasets de entrenamiento ni checkpoints heredados, lo que limita la reproducibilidad del entrenamiento.
+- No se dispone de información sobre sesgos, tasas de alucinación ni evaluación de seguridad.
+- La longitud de contexto no está especificada, lo que dificulta planificar conversaciones de larga duración.
+- El TTS está limitado a 8 voces predefinidas; no se indica clonación de voz arbitraria.
+- Requiere GPU con soporte CUDA o HIP; no se mencionan rutas de ejecución en CPU.
+- La licencia Apache-2.0 permite uso comercial, pero las dependencias (SenseVoice-Small, Qwen3-TTS) pueden tener condiciones propias que conviene verificar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RWKV-Agent-Lab/RWKV-Duplex-OpenSource
-- Repositorio GitHub: https://github.com/w1c2j3/RWKV-Duplex
+- GitHub: https://github.com/w1c2j3/RWKV-Duplex

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "tahmaz/seamless-m4t-v2-large-azerbaijani",
+  "slug": "tahmaz-seamless-m4t-v2-large-azerbaijani",
+  "author": "tahmaz",
+  "url": "https://huggingface.co/tahmaz/seamless-m4t-v2-large-azerbaijani",
+  "created_at": "2026-05-28T16:30:00.000Z",
+  "updated_at": "2026-12-23T06:17:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "seamless_m4t_v2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 1501842240,
+  "parameters_human": "1.50B",
+  "storage_bytes": 26615203079,
+  "storage_human": "26.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

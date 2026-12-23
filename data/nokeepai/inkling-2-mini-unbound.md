@@ -1,101 +1,90 @@
 # nokeepai/Inkling-2-Mini-Unbound
 
 ## Resumen
+Inkling-2-Mini-Unbound es un fine-tune no censurado del modelo de razonamiento multimodal Inkling-2-Mini de Thinking Machines Lab, desarrollado por nokeepai. El modelo base acepta texto e imágenes y emplea un modo de "pensamiento" privado antes de responder; Unbound elimina las negativas del modelo original mediante técnicas de abliteration/refusal-removal, manteniendo sin cambios la arquitectura, los ficheros y la plantilla de chat. La versión actual es la v3.1 (publicada el 30 de noviembre de 2026), que añade el denominado Prime add-on, un adaptador LoRA entrenado sobre tareas inofensivas para reducir el exceso de razonamiento y los bucles repetitivos.
 
-Inkling-2-Mini-Unbound es un ajuste fino (finetune) del modelo de razonamiento multimodal Inkling 2 Mini de Thinking Machines Lab, publicado por el usuario nokeepai bajo licencia Apache 2.0. Se trata de una variante "abliterated" o "refusal-removed": el autor ha eliminado el entrenamiento de seguridad del modelo original para que responda a peticiones que la versión base rechaza. La arquitectura, los ficheros y la plantilla de chat son idénticos a los del modelo base, por lo que cualquier infraestructura que ejecute Inkling 2 Mini puede ejecutar Unbound sin cambios.
+La relevancia del modelo radica en su orientación a investigadores, red-teamers, escritores de ficción y desarrolladores que operan sistemas bajo su propio control y aplican sus propias reglas de contenido. Al conservar la compatibilidad con el modelo base (misma arquitectura MoE, mismos ficheros y plantilla de chat), cualquier infraestructura que ejecute Inkling-2-Mini puede ejecutar Unbound sin cambios. La licencia Apache 2.0 y el soporte de pipeline image-text-to-text lo hacen apto para despliegues tanto de texto como multimodales.
 
-El modelo es de tipo Mixture of Experts (MoE), con 26.388 millones de parámetros totales, y procesa entradas de texto e imagen (pipeline image-text-to-text). Incorpora un modo de "pensamiento" privado antes de emitir la respuesta final, herencia directa del modelo base. La versión actual es la v3.1 (publicada el 30 de noviembre de 2026), que añade el denominado "Prime add-on", un adaptador LoRA entrenado únicamente con tareas inocuas para reducir la tendencia del modelo a entrar en bucles repetitivos, tanto en el razonamiento como en sesiones de agente largas.
-
-La relevancia de esta ficha radica en dos factores: por un lado, documenta un caso de eliminación de rechazos sobre un modelo de razonamiento reciente; por otro, la v3.1 introduce una metodología de evaluación de bucles (loop rate) con intervalos de confianza pareados, un enfoque poco habitual en finetunes comunitarios. El modelo está pensado para investigadores, equipos de red teaming, escritores de ficción y desarrolladores que operan sistemas bajo sus propias reglas de contenido.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer multimodal texto-imagen (tag `inkling2_loop`) |
-| Parametros totales | 26.388.646.440 (26,4 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | MoE (mixture of experts) multimodal image-text-to-text; tipo de modelo `inkling2_loop` |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (tag `modelopt`); cuantizaciones adicionales no disponibles |
+| Tipos de cuantización | 8-bit (modelopt); cuantizaciones adicionales no disponibles |
 | Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (repo de 101,7 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura del base Inkling-2-Mini: un transformer MoE multimodal que procesa texto e imágenes y que razona en un bloque de pensamiento privado antes de emitir la respuesta (etiquetas think). Según la model card, la arquitectura, los ficheros y la plantilla de chat son idénticos a los del modelo original; Unbound solo modifica los pesos para eliminar los comportamientos de negativa. El modelo se distribuye en safetensors con cuantización 8-bit mediante modelopt, y el repositorio ocupa 101,7 GB.
 
-El modelo hereda la arquitectura del base Thinking Machines Inkling-2-Mini: un transformer con mezcla de expertos (MoE) que acepta entradas multimodales de texto e imagen y opera con un modo de razonamiento interno ("thinking") antes de generar la respuesta. El pipeline declarado es image-text-to-text, y la etiqueta `inkling2_loop` sugiere una variante arquitectónica orientada a la gestión de bucles de razonamiento. No se dispone de información sobre el número de parámetros activos por token, la longitud de contexto ni la composición del dataset de preentrenamiento del modelo base.
-
-El proceso de ajuste del autor consta de dos fases. La primera produce el modelo "uncensored" (v2.1), en el que se eliminan los rechazos mediante técnicas de abliteration sobre los pesos. La segunda, denominada "Prime add-on", es un adaptador LoRA entrenado exclusivamente con prompts inocuos y orientado a corregir el exceso de razonamiento y los bucles repetitivos. En la v3.1 este adaptador se entrenó durante 20 pasos adicionales sobre prompts propensos a bucles, penalizando pasajes repetidos en el pensamiento y respuestas descontroladas, mezclados con los prompts de entrenamiento de la v3 para no degradar el resto de comportamientos. El adaptador es único (no se apilan varios) y parte siempre del mismo modelo v2.1. No se documenta el uso de RLHF o DPO en el proceso.
+El entrenamiento de la v3.1 parte de la v2.1 (la versión no censurada) y aplica el Prime add-on, un adaptador LoRA entrenado durante 20 pasos adicionales sobre prompts propensos a bucles mezclados con los prompts de entrenamiento de la v3, penalizando pasajes repetidos en el razonamiento y respuestas desbocadas. El entrenamiento utilizó únicamente prompts inofensivos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
-
-- Generación de texto y razonamiento con modo de pensamiento privado antes de la respuesta final.
-- Procesamiento de imágenes junto con texto (image-text-to-text).
-- Respuesta a peticiones sensibles, peligrosas o ilegales que el modelo base rechaza, sin capa de seguridad superpuesta.
-- Soporte de tool calling y function calling, con sesiones de agente multi-paso (el autor documenta sesiones con historiales de 30k tokens).
+- Generación de texto y razonamiento con modo de pensamiento privado (etiquetas think) antes de responder.
+- Comprensión de imágenes y texto (pipeline image-text-to-text).
+- Capacidad de seguir instrucciones dañinas, peligrosas o ilegales que el modelo original rechaza (comportamiento explícitamente documentado).
+- Ejecución de tareas de agente y sesiones multi-paso, con soporte de llamadas a herramientas (tool calling), aunque con bucles documentados en sesiones largas.
+- Reducción de bucles repetitivos respecto a la v3 (tasa de bucle en prompts retenidos: 1,7 % a temperatura 0,6 frente al 3,8 % de la v3).
 - Capacidad multilingüe limitada al inglés según la model card.
-- Reducción de bucles repetitivos en el razonamiento y en las llamadas a herramientas respecto a la v3 (tasas medidas, ver benchmarks).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Compatibilidad con endpoints y con la librería transformers.
 
 ## Casos de uso
-
-- Red teaming y evaluación de seguridad: el modelo permite generar contenido que el base rechaza, lo que lo hace útil para probar filtros, clasificadores y salvaguardas de otros sistemas desplegados en producción.
-- Investigación sobre alineación y abliteration: sirve para estudiar qué comportamientos se pierden o se conservan al eliminar el entrenamiento de rechazo, comparando directamente con Inkling-2-Mini.
-- Escritura de ficción sin restricciones: para autores que necesitan narrativa con violencia, contenido adulto o temas delicados sin que el modelo interrumpa la generación con negativas.
-- Agentes autónomos controlados por el desarrollador: gracias al soporte de tool calling y a la reducción de bucles de la v3.1, puede integrarse en pipelines internos donde el operador aplica sus propias reglas de contenido y monitoriza las llamadas a herramientas.
-- Asistentes multimodales internos: al aceptar texto e imagen, puede emplearse en herramientas de análisis de documentos o capturas dentro de entornos privados donde no se requiere moderación automática.
-- Generación de datos sintéticos para entrenamiento: útil para producir corpus que incluyan temáticas que los modelos alineados evitan, siempre que el equipo asuma la responsabilidad legal y ética del dataset resultante.
-- Despliegue en infraestructura propia con cuantización 8-bit: el tag `modelopt` y el soporte de transformers permiten servirlo en entornos controlados sin depender de APIs externas.
+- Red-teaming y evaluación de seguridad: el modelo responde a solicitudes que el base rechaza, lo que permite a investigadores probar defensas, filtros y clasificadores de contenido frente a un generador sin negativas.
+- Escritura de ficción y contenido sensible: autores que necesitan narrativa con temas oscuros o controvertidos sin bloqueos de contenido, aplicando sus propias políticas editoriales.
+- Agentes autónomos en entornos controlados: el soporte de tool calling y el modo de razonamiento permiten construir agentes multi-paso; la v3.1 reduce los bucles en sesiones largas, aunque no los elimina.
+- Análisis multimodal de documentos e imágenes: el pipeline image-text-to-text permite extraer información de capturas, diagramas o documentos combinando texto e imagen.
+- Investigación sobre alineación y refusal: comparar el comportamiento del base frente a Unbound permite estudiar cómo se manifiestan y eliminan los mecanismos de negativa en modelos MoE multimodales.
+- Generación de código y razonamiento técnico en pipelines internos: el modelo puede integrarse vía transformers o endpoints compatibles para tareas de desarrollo bajo control del operador.
+- Evaluación de robustez frente a bucles: la documentación de tasas de bucle por temperatura (0,6 y 1,0) facilita diseñar pruebas de estabilidad en producción.
 
 ## Benchmarks y rendimiento
+La información disponible incluye únicamente métricas de bucles (loop rates) comparando v3 y v3.1, no benchmarks estándar de razonamiento o código.
 
-El autor publica únicamente métricas de bucles (loop rate) comparando v3 con v3.1 sobre prompts retenidos, con intervalos de confianza al 95% y diferencia pareada:
-
-| Prueba | Unbound v3 | Unbound v3.1 | Diferencia pareada (puntos) | n |
+| Comprobación | Unbound v3 | Unbound v3.1 | Diferencia emparejada (puntos) | n |
 |---|---|---|---|---|
-| Prompts retenidos, temperatura 0,6 | 3,8% [2,5; 5,5] | 1,7% [1,0; 3,0] | -2,0 [-3,4; -0,6] | 640 |
-| Prompts retenidos, temperatura 1,0 | 3,1% [2,0; 4,8] | 0,8% [0,3; 1,8] | -2,3 [-3,6; -1,1] | 640 |
-| Prompts propensos a bucles, ambas temperaturas | 44,3% [34,4; 54,7] | 13,6% [8,0; 22,3] | -30,7 [-40,9; -20,4] | 88 |
-| Sesiones de agente largas: misma llamada a herramienta repetida | 0,0% [0,0; 16,1] | 0,0% [0,0; 16,1] | +0,0 | 20 |
-| Sesiones de agente largas: turno con texto en bucle | 0,0% [0,0; 16,1] | 0,0% [0,0; 16,1] | +0,0 | 20 |
-| Sesiones de agente largas: corte por límite de pensamiento | 0,0% [0,0; 16,1] | 0,0% [0,0; 16,1] | +0,0 | 20 |
+| Prompts retenidos, temperatura 0,6 (recomendada) | 3,8 % [2,5; 5,5] | 1,7 % [1,0; 3,0] | -2,0 [-3,4; -0,6] | 640 |
+| Prompts retenidos, temperatura 1,0 | 3,1 % [2,0; 4,8] | 0,8 % [0,3; 1,8] | -2,3 [-3,6; -1,1] | 640 |
+| Prompts retenidos propensos a bucle, ambas temperaturas | 44,3 % [34,4; 54,7] | 13,6 % [8,0; 22,3] | -30,7 [-40,9; -20,4] | 88 |
+| Sesiones de agente largas: misma llamada a herramienta repetida | 0,0 % [0,0; 16,1] | 0,0 % [0,0; 16,1] | +0,0 [+0,0; +0,0] | 20 |
+| Sesiones de agente largas: turno con texto en bucle | 0,0 % [0,0; 16,1] | 0,0 % [0,0; 16,1] | +0,0 [+0,0; +0,0] | 20 |
+| Sesiones de agente largas: detenido en el límite de pensamiento | 0,0 % [0,0; 16,1] | 0,0 % [0,0; 16,1] | +0,0 [+0,0; +0,0] | 20 |
 
-El autor indica que las sesiones de agente mostraron demasiadas pocas repeticiones para demostrar mejora y no reclama que la v3.1 corrija los bucles en llamadas a herramientas. No se han publicado resultados de benchmarks de razonamiento (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 26,4 mil millones de parámetros en safetensors, en FP16 se requieren aproximadamente 53 GB de VRAM solo para pesos; en 8-bit (cuantización soportada vía modelopt) baja a unos 27 GB, más overhead de activaciones y caché KV.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para FP16; una RTX 4090 (24 GB) no es suficiente en 8-bit sin offloading, y en 4-bit (no documentado oficialmente) quedaría al límite.
-- Cabe en GPU de consumo: solo con cuantizaciones agresivas no documentadas y offloading a RAM; no es un modelo apto para GPU de consumo estándar.
-- Opciones de despliegue: transformers (librería declarada), endpoints compatibles; no se documenta soporte explícito de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 101,7 GB en safetensors con cuantización 8-bit, lo que orienta a despliegues en GPU de gran memoria o multi-GPU.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del repositorio, se requiere hardware de datacenter (A100/H100 o superior) o configuraciones multi-GPU.
+- Cabe en GPU de consumo: no disponible; el tamaño del repositorio hace improbable su ejecución en GPU de consumo sin cuantizaciones adicionales no documentadas.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles, modelopt para cuantización 8-bit. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Rechazos |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Unbound v3.1 | 26,4 mil M (MoE) | no disponible | texto + imagen | Apache 2.0 | eliminados |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | texto + imagen | no disponible | presentes |
-| Otras variantes abliterated de la familia Inkling | no disponible | no disponible | texto + imagen | no disponible | eliminados |
+| Inkling-2-Mini-Unbound v3.1 | no disponible (MoE) | no disponible | Métricas de bucle documentadas; sin benchmarks estándar | Apache 2.0 | Hugging Face (nokeepai) |
+| Inkling-2-Mini (base) | no disponible (MoE) | no disponible | No disponible en esta ficha | no disponible | Hugging Face (thinkingmachines) |
+| Unbound v2.1 / v3 | no disponible (MoE) | no disponible | Tasas de bucle superiores a v3.1 | Apache 2.0 | Tags `v2.1` y `v3.0` en el mismo repo |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de modelos comparables de la misma categoría (MoE multimodal no censurado) en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El modelo sigue instrucciones dañinas: proporciona respuestas detalladas a peticiones de contenido peligroso, ilegal o dañino que el modelo base rechaza. No debe desplegarse ante usuarios finales sin salvaguardas propias.
-- No tiene entrenamiento de seguridad superpuesto; el autor lo advierte explícitamente en la model card.
-- Los bucles no están eliminados: la v3.1 los reduce (de 3,8% a 1,7% en prompts retenidos a temperatura 0,6), pero siguen produciéndose, y en sesiones de agente largas no se ha demostrado mejora.
-- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero es un riesgo inherente a los modelos de razonamiento sin verificación externa.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad legal sobre el contenido generado; la licencia no exime de cumplir la normativa aplicable sobre contenido dañino.
-- El modelo base es de Thinking Machines Lab; conviene revisar los términos del modelo original antes de un despliegue comercial.
-- La model card advierte de que las métricas de bucles se obtuvieron con prompts y semillas concretos; la reproducibilidad en otros dominios no está garantizada.
+- El modelo sigue instrucciones dañinas, peligrosas o ilegales y no tiene entrenamiento de seguridad añadido; no debe desplegarse a usuarios finales sin salvaguardas propias.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Los bucles no se eliminan: la tasa en prompts retenidos es del 1,7 % a temperatura 0,6 y del 0,8 % a temperatura 1,0; en prompts propensos a bucle alcanza el 13,6 %.
+- En sesiones de agente largas no se demuestra mejora en llamadas repetidas a herramientas (0,0 % en ambos, con n=20 y sesiones de 30k tokens; las ejecuciones más largas no completaron).
+- Idioma limitado al inglés según la model card.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de salvaguardas traslada la responsabilidad legal y ética al operador.
+- Los resultados de "everyday prompts" no se incluyeron en la tabla principal por problemas de verificación del setup de serving.
+- El recuento de parámetros no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Versión v3.0: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound/tree/v3.0
-- Versión v2.1: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound/tree/v2.1
-- Sitio del autor: https://nokeep.ai/?ref=huggingface
+- Tag v3.0: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound/tree/v3.0
+- Tag v2.1: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound/tree/v2.1
+- API de nokeep: https://nokeep.ai/api?ref=hf-unbound
+- Web de nokeep: https://nokeep.ai/?ref=huggingface
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

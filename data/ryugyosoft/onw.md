@@ -2,119 +2,124 @@
 
 ## Resumen
 
-onw es un motor de inferencia de LLM diseñado para ejecutarse exclusivamente sobre la NPU integrada de los procesadores Intel Core Ultra, sin recurrir a la CPU ni a la iGPU. Lo desarrolla ryugyosoft y se distribuye bajo licencia Apache 2.0. No es un modelo de lenguaje en sentido estricto, sino una engine acompañada de un catálogo de modelos ya convertidos (Gemma 4, Qwen 3.5, Qwen 3.6, Qwen 4) en formato OpenVINO, con un instalador de una sola línea para Windows 11 y Ubuntu 22.04 o superior.
+onw (de "ore no NPU ga konna ni ugoku wake nai", "mi NPU no puede funcionar tan bien") es un motor de inferencia de LLM desarrollado por ryugyosoft que ejecuta modelos de lenguaje exclusivamente sobre la NPU de los procesadores Intel Core Ultra (Meteor Lake, Arrow Lake, Lunar Lake y Panther Lake), sin depender de la GPU integrada ni de la CPU. El repositorio `ryugyosoft/onw` actúa como paquete de distribución del motor (scripts de instalación para Windows y Ubuntu, binarios, interfaz gráfica y servidor compatible con la API de OpenAI), no como un modelo de pesos único: los modelos se descargan por separado, con el mismo esquema que llama.cpp y GGUF.
 
-El proyecto sigue la filosofía de llama.cpp con GGUF: el motor y los pesos se descargan por separado, de modo que un único ejecutable sirve para cualquier modelo del catálogo. Incluye un servidor con API compatible con OpenAI en `http://localhost:8000/v1`, una interfaz de chat en el navegador y soporte para modelos MoE, arquitecturas híbridas con Gated DeltaNet, entrada de imagen y vídeo, y decodificación especulativa MTP. La versión 3.0 incorpora un plugin y compilador de OpenVINO reescritos específicamente para NPU, con grafos fusionados y cachés de compilación reducidas.
+La versión 3.0 incluye un kit de NPU propio que reescribe el plugin y el compilador de OpenVINO para onw, con grafos fusionados que se ejecutan en una sola llamada a la NPU, cachés de compilación reducidas y soporte de modelos MoE, híbridos Gated DeltaNet y entradas de imagen y vídeo. El motor expone un servidor OpenAI-compatible en `http://localhost:8000/v1`, una interfaz web de chat y un conjunto de modelos convertidos (Gemma 4, Qwen3.5, Qwen3.6, Qwen4) con formatos de cuantización propietarios (NF4 por canal, MTP especulativo).
 
-Su relevancia actual radica en la eficiencia energética: según mediciones del autor en Lunar Lake, el consumo por token en NPU es entre un 30 % y un 40 % inferior al de la iGPU con llama.cpp y también frente a la CPU, con temperaturas medias más bajas. El repositorio ocupa 0,3 GB (solo el motor y utilidades; los modelos se alojan en repositorios independientes) y declara soporte de japonés e inglés.
+Su relevancia actual es que demuestra inferencia real de LLM en NPU de consumo con una eficiencia energética superior a iGPU y CPU: en Lunar Lake, el consumo por token es entre un 30 y un 40 % inferior al de llama.cpp sobre iGPU y también entre un 30 y un 40 % inferior al de la CPU, con temperaturas más bajas y ventiladores a bajas revoluciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de inferencia sobre OpenVINO; soporta modelos transformer dense, MoE e híbridos con Gated DeltaNet (arquitecturas `gemma4`, `qwen3_5`, `qwen3_5_moe`, `qwen4_moe`) |
-| Parametros totales | No aplica al motor; los modelos del catálogo van de 4B efectivos (Gemma 4 E4B) a 35B totales / 3B activos (Qwen 3.6 y Qwen 4) |
-| Parametros activos | No aplica al motor; en los MoE del catálogo, 8 de 256 expertos más expertos compartidos (3B activos) |
+| Arquitectura | Motor de inferencia para NPU Intel (OpenVINO modificado); soporta grafos `gemma4`, `qwen3_5`, `qwen3_5_moe`, `qwen4_moe`, híbridos Gated DeltaNet y MoE |
+| Parametros totales | No disponible (el repositorio es el motor; los modelos van de 4,3 GB a 17 GB de descarga) |
+| Parametros activos | No disponible (los modelos MoE del catálogo, como Qwen3.6-35B-A3B, activan 3B por token según el nombre) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos en precisión original y variantes NF4 con cuantización por canal (solo Lunar Lake en adelante) |
-| Idiomas soportados | Japonés e inglés (según los tags del repositorio) |
+| Tipos de cuantizacion | NF4 por canal (variantes `-nf4-onw`), pesos convertidos a formato OpenVINO para NPU; el resto de cuantizaciones no disponible |
+| Idiomas soportados | Japonés (`ja`) e inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (grafos compilados para NPU); modelos distribuidos en repositorios separados |
+| Formato de pesos | OpenVINO IR (grafo compilado para NPU); modelos distribuidos como repositorios separados en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-onw no entrena modelos propios: es una engine de inferencia. Su arquitectura interna se basa en el plugin de NPU de OpenVINO, reescrito en la versión 3.0 para generar grafos fusionados que se ejecutan en una sola llamada a la NPU y que, una vez compilados, no retienen los pesos en memoria (la caché resultante es inferior a una décima parte del tamaño del modelo). Soporta tres familias de arquitecturas: transformer dense clásico, MoE con enrutamiento disperso y modelos híbridos que combinan Gated DeltaNet con atención con compuertas.
+onw no es un modelo entrenado, sino un motor de inferencia. Su arquitectura interna se basa en OpenVINO, con un plugin de NPU y un compilador reescritos específicamente para onw 3.0. En placas Lunar Lake y posteriores (Windows y Ubuntu), el compilador genera grafos fusionados que se ejecutan en una única llamada a la NPU, y la caché compilada deja de almacenar los pesos, reduciendo su tamaño a menos de una décima parte del modelo. Según el autor, en la versión NF4 de Panther Lake (Granite y llm-jp) esto supone entre 1,4 y 1,6 veces más velocidad de generación, entre 2,5 y 3,1 veces más velocidad de preprocesado de prompt, entre 2 y 3 veces más velocidad en conversaciones largas, una caché seis veces menor y aproximadamente un 20 % menos de memoria pico respecto a la versión 2.1.0.
 
-Entre las innovaciones técnicas destacan la decodificación especulativa MTP (multi-token prediction) en las variantes NF4, el uso de cuantización NF4 por canal para los pesos no pertenecientes a expertos, la carga de tablas de n-gram desde disco en Qwen 4 (11,5 GB que no se cargan en memoria) y la lectura de pesos MoE directamente desde SSD para reducir el pico de memoria de 20 GB a 8-13 GB. No se dispone de información sobre datasets de entrenamiento ni sobre procesos de RLHF o DPO, ya que corresponden a los modelos subyacentes y no al motor.
+El motor soporta arquitecturas densas, MoE (con expertos compartidos y enrutado de 8 entre 256 en Qwen3.6-35B-A3B), híbridos Gated DeltaNet con atención con puerta, hiperconexiones con cuatro flujos residuales y embeddings n-gram en Qwen4, y codificadores de imagen y vídeo para los modelos Qwen con soporte multimodal. Incluye decodificación especulativa MTP (multi-token prediction) en las variantes NF4, y una técnica REAP que recorta los expertos de 256 a 128 en Qwen3.6-REAP-18B-A3B. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF o DPO, porque el repositorio no entrena modelos propios.
 
 ## Capacidades
 
-- Ejecución de LLM íntegramente en la NPU de Intel Core Ultra, sin uso de CPU ni iGPU para el cómputo principal.
-- Soporte de modelos MoE con enrutamiento disperso y arquitecturas híbridas con Gated DeltaNet.
-- Entrada multimodal de texto, imagen y vídeo (vídeo en los modelos Qwen con soporte de imagen).
-- Modo de razonamiento conmutables (thinking) en los modelos del catálogo que lo exponen.
-- Servidor con API compatible con OpenAI (`/v1`), lo que permite integrarlo con clientes y SDK existentes.
-- Interfaz de chat web integrada, con gestión de historial de conversaciones.
-- Decodificación especulativa MTP en las variantes NF4, con incrementos de velocidad de hasta el doble.
-- Instalación automatizada mediante un único comando en PowerShell y Bash, con actualizaciones desde la bandeja del sistema.
-- Gestión de modelos desde la propia aplicación: descarga, selección, carga y benchmark.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Generación de texto en japonés e inglés con modelos del catálogo (Gemma 4, Qwen3.5, Qwen3.6, Qwen4).
+- Razonamiento con modo de pensamiento conmutable (etiquetas think) en todos los modelos del catálogo.
+- Entrada multimodal de imagen en Gemma 4 E4B, Qwen3.5, Qwen3.6 y Qwen4; entrada de vídeo en los modelos Qwen.
+- Ejecución de modelos MoE con enrutado de expertos y expertos compartidos.
+- Decodificación especulativa MTP en variantes NF4 para acelerar la generación.
+- Servidor compatible con la API de OpenAI en `http://localhost:8000/v1`, lo que permite usar clientes y frameworks estándar.
+- Interfaz gráfica de escritorio con pestañas de modelos, servidor, chat, benchmarks y ajustes, además de icono en la bandeja del sistema.
+- Actualización integrada con notificación y botón único, y script de instalación de una línea para Windows (PowerShell) y Ubuntu (bash).
+- Gestión de modelos desde la propia aplicación: descarga, selección y carga con compilación para NPU en la primera ejecución (10 a 30 minutos; posteriores, unos 20 segundos).
+- Ejecución con memoria reducida mediante lectura de pesos desde SSD en los modelos grandes (Qwen3.6-35B-A3B y Qwen4-35B-A3B).
 
 ## Casos de uso
 
-- Asistentes locales de escritorio: un desarrollador puede integrar el endpoint compatible con OpenAI en una aplicación de escritorio y ofrecer chat con contexto multi-turno sin enviar datos a la nube, aprovechando que todo el cómputo ocurre en la NPU local.
-- Procesamiento de documentos con imagen: con Gemma 4 E4B o los modelos Qwen con entrada de imagen, se pueden transcribir capturas, analizar diagramas o extraer información de fotografías en un portátil, con un consumo de memoria de unos 6 GB.
-- Automatización de flujos internos con privacidad estricta: en entornos donde no se permite salida a Internet, el motor y los modelos se descargan una vez y luego operan en local, sirviendo como backend de resúmenes, clasificación o extracción de entidades.
-- Prototipado rápido de aplicaciones LLM: al exponer una API compatible con OpenAI, cualquier código que ya funcione contra la API de OpenAI puede apuntar a `http://localhost:8000/v1` sin cambios, lo que acelera la validación de ideas en hardware de consumo.
-- Evaluación de modelos MoE en hardware de bajo consumo: investigadores pueden comparar el rendimiento de Qwen 3.6 35B-A3B o Qwen 4 35B-A3B en una NPU de portátil, con lectura de pesos desde SSD, para estudiar el equilibrio entre latencia y memoria.
-- Despliegue en equipos sin GPU dedicada: portátiles con Core Ultra y NPU pueden ejecutar modelos de 4B a 35B sin ventilador a plena carga, lo que resulta adecuado para aulas, oficinas o entornos silenciosos.
-- Análisis de vídeo en local: los modelos Qwen con soporte de vídeo permiten resumir o describir clips cortos sin subirlos a servicios externos, útil en periodismo de investigación o auditoría interna.
+- Asistentes locales de bajo consumo en portátiles Intel Core Ultra: el motor ejecuta el modelo íntegramente en la NPU, con un consumo por token entre un 30 y un 40 % inferior al de la iGPU y la CPU, lo que permite mantener conversaciones largas con el ventilador a bajas revoluciones y temperaturas moderadas.
+- Chat multimodal con imágenes en equipos sin GPU dedicada: Gemma 4 E4B (unos 6 GB de memoria, 8,5 GB durante el procesamiento de imagen) permite describir, resumir o extraer información de capturas y fotos desde la interfaz web integrada.
+- Análisis de vídeo en local con Qwen3.5 o Qwen3.6: estos modelos aceptan entrada de vídeo además de imagen, lo que habilita resúmenes y preguntas sobre clips sin enviar datos a la nube.
+- Integración en pipelines existentes mediante la API OpenAI-compatible: cualquier cliente que apunte a `http://localhost:8000/v1` puede usar el modelo como backend, por ejemplo para generación de texto en herramientas internas o scripts de automatización.
+- Procesamiento de documentos en japonés e inglés: el soporte nativo de ambos idiomas y el modo de pensamiento conmutable permiten tareas de resumen, extracción y clasificación en entornos empresariales japoneses.
+- Despliegue de modelos MoE de gran tamaño en memoria limitada: Qwen3.6-35B-A3B y Qwen4-35B-A3B leen los pesos desde SSD, reduciendo el uso de memoria a entre 8 y 13 GB, lo que hace viables modelos de 35B en portátiles con 16 GB de RAM.
+- Evaluación comparativa de rendimiento energético: la aplicación incluye una pestaña de benchmarks y el autor publica mediciones de potencia (julios por token), velocidad (tokens por segundo) y temperatura para NPU, iGPU y CPU, útil para decidir la plataforma de despliegue.
+- Prototipado de agentes con razonamiento multi-paso: el modo de pensamiento y la API compatible con OpenAI permiten conectar el motor a frameworks de agentes que esperan un endpoint estándar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos cuantitativos son de velocidad y eficiencia medidos por el autor:
+El autor publica mediciones de velocidad y eficiencia energética del motor, no benchmarks de calidad de modelos (MMLU, HumanEval, GSM8K no están disponibles).
 
-| Modelo | Hardware | Generación | Memoria usada |
-|---|---|---|---|
-| Gemma 4 E4B IT | NPU 3720 | 7,2 tok/s | ~6 GB (8,5 GB con imagen) |
-| Qwen 3.5 9B | NPU 3720 | 4,1 tok/s | ~11 GB |
-| Qwen 3.5 9B NF4 | Lunar Lake | ~15 tok/s | ~85 % del dense |
-| Qwen 3.6 REAP 18B-A3B | NPU 3720 | 6,8 tok/s | ~12 GB |
-| Qwen 3.6 35B-A3B | NPU 3720 | 6,8 tok/s | ~20 GB (8-13 GB desde SSD) |
-| Qwen 3.6 35B-A3B NF4 | Panther Lake | ~15,6 tok/s | ~18 GB |
-| Qwen 4 35B-A3B | Panther Lake | 5,4 tok/s | No disponible |
-
-En eficiencia energética, el autor reporta que el consumo por token en NPU es un 30-40 % inferior al de la iGPU con llama.cpp y también frente a la CPU en Lunar Lake, con temperaturas medias más bajas durante la generación. La versión 3.0 del motor mejora entre 1,4 y 1,6 veces la generación y entre 2,5 y 3,1 veces el procesamiento de prompt respecto a la 2.1.0 en Panther Lake con modelos NF4.
+| Medición | Valor |
+|---|---|
+| Gemma 4 E4B en NPU 3720 | 7,2 tok/s; descarga 4,3 GB; memoria ~6 GB (8,5 GB con imagen) |
+| Qwen3.5-9B en NPU 3720 | 4,1 tok/s; descarga 5,3 GB; memoria ~11 GB |
+| Qwen3.5-9B NF4 en Lunar Lake | ~15 tok/s (aproximadamente el doble que la versión normal) |
+| Qwen3.6-REAP-18B-A3B en NPU 3720 | 6,8 tok/s; descarga 9,6 GB; memoria ~12 GB |
+| Qwen3.6-35B-A3B en NPU 3720 | 7,5 tok/s; descarga 17 GB; memoria ~20 GB (8-13 GB desde SSD) |
+| Qwen3.6-35B-A3B NF4 en Panther Lake | ~25 tok/s; descarga 17 GB; memoria ~18 GB (8-13 GB desde SSD) |
+| Qwen4-35B-A3B en NPU 3720 | 5,4 tok/s (dato parcial en la información disponible) |
+| onw 3.0 frente a 2.1.0 en Panther Lake NF4 (Granite, llm-jp) | Generación 1,4-1,6x; prompt 2,5-3,1x; conversación larga 2-3x; caché 1/6; memoria pico ~20 % menos |
+| Consumo por token en Lunar Lake | 30-40 % menor que iGPU (llama.cpp) y 30-40 % menor que CPU, con y sin prelectura |
 
 ## Requisitos de hardware
 
-- CPU Intel Core Ultra con NPU integrada: series 1 y 2 (Meteor Lake, Arrow Lake, Lunar Lake) y serie 3 (Panther Lake).
-- Sistema operativo Windows 11 o Ubuntu 22.04 o superior.
-- En Ubuntu, driver NPU `linux-npu-driver` versión 1.38 o superior; versiones anteriores provocan fallos en las capas iniciales de los modelos LFM2.
-- Espacio en disco: aproximadamente 1 GB para el motor más entre 2 y 21 GB para los modelos, según la elección.
-- Memoria: desde unos 6 GB para Gemma 4 E4B hasta unos 20 GB para Qwen 3.6 35B-A3B, reducible a 8-13 GB si los pesos MoE se leen desde SSD.
-- Las variantes NF4 requieren Lunar Lake o posterior.
-- No se especifican GPU dedicadas compatibles; el motor está diseñado para NPU, no para CUDA ni ROCm.
-- Opciones de despliegue: instalador propio para Windows y Ubuntu, servidor integrado con API OpenAI, interfaz web y aplicación de bandeja del sistema. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: primera compilación del grafo en NPU de 10 a 30 minutos; cargas posteriores de unos 20 segundos. Throughput de generación entre 4,1 y 15,6 tok/s según modelo y hardware.
+- NPU Intel integrada en procesadores Core Ultra: series 1 y 2 (Meteor Lake, Arrow Lake, Lunar Lake) y serie 3 (Panther Lake).
+- Sistema operativo: Windows 11 o Ubuntu 22.04 o posterior.
+- En Ubuntu, driver de NPU `linux-npu-driver` 1.38 o superior; versiones anteriores producen respuestas vacías en modelos LFM2 convertidos manualmente.
+- Espacio en disco: aproximadamente 1 GB para el motor más entre 2 y 21 GB para los modelos.
+- Memoria: entre ~6 GB (Gemma 4 E4B) y ~20 GB (Qwen3.6-35B-A3B); las variantes con lectura desde SSD bajan a 8-13 GB.
+- Las variantes NF4 requieren Lunar Lake o posterior; no funcionan en Meteor Lake ni Arrow Lake.
+- No requiere GPU dedicada ni conocimientos de Python o git; el instalador de Windows ofrece instalar Python 3.12 si no está presente.
+- Opciones de despliegue: aplicación de escritorio propia con servidor OpenAI-compatible integrado; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: primera compilación para NPU de 10 a 30 minutos; cargas posteriores de unos 20 segundos; velocidades de generación de 4,1 a 25 tok/s según modelo y plataforma (ver tabla de benchmarks).
 
 ## Comparativa con modelos similares
 
-| Característica | onw | llama.cpp | Ollama |
+| Aspecto | onw | llama.cpp (GGUF) | Ollama |
 |---|---|---|---|
-| Tipo | Motor de inferencia para NPU Intel | Motor de inferencia multiplataforma | Gestor y servidor de modelos |
-| Hardware objetivo | NPU de Intel Core Ultra | CPU, GPU (CUDA, Metal, Vulkan) | CPU y GPU |
-| Formatos de pesos | OpenVINO IR | GGUF | GGUF |
-| Soporte MoE | Sí | Sí | Sí |
-| API compatible con OpenAI | Sí | Sí (servidor integrado) | Sí |
+| Tipo | Motor de inferencia para NPU Intel | Motor de inferencia CPU/GPU | Gestor y servidor de modelos sobre llama.cpp |
+| Hardware objetivo | NPU de Core Ultra | CPU, GPU NVIDIA/AMD/Intel | CPU y GPU |
+| Modelos soportados | Catálogo convertido propio (Gemma 4, Qwen3.5, Qwen3.6, Qwen4) | Amplio catálogo GGUF | Amplio catálogo GGUF |
+| API OpenAI-compatible | Sí, en `localhost:8000/v1` | Sí, mediante `llama-server` | Sí |
+| Eficiencia energética | 30-40 % menos consumo por token que iGPU y CPU en Lunar Lake | Referencia en iGPU | Depende del backend |
 | Licencia | Apache 2.0 | MIT | MIT |
-| Instalación | Comando único con instalador gráfico | Compilación o binarios | Instalador con CLI |
-| Eficiencia energética | Optimizada para NPU de bajo consumo | Depende del backend | Depende del backend |
+| Disponibilidad | Windows 11 y Ubuntu 22.04+ | Multiplataforma | Multiplataforma |
 
-No se dispone de información sobre modelos comparables directos en el nicho de motores para NPU Intel, por lo que la comparación se limita a herramientas de propósito general.
+Frente a llama.cpp y Ollama, onw se diferencia por ejecutar exclusivamente en NPU y por su catálogo cerrado de modelos preconvertidos; a cambio, pierde la portabilidad y la amplitud de modelos GGUF. No se dispone de comparativas de calidad de modelo con otras alternativas porque el repositorio no publica benchmarks de precisión.
 
 ## Limitaciones y advertencias
 
-- El motor solo funciona en hardware Intel Core Ultra con NPU; no es portable a otras plataformas.
-- La primera compilación del grafo para NPU tarda entre 10 y 30 minutos, lo que penaliza la experimentación rápida con modelos nuevos.
-- Las variantes NF4 requieren Lunar Lake o posterior y no funcionan en Meteor Lake ni Arrow Lake.
-- En Ubuntu, versiones del driver NPU anteriores a la 1.38 provocan respuestas vacías en modelos LFM2.
-- El catálogo de modelos es reducido y depende de conversiones propias del autor; no se documenta compatibilidad con pesos de terceros en otros formatos.
-- No se dispone de información sobre sesgos, tasas de alucinación ni evaluación de calidad de los modelos subyacentes en esta ficha.
-- La longitud de contexto soportada no está documentada.
-- El soporte de idiomas declarado se limita a japonés e inglés; el rendimiento en castellano no está verificado.
-- Aunque la licencia del motor es Apache 2.0, cada modelo del catálogo puede tener su propia licencia, que debe verificarse antes de un uso comercial.
-- El proyecto tiene 0 descargas y 4 likes en el momento de la consulta, lo que indica una adopción todavía muy limitada y un riesgo de mantenimiento a largo plazo.
-- No se documenta soporte de tool calling ni de razonamiento agéntico multi-paso, lo que limita su uso en pipelines complejos.
+- Solo funciona en procesadores Intel Core Ultra con NPU; no hay soporte para CPU, GPU dedicada ni plataformas AMD o Apple.
+- El catálogo de modelos está limitado a los repositorios convertidos por el autor; no se pueden cargar pesos GGUF o safetensors arbitrarios sin conversión.
+- La primera compilación para NPU tarda entre 10 y 30 minutos, lo que penaliza el arranque inicial y los cambios de modelo.
+- Las variantes NF4 requieren Lunar Lake o posterior y no son compatibles con Meteor Lake ni Arrow Lake.
+- En Ubuntu, versiones del driver de NPU anteriores a la 1.38 provocan respuestas vacías en modelos LFM2 convertidos manualmente.
+- El proyecto tiene 0 descargas y 4 likes en el momento de la consulta, con fecha de creación en 2026; la madurez y el soporte comunitario son limitados.
+- No hay información sobre sesgos, tasas de alucinación, longitud de contexto ni evaluación de calidad de los modelos del catálogo.
+- Los idiomas soportados se limitan a japonés e inglés; el rendimiento en castellano no está documentado.
+- La licencia Apache 2.0 permite uso comercial del motor, pero cada modelo del catálogo puede tener su propia licencia que debe verificarse por separado.
+- El instalador se distribuye mediante ejecución directa de scripts remotos (`irm ... | iex` en Windows, `curl ... | bash` en Ubuntu), lo que exige revisar el contenido antes de ejecutarlo en entornos de producción.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/ryugyosoft/onw
-- Modelo Gemma 4 E4B: https://huggingface.co/ryugyosoft/gemma-4-E4B-it-onw
-- Modelo Qwen 3.5 9B: https://huggingface.co/ryugyosoft/Qwen3.5-9B-onw
-- Modelo Qwen 3.5 9B NF4: https://huggingface.co/ryugyosoft/Qwen3.5-9B-nf4-onw
-- Modelo Qwen 3.6 REAP 18B-A3B: https://huggingface.co/ryugyosoft/Qwen3.6-REAP-18B-A3B-onw
-- Modelo Qwen 3.6 35B-A3B: https://huggingface.co/ryugyosoft/Qwen3.6-35B-A3B-onw
-- Modelo Qwen 3.6 35B-A3B NF4: https://huggingface.co/ryugyosoft/Qwen3.6-35B-A3B-nf4-onw
-- Modelo Qwen 4 35B-A3B: https://huggingface.co/ryugyosoft/Qwen4-35B-A3B-onw
-- Driver NPU para Linux: https://github.com/intel/linux-npu-driver
+- Repositorio en Hugging Face: https://huggingface.co/ryugyosoft/onw
+- Modelo Gemma 4 E4B para onw: https://huggingface.co/ryugyosoft/gemma-4-E4B-it-onw
+- Modelo Qwen3.5-9B para onw: https://huggingface.co/ryugyosoft/Qwen3.5-9B-onw
+- Modelo Qwen3.5-9B NF4 para onw: https://huggingface.co/ryugyosoft/Qwen3.5-9B-nf4-onw
+- Modelo Qwen3.6-REAP-18B-A3B para onw: https://huggingface.co/ryugyosoft/Qwen3.6-REAP-18B-A3B-onw
+- Modelo Qwen3.6-35B-A3B para onw: https://huggingface.co/ryugyosoft/Qwen3.6-35B-A3B-onw
+- Modelo Qwen3.6-35B-A3B NF4 para onw: https://huggingface.co/ryugyosoft/Qwen3.6-35B-A3B-nf4-onw
+- Modelo Qwen4-35B-A3B para onw: https://huggingface.co/ryugyosoft/Qwen4-35B-A3B-onw
+- Manual de uso: https://huggingface.co/ryugyosoft/onw/blob/main/MANUAL.md
+- Historial de cambios: https://huggingface.co/ryugyosoft/onw/blob/main/CHANGELOG.md
+- Documentación técnica: https://huggingface.co/ryugyosoft/onw/blob/main/TECHNICAL.md
+- Guía de conversión de LFM: https://huggingface.co/ryugyosoft/onw/blob/main/CONVERT_LFM.md
+- Script de instalación para Windows: https://huggingface.co/ryugyosoft/onw/blob/main/install.ps1
+- Script de instalación para Ubuntu: https://huggingface.co/ryugyosoft/onw/blob/main/install.sh
+- Driver de NPU para Linux: https://github.com/intel/linux-npu-driver

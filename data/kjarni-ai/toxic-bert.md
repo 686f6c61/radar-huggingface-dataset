@@ -2,93 +2,88 @@
 
 ## Resumen
 
-`kjarni-ai/toxic-bert` es un empaquetado del modelo `unitary/toxic-bert` (familia Detoxify) preparado para ejecutarse localmente con la librería Kjarni, sin runtime de Python ni servicio en la nube. Realiza clasificación multi-etiqueta de toxicidad en inglés: para cada comentario devuelve seis puntuaciones independientes entre 0 y 1 correspondientes a `toxic`, `severe_toxic`, `obscene`, `threat`, `insult` e `identity_hate`.
+`kjarni-ai/toxic-bert` es un modelo de clasificación de texto multi-etiqueta en inglés para detectar toxicidad en comentarios. No es un modelo nuevo: se trata de un reempaquetado de `unitary/toxic-bert` (el modelo original de Detoxify, desarrollado por Laura Hanu y el equipo de Unitary) con los pesos sin modificar bit a bit, adaptado para ejecutarse localmente mediante la librería Kjarni sin runtime de Python ni servicios en la nube.
 
-Los pesos son idénticos bit a bit a los del modelo original; solo cambia el empaquetado (se elimina el buffer `position_ids` no usado, se añade `tokenizer.json` generado a partir de `vocab.txt` y se re-guardan configuración y tokenizador con una versión más reciente de transformers). El repositorio ocupa unos 0,4 GB y el modelo pesa aproximadamente 440 MB.
+El modelo puntúa cada comentario de 0 a 1 en seis etiquetas independientes: `toxic`, `severe_toxic`, `obscene`, `threat`, `insult` e `identity_hate`. Con 109,5 millones de parámetros y un tamaño de repo de 0,4 GB, está pensado para moderación de contenido en aplicaciones locales y despliegues ligeros, con bindings en Python, Rust, C#, C++ y Go.
 
-Es relevante para desarrolladores que necesitan moderación de contenido en producción con despliegue nativo (C#, Rust, C++, Go, Python o CLI) y sin dependencias de Python, manteniendo compatibilidad con transformers para validación y pipelines existentes.
+Su relevancia actual radica en la propuesta de despliegue: una única librería nativa que descarga el modelo en el primer uso, eliminando la dependencia de servidores de inferencia o APIs externas para una tarea de moderación sensible a la latencia y a la privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer, clasificación multi-etiqueta) |
+| Arquitectura | BERT (transformer encoder, base) |
 | Parametros totales | 109.486.854 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precisión completa) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compatible con transformers) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (modelo BERT base, tipicamente 512 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (con `tokenizer.json` anadido) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base con cabeza de clasificación multi-etiqueta sobre seis categorías de toxicidad. No se ha reentrenado: los pesos proceden de `unitary/toxic-bert`, el modelo `original` de Detoxify desarrollado por Laura Hanu y el equipo de Unitary. El entrenamiento original se realizó sobre comentarios de Wikipedia en inglés del Jigsaw Toxic Comment Classification Challenge de 2018.
+El modelo es un transformer encoder de tipo BERT con 109,5 millones de parámetros y una cabeza de clasificación multi-etiqueta que produce seis scores independientes por comentario. Cada etiqueta se evalúa por separado, de modo que un mismo texto puede activar varias simultáneamente (por ejemplo, `toxic`, `insult` y `obscene`).
 
-No se dispone en la información proporcionada de detalles sobre número de tokens de entrenamiento, composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO. La innovación de este repositorio es exclusivamente de empaquetado: distribución como librería nativa Kjarni (una única librería nativa, sin Python, servidor ni servicio cloud), con bindings para Python, Rust, C#, C++ y Go, además de interfaz de línea de comandos. En cuatro frases de prueba, las puntuaciones de Kjarni coinciden con las de transformers ejecutando el modelo original hasta seis decimales.
+Los pesos provienen del modelo original `unitary/toxic-bert`, entrenado sobre comentarios de Wikipedia en inglés del Jigsaw Toxic Comment Classification Challenge de 2018. El reempaquetado de Kjarni no altera los pesos: elimina el buffer `position_ids` no utilizado de `model.safetensors`, genera un `tokenizer.json` a partir del `vocab.txt` original y reguarda configuración y tokenizador con una versión más reciente de transformers. Según el autor, los scores coinciden con transformers ejecutando el modelo original hasta seis decimales en cuatro frases de prueba. No se detallan en la información disponible datos sobre número de tokens de entrenamiento, composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de toxicidad en inglés con seis etiquetas independientes: `toxic`, `severe_toxic`, `obscene`, `threat`, `insult` e `identity_hate`.
-- Puntuación continua 0-1 por etiqueta, con umbral configurable (el ejemplo de la model card usa 0,5).
-- Ejecución local en CPU sin runtime de Python ni servicio en la nube.
-- Integración mediante CLI (`kjarni classify`), Python (`kjarni.Classifier`), Rust (`kjarni::Classifier`), C# (`Kjarni.Classifier`), C++ (cabecera `kjarni.hpp` + `libkjarni_ffi`) y Go (`kjarni.NewClassifier`).
-- Compatibilidad con la librería `transformers` de Hugging Face para carga directa de los pesos.
-- No soporta generación de texto, tool calling, agentes, visión ni audio: es un clasificador puro.
+- Clasificación de texto multi-etiqueta en inglés con seis etiquetas de toxicidad: `toxic`, `severe_toxic`, `obscene`, `threat`, `insult` e `identity_hate`.
+- Puntuación independiente por etiqueta en el rango 0 a 1, lo que permite aplicar umbrales configurables (el ejemplo de la model card usa 0,5).
+- Ejecución local sin Python, servidor ni servicio en la nube mediante la librería Kjarni.
+- Bindings oficiales en Python, Rust, C# (C++23) y Go, además de interfaz de línea de comandos (`kjarni classify`).
+- Compatibilidad de los archivos con la librería transformers de Hugging Face.
+- No dispone de generación de texto, razonamiento, tool calling, capacidades de agente ni visión: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderación de comentarios en foros y plataformas UGC: el modelo puntúa cada comentario en las seis etiquetas y permite aplicar umbrales por categoría (por ejemplo, bloquear automáticamente `threat` por encima de 0,8 y enviar a revisión humana `insult` por encima de 0,5).
-- Filtrado previo de reseñas y soporte al cliente: clasificar tickets o mensajes entrantes para enrutar los que contienen insultos o `identity_hate` a un flujo de escalado antes de que los vea un agente.
-- Pipeline de moderación en servicios .NET, Rust o Go: al distribuirse como librería nativa con bindings, se integra en backends sin añadir un microservicio Python, reduciendo latencia y superficie operativa.
-- Detección de discurso de odio en investigación social: análisis por lotes de corpus en inglés con puntuaciones por etiqueta que permiten estudiar prevalencia y evolución de distintas formas de toxicidad.
-- Pre-filtrado en datasets de entrenamiento: marcar ejemplos potencialmente tóxicos antes de incluirlos en datasets de fine-tuning de modelos generativos, usando las puntuaciones como señal de revisión.
-- Sistemas de alerta en comunidades (chat, Discord, foros): ejecutar el clasificador en el servidor local con CPU y disparar notificaciones cuando `threat` o `severe_toxic` superan un umbral definido, sin enviar contenido a terceros.
-- Validación y auditoría de contenido generado: comprobar salidas de chatbots o resúmenes automáticos antes de publicarlos, aprovechando la ejecución local y la licencia Apache 2.0.
+- Moderación de comentarios en foros y plataformas UGC: el modelo puntúa cada comentario en las seis etiquetas y permite derivar a revisión humana los que superen un umbral, reduciendo la carga manual en comunidades con alto volumen.
+- Filtrado previo en pipelines de ingesta de datos: descartar o marcar comentarios tóxicos antes de almacenarlos o usarlos para entrenar otros modelos, evitando contaminar datasets con contenido abusivo.
+- Moderación en tiempo real de chats y secciones de comentarios: al ejecutarse localmente con la librería nativa, la latencia no depende de una API externa y el contenido sensible no sale del entorno del operador.
+- Integración en aplicaciones de escritorio o móviles con C#, Rust, C++ o Go: el modelo se descarga en el primer uso (unos 440 MB) y funciona sin conexión, útil en herramientas de moderación embebidas.
+- Señal auxiliar en sistemas de reputación o confianza: combinar los scores de toxicidad con otras señales (historial del usuario, tasa de reportes) para priorizar revisiones o aplicar restricciones graduales.
+- Investigación sobre sesgos y toxicidad: el modelo sirve como baseline reproducible para estudiar falsos positivos en lenguaje humorístico, autodespectivo o soez sin intención dañina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona una comprobación de equivalencia numérica: en cuatro frases de prueba, las puntuaciones de Kjarni coinciden con las de transformers ejecutando el modelo original hasta seis decimales.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 440 MB en pesos de precisión completa (safetensors); el modelo está pensado para ejecutarse en CPU según los ejemplos de la model card (`Device: Cpu`).
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer con al menos 1 GB de VRAM libre es suficiente, aunque el caso de uso principal es CPU.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en equipos sin GPU.
-- Opciones de despliegue: librería nativa Kjarni (CLI, Python, Rust, C#, C++, Go) y `transformers` de Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador BERT de este tamaño.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 109,5 millones de parámetros en safetensors y un repo de 0,4 GB, la inferencia en CPU es viable y el modelo ocupa del orden de cientos de MB en memoria.
+- GPU recomendadas: no disponible; el ejemplo de la model card se ejecuta en CPU (`Device: Cpu`).
+- Cabe en GPU consumer: sí, por tamaño (el modelo completo ronda los 440 MB), aunque no se especifican modelos concretos de GPU.
+- Opciones de despliegue: librería Kjarni (CLI, Python, Rust, C#, C++, Go) y transformers de Hugging Face; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kjarni-ai/toxic-bert | 109.486.854 | no disponible | Clasificación multi-etiqueta de toxicidad (6 etiquetas, inglés) | apache-2.0 | Hugging Face + librería Kjarni nativa |
-| unitary/toxic-bert | 109.486.854 (mismos pesos) | no disponible | Igual | apache-2.0 | Hugging Face + Detoxify (Python) |
-| Otros modelos de la familia Detoxify (unitary) | no disponible | no disponible | Clasificación de toxicidad | no disponible en esta ficha | Hugging Face + Detoxify |
+| kjarni-ai/toxic-bert | 109,5 M | no disponible | Clasificacion de toxicidad multi-etiqueta (6 etiquetas) | Apache 2.0 | Hugging Face + Kjarni |
+| unitary/toxic-bert | 109,5 M | no disponible | Clasificacion de toxicidad multi-etiqueta (6 etiquetas) | Apache 2.0 | Hugging Face + Detoxify |
+| Otros modelos de toxicidad | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única diferencia relevante frente a `unitary/toxic-bert` es el empaquetado: pesos idénticos, pero con distribución nativa multiplataforma vía Kjarni y `tokenizer.json` añadido. No se dispone de datos de benchmarks para comparar rendimiento con otras alternativas.
+La única comparación documentada es con el modelo original `unitary/toxic-bert`, del que este es un reempaquetado con pesos idénticos; la diferencia está en el formato de distribución (tokenizer.json añadido, buffer eliminado) y en el ecosistema de ejecución (Kjarni frente a Detoxify/transformers).
 
 ## Limitaciones y advertencias
 
-- Los comentarios con tacos, insultos o blasfemias tienden a marcarse como tóxicos independientemente del tono o la intención, incluidos casos humorísticos o autodespreciativos.
-- Puede sesgarse contra grupos ya vulnerables, según advierte la model card original.
-- Entrenado solo con comentarios de Wikipedia en inglés de 2018: el dominio y el idioma están acotados y puede generalizar mal a otros contextos o variedades del inglés.
-- Las puntuaciones deben tratarse como señal para revisión humana, no como decisión final.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero se recomienda conservar la atribución a Unitary y al equipo de Detoxify.
-- No es un modelo generativo: no debe usarse para tareas de generación, razonamiento o agentes.
-- La librería Kjarni se ha probado con la versión 0.8.9; versiones distintas pueden requerir ajustes.
+- Sesgo conocido: los comentarios con tacos, insultos o blasfemias se marcan como tóxicos independientemente del tono o la intención, incluidos los humorísticos o autodespectivos; esto puede perjudicar a colectivos ya vulnerables.
+- Riesgo de falsos positivos en lenguaje coloquial o soez no dañino; los scores deben tratarse como señal para revisión humana, no como decisión final.
+- Entrenado únicamente con comentarios de Wikipedia en inglés de 2018: el dominio y la distribución temporal están acotados, y no hay soporte multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo original y de Detoxify para atribución.
+- El reempaquetado solo se ha validado con Kjarni 0.9.5 y con cuatro frases de prueba frente a transformers; no hay evaluación exhaustiva publicada de la versión reempaquetada.
+- No es un modelo generativo: no puede explicar sus decisiones ni razonar sobre el contexto más allá de la clasificación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/toxic-bert
+- Hugging Face: https://huggingface.co/kjarni-ai/toxic-bert
 - Modelo original: https://huggingface.co/unitary/toxic-bert
-- Repositorio Detoxify: https://github.com/unitaryai/detoxify
-- Documentación de Kjarni: https://kjarni.ai
-- Guía de análisis de sentimiento en C#: https://kjarni.ai/blog/sentimentanalysis/
-- Instalación de Kjarni (script): https://kjarni.ai/install.sh
-- Instalación en Windows: https://kjarni.ai/install.ps1
+- Detoxify: https://github.com/unitaryai/detoxify
+- Kjarni: https://kjarni.ai
+- Guia de analisis de sentimiento en C#: https://kjarni.ai/blog/sentimentanalysis/
+- Repositorio Kjarni: https://github.com/kjarni-ai/kjarni
 - Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
-- README de Kjarni: https://github.com/kjarni-ai/kjarni#install
-- Cliente Go: https://github.com/kjarni-ai/kjarni-go
-- Librería transformers: https://github.com/huggingface/transformers
 - Jigsaw Toxic Comment Classification Challenge: https://www.kaggle.com/c/jigsaw-toxic-comment-classification-challenge
+- transformers: https://github.com/huggingface/transformers

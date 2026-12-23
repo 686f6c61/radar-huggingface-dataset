@@ -2,101 +2,101 @@
 
 ## Resumen
 
-IteraCompute/o11y-1-flash-NVFP4 es una cuantizacion NVFP4 (W4A16) del modelo multimodal grafanalabs/o11y-1-flash, un VLM de 27B orientado a observabilidad, SRE y DevOps, desarrollado por IteraCompute sobre la base de Grafana Labs. El modelo original es un Qwen3_5ForConditionalGeneration con arquitectura hibrida de 64 capas (48 Gated DeltaNet y 16 de atencion completa), 333 tensores de vision y 15 tensores `mtp.*` de decodificacion especulativa.
+o11y-1-flash-NVFP4 es una cuantización en precisión mixta NVFP4 (W4A16) del modelo multimodal grafanalabs/o11y-1-flash, publicada por IteraCompute. El modelo base es un VLM de Grafana Labs orientado a observabilidad y SRE, con arquitectura híbrida Qwen3_5ForConditionalGeneration de 64 capas (48 Gated DeltaNet y 16 de atención completa), 333 tensores de visión y 15 tensores `mtp.*` de decodificación especulativa. La cuantización reduce el checkpoint de 51,75 GiB en BF16 a 19,18 GiB (-62,9 %), lo que permite desplegarlo en una única GPU de 24-32 GB (RTX 5090, RTX 4090 o L4).
 
-La relevancia de esta version radica en que reduce el checkpoint de 51,75 GiB en BF16 a 19,18 GiB (-62,9%), permitiendo desplegar el modelo en una unica GPU consumer de 24-32 GB (RTX 5090, RTX 4090 o L4) en lugar de requerir una A100/H100 de 80 GB o dos GPUs. La cuantizacion usa NVFP4 E2M1 con `group_size=16`, escalas FP8-E4M3 por bloque y `weight_global_scale` en FP32, con un SQNR medio de 20,461 dB.
+La propuesta de IteraCompute es preservar en BF16 nativo todos los módulos sensibles (el encoder de visión completo, las compuertas de estado del Gated DeltaNet, los tensores de decodificación especulativa, embeddings, `lm_head` y todas las RMSNorm) y cuantizar únicamente las 400 proyecciones lineales elegibles con NVFP4 E2M1 (`group_size=16`) y escalas FP8-E4M3 por bloque. El resultado declarado es un SQNR medio de 20,461 dB (mínimo 20,43 dB) con un RMSE aproximado del 9,48 %.
 
-El modelo conserva en BF16 nativo todos los subsistemas sensibles: los 333 tensores del encoder de vision, las 48 compuertas de estado de Gated DeltaNet, los 15 tensores `mtp.*`, los embeddings, el `lm_head`, las QK-Norms y todas las RMSNorms. Se distribuye bajo licencia Apache-2.0 y esta pensado para vLLM sobre hardware Blackwell.
+Es relevante porque demuestra que un VLM de 27B orientado a dominios técnicos (paneles de Grafana, trazas, métricas) puede ejecutarse en hardware de consumo manteniendo la fidelidad del encoder visual, que es precisamente la parte crítica para leer gráficas y dashboards. La licencia es Apache-2.0 y el artefacto se distribuye en safetensors para vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration hibrida: 64 capas (48 Gated DeltaNet + 16 Full-Attention), multimodal con encoder de vision |
-| Parametros totales | 27B (según model card del modelo base) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Transformer híbrido Qwen3_5ForConditionalGeneration: 64 capas (48 Gated DeltaNet + 16 Full-Attention), multimodal (image-text-to-text) |
+| Parametros totales | 27B (según la model card del modelo base); el recuento de parámetros del repo no está verificado |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 E2M1 W4A16 con `group_size=16`, escalas FP8-E4M3 y `weight_global_scale` FP32; modulos sensibles en BF16/FP32 nativo |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Tipos de cuantizacion | NVFP4 E2M1 W4A16 con escalas FP8-E4M3 por bloque (`group_size=16`) y `weight_global_scale` FP32; módulos sensibles en BF16/FP32 nativo; formato `compressed-tensors` |
+| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (5 shards, 1.999 tensores), libreria vLLM, `compressed-tensors` |
+| Formato de pesos | safetensors (5 shards, 1.999 tensores; 400 proyecciones cuantizadas = 12,74 GiB + 6,43 GiB en BF16/FP32 nativo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido multimodal de 64 capas que combina 48 capas Gated DeltaNet (state-space/linear attention) con 16 capas de atencion completa, lo que reduce el coste de atencion en contextos largos. Incluye un encoder de vision con 333 tensores para entrada image-text-to-text y 15 tensores `mtp.*` que habilitan decodificacion especulativa multi-token prediction. El checkpoint cuantizado tiene 1.999 tensores en 5 shards: 400 proyecciones cuantizadas (12,74 GiB) y 6,43 GiB de modulos preservados en BF16/FP32.
+El modelo base combina capas Gated DeltaNet (un mecanismo de atención lineal con estado recurrente) con capas de atención completa en una proporción de 48 a 16, lo que reduce el coste de contexto largo frente a un transformer denso puro. Incluye un encoder de visión con 333 tensores para entrada image-text-to-text y 15 tensores `mtp.*` que habilitan decodificación especulativa multi-token. La cuantización de IteraCompute deja intactos en BF16/FP32 los módulos sensibles: todo `model.visual.*`, las compuertas de estado del Gated DeltaNet (`in_proj_a`, `in_proj_b`, `conv1d`, `A_log`, `dt_bias`), los tensores `mtp.*`, los 248K `embed_tokens`, `lm_head`, las QK-Norms y todas las RMSNorms. Solo se cuantizan las 400 proyecciones lineales elegibles.
 
-La cuantizacion se realizo mediante streaming reproducible desde el commit fijado `fa9d1604b16a9f6bbbca0604132d75925a3a186c`, con preflight estructural (`scripts/validate_artifact.py`), `SHA256SUMS` exactos y fichero `quantization-run.json`. La fidelidad de pesos alcanza un SQNR medio de 20,461 dB (minimo 20,43 dB, RMSE aproximado del 9,48%). No se dispone de informacion sobre el dataset de entrenamiento del modelo base, numero de tokens ni si se aplico RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. El proceso de cuantización se documenta como reproducible: se construyó desde el commit fijado `fa9d1604b16a9f6bbbca0604132d75925a3a186c` mediante cuantización en streaming, con preflight estructural (`scripts/validate_artifact.py`), `SHA256SUMS` y `quantization-run.json`.
 
 ## Capacidades
 
-- Generacion de texto multimodal (image-text-to-text) con inspeccion de dashboards, trazas y graficos de metricas de Grafana.
+- Generación de texto y razonamiento multimodal (image-text-to-text): el encoder de visión se conserva íntegro en BF16.
+- Comprensión de dashboards de Grafana, trazas y gráficas de métricas (caso de uso declarado del modelo base).
 - Razonamiento orientado a observabilidad, SRE y DevOps.
-- Analisis de imagenes: capturas de paneles, graficos de metricas y trazas.
-- Decodificacion especulativa mediante tensores `mtp.*` preservados en BF16.
-- Soporte multilingue (ingles, chino y otros idiomas).
-- Conversacion multi-turno.
-- Capacidad de tool calling y agentes: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Soporte de audio: no disponible.
+- Decodificación especulativa mediante los tensores `mtp.*` preservados.
+- Soporte multilingüe declarado: inglés, chino y multilingüe.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Diagnostico de incidentes SRE: el modelo puede recibir capturas de dashboards de Grafana junto con texto de alertas y generar hipotesis de causa raiz, aprovechando el encoder de vision preservado en BF16 para leer graficos y metricas sin perdida de fidelidad.
-- Asistente de operaciones en produccion: integrado via vLLM en un pipeline de alertas, analiza trazas y paneles para sugerir acciones de remediacion, con la ventaja de caber en una RTX 5090 o L4 de 24 GB.
-- Revision de configuraciones y manifiestos DevOps: genera y explica ficheros de configuracion, reglas de alerta o consultas PromQL a partir de descripciones y capturas de paneles existentes.
-- Analisis de graficos de metricas: extrae tendencias, picos y anomalias de imagenes de paneles de monitorizacion, tarea para la que el encoder de vision en BF16 nativo es critico.
-- Chatbot interno de soporte a desarrolladores: conversaciones multi-turno sobre observabilidad y despliegue, desplegado en una unica GPU consumer para equipos pequenos.
-- Evaluacion de modelos en entornos con VRAM limitada: sirve como referencia para comparar la fidelidad NVFP4 frente a MXFP4 o BF16 en tareas de vision y observabilidad.
-- Prototipado de agentes multimodales: la decodificacion especulativa via `mtp.*` reduce latencia en generaciones largas, adecuada para iteracion rapida en desarrollo.
+- Análisis de dashboards de Grafana: el modelo recibe una captura de un panel y responde preguntas sobre picos, caídas o anomalías en las series; el encoder visual en BF16 nativo preserva la legibilidad de las gráficas.
+- Triaje de incidentes SRE: se le pasa una captura de trazas o métricas junto con el contexto del incidente para obtener una hipótesis de causa raíz y siguientes pasos de diagnóstico.
+- Asistente de consultas de observabilidad: integrado en una herramienta interna que traduce preguntas en lenguaje natural a consultas de métricas o logs, aprovechando el dominio SRE del modelo base.
+- Revisión de alertas en pipelines de guardia: el modelo resume el estado de un panel de alertas y prioriza las señales que requieren intervención humana.
+- Generación de documentación operativa: a partir de capturas de paneles y trazas, redactar runbooks o notas post-incidente con las métricas relevantes.
+- Despliegue en hardware de consumo para prototipado: con 19,18 GiB de pesos, cabe en una RTX 4090 o RTX 5090 para pruebas locales de un VLM de 27B sin recurrir a A100/H100.
+- Evaluación comparativa de cuantizaciones: sirve como referencia NVFP4 frente a la variante MXFP4 del mismo autor para medir el impacto de la cuantización en tareas de visión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento proporcionados son de fidelidad de cuantizacion:
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de fidelidad de cuantización:
 
 | Metrica | Valor |
 |---|---|
-| Tamano safetensors (BF16 base) | 51,75 GiB (55,56 GB) |
-| Tamano safetensors (NVFP4) | 19,18 GiB (20,59 GB) |
-| Ahorro VRAM vs BF16 | -62,9% |
+| Tamano del checkpoint (NVFP4) | 19,18 GiB (20,59 GB) |
+| Reduccion vs BF16 (51,75 GiB) | -62,9 % |
 | SQNR medio (lineal) | 20,461 dB |
 | SQNR minimo | 20,43 dB |
-| RMSE aproximado | 9,48% |
+| RMSE aproximado | 9,48 % |
 | Proyecciones cuantizadas | 400 |
-| Tensores totales | 1.999 |
+| Tensores totales | 1.999 (5 shards) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 19,18 GiB de pesos mas overhead de KV cache y activaciones; cabe en 1x 24-32 GB.
-- GPU recomendadas: RTX 5090 (32 GB), RTX 4090 (24 GB), L4 (24 GB) para NVFP4; el modelo base BF16 requiere 1x 80 GB A100/H100 o 2x 32-48 GB.
-- Cabe en GPU consumer: si, en RTX 5090 y RTX 4090; el formato NVFP4 esta optimizado para Blackwell (RTX 5090, PRO 6000, B200).
-- Opciones de despliegue: vLLM (libreria declarada), `compressed-tensors`; para GPUs no Blackwell o AMD ROCm se recomienda la variante MXFP4 hermana.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: los pesos ocupan 19,18 GiB (20,59 GB); con caché KV y overhead de runtime, el objetivo declarado es una GPU de 24-32 GB.
+- GPU recomendadas: 1× RTX 5090 (32 GB), 1× RTX 4090 (24 GB) o 1× L4 (24 GB). El modelo base en BF16 requiere 1× A100/H100 de 80 GB o 2× GPU de 32-48 GB.
+- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 5090. NVFP4 está orientado a NVIDIA Blackwell (RTX 5090, PRO 6000, B200); para Hopper/Ampere con Marlin o AMD ROCm el autor recomienda la variante MXFP4.
+- Opciones de despliegue: vLLM (librería declarada, formato `compressed-tensors`). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano pesos | Licencia | GPU objetivo |
-|---|---|---|---|---|---|
-| grafanalabs/o11y-1-flash (BF16) | 27B | No disponible | 51,75 GiB | Apache-2.0 | 1x 80 GB A100/H100 |
-| IteraCompute/o11y-1-flash-NVFP4 | 27B | No disponible | 19,18 GiB | Apache-2.0 | 1x 24-32 GB RTX 5090/4090/L4 |
-| IteraCompute/o11y-1-flash-MXFP4 | 27B | No disponible | 18,47 GiB | Apache-2.0 | 1x 24 GB Blackwell/Marlin/ROCm |
+| Modelo | Parametros | Contexto | Tamano checkpoint | SQNR / rendimiento | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|---|
+| IteraCompute/o11y-1-flash-NVFP4 | 27B (base) | No disponible | 19,18 GiB | SQNR 20,461 dB | Apache-2.0 | 1× 24-32 GB (Blackwell NVFP4) |
+| IteraCompute/o11y-1-flash-MXFP4 | 27B (base) | No disponible | 18,47 GiB | SQNR 18,957 dB | Apache-2.0 | 1× 24 GB (Blackwell, Marlin, ROCm) |
+| grafanalabs/o11y-1-flash (BF16) | 27B | No disponible | 51,75 GiB | Referencia | Apache-2.0 | 1× 80 GB o 2× 32-48 GB |
 
-La variante NVFP4 ofrece mayor fidelidad (20,461 dB frente a 18,957 dB de MXFP4) gracias a `group_size=16` y escalas FP8-E4M3, mientras que MXFP4 ahorra algo mas de VRAM y ofrece mayor portabilidad entre fabricantes de GPU.
+No se dispone de comparativas con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; el modelo es de tipo VLM y puede generar descripciones erroneas de graficos o metricas.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; los idiomas principales son ingles y chino, con soporte multilingue no detallado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base grafanalabs/o11y-1-flash.
-- El formato NVFP4 esta optimizado para NVIDIA Blackwell; en GPUs Ampere/Hopper o AMD ROCm la variante MXFP4 es mas adecuada.
-- No se han publicado benchmarks de calidad downstream del checkpoint cuantizado; el SQNR de 20,461 dB no garantiza equivalencia funcional con el BF16 en todas las tareas.
-- El modelo esta especializado en observabilidad/SRE/DevOps, por lo que su rendimiento fuera de ese dominio no esta documentado.
+- La cuantización NVFP4 introduce pérdida de precisión en las proyecciones lineales (RMSE aproximado del 9,48 %); no hay benchmarks de tareas que cuantifiquen el impacto real en calidad.
+- NVFP4 está optimizado para NVIDIA Blackwell; en Hopper/Ampere o AMD puede requerir kernels alternativos o no ser la mejor opción (el autor sugiere MXFP4 en esos casos).
+- El recuento de parámetros del repo no está verificado; no debe inferirse el tamaño ni la VRAM a partir de él.
+- No se documentan sesgos conocidos ni tasas de alucinación.
+- La longitud de contexto no está especificada, lo que limita planificar casos de uso con ventanas largas.
+- El soporte de tool calling, agentes y modo de razonamiento no está confirmado en la información disponible.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar los términos del modelo base grafanalabs/o11y-1-flash.
+- El modelo está especializado en observabilidad/SRE; su rendimiento fuera de ese dominio no está documentado.
+- Repo con 45 descargas y 0 likes: ecosistema y validación comunitaria muy limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/IteraCompute/o11y-1-flash-NVFP4
 - Modelo base: https://huggingface.co/grafanalabs/o11y-1-flash
 - Variante MXFP4: https://huggingface.co/IteraCompute/o11y-1-flash-MXFP4
-- Coleccion de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Colección de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
 - Web de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Chimera Duplex-JEPA v4b es un modulo de reflexion acustica y semantica de bajisimo coste (437,68 KB, unos 315k parametros) desarrollado por MATLOWAI, disenado para predecir la toma de turno y las interrupciones (barge-in) en conversaciones de voz full-duplex. Se situa aguas arriba de cualquier LLM de texto: consume representaciones neuronales de audio en bruto (sin transcripcion ASR intermedia) y clasifica cada trama de 80 ms en cinco estados de turno (`<IDLE>`, `<WAIT>`, `<YIELD_SPEAK>`, `<BACKCHANNEL>`, `<BARGE_IN>`).
+Chimera Duplex-JEPA 80ms Reflex es un conjunto de dos "organos" neuronales de audio directo desarrollados por MATLOWAI, disenados para funcionar como capa de reflejos upstream de cualquier LLM de texto en sistemas de voz full-duplex. El modelo base declarado es OpenMOSS-Team/MOSS-Audio-8B-Instruct, sobre cuyas representaciones internas se construyen dos cabezales ligeros: Duplex-JEPA v5 (387,29 KB, 323,7k parametros), que resuelve la deteccion de turnos de palabra en cinco estados conversacionales, y un Speech Activity Detector (SAD) detached de 20 ms (1,265 MB, 662,1k parametros), que actua como puerta causal frente a musica de fondo densa.
 
-El modelo parte de `OpenMOSS-Team/MOSS-Audio-8B-Instruct` como base y combina dos ramas: una acustica (bloques continuos de MOSS-0.6B en las capas B8, B16, B24 y B31, mas 4 dimensiones de DSP relativo al hablante en ventanas de 10 ms) y otra semantica (capas L2, L7, L15 y L35 de MOSS-Audio-8B). Ambas se fusionan mediante compuertas acustico-semanticas aprendidas por clase, lo que permite resolver el compromiso clasico entre deteccion por volumen (VAD) y comprension semantica del turno.
+La propuesta aborda dos problemas clasicos de los asistentes de voz: la latencia de los VAD tradicionales (que esperan 500-800 ms de silencio o disparan falsos positivos con musica) y la penalizacion de alineacion de 80 ms de los esquemas de polling neuronal. La solucion combina un micro-onset causal de 20 ms (50 Hz) con representaciones asincronas de 80 ms extraidas de MOSS-0.6B y MOSS-Audio-8B-Instruct, logrando un barge-in de cuatro fases en 63,8 ms de media y cero falsos positivos sobre 24 pistas FLAC instrumentales a 0 dB no vistas durante el entrenamiento.
 
-Su relevancia radica en la latencia y el tamano: 0,77 ms p50 por trama en una RTX 5090, con una ventaja declarada de 1.415 ms de antelacion en la deteccion de `<BARGE_IN>` frente a un VAD de 500 ms y 0/16 falsos disparos de `<IDLE>`. Es un componente de infraestructura para agentes de voz, no un modelo generativo.
+Es relevante ahora porque los pipelines de voz agente (interrupcion natural, backchannel, turn-taking) exigen latencias por debajo de los 100 ms sin sacrificar robustez acustica, y este repositorio publica los pesos bajo Apache-2.0 con un diseno de inferencia estrictamente causal y sin etapa de speech-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezal hibrido duplex-JEPA sobre representaciones de MOSS-0.6B (acustico) y MOSS-Audio-8B-Instruct (semantico), con compuertas aprendidas por clase |
-| Parametros totales | 315k (437,68 KB, 55 tensores); metadatos del Hub: 331.841 |
+| Arquitectura | Cabezales neuronales ligeros (Duplex-JEPA v5 y SAD detached) sobre representaciones congeladas de MOSS-0.6B y MOSS-Audio-8B-Instruct; doble reloj 20 ms / 80 ms |
+| Parametros totales | 323,7k (Duplex-JEPA v5) + 662,1k (SAD) = aprox. 985,8k en los dos organos |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (opera por trama de 80 ms; no hay ventana de contexto textual) |
-| Tipos de cuantizacion | F32, BF16, I8 (segun la model card) |
-| Idiomas soportados | No disponible (modelo acustico independiente del idioma) |
+| Longitud de contexto | No disponible (procesamiento por tramas de 20 ms / 50 Hz) |
+| Tipos de cuantizacion | No disponible; el SAD se publica en BF16 puro |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`duplex_jepa_v4b_hybrid_5way.safetensors`; legado `model.safetensors`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cabezal de clasificacion de 5 clases que fusiona dos flujos de caracteristicas extraidas de modelos MOSS congelados. La rama acustica toma los bloques continuos `[B8, B16, B24, B31]` de MOSS-0.6B normalizados con RMSNorm y los concatena con 4 dimensiones de DSP relativo al hablante calculadas en ventanas de 8x10 ms. La rama semantica toma las capas `[L2, L7, L15, L35]` de MOSS-Audio-8B-Instruct, tambien con RMSNorm. Sobre ambas se aplica una compuerta acustico-semantica aprendida por clase: `IDLE` (0,89, liderada por acustica), `BACKCHANNEL` (0,70), `BARGE_IN` (0,55), `WAIT` (0,25) y `YIELD_SPEAK` (0,24, liderada por semantica). No modifica los pesos de ningun LLM.
+Los dos organos leen representaciones neuronales continuas de audio sin etapa intermedia de reconocimiento de voz. Duplex-JEPA v5 combina un cabezal de micro-onset causal de 20 ms (50 Hz, 0,39 ms por tick en GPU) con caracteristicas asincronas de 80 ms extraidas de MOSS-0.6B (capas [B8, B16, B24, B31]) y MOSS-Audio-8B-Instruct (capas [L2, L7, L15, L35]), fusionadas sobre cinco estados conversacionales: IDLE, WAIT, YIELD_SPEAK, BACKCHANNEL y BARGE_IN. El SAD detached es un detector de actividad de voz estrictamente causal con stop-gradient, ventana deslizante de 50 Hz sobre MOSS-0.6B [8, 16, 24, 31] mas 24 dimensiones de DSP rapido, con umbral tau_sad = 0,4798.
 
-La model card reporta evaluacion con 3 semillas y generalizacion cruzada entre dominios, con AUROC Wait/Yield zero-shot de 0,8932 (media de 3 semillas) y 89,6% (43/48) de precision en 5 clases sobre hablantes humanos no vistos (Suite A), con p de permutacion 0,00010. No se detalla el volumen ni la composicion del dataset de entrenamiento, ni si hubo RLHF o DPO (no aplica a un clasificador de este tipo). Se incluye tambien una version legada `v2` (`model.safetensors`, 1,27 MiB, GRU Reverse-REAP con alpha=0, 0,15 ms p50, proyeccion PCA-64) por compatibilidad hacia atras.
+El entrenamiento se evalua con tres semillas sobre un conjunto Suite A no visto (93,1% de exactitud en la clasificacion de cinco vias, AUROC zero-shot de 0,8281 en Wait/Yield) y con pruebas de estres sobre 24 pistas musicales FLAC/BabySlakh a 0 dB sin fuga de datos de entrenamiento. El diseño de doble reloj evita la penalizacion de alineacion de 80 ms del polling neuronal clasico: el micro-onset de 20 ms detecta la interrupcion dentro de la trama y el SAD filtra musicas densas sin anadir latencia. No se detalla en la informacion disponible el numero de tokens de audio, la composicion exacta del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de estado de turno en 5 clases por trama de 80 ms: `<IDLE>`, `<WAIT>`, `<YIELD_SPEAK>`, `<BACKCHANNEL>`, `<BARGE_IN>`.
-- Prediccion temprana de interrupciones (barge-in) con 1.415 ms de antelacion declarada frente a un VAD de 500 ms.
-- Deteccion de pausas a mitad de frase y de continuidad del turno (`WAIT`/`YIELD_SPEAK`) con sesgo semantico.
-- Reconocimiento de backchannels ("mm-hm", asentimientos) para evitar cortes prematuros.
-- Procesamiento de audio neuronal directo sin transcripcion ASR intermedia.
-- Funcionamiento aguas arriba de cualquier LLM, sin modificar sus pesos.
-- Integracion con cancelacion de eco acustica (PBFDAF causal, <1 ms en CPU) y diarizacion opcional (`nvidia/Nemotron-3-Diarization`).
-- No dispone de generacion de texto, tool calling, vision ni capacidades de agente propiamente dichas.
+- Deteccion de actividad de voz (SAD) estrictamente causal a 50 Hz con supresion de falsos positivos sobre musica instrumental densa a 0 dB.
+- Clasificacion de turnos de palabra en cinco estados conversacionales: IDLE, WAIT, YIELD_SPEAK, BACKCHANNEL y BARGE_IN.
+- Deteccion de barge-in (interrupcion del usuario) en cuatro fases con latencia media de 63,8 ms y jitter de ±6,50 ms.
+- Micro-onset sub-trama de 20 ms para alinear interrupciones que caen a mitad de bin de 80 ms.
+- Backchannel y yield speaking como estados diferenciados, utiles para agentes conversacionales naturales.
+- Procesamiento de audio directo (direct neural audio) sin transcripcion intermedia.
+- Inferencia en GPU con tick combinado de 1,11 ms p50 (0,63 ms SAD + 0,48 ms fast-tick).
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision ni tool calling: el modelo es exclusivamente un modulo de reflejos acusticos.
 
 ## Casos de uso
 
-- Agentes de voz full-duplex en atencion al cliente: el modulo decide en 0,77 ms si el usuario ha terminado, ha hecho una pausa o ha interrumpido, permitiendo que el LLM de texto responda sin silencios incomodos ni cortes prematuros.
-- Deteccion de barge-in en asistentes de voz: al predecir la interrupcion 1.415 ms antes, el sistema puede detener la sintesis TTS en curso antes de que el usuario termine de hablar, reduciendo la sensacion de solapamiento.
-- Sistemas de transcripcion y toma de notas en reuniones: la clasificacion `BACKCHANNEL` frente a `YIELD_SPEAK` permite segmentar turnos reales y no confundir asentimientos con intervenciones.
-- Telefonia y call centers con cancelacion de eco: combinado con PBFDAF causal y diarizacion, gestiona solapamiento de hablantes y eco del altavoz en tiempo real.
-- Interfaces de voz para agentes multi-paso: al separar `WAIT` de `YIELD_SPEAK`, el orquestador puede mantener el turno abierto mientras el usuario reflexiona y cerrarlo solo cuando corresponde.
-- Evaluacion y filtrado de datos de dialogo: el cabezal puede etiquetar automaticamente turnos en corpus de audio conversacional para entrenar o auditar sistemas de dialogo.
-- Prototipado en CPU: al ser un cabezal de 437 KB con inferencia en sub-milisegundo, se puede ejecutar en el borde (edge) junto a un VAD clasico como capa de refinamiento.
+- Agentes de voz full-duplex con interrupcion natural: el sistema detecta barge-in en 40-60 ms (segun configuracion de 1 o 2 ticks de histeresis) y permite que el usuario corte al asistente sin esperar ventanas de silencio de 500-800 ms.
+- Atencion al cliente telefonica automatizada: el SAD detached mantiene 0/24 falsos positivos sobre musica de fondo a 0 dB, lo que evita que el bot se active por hilo musical o ruido ambiental en llamadas reales.
+- Asistentes de voz en entornos con musica (coches, auriculares, altavoces inteligentes): la supresion de falsos positivos sobre FLAC instrumental permite operar en escenarios donde los VAD clasicos disparan continuamente.
+- Turn-taking en sistemas multiagente de voz: los cinco estados (IDLE, WAIT, YIELD_SPEAK, BACKCHANNEL, BARGE_IN) permiten coordinar cuando el asistente debe callar, ceder el turno o emitir un backchannel.
+- Preprocesado upstream de LLMs de texto: los organos se colocan antes de cualquier LLM sin modificar sus pesos, de modo que un pipeline existente puede ganar reflejos de voz sin reentrenar el modelo principal.
+- Deteccion de inicio de habla en pipelines de transcripcion en streaming: el micro-onset de 20 ms reduce la latencia de arranque frente a esquemas de polling de 80 ms, mejorando la alineacion de marcas temporales.
+- Sistemas de grabacion y diarizacion en tiempo real: el SAD causal con stop-gradient sirve como puerta de actividad para segmentar audio antes de enviarlo a un ASR o a un modelo de audio mayor.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Referencia comparada |
-|---|---|---|
-| AUROC Wait/Yield zero-shot (3 semillas) | 0,8932 | Acustico solo: 0,5860 (+30,7 pp); semantico solo: 0,8021 (+9,1 pp) |
-| Precision 5 clases Suite A (hablantes no vistos) | 89,6% (43/48); 88,9% media 3 semillas | p de permutacion = 0,00010 |
-| Antelacion de `<BARGE_IN>` | 1.415 ms (7/8 hablantes no vistos) | VAD de 500 ms (6,4x antes) |
-| Falsos disparos de `<IDLE>` | 0/16 (0,0%) | No disponible |
-| Latencia por trama | 0,77 ms p50 / 0,7912 ms p95 (2.000 iteraciones, RTX 5090 SM120) | No disponible |
+| Arm / Configuracion (histéresis) | FP musica 0 dB (FLAC / BSlakh) | FP IDLE | BARGE_IN humano limpio (p50 · pre-FP) | BARGE_IN sobre FLAC 0 dB (p50 · pre-FP) | Tick GPU combinado p50 |
+|---|---:|---:|---|---|---:|
+| Duplex-JEPA v5 sin guarda (2 ticks, 40 ms) | 24/24 (16/16 · 8/8) | 2/16 | 16/16 (40,0 ms · 16 pre-FP) | 16/16 (20,0 ms · 16 pre-FP) | 0,48 ms |
+| SAD causal de referencia 80 ms (2 ticks) | 1/24 (1/16 · 0/8) | 0/16 | 16/16 (120,0 ms · 0 pre-FP) | 16/16 (120,0 ms · 0 pre-FP) | No disponible |
+| SAD 20 ms + Duplex-JEPA v5 (2 ticks, 40 ms, por defecto) | 0/24 (0/16 · 0/8) | 0/16 | 16/16 (60,0 ms · 0 pre-FP) | 16/16 (60,0 ms · 0 pre-FP) | 1,11 ms |
+| SAD 20 ms + Duplex-JEPA v5 (1 tick, 20 ms, baja latencia) | 0/24 (0/16 · 0/8) | 0/16 | 16/16 (40,0 ms · 0 pre-FP) | 16/16 (40,0 ms · 0 pre-FP) | 1,11 ms |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, al no ser un modelo generativo.
+Otros resultados reportados en la model card: 93,1% de exactitud en Suite A no vista con tres semillas, AUROC zero-shot de 0,8281 en Wait/Yield, KL exacto de 0,00000000 con fast_gate=0, y significacion estadistica p = 5,96e-8 para la supresion de falsos positivos sobre musica. Los controles negativos (SAD invertido y SAD con orden aleatorio) degradan el rendimiento, lo que respalda que la senal proviene del organo y no de un artefacto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 MB para los pesos en F32; el consumo real depende de los modelos MOSS congelados que alimentan las ramas (MOSS-0.6B y MOSS-Audio-8B-Instruct), no del cabezal.
-- GPU recomendadas: cualquier GPU moderna; la model card reporta mediciones en RTX 5090 (SM120). El cabezal en si cabe en CPU.
-- Cabe en GPU consumer: si, con margen amplio; la latencia de 0,77 ms se midio en una RTX 5090.
-- Opciones de despliegue: carga directa con `safetensors` (PyTorch o NumPy); la version legada `v2` es pura NumPy. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: 0,77 ms p50 y 0,7912 ms p95 por trama de 80 ms en RTX 5090; la version legada `v2` reporta 0,15 ms p50.
+- Los organos suman menos de 1 MB de parametros (323,7k + 662,1k), por lo que el coste de VRAM de los cabezales es despreciable.
+- El coste real proviene de las representaciones congeladas de MOSS-0.6B y MOSS-Audio-8B-Instruct que alimentan los cabezales; la VRAM necesaria depende del modelo base y de su cuantizacion, dato no disponible en la informacion proporcionada.
+- GPU recomendadas: no se especifican modelos concretos; el tick combinado de 1,11 ms p50 se reporta en GPU.
+- No se confirma compatibilidad con GPU de consumo; el modelo base de 8B sugiere que se requiere al menos una GPU con VRAM suficiente para MOSS-Audio-8B-Instruct, pero no hay cifras publicadas.
+- Opciones de despliegue: libreria `custom` con safetensors; la model card referencia `matlowai/KVDeck` y `matlowai/hyperflare-inference` como stack de inferencia. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: tick GPU combinado de 1,11 ms p50 (0,63 ms SAD + 0,48 ms fast-tick); Duplex-JEPA v5 solo, 0,39 ms p50.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chimera Duplex-JEPA v4b | 315k (437,68 KB) | Por trama de 80 ms | AUROC W/Y 0,8932; 89,6% 5 clases; 1.415 ms antelacion barge-in | Apache-2.0 | Hugging Face (MATLOWAI) |
-| Chimera Duplex-JEPA v2 (legado) | 1,27 MiB (GRU Reverse-REAP) | Por trama | 0,15 ms p50; sin metricas de AUROC publicadas | Apache-2.0 | Incluido en el mismo repo |
-| VAD clasico (referencia de la model card) | No disponible | Por trama | 500 ms de espera; sin metricas de AUROC | No disponible | Estandar de la industria |
-| `nvidia/Nemotron-3-Diarization` | No disponible | No disponible | 5,5 ms; tarea de diarizacion, no de turn-taking | OpenMDW-1.1 | Hugging Face |
+| Chimera Duplex-JEPA 80ms Reflex (MATLOWAI) | 323,7k + 662,1k en cabezales | No disponible (tramas de 20 ms) | 0/24 FP musica 0 dB, 63,8 ms barge-in, 93,1% Suite A | Apache-2.0 | Hugging Face (37 descargas) |
+| SAD causal de referencia 80 ms (mencionado en la model card) | No disponible | No disponible | 1/24 FP musica 0 dB, 120,0 ms barge-in | No disponible | No disponible |
+| VAD clasicos (mencionados como linea base) | No disponible | No disponible | 24/24 FP sobre FLAC 0 dB, 500-800 ms de espera | No disponible | No disponible |
 
-No se dispone de datos de otros cabezales de turn-taking comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables con cifras verificables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador de estado de turno, no un modelo generativo: no produce texto, codigo ni respuestas.
-- Depende de las representaciones de MOSS-0.6B y MOSS-Audio-8B-Instruct; su rendimiento esta condicionado a la calidad de esos modelos base.
-- Las metricas reportadas (AUROC, precision 5 clases, antelacion de barge-in) provienen de la propia model card y de conjuntos de evaluacion limitados (48 ejemplos en Suite A, 8 hablantes no vistos en barge-in); no hay validacion independiente publicada.
-- No se detalla la composicion del dataset de entrenamiento ni la distribucion de idiomas o acentos, lo que limita la evaluacion de sesgos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente sin adopcion publica verificable.
-- Requiere integrarse con un pipeline de extraccion de caracteristicas MOSS y, para full-duplex real, con AEC y diarizacion; no es un componente autonomo.
-- La licencia Apache-2.0 permite uso comercial, pero las dependencias (MOSS, Nemotron) tienen sus propias licencias que deben verificarse por separado.
-- El campo de idiomas no esta disponible; no hay garantia de comportamiento uniforme entre idiomas.
+- El modelo es un modulo de reflejos acusticos, no un LLM: no genera texto, no razona ni soporta tool calling por si mismo.
+- Requiere las representaciones internas de MOSS-0.6B y MOSS-Audio-8B-Instruct; no es autonomo y su despliegue depende de esos modelos base.
+- No se documentan sesgos conocidos ni evaluaciones multilingues; los idiomas soportados figuran como no disponibles.
+- Riesgo de alucinacion no aplica en el sentido clasico, pero si existe riesgo de falsos positivos o negativos en condiciones acusticas fuera de la distribucion de evaluacion (musica 0 dB, FLAC, BabySlakh).
+- La evaluacion se limita a conjuntos Suite A, FLAC no vistos y BabySlakh; no hay datos publicados sobre ruido de fondo no musical, reverberacion, codecs telefonicos o audio de baja calidad.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los modelos base (MOSS-0.6B y MOSS-Audio-8B-Instruct) antes de produccion.
+- El recuento de parametros de la ficha de Hugging Face aparece sin verificar y no debe usarse para inferir tamano de pesos ni VRAM.
+- El repositorio tiene 37 descargas y 0 likes, por lo que no hay validacion externa de la comunidad.
+- La libreria es `custom`, lo que implica integracion manual con el stack `KVDeck` / `hyperflare-inference` y no un despliegue estandar.
 
 ## Enlaces
 
@@ -96,6 +96,6 @@ No se dispone de datos de otros cabezales de turn-taking comparables en la infor
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-8B-Instruct
 - Repositorio KVDeck: https://github.com/matlowai/KVDeck
 - Repositorio hyperflare-inference: https://github.com/matlowai/hyperflare-inference
-- PlatoEar (MOSS-0.6B a Qwen4-35B): https://huggingface.co/MATLOWAI/platoear-moss-to-qwen4-35b
-- PlatoKey (Qwen4-35B a H3): https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3
-- Nemotron-3-Diarization: https://huggingface.co/nvidia/Nemotron-3-Diarization
+- PlatoEar v5: https://huggingface.co/MATLOWAI/platoear-moss-to-qwen4-35b
+- SteerSpeech-CH3v5b y JELAR v4: https://huggingface.co/MATLOWAI/chimera-qsa-self-gated-adapter-qwen4-35b
+- PlatoKey / PlatoKey-VL: https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3

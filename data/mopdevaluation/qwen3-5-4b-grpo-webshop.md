@@ -2,97 +2,93 @@
 
 ## Resumen
 
-Qwen3.5-4B-GRPO-WebShop es un ajuste fino del modelo base Qwen/Qwen3.5-4B-Base, publicado por el usuario mopdEvaluation. El nombre indica que se ha entrenado con GRPO (Group Relative Policy Optimization) sobre el entorno WebShop, un benchmark de compras web interactivas, lo que sugiere una especialización en tareas de agente con interacción multi-turno y uso de herramientas. El modelo conserva la arquitectura y capacidades del Qwen3.5-4B original, pero no se ha publicado documentación específica sobre el proceso de ajuste ni sobre los resultados obtenidos.
+Qwen3.5-4B-GRPO-WebShop es un modelo especializado de tipo agente entrenado mediante Group Relative Policy Optimization (GRPO) sobre el modelo base Qwen/Qwen3.5-4B. Lo desarrolla el grupo mopdEvaluation como parte del proyecto MOPD-Bench (Benchmarking Multi-Teacher On-Policy Distillation for Practical Capability Consolidation), cuyo objetivo es estudiar cómo consolidar las capacidades de varios profesores especializados en un único estudiante. El modelo está especializado en tareas de compra interactiva en el entorno WebShop, con conversaciones agénticas de hasta 15 turnos.
 
-El modelo base Qwen3.5-4B es un modelo causal con codificador visual, de 4.000 millones de parámetros, con arquitectura híbrida que combina Gated DeltaNet (atención lineal) y Gated Attention (atención completa), junto con una red feed-forward de tipo Mixture-of-Experts dispersa. Dispone de una ventana de contexto nativa de 262.144 tokens, extensible hasta 1.010.000, y soporte para 201 idiomas según la model card del modelo base.
+Su relevancia radica en que forma parte de un conjunto de 18 profesores GRPO publicados (3 escalas: 2B, 4B y 9B, y 6 dominios: matemáticas, generación de código, seguimiento de instrucciones, ALFWorld, WebShop y Search-QA). En la metodología MOPD-Bench, este checkpoint actúa como profesor congelado del dominio WebShop para destilar sus capacidades en un estudiante Qwen3.5-4B. Es un modelo orientado a investigación en destilación on-policy y aprendizaje por refuerzo, no un modelo de propósito general.
 
-La relevancia de esta ficha radica en que se trata de un modelo multimodal (image-text-to-text) de pequeño tamaño, licencia Apache 2.0 y orientado a tareas de agente, lo que lo hace atractivo para despliegues en entornos con recursos limitados. Sin embargo, la ausencia de documentación propia del ajuste y de resultados de benchmarks específicos limita la evaluación rigurosa de su rendimiento real en WebShop.
+La arquitectura subyacente es la del modelo Qwen3.5-4B (transformador multimodal image-text-to-text según las etiquetas del repositorio), afinado con GRPO sobre el catálogo de WebShop (1.000 productos con índice Lucene). El repo ocupa 9,3 GB en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con codificador visual; híbrida Gated DeltaNet + Gated Attention, FFN con MoE disperso |
-| Parametros totales | 4.659.865.088 (4,66 B) |
-| Parametros activos | no disponible (el modelo base declara MoE disperso, pero no se especifica el número de parámetros activos) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización vía transformers/vLLM, pero sin formatos publicados) |
-| Idiomas soportados | 201 idiomas y dialectos según la model card del modelo base; no se detalla para el ajuste |
+| Arquitectura | Transformador Qwen3.5 (etiqueta image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 4B (según nombre del modelo y base Qwen/Qwen3.5-4B; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (formato estándar de transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-4B emplea una arquitectura híbrida con 32 capas organizadas en 8 bloques de la forma 3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN). La dimensión oculta es 2560, con 32 cabezas de atención lineal para V y 16 para QK en Gated DeltaNet (dimensión de cabeza 128), y 16 cabezas de atención para Q y 4 para KV en Gated Attention (dimensión de cabeza 256, RoPE de 64 dimensiones). La FFN tiene dimensión intermedia 9216 y el modelo incorpora MTP (multi-token prediction) entrenado con múltiples pasos. El vocabulario es de 248.320 tokens (con padding), atado a la salida del LM.
+El modelo parte de Qwen/Qwen3.5-4B y se afina mediante Group Relative Policy Optimization (GRPO), un método de aprendizaje por refuerzo que estima ventajas relativas dentro de un grupo de muestras generadas para cada prompt. El entrenamiento se realiza en el dominio WebShop, un entorno de compra interactiva con un catálogo de 1.000 productos y un índice Lucene, usando los Goal IDs 500-6909 como conjunto de entrenamiento. Las interacciones son agénticas y multi-turno, con un máximo de 15 turnos por episodio.
 
-El ajuste específico Qwen3.5-4B-GRPO-WebShop se ha realizado mediante GRPO sobre el entorno WebShop, según indica el nombre del repositorio. No se dispone de información publicada sobre el número de pasos de entrenamiento, la composición del dataset, hiperparámetros de RL ni si hubo fases adicionales de SFT o DPO. La model card del repositorio es una copia de la del modelo base y no documenta el proceso de ajuste ni los datos utilizados.
+La evaluación in-domain se realiza sobre 128 objetivos fijos de WebShop (Goal IDs 0-499). En el marco de MOPD-Bench, este checkpoint se utiliza como profesor congelado de WebShop para consolidar, junto con los otros cinco profesores de dominio, las capacidades de un estudiante Qwen3.5-4B. El autor no detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases adicionales de SFT o DPO antes del GRPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text): el modelo acepta entradas de imagen y texto, y genera respuestas textuales.
-- Razonamiento y conocimiento general: hereda las capacidades del Qwen3.5-4B en MMLU-Pro y MMLU-Redux, con puntuaciones de 79,1 y superiores en la tabla publicada por el autor del modelo base.
-- Codificación y matemáticas: el modelo base declara paridad con Qwen3 y superioridad frente a Qwen3-VL en benchmarks de razonamiento, código, agentes y comprensión visual.
-- Soporte de tool calling y function calling: no documentado explícitamente para este ajuste, aunque el modelo base está orientado a agentes.
-- Soporte de agentes y razonamiento multi-paso: el ajuste con GRPO sobre WebShop sugiere especialización en interacción multi-turno con entorno y uso de herramientas.
-- Capacidades multilingües: 201 idiomas y dialectos según la model card del modelo base.
-- Capacidades especiales: etiquetas think (modo de razonamiento) en el modelo base; no se confirma su conservación tras el ajuste.
-- Compatibilidad de despliegue: transformers, vLLM, SGLang, KTransformers según la model card del modelo base.
+- Generación de texto conversacional en el dominio de compra interactiva (WebShop).
+- Razonamiento agéntico multi-turno de hasta 15 turnos con observaciones del entorno.
+- Toma de decisiones secuenciales orientadas a objetivos de compra (búsqueda de productos, selección de opciones, finalización de la compra).
+- Capacidad multimodal potencial (etiqueta image-text-to-text del modelo base), aunque no se documenta su uso en este checkpoint.
+- Compatible con endpoints y con la librería transformers; pipeline text-generation.
+- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes de compra automatizada: el ajuste sobre WebShop sugiere que el modelo puede gestionar interacciones multi-turno con un entorno web, seleccionar productos, comparar precios y completar compras simuladas. Es adecuado por su entrenamiento específico en ese entorno y su ventana de contexto amplia.
-- Automatización de tareas de navegación web: el modelo puede integrarse en pipelines de agentes que requieran interpretar instrucciones en lenguaje natural y ejecutar acciones sobre una interfaz web, gracias a su capacidad de razonamiento multi-paso.
-- Asistencia multimodal en atención al cliente: al aceptar entradas de imagen y texto, puede procesar capturas de pantalla o imágenes de productos junto con consultas textuales, y responder con contexto largo.
-- Generación de código en producción: hereda las capacidades de código del Qwen3.5-4B y puede integrarse en pipelines de CI/CD para sugerencias, revisión o generación de parches, aunque no se ha validado específicamente tras el ajuste.
-- Análisis de documentos con imágenes: su ventana de 262.144 tokens permite procesar documentos extensos con figuras y tablas, extrayendo información y respondiendo preguntas sobre el contenido.
-- Prototipado de agentes en investigación: al ser un modelo pequeño (4,66 B) con licencia Apache 2.0, es adecuado para experimentación académica en entornos con recursos limitados y para reproducir experimentos de RL con GRPO.
-- Despliegue en entornos con GPU de consumo: su tamaño permite inferencia en GPUs de gama alta para consumo, lo que facilita pruebas locales de agentes multimodales.
+- Investigación en destilación on-policy: usar este checkpoint como profesor congelado de WebShop en experimentos MOPD-Bench para destilar sus políticas en un estudiante Qwen3.5-4B y medir la consolidación de capacidades.
+- Evaluación comparativa de agentes de compra: ejecutar los 128 objetivos fijos de WebShop para obtener una línea base reproducible de un agente afinado con GRPO frente a otros profesores y al modelo base.
+- Desarrollo de agentes de comercio electrónico: emplear el modelo como referencia de política para diseñar y depurar pipelines de búsqueda y selección de productos en entornos simulados antes de trasladarlos a producción.
+- Generación de datos sintéticos de trayectorias: muestrear interacciones del profesor en WebShop para construir datasets de imitación o de refuerzo para modelos más pequeños.
+- Estudio de métodos de RL: analizar cómo GRPO modifica el comportamiento de un modelo de 4B en tareas secuenciales con recompensa escasa, comparando con los profesores de otros dominios del mismo suite.
+- Reproducción de resultados del paper: ejecutar los scripts de evaluación del repositorio MOPD-Bench (eval_gpu.sh con --teacher webshop --size 4b) para validar cifras publicadas.
+- Base para ajuste posterior: partir de este checkpoint como inicialización para tareas de agente en dominios de comercio electrónico con datos propios.
 
 ## Benchmarks y rendimiento
 
-La model card del repositorio incluye la tabla de benchmarks del modelo base Qwen3.5-4B, no del ajuste GRPO-WebShop. Se reproduce a continuación la información disponible para el modelo base en las métricas incluidas en la información proporcionada:
-
-| Benchmark | GPT-OSS-120B | GPT-OSS-20B | Qwen3-Next-80B-A3B-Thinking | Qwen3-30BA3B-Thinking-2507 | Qwen3.5-9B | Qwen3.5-4B |
-|---|---|---|---|---|---|---|
-| MMLU-Pro | 80,8 | 74,8 | 82,7 | 80,9 | 82,5 | 79,1 |
-| MMLU-Redux | 91,0 | 87,8 | 92,5 | 91,4 | no disponible en el extracto | no disponible en el extracto |
-
-No se han publicado resultados de benchmarks específicos del ajuste Qwen3.5-4B-GRPO-WebShop en la información disponible. Los datos de la tabla corresponden al modelo base y no deben atribuirse al ajuste.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona los conjuntos de evaluación (WebShop, 128 objetivos fijos, Goal IDs 0-499) y los scripts para ejecutarlos, pero no incluye cifras de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en safetensors de aproximadamente 9,3 GB en el repositorio, la inferencia en precisión completa (BF16) requiere alrededor de 10-12 GB de VRAM, incluyendo overhead de activaciones y caché KV. Con cuantización a 8 bits, se estima en 6-7 GB; a 4 bits, en 3-4 GB, aunque no se han publicado formatos cuantizados oficiales.
-- GPU recomendadas: A100 40 GB, H100 80 GB para despliegues de producción con contexto largo; RTX 4090 (24 GB) para inferencia en BF16 con contexto moderado; RTX 3090 (24 GB) similar.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB) con cuantización, y potencialmente en GPUs de 12 GB con cuantización agresiva.
-- Opciones de despliegue: transformers, vLLM, SGLang, KTransformers según la model card del modelo base; llama.cpp y Ollama no están confirmados para esta arquitectura híbrida.
-- Latencia y throughput estimados: no disponibles. La arquitectura híbrida con Gated DeltaNet y MoE disperso está diseñada para alto throughput y baja latencia, pero no se han publicado cifras concretas para este ajuste.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia orientativa para un modelo de 4B en safetensors, la carga en fp16 rondaría los 8-10 GB, pero el autor no publica cifras.
+- GPU recomendadas: no disponible. El script de evaluación del repositorio usa múltiples GPU (GPU_ID=0,1,2,3,4,5,6,7), lo que sugiere despliegue multi-GPU para evaluación, aunque no se especifica el modelo de GPU.
+- Cabe en GPU de consumo: no confirmado por el autor; un modelo de 4B en cuantización de 4 bits podría caber en GPUs de 8-12 GB, pero no hay datos publicados.
+- Opciones de despliegue: transformers (safetensors) y vLLM, según indica la model card; también compatible con endpoints.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Multimodal | Disponibilidad |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-GRPO-WebShop | 4,66 B | 262.144 (ext. 1.010.000) | Apache 2.0 | Sí (image-text-to-text) | Hugging Face |
-| Qwen3.5-4B (base) | 4 B | 262.144 (ext. 1.010.000) | Apache 2.0 | Sí | Hugging Face |
-| Qwen3.5-9B | 9 B (aprox.) | 262.144 (ext. 1.010.000) | Apache 2.0 | Sí | Hugging Face |
-| GPT-OSS-20B | 20 B (aprox.) | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-4B-GRPO-WebShop (este) | 4B | no disponible | WebShop (agente multi-turno) | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen3.5-2B-GRPO-WebShop | 2B | no disponible | WebShop | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen3.5-9B-GRPO-WebShop | 9B | no disponible | WebShop | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Propósito general | Apache 2.0 | Hugging Face (Qwen) |
 
-La comparativa se limita a los modelos mencionados en la información proporcionada. No se dispone de datos de rendimiento específicos del ajuste GRPO-WebShop para comparar con alternativas en la misma tarea (agentes WebShop). El modelo base Qwen3.5-4B muestra un rendimiento en MMLU-Pro de 79,1, inferior al Qwen3.5-9B (82,5) y al Qwen3-Next-80B-A3B-Thinking (82,7), pero superior al GPT-OSS-20B (74,8).
+Los tres profesores WebShop comparten metodología (GRPO) y dominio, diferenciándose solo en escala. El modelo base Qwen3.5-4B es el punto de partida sin especialización. No se dispone de cifras de rendimiento comparativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de documentación del ajuste: la model card del repositorio es una copia de la del modelo base y no describe el proceso GRPO, los datos de entrenamiento ni los resultados obtenidos. No es posible verificar la calidad del ajuste.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar información falsa o inventar acciones en entornos de agente, especialmente en tareas de compra donde los datos deben ser precisos.
-- Sesgos conocidos: no documentados para este ajuste. El modelo base puede heredar sesgos de sus datos de entrenamiento, no especificados.
-- Limitaciones de contexto: aunque la ventana nativa es de 262.144 tokens, el rendimiento en contextos muy largos no está validado para este ajuste. La extensión a 1.010.000 tokens puede degradar la calidad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia Apache 2.0 según el enlace proporcionado; se recomienda revisar los términos del modelo base.
-- Caveat para producción: el repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026, lo que sugiere que no ha sido validado por la comunidad. No se han publicado evaluaciones independientes.
-- Idiomas: aunque el modelo base declara 201 idiomas, no se ha verificado el soporte multilingüe tras el ajuste GRPO-WebShop, que probablemente se centra en inglés para el entorno WebShop.
-- Formato de pesos: solo safetensors; no hay GGUF ni cuantizaciones oficiales publicadas, lo que limita el despliegue en llama.cpp u Ollama sin conversión manual.
+- Especialización estrecha: el modelo está entrenado exclusivamente para WebShop; su rendimiento fuera de ese dominio no está documentado y previsiblemente degradado respecto al base.
+- Riesgo de alucinación en observaciones o acciones del entorno: no se han publicado análisis de errores ni tasas de alucinación.
+- Sesgos conocidos: no disponibles; hereda los del modelo base Qwen3.5-4B, no analizados en la model card.
+- Idiomas soportados: no disponibles; el entrenamiento en WebShop es en inglés según la naturaleza del entorno, pero no se confirma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo está pensado como artefacto de investigación; no hay garantías de idoneidad para producción.
+- Contexto máximo: no disponible; el límite de 15 turnos es del entorno WebShop, no del modelo.
+- Uso en producción: no recomendado sin evaluación propia; el checkpoint es un profesor de destilación, no un asistente general.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mopdEvaluation/Qwen3.5-4B-GRPO-WebShop
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/mopdEvaluation/Qwen3.5-4B-GRPO-WebShop
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Paper (arXiv): https://arxiv.org/abs/2612.36522
+- Project Page: https://aim-uofa.github.io/MOPD-Bench
+- GitHub: https://github.com/aim-uofa/MOPD-Bench
+- Dataset y assets: https://huggingface.co/datasets/mopdEvaluation/mopd-data
+- Organización en Hugging Face: https://huggingface.co/mopdEvaluation
+- Profesor WebShop 2B: https://huggingface.co/mopdEvaluation/Qwen3.5-2B-GRPO-WebShop
+- Profesor WebShop 9B: https://huggingface.co/mopdEvaluation/Qwen3.5-9B-GRPO-WebShop

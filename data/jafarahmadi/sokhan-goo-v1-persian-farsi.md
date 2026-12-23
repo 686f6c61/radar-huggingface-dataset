@@ -2,52 +2,49 @@
 
 ## Resumen
 
-Sokhan-Goo v1 es un modelo de síntesis de voz (text-to-speech) en persa/farsi desarrollado por el usuario de Hugging Face jafarahmadi. Se basa en la arquitectura F5-TTS, un sistema de TTS zero-shot con voice cloning que emplea flow matching sobre representaciones latentes y un vocoder Vocos para la generación de la forma de onda final. El modelo está especializado en el idioma persa y se distribuye bajo licencia MIT, aunque con acceso restringido en el Hub.
+Sokhan-Goo v1 Persian Farsi es un modelo de síntesis de voz (text-to-speech) en persa/farsi desarrollado por el usuario jafarahmadi y publicado en Hugging Face. Se trata de un ajuste fino (fine-tune) de SWivid/F5-TTS, un modelo de flow matching para TTS zero-shot con capacidad de clonación de voz, adaptado específicamente al persa coloquial y a la fonética farsi.
 
-El modelo resuelve el problema de generar voz sintética natural en farsi, un idioma con menor cobertura en sistemas TTS comerciales y open source. Al estar construido sobre F5-TTS, hereda la capacidad de clonar voces a partir de una muestra corta de referencia (zero-shot), lo que lo hace útil para doblaje, audiolibros y asistentes conversacionales en persa.
+El modelo resuelve el problema de generar voz natural en persa con un enfoque de phoneme-to-speech, usando Vocos como vocoder y flow matching como paradigma generativo. Su relevancia radica en que el persa cuenta con pocos recursos TTS open source de calidad, y este modelo ofrece clonación de voz zero-shot bajo licencia MIT, lo que facilita su integración en aplicaciones comerciales.
 
-Con aproximadamente 337 millones de parámetros y un repositorio de 0,7 GB, es un modelo de tamaño moderado que puede ejecutarse en hardware de consumo. Su relevancia actual radica en la escasez de sistemas TTS de calidad para farsi y en la posibilidad de adaptarlo con fine-tuning adicional gracias a su licencia permisiva.
+Con 337 millones de parámetros y un repositorio de 0,7 GB en formato safetensors, es un modelo de tamaño medio, adecuado para inferencia en GPU de consumo. El acceso está restringido (gated) en Hugging Face y requiere aceptar las condiciones del autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | F5-TTS (flow matching + vocoder Vocos) |
+| Arquitectura | Flow matching TTS (F5-TTS) con vocoder Vocos |
 | Parametros totales | 337.096.836 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Persa/farsi (fa) |
+| Idiomas soportados | persa/farsi (fa), incluye persa coloquial |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura F5-TTS, un sistema de text-to-speech no autorregresivo que combina un transformer de difusión con flow matching para predecir representaciones mel desde fonemas, junto con un vocoder Vocos que convierte esas representaciones en audio. Esta aproximación permite generación paralela (no secuencial token a token), lo que reduce la latencia frente a modelos autorregresivos.
+El modelo se basa en F5-TTS (Flow Matching for Speech Synthesis), una arquitectura de síntesis de voz que utiliza flow matching en lugar de difusión clásica para generar espectrogramas o representaciones acústicas a partir de texto y una referencia de voz. El pipeline es phoneme-to-speech: el texto se convierte a fonemas y el modelo genera la señal acústica, que posteriormente se decodifica mediante el vocoder Vocos.
 
-El modelo está especializado en persa mediante fine-tuning sobre el checkpoint base de F5-TTS, aunque no se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus persa utilizado ni si se aplicaron técnicas de alineamiento o preferencia. La etiqueta "zero-shot-tts" y "voice-cloning" indica que conserva la capacidad de clonar voces con una muestra de referencia, y "phoneme-to-speech" sugiere que la entrada puede ser texto o fonemas.
+El ajuste fino se realizó sobre el modelo base SWivid/F5-TTS, entrenado con los datasets amir0907/Persian-TTS-Speaker0 y David-ger/Persian-tts-finglish, orientados a persa y a transcripciones finglish (persa escrito con alfabeto latino). No se dispone de información detallada sobre el número de tokens, composición exacta del dataset, ni sobre si se aplicó RLHF o DPO; estos datos no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Síntesis de voz en persa/farsi a partir de texto.
-- Clonación de voz zero-shot: genera audio imitando el timbre de una muestra de referencia corta.
-- Entrada basada en fonemas (phoneme-to-speech), útil para control preciso de pronunciación.
-- Generación no autorregresiva mediante flow matching, con menor latencia que modelos AR.
-- Salida de audio de alta fidelidad gracias al vocoder Vocos.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
-- Capacidades multilingües: limitadas al persa según la model card.
-- Capacidades especiales: voice cloning y zero-shot TTS.
+- Generación de voz en persa/farsi a partir de texto, con soporte para persa coloquial.
+- Clonación de voz zero-shot: permite imitar la voz de un hablante a partir de una muestra de referencia.
+- Síntesis phoneme-to-speech mediante flow matching.
+- Decodificación de audio con vocoder Vocos.
+- Soporte de transcripciones en finglish (persa en alfabeto latino) según los datasets de entrenamiento.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso, al tratarse de un modelo TTS.
 
 ## Casos de uso
 
-- Audiolibros en persa: el modelo puede narrar textos largos con una voz consistente clonada a partir de una muestra del narrador, manteniendo el timbre a lo largo de capítulos gracias a la clonación zero-shot.
-- Doblaje y localización de vídeo: se usa una muestra del actor original para generar una pista de voz en farsi que preserve el timbre, integrable en pipelines de postproducción.
-- Asistentes de voz para atención al cliente: permite construir IVR o chatbots hablados en persa con una voz de marca personalizada, sin necesidad de entrenar un modelo desde cero.
-- Accesibilidad: conversión de texto a voz para personas con discapacidad visual o dislexia en comunidades persófonas, con voces naturales y personalizables.
-- Generación de contenido para redes y pódcast: producción rápida de locuciones en farsi con una voz clonada del creador, reduciendo costes de grabación.
-- Investigación en TTS de bajos recursos: sirve como checkpoint base para fine-tuning en variantes dialectales del persa o para experimentos de flow matching, dada su licencia MIT.
-- Pruebas de pronunciación y aprendizaje de idiomas: generación de audio fonémico controlado para materiales de enseñanza del farsi.
+- Audiolibros en persa: el modelo puede narrar textos largos en persa estándar o coloquial, manteniendo una voz consistente gracias a la clonación zero-shot a partir de una muestra del narrador.
+- Atención al cliente automatizada en farsi: integrado en un pipeline de IVR o chatbot de voz, permite responder con voz natural y personalizable por marca mediante una muestra de referencia.
+- Doblaje y locución para vídeo: generación de voz en off en persa para contenidos educativos o corporativos sin necesidad de un locutor humano en cada pieza.
+- Accesibilidad: conversión de texto a voz para personas con discapacidad visual o para lectura de documentos en persa en aplicaciones móviles.
+- Contenido para redes sociales: creación rápida de clips de voz en persa coloquial para vídeos cortos, con voces clonadas de forma ética y consentida.
+- Prototipado de asistentes de voz: evaluación de experiencias conversacionales en persa antes de invertir en modelos TTS comerciales, aprovechando la licencia MIT.
+- Generación de datasets sintéticos de voz en persa: producción de audio etiquetado para entrenar otros sistemas de ASR o TTS, con control sobre la voz y el texto.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +52,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 337 M de parámetros en precisión completa (fp32) se requieren aproximadamente 1,3 GB solo para pesos; en fp16 alrededor de 0,7 GB, más overhead del vocoder y del pipeline de flow matching (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para inferencia en fp16; A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, así como en GPUs integradas con suficiente memoria compartida para fp32.
-- Opciones de despliegue: la librería f5-tts (referenciada en los tags) es la vía principal; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 337 millones de parámetros en fp32 serían aproximadamente 1,3 GB de pesos, y en fp16 unos 0,7 GB, más el overhead del vocoder Vocos y de los buffers de flow matching.
+- GPU recomendadas: no se especifican; por tamaño, cabría en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, así como en A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM, aunque no hay confirmación oficial.
+- Opciones de despliegue: la librería f5-tts es la vía principal; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Clonación de voz | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sokhan-Goo v1 (este) | 337 M | Persa | Sí (zero-shot) | MIT | Gated en HF |
-| F5-TTS base | ~336 M | Multilingüe (inglés, chino) | Sí (zero-shot) | MIT (según repo original) | Público en HF |
-| XTTS v2 (Coqui) | ~467 M | Multilingüe (incluye algunos idiomas) | Sí (zero-shot) | Coqui Public Model License | Público en HF |
-| VITS (modelos por idioma) | Variable (~20-80 M) | Por idioma | No (requiere entrenamiento) | Variable | Variable |
+| sokhan-goo-v1-persian-farsi | 337 M | no disponible | no disponible | MIT | Hugging Face (gated) |
+| SWivid/F5-TTS (base) | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face |
+| Otros TTS en persa | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se basa en características públicas de los modelos citados; no se dispone de métricas de calidad (MOS, WER) para Sokhan-Goo v1 que permitan una comparación cuantitativa.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas de TTS en persa; la única referencia clara es el modelo base SWivid/F5-TTS del que deriva.
 
 ## Limitaciones y advertencias
 
-- Solo soporta persa/farsi; no se debe esperar calidad en otros idiomas.
-- No se han publicado métricas objetivas (MOS, similitud de hablante, WER) que permitan evaluar su calidad real frente a alternativas.
-- Riesgo de alucinación acústica: los modelos TTS pueden producir artefactos, pronunciaciones incorrectas o ruido en textos con números, siglas o préstamos léxicos.
-- Sesgos potenciales derivados del corpus de entrenamiento (no documentado): posibles sesgos de género, acento o registro.
-- La clonación de voz plantea riesgos éticos y legales (suplantación, deepfakes); la licencia MIT no exime del cumplimiento de normativas de protección de datos y consentimiento.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar el despliegue automatizado en producción.
-- Sin información sobre límites de longitud de texto de entrada ni sobre estabilidad en secuencias largas.
-- Sin garantías de mantenimiento o soporte por parte del autor (0 descargas, 0 likes en el momento de la ficha).
+- Sesgos conocidos: no documentados; al entrenarse con datasets específicos de hablantes persas, la diversidad de acentos y voces puede ser limitada.
+- Riesgo de alucinación: en TTS se traduce en artefactos de audio, prosodia incorrecta o pronunciación errónea de palabras fuera del dominio de entrenamiento; no hay evaluación publicada.
+- Limitaciones de contexto o idioma: el modelo está orientado exclusivamente al persa/farsi; no se garantiza su funcionamiento en otros idiomas.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el acceso al modelo está restringido (gated) y requiere aceptar las condiciones del autor en Hugging Face.
+- Caveats para producción: no hay benchmarks públicos ni métricas de calidad (MOS, WER) disponibles; el modelo tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad. La clonación de voz plantea riesgos éticos y legales que deben gestionarse con consentimiento explícito.
+- No se documentan requisitos de cuantización ni compatibilidad con formatos GGUF u ONNX.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jafarahmadi/sokhan-goo-v1-persian-farsi
-- Repositorio F5-TTS (arquitectura base): https://github.com/SWivid/F5-TTS
-- Vocoder Vocos: https://github.com/charactr-platform/vocos
-- Librería f5-tts en PyPI: https://pypi.org/project/f5-tts/
+- Hugging Face: https://huggingface.co/jafarahmadi/sokhan-goo-v1-persian-farsi
+- Modelo base: https://huggingface.co/SWivid/F5-TTS
+- Dataset amir0907/Persian-TTS-Speaker0: https://huggingface.co/datasets/amir0907/Persian-TTS-Speaker0
+- Dataset David-ger/Persian-tts-finglish: https://huggingface.co/datasets/David-ger/Persian-tts-finglish

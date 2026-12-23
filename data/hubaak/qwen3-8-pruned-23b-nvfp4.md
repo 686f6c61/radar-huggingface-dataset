@@ -2,80 +2,99 @@
 
 ## Resumen
 
-`hubaak/Qwen3.8-Pruned-23B-NVFP4` es un checkpoint publicado en Hugging Face por el usuario hubaak, con licencia Apache 2.0 y etiquetado para la region `us`. Por el nombre del repositorio se deduce que se trata de una variante podada (pruned) de un modelo de la familia Qwen de tercera generacion, con aproximadamente 23.000 millones de parametros, cuantizada en formato NVFP4 (punto flotante de 4 bits nativo de NVIDIA). No obstante, la model card publicada no contiene documentacion tecnica: unicamente incluye la declaracion de licencia.
+Qwen3.8-Pruned-23B-NVFP4 es una versión experimental del modelo Qwen3.8-27B de Qwen, podada estructuralmente y cuantizada por el usuario hubaak. Mantiene las 64 capas del decodificador del modelo original, pero reduce el número de parámetros de texto a 22,62 mil millones (etiquetados comercialmente como 23B) y combina pesos NVFP4 en las MLP y en la cabeza de salida con pesos FP8 en las proyecciones principales de atención. El resultado ocupa 19,51 GB repartidos en tres shards de safetensors.
 
-La relevancia de este tipo de artefactos radica en la tendencia a comprimir modelos de gran tamano para reducir requisitos de VRAM y aumentar el throughput en GPUs Blackwell, donde NVFP4 dispone de soporte nativo. Sin embargo, al tratarse de un repositorio sin descargas, sin likes, sin pipeline declarado y sin detalles de procedencia (modelo base exacto, metodo de poda, calibracion de la cuantizacion), la informacion disponible para evaluarlo es minima.
+El modelo está pensado para generación de texto y ha sido probado con Transformers y con vLLM para servir chat en local. Su interés radica en que reduce el peso del checkpoint original (27B) manteniendo la profundidad de la red, lo que permite ejecutarlo en GPUs con menos memoria a costa de un aumento medido de la perplejidad (entre +3,24 % y +9,43 % según el conjunto de evaluación).
 
-Esta ficha se redacta con los pocos datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado.
+La ficha se basa en la información publicada por el autor; no hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni datos sobre el proceso de poda o de entrenamiento posterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer de la familia Qwen, sin confirmar) |
-| Parametros totales | 23B (segun el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits, formato NVIDIA; no se detalla calibracion ni granularidad) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only con anchos de capa variables (modelo podado); 64 capas de decodificador |
+| Parametros totales | 22,62 mil millones de parámetros de texto (incluye la cabeza de salida); excluye el codificador de visión y los pesos auxiliares de predicción, que sí se incluyen en la descarga |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la documentación; el servidor vLLM de ejemplo limita a 8.192 tokens (prompt + respuesta) por defecto |
+| Tipos de cuantizacion | NVFP4 (MLP y cabeza de salida) y FP8 (proyecciones principales de atención) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (NVFP4 implica pesos cuantizados a 4 bits; no se especifica el contenedor, p. ej. safetensors) |
+| Formato de pesos | Safetensors (3 shards, 19,51 GB / 18,17 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura, el proceso de entrenamiento, el dataset, ni si hubo fases de RLHF o DPO. El nombre del repositorio sugiere dos operaciones sucesivas sobre un modelo base de la familia Qwen: una poda estructural hasta aproximadamente 23.000 millones de parametros y una cuantizacion a NVFP4. Ninguna de las dos esta descrita: se desconoce el modelo base exacto, el criterio de poda (magnitud, importancia, capas eliminadas), el numero de tokens de calibracion y la metodologia de cuantizacion (por ejemplo, si se aplica escalado por bloques o por tensor).
+El modelo es una poda estructural del Qwen3.8-27B original. Conserva las 64 capas del decodificador, pero cada capa tiene un ancho distinto, por lo que no puede cargarse con un loader estándar que asuma una única dimensión: Transformers utiliza el cargador personalizado incluido en `modeling_pruned.py`. La cuantización combina NVFP4 para los bloques MLP y la cabeza de salida con FP8 para las proyecciones de atención principales, lo que reduce el tamaño del checkpoint a 19,51 GB.
 
-Tampoco se indica si el checkpoint conserva las capacidades del modelo original tras la poda, ni si se ha realizado un ajuste posterior para recuperar rendimiento. Sin esta informacion, no es posible evaluar la fidelidad del modelo respecto a su base.
+No se han publicado detalles sobre el proceso de poda (criterio de selección de canales o neuronas, datos de calibración), sobre el número de tokens de entrenamiento ni sobre si hubo un paso de recuperación o fine-tuning tras la poda. Tampoco se documenta el uso de RLHF, DPO u otras técnicas de alineación. El modelo incluye un codificador de visión y pesos auxiliares de predicción en la descarga, pero el autor indica que solo se ha probado la inferencia de texto.
 
 ## Capacidades
 
-No se han documentado capacidades en la model card. A partir del nombre del repositorio y de la familia Qwen se podria esperar, como hipotesis no verificada:
-
-- Generacion de texto y razonamiento.
-- Generacion de codigo y matematicas.
-- Soporte multilingue (heredado del modelo base, sin confirmar).
-- Posible soporte de tool calling y modo de razonamiento con etiquetas think (heredado de Qwen3, sin confirmar).
-
-Ninguna de estas capacidades esta confirmada por el autor. El pipeline no esta declarado, por lo que ni siquiera la tarea principal (text-generation, image-text-to-text, etc.) es verificable.
+- Generación de texto conversacional en formato chat (con plantilla de chat aplicada mediante `apply_chat_template`).
+- Modo de razonamiento controlable: la plantilla de chat admite el parámetro `enable_thinking` (etiquetas think internas), aunque los ejemplos del autor usan decodificación greedy con el razonamiento desactivado.
+- Generación de código y animaciones HTML: el autor muestra un ejemplo de generación de una animación HTML en un prompt en chino, con resultado calificado por el propio autor como "abstracto pero visible".
+- Capacidad de imagen a texto declarada en los tags del repositorio (`image-text-to-text`, `qwen3_5`), aunque no se ha probado ni documentado su funcionamiento.
+- Soporte de tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas; el autor usa prompts en chino e inglés.
 
 ## Casos de uso
 
-Dado que no hay documentacion de capacidades ni de rendimiento, los casos de uso son potenciales y requieren validacion previa:
-
-- Inferencia de bajo coste en GPUs Blackwell: NVFP4 esta disenado para aprovechar los tensor cores de cuarta generacion de NVIDIA, lo que permitiria desplegar un modelo de ~23B con menor huella de memoria que en FP16.
-- Experimentacion en investigacion: util como punto de partida para estudiar el impacto de la poda y la cuantizacion agresiva en modelos de la familia Qwen.
-- Despliegue en entornos con VRAM limitada: la cuantizacion a 4 bits reduce el espacio de pesos a aproximadamente 11-12 GB, lo que podria permitir inferencia en GPUs de consumo de gama alta, siempre que el runtime soporte NVFP4.
-- Evaluacion comparativa de tecnicas de compresion: sirve como referencia para comparar poda + NVFP4 frente a otras combinaciones (por ejemplo, AWQ, GPTQ o GGUF Q4).
-- Prototipado interno: para equipos que ya dispongan de infraestructura NVIDIA con soporte NVFP4 y quieran probar modelos podados sin compromiso de produccion.
-- Base para fine-tuning ligero: si el checkpoint es compatible con tecnicas como LoRA, podria servir de punto de partida en tareas especificas, aunque no hay evidencia de que el autor lo haya validado.
+- Inferencia de texto en local con Transformers: el checkpoint puede cargarse desde disco con `trust_remote_code=True` y ejecutarse en una GPU CUDA sin recastear los pesos empaquetados; adecuado para experimentación y pruebas de generación con prompts cortos.
+- Servicio de chat local con vLLM: el repositorio incluye `serve.sh` y una extensión de worker (`qwen38_widths.py`) que lee el ancho de cada capa desde `config.json` y expone una API compatible con OpenAI en `127.0.0.1:8000`; útil para prototipos de asistentes conversacionales en una sola GPU.
+- Investigación sobre poda estructural: al conservar las 64 capas con anchos variables, sirve como caso de estudio para evaluar el impacto de la poda en perplejidad frente al modelo base (incrementos de +3,24 % a +9,43 % en los conjuntos medidos).
+- Evaluación de cuantización NVFP4/FP8: el checkpoint permite comparar el rendimiento de una mezcla NVFP4 + FP8 frente al Qwen3.8-27B-NVFP4 original de NVIDIA usando el mismo decodificador de referencia.
+- Generación de código creativo y prototipos HTML: el ejemplo del autor (animación de bicicleta y pelícano) muestra que el modelo puede producir código funcional para demos visuales, aunque con calidad irregular.
+- Despliegue en entornos con memoria limitada: con 19,51 GB de pesos, el modelo cabe en GPUs de 24 GB o más si se ajusta la fracción de memoria de vLLM (el script usa 50 % por defecto y admite valores como 0,80).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica únicamente una comparativa de perplejidad (PPL) frente al Qwen3.8-27B-NVFP4 original de NVIDIA, usando el mismo decodificador de referencia y las mismas posiciones de tokens reservadas. Menor PPL es mejor; el cambio es relativo al modelo 27B original.
+
+| Conjunto de evaluacion | Texto puntuado | Tokens | PPL 27B original | PPL 23B podado | Cambio |
+|---|---|---:|---:|---:|---:|
+| Drafter | Texto completo | 221.065 | 2,00373 | 2,19275 | +9,43 % |
+| WikiText-2 | Texto completo | 21.300 | 5,90951 | 6,37645 | +7,90 % |
+| SmolTalk2 | Texto completo | 22.282 | 3,13414 | 3,23557 | +3,24 % |
+| WebDev | Texto completo | 21.250 | 63,794 | no disponible en el extracto | no disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como estimacion teorica, 23B parametros a 4 bits ocupan aproximadamente 11,5 GB solo en pesos; con overhead de activaciones y KV cache, el total dependera del contexto y del runtime.
-- GPU recomendadas: no disponible. NVFP4 requiere soporte de hardware especifico (arquitectura Blackwell de NVIDIA) y de software compatible (TensorRT-LLM, TensorRT Model Optimizer); no se garantiza funcionamiento en GPUs anteriores.
-- Cabe en consumer GPU: no confirmado. En teoria, una RTX 5090 (32 GB) podria alojar los pesos, pero la compatibilidad NVFP4 en GPUs de consumo no esta documentada en el repositorio.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni TensorRT-LLM.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: los pesos ocupan 19,51 GB (18,17 GiB); hay que sumar la caché KV y el runtime. El script de vLLM usa por defecto el 50 % de la memoria de GPU y permite ajustarlo (por ejemplo, `--gpu-memory-utilization 0.80`).
+- GPU recomendadas: no especificadas por el autor. Por tamaño de pesos, encajan GPUs de 24 GB o más (RTX 4090, L40S, A100 40/80 GB, H100) siempre que se ajuste la fracción de memoria; en GPUs de 24 GB el margen es reducido.
+- Cabe en consumer GPU: sí, en principio en RTX 4090 (24 GB) con ajuste de memoria, aunque no está verificado por el autor.
+- Opciones de despliegue: Transformers 5.25.1 con `trust_remote_code=True` y FlashInfer (`flashinfer-python[cu13]==0.7.6.post1`); vLLM 0.35.0 con la extensión de worker incluida. No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Entorno probado: Linux, Python 3.12, PyTorch `2.14.0+cu130` y driver compatible con CUDA 13. La primera ejecución puede tardar más por la compilación de kernels.
+- Latencia y throughput: no disponibles. El servidor vLLM de ejemplo procesa una secuencia cada vez.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han documentado el modelo base ni las alternativas, y el repositorio no incluye comparativas.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Pruned-23B-NVFP4 (este) | 22,62B de texto | No disponible (servidor de ejemplo: 8.192 tokens) | PPL WikiText-2 6,37645; Drafter 2,19275 | Apache 2.0 | Hugging Face, 49 descargas |
+| Qwen3.8-27B-NVFP4 (NVIDIA) | 27B (modelo base cuantizado) | No disponible | PPL WikiText-2 5,90951; Drafter 2,00373 | No disponible en la información | Hugging Face (nvidia/Qwen3.8-27B-NVFP4) |
+| Qwen3.8-27B (Qwen) | 27B | No disponible | Modelo base de referencia | No disponible en la información | Hugging Face (Qwen/Qwen3.8-27B) |
+
+El modelo podado sacrifica entre un 3,24 % y un 9,43 % de perplejidad frente al 27B-NVFP4 a cambio de un checkpoint más pequeño (19,51 GB frente al tamaño del original, no especificado en la información). No hay datos de benchmarks de tareas para comparar con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, lo que impide verificar arquitectura, contexto, idiomas, formato de pesos y capacidades.
-- Procedencia no verificada: no se indica cual es el modelo base exacto ni el metodo de poda o cuantizacion, por lo que no se puede evaluar la degradacion respecto al original.
-- Riesgo de alucinacion: no evaluado; la poda y la cuantizacion a 4 bits pueden incrementar errores, pero no hay datos.
-- Compatibilidad de hardware: NVFP4 no es un formato universal; requiere GPUs y runtimes especificos, lo que limita su portabilidad.
-- Licencia Apache 2.0: permite uso comercial, pero al no estar claro el modelo base, conviene verificar que la licencia del original sea compatible (Qwen suele publicar bajo Apache 2.0, pero no esta confirmado aqui).
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso ni de validacion por la comunidad.
-- Sin garantias de produccion: al no haber benchmarks ni pruebas publicadas, no se recomienda su uso en entornos productivos sin una evaluacion propia.
+- Modelo experimental: el propio autor lo etiqueta como tal y advierte de que no lo ha probado mucho en tareas distintas del ejemplo mostrado; la calidad del código generado puede ser irregular.
+- Incremento de perplejidad medido de hasta +9,43 % (Drafter) y +7,90 % (WikiText-2) respecto al 27B original.
+- Los anchos de capa variables exigen el cargador personalizado `modeling_pruned.py`; un loader estándar puede fallar por desajuste de formas de tensor.
+- La extensión de vLLM depende de internals de la versión 0.35.0; otras versiones pueden requerir cambios.
+- El código Python incluido en el repositorio debe revisarse antes de ejecutarlo (`trust_remote_code=True`).
+- Solo se ha probado la inferencia de texto; el codificador de visión y los pesos auxiliares incluidos en la descarga no están verificados.
+- Idiomas soportados no documentados; no hay garantía de calidad multilingüe.
+- Sesgos conocidos: no documentados.
+- Riesgo de alucinación: no cuantificado; el autor no publica evaluaciones de fidelidad.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los pesos derivados deben cumplir también las condiciones del Qwen3.8-27B original (no detalladas en la información disponible).
+- Contexto máximo real no documentado; el límite de 8.192 tokens del servidor de ejemplo es una configuración del script, no necesariamente el máximo del modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hubaak/Qwen3.8-Pruned-23B-NVFP4
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/hubaak/Qwen3.8-Pruned-23B-NVFP4
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Referencia de comparación (NVIDIA): https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
+- Guía de descarga de Hugging Face CLI: https://huggingface.co/docs/huggingface_hub/guides/download

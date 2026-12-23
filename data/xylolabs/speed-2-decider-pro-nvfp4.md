@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Speed-2-Decider-Pro-NVFP4 es una version cuantizada en NVFP4 del modelo Speed-2-Decider-Pro de sKT-Ai-Labs, publicada por Xylolabs. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) disenado especificamente para tomar decisiones tipadas: dado un estado y un conjunto de opciones etiquetadas, el modelo selecciona la opcion optima y devuelve probabilidades calibradas sobre todas las alternativas. El modelo base fue entrenado desde cero para esta tarea, no es un modelo de proposito general adaptado.
+Speed-2-Decider-Pro-NVFP4 es una version cuantizada en NVFP4 (W4A16, formato ModelOpt con block size 16) del modelo Speed-2-Decider-Pro de sKT-Ai-Labs, publicada por Xylolabs. El modelo original es un Mixture-of-Experts ligero entrenado desde cero para un proposito muy especifico: la toma de decisiones tipadas. Dado un estado y un conjunto de opciones etiquetadas, el modelo selecciona la opcion optima y devuelve probabilidades calibradas sobre cada alternativa.
 
-Esta variante NVFP4 emplea el formato de cuantizacion FP4 de ModelOpt con `group_size=16` y ha sido mapeada de la clase original `Speed2CausalLM` a la clase estandar `MixtralForCausalLM` de transformers con una perdida practicamente nula (PCC = 1.000000). Los embeddings atados, las proyecciones de atencion y los routers MoE permanecen sin cuantizar, lo que preserva la fidelidad de las decisiones. El repositorio ocupa 0.6 GB, lo que indica un modelo muy ligero, adecuado para despliegue en entornos con recursos limitados.
+La relevancia de esta publicacion radica en dos aspectos. Por un lado, demuestra una tecnica de cuantizacion a 4 bits en pesos (NVFP4) aplicada a un MoE, con una degradacion medida y acotada frente al modelo BF16 original: KL media de 0,02608 y una tasa de coincidencia top-1 del 87,27 % sobre ventanas de 512 tokens. Por otro lado, la conversion a `MixtralForCausalLM` permite servir el modelo directamente con vLLM, algo que el modelo original no facilitaba al usar una arquitectura propia (`Speed2CausalLM`).
 
-Su relevancia actual radica en que combina un modelo de decision especializado con una cuantizacion agresiva de 4 bits, manteniendo un 89.92% de top-1 medio y un 90.6% de acierto en decisiones de 64 prompts, lo que lo hace viable para clasificacion y enrutamiento de bajo coste en produccion.
+El repositorio ocupa 0,6 GB y esta pensado para despliegues con vLLM en hardware NVIDIA Blackwell, como una DGX Spark. No es un modelo de proposito general: segun la propia model card, no responde a preguntas generales como la capital de un pais.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), mapeada a MixtralForCausalLM |
+| Arquitectura | Mixture-of-Experts (MoE) tipo Mixtral, convertida desde `Speed2CausalLM` a `MixtralForCausalLM` |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4), group_size=16; tambien disponibles GGUF, MLX 8/6/4/3-bit |
+| Tipos de cuantizacion | NVFP4 (W4A16, ModelOpt, block size 16); expertos cuantizados, embeddings/atencion/routers sin cuantizar |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers), GGUF, MLX |
+| Formato de pesos | safetensors (transformers); existen variantes GGUF y MLX 3/4/6/8-bit en el mismo autor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Speed-2-Decider-Pro es una arquitectura Mixture-of-Experts entrenada desde cero por sKT-Ai-Labs para decisiones tipadas. La variante NVFP4 conserva la estructura MoE original pero sustituye la clase `Speed2CausalLM` por `MixtralForCausalLM`, lo que permite usar el modelo con transformers y vLLM sin codigo personalizado. La cuantizacion NVFP4 se aplica a los pesos del modelo con `group_size=16`, dejando sin cuantizar los embeddings atados, las proyecciones de atencion y los routers MoE, que son las componentes mas sensibles para la precision de las decisiones.
+El modelo base es un Mixture-of-Experts ligero entrenado desde cero por sKT-Ai-Labs para decisiones tipadas. La model card indica que el modelo original usa una implementacion propia (`Speed2CausalLM`) y que la version de Xylolabs la convierte al esquema estandar `MixtralForCausalLM` para poder servirse con vLLM. Durante la conversion se unifican las matrices de embedding de entrada y `lm_head`: el modelo original mantenia dos matrices separadas de 262.162 filas, de las cuales 5.967 diferian ligeramente, y esta version usa la matriz de `lm_head` para ambas.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que el modelo fue entrenado desde cero para decisiones tipadas, pero no detalla el proceso de entrenamiento. La cuantizacion se realizo con ModelOpt y se verifico el mapeo sin perdida mediante una correlacion de Pearson de 1.000000.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion NVFP4 solo redondea los pesos; en la actualizacion del 22 de diciembre de 2026 se eliminaron las escalas de activacion porque redondear las activaciones degradaba la precision en GPUs Blackwell. Con activaciones a 4 bits adicionales, la perplejidad medida en DGX Spark fue de 491,0 y 2125,2, y la coincidencia con BF16 bajo a 165 de 180 preguntas de decision.
 
 ## Capacidades
 
-- Toma de decisiones tipadas: dado un estado y un conjunto de opciones con etiquetas, selecciona la opcion optima y devuelve probabilidades calibradas normalizadas sobre todas las alternativas.
-- Clasificacion con probabilidades: permite obtener distribuciones de probabilidad sobre opciones candidatas, util para sistemas que necesitan umbrales de confianza.
-- Razonamiento de un solo paso orientado a decision: el modelo esta disenado para elegir entre opciones discretas, no para generacion abierta de texto largo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: el modelo base soporta un modo de decision con probabilidades calibradas; la variante NVFP4 mantiene esta funcionalidad con W4A16 (89.92% top-1) o W4A4 (79.66% top-1).
+- Toma de decisiones tipadas: dado un estado y un conjunto de opciones etiquetadas, devuelve la opcion seleccionada.
+- Probabilidades calibradas: mediante el helper de la model card se obtienen probabilidades normalizadas sobre todas las opciones candidatas.
+- Formato de prompt especifico con secciones `### User:` y `### Assistant:` y bloque `Options:`.
+- Generacion de texto limitada al formato de decision; no es un modelo conversacional general.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de atencion al cliente: el modelo recibe el mensaje del cliente y un conjunto de equipos o categorias como opciones, y devuelve la opcion mas probable con su distribucion de probabilidad. Es adecuado porque su tarea nativa es exactamente esta y el modelo es lo bastante ligero para ejecutarse en CPU o GPU de gama baja.
-- Clasificacion de intenciones en chatbots: dado un texto de usuario y una lista de intenciones etiquetadas, el modelo selecciona la intencion y devuelve probabilidades, lo que permite activar flujos de conversacion o escalar a un humano cuando la confianza es baja.
-- Toma de decisiones en pipelines de automatizacion: en un flujo con multiples ramas (por ejemplo, aprobar, rechazar o revisar manualmente), el modelo puede elegir la rama optima a partir del estado actual del proceso.
-- Filtrado y moderacion de contenido: con opciones como "permitir", "revisar" o "bloquear", el modelo clasifica el contenido y devuelve probabilidades que permiten aplicar umbrales configurables.
-- Seleccion de herramientas en sistemas de agentes: aunque no hay soporte nativo de tool calling, el modelo puede usarse para elegir entre un conjunto finito de herramientas o acciones descritas como opciones, con probabilidades que ayudan a decidir si se requiere confirmacion.
-- Decisiones de negocio con reglas tipadas: por ejemplo, decidir si se concede un reembolso, si se aprueba un credito o si se escala un caso, presentando las opciones como etiquetas y usando las probabilidades para auditar la decision.
-- Despliegue en entornos con recursos limitados: al ocupar 0.6 GB en NVFP4, el modelo puede ejecutarse en GPUs consumer o incluso en CPU, lo que lo hace adecuado para inferencia en el borde o en contenedores pequenos.
+- Enrutamiento de decisiones de negocio: clasificar solicitudes como reembolsar o no reembolsar, aprobar o rechazar, con probabilidad calibrada para fijar umbrales de automatizacion.
+- Triaje en atencion al cliente: seleccionar entre un conjunto cerrado de acciones (escalar, cerrar, pedir informacion) a partir del estado de la conversacion.
+- Control de politicas en pipelines: decidir si una accion cumple las reglas de una organizacion antes de ejecutarla, usando las probabilidades para marcar casos ambiguos para revision humana.
+- Sistemas de recomendacion con opciones discretas: elegir entre candidatos predefinidos con una puntuacion probabilistica comparable entre opciones.
+- Automatizacion de workflows: seleccionar la siguiente etapa de un proceso a partir del estado actual, con la ventaja de que el modelo es pequeno (0,625 GB en NVFP4) y puede servirse en una sola GPU.
+- Validacion de decisiones en produccion: comparar la opcion elegida por el modelo con la decision tomada por un sistema o un humano, aprovechando la coincidencia del 94,4 % (170 de 180) con BF16 como referencia.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de rendimiento de la cuantizacion NVFP4 comparando dos modos de ejecucion:
+Datos publicados por el autor en la model card (divergencia KL y coincidencia top-1 frente a BF16 sobre 80 ventanas de WikiText-2, 39 de chat y 40 held-out de 512 tokens):
 
-| Modo | Pesos (GB) | Mean KL | Mean top-1 | Decision 64 prompts |
-|---|---:|---:|---:|---:|
-| NVFP4 (W4A16) | 0.625 | 0.020345 | 89.92% | 58/64 (90.6%) |
-| NVFP4 (W4A4) | 0.625 | 0.053109 | 79.66% | 54/64 (84.4%) |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 0,625 GB | 0,03052 | 0,02821 | 0,01950 | 0,02608 | 87,27 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos anteriores corresponden a la evaluacion de la cuantizacion frente al modelo base en la tarea de decision.
+| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---:|---:|
+| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 485,3 | 2044,3 |
+| BF16, NVIDIA DGX Spark | - | 481,7 | 2014,4 |
+
+En 180 preguntas de decision evaluadas en vLLM, esta version elige la misma opcion que BF16 en 170 casos. La model card advierte de que la perplejidad sobre texto ordinario es alta incluso en BF16 porque el modelo esta entrenado para decisiones, no para lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0.625 GB de pesos en NVFP4, mas el overhead de activaciones y KV cache (no disponible el detalle exacto).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo es lo bastante pequeno para GPUs consumer como RTX 3060, RTX 4060 o superiores.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU consumer moderna.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4`, transformers con `trust_remote_code=True`, y formatos alternativos GGUF (llama.cpp/Ollama) y MLX (Apple Silicon) en los repositorios enlazados.
-- Latencia y throughput estimados: no disponible.
+- El repositorio ocupa 0,6 GB y el archivo NVFP4 pesa 0,625 GB, por lo que cabe en cualquier GPU consumer con margen amplio de VRAM.
+- Requiere GPU NVIDIA Blackwell para ejecutar NVFP4 de forma nativa; la model card cita una NVIDIA DGX Spark como entorno validado.
+- Despliegue recomendado con vLLM: `vllm serve Xylolabs/Speed-2-Decider-Pro-NVFP4 --quantization modelopt_fp4`. El comando arranca en vLLM 0.35.0rc1.dev499.
+- Existen variantes GGUF (para llama.cpp) y MLX en 3, 4, 6 y 8 bits para otros entornos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en decision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Speed-2-Decider-Pro-NVFP4 | no disponible (repo 0.6 GB) | no disponible | 89.92% top-1 (W4A16) | apache-2.0 | Hugging Face |
-| Speed-2-Decider-Pro (base) | no disponible | no disponible | no disponible | apache-2.0 | Hugging Face |
-| Speed-2-Decider-Pro-GGUF | no disponible | no disponible | no disponible | apache-2.0 | Hugging Face |
-| Speed-2-Decider-Pro-MLX-8bit | no disponible | no disponible | no disponible | apache-2.0 | Hugging Face |
+| Xylolabs/Speed-2-Decider-Pro-NVFP4 | no disponible | no disponible | NVFP4 (W4A16) | apache-2.0 | Version cuantizada, compatible con vLLM |
+| sKT-Ai-Labs/Speed-2-Decider-Pro | no disponible | no disponible | BF16 | no disponible | Modelo base, arquitectura `Speed2CausalLM` |
+| Xylolabs/Speed-2-Decider-Pro-GGUF | no disponible | no disponible | GGUF | apache-2.0 | Misma base, formato para llama.cpp |
+| Xylolabs/Speed-2-Decider-Pro-MLX-8bit | no disponible | no disponible | MLX 8-bit | apache-2.0 | Misma base, orientado a Apple Silicon |
 
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada. Las alternativas listadas son variantes del mismo modelo en otros formatos de cuantizacion.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en decisiones tipadas; no es un modelo de generacion abierta y su uso fuera de esa tarea puede dar resultados pobres.
-- No se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al tratarse de un modelo de clasificacion, el riesgo se manifiesta como decisiones incorrectas con probabilidades mal calibradas.
-- Limitaciones de contexto o idioma: no disponible; no se especifica la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base sKT-Ai-Labs/Speed-2-Decider-Pro.
-- La cuantizacion W4A4 reduce el rendimiento (79.66% top-1 frente a 89.92% en W4A16); para aplicaciones sensibles se recomienda W4A16.
-- El modelo requiere `trust_remote_code=True` en transformers para cargar el modelo base; la variante NVFP4 usa la clase estandar MixtralForCausalLM, pero conviene verificar la compatibilidad con la version de transformers.
-- Los recuentos de parametros no estan verificados y no deben usarse para inferir tamano de pesos o VRAM.
+- El modelo no responde a preguntas generales; su uso esta restringido a decisiones tipadas con opciones etiquetadas.
+- La perplejidad sobre texto ordinario es alta incluso en BF16 (481,7 en WikiText-2), lo que refleja su especializacion.
+- La coincidencia top-1 con BF16 es del 87,27 %, por lo que existe una degradacion medible frente al modelo original.
+- La cuantizacion con activaciones a 4 bits adicionales reduce la coincidencia a 165 de 180 preguntas de decision.
+- Requiere GPU Blackwell para el formato NVFP4; en otras GPUs sera necesario usar las variantes GGUF o MLX.
+- No hay informacion sobre sesgos, idiomas soportados ni comportamiento fuera del formato de prompt esperado.
+- La licencia apache-2.0 permite uso comercial, pero no se documentan restricciones adicionales del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-NVFP4
 - Modelo base: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider-Pro
-- GGUF: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-GGUF
-- MLX 8-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-8bit
-- MLX 6-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-6bit
-- MLX 4-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-4bit
-- MLX 3-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-3bit
-- Repositorio Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-NVFP4/blob/main/BENCHMARKS.md
+- Variante GGUF: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-GGUF
+- Variante MLX 8-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-8bit
+- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-4bit
+- Variante MLX 3-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-3bit
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/speed-2-decider-pro-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

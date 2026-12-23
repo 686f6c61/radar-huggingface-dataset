@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE es un ajuste fino (finetune) del modelo base `ukisai/Swift-Qwen4-35B-A3B`, publicado por el usuario `jadaspecialist`. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones activos, destilado a partir de trazas de razonamiento del modelo profesor DeepSeek-V4.1-Flash-1214. El objetivo declarado es mejorar las capacidades agenticas, de programacion y de seguridad, ademas de eliminar los mecanismos de rechazo (uncensored).
+Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE es un ajuste fino (LoRA fusionado) del modelo base ukisai/Swift-Qwen4-35B-A3B, publicado por el usuario jadaspecialist. Se trata de un modelo de arquitectura Mixture of Experts (MoE) de 35.000 millones de parametros totales con 3.000 millones activos, derivado de la familia Qwen4, que combina capas de atencion lineal Gated DeltaNet (GDN) con capas de atencion completa y expertos enrutados.
 
-El modelo se distribuye en formato GGUF cuantizado en Q8_0 para los expertos enrutados y proyecciones densas, manteniendo la tabla de Per-Layer Embeddings (PLE) en BF16 sin perdida. El repositorio ocupa 964,9 GB e incluye el archivo GGUF principal de 72,91 GiB, disenado para ejecutarse en equipos con 128 GB de memoria unificada (AMD Strix Halo, Apple Silicon) o configuraciones multi-GPU. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+El modelo ha sido destilado a partir de 1.583 trayectorias verificadas por ejecucion generadas por DeepSeek-V4.1-Flash-1214, cubriendo 13 dominios tecnicos (depuracion agentica, backend, auditoria de seguridad, desarrollo frontend, razonamiento matematico, codigo seguro, entre otros). El ajuste se aplico a las 40 capas del modelo (30 capas GDN y 10 capas de atencion completa) con rango 32 y rsLoRA, e incluye un LoRA de estilo tecnico y una ablacion de direccion de rechazo para eliminar restricciones de contenido.
 
-Su relevancia actual radica en que combina destilacion de un profesor de razonamiento de gran escala sobre un modelo MoE eficiente (3B activos), con una cuantizacion de alta precision que preserva la senal del ajuste LoRA en los expertos, y con metricas publicadas por el autor que muestran mejoras de hasta 4x en tareas de parcheo seguro de codigo respecto al modelo base.
+Su relevancia actual radica en que ofrece un GGUF unico de 72,91 GiB con expertos cuantizados en Q8_0 y la tabla de Per-Layer Embeddings (PLE, 20.500 millones de parametros) mantenida en BF16 sin perdida, lo que permite ejecutarlo en equipos de consumo de gama alta como AMD Strix Halo (128 GB) o Apple Silicon (96-128 GB), con velocidades de 68,9 a 105 tokens por segundo y un prefill de 2.080 tokens por segundo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con capas de atencion lineal Gated DeltaNet (30 capas) y atencion completa (10 capas), 40 capas en total |
-| Parametros totales | 35.000 millones (según el nombre del modelo; no verificado) |
-| Parametros activos | 3.000 millones (según el nombre del modelo; no verificado) |
+| Arquitectura | Transformer MoE hibrida con capas Gated DeltaNet (GDN) de atencion lineal y capas de atencion completa |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (expertos enrutados y proyecciones densas) + BF16 (Per-Layer Embeddings, sin perdida) |
+| Tipos de cuantizacion | Q8_0 (expertos enrutados y proyecciones densas), BF16 (Per-Layer Embeddings sin perdida) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo unico de 72,91 GiB) y safetensors (etiqueta del repo) |
+| Formato de pesos | GGUF (fichero unico de 72,91 GiB); el repositorio tambien contiene safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `ukisai/Swift-Qwen4-35B-A3B`, un ajuste del Qwen4-35B-A3B que reduce los tokens de "sobrepensamiento" en un 48-54% respecto al Qwen4 base. Sobre esa base se aplico un LoRA de rango 32, alpha 64 y rsLoRA, entrenado en las 40 capas del modelo: las 30 capas de atencion lineal Gated DeltaNet (proyecciones `in_proj_qkv`, `in_proj_z`, `out_proj`), las 10 capas de atencion completa (`q/k/v/o_proj`) y los expertos MoE compartidos y enrutados (`gate/up/down_proj`).
+El modelo parte de la arquitectura de Qwen4-35B-A3B, un Mixture of Experts con 35.000 millones de parametros totales y 3.000 millones activos. La arquitectura combina 30 capas de atencion lineal Gated DeltaNet (GDN) con 10 capas de atencion completa, ademas de expertos MoE compartidos y enrutados. Una caracteristica destacable es la tabla de Per-Layer Embeddings (PLE), con 20.500 millones de parametros, que se mantiene en BF16 sin cuantizar en el GGUF final.
 
-El entrenamiento de destilacion utilizo 1.583 trayectorias verificadas por ejecucion del dataset `jadaspecialist/DeepSeek-V4.1-Flash-Agentic-Reasoning-Traces`, con un total de 744 millones de tokens de razonamiento de DeepSeek-V4.1-Flash-1214, repartidos en 13 dominios: `agentic_debug`, `backend`, `bughunt`, `feature_build`, `frontend`, `game_logic`, `geometry3d`, `motion`, `ops_cli`, `reasoning`, `secure_coding`, `security_reasoning` y `svg`. Ademas se aplico un Style LoRA (escala 0,5) para fijar una voz tecnica concisa y una ablacion de direccion de rechazo de rango 1 (escala 1,1) fusionada en BF16 para eliminar las negativas del modelo.
-
-La innovacion tecnica destacada es la cuantizacion selectiva: los expertos enrutados se cuantizan a Q8_0 (con una reduccion de ruido de cuantizacion de aproximadamente 25x respecto a 4 bits, según el autor), mientras que la tabla `per_layer_token_embd.weight` (20.500 millones de parametros de Per-Layer Embedding) se mantiene en BF16 sin perdida. Todo se empaqueta en un unico GGUF de 72,91 GiB.
+El entrenamiento consistio en un ajuste LoRA (r=32, alpha=64, rsLoRA) aplicado directamente sobre el modelo base Swift-Qwen4-35B-A3B, no sobre Qwen4 original, evitando asi la deriva de pesos entre base y Swift. El dataset de destilacion contiene 1.583 trayectorias de razonamiento agentico verificadas por ejecucion, generadas por DeepSeek-V4.1-Flash-1214 y distribuidas en 13 dominios: agentic_debug, backend, bughunt, feature_build, frontend, game_logic, geometry3d, motion, ops_cli, reasoning, secure_coding, security_reasoning y svg. El ajuste cubrio todas las capas: las 30 capas GDN (in_proj_qkv, in_proj_z, out_proj), las 10 capas de atencion completa (q/k/v/o_proj) y todos los expertos MoE compartidos y enrutados (gate/up/down_proj). Ademas, se incorporo un LoRA de estilo (scale=0.5) para respuestas tecnicas directas y una ablacion de direccion de rechazo (scale=1.1) para eliminar restricciones de contenido. El modelo base Swift reduce en un 48-54% los tokens de sobre-razonamiento de Qwen4 original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con trazas de estilo DeepSeek (etiquetas think).
-- Programacion y depuracion agentica: el autor reporta mejoras de 2x en tareas de codigo, agentes y seguridad sobre el modelo base.
-- Parcheo seguro de codigo (secure coding patching): 4/6 tareas resueltas frente a 1/6 del base.
-- Auditorias de seguridad en modo solo lectura (`bughunt`): 2/6 tareas resueltas frente a 0/6 del base.
-- Razonamiento matematico de competicion (AIME 2026) y cientifico de posgrado (GPQA-Diamond).
-- Soporte de tool calling y function calling, con una tasa de error de herramienta reportada del 0,42% (frente al 1,21% del base).
-- Capacidades agenticas multi-paso en 13 dominios tecnicos.
-- Modo uncensored: ablacion de rechazo que elimina las negativas del modelo.
-- Multilingue: solo ingles declarado.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Razonamiento agentico multi-paso con trayectorias de depuracion y resolucion de problemas.
+- Generacion y parcheo de codigo en Python y otros lenguajes, con enfasis en codigo seguro.
+- Auditoria de seguridad de solo lectura (bughunt) y razonamiento sobre vulnerabilidades.
+- Razonamiento matematico avanzado (problemas de olimpiada) y cientifico de posgrado.
+- Soporte de tool calling y function calling (tasa de error de herramienta del 0,42% en 44 de 46 tareas, con 40 de 46 sin errores).
+- Capacidades de agente con ejecucion de herramientas y verificacion de resultados.
+- Modo de razonamiento extendido con etiquetas think (el modelo genera trazas de pensamiento antes de responder).
+- Modelo sin censura (uncensored): la ablacion de rechazo permite respuestas sin filtros de contenido.
+- Estilo tecnico directo y sin relleno, calibrado mediante LoRA de estilo.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con tool calling fiable (tasa de error del 0,42%) para consultar sistemas internos, aunque la longitud de contexto no esta documentada y el soporte se limita al ingles.
-- Generacion de codigo en produccion: con soporte de function calling y una tasa de exito de 161/164 en HumanEval (98,17%), puede integrarse en pipelines de CI/CD para generar parches y tests automaticos.
-- Auditoria de seguridad automatizada: la capacidad de `bughunt` en modo solo lectura (2/6 tareas resueltas) permite usarlo como primer filtro en revisiones de codigo, senalando vulnerabilidades antes de la revision humana.
-- Agentes de depuracion autonoma: las trazas de razonamiento destiladas de DeepSeek-V4.1-Flash y la reduccion del 24% en tokens de salida (12,65 ktok de media frente a 16,63 ktok del base) lo hacen adecuado para bucles agenticos de depuracion con coste controlado.
-- Razonamiento cientifico y matematico asistido: con 81,31% en GPQA-Diamond y 80,00% en AIME 2026, puede emplearse en herramientas de apoyo a investigacion y resolucion de problemas de competicion.
-- Despliegue local en hardware de memoria unificada: el GGUF de 72,91 GiB cabe en AMD Strix Halo (128 GB) o Apple Silicon (96-128 GB+), permitiendo inferencia privada a 68,9-105 tok/s según el autor.
-- Generacion de interfaces y logica de juego: los dominios `frontend`, `svg`, `game_logic` y `geometry3d` del dataset de destilacion lo orientan a tareas de generacion de UI y graficos vectoriales.
+- Generacion de codigo en produccion: el modelo alcanza un 98,17% de pass@1 en HumanEval (161/164 tareas) y soporta tool calling con una tasa de error del 0,42%, lo que permite integrarlo en pipelines de CI/CD para generacion y revision automatica de codigo.
+- Depuracion agentica automatizada: entrenado sobre trayectorias de agentic_debug verificadas por ejecucion, puede ejecutar ciclos de diagnostico, propuesta de parche y verificacion en entornos de desarrollo.
+- Auditoria de seguridad de codigo: el modelo obtiene un 33,3% de aciertos en auditorias de solo lectura (bughunt) y un 66,7% en parcheo de codigo seguro (4/6 repositorios), adecuado para revisiones automatizadas de vulnerabilidades en bases de codigo.
+- Razonamiento matematico y cientifico: con un 80% en AIME 2026 y un 81,31% en GPQA-Diamond, es util para asistencia en investigacion tecnica y resolucion de problemas de posgrado.
+- Asistencia en desarrollo frontend y generacion de SVG: el dataset de destilacion incluye dominios frontend y svg, permitiendo generar interfaces y graficos vectoriales a partir de descripciones.
+- Automatizacion de operaciones CLI: el dominio ops_cli del dataset de entrenamiento permite generar y depurar comandos de shell y scripts de automatizacion.
+- Despliegue local en equipos de consumo: el GGUF de 72,91 GiB cabe en AMD Strix Halo (128 GB) o Apple Silicon (96-128 GB), con velocidades de 68,9-105 tokens por segundo, adecuado para entornos de desarrollo sin GPU de datacenter.
+- Asistencia de razonamiento sin restricciones: la version uncensored permite su uso en investigacion de seguridad ofensiva y analisis de contenido sensible donde otros modelos aplican rechazos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (no verificados de forma independiente):
-
-| Benchmark | Modelo base (Swift-Qwen4-35B-A3B) | Este modelo | Delta |
+| Benchmark | Qwen4 base | Este modelo (Swift-Max-v3) | Delta |
 |---|---|---|---|
-| HumanEval (164 tareas Python, pass@1) | 91-92% (4 bits) / 97,0% (8 bits) | 161/164 (98,17%) | +1,2 pp vs 8 bits |
-| GPQA-Diamond (198 tareas, pass@1) | no disponible | 161/198 (81,31%) | no disponible |
-| AIME 2026 (30 tareas, pass@1) | no disponible | 24/30 (80,00%) | no disponible |
-| Coding, Agentic & Security (34 repos) | 9/34 (26,5%) | 18/34 (52,9%) | 2,00x |
-| Suite completa de 46 tareas duras | 11/46 (23,9%) | 20/46 (43,5%) | 1,82x |
-| Secure Coding Patching (6 repos) | 1/6 (16,7%) | 4/6 (66,7%) | 4,00x |
-| Read-Only Security Audits (bughunt) | 0/6 (0,0%) | 2/6 (33,3%) | primeros aciertos |
-| Finalizaciones limpias ("finished") | 8/46 (17,4%) | 21/46 (45,7%) | 2,63x |
+| HumanEval (164 tareas Python, pass@1) | 97,0% (8-bit) / 91-92% (4-bit) | 98,17% (161/164) | +1,2 pp vs 8-bit |
+| GPQA-Diamond (198 preguntas, pass@1) | no disponible | 81,31% (161/198) | no disponible |
+| AIME 2026 (30 problemas, pass@1) | no disponible | 80,00% (24/30) | no disponible |
+| Coding, Agentic & Security (34 repos) | 26,5% (9/34) | 52,9% (18/34) | 2,00x |
+| Suite completa de 46 tareas dificiles | 23,9% (11/46) | 43,5% (20/46) | 1,82x |
+| Parcheo de codigo seguro (6 repos) | 16,7% (1/6) | 66,7% (4/6) | 4,00x |
+| Auditorias de seguridad solo lectura (bughunt) | 0,0% (0/6) | 33,3% (2/6) | primeros aciertos |
+| Completaciones limpias "finished" | 17,4% (8/46) | 45,7% (21/46) | 2,63x |
 | Tokens de salida medios (34 tareas de codigo) | 16,63 ktok | 12,65 ktok | -24% |
 | Tasa de error de herramienta (44/46 tareas) | 1,21% | 0,42% (40/46 sin errores) | -65% |
 | Velocidad local (AMD Strix Halo, DFlash2) | ~69-87 tok/s | 68,9-105 tok/s (155 agregados con 4 agentes) | prefill de 2.080 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: el archivo GGUF principal ocupa 72,91 GiB, por lo que se necesita al menos ~73 GiB de memoria disponible mas overhead de contexto KV.
-- GPU recomendadas: configuraciones multi-GPU (el autor menciona H200 para cifras de throughput); no se detallan modelos concretos de GPU de datacenter en la informacion disponible.
-- Cabe en GPU consumer: no en una unica GPU consumer de 24 GB. Si cabe en AMD Strix Halo (128 GB de memoria unificada) y Apple Silicon (96-128 GB+), donde el autor reporta 68,9-105 tok/s y prefill de 2.080 tok/s.
-- Opciones de despliegue: formato GGUF, compatible con llama.cpp y Ollama; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo API. No se mencionan vLLM ni TGI en la informacion disponible.
-- Latencia y throughput: 68,9-105 tok/s en Strix Halo con DFlash2; 155 tok/s agregados con 4 agentes; prefill de 2.080 tok/s. Cifras del autor, no verificadas de forma independiente.
+- VRAM estimada para inferencia: el GGUF unico ocupa 72,91 GiB; se necesita al menos esa cantidad de memoria unificada o VRAM, mas margen para el contexto KV.
+- GPU recomendadas: AMD Strix Halo (128 GB de memoria unificada), Apple Silicon con 96-128 GB o mas, o configuraciones multi-GPU.
+- Cabe en GPU de consumo: si, en equipos con 96 GB o mas de memoria unificada (Strix Halo, Apple Silicon de gama alta); no cabe en GPUs de consumo de 24 GB como la RTX 4090.
+- Opciones de despliegue: formato GGUF compatible con llama.cpp y Ollama; el autor menciona compatibilidad con endpoints y el uso de DFlash2 en Strix Halo. No se especifican otras opciones como vLLM o TGI.
+- Latencia y throughput estimados: 68,9-105 tokens por segundo en AMD Strix Halo con DFlash2; 155 tokens por segundo agregados con 4 agentes; prefill de 2.080 tokens por segundo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE) | 35B totales / 3B activos (no verificado) | no disponible | HumanEval 98,17%, GPQA-Diamond 81,31%, AIME 2026 80,00% | Apache 2.0 | Hugging Face, GGUF |
-| ukisai/Swift-Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos (no verificado) | no disponible | 9/34 en suite de codigo/agentes/seguridad; 11/46 en suite dura | no disponible en la informacion | Hugging Face |
-| Qwen4-35B-A3B (stock, referenciado como `base_pipe`) | 35B totales / 3B activos (no verificado) | no disponible | HumanEval 97,0% (8 bits) / 91-92% (4 bits) | no disponible en la informacion | no disponible en la informacion |
-| DeepSeek-V4.1-Flash-1214 (profesor de destilacion) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para comparar con otros modelos MoE de tamano similar (por ejemplo, alternativas de 30-40B con 3B activos) mas alla de los tres modelos citados.
+| Este modelo (Swift-Max-v3) | 35B totales / 3B activos (MoE) | no disponible | HumanEval 98,17%, GPQA-Diamond 81,31%, AIME 2026 80% | Apache 2.0 | GGUF y safetensors en Hugging Face |
+| ukisai/Swift-Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | no disponible | HumanEval 97% (8-bit) / 91-92% (4-bit); 26,5% en suite de 34 repos | no disponible | Hugging Face |
+| Qwen4-35B-A3B (stock) | 35B totales / 3B activos (MoE) | no disponible | HumanEval 97% (8-bit) / 91-92% (4-bit); 23,9% en suite de 46 tareas | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo ha sido sometido a una ablacion de rechazo ("uncensored") que elimina las negativas de seguridad; puede generar contenido que otros modelos rechazarian, lo que exige filtros adicionales en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de fidelidad factual; las metricas disponibles se centran en codigo, matematicas y ciencia.
-- Limitaciones de contexto e idioma: solo se declara soporte de ingles; la longitud de contexto no esta documentada, lo que impide planificar despliegues con ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el profesor de destilacion tienen condiciones propias que deben verificarse antes de un despliegue comercial.
-- Caveats para produccion: las cifras de benchmarks y velocidad son autoinformadas por el autor y no han sido verificadas de forma independiente; el repositorio de 964,9 GB incluye artefactos adicionales al GGUF principal; el recuento de parametros no esta verificado según la propia plataforma.
-- El modelo depende de un dataset de destilacion de 1.583 trayectorias, lo que puede limitar la generalizacion fuera de los 13 dominios cubiertos.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo uncensored, puede generar contenido sensible o inapropiado sin filtros.
+- Riesgo de alucinacion: no se han publicado evaluaciones de calibracion o tasa de alucinacion; los benchmarks miden tareas verificables por ejecucion, no la fidelidad factual en generacion abierta.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible en la informacion proporcionada; el modelo solo soporta ingles segun la model card.
+- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial con atribucion; sin embargo, el modelo es un ajuste fino sobre un modelo base cuya licencia original no se especifica en la informacion disponible.
+- El modelo esta marcado como uncensored mediante ablacion de direccion de rechazo, lo que puede afectar la seguridad en despliegues de produccion orientados al publico.
+- El alcance del recuento de parametros no esta verificado y el tamano del repositorio (964,9 GB) incluye multiples artefactos; no se debe inferir el tamano de pesos ni la VRAM a partir del recuento de parametros.
+- El modelo se distribuye principalmente como GGUF de 72,91 GiB, lo que limita su despliegue a equipos con al menos 96 GB de memoria unificada o configuraciones multi-GPU.
+- La model card indica que la version v4 esta en desarrollo y no ha sido entrenada; los resultados presentados corresponden a v3.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jadaspecialist/Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Dataset de destilacion: https://huggingface.co/datasets/jadaspecialist/DeepSeek-V4.1-Flash-Agentic-Reasoning-Traces
-- Blog de investigacion interactivo: https://jadaspecialistblog.vercel.app
-- Repositorio GitHub con scripts y configuraciones: https://github.com/jgouiza-debug/qwen4-swift-max-v3
+- Blog de investigacion: https://jadaspecialistblog.vercel.app
+- Pagina de la version v4: https://jadaspecialistblog.vercel.app/v4/
+- Repositorio GitHub con scripts y configuraciones: https://github.com/dufleuvecontact-cmd/qwen4-swift-max-v3

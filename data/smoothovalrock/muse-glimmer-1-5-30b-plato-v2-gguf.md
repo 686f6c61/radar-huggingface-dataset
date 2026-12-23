@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Plato-v2-GGUF es un ajuste fino (finetune) del modelo multimodal Muse-Glimmer-1.5-30B de meta-models, publicado por el usuario smoothovalrock (Clifford Swartz) en formato GGUF para llama.cpp. El modelo parte de la variante INT4 del base y aplica entrenamiento consciente de cuantizacion (quantization-aware training) con un estimador directo (STE) sobre bloques `q4_K` de `gs=256`, de modo que el export a GGUF presenta, segun el autor, una deriva de cuantizacion nula (`0.0` de diferencia a nivel de logits). El pipeline declarado es `image-text-to-text`, con soporte de vision mediante un proyector `ViT-G/14` y decodificacion especulativa opcional con `DFlash-2`.
+Muse-Glimmer-1.5-30B-Plato-v2-GGUF es una cuantizacion y ajuste fino publicado por el usuario smoothovalrock sobre el modelo base meta-models/Muse-Glimmer-1.5-30B (y su variante INT4), orientado a inferencia local eficiente en llama.cpp con soporte multimodal (image-text-to-text). Se distribuye como GGUF en dos variantes principales, Fast y Balanced, ambas de 14,6 GiB en formato INT4-Q4_K, con un enfoque explicito en reducir el consumo de tokens de razonamiento y mejorar el despacho paralelo de herramientas.
 
-El objetivo del ajuste es reducir el consumo de tokens de razonamiento (el autor reporta un `-39.9%`, equivalente a `1.55x` de velocidad en tiempo de respuesta) y mejorar la tasa de acierto en tool calling paralelo (`2.28x`), manteniendo el modelo en un tamano de `14.6 GiB` que cabe en una GPU de `24 GB` junto con el drafter y el proyector de vision. El entrenamiento se realizo con doble profesor (`Amazon Ergo 1.1T` y `DeepSeek-V4.1-Flash-1214`) mediante CKA y `Dr. GRPO`.
+El modelo se presenta como un ajuste que combina entrenamiento nativo sobre la retícula INT4 del modelo base con tecnicas de destilacion de dos profesores (Amazon Ergo 1.1T y DeepSeek-V4.1-Flash-1214 via CKA), Dr. GRPO y anclaje coseno sobre las capas de un drafter especulativo DFlash-2. Segun la model card, esto produce un 40% menos de tokens de razonamiento, 1,55x de velocidad en tiempo de respuesta y un 66,7% de aceptacion de borradores especulativos, con un objetivo declarado de caber en 12, 16 o 24 GB de VRAM.
 
-Es relevante ahora porque combina tres piezas poco frecuentes en un GGUF de 30B: entrenamiento nativo en INT4 sin salto de cuantizacion posterior, decodificacion especulativa de bloques con aceptacion reportada del `66.7%` y vision integrada, todo empaquetado para inferencia de un solo clic con llama.cpp.
+La relevancia actual reside en que propone un flujo de trabajo de codigo agente y tool calling de 30B parametros ejecutable en GPU de consumo, con cuantizacion sin deriva (0,0 KL de exportacion segun el autor) y compatibilidad con llama.cpp y endpoints. La licencia es MITNC-1.0 (MIT con restriccion adicional) para los deltas y trabajos derivados, mientras que los pesos base siguen bajo Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (trunk de 30B + proyector de vision ViT-G/14 + drafter DFlash-2 opcional); detalles internos de capas no disponibles |
-| Parametros totales | 30B (segun el nombre del modelo; el recuento de parametros del repo no esta verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16K-32K KV cache mencionados en la guia de despliegue; longitud maxima oficial no disponible |
-| Tipos de cuantizacion | INT4 nativo con bloques `q4_K` (block_q4_K, `gs=256`); no se listan otras variantes |
-| Idiomas soportados | en (ingles) |
-| Licencia | MITNC-1.0 (MIT + No Claude) para los deltas, cuantizacion, RL y evaluaciones; pesos base Apache-2.0 |
+| Arquitectura | Transformer multimodal (image-text-to-text) con proyector de vision ViT-G/14; no se detalla si es denso o MoE |
+| Parametros totales | 30B (segun el nombre del modelo; el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 16K-32K KV cache mencionada en la model card para el perfil de 24 GB |
+| Tipos de cuantizacion | INT4-Q4_K (Fast y Balanced, 14,6 GiB), IQ3_M (perfil 16 GB), EvoPress-12GB (perfil 12 GB) |
+| Idiomas soportados | ingles (en) |
+| Licencia | MITNC-1.0 (MIT + No Claude) para deltas y trabajos derivados; pesos base Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `meta-models/Muse-Glimmer-1.5-30B-INT4` y conserva la arquitectura del base (transformer multimodal con torre de vision `ViT-G/14`), anadiendo un drafter `DFlash-2` de 15 tokens por bloque para decodificacion especulativa. El ajuste se realizo en dos etapas: una fase `sft-cka` y una fase de RL con `Dr. GRPO`, ambas entrenadas a traves de un estimador directo exacto (`ste_gs256=True`, `sc=1`, `mn=1`) dentro de los embeddings, normas y cabeza de salida calibrados en INT4 del modelo base. Segun el autor, esto produce `98.295.808` bloques `block_q4_K` uniformes (`non_uniform = 0`) y `0.0` de diferencia a nivel de bits entre la politica entrenada en PyTorch y el fichero GGUF.
+La model card describe un modelo multimodal de 30B parametros construido sobre Muse-Glimmer-1.5-30B-INT4 de Meta, con un proyector de vision ViT-G/14 para entrada de imagenes y texto. El ajuste Plato v2 se entrena de forma nativa sobre la retícula INT4 (gs=256) del modelo base, usando un Straight-Through Estimator (ste_gs256=True) en embeddings, normas y cabeza de salida, lo que segun el autor elimina la deriva de cuantizacion al exportar (0,0 de diferencia a nivel de bits entre la politica PyTorch y el GGUF, con 98.295.808 bloques block_q4_K uniformes).
 
-El entrenamiento utiliza dos profesores (`Amazon Ergo 1.1T` y `DeepSeek-V4.1-Flash-1214`) con destilacion guiada por CKA, y ancla explicitamente las cinco capas de tap del drafter `DFlash-2` (`[L1, L13, L25, L37, L49]`, con `98.33%` de bloqueo coseno). Se publican dos variantes: `Fast` (`lambda = 1.0`, prioriza ahorro de tokens) y `Balanced` (WiSE-FT con `lambda = 0.25`, prioriza rigor en casos limite). El numero de tokens de entrenamiento y la composicion del dataset no estan disponibles.
+El entrenamiento combina destilacion de dos profesores (Amazon Ergo 1.1T y DeepSeek-V4.1-Flash-1214) mediante anclaje coseno CKA, con etapas de SFT y Dr. GRPO. Se aplica ademas un anclaje coseno explicito sobre cinco capas del drafter especulativo DFlash-2 (L1, L13, L25, L37, L49) con un 98,33% de bloqueo coseno, lo que habilita decodificacion especulativa con un 66,7% de aceptacion de borradores. La variante Balanced usa WiSE-FT con lambda=0,25 como ancla conservadora, mientras que Fast usa lambda=1,0.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think), con reduccion reportada del `39.9%` en tokens de razonamiento.
-- Generacion y edicion de codigo, con enfasis en tareas de ingenieria de software (SWE) y algoritmos competitivos.
-- Capacidades multimodales de imagen a texto: comprension de imagenes mediante el proyector `ViT-G/14`.
-- Tool calling y function calling, incluyendo despacho paralelo de herramientas (mejora reportada de `2.28x` en tasa de acierto con `ATEM`).
-- Flujos agenticos y razonamiento multi-paso.
-- Decodificacion especulativa con `DFlash-2` (aceptacion reportada del `66.7%`).
-- Soporte unicamente en ingles.
+- Generacion de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think, con reduccion declarada del 40% en tokens de razonamiento).
+- Generacion de codigo y resolucion de problemas algorítmicos (se mencionan benchmarks de Dijkstra y caminos mas cortos restringidos).
+- Capacidades multimodales de vision: pipeline image-text-to-text con proyector ViT-G/14.
+- Soporte de tool calling y function calling, con enfasis en despacho paralelo de herramientas (mejora declarada de 2,28x en tasa de aprobacion de ATEM).
+- Soporte de agentes y razonamiento multi-paso (agentic, multi-step reasoning).
+- Decodificacion especulativa con drafter DFlash-2 (hasta 440,9 tok/s en una RX 7900 XTX de 24 GB segun el autor).
+- Capacidades multilingues limitadas al ingles (idioma declarado: en).
 
 ## Casos de uso
 
-- Asistentes de codigo en IDE y CLI: el modelo cabe en `14.6 GiB` y reduce el consumo de tokens de razonamiento, por lo que encaja en flujos interactivos donde la latencia percibida importa; la variante `Fast` esta pensada para este escenario.
-- Agentes de resolucion de incidencias en repositorios: el autor audita el base sobre 16 repositorios Docker reales de `deepswe-mini` con `56.25%` de resolucion, lo que lo hace adecuado para tareas de parcheo de codigo con tool calling.
-- Automatizacion de pipelines CI/CD con llamadas a herramientas: el soporte de tool calling paralelo permite orquestar varias acciones (lectura de ficheros, ejecucion de tests, consultas) en un solo turno.
-- Analisis de capturas y diagramas tecnicos: el pipeline `image-text-to-text` con `ViT-G/14` permite extraer informacion de imagenes en flujos de documentacion o soporte.
-- Despliegue en estaciones de trabajo con GPU consumer de 24 GB: la guia del autor indica `~21.0 GiB` de VRAM con trunk, drafter, proyector y KV cache de 16K-32K cargados simultaneamente.
-- Aceleracion de inferencia en Mac o CPU: al ser GGUF para llama.cpp, el modelo puede ejecutarse en Apple Silicon o CPU, y el ahorro de tokens se traduce directamente en tiempo de respuesta menor.
-- Evaluacion de tecnicas de cuantizacion consciente de entrenamiento: el export sin deriva de cuantizacion lo convierte en una referencia practica para investigacion sobre INT4 nativo.
+- Asistente de codigo en IDE o CLI: el modelo puede integrarse en flujos de autocompletado y refactorizacion con contexto de 16K-32K tokens y tool calling, reduciendo el tiempo de respuesta gracias al menor consumo de tokens de razonamiento.
+- Agentes de resolucion de incidencias en repositorios (SWE): segun la model card, el modelo base supera el 56,25% en deepswe-mini (9/16 repositorios Docker resueltos), lo que lo hace adecuado para tareas de parcheo de codigo en entornos reales.
+- Despacho paralelo de herramientas en pipelines de automatizacion: el soporte de tool calling con tasa de aprobacion del 66,7% en DFlash-2 permite orquestar varias llamadas a funciones en paralelo dentro de un agente.
+- Analisis de imagenes y documentos tecnicos: el pipeline image-text-to-text con ViT-G/14 permite describir capturas, diagramas o interfaces y combinarlas con texto en una misma conversacion.
+- Inferencia local en estaciones de trabajo con GPU de consumo: las variantes de 12 GB (EvoPress), 16 GB (IQ3_M) y 24 GB (INT4-Q4_K) permiten desplegar un modelo de 30B en hardware domestico con llama.cpp.
+- Evaluacion de algoritmos y edge cases: la variante Balanced declara 10/10 en una suite de algoritmos dificiles, util para validacion de soluciones y generacion de casos de prueba.
+- Prototipado de asistentes multimodales sin dependencia de la nube: al ejecutarse en llama.cpp con ROCm o CUDA, permite experimentar con vision y agentes en local.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado reportado | Notas |
+| Benchmark | Resultado | Comparativa declarada |
 |---|---|---|
-| deepswe-mini (16 repos Docker) | 56.25% (9/16 resueltos, 622/771 F2P, 79.948/79.948 P2P) | Auditoria del modelo base INT4, no del finetune |
-| Hard Algorithms (variante Balanced) | 10/10 (100%) | Suite de algoritmos dificiles |
-| Tokens de razonamiento (variante Fast) | 12.635 -> 7.593 (-39.9%) | Algoritmos competitivos |
-| Aceptacion de draft DFlash-2 | 66.7% | Tool calling en politica |
-| Tool calling paralelo (ATEM) | 29.2% (v1) -> 66.7% (v2) | Tasa de acierto |
+| deepswe-mini (16 repos Docker) | 56,25% (9/16 resueltos, 622/771 tests F2P, 79.948/79.948 P2P) | Claude Opus 4.8 (max) 55,0%; Muse Spark 1.2 816B (xhigh) 54,69%; GPT-5.6-Luna (xhigh) 54,69%; Qwen3.8-Max 2.4T (xhigh) 45,31% |
+| Tokens de razonamiento (algoritmos competitivos) | 7.593 tokens (Plato-v2-Fast) frente a 12.635 (base) | Reduccion del 39,9%, 1,55x mas rapido en tiempo de respuesta |
+| Aceptacion de borradores DFlash-2 | 66,7% | 29,2% en Plato v1 (mejora de 2,28x en tasa de aprobacion de tool calling) |
+| Suite de algoritmos dificiles (Balanced) | 10/10 (100%) | 1,06x mas rapido que el modelo base |
+| Throughput en RX 7900 XTX (24 GB) | Hasta 440,9 tok/s con DFlash-2 | +20,3% en velocidad de codigo/tool con decodificacion voraz frente a v3 |
+| Deriva de cuantizacion al exportar | 0,0 KL (0,0 de diferencia a nivel de bits) | Segun el autor |
 
-Comparaciones citadas por el autor en deepswe-mini: `Claude Opus 4.8 (max)` 55.0%, `Muse Spark 1.2 816B (xhigh)` 54.69%, `GPT-5.6-Luna (xhigh)` 54.69%, `Qwen3.8-Max 2.4T (xhigh)` 45.31%. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+Los datos provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `~21.0 GiB` con trunk, drafter `DFlash-2`, proyector `ViT-G/14` y KV cache de 16K-32K; `~16.2 GiB` en modo solo texto sin vision ni drafter.
-- GPU recomendadas: cualquier GPU con `24 GB` de VRAM o mas (el autor menciona compatibilidad CUDA y ROCm, con kernel W4A8 para `gfx1100`).
-- Cabe en GPU consumer: si, en tarjetas de 24 GB como la RTX 4090; el modelo esta disenado explicitamente para ese perfil.
-- Opciones de despliegue: llama.cpp (formato nativo), con soporte de `--model-draft` para el drafter DFlash-2; endpoints compatibles segun los tags del repo.
-- Latencia y throughput: el autor cita `40 tok/s` en portatil, `85 tok/s` en Mac Studio y `200+ tok/s` en GPU de escritorio, con una mejora de `1.55x` en tiempo de respuesta por el ahorro de tokens; el drafter aporta `2x-3.5x` en decodificacion especulativa.
+- VRAM estimada para inferencia: aproximadamente 14,6 GiB para los GGUF Fast y Balanced (INT4-Q4_K); perfil de 16 GB con IQ3_M; perfil de 12 GB con EvoPress-12GB; unos 21,0 GiB con tronco de 30B, drafter DFlash-2, proyector ViT-G/14 y KV cache de 16K-32K cargados simultaneamente; unos 16,2 GiB en modo solo texto sin vision ni drafter.
+- GPU recomendadas: RX 7900 XTX de 24 GB (citada con ROCm, hasta 440,9 tok/s con DFlash-2); cualquier GPU con 24 GB o mas para el perfil completo; GPUs de 16 GB y 12 GB para las variantes cuantizadas especificas.
+- Cabe en GPU de consumo: si, en tarjetas de 12, 16 y 24 GB segun la variante elegida; la model card menciona tambien ejecucion en Mac y CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), compatible con endpoints (tag endpoints_compatible), ROCm y CUDA.
+- Latencia y throughput estimados: 440,9 tok/s en RX 7900 XTX con DFlash-2; 1,55x de mejora en tiempo de respuesta frente al modelo base segun el autor; no se publican cifras de latencia para otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Plato-v2 (este) | 30B | 16K-32K (KV) | MITNC-1.0 (deltas) / Apache-2.0 (base) | GGUF en HF | Vision, tool calling, drafter DFlash-2 |
-| Muse-Glimmer-1.5-30B-INT4 (base) | 30B | no disponible | Apache-2.0 | HF | Sin el ajuste de tokens ni el drafter |
-| Muse-Glimmer-1.5-30B-Plato-v2-Heretic | 30B | no disponible | MITNC-1.0 | GGUF en HF | Variante sin censura (KL 0.0073) |
-| Qwen3.8-Max 2.4T | 2.4T | no disponible | no disponible | no disponible | Comparado en deepswe-mini (45.31%) |
+| Muse-Glimmer-1.5-30B-Plato-v2 (este) | 30B | 16K-32K | deepswe-mini 56,25%; 10/10 en algoritmos dificiles (Balanced) | MITNC-1.0 (deltas), Apache-2.0 (base) | GGUF en Hugging Face |
+| Claude Opus 4.8 (max) | no disponible | no disponible | deepswe-mini 55,0% | propietaria | API |
+| Muse Spark 1.2 816B (xhigh) | 816B | no disponible | deepswe-mini 54,69% | no disponible | no disponible |
+| GPT-5.6-Luna (xhigh) | no disponible | no disponible | deepswe-mini 54,69% | propietaria | API |
+| Qwen3.8-Max 2.4T (xhigh) | 2,4T | no disponible | deepswe-mini 45,31% | no disponible | no disponible |
+
+Los datos comparativos proceden de la model card del autor; no se dispone de informacion verificada sobre los modelos alternativos en la fuente proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evaluacion multilingue publicada.
-- Los benchmarks de deepswe-mini corresponden al modelo base INT4 auditado, no al finetune Plato v2; las mejoras del finetune se reportan sobre suites propias (Hard Algorithms, ATEM) sin comparacion externa independiente.
-- La licencia MITNC-1.0 incluye una clausula "No Claude" que restringe el uso con productos de Anthropic; conviene revisar el texto completo antes de uso comercial.
-- Los pesos base son Apache-2.0, pero los deltas y el trabajo de cuantizacion tienen licencia distinta; hay que cumplir ambas.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- El recuento de parametros del repo no esta verificado y no debe usarse para inferir VRAM.
-- El modelo depende de kernels y rutas de llama.cpp especificas (INT4 `q4_K`, drafter DFlash-2); otras herramientas de inferencia pueden no soportar todas las capacidades.
-- No se detallan sesgos conocidos ni datos de entrenamiento, lo que limita la evaluacion de riesgos en produccion.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar entrenado principalmente en ingles, el comportamiento en otros idiomas no esta garantizado.
+- Riesgo de alucinacion: no se reportan evaluaciones de factualidad ni de tasas de alucinacion; los benchmarks publicados se centran en codigo y algoritmos.
+- Limitaciones de contexto o idioma: contexto de 16K-32K tokens y soporte unicamente en ingles; no se mencionan capacidades multilingues.
+- Restricciones de licencia: la licencia MITNC-1.0 (MIT + No Claude) aplica a los deltas, cuantizacion, RL y evaluaciones; los pesos base siguen bajo Apache-2.0. La clausula "No Claude" puede restringir usos concretos que deben revisarse antes de un despliegue comercial.
+- Caveats para produccion: el recuento de parametros no esta verificado; las cifras de rendimiento, aceptacion especulativa y deriva de cuantizacion son declaraciones del autor sin auditoria independiente; el modelo es un ajuste comunitario sobre un modelo base de terceros, por lo que la estabilidad y el soporte dependen del mantenedor.
+- La model card menciona una variante hermana sin censura (Plato-v2-Heretic-Uncensored-GGUF), lo que implica que el modelo principal puede tener filtros de seguridad distintos y conviene evaluarlos antes de exponerlo a usuarios finales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
 - Variante sin censura: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF
-- Coleccion: https://huggingface.co/collections/smoothovalrock/plato-muse-glimmer-15-native-int4-and-heretic-ggufs-6b2750599166be37cabc2400
-- Codigo y kernel W4A8: https://github.com/Clifford-Swartz/platos-key
-- Dataset de evaluacion: https://huggingface.co/datasets/LocalLLaMA/deepswe-mini
+- Coleccion Plato Glimmer 1.5: https://huggingface.co/collections/smoothovalrock/plato-muse-glimmer-15-native-int4-and-heretic-ggufs-6b2750599166be37cabc2400
+- Repositorio GitHub (platos-key y kernel W4A8 gfx1100): https://github.com/Clifford-Swartz/platos-key
+- Dataset deepswe-mini: https://huggingface.co/datasets/LocalLLaMA/deepswe-mini

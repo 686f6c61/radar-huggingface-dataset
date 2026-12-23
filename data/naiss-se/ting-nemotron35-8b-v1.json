@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 44,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": 8489553920,
   "parameters_human": "8.49B",
@@ -57,11 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NAISS | The National Academic Infrastructure for Supercomputing in …",
-      "url": "https://www.naiss.se/",
-      "snippet": "NAISS, in collaboration with HPE and NVIDIA, is organising a five-day, on-site hackathon in Stockholm in April 2027. The purpose is …Read more"
-    }
-  ]
+  "sources": []
 }

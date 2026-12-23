@@ -1,84 +1,80 @@
 # Torofujiwara/Deepseek-V4-Mini-4.9B
 
 ## Resumen
+Deepseek-V4-Mini-4.9B es un modelo de lenguaje de tipo mixture-of-experts (MoE) de 4,92 mil millones de parámetros totales, publicado por el usuario Torofujiwara en Hugging Face. No es un entrenamiento desde cero, sino una réplica por transferencia de pesos (weight transfer) de la arquitectura DeepSeek-V4 extraída de `deepseek-ai/DeepSeek-V4-Flash` (284B totales / 13B activos), recortando tensores a una anchura de 1B y conservando 64 de los 256 expertos enrutados por capa.
 
-Deepseek-V4-Mini-4.9B es un modelo publicado en Hugging Face por el usuario Torofujiwara bajo licencia MIT. El identificador sugiere un modelo de la familia DeepSeek en su hipotetica version V4, en una variante "Mini" con aproximadamente 4.900 millones de parametros, pero la model card no contiene ninguna descripcion tecnica, documentacion de arquitectura ni resultados de evaluacion que permitan confirmar esa correspondencia.
+El modelo conserva las 43 capas originales más el bloque MTP (44 bloques decodificadores), el patrón de tipos de capa SW/CSA/HCA, el tokenizador de V4-Flash con vocabulario de 129.280 tokens y la plantilla de chat oficial. Su propósito declarado es servir como warm-start para fine-tuning a escala ~5B, no como modelo listo para producción: los recortes son con pérdida y no se ha realizado ningún ajuste de instrucciones nuevo.
 
-La informacion disponible se limita a los metadatos del repositorio: licencia MIT, etiqueta de region `us`, cero descargas y cero likes en el momento de la consulta, y una model card reducida a la declaracion de licencia. No se especifican idiomas soportados, pipeline de inferencia, formato de pesos ni contexto maximo.
-
-Por tanto, esta ficha documenta el estado real de la informacion publicada y marca como "no disponible" todos aquellos datos que no aparecen en la fuente. Cualquier uso en produccion requeriria inspeccionar directamente los archivos del repositorio (config.json, tokenizer, pesos) antes de asumir capacidades o requisitos de hardware.
+Es relevante ahora porque permite experimentar con la arquitectura DeepSeek-V4 (MoE con routing por hash, compresores CSA/HCA, mHC) en hardware de consumo, algo inviable con el modelo fuente de 284B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre del repositorio sugiere ~4,9B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE con capas SW/CSA/HCA, routing por hash en capas 0-2, mHC y bloque MTP |
+| Parametros totales | 4.919.831.762 (4,92 B) |
+| Parametros activos | ~0,63 B por token (top-2 expertos enrutados, excluyendo MTP) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | Pesos almacenados en bfloat16; el modelo fuente usaba FP8 (E4M3) y FP4 (E2M1 empaquetado), dequantizados en el recorte. No se declaran cuantizaciones GGUF publicadas |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (7 shards, <= 1,50 GB cada uno; checkpoint de 9,84 GB) |
+
+Datos adicionales: 9.676 tensores, vocabulario de 129.280 tokens (tokenizador de V4-Flash), 43 capas más 1 unidad MTP, 64 expertos enrutados por capa (top-2 activos) más 1 experto compartido. Los expertos enrutados concentran 4,43 B de parámetros (90,0 %). Almacenamiento en bfloat16 con `gate.bias` en float32 y `tid2eid` en int64. Tamaño del repositorio: 9,8 GB.
 
 ## Arquitectura y entrenamiento
+La arquitectura replica la de DeepSeek-V4-Flash: un transformer MoE con 43 capas que conservan su tipo original según el patrón `compress_ratios` (`0,0,4,128,4,128,...`), es decir, capas SW (sliding window), CSA y HCA. Las tres primeras capas (0, 1 y 2) emplean routing por hash mediante la tabla `tid2eid`. Cada capa mantiene 64 expertos enrutados (top-2 activos) más un experto compartido, y se incluye el bloque MTP (multi-token prediction) del modelo fuente. La atención usa prefijo oculto 1024/4096, proyección Q de bajo rango 384/1024, proyección O agrupada con 4 de 8 grupos (rango 384/1024) y dimensión de cabeza 64/512, con selección de cabezas que preserva grupos. Los compresores CSA, HCA e indexer están recortados del fuente sin inicialización aleatoria. El módulo mHC conserva los primeros 1024 de 4096 dimensiones en cada uno de los 4 flujos residuales.
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card. El nombre del repositorio indica "Deepseek-V4-Mini-4.9B", lo que sugiere una variante compacta de la familia DeepSeek, pero no hay confirmacion de si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) u otra topologia, ni de si emplea tecnicas como atencion lineal o decodificacion especulativa.
-
-Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de ajuste supervisado, RLHF o DPO. No hay informacion sobre tokens especiales, plantilla de chat o modo de razonamiento.
+No hay entrenamiento nuevo. Todo tensor es de tipo COPY (180 tensores, 1,9 %, con solo conversión float32→bfloat16) o SLICE (9.496 tensores, 98,1 %, truncamiento determinista); no existen tensores INIT aleatorios. Los expertos se seleccionaron por norma L2 de las filas de `gate.weight` (4096-d) tomando los top-64 de 256 por capa, y las tablas de routing por hash se reindexaron a los nuevos ids con fallback determinista `(prev + 1) mod 64`. Los pesos FP8/FP4 del fuente se dequantizaron a BF16 con la convención de bloques del `inference/convert.py` oficial (escala E8M0 en bloques 128x128 para FP8 y de 32 valores para FP4); las escalas no se almacenan en este checkpoint.
 
 ## Capacidades
-
-- No se documentan capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre vision, audio, modo de pensamiento ni otras capacidades especiales.
+- Generación de texto en formato conversacional: incluye la plantilla de chat oficial de DeepSeek-V4 (`chat_template.jinja` y metadatos GGUF), por lo que el prompting tipo instruct funciona.
+- Razonamiento y código: hereda la estructura del modelo fuente, pero la calidad está degradada por los recortes con pérdida y la ausencia de instruction tuning nuevo.
+- Soporte MoE con routing por hash en las capas iniciales y routing aprendido en el resto.
+- Predicción multi-token mediante el bloque MTP incluido.
+- Capacidades multilingües: no disponible (los idiomas no están declarados).
+- Tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Evaluacion exploratoria de modelos de la familia DeepSeek: el repositorio puede inspeccionarse para comprobar si los pesos y la configuracion son coherentes con el nombre declarado antes de considerarlo en un pipeline.
-- Prototipado academico de bajo coste: con licencia MIT y un tamano nominal de ~4,9B, podria servir como banco de pruebas en entornos de investigacion, siempre que la inspeccion del repositorio confirme que los pesos son funcionales.
-- Comparativas de tokenizadores y plantillas de chat: si el repositorio incluye tokenizer, podria utilizarse para estudiar diferencias de tokenizacion frente a otros modelos de la misma familia.
-- Fine-tuning experimental en GPU de consumo: un modelo de ~4,9B en cuantizacion de 4 bits cabria en GPUs de 16-24 GB, lo que lo hace apto para experimentos de ajuste con LoRA, sujeto a verificacion previa de los archivos.
-- Benchmarking interno de infraestructura de inferencia: util para probar despliegues con vLLM, llama.cpp u Ollama en un entorno controlado, una vez confirmado el formato de pesos.
-- Docencia sobre licencias y publicacion de modelos: el caso ilustra un repositorio con licencia permisiva pero sin documentacion tecnica, util como ejemplo de buenas y malas practicas en model cards.
+- Warm-start para fine-tuning a escala ~5B: el uso principal declarado por el autor. Se parte de pesos ya entrenados (aunque recortados) y se ajusta con datos propios para recuperar la pérdida del recorte, congelando los tensores COPY y entrenando los SLICE.
+- Investigación de arquitecturas MoE de DeepSeek: permite estudiar el routing por hash, los compresores CSA/HCA y el bloque MTP en un modelo de 4,92 B que cabe en una GPU de consumo, algo imposible con el fuente de 284B.
+- Experimentos de destilación o adaptación con LoRA: con ~0,63 B de parámetros activos por token, el coste de inferencia y de ajuste es bajo, adecuado para prototipos académicos.
+- Evaluación comparativa de técnicas de recorte de MoE: al documentar el pipeline de slicing (COPY/SLICE, selección de expertos por norma L2, preservación de grupos de cabezas), sirve como referencia reproducible para estudiar el impacto del recorte.
+- Generación de texto conversacional en pruebas internas: la plantilla de chat embebida permite probar prompts instruct, aunque con calidad degradada respecto al fuente.
+- Base para modelos especializados de nicho: tras fine-tuning, podría adaptarse a tareas concretas (clasificación, resumen, generación de código) con presupuesto de cómputo reducido.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la fuente. Como referencia orientativa para un modelo denso de ~4,9B, en FP16 requeriria del orden de 10 GB de VRAM, en 8 bits unos 5-6 GB y en 4 bits unos 3-4 GB; estos valores son estimaciones basadas en el tamano nominal del nombre y no en datos publicados.
-- GPU recomendadas: no disponible. Por tamano nominal, GPUs de consumo como RTX 3090, RTX 4090 o RTX 4080 serian suficientes en cuantizacion; A100, H100 o L40S para FP16 con margen.
-- Cabe en GPU de consumo: previsiblemente si, en cuantizacion de 4 u 8 bits, condicionado a que el repositorio contenga pesos utilizables.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bfloat16: ~9,84 GB solo de pesos, más overhead de activaciones y caché KV; en la práctica se recomienda una GPU de 24 GB o más para trabajar con comodidad.
+- Cuantización: no se publican versiones GGUF ni cuantizadas; sería necesario generarlas a partir de los safetensors (por ejemplo, con llama.cpp) para reducir la huella a 4-6 GB en Q4/Q5.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para bfloat16; A100/H100 para fine-tuning a mayor escala.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB en bfloat16 (con margen ajustado) y en tarjetas de 12-16 GB si se cuantiza.
+- Opciones de despliegue: transformers (librería declarada); vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible, aunque el formato safetensors y la arquitectura MoE son compatibles con vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Deepseek-V4-Mini-4.9B (Torofujiwara) | no disponible (~4,9B por el nombre) | no disponible | MIT | Repositorio Hugging Face sin descargas ni documentacion |
-| Qwen2.5-7B | 7,6B | 128K | Apache 2.0 | Ampliamente documentado y desplegable |
-| Llama 3.1 8B | 8,0B | 128K | Llama 3.1 Community License | Ampliamente documentado y desplegable |
-| Mistral 7B v0.3 | 7,2B | 32K | Apache 2.0 | Ampliamente documentado y desplegable |
+| Deepseek-V4-Mini-4.9B | 4,92 B / ~0,63 B | no disponible | MIT | Hugging Face (51 descargas) |
+| deepseek-ai/DeepSeek-V4-Flash (fuente) | 284 B / 13 B | no disponible | no disponible | Hugging Face |
+| kshitijthakkar/deepseek-v4-mini-1B-from-flash | ~1,02 B | no disponible | no disponible | Hugging Face |
 
-La comparativa es meramente referencial por rango de tamano: no existen datos publicados del modelo de Torofujiwara que permitan contrastar rendimiento, contexto o calidad frente a estas alternativas.
+Frente al fuente de 284B, este modelo reduce parámetros en un factor de ~58 y parámetros activos en ~20, a costa de calidad por el recorte con pérdida. Frente al slice parcial de 1B anterior, incorpora las 43 capas completas (frente a 24 de 43), 64 expertos por capa (frente a 16 de 256), tensores de compresores e indexer recortados del fuente (frente a inicialización aleatoria) y tablas de routing por hash reindexadas de forma determinista.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos de entrenamiento, tokenizer ni plantilla de chat.
-- El nombre del repositorio sugiere una relacion con la familia DeepSeek que no esta verificada; no debe asumirse que sea un modelo oficial de DeepSeek.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Riesgo de alucinacion y sesgos: no evaluables sin documentacion ni benchmarks.
-- Licencia MIT: permisiva para uso comercial, pero la ausencia de documentacion impide conocer restricciones derivadas de los datos de entrenamiento o de posibles pesos de terceros.
-- Fecha de creacion declarada en 2026-12-18: conviene verificar la autenticidad y procedencia de los archivos antes de cualquier despliegue.
-- En produccion, no debe adoptarse sin auditar los archivos del repositorio (config.json, safetensors/GGUF, tokenizer) y sin ejecutar evaluaciones propias.
+- Calidad degradada: los recortes son con pérdida y no hubo instruction tuning nuevo; el propio autor advierte de un rendimiento inferior en chat y código respecto al fuente de 284B hasta que se fine-tune.
+- Sin escalas de cuantización: los tensores FP8/FP4 del fuente se dequantizaron a BF16 y las escalas no se almacenan, lo que impide reproducir exactamente la cuantización original.
+- Idiomas no declarados: no hay información sobre cobertura multilingüe.
+- Contexto desconocido: la longitud de contexto no está especificada en la información disponible.
+- Riesgo de alucinación: al ser un modelo sin ajuste de instrucciones, es esperable un comportamiento conversacional inestable y propenso a errores.
+- Licencia MIT: permite uso comercial, pero al derivar de DeepSeek-V4-Flash conviene verificar las condiciones del modelo fuente.
+- Adopción mínima: 51 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria ni benchmarks publicados.
+- Uso previsto: warm-start para fine-tuning, no despliegue directo en producción.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Torofujiwara/Deepseek-V4-Mini-4.9B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/Torofujiwara/Deepseek-V4-Mini-4.9B
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash
+- Slice parcial anterior: https://huggingface.co/kshitijthakkar/deepseek-v4-mini-1B-from-flash

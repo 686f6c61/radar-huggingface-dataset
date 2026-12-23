@@ -5,7 +5,7 @@
   "author": "huzaifh02",
   "url": "https://huggingface.co/huzaifh02/shayar-gpt",
   "created_at": "2026-12-06T19:40:50.000Z",
-  "updated_at": "2026-12-13T08:00:27.000Z",
+  "updated_at": "2026-12-19T09:14:41.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,6 +22,7 @@
     "character-level",
     "ghazal",
     "ur",
+    "fa",
     "license:mit",
     "region:us"
   ],
@@ -30,8 +31,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 249248460,
-  "storage_human": "249 MB",
+  "storage_bytes": 294151605,
+  "storage_human": "294 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

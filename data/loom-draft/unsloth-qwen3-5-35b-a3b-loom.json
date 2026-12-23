@@ -4,8 +4,8 @@
   "slug": "loom-draft-unsloth-qwen3-5-35b-a3b-loom",
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/unsloth-Qwen3.5-35B-A3B-loom",
-  "created_at": "2026-11-19T14:44:51.000Z",
-  "updated_at": "2026-11-27T16:59:42.000Z",
+  "created_at": "2026-12-17T05:07:19.000Z",
+  "updated_at": "2026-12-20T20:49:03.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,27 +13,20 @@
   "languages": [],
   "tags": [
     "loom",
-    "loom-serve",
     "gguf",
     "strix-halo",
-    "radeon-r9700",
-    "speculative-decoding",
-    "dflash",
-    "vision",
-    "image-text-to-text",
-    "loom-target-set",
     "base_model:unsloth/Qwen3.5-35B-A3B-GGUF",
     "base_model:finetune:unsloth/Qwen3.5-35B-A3B-GGUF",
     "license:mit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 42,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 31981925,
-  "storage_human": "32 MB",
+  "storage_bytes": 42419567,
+  "storage_human": "42 MB",
   "context_length": null,
   "base_model": "unsloth/Qwen3.5-35B-A3B-GGUF",
   "formats": [
@@ -42,22 +35,22 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-12-16T12:31:31.471Z",
-  "removal_pattern": "author_purge",
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
   "sources": [
     {
-      "title": "Free screen recorder for Mac and PC | Loom",
-      "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
-    },
-    {
       "title": "Log in to Loom | Loom",
       "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
+    },
+    {
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
     },
     {
       "title": "Moins mais mieux · Loom",
@@ -65,14 +58,14 @@
       "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
-      "title": "Vêtements Homme · Loom",
-      "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
-      "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
-    },
-    {
       "title": "Loom | Messagerie vidéo professionnelle | Atlassian",
       "url": "https://www.atlassian.com/fr/software/loom",
-      "snippet": "La messagerie vidéo Loom vous aide à communiquer sur des tâches complexes grâce à une expérience d'enregistrement visuel …Read more"
+      "snippet": "Une vidéo Loom permet d'enregistrer rapidement les points à communiquer et de les visionner encore plus rapidement. Cela nous …"
+    },
+    {
+      "title": "La boutique - Loom",
+      "url": "https://www.loom.fr/fr-fr/pages/boutique",
+      "snippet": "Nous n’avons pas trop pour ambition de recouvrir la France de boutiques Loom, les centres-villes du pays se ressemblent déjà …"
     }
   ]
 }

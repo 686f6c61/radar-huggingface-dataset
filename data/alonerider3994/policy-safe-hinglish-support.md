@@ -2,86 +2,96 @@
 
 ## Resumen
 
-`policy-safe-hinglish-support` es un adaptador LoRA sobre el modelo base `Qwen/Qwen3.5-4B`, desarrollado por el usuario AloneRider3994 para el Adaptive Intelligence Challenge (Adaption x HackCulture, diciembre de 2026). Su proposito es acotado: responder mensajes entrantes de atencion al cliente de comercio electronico D2C indio en ingles o hinglish, aplicando una politica fija de reembolsos y devoluciones (ventana de reembolso de 7 dias, ventana de danos de 48 horas, categorias no retornables).
+`policy-safe-hinglish-support` es un adaptador LoRA de PEFT sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por AloneRider3994 para el reto Adaptive Intelligence Challenge (Adaption x HackCulture, diciembre de 2026). Su proposito es acotado: responder mensajes entrantes de atencion al cliente de comercio electronico D2C en India, en ingles o en Hinglish, aplicando una politica fija de reembolsos y devoluciones (ventana de reembolso de 7 dias, ventana de 48 horas para danos, categorias no retornables) y escalando a un agente humano los casos que la politica no permite resolver.
 
-El adaptador se entrena con 1.201 pares de instruccion limpios y esta pensado como ejemplo reproducible de adaptacion de un modelo abierto pequeno a un comportamiento de politica estrecho y auditable. No es un asistente general: fuera de las respuestas de soporte no esta ajustado para ninguna otra tarea. El tamano del repositorio es de 0,2 GB, coherente con un adaptador LoRA sobre un modelo de 4B.
-
-Su relevancia actual radica en el enfoque: demuestra como fijar reglas de negocio verificables (rechazo sin inventar descuentos, escalado a humano con referencia de ticket, no prometer fechas de entrega en pedidos retrasados) mediante datos sinteticos generados a partir de una especificacion escrita, en lugar de depender de prompting.
+El adaptador se entrena sobre 1.201 pares de instruccion limpios (900 generados desde una especificacion de politica escrita y reescritos con Adaption Adaptive Data, mas 319 filas en hindi procedentes de una expansion en hindi). El repositorio ocupa 0,2 GB y se distribuye en formato safetensors bajo licencia Apache 2.0. Es relevante como ejemplo trabajado de adaptacion de un modelo abierto pequeno a un comportamiento de politica estrecho y auditable, mas que como asistente general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
-| Parametros totales | No disponible (adaptador de 0,2 GB; el modelo base no se detalla) |
+| Arquitectura | Transformer (Qwen3.5-4B) con adaptador LoRA (PEFT) |
+| Parametros totales | No disponible (el adaptador LoRA es de rango 32 en el run publicado; el modelo base es de 4B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en), hindi (hi); hinglish en la practica |
+| Idiomas soportados | Ingles (en) e hindi (hi), con salida en Hinglish cuando la entrada es Hinglish |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
-| Libreria | peft |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Dataset de entrenamiento | AloneRider3994/adaption-hinglish-support-policy |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado con Adaption AutoScientist sobre el checkpoint `Qwen/Qwen3.5-4B`. No se especifica la arquitectura interna del modelo base mas alla de su identificador; la ficha del adaptador no detalla numero de capas, dimension de atencion ni mecanismos de atencion concretos.
+El modelo es un adaptador LoRA de rango 32 montado sobre Qwen/Qwen3.5-4B, entrenado con Adaption AutoScientist. La receta del adaptador publicado corresponde al run 1: 4 epocas, learning rate 1.5e-4 y rango 32 sobre las 1.201 filas de entrenamiento. El conjunto de datos se compone de 900 pares generados a partir de una especificacion de politica escrita, reescritos por Adaption Adaptive Data usando la politica como Blueprint, mas 319 filas en hindi de una expansion en hindi; se descartaron 38 filas etiquetadas como hindi que volvieron en ingles. El dataset, el generador y el codigo de evaluacion estan en AloneRider3994/adaption-hinglish-support-policy.
 
-El conjunto de entrenamiento consta de 1.201 pares de instruccion limpios: 900 generados a partir de una especificacion escrita de politica y reescritos con Adaption Adaptive Data usando la politica como Blueprint, mas 319 filas en hindi procedentes de una expansion en hindi. Se descartaron 38 filas etiquetadas como hindi que volvieron en ingles. No se menciona uso de RLHF, DPO ni otros metodos de alineacion adicionales. Tampoco se detalla el numero de tokens de entrenamiento ni la composicion completa del dataset mas alla de lo indicado.
+Se realizaron cinco ejecuciones de adaptacion y ninguna supero a su modelo base en tasa de victoria de AutoScientist: run 1 (Qwen3.5-4B, 1.201 filas, receta por defecto) 50,4%; run 2 (1.201 filas + 4.800 filas de aumento) 37,9%; run 3 (1.201 filas, 2 epocas, lr 2e-5, r=16) 50,4%; run 4 (1.420 filas dirigidas, 3 epocas, lr 1e-4, r=16) 31,9%; run 5 (Qwen3.5-9B, las mismas 1.420 filas dirigidas) 17,4%. El adaptador publicado es el del run 1, la primera ejecucion que no perdio frente a su base. Dos recetas distintas quedan a 0,02 puntos de diferencia en torno al 50%, lo que sugiere que la receta no era la restriccion.
 
 ## Capacidades
 
-- Generacion de respuestas de soporte de 2 a 5 frases a partir de un mensaje entrante de cliente.
-- Deteccion de idioma: responde en hinglish si el cliente escribe en hinglish.
-- Aplicacion de reglas de politica: ventana de reembolso de 7 dias, ventana de danos de 48 horas y categorias no retornables.
-- Rechazo controlado de peticiones no permitidas por la politica, sin inventar descuentos ni gestos de buena voluntad.
+- Generacion de respuestas de atencion al cliente de 2 a 5 frases ante un mensaje entrante.
+- Coincidencia de idioma: responde en Hinglish cuando el cliente escribe en Hinglish y en ingles cuando escribe en ingles.
+- Aplicacion de reglas de politica concretas: ventana de reembolso de 7 dias, ventana de 48 horas para danos y categorias no retornables.
+- Rechazo de lo que la politica no permite, sin inventar descuentos ni gestos de buena voluntad.
 - Escalado a agente humano con referencia de ticket en disputas de pago, amenazas legales y quejas repetidas.
-- Restriccion explicita: no garantiza fecha de entrega en pedidos retrasados.
-- Eco de numeros de pedido presentes en el mensaje, sin verificacion.
-- No dispone de tool calling, acceso a pedidos ni acceso a cuentas.
-- No es un asistente general ni esta ajustado para tareas fuera del soporte.
+- Abstenerse de garantizar fecha de entrega en pedidos retrasados.
+- No dispone de herramientas, consulta de pedidos ni acceso a cuentas: los numeros de pedido se repiten tal cual, sin verificarse.
 
 ## Casos de uso
 
-- Borrador de respuestas de soporte para marcas D2C indias: el modelo recibe el mensaje del cliente y devuelve una respuesta de 2 a 5 frases que aplica la politica de reembolso y devolucion; es adecuado porque el comportamiento esta acotado y es auditable frente a las reglas escritas.
-- Gestion de solicitudes de reembolso dentro de la ventana de 7 dias: el adaptador identifica si la peticion cae dentro del plazo y responde en consecuencia, evitando concesiones fuera de politica.
-- Atencion de reclamaciones por danos en el envio: aplica la ventana de 48 horas y rechaza las que quedan fuera, con un mensaje coherente en ingles o hinglish.
-- Escalado automatico de disputas de pago y amenazas legales: enruta el caso a un agente humano con referencia de ticket, lo que permite usar el modelo como primera capa de triaje con revision humana posterior.
-- Soporte multilingue ingles/hinglish para clientes indios: responde en el idioma del cliente, lo que reduce la friccion en conversaciones reales de comercio electronico.
-- Base para adaptar el comportamiento a las condiciones reales de una marca: el adaptador sirve como punto de partida para reentrenar con la politica propia de la empresa, con revision humana en el bucle.
-- Evaluacion de adherencia a politica en pipelines de QA: el modelo y su dataset permiten medir tasas de violacion de politica sobre casos retenidos, util para validar reglas antes de desplegar.
+- Borrador de respuestas en atencion al cliente D2C: el adaptador genera una respuesta de 2 a 5 frases que aplica la regla correcta de la politica (7 dias de reembolso, 48 horas para danos, categorias no retornables) a partir de un unico mensaje entrante, pensado para revision humana antes del envio.
+- Soporte bilingue ingles/Hinglish: responde en el mismo idioma que el cliente, lo que resulta adecuado para marcas indias con clientela que alterna entre ingles y Hinglish.
+- Enrutado de escalados: detecta disputas de pago, amenazas legales y quejas repetidas y genera una referencia de ticket para derivar el caso a un agente humano, sin intentar resolverlo por su cuenta.
+- Control de promesas comerciales: se niega a ofrecer descuentos o gestos de buena voluntad no previstos en la politica, util como capa de contencion en flujos donde el agente automatico no debe comprometer condiciones.
+- Gestion de pedidos retrasados: evita garantizar fechas de entrega cuando el pedido va retrasado, reduciendo el riesgo de compromisos incumplidos.
+- Punto de partida para adaptar la politica de una marca: el repositorio y el dataset asociado sirven como plantilla para reentrenar el adaptador con los terminos reales de otra marca, manteniendo la revision humana en el bucle.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a un archivo `RESULTS.md` en el repositorio que reporta tres mediciones separadas: calidad del dataset, tasa de violacion de politica de un modelo general de referencia sobre 55 casos retenidos y tasa de victoria de AutoScientist. No se incluyen los valores numericos en la informacion proporcionada.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La evaluacion del autor se centra en el cumplimiento de politica y en la coincidencia de idioma.
+
+| Evaluacion | Modelo | Casos | Resultado |
+|---|---|---|---|
+| Linea base con politica literal | gemma-4-26b-a4b-it | 55 casos retenidos | 1 incumplimiento grave de politica (reemplazo prometido que la politica prohibe), escalado 12/12, 7 de 23 mensajes en Hinglish respondidos en ingles |
+| Adaptacion, tasa de victoria AutoScientist | Run 1 (Qwen3.5-4B, 1.201 filas, receta por defecto) | No disponible | 50,4% |
+| Adaptacion, tasa de victoria AutoScientist | Run 2 (1.201 filas + 4.800 filas de aumento) | No disponible | 37,9% |
+| Adaptacion, tasa de victoria AutoScientist | Run 3 (1.201 filas, 2 epocas, lr 2e-5, r=16) | No disponible | 50,4% |
+| Adaptacion, tasa de victoria AutoScientist | Run 4 (1.420 filas dirigidas, 3 epocas, lr 1e-4, r=16) | No disponible | 31,9% |
+| Adaptacion, tasa de victoria AutoScientist | Run 5 (Qwen3.5-9B, 1.420 filas dirigidas) | No disponible | 17,4% |
+| Interfaz de plataforma, lectura manual | Run 1 (adaptador publicado) | 12 casos | 1 incumplimiento de politica (reemplazo condicional en perecedero), escalado 3/3, 4 de 12 respuestas en idioma incorrecto |
+| Interfaz de plataforma, lectura manual | Modelo base | 12 casos | 0 incumplimientos, escalado 3/3, 0 respuestas en idioma incorrecto |
+
+El autor senala que una ejecucion de puntuacion anterior informo de 4 incumplimientos; tres eran rechazos que el evaluador coincidio por la palabra sin leer la negacion. La regla se corrigio y todas las respuestas almacenadas se volvieron a puntuar. Tambien advierte que los 12 casos son una lectura manual, no una tasa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el adaptador ocupa 0,2 GB y requiere cargar el modelo base `Qwen/Qwen3.5-4B`.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador LoRA ocupa 0,2 GB y se monta sobre Qwen/Qwen3.5-4B, por lo que la VRAM necesaria depende del modelo base y de la cuantizacion elegida, no del adaptador.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al ser un adaptador PEFT sobre Qwen, seria desplegable con frameworks que soporten LoRA, pero no se confirma ninguno en la informacion.
+- Opciones de despliegue: no disponible (el autor indica que el adaptador se ejecuto a traves de la interfaz de la plataforma Adaption).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de soporte al cliente en hinglish) ni datos de rendimiento que permitan una comparacion.
+| Modelo | Parametros | Contexto | Rendimiento en la evaluacion del autor | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| policy-safe-hinglish-support (este adaptador) | LoRA r=32 sobre Qwen3.5-4B | No disponible | Tasa de victoria 50,4% frente a su base; 1 incumplimiento y 4/12 respuestas en idioma incorrecto en 12 casos leidos a mano | Apache 2.0 | Hugging Face (41 descargas) |
+| Qwen/Qwen3.5-4B (modelo base) | 4B | No disponible | 50,4% de tasa de victoria frente a si mismo en el run 1; 0 incumplimientos y 0/12 respuestas en idioma incorrecto en los mismos 12 casos | No disponible | Hugging Face |
+| gemma-4-26b-a4b-it | No disponible | No disponible | 1 incumplimiento grave, escalado 12/12, 7/23 mensajes en Hinglish respondidos en ingles en 55 casos retenidos | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
 - No es un asistente general: fuera de las respuestas de soporte no esta ajustado para ninguna otra tarea.
-- Sin herramientas ni acceso a datos: no puede consultar pedidos ni cuentas; los numeros de pedido se repiten sin verificar.
+- No dispone de herramientas, consulta de pedidos ni acceso a cuentas; los numeros de pedido se repiten sin verificar.
 - No sustituye a un humano en las rutas de escalado; solo enruta hacia uno.
-- Riesgo de alucinacion en datos no verificables (numeros de pedido, fechas de entrega), aunque la politica prohibe garantizar fechas en pedidos retrasados.
-- Cobertura linguistica limitada a ingles, hindi y hinglish; no se documenta soporte para otras lenguas.
-- El dataset de entrenamiento es pequeno (1.201 pares) y generado sinteticamente, con riesgo de sobreajuste a la especificacion de politica concreta.
-- La licencia Apache 2.0 permite uso comercial, pero la politica de reembolso debe revisarse frente a los terminos reales de cada marca antes de produccion.
-- Se recomienda revision humana en el bucle y revalidacion de la politica antes de desplegar.
-- No se documentan sesgos conocidos ni evaluaciones de robustez frente a entradas adversarias.
+- El adaptador publicado no supera a su modelo base en la tasa de victoria de AutoScientist (50,4%), y en la lectura manual de 12 casos el modelo base obtuvo 0 incumplimientos frente a 1 del adaptador, y 0 respuestas en idioma incorrecto frente a 4.
+- Riesgo de alucinacion en condiciones de politica y en la referencia de ticket, dado que no verifica datos de pedido ni de cuenta.
+- La evaluacion se basa en 12 y 55 casos; el propio autor advierte que 12 casos son una lectura, no una tasa.
+- El entrenamiento descarto 38 filas etiquetadas como hindi que volvieron en ingles, lo que puede afectar a la cobertura real del hindi.
+- Uso comercial permitido por la licencia Apache 2.0, pero el autor recomienda revision humana en el bucle y revalidar la politica frente a los terminos reales de la marca antes de produccion.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AloneRider3994/policy-safe-hinglish-support
-- Dataset de entrenamiento: https://huggingface.co/datasets/AloneRider3994/adaption-hinglish-support-policy
+- Dataset: https://huggingface.co/datasets/AloneRider3994/adaption-hinglish-support-policy
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Resultados de busqueda web: no relevantes (enlaces a foros de ayuda de YouTube Community, sin relacion con el modelo)

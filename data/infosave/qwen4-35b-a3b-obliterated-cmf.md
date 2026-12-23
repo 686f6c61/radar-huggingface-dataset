@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OBLITERATED-cmf es una cuantización en formato CMF del modelo Qwen4-35B-A3B-OBLITERATED, una versión con los mecanismos de rechazo eliminados (abliterated) del Qwen4-35B-A3B de Qwen. Se trata de un modelo de mezcla de expertos (MoE) con 35.000 millones de parámetros totales, aproximadamente 3.000 millones activos por token y una tabla de embeddings n-gram de 20.500 millones de parámetros adicionales. El repositorio lo publica el usuario infosave y contiene el modelo de texto como dos ficheros CMF independientes para `cortiq`, un motor de inferencia escrito en Rust sin Python ni frameworks de aprendizaje automático.
+Qwen4-35B-A3B-OBLITERATED-cmf es una version cuantizada en formato CMF del modelo Qwen4-35B-A3B-OBLITERATED, una variante del Qwen4-35B-A3B de Qwen a la que se han eliminado los mecanismos de rechazo (abliterated) sin fine-tuning posterior. El modelo original es un mixture-of-experts con 35.000 millones de parametros totales, unos 3.000 millones activos por token y una tabla de embeddings n-gram de 20.500 millones de parametros. Esta ficha corresponde a la conversion realizada por infosave para `cortiq`, un motor de inferencia escrito en Rust sin dependencias de Python ni de frameworks de ML.
 
-La relevancia de esta ficha radica en dos aspectos: por un lado, ofrece una vía de despliegue de un MoE de 35B en una GPU de 24 GB mediante cuantización q4tp; por otro, documenta métricas medidas de velocidad y calidad frente al modelo base original. El autor reporta que la perplejidad es un 2,2 % superior en prosa inglesa y un 1,5 % superior en código Rust respecto al Qwen4-35B-A3B original cuantizado en el mismo formato.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo MoE de 35B en GPU de consumo o en portatiles Apple Silicon gracias a la cuantizacion q4tp (los expertos y la tabla n-gram en 4 bits, atencion y embeddings en q8_2f, routers y normas en f16), con un archivo principal de 31,4 GB que cabe en una NVIDIA L4 de 24 GB. Incluye ademas una cabeza de borrador (draft head) para decodificacion especulativa que eleva el throughput de 47-58 tok/s a 81-111 tok/s en esa GPU.
 
-La licencia es Apache 2.0 y el idioma declarado es únicamente inglés. El contexto por defecto del servidor es de 32.768 tokens, configurable mediante la variable de entorno `CMF_MAX_SEQ`.
+El modelo esta pensado para generacion de texto en ingles, con soporte de modo de razonamiento configurable, plantilla de chat oficial de Qwen4 y API compatible con OpenAI a traves del servidor de `cortiq`. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con atención, Gated DeltaNet, hyper-connections y tabla de embeddings n-gram |
-| Parametros totales | 35B (más 20,5B de la tabla de embeddings n-gram) |
-| Parametros activos | Aproximadamente 3B por token |
+| Arquitectura | Transformer MoE (mixture-of-experts) con Gated DeltaNet y hyper-connections |
+| Parametros totales | 35B (mas tabla de embeddings n-gram de 20,5B) |
+| Parametros activos | ~3B por token |
 | Longitud de contexto | 32.768 tokens por defecto (configurable con `CMF_MAX_SEQ`) |
-| Tipos de cuantizacion | q4tp (expertos enrutados, compartidos y tabla n-gram) y q8_2f (todas las matrices); hyper-connections, normas y routers en f16 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | q4tp (expertos y tabla n-gram en 4 bits; atencion, Gated DeltaNet, embeddings y lm_head en q8_2f; hyper-connections, normas y routers en f16) y q8_2f (todas las matrices en q8_2f; resto en f16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (ficheros `.cmf` y `.mtp.cmf` para el draft head) |
+| Formato de pesos | CMF (dos archivos por cuantizacion: modelo principal y cabeza de borrador `.mtp.cmf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos derivada de Qwen4-35B-A3B, con 35B parámetros totales y unos 3B activos por token. La model card del modelo base indica que los pesos fueron editados sin fine-tuning para eliminar los mecanismos de rechazo (abliterated). La arquitectura incluye atención, capas Gated DeltaNet, hyper-connections, routers y una tabla de embeddings n-gram de 20,5B parámetros. En la cuantización q4tp, los expertos enrutados y compartidos y la tabla n-gram se almacenan en q4tp, mientras que atención, Gated DeltaNet, embeddings y `lm_head` usan q8_2f; hyper-connections, normas y routers se mantienen en f16.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, a los que se suma una tabla de embeddings n-gram de 20.500 millones de parametros. La model card menciona componentes especificos como Gated DeltaNet, hyper-connections, routers y normas, lo que indica una arquitectura hibrida que combina capas de atencion con mecanismos de estado recurrente o lineal. La variante OBLITERATED fue producida por OBLITERATUS mediante edicion directa de pesos para eliminar el comportamiento de rechazo, sin fine-tuning posterior.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica destacable en este repositorio es el uso de un draft head (`.mtp.cmf`) para decodificación especulativa en decodificación greedy, que acelera la generación de forma significativa en GPU. El modelo conserva la plantilla de chat oficial de Qwen4 y soporta niveles de esfuerzo de razonamiento (`xhigh`, `high`, `low`, `off`), con `high` como valor por defecto, además de la opción `--no-think` para respuestas directas.
+Esta publicacion no entrena el modelo: convierte los pesos originales a formato CMF para el motor `cortiq`. La cuantizacion q4tp mantiene en q8_2f las partes sensibles (atencion, Gated DeltaNet, embeddings y `lm_head`) y en f16 las hyper-connections, normas y routers, mientras que los expertos enrutados, los compartidos y la tabla n-gram pasan a 4 bits. Segun las mediciones del autor, la perplejidad resultante es un 2,2 % superior a la del modelo base en prosa en ingles y un 1,5 % superior en codigo Rust, evaluado sobre 1.024 tokens. Se incluye una cabeza de borrador de 520 MB (q4tp) o 911 MB (q8_2f) para decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto en inglés con soporte de modo de razonamiento configurable (etiquetas think y niveles de esfuerzo `xhigh`, `high`, `low`, `off`).
-- Generación de código: el autor evalúa el modelo con tareas de escritura de funciones Python y Rust.
-- Decodificación especulativa mediante draft head en GPU para decodificación greedy.
-- Servidor con API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/models`).
-- Plantilla de chat oficial de Qwen4 incluida en los ficheros.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües más allá del inglés.
+- Generacion de texto en ingles con plantilla de chat oficial de Qwen4.
+- Modo de razonamiento configurable mediante `--reasoning-effort` con niveles `xhigh`, `high` (por defecto), `low` y `off`, ademas de `--no-think` para respuestas directas.
+- Generacion de codigo: la model card incluye ejemplos en Python y mediciones sobre codigo Rust.
+- Tool calling y function calling con el formato `tool_calls` de OpenAI.
+- Soporte de agentes mediante la Responses API en `/v1/responses`, con funciones, streaming y `previous_response_id`.
+- Decodificacion especulativa con cabeza de borrador `.mtp.cmf` para decodificacion greedy en CUDA y a cualquier temperatura en Mac.
+- Servidor HTTP compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/models`) con interfaz web integrada.
+- Capacidades multilingues limitadas al ingles segun la metadata del repositorio.
 
 ## Casos de uso
 
-- Generación de código en local: el modelo puede escribir funciones Python o Rust en un equipo con GPU de 24 GB usando el fichero q4tp, con velocidades de 81 a 111 tok/s con draft head, adecuado para asistentes de programación autoalojados.
-- Asistente de chat autoalojado sin censura: al ser una versión abliterated, resulta adecuado para entornos de investigación que necesitan respuestas sin rechazos por política de contenido, siempre que se asuma la responsabilidad legal y ética del despliegue.
-- Servidor de inferencia compatible con OpenAI: mediante `cortiq serve` se expone una API compatible con clientes existentes, útil para integrar el modelo en aplicaciones que ya consumen la API de OpenAI.
-- Procesamiento de prompts largos: con 32.768 tokens de contexto por defecto y tiempos de primer token de 2,67 s para 5.289 tokens y 9,92 s para 17.232 tokens en una L4, es viable para tareas de resumen o análisis de documentos extensos.
-- Evaluación de cuantizaciones: el repositorio incluye dos niveles (q4tp y q8_2f) con hashes SHA-256 y la herramienta `cortiq verify`, lo que facilita estudios comparativos de calidad y rendimiento entre cuantizaciones.
-- Despliegue en hardware modesto: el fichero q4tp cabe en una GPU de 24 GB con un pico de 20,8 GiB, lo que permite ejecutar un MoE de 35B en tarjetas como la L4 o la RTX 4090.
-- Investigación sobre modelos abliterated: útil para estudiar el efecto de la eliminación de rechazos en la calidad del modelo, con métricas de perplejidad publicadas frente al original.
+- Asistente de programacion local: el modelo genera funciones y fragmentos de codigo (Python, Rust) con modo de razonamiento desactivable para respuestas rapidas; en una L4 con la cabeza de borrador alcanza 81-111 tok/s, adecuado para autocompletado interactivo en IDE.
+- Agente autonomo con tool calling: la Responses API con `previous_response_id` y `tool_calls` en formato OpenAI permite encadenar llamadas a herramientas en flujos multi-paso sin adaptadores adicionales.
+- Servidor de chat privado en hardware de consumo: en un MacBook Pro M5 de 32 GB el modelo q4tp decodifica a 45-52 tok/s y procesa prompts de 6.000 tokens a 540-610 tok/s, lo que permite desplegar un asistente local sin enviar datos a la nube.
+- Procesamiento de documentos largos: la ventana configurable de hasta 32.768 tokens por defecto permite resumir o analizar conversaciones y ficheros extensos en una sola pasada.
+- Evaluacion de modelos sin censura en investigacion: al tratarse de una variante abliterated, es util para estudiar el comportamiento de modelos con rechazo eliminado y comparar perplejidad frente al original (2,2 % en prosa, 1,5 % en codigo).
+- Integracion en pipelines CI/CD: el servidor OpenAI-compatible se puede invocar desde scripts para revision de codigo, generacion de tests o explicacion de diffs, con `temperature: 0` para salidas deterministas.
+- Despliegue en entornos sin Python: al ejecutarse con `cortiq` (binario Rust), encaja en contenedores minimos o sistemas donde no se quiere instalar PyTorch ni CUDA toolkit completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica mediciones de velocidad y calidad en una NVIDIA L4 (24 GB), con cortiq 0.9.36 y CUDA:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las unicas metricas proporcionadas son de velocidad y perplejidad relativa:
 
-| Prompt (tokens) | Primer token (s) | Decodificación con draft head (tok/s) | Decodificación sin draft head (tok/s) |
-|---:|---:|---:|---:|
-| 116 | 0,13 | 108,8 | 57,9 |
-| 1.467 | 0,73 | 92,2 | 57,5 |
-| 5.289 | 2,67 | 92,5 | 53,1 |
-| 17.232 | 9,92 | 81,2 | 47,8 |
-
-- Memoria pico en GPU: 20,8 GiB con draft head y 19,8 GiB sin él.
-- En una ejecución greedy de 256 tokens con `cortiq run`, el draft head elevó la decodificación de 58,0 a 114,0 tok/s, con 165 de 196 borradores aceptados.
-- Calidad frente a Qwen4-35B-A3B original (q4tp, mismos 1.024 tokens): perplejidad un 2,2 % superior en prosa inglesa y un 1,5 % superior en código Rust.
-- q8_2f no cabe en la L4 con 52 GB de RAM y se ejecutó en CPU a 1,1 tok/s.
-- Los draft heads solo funcionan en GPU; en CPU con 8 vCPU no se generó ningún borrador.
+| Metrica | Valor |
+|---|---|
+| Perplejidad vs. Qwen4-35B-A3B original (prosa en ingles) | +2,2 % |
+| Perplejidad vs. Qwen4-35B-A3B original (codigo Rust) | +1,5 % |
+| Decodificacion en NVIDIA L4 (24 GB), q4tp con draft head | 81-111 tok/s |
+| Decodificacion en NVIDIA L4, q4tp sin draft head | 47-58 tok/s |
+| Lectura de prompt de 5.289 tokens en L4 | 2,7 s |
+| Memoria pico en L4 (q4tp) | 20,8 GiB |
+| Decodificacion en MacBook Pro M5 (32 GB), Metal | 52 tok/s (codigo), 45 tok/s (prosa, temp. 0,7) |
+| Lectura de prompt de 6.000 tokens en M5 | 540-610 tok/s |
+| Decodificacion en Mac M4 (24 GB, sin caber en memoria) | 10 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20,8 GiB en pico con el fichero q4tp y draft head; 19,8 GiB sin draft head. El fichero q8_2f requiere 64 GB de memoria o más.
-- GPU recomendadas: NVIDIA L4 (24 GB) es la plataforma medida por el autor; cualquier GPU con 24 GB o más debería poder ejecutar q4tp, aunque no se han publicado mediciones en otras tarjetas.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB como la RTX 4090, aunque no hay mediciones publicadas en esa tarjeta.
-- Opciones de despliegue: `cortiq` (motor en Rust) con soporte CUDA, Vulkan, DX12 o Metal; modo servidor con API compatible con OpenAI; se requiere cortiq 0.9.29 o superior.
-- Latencia y throughput: primer token de 0,13 s para 116 tokens y 9,92 s para 17.232 tokens; decodificación de 81 a 111 tok/s con draft head y de 47 a 58 tok/s sin él en una L4.
-- En CPU: q8_2f a 1,1 tok/s en la configuración medida; los draft heads no funcionan en CPU.
+- VRAM para q4tp: el archivo principal ocupa 31,4 GB en disco; en una L4 de 24 GB el pico medido es de 20,8 GiB, por lo que cabe en GPUs de 24 GB.
+- VRAM para q8_2f: el archivo principal ocupa 56,5 GB; la model card indica que necesita 64 GB de memoria o mas.
+- GPUs recomendadas: NVIDIA L4 (medida oficial), cualquier GPU con 24 GB o mas para q4tp; para q8_2f se requiere una GPU que aloje el archivo completo (A100 80 GB, H100, etc.).
+- Apple Silicon: MacBook Pro M5 de 32 GB ejecuta q4tp con Metal a 45-52 tok/s; un Mac M4 de 24 GB, aunque el archivo excede su memoria, sigue decodificando a 10 tok/s.
+- Opciones de despliegue: `cortiq` (CLI y servidor HTTP compatible con OpenAI) con backends CUDA, Metal, Vulkan y DX12. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: lectura de prompts a 540-610 tok/s en M5 y 2,7 s para 5.289 tokens en L4; decodificacion segun la tabla de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-OBLITERATED-cmf (este) | 35B totales, ~3B activos, +20,5B n-gram | 32.768 por defecto | Apache 2.0 | Hugging Face, formato CMF para cortiq |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B totales, ~3B activos | no disponible | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | no disponible | Hugging Face |
-| infosave/Qwen4-35B-A3B-cmf | 35B totales, ~3B activos | 32.768 por defecto | no disponible | Hugging Face, formato CMF para cortiq |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada. La única comparación cuantitativa publicada es la perplejidad frente al Qwen4-35B-A3B original en q4tp (2,2 % peor en inglés y 1,5 % peor en Rust).
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-OBLITERATED-cmf (este) | 35B totales, ~3B activos | 32.768 por defecto (configurable) | Apache 2.0 | Hugging Face, formato CMF | Cuantizado q4tp/q8_2f, con draft head |
+| Qwen4-35B-A3B-OBLITERATED | 35B totales, ~3B activos | no disponible | no disponible | Hugging Face | Modelo base sin cuantizar de este repo |
+| Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | no disponible | Hugging Face | Modelo original de Qwen, con rechazo activo |
+| infosave/Qwen4-35B-A3B-cmf | 35B totales, ~3B activos | no disponible | no disponible | Hugging Face | Version CMF del original; comparte cabezas de borrador con este modelo |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: los mecanismos de rechazo han sido eliminados editando los pesos, lo que implica que el modelo puede generar contenido dañino o inapropiado sin filtros. El despliegue en producción requiere controles externos.
-- Sesgos conocidos: no se documentan sesgos específicos, pero al derivar de un modelo entrenado principalmente en inglés y sin datos de entrenamiento publicados, es probable que herede los sesgos del modelo base.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad; como cualquier modelo de lenguaje, puede generar información falsa con apariencia plausible.
-- Limitaciones de idioma: solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Limitaciones de contexto: el contexto por defecto es de 32.768 tokens; no se indica si el modelo soporta ventanas mayores.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la condición de modelo abliterated puede conllevar responsabilidades legales según la jurisdicción.
-- Caveat de decodificación especulativa: en CUDA, una respuesta greedy con draft head puede divergir de la obtenida sin él tras unas frases.
-- Dependencia de herramienta: el formato CMF solo es compatible con el motor `cortiq`; no se indica conversión a GGUF ni soporte en vLLM, llama.cpp u Ollama.
-- El fichero q8_2f no cabe en GPU de 24 GB y requiere 64 GB de memoria o más.
-- Los draft heads solo funcionan en GPU.
+- El modelo ha sido sometido a abliteration (eliminacion de rechazo mediante edicion de pesos), por lo que puede producir contenido que el modelo original rechazaria; no es adecuado para aplicaciones donde se requieran filtros de seguridad del propio modelo.
+- La edicion de pesos sin fine-tuning puede degradar la coherencia en dominios sensibles; la perplejidad aumenta un 2,2 % en prosa y un 1,5 % en codigo respecto al original.
+- Solo soporta ingles segun la metadata del repositorio; el rendimiento en otros idiomas no esta documentado.
+- El contexto por defecto es de 32.768 tokens; conversaciones mas largas requieren ajustar `CMF_MAX_SEQ` y mas memoria.
+- Requiere el motor `cortiq` (Rust) version 0.9.29 o superior (0.9.59 en Mac); no es compatible con ecosistemas Python como transformers, vLLM o llama.cpp.
+- El servidor no verifica API key por defecto; con `--host 127.0.0.1` queda restringido a local, pero exponerlo en red sin proteccion es responsabilidad del operador.
+- La cuantizacion q4tp introduce perdida de precision en expertos y tabla n-gram; para maxima fidelidad hay que usar q8_2f, que exige 64 GB de memoria.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad en la informacion disponible.
+- El repositorio ocupa 89,4 GB en total por incluir ambas cuantizaciones y sus cabezas de borrador.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/infosave/Qwen4-35B-A3B-OBLITERATED-cmf
 - Modelo base: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
 - Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio CMF: https://github.com/infosave2007/cmf
-- Repositorio relacionado: https://huggingface.co/infosave/Qwen4-35B-A3B-cmf
-- Perfil del autor: https://huggingface.co/infosave
+- Repositorio del motor CMF: https://github.com/infosave2007/cmf
+- Documentacion del servidor: https://github.com/infosave2007/cmf/blob/master/docs/SERVER.md
 - Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Version CMF del modelo original: https://huggingface.co/infosave/Qwen4-35B-A3B-cmf
+- Perfil del autor: https://huggingface.co/infosave

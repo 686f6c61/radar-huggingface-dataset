@@ -40,5 +40,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Manako - World Models for Business.",
+      "url": "https://manako.ai/",
+      "snippet": "Manako is building World Models for Business. Using existing cameras, it identifies physical events on every site and starts the …"
+    },
+    {
+      "title": "Optique Manako - Opticien à Vern-sur-Seiche",
+      "url": "https://www.optique-manako.fr/",
+      "snippet": "Bienvenue chez Optique Manako à Vern-sur-Seiche. Découvrez nos services dédiés à la vision : contrôle visuel, lunettes, …"
+    },
+    {
+      "title": "Manako | One-Punch Man Wiki | Fandom",
+      "url": "https://onepunchman.fandom.com/wiki/Manako",
+      "snippet": "Manako (マナコ, Manako; Viz: Oculette) is a mysterious being and a former member of the Monster Association. She was taken …"
+    }
+  ]
 }

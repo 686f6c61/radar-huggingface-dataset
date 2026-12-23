@@ -226,11 +226,10 @@
     "eval-results",
     "endpoints_compatible",
     "deploy:sagemaker",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 649,
-  "downloads_30d": 5656098,
+  "downloads_30d": 5684519,
   "trending_score": 21,
   "parameters": 241734912,
   "parameters_human": "241.7M",

@@ -2,131 +2,119 @@
 
 ## Resumen
 
-KYC Name-Mismatch Judge v6 es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por AryanM121 con la herramienta AutoScientist de Adaption. Resuelve un problema muy concreto del sector financiero indio: decidir si dos nombres de cliente, potencialmente escritos en sistemas de escritura distintos (latino, devanagari, tamil, telugu, bengali o gujarati), corresponden a la misma persona. La salida es un objeto JSON con una decisión entre tres clases (`SAME`, `NEEDS_PROOF`, `DIFFERENT`) y una justificación textual.
+El modelo `AryanM121/kyc-name-match-judge-qwen3.5-4b-v6` es un adaptador LoRA (PEFT) sobre el modelo base `Qwen/Qwen3.5-4B`, entrenado por el usuario AryanM121 con la plataforma AutoScientist de Adaption. Su proposito es actuar como juez de coincidencia de nombres en procesos de KYC (Know Your Customer) en la India: recibe dos nombres escritos en latin, devanagari, tamil, telugu, bengali o gujarati y devuelve una decision estructurada (`SAME`, `NEEDS_PROOF` o `DIFFERENT`) junto con una justificacion.
 
-El modelo esta pensado para autoalojarse dentro de la red de un banco o entidad financiera, de modo que los nombres de los clientes no salgan de las instalaciones. Con 4.000 millones de parametros en el modelo base y un adaptador LoRA de rango 64, cabe en una unica GPU T4 (unos 10 GB de VRAM en fp16) o incluso en CPU mediante la version GGUF Q8_0 (4,5 GB de archivo). La version v6 corrige la principal debilidad de la v5: los pares de nombres entre escrituras que difieren en una sola letra (Kumar frente a कुमारी, Rana frente a Rane, Alam frente a Azam).
+La relevancia practica del modelo radica en su enfoque de despliegue local: al ser un adaptador de 0,4 GB sobre un base de 4B, puede ejecutarse en una unica GPU (o incluso en CPU mediante GGUF), lo que permite a entidades financieras procesar nombres de clientes sin sacarlos de su red. La version v6 corrige la debilidad principal de v5: los pares de nombres en scripts distintos que difieren en una sola letra (por ejemplo, Kumar frente a कुमारी o Rana frente a Rane).
 
-La relevancia actual radica en que demuestra que un modelo pequeno ajustado con LoRA puede superar a un modelo de razonamiento de 397.000 millones de parametros en una tarea vertical concreta, con una reduccion de dos ordenes de magnitud en tokens de salida (unos 19 frente a 2.148 por par) y sin exponer datos personales a una API externa.
+El modelo se distribuye con licencia Apache 2.0, soporta seis idiomas (ingles, hindi, tamil, telugu, bengali y gujarati) y esta etiquetado con el pipeline `image-text-to-text`, aunque su uso documentado es exclusivamente textual para comparacion de nombres.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con adaptador LoRA (r=64, alpha=128, dropout=0,05) sobre Qwen/Qwen3.5-4B |
-| Parametros totales | 4B en el modelo base; adaptador LoRA con 128 capas `lora_A.default` |
+| Arquitectura | Transformer (Qwen3.5-4B) con adaptador LoRA (PEFT) |
+| Parametros totales | 4B (modelo base); adaptador LoRA con r=64, alpha=128, dropout=0,05 y 128 capas LoRA |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (verificado); fp16 en el adaptador PEFT; fp32 en CPU para v5 |
+| Tipos de cuantizacion | fp16, NF4 (4-bit), GGUF Q8_0 |
 | Idiomas soportados | Ingles (en), hindi (hi), tamil (ta), telugu (te), bengali (bn), gujarati (gu) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) y GGUF Q8_0 |
-| Libreria | peft |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 0,4 GB |
-| Modelo base | Qwen/Qwen3.5-4B |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF disponible en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 64 y alpha 128 con dropout 0,05 montado sobre Qwen/Qwen3.5-4B. Se entreno durante 3 epocas con una tasa de aprendizaje maxima de 2e-4, elegida por AutoScientist en una ejecucion de 3 iteraciones con una tasa de victoria mejor de 0,6243 (run `f8868b6a-738b-4901-a5ba-5679773191ed`). El adaptador anade 128 capas `lora_A.default`; la model card advierte que hay que cargarlo con `AutoModelForImageTextToText`, porque `AutoModelForCausalLM` descarta silenciosamente todas las capas LoRA en Qwen3.5.
+El modelo es un adaptador LoRA sobre `Qwen/Qwen3.5-4B`, una arquitectura transformer de 4.000 millones de parametros. El adaptador tiene rango 64, alpha 128 y dropout 0,05, con 128 capas LoRA que deben cargarse mediante `PeftModel` sobre el modelo base. La model card advierte que `AutoModelForCausalLM` descarta silenciosamente las 128 capas LoRA en Qwen3.5, por lo que es obligatorio usar `AutoModelForImageTextToText`.
 
-El conjunto de entrenamiento tiene 18.999 filas: las 15.576 de la v5 mas 3.423 pares minimos entre escrituras extraidos del split de entrenamiento de AI4Bharat Aksharantar (licencia CC-BY 4.0). De esos 3.423 pares, 1.924 son `DIFFERENT` (sufijo de genero, vocal final, una consonante), 1.000 son variantes `SAME` en la misma escritura y 499 son variantes ortograficas `SAME`. El solapamiento normalizado de tokens con los siete conjuntos de test es cero. No se menciona en la informacion disponible el uso de RLHF, DPO ni datos de vision, pese a que el pipeline declarado es image-text-to-text.
+El entrenamiento se realizo con AutoScientist (run `f8868b6a-738b-4901-a5ba-5679773191ed`), 3 iteraciones, mejor win rate de 0,6243, 3 epocas y learning rate maximo de 2e-4. El dataset consta de 18.999 filas: las 15.576 de v5 mas 3.423 pares minimos cross-script extraidos del split de entrenamiento de AI4Bharat Aksharantar (licencia CC-BY 4.0), compuestos por 1.924 pares `DIFFERENT` (sufijo de genero, vocal final, una consonante), 1.000 variantes `SAME` de mismo script y 499 variantes ortograficas `SAME`. El solapamiento normalizado de tokens con los 7 conjuntos de test es 0.
+
+La innovacion tecnica destacable es el enfoque de evaluacion: dos conjuntos ciegos congelados (document formats y Aksharantar-blind-200) fueron construidos y hasheados antes de existir los datos de entrenamiento del modelo evaluado, lo que reduce el riesgo de contaminacion.
 
 ## Capacidades
 
-- Clasificacion de pares de nombres en tres clases: `SAME`, `NEEDS_PROOF` y `DIFFERENT`, con salida JSON estructurada (`{"decision": ..., "reason": ...}`).
-- Emparejamiento de entidades entre sistemas de escritura: latin, devanagari, tamil, telugu, bengali y gujarati.
-- Manejo de transliteraciones y variantes ortograficas (por ejemplo, Prakash/Prakas, Sourabh/Sourav).
-- Deteccion de pares minimos entre escrituras que difieren en una sola letra (Kumar frente a कुमारी, Rana frente a Rane, Alam frente a Azam).
-- Simetria: intercambiar el nombre A y el nombre B solo cambio 2 de 180 respuestas en el conjunto de formatos de documento (frente a 6 en la v5).
-- Reflexividad: `judge(A, A)` devuelve `SAME` en 60 de 60 nombres en 6 escrituras.
-- Guardas opcionales en `strict_mode.py`: `xscript_guard` (reduce los falsos aceptados entre escrituras del 46,2 % al 21,2 % en Aksharantar-230 y del 42,0 % al 17,0 % en blind-200, medido sobre la v5) y guarda de simetria (desacuerdo -> `NEEDS_PROOF`).
-- Generacion con modo de pensamiento desactivado y decodificacion codiciosa (greedy).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso en la informacion disponible.
+- Clasificacion de pares de nombres en tres categorias: `SAME`, `NEEDS_PROOF` y `DIFFERENT`, con justificacion textual.
+- Comparacion cross-script entre latin, devanagari, tamil, telugu, bengali y gujarati, incluyendo transliteracion implicita.
+- Deteccion de pares minimos que difieren en una sola letra, sufijo de genero o vocal final.
+- Salida estructurada en JSON (`{"decision": ..., "reason": ...}`).
+- Generacion muy concisa: mediana de aproximadamente 19 tokens de salida por par, frente a 2.148 tokens del Qwen3.5-397B con razonamiento.
+- Modo de pensamiento desactivado recomendado (greedy, thinking off) para inferencia.
+- Guardas opcionales en `strict_mode.py`: guarda cross-script (`xscript_guard`) y guarda de simetria (si intercambiar A y B produce decisiones distintas, devuelve `NEEDS_PROOF`).
+- Propiedad de reflexividad verificada: `judge(A, A)` devuelve `SAME` en 60 de 60 nombres en 6 scripts.
 
 ## Casos de uso
 
-- Verificacion de identidad en el alta de clientes (onboarding KYC): el modelo compara el nombre del documento oficial con el nombre declarado por el cliente y devuelve `SAME`, `NEEDS_PROOF` o `DIFFERENT`, lo que permite automatizar la aprobacion de coincidencias exactas y enrutar a revision humana solo los casos dudosos.
-- Conciliacion entre documentos en distintos sistemas de escritura: en un banco indio, un pasaporte en latin y un documento en devanagari o tamil pueden compararse directamente; el modelo alcanza un 98,8 % de macro-F1 y un 0,0 % de falsos aceptados en el conjunto cross-script de 330 pares.
-- Revision de sanciones y listas de vigilancia: para descartar falsos positivos de listas de sanciones, el modelo distingue entre variantes ortograficas legitimas y nombres realmente distintos, reduciendo el volumen de alertas enviadas a analistas.
-- Procesamiento de formularios y documentos escaneados: el conjunto de formatos de documento (180 pares, ciego y congelado) obtiene un 100,0 % de macro-F1 y un 0,0 % de falsos aceptados, lo que lo hace apto para pipelines de extraccion de documentos.
-- Despliegue en el perimetro del banco: al caber en una T4 con unos 10 GB de VRAM en fp16 o ejecutarse en CPU con el GGUF Q8_0 de 4,5 GB, los nombres de los clientes no salen de la red interna, a diferencia de una llamada a una API externa.
-- Clasificacion masiva por lotes en CPU: con unos 19 tokens de salida por par (frente a 2.148 del modelo de 397B con razonamiento), el coste por par es minimo y permite procesar colas de verificacion retroactiva de clientes existentes.
-- Integracion en pipelines de CI/CD de reglas de cumplimiento: la salida JSON determinista y la decodificacion greedy permiten usar el modelo como un componente verificable dentro de pruebas automatizadas de sistemas de identidad.
+- Verificacion de identidad en onboarding bancario: el modelo compara el nombre del documento de identidad con el nombre declarado por el cliente y devuelve `SAME`, `NEEDS_PROOF` o `DIFFERENT`, permitiendo automatizar la primera revision sin exponer datos personales fuera de la red del banco.
+- Procesamiento de documentos KYC en multiples scripts: al soportar latin, devanagari, tamil, telugu, bengali y gujarati, puede emparejar nombres de documentos oficiales indios con formularios en ingles sin requerir transliteracion manual previa.
+- Revision de listas de sanciones y PEP: el modelo puede usarse como filtro de falsos positivos al comparar nombres de clientes con entradas de listas de vigilancia, reduciendo alertas innecesarias antes de la revision humana.
+- Despliegue en sucursales con hardware limitado: con 4,5 GB en GGUF Q8_0 y ejecucion en CPU, es viable en entornos sin GPU dedicada, como sucursales rurales o sistemas legacy.
+- Auditoria de decisiones KYC: la salida incluye una justificacion textual, lo que facilita el registro de trazas para cumplimiento normativo y revisiones posteriores.
+- Integracion en pipelines de resolucion de entidades: el modelo puede alimentar un sistema de entity resolution que consolide registros duplicados de clientes entre bases de datos con distintos alfabetos.
+- Evaluacion de calidad de datos: puede detectar variantes ortograficas legitimas (por ejemplo, diferencias de transliteracion) frente a nombres genuinamente distintos, util para limpieza de bases de datos de clientes.
 
 ## Benchmarks y rendimiento
 
-Resultados de macro-F1 y porcentaje de falsos aceptados sobre conjuntos de test:
+Resultados de macro-F1 y porcentaje de falsos positivos (false-accept %) en los conjuntos de evaluacion:
 
-| Conjunto de test | Fuzzy | Qwen3.5-397B (razonamiento) | v5 4B | v6 4B |
+| Test set | Fuzzy | Qwen3.5-397B (reasoning) | v5 4B | v6 4B |
 |---|---|---|---|---|
 | test_v1 (440) | 54,3 / 11,2 | no ejecutado | 99,2 / 0,0 | 100,0 / 0,0 |
 | test_v2 (440) | 54,2 / 13,3 | no ejecutado | 99,8 / 0,0 | 99,1 / 0,0 |
 | cross-script (330) | 16,4 / 0,0 | 96,1 / 0,5 | 98,2 / 1,4 | 98,8 / 0,0 |
 | OOD India (150), diagnostico | 45,7 / 21,0 | 85,9 / 14,0 | 88,7 / 15,0 | 94,1 / 3,0 |
-| Formatos de documento (180), ciego congelado | 45,0 / 30,0 | 97,8 / 2,5 | 98,3 / 1,7 | 100,0 / 0,0 |
+| Document formats (180), ciego congelado | 45,0 / 30,0 | 97,8 / 2,5 | 98,3 / 1,7 | 100,0 / 0,0 |
 
-Resultados sobre los conjuntos Aksharantar (precision y nombres distintos aceptados):
+Resultados en conjuntos Aksharantar (precision / nombres distintos aceptados como iguales):
 
-| Conjunto Aksharantar | Fuzzy | Qwen3.5-397B | v5 4B | v6 4B |
+| Conjunto | Fuzzy | Qwen3.5-397B | v5 4B | v6 4B |
 |---|---|---|---|---|
-| Aksharantar-230, diagnostico | 34,8 % / 0 de 80 | no ejecutado | 81,7 % / 37 de 80 | 95,7 % / 8 de 80 |
-| Aksharantar-blind-200, ciego congelado | 50,0 % / 0 de 100 | 73,5 % / 40 de 100 | 76,0 % / 42 de 100 | 94,0 % / 5 de 100 |
+| Aksharantar-230, diagnostico | 34,8% / 0 de 80 | no ejecutado | 81,7% / 37 de 80 | 95,7% / 8 de 80 |
+| Aksharantar-blind-200, ciego congelado | 50,0% / 0 de 100 | 73,5% / 40 de 100 | 76,0% / 42 de 100 | 94,0% / 5 de 100 |
 
-Pruebas pareadas (McNemar exacto, intervalo de confianza bootstrap sobre la diferencia de F1):
+Verificacion en Kaggle T4 (cuantizacion y VRAM):
 
-| Comparacion | Diferencia F1 | p-valor |
-|---|---|---|
-| test_v1 (440): v6 vs v5 | +0,8 [0,0; 1,9] | 0,25 |
-| test_v2 (440): v6 vs v5 | -0,7 [-1,5; 0,0] | 0,25 |
-| cross-script (330): v6 vs v5 | +0,6 [-1,0; 2,5] | 0,727 |
-| cross-script (330): v6 vs 397B | +2,7 [0,8; 4,8] | 0,000311 |
-| OOD India (150): v6 vs v5 | +5,4 [-0,1; 10,8] | 0,0963 |
-| OOD India (150): v6 vs 397B | +8,2 [1,6; 14,4] | 0,0146 |
-| Formatos de documento (180): v6 vs v5 | +1,7 [0,0; 4,0] | 0,25 |
-| Formatos de documento (180): v6 vs 397B | +2,2 [0,5; 5,0] | 0,125 |
-| Aksharantar-230: v6 vs v5 | +12,1 [8,4; 16,1] | 4,66e-10 |
-| Aksharantar-blind-200: v6 vs v5 | +12,4 [8,5; 16,6] | 4,41e-08 |
-| Aksharantar-blind-200: v6 vs 397B | +13,6 [9,4; 18,0] | 1,31e-08 |
+| Modelo | test_v1 | test_v2 | cross-script | OOD | docformat | Aksharantar-230 | Blind-200 | VRAM |
+|---|---|---|---|---|---|---|---|---|
+| v6 4B fp16 | 100,0/0,0 | 99,1/0,0 | 98,8/0,0 | 94,1/3,0 | 100,0/0,0 | 95,7% / 8 de 80 | 94,0% / 5 de 100 | 10,1 GB |
+| v6 4B NF4 | 99,7/0,0 | 98,7/0,0 | 97,9/0,5 | 95,4/4,0 | 99,4/0,0 | 96,5% / 4 de 80 | 93,0% / 5 de 100 | 4,7 GB |
+| v5 4B fp16 | 99,2/0,0 | 99,8/0,0 | 98,2/1,4 | 88,7/15,0 | 98,3/1,7 | 82,6% / 36 de 80 | 76,5% / 41 de 100 | 10,1 GB |
 
-La v6 se evaluo como GGUF Q8_0 fusionado a traves de llama.cpp (greedy, sin modo de pensamiento); la v5 en CPU en fp32. Q8_0 igualo exactamente a fp32 en el test de formatos de documento para la v5. Los dos conjuntos ciegos se construyeron y hashearon antes de que existiera el modelo que evaluan. OOD India y Aksharantar-230 se usaron para detectar debilidades entre versiones, por lo que son diagnosticos y no ciegos.
+Tests pareados destacados (McNemar exacto, IC bootstrap sobre la diferencia de F1): en Aksharantar-blind-200, v6 frente a v5 mejora +12,4 F1 [8,5; 16,6] con p = 4,41e-08; v6 frente a 397B mejora +13,6 F1 [9,4; 18,0] con p = 1,31e-08. En cross-script (330), v6 frente a 397B mejora +2,7 F1 [0,8; 4,8] con p = 0,000311. En OOD India, v6 frente a 397B mejora +8,2 F1 [1,6; 14,4] con p = 0,0146. Las diferencias frente a v5 en test_v1, test_v2, cross-script y document formats no son estadisticamente significativas (p >= 0,25).
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 10 GB en fp16 en una GPU T4 para el modelo fusionado; el adaptador PEFT sobre el base de 4B requiere el mismo orden de magnitud.
-- GGUF Q8_0: archivo de 4,5 GB, ejecutable en CPU.
-- GPU recomendadas: NVIDIA T4 (verificado con el cuaderno T4 de la model card); no se especifican otras GPU en la informacion disponible.
-- Cabe en GPU de consumo: no se detalla en la informacion disponible; por tamano (4B en fp16, ~10 GB), una GPU con 12-16 GB de VRAM deberia poder alojarlo, aunque no esta verificado en la model card.
-- Opciones de despliegue: transformers con PEFT (`AutoModelForImageTextToText` + `PeftModel`), llama.cpp (GGUF) y Ollama (Modelfile con `temperature 0`, `num_predict 64` y `"think": false` en `/api/chat`). Ollama se verifico con el archivo Q8_0 de la v5, de la misma arquitectura.
-- Latencia y throughput: no disponibles; la model card solo indica unos 19 tokens de salida por par frente a 2.148 del modelo de 397B con razonamiento.
+- VRAM estimada: 10,1 GB en fp16; 4,7 GB en cuantizacion NF4; 4,5 GB de archivo GGUF Q8_0 que puede ejecutarse en CPU.
+- GPU recomendadas: funciona en una unica NVIDIA T4 (verificado en Kaggle), asi como en GPUs de 16 GB o superiores (RTX 4090, A100, H100). En consumer GPU cabe en RTX 4090 en fp16 y en GPUs de 8 GB en NF4.
+- Cabe en consumer GPU: si, en fp16 en tarjetas de 12 GB o mas; en NF4 en tarjetas de 8 GB.
+- Opciones de despliegue: llama.cpp mediante GGUF Q8_0 (verificado con resultados identicos a fp16 en los conjuntos de test), transformers con PEFT (`PeftModel` sobre `AutoModelForImageTextToText`), y despliegue en CPU para entornos sin GPU.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La mediana de tokens de salida por par es de aproximadamente 19, lo que sugiere baja carga de generacion por inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro-F1 (cross-script) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Blind-200 (acc / FA) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KYC Name-Match Judge v6 (Qwen3.5-4B LoRA) | 4B | no disponible | 98,8 / 0,0 | Apache 2.0 | Hugging Face (adaptador y GGUF) |
-| KYC Name-Match Judge v5 | 4B | no disponible | 98,2 / 1,4 | Apache 2.0 | Hugging Face |
-| Qwen3.5-397B con razonamiento | 397B | no disponible | 96,1 / 0,5 | no disponible | API alojada |
-| Emparejamiento difuso (fuzzy, linea base) | no aplica | no aplica | 16,4 / 0,0 | no aplica | no aplica |
+| kyc-name-match-judge v6 (este) | 4B + LoRA | no disponible | 94,0% / 5 de 100 | Apache 2.0 | Hugging Face (adaptador y GGUF) |
+| kyc-name-match-judge v5 | 4B + LoRA | no disponible | 76,0% / 42 de 100 | Apache 2.0 | Hugging Face |
+| Qwen3.5-397B (reasoning) | 397B | no disponible | 73,5% / 40 de 100 | no disponible | no disponible |
+| Fuzzy matching (baseline clasico) | no aplica | no aplica | 50,0% / 0 de 100 | no aplica | no aplica |
 
-La comparativa se limita a los modelos evaluados en la model card: la v5, el modelo base de 397B con razonamiento y una linea base de emparejamiento difuso. No se proporcionan datos de otros modelos de la misma categoria en la informacion disponible.
+El modelo v6 supera tanto a su version anterior (v5) como al modelo de 397B con razonamiento en el conjunto ciego Aksharantar-blind-200, con una huella de memoria de aproximadamente 10 GB frente al servidor multi-GPU necesario para el 397B.
 
 ## Limitaciones y advertencias
 
-- Los nombres de entrenamiento son sinteticos o provienen de Aksharantar; los formatos de documento son reales.
-- Las escrituras fuera de las seis soportadas (gurmukhi, odia, malayalam, kannada) no se han probado.
-- En Aksharantar-blind-200, 5 de 100 nombres distintos siguen aceptandose como `SAME`. Conviene mantener una persona en el bucle para decisiones `SAME` con nombres casi identicos o activar las guardas.
-- En test_v2 la v6 obtiene 99,1 frente al 99,8 de la v5 (ambas medidas como Q8_0, p = 0,25): rechazo 4 variantes ortograficas latinas (Prakash/Prakas, Sourabh/Sourav). Son errores del lado seguro, que se envian a revision humana.
-- La guarda de simetria (desacuerdo -> `NEEDS_PROOF`) solo reduce el F1 en formatos de documento (100,0 -> 98,9), ya que la v6 tiene 0 falsos aceptados ahi.
-- Hay que cargar el adaptador con `AutoModelForImageTextToText`; `AutoModelForCausalLM` descarta silenciosamente las 128 capas LoRA en Qwen3.5.
-- El pipeline declarado es image-text-to-text, pero no hay evidencia en la informacion disponible de capacidades de vision en el adaptador.
-- No se documentan sesgos concretos ni riesgos de alucinacion mas alla de los falsos aceptados medidos; la salida es JSON corto y determinista con decodificacion greedy.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B tiene su propia licencia que debe verificarse por separado (no disponible en esta informacion).
+- El modelo esta especializado exclusivamente en comparacion de nombres para KYC indio; no es un modelo generalista y su uso fuera de ese dominio no esta validado.
+- La evaluacion OOD India (150 pares) es diagnostica, no ciega, y muestra un 3,0% de falsos positivos en v6; en escenarios fuera de distribucion los errores pueden aumentar.
+- El pipeline declarado es `image-text-to-text`, pero no hay evidencia en la model card de capacidades de vision utilizadas; el uso documentado es textual.
+- Es obligatorio cargar con `AutoModelForImageTextToText`; usar `AutoModelForCausalLM` descarta silenciosamente las 128 capas LoRA.
+- La generacion debe hacerse con thinking off y greedy; no se documentan resultados con otras configuraciones de decodificacion.
+- La guarda de simetria en `strict_mode.py` reduce el F1 de 100,0 a 98,9 en document formats, aunque elimina el riesgo de respuestas asimetricas.
+- El modelo puede devolver `NEEDS_PROOF` en casos ambiguos; en produccion debe combinarse con revision humana para decisiones de rechazo.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-4B tiene sus propias condiciones que deben verificarse.
+- No se dispone de informacion sobre sesgos demograficos o linguisticos mas alla de los conjuntos de evaluacion publicados.
 
 ## Enlaces
 
-- Hugging Face (adaptador PEFT): https://huggingface.co/AryanM121/kyc-name-match-judge-qwen3.5-4b-v6
-- Hugging Face (GGUF Q8_0): https://huggingface.co/AryanM121/kyc-name-match-judge-qwen3.5-4b-v6-GGUF
-- Codigo y evidencia: https://github.com/AryanMashalkar/kyc-name-match-judge
+- Hugging Face (adaptador): https://huggingface.co/AryanM121/kyc-name-match-judge-qwen3.5-4b-v6
+- Hugging Face (GGUF): https://huggingface.co/AryanM121/kyc-name-match-judge-qwen3.5-4b-v6-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Conjunto de datos: https://huggingface.co/datasets/AryanM121/indian-kyc-name-pairs-v6
-- Aksharantar (AI4Bharat, CC-BY 4.0): no se proporciona URL en la informacion disponible.
+- Dataset: https://huggingface.co/datasets/AryanM121/indian-kyc-name-pairs-v6
+- Repositorio de codigo y evidencia: https://github.com/AryanMashalkar/kyc-name-match-judge
+- Notebook de verificacion en Kaggle: https://www.kaggle.com/code/aryanmashalkar/kyc-name-match-judge-v6-verify

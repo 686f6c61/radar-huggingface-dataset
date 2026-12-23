@@ -5,7 +5,7 @@
   "author": "Tileward-Inc",
   "url": "https://huggingface.co/Tileward-Inc/Tileward-GLM-5.3-Flash",
   "created_at": "2026-09-19T18:17:19.000Z",
-  "updated_at": "2026-12-13T03:27:44.000Z",
+  "updated_at": "2026-12-17T04:34:06.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

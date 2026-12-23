@@ -24,11 +24,10 @@
     "arxiv:2202.03829",
     "license:cc-by-4.0",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 850,
-  "downloads_30d": 1834542,
+  "downloads_30d": 1816075,
   "trending_score": 14,
   "parameters": null,
   "parameters_human": null,

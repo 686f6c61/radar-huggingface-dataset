@@ -2,87 +2,96 @@
 
 ## Resumen
 
-MiMS-Mix-128M es un modelo fundacional de series temporales de 128 M de parámetros desarrollado por EINK (vinculado al repositorio Taihuachen-cfair/MiMS), diseñado para forecasting cuantílico multivariante. Su tarea no es generar texto, sino predecir nueve cuantiles (0,1 a 0,9) por cada paso temporal, lo que permite obtener intervalos de predicción calibrados en una sola pasada en lugar de una única estimación puntual.
+MiMS-Mix-128M es un modelo fundacional de series temporales desarrollado por EINK (Taihuachen-cfair) y presentado en AAAI 2027. Se trata de un encoder de 128,8 millones de parametros entrenado para forecasting cuantilico: predice nueve cuantiles (0,1 a 0,9) por cada paso temporal, lo que permite obtener intervalos de prediccion calibrados en lugar de una unica estimacion puntual.
 
-El modelo se preentrenó con Mismatch-Guided Mask Sampling (MiMS), enmascarado mixto y BulkCal, técnicas orientadas a reducir el desajuste entre las coordenadas enmascaradas y las del objetivo durante el preentrenamiento. Se distribuye en cinco checkpoints de una misma ejecución de entrenamiento (pasos 20.000 a 100.000), cada uno con 515 MB de pesos en FP32, y se publica bajo licencia Apache 2.0 con pesos en safetensors.
+El modelo se preentreno con una metodologia propia denominada Mismatch-Guided Mask Sampling (MiMS), combinada con enmascaramiento mixto (mixed masking) y un procedimiento llamado BulkCal. El articulo asociado (arXiv 2612.30136) aborda el problema del desajuste de coordenadas objetivo inducido por el enmascaramiento en el preentrenamiento de series temporales, un sesgo que degrada la calidad de las representaciones aprendidas.
 
-Su relevancia práctica está en que ofrece forecasting probabilístico cuantílico con un modelo de tamaño medio que puede ejecutarse en CPU, algo útil para pipelines de previsión de demanda, energía o tráfico donde los intervalos de confianza importan más que la predicción puntual.
+Es relevante porque los modelos fundacionales de series temporales con salida cuantilica siguen siendo escasos en abierto, y este se distribuye con licencia Apache 2.0 y pesos en FP32 (515 MB por checkpoint), lo que facilita su inspeccion, ajuste fino y despliegue en entornos de produccion sin restricciones comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder para series temporales (detalles internos no disponibles) |
-| Parametros totales | 128.773.952 (128 M) |
+| Arquitectura | Encoder de series temporales (detalles internos no disponibles) |
+| Parametros totales | 128.773.952 (128,8 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de inferencia usa 512 observaciones diarias y predice 32 días) |
-| Tipos de cuantizacion | No disponible; pesos publicados en FP32 |
-| Idiomas soportados | No aplica (modelo numérico de series temporales) |
+| Longitud de contexto | No disponible (el ejemplo de inferencia usa 512 observaciones diarias) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP32) |
+| Idiomas soportados | No aplica (modelo numerico de series temporales) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (FP32, 515 MB por checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-MiMS-Mix-128M es un encoder de series temporales de 128 M de parámetros que produce, por cada paso temporal, nueve cuantiles (0,1, 0,2, …, 0,9). El preentrenamiento emplea tres componentes declarados por el autor: Mismatch-Guided Mask Sampling (MiMS), enmascarado mixto (mixed masking) y BulkCal. El trabajo asociado, "Before the Target Is Made: Reducing Mask-Induced Target-Coordinate Mismatch in Time-Series Pretraining" (Chen et al., AAAI 2027), apunta a un problema concreto: el desajuste de coordenadas del objetivo inducido por el enmascarado durante el preentrenamiento de modelos fundacionales de series temporales.
+El modelo es un encoder de 128,8 M de parametros especializado en series temporales, con cabeza de salida cuantilica que emite nueve cuantiles (0,1, 0,2, ..., 0,9) por paso temporal. La model card no detalla la arquitectura interna (tipo de bloques, atencion, normalizacion ni dimensiones de capa), por lo que esos datos deben consultarse en el articulo o en el repositorio de GitHub.
 
-Los cinco checkpoints publicados (pasos 20.000, 40.000, 60.000, 80.000 y 100.000) provienen de una única ejecución de entrenamiento, lo que permite analizar la evolución del rendimiento por etapa. No se dispone de información sobre el número de tokens o series utilizadas, la composición del dataset, ni sobre si se aplicaron etapas de ajuste adicionales (RLHF/DPO no aplica en este dominio). Tampoco se detallan innovaciones de inferencia como decodificación especulativa o atención lineal.
+El preentrenamiento se realizo con Mismatch-Guided Mask Sampling (MiMS), una estrategia de enmascaramiento que busca reducir el desajuste entre las coordenadas enmascaradas y el objetivo de prediccion durante el preentrenamiento autorregresivo de series temporales. Se complementa con enmascaramiento mixto y con BulkCal. El entrenamiento alcanza los 100.000 pasos, y se publican cinco checkpoints intermedios (20.000, 40.000, 60.000, 80.000 y 100.000 pasos) procedentes de una unica ejecucion, lo que permite estudiar la evolucion del modelo. No se especifican en la informacion disponible el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO (poco habitual en este tipo de modelos).
 
 ## Capacidades
 
-- Forecasting cuantílico: predice nueve cuantiles (0,1 a 0,9) por paso temporal, habilitando intervalos de predicción calibrados.
-- Forecasting multivariante y univariante de series temporales numéricas (pipeline `time-series-forecasting`).
-- Predicción a horizonte configurable: el ejemplo oficial pronostica 32 días a partir de 512 observaciones diarias sintéticas.
-- Ejecución en CPU: el ejemplo de inferencia del repositorio corre sin GPU.
-- No soporta generación de texto, código, visión, audio, tool calling ni razonamiento multi-paso: es un modelo estrictamente numérico de series temporales.
-- Capacidades multilingües: no aplica.
+- Forecasting cuantilico de series temporales: predice nueve cuantiles por paso, habilitando intervalos de prediccion y estimacion de riesgo.
+- Forecasting multi-horizonte: el ejemplo oficial genera 32 dias de prediccion a partir de 512 observaciones diarias sinteticas.
+- Ejecucion en CPU: el ejemplo de inferencia del repositorio corre sin GPU.
+- Modelo fundacional: al estar preentrenado de forma generica, esta pensado para ajuste fino o uso zero-shot sobre dominios diversos.
+- No dispone de generacion de texto, codigo, vision, tool calling ni capacidades de agente; es un modelo puramente numerico.
+- No se documentan capacidades multilingues (no aplica).
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Previsión de demanda minorista: el modelo genera cuantiles por día o semana, de modo que planificación de stock y logística pueden usar el cuantil 0,9 como escenario de alta demanda y el 0,1 como escenario conservador, en lugar de una media puntual.
-- Gestión de energía y renovables: predecir la producción eólica o solar con intervalos calibrados permite dimensionar reservas y programar despacho con márgenes explícitos.
-- Monitorización de infraestructuras: forecasting de métricas (latencia, uso de CPU, tráfico de red) con cuantiles altos para disparar alertas tempranas antes de superar umbrales de SLA.
-- Planificación financiera y tesorería: proyección de flujos de caja o ventas con bandas de incertidumbre para escenarios de estrés, aprovechando la salida cuantílica nativa.
-- Predicción de tráfico y movilidad: series horarias de aforos o tiempos de viaje con intervalos que alimenten sistemas de enrutamiento y control semafórico.
-- Evaluación comparativa de checkpoints: al publicarse cinco pasos de entrenamiento del mismo run, es posible medir la ganancia marginal de entrenamiento adicional y elegir el checkpoint con mejor compromiso coste/precisión para producción.
-- Prototipado en entornos sin GPU: el ejemplo oficial funciona en CPU, lo que facilita validar el pipeline de forecasting antes de invertir en infraestructura.
+- Prediccion de demanda minorista: usar los nueve cuantiles para planificar stock con niveles de servicio (por ejemplo, el cuantil 0,9 como escenario pesimista de demanda) y reducir roturas y exceso de inventario.
+- Gestion de energia y carga electrica: forecasting horario con intervalos de prediccion para programar despacho de generacion y reservas de capacidad, aprovechando la salida cuantilica para cuantificar incertidumbre.
+- Monitorizacion de infraestructura: predecir metricas de CPU, memoria o latencia con bandas de confianza y disparar alertas cuando la observacion real cae fuera del intervalo previsto.
+- Planificacion financiera y tesoreria: proyectar flujos de caja o ingresos con escenarios optimista y pesimista derivados de los cuantiles 0,1 y 0,9.
+- Mantenimiento predictivo: estimar la evolucion de variables de sensores (vibracion, temperatura) y detectar desviaciones respecto al intervalo esperado antes de un fallo.
+- Investigacion en modelos fundacionales de series temporales: los cinco checkpoints intermedios permiten reproducir curvas de aprendizaje y comparar estrategias de enmascaramiento (MiMS frente a alternativas) con una unica ejecucion de entrenamiento.
+- Prototipado en entornos sin GPU: el ejemplo oficial en CPU facilita validar pipelines de forecasting en portatiles o contenedores ligeros antes de escalar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas comparativas con conjuntos estandar (ETT, Electricity, Traffic, Weather, M4, etc.) ni metricas como MAE, MSE o cobertura de intervalos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 1 GB en FP32 (515 MB de pesos más activaciones y buffers); no se dispone de cifras oficiales de memoria pico.
-- GPU recomendadas: no se especifican; cualquier GPU consumer con 2 GB o más de VRAM es suficiente por tamaño de pesos, aunque no hay datos de rendimiento por modelo.
-- Cabe en GPU consumer: sí, con amplio margen (RTX 3060, RTX 4090, etc.), y también en CPU según el ejemplo oficial.
-- Opciones de despliegue: el repositorio oficial proporciona un script de inferencia en PyTorch (`examples/inference.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,5 GB para los pesos, mas el estado de activaciones y el buffer de la serie de entrada; en la practica, menos de 1-2 GB para lotes pequenos.
+- El ejemplo oficial de inferencia se ejecuta en CPU, por lo que no se requiere GPU para uso basico.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; para lotes grandes o ajuste fino, A100 o H100 aportan margen.
+- Cabe en cualquier GPU consumer con al menos 4 GB de VRAM, incluso en FP32.
+- Opciones de despliegue: el repositorio oficial de GitHub (Taihuachen-cfair/MiMS) con PyTorch y el script `examples/inference.py`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles. Al ser un encoder de 128 M en FP32, se espera inferencia del orden de milisegundos por serie en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada que permitan contrastar MiMS-Mix-128M con otros modelos fundacionales de series temporales (por ejemplo, de la familia TimesFM, Chronos o Moirai). Los datos objetivos disponibles son el tamaño (128 M de parámetros), la salida cuantílica de nueve niveles, la licencia Apache 2.0 y la disponibilidad pública en Hugging Face.
+No se dispone de datos de rendimiento de MiMS-Mix-128M ni de comparativas publicadas en la informacion proporcionada. Como referencia de categoria (modelos fundacionales de series temporales en abierto), las alternativas habituales serian Chronos (Amazon), TimesFM (Google) y Moirai (Salesforce), pero no se han encontrado en la informacion disponible los datos necesarios (parametros, contexto, benchmarks, licencia) para construir una comparativa rigurosa.
 
-| Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Salida cuantilica | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiMS-Mix-128M | 128 M | No disponible | 9 cuantiles | Apache 2.0 | Hugging Face |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| MiMS-Mix-128M | 128,8 M | No disponible | Si (9 cuantiles) | Apache 2.0 | Hugging Face |
+| Chronos (Amazon) | No disponible en la informacion | No disponible | No disponible | No disponible | No disponible |
+| TimesFM (Google) | No disponible en la informacion | No disponible | No disponible | No disponible | No disponible |
+| Moirai (Salesforce) | No disponible en la informacion | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al ser un modelo preentrenado sobre datos no descritos, el sesgo hacia patrones de las series de entrenamiento es una incertidumbre abierta.
-- Riesgo de alucinación: no aplica en el sentido de texto, pero sí existe riesgo de extrapolaciones poco fiables fuera de la distribución de entrenamiento; los cuantiles pueden estar mal calibrados en dominios nuevos.
-- Limitaciones de contexto o idioma: no se especifica la longitud máxima de entrada; el ejemplo usa 512 observaciones. No es un modelo lingüístico, por lo que el soporte de idiomas no aplica.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación con atribución y aviso de cambios; no hay restricciones adicionales declaradas.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el momento de la consulta y los checkpoints se publicaron en diciembre de 2026; conviene validar la calibración de los cuantiles sobre datos propios antes de desplegarlo. No hay benchmarks públicos que respalden su rendimiento frente a alternativas.
-- La arquitectura interna (número de capas, dimensiones, mecanismo de atención) no está documentada en la model card; para integrarlo en producción habría que revisar el `config.json` y el código del repositorio.
+- La model card no documenta sesgos conocidos ni analisis de robustez frente a dominios fuera de distribucion.
+- Riesgo de alucinacion en sentido estricto no aplica (no genera texto), pero si existe riesgo de predicciones mal calibradas si la serie de entrada difiere de la distribucion de preentrenamiento.
+- La longitud de contexto no esta documentada; el ejemplo usa 512 observaciones, pero se desconoce el maximo soportado.
+- No se especifican los datasets de entrenamiento, lo que dificulta evaluar cobertura de dominios (finanzas, energia, salud, etc.).
+- Los pesos se publican solo en FP32 (515 MB por checkpoint); no hay versiones cuantizadas oficiales, lo que incrementa el almacenamiento si se despliegan varios checkpoints.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene revisar el articulo y el repositorio por si existen terminos especificos de atribucion.
+- El modelo tiene pocas descargas (38) y cero likes en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
+- Requiere clonar el repositorio de GitHub para la inferencia; no hay integracion directa con librerias estandar como `transformers`.
+- El identificador arXiv (2612.30136) y el ano de publicacion (AAAI 2027) corresponden a fechas futuras respecto a la creacion del repositorio; verificar la disponibilidad real del articulo antes de citarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/EINK/MiMS-Mix-128M
 - Repositorio GitHub: https://github.com/Taihuachen-cfair/MiMS
-- Guía de instalación: https://github.com/Taihuachen-cfair/MiMS#quick-start
+- Guia de instalacion: https://github.com/Taihuachen-cfair/MiMS#quick-start
 - Ejemplo de inferencia: https://github.com/Taihuachen-cfair/MiMS/blob/main/examples/inference.py
-- Configuración: https://huggingface.co/EINK/MiMS-Mix-128M/resolve/main/config.json
+- Articulo arXiv: https://arxiv.org/abs/2612.30136
+- Configuracion: https://huggingface.co/EINK/MiMS-Mix-128M/resolve/main/config.json
 - Pesos: https://huggingface.co/EINK/MiMS-Mix-128M/resolve/main/model.safetensors
+- Checkpoints intermedios: https://huggingface.co/EINK/MiMS-Mix-128M/tree/main/checkpoints
 - Checksums SHA-256: https://huggingface.co/EINK/MiMS-Mix-128M/blob/main/SHA256SUMS
 - Licencia: https://huggingface.co/EINK/MiMS-Mix-128M/blob/main/LICENSE

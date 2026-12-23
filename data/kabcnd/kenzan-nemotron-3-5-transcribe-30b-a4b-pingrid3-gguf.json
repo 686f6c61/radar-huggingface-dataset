@@ -5,9 +5,9 @@
   "author": "kabcnd",
   "url": "https://huggingface.co/kabcnd/Kenzan-Nemotron-3.5-Transcribe-30B-A4B-PinGrid3-GGUF",
   "created_at": "2026-11-16T04:07:34.000Z",
-  "updated_at": "2026-12-12T13:43:19.000Z",
-  "license": "nvidia-open-model-license",
-  "license_family": "oss",
+  "updated_at": "2026-12-23T02:36:23.000Z",
+  "license": "mitnc-1.0",
+  "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",
   "library": null,
   "languages": [
@@ -50,7 +50,7 @@
     "gguf"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

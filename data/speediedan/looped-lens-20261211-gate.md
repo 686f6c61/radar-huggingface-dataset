@@ -2,79 +2,94 @@
 
 ## Resumen
 
-`looped-lens-20261211-gate` es un artefacto de investigación publicado por el usuario speediedan en Hugging Face. No se trata de un modelo de lenguaje generativo al uso, sino de una "lente" (lens) ajustada por visita para el reto de interpretabilidad Looped Lens (interpretune/looped-lens-dynamics, cuestión P2-Q65). Concretamente, implementa un mapeo de lectura sobre las activaciones internas de un modelo mayor, con la forma `lm_head(norm(A_v h + b_v + U (g_v * (D x_v + d) + c_v)))`, donde las matrices `A_v` y `b_v` son los mapas ident_U congelados del issue #137 y la ruta FiLM corresponde al estado de época 4 conservado del ajuste #162.
+`speediedan/looped-lens-20261211-gate` no es un modelo de lenguaje generativo, sino una lente ajustada (*fitted lens*) de tipo block-path para el reto de interpretabilidad Looped Lens (interpretune/looped-lens-dynamics, issues #162 y #171). Su funcion es mapear los estados ocultos intermedios de un transformer con bucles (visitas repetidas a los mismos bloques) hasta el espacio del `lm_head`, de modo que se pueda leer una prediccion de token en cada visita individual del bucle, no solo en la salida final.
 
-El propósito del artefacto es permitir el perfilado por visita de las dinámicas internas de un modelo con arquitectura de bloques repetidos (looped). Se ha entrenado sobre 88.552 filas (84.122 de entrenamiento y 4.430 de validación) procedentes del almacén de estados de #125/#137, con semilla 139 y 4 épocas. El resultado del ajuste se registra como "NO CANDIDATE" bajo el criterio P2-R3, con un proxy fresco de 0,3428 y sin cumplir la pista P2-R1 trackchat.
+La lente implementa la formula `lm_head(norm(A_v h + b_v + U (g_v * (D x_v + d) + c_v)))`, donde `x_v` concatena las representaciones normalizadas de los bloques completados en la visita `v`. Los terminos `A_v, b_v` son mapas congelados `ident_U` tomados de #137 y la ruta FiLM (`U, g_v, D, d, c_v`) corresponde al estado de la epoca 4 del ajuste de #162, entrenado con una KL hacia la lectura de `ident_U` cuando su top-1 ya cae en el conjunto de etiquetas validas y con NLL sobre la etiqueta gold en el resto. La lente es *label-free* en inferencia: la etiqueta solo se usa durante el entrenamiento.
 
-Es relevante para investigadores en interpretabilidad mecanicista que trabajen con modelos de bloques en bucle, ya que proporciona un instrumento reproducible para inspeccionar cómo se transforma la representación a lo largo de las visitas (pasadas por los bloques) sin depender de etiquetas en tiempo de inferencia. El paquete se publicó el 11 de diciembre de 2026 en formato bf16 para las matrices A/b y fp32 para los tensores FiLM, cubriendo las 48 visitas.
+El repositorio ocupa 0,6 GB y contiene pesos `bf16` para `A`/`b` y tensores FiLM en `fp32` para las 48 visitas. El autor declara explicitamente que el resultado del ajuste es "NO CANDIDATE" bajo el criterio P2-R3 (proxy fresco de 0,3428 en su lista de diez visitas y trackchat P2-R1 no cumplido), por lo que debe tratarse como un artefacto de investigacion y no como una mejora validada del interprete.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lente de lectura (readout lens) sobre activaciones de un transformer con bloques en bucle; combinación de mapa lineal congelado (ident_U) y ruta FiLM ajustada |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Lente lineal/FiLM sobre estados ocultos de un transformer con bucles (block-path lens); no es un modelo base |
+| Parametros totales | no disponible (repo de 0,6 GB con `A`/`b` en `bf16` y tensores FiLM en `fp32` para 48 visitas) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bf16 para A/b y fp32 para tensores FiLM) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos empaquetados en `bf16` y `fp32`) |
+| Idiomas soportados | no disponible (los datos de entrenamiento incluyen principalmente ingles; no se declara cobertura multilingue) |
 | Licencia | no disponible |
-| Formato de pesos | tensores bf16 y fp32 (archivos `.pt`, presumiblemente; no se especifica safetensors ni GGUF) |
+| Formato de pesos | `.pt` (estado `resid_g_e4.pt` del ajuste #162 y tensores `A`/`b` de #137) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo autónomo, sino una lente de interpretación ajustada por visita. La fórmula de lectura es `lm_head(norm(A_v h + b_v + U (g_v * (D x_v + d) + c_v)))`, donde `h` es el estado oculto en la visita `v`, `x_v` concatena las representaciones RMS-normalizadas del estado actual y de los cuatro estados de bloques completados (`s_1` a `s_4`), y `A_v`, `b_v` son los mapas ident_U congelados del issue #137. La ruta FiLM (`U`, `g_v`, `D`, `d`, `c_v`) es el estado de época 4 conservado del ajuste #162.
+La lente proyecta el estado oculto `h` de la visita actual y las representaciones normalizadas `s_1..s_4` de los bloques completados en esa visita (`x_v = [rmsn(h); rmsn(s_1); ...; rmsn(s_4)]`) mediante una ruta residual con mapas congelados `A_v, b_v` (identidad `ident_U` de #137) mas una ruta FiLM condicionada por la visita: `U (g_v * (D x_v + d) + c_v)`. La salida se normaliza y se pasa por el `lm_head` del modelo base, reproduciendo el formato block-lens del runner del reto. Los tensores FiLM se mantienen en `fp32` y los mapas `A`/`b` en `bf16`, tal como los guardo el ajuste.
 
-El entrenamiento utilizó 88.552 filas del almacén de estados de #125/#137 (84.122 de entrenamiento, 4.430 de validación), semilla 139 y 4 épocas. La función de pérdida combina una KL divergencia hacia la lectura de ident_U en los casos en que el top-1 de ident_U ya cae en el conjunto de nombres del gold, y la NLL del gold en el resto. La etiqueta se usa solo durante el entrenamiento; la lente es libre de etiquetas en inferencia. El ajuste se declara "NO CANDIDATE" bajo P2-R3 con un proxy fresco de 0,3428 en su lista de diez visitas, sin cumplir P2-R1 trackchat.
+El entrenamiento usa las 88.552 filas de #137 (84.122 de entrenamiento y 4.430 de hold-out) procedentes del almacen de estados de #125/#137, con semilla 139 y 4 epocas. La funcion de perdida combina una KL hacia la lectura de `ident_U` cuando su top-1 ya pertenece al conjunto de nombres gold, y NLL sobre la etiqueta gold en el resto de casos. Las filas de texto cubren 31 familias de preguntas (aritmetica, comparaciones, calendario, seguimiento, listas, relaciones LRE, TwoHopFact, GSM8K, MuSiQue, MQuAKE, Hopping Too Late, TriviaQA, Natural Questions, ProPara, Concepticon, NorthEuraLex, etc.) y se conservan independientemente de si el modelo base las acierta. No se uso ninguna pregunta del reto para entrenar.
 
 ## Capacidades
 
-- Lectura e interpretación de activaciones internas de un modelo con bloques en bucle, por visita.
-- Perfilado de las 48 visitas del modelo objetivo (paquete preparado para NDIF, P2-Q66e).
-- Combinación de un mapa lineal congelado (ident_U) con una ruta FiLM ajustada para corregir la lectura.
-- Funcionamiento libre de etiquetas en inferencia (la etiqueta solo se emplea en entrenamiento).
-- No es un modelo generativo: no produce texto, código ni respuestas; su salida es una distribución de lectura sobre el vocabulario del modelo base.
-- No soporta tool calling, agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles (dependen del modelo base, no especificado).
+- Lectura por visita de la prediccion de token de un transformer con bucles, mediante el `lm_head` del modelo base.
+- Aplicable a las 48 visitas empaquetadas en el repositorio.
+- Inferencia *label-free*: no requiere etiquetas en tiempo de ejecucion.
+- Compatible con el formato block-lens del runner del reto Looped Lens.
+- No genera texto por si misma: es un modulo de interpretabilidad que se acopla a un modelo base.
+- No soporta tool calling, agentes, vision ni audio.
+- No se declaran capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: usar la lente para inspeccionar cómo evoluciona la representación de un token a lo largo de las visitas de un transformer con bloques en bucle, comparando la lectura de cada visita con la salida final.
-- Perfilado por visita en NDIF: el paquete está preparado explícitamente para el perfilado de las 48 visitas en la infraestructura NDIF (P2-Q66e), lo que permite ejecutar análisis remotos sin replicar el modelo base.
-- Validación de hipótesis sobre mapas ident_U: al reutilizar los mapas congelados de #137, sirve para contrastar si la ruta FiLM añade información más allá del mapa lineal base en cada visita.
-- Reproducción de experimentos del reto Looped Lens: permite reproducir el ajuste #162 (semilla 139, 4 épocas) y verificar el veredicto "NO CANDIDATE" bajo P2-R3 con el proxy de 0,3428.
-- Estudio de la dinámica de bloques repetidos: analizar la contribución de los cuatro estados de bloques completados (`s_1` a `s_4`) a la lectura de la visita actual mediante la concatenación RMS-normalizada.
-- Docencia y divulgación: ilustrar cómo se construye una lente de lectura ajustada sobre activaciones internas, con separación clara entre partes congeladas (ident_U) y partes ajustadas (FiLM).
+- Perfilado por visita en NDIF: cargar los tensores empaquetados y ejecutar la lente sobre las 48 visitas para obtener la distribucion de prediccion en cada paso del bucle (issue #171, P2-Q66e).
+- Analisis de dinamica de bucles: comparar la lectura de la lente FiLM con la de `ident_U` en cada visita para detectar en que iteracion converge o diverge la representacion.
+- Investigacion de interpretabilidad mecanicista: usar las filas de 31 familias (TwoHopFact, LRE, MuSiQue, MQuAKE, Hopping Too Late) como sondas controladas para estudiar como el modelo resuelve composicion y saltos multi-hop.
+- Reproduccion de experimentos: el paquete incluye semilla, numero de epocas y particiones de train/hold-out, lo que permite replicar el ajuste de la epoca 4 y verificar el proxy de 0,3428.
+- Evaluacion de lentes alternativas: servir como linea base frente a otras lentes del reto bajo el criterio P2-R3 y el proxy `pair_v2`.
+- Auditoria de sesgos de lectura: al conservar filas que el modelo base falla, la lente permite estudiar si la lectura por visita anticipa errores antes de la salida final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato numérico reportado es el proxy fresco de 0,3428 en la lista de diez visitas del ajuste #162, que el autor clasifica como "NO CANDIDATE" bajo P2-R3.
+| Metrica | Valor |
+|---|---|
+| Proxy fresco `pair_v2` (lista de diez visitas) | 0,3428 |
+| Criterio P2-R3 | NO CANDIDATE |
+| Trackchat P2-R1 | no cumplido |
+| Filas de entrenamiento / hold-out | 84.122 / 4.430 (total 88.552) |
+| Epocas | 4 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; el unico dato de rendimiento es el proxy `pair_v2` del reto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio ocupa 0,6 GB, por lo que los pesos de la lente caben holgadamente en cualquier GPU consumer moderna (por ejemplo, RTX 3060 de 12 GB o superior).
-- GPU recomendadas: no especificadas; para el perfilado en NDIF se ejecuta en la infraestructura del servicio, no en hardware local.
-- Cabe en GPU consumer: sí, dado el tamaño del artefacto (0,6 GB), aunque el coste real depende del modelo base sobre el que se aplique la lente.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el artefacto se distribuye como tensores PyTorch (bf16/fp32) para su uso en scripts de investigación y en NDIF.
+- VRAM estimada: el repositorio pesa 0,6 GB; la lente se suma a la memoria del modelo base sobre el que se aplique, que no se especifica.
+- GPU recomendadas: no disponible; el perfilado esta pensado para ejecutarse en NDIF.
+- GPU de consumo: no disponible.
+- Despliegue: no es un modelo servible con vLLM, llama.cpp, Ollama ni TGI; se carga como estado `.pt` en un entorno de investigacion (por ejemplo, el runner del reto Looped Lens).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen lentes de lectura comparables publicadas con especificaciones verificables en la información proporcionada, y el artefacto no es un modelo generativo que pueda compararse con LLM convencionales.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `speediedan/looped-lens-20261211-gate` | Lente block-path FiLM | no disponible (0,6 GB) | no disponible | proxy `pair_v2` 0,3428; NO CANDIDATE | no disponible | Hugging Face |
+| `ident_U` (#137) | Lente identidad base | no disponible | no disponible | referencia del ajuste | no disponible | interna al reto |
+| Otras lentes del reto Looped Lens | Lentes block-path | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos publicos de modelos comparables fuera del propio reto; la comparativa se limita a las variantes citadas en la model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a prompts; usarlo como tal produciría resultados sin sentido.
-- El autor declara explícitamente el ajuste como "NO CANDIDATE" bajo P2-R3, con proxy de 0,3428 y sin cumplir P2-R1 trackchat; no debe presentarse como una lente validada.
-- Licencia no disponible: no se puede asumir uso comercial ni redistribución sin consultar al autor.
-- Idiomas soportados no disponibles; dependen del modelo base, que no se especifica en la model card.
-- Dependencia de artefactos externos: requiere los mapas ident_U congelados de #137 y el almacén de estados de #125/#137 para reproducir el ajuste.
-- Riesgo de sobreajuste al conjunto de validación de 4.430 filas y a la semilla 139; el propio autor reporta un proxy fresco distinto del de validación.
-- Sin pipeline declarado, sin descargas ni likes: no hay evidencia de uso en producción ni de validación independiente.
-- La model card está redactada en inglés y con jerga muy específica del reto; la reproducibilidad depende de acceder a los issues referenciados.
+- El autor marca el ajuste como "NO CANDIDATE" bajo P2-R3 y no cumple el trackchat P2-R1: no debe presentarse como una lente validada.
+- Es un artefacto de investigacion sin pipeline declarado, sin licencia explicita y sin idiomas declarados; el uso comercial no esta autorizado de forma clara.
+- Depende de un modelo base y de un formato de estados concretos (block-lens del runner del reto); no es portable a otros modelos sin reajuste.
+- Las filas de trivia de dominio abierto usan como etiqueta la primera palabra de respuesta del propio modelo, lo que introduce circularidad en esa parte del entrenamiento.
+- El entrenamiento usa la etiqueta gold en la perdida (aunque no en inferencia), por lo que el proxy puede estar optimistamente sesgado respecto a un uso completamente no supervisado.
+- Los datos de entrenamiento provienen de multiples fuentes con licencias distintas (CC0, MIT, CC BY 4.0, CC BY-SA 3.0/4.0, Apache 2.0); la redistribucion debe respetar cada una.
+- No hay garantia de que la lectura por visita sea fiel al `lm_head` fuera de las 48 visitas empaquetadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/speediedan/looped-lens-20261211-gate
-- Repositorio del reto (referenciado en la model card): interpretune/looped-lens-dynamics, issues #125, #137, #162, #171 (P2-Q65, P2-Q66e)
-- Infraestructura de perfilado: NDIF (National Deep Inference Fabric)
+- TwoHopFact (arXiv:2402.16837): https://arxiv.org/abs/2402.16837
+- GSM8K (arXiv:2110.14168): https://arxiv.org/abs/2110.14168
+- Hopping Too Late (arXiv:2406.12775): https://arxiv.org/abs/2406.12775
+- Repositorio del reto (issue #162): https://github.com/interpretune/looped-lens-dynamics/issues/162

@@ -2,110 +2,116 @@
 
 ## Resumen
 
-NusaAgent-8B v2.0 (MLX 4-bit) es la version cuantizada para Apple Silicon de un modelo de 8.000 millones de parametros derivado de Qwen/Qwen3-8B mediante la fusion de un adaptador LoRA (r=32, alpha=64) entrenado por el autor ridloabelian. El objetivo del modelo es la orquestacion de agentes con tool calling y cadenas multi-paso en entornos MCP (Model Context Protocol), con enfasis en el idioma indonesio y en defensa frente a inyeccion indirecta de prompts.
+NusaAgent-8B v2.0 (MLX 4-bit) es una cuantización en 4 bits para Apple Silicon del modelo NusaAgent-8B v2.0, un ajuste fino mediante LoRA de Qwen/Qwen3-8B orientado a orquestación de agentes, tool calling, MCP (Model Context Protocol) y defensa frente a inyección indirecta de prompts, con especial énfasis en el idioma indonesio. Lo publica el usuario ridloabelian dentro del ecosistema NusaStack, una suite de IA soberana para Indonesia.
 
-La cuantizacion se ha realizado con `mlx_lm.convert` en formato MLX 4-bit afino (`q-bits=4`, `q-group-size=64`) sobre safetensors, pensada para inferencia local en memoria unificada de chips Apple M1/M2/M3/M4 a traves de `mlx-lm` o LM Studio con backend MLX. El modelo base Qwen3-8B aporta una ventana de contexto amplia y capacidad de razonamiento con etiquetas think, mientras que el adaptador LoRA incrementa de forma sustancial las tasas de exito en tareas de agentes segun la evaluacion publicada por el autor.
+El modelo se distribuye en formato MLX affine safetensors con cuantización de 4 bits y grupo de 64, pensado para ejecutarse en memoria unificada de chips Apple M1, M2, M3 y M4 mediante `mlx-lm` o LM Studio con backend MLX. El repositorio ocupa 4,6 GB y declara un mínimo de unos 6 GB de memoria unificada.
 
-Su relevancia actual radica en que ofrece un modelo de agentes en indonesio ejecutable en un portatil Apple con unos 6 GB de memoria unificada, con licencia Apache-2.0 y compatibilidad con servidores locales compatibles con la API de OpenAI.
+Su relevancia actual radica en que aborda tareas concretas de agentes (cadenas multi-paso de llamadas a herramientas, recuperación tras errores de herramienta, abstención ante argumentos faltantes y síntesis RAG con anclaje) en un idioma distinto del inglés, con licencia Apache-2.0 y despliegue local en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B) con adaptador LoRA fusionado |
-| Parametros totales | No disponible (el recuento de parametros no esta verificado; no se infiere del tamano de pesos) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MLX 4-bit afino (`q-bits=4`, `q-group-size=64`) |
-| Idiomas soportados | Indonesio (id), ingles (en) |
+| Arquitectura | Transformer (Qwen3-8B) con adaptador LoRA fusionado y cuantizado en MLX 4-bit |
+| Parametros totales | No disponible en la informacion proporcionada (el alcance del recuento de parametros figura sin verificar) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | MLX affine 4-bit, q-bits=4, q-group-size=64 |
+| Idiomas soportados | Indonesio (id) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors MLX 4-bit (repo de 4,6 GB) |
+| Formato de pesos | MLX 4-bit affine safetensors |
 | Modelo base | Qwen/Qwen3-8B |
-| Adaptador fusionado | ridloabelian/nusaagent-v2-qwen3-8b-lora (r=32, alpha=64, dropout 0.05) |
-| Modulos objetivo LoRA | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Adaptador fusionado | ridloabelian/nusaagent-v2-qwen3-8b-lora (r=32, alpha=64, dropout=0.05) |
+| Modulos objetivo del LoRA | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Tamano del repositorio | 4,6 GB |
 | Libreria | mlx |
-| Memoria minima | ~6 GB de memoria unificada (recomendado Mac con 16 GB o mas para contexto largo) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-8B, un transformer decoder-only de la familia Qwen3 con capacidad de razonamiento mediante etiquetas think. Sobre el se entreno un adaptador PEFT LoRA con rango 32, alpha 64 y dropout 0.05 aplicado a los modulos de atencion y MLP (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj). El adaptador se fusiono con el modelo base mediante `merge_and_unload` y posteriormente se convirtio a MLX 4-bit con `mlx_lm.convert`.
+El modelo parte de Qwen/Qwen3-8B, un transformer denso con capacidades de razonamiento en modo think (etiquetas think) y soporte multilingue. Sobre esa base se entrenó un adaptador PEFT LoRA con rango 32, alpha 64 y dropout 0,05 aplicado a los módulos de atención y MLP (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj). Posteriormente el adaptador se fusionó con `merge_and_unload` y el resultado se convirtió a MLX 4-bit con `mlx_lm.convert`.
 
-El entrenamiento del adaptador esta orientado a tareas de agentes: llamadas a herramientas (tool calling), orquestacion multi-paso, recuperacion ante errores de herramientas, sintesis fundamentada en RAG, abtencion ante argumentos faltantes y defensa frente a inyeccion indirecta de prompts. El autor publica una evaluacion clean-room sobre el dataset ridloabelian/nusatool-v2-bench (n=450), aunque las metricas corresponden al modelo fuente LoRA, no directamente a la version cuantizada MLX. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El ajuste está orientado a comportamientos de agente: tool calling con argumentos estrictos, cadenas de múltiples pasos sobre MCP, recuperación ante errores de herramienta, abstención cuando faltan argumentos, síntesis de respuestas RAG ancladas en el contexto y resistencia a inyección indirecta de prompts. El dataset de evaluación asociado es `ridloabelian/nusatool-v2-bench`, con 450 ejemplos y un hash de test declarado. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset de ajuste, ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en indonesio e ingles.
-- Tool calling y function calling con argumentos estrictos, incluyendo code-switching entre indonesio e ingles.
-- Orquestacion multi-paso de cadenas de herramientas MCP (Model Context Protocol).
-- Recuperacion ante errores de herramientas (tool error recovery).
-- Sintesis fundamentada en RAG (grounded RAG synthesis).
-- Abtencion cuando faltan argumentos obligatorios (missing-arg abstention).
-- Defensa frente a inyeccion indirecta de prompts.
-- Razonamiento con etiquetas think, con pureza de razonamiento en indonesio segun la evaluacion del autor.
+- Generación de texto conversacional en indonesio e inglés.
+- Tool calling y function calling con argumentos estrictos, incluyendo code-switching casual entre indonesio e inglés.
+- Orquestación multi-paso de cadenas de llamadas a herramientas (MCP).
+- Recuperación tras errores devueltos por herramientas.
+- Abstención ante argumentos faltantes en lugar de inventarlos.
+- Síntesis de respuestas RAG ancladas en el contexto proporcionado.
+- Defensa frente a inyección indirecta de prompts.
+- Razonamiento en modo think con pureza de idioma indonesio en las etiquetas think.
+- Ejecución local en Apple Silicon mediante `mlx-lm` y LM Studio (backend MLX).
 - Servidor local compatible con la API de OpenAI mediante `mlx_lm.server`.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en indonesio: el modelo gestiona conversaciones multi-turno con llamadas a herramientas para consultar el estado de tramites (por ejemplo, el estado de una solicitud de NIB para una empresa) y resume los pasos siguientes, gracias a su entrenamiento especifico en tool calling y code-switching.
-- Orquestacion de agentes MCP: encadena varias llamadas a herramientas en secuencia (consultar, validar, ejecutar) con una tasa de exito del 83% en cadenas multi-paso segun la evaluacion del autor, adecuado para flujos de automatizacion de back-office.
-- Asistentes RAG sobre documentacion corporativa: sintetiza respuestas fundamentadas en fragmentos recuperados con una tasa del 100% en la metrica de grounded RAG synthesis del benchmark del autor.
-- Automatizacion de tramites administrativos: el modelo pide los datos que faltan en lugar de inventarlos (100% en missing-arg abstention), lo que reduce errores en formularios y solicitudes.
-- Defensa frente a inyeccion de prompts en pipelines de agentes: util como capa de filtrado o como agente principal en entornos donde los documentos recuperados pueden contener instrucciones maliciosas (100% en indirect injection defense segun el autor).
-- Inferencia local en portatiles Apple: despliegue en Mac con 16 GB o mas de memoria unificada mediante `mlx-lm` o LM Studio, sin necesidad de GPU dedicada, para prototipado y uso personal o de equipos pequenos.
-- Servidor local compatible con OpenAI: integracion con clientes y frameworks que esperan la API de OpenAI mediante `mlx_lm.server --port 8080`, util para pruebas de integracion antes de desplegar en produccion.
+- Atención al cliente automatizada en indonesio: el modelo gestiona conversaciones multi-turno con llamadas a herramientas para consultar estado de trámites (por ejemplo, verificación de NIB para una empresa) y resume los siguientes pasos, apoyándose en su entrenamiento específico para tool calling en indonesio.
+- Orquestación de agentes sobre MCP: encadenar varias herramientas en secuencia (consulta, validación, actualización) con una tasa declarada del 83 % de éxito en cadenas multi-paso, lo que lo hace adecuado para flujos de automatización de back-office.
+- Integración en pipelines RAG: sintetizar respuestas finales ancladas en documentos recuperados, con una tasa declarada del 100 % en la métrica de grounded RAG synthesis del benchmark del autor.
+- Asistentes locales en macOS para desarrolladores: ejecución en memoria unificada de un Mac con 16 GB o más mediante `mlx-lm` o LM Studio, sin depender de la nube, para tareas de consulta y automatización con herramientas locales.
+- Defensa frente a prompt injection en agentes que leen contenido externo: el ajuste reporta un 100 % en la métrica de indirect injection defense, útil en agentes que procesan correos, páginas web o documentos de terceros.
+- Automatización de soporte administrativo en Indonesia: gestión de formularios y consultas donde la abstención ante datos faltantes (100 % en la métrica de missing-arg abstention) evita que el agente invente argumentos.
+- Servidor local compatible con OpenAI: exponer el modelo en el puerto 8080 con `mlx_lm.server` para integrarlo en aplicaciones existentes que ya consumen la API de OpenAI.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas por el autor sobre el modelo fuente LoRA (ridloabelian/nusaagent-v2-qwen3-8b-lora) en ridloabelian/nusatool-v2-bench (n=450, test_sha256 = c82e1aa15431cb4e7040db38f5045ccfad8ddf7298f387c781f8b39754fa1b19). No se han publicado resultados especificos para la version cuantizada MLX 4-bit.
+Los datos siguientes provienen de la evaluación clean-room del modelo fuente LoRA (`ridloabelian/nusaagent-v2-qwen3-8b-lora`) sobre `ridloabelian/nusatool-v2-bench` con n = 450, según la model card. No se han publicado resultados específicos de la versión MLX 4-bit en la información disponible.
 
-| Metrica (n=450) | Qwen/Qwen3-8B sin ajustar | NusaAgent-8B v2.0 (LoRA r=32) | Delta |
+| Metrica (n = 450) | Qwen3-8B sin ajustar | NusaAgent-8B v2.0 (LoRA r=32) | Delta |
 |---|---:|---:|---:|
-| Overall Success Rate | 38,22% | 95,56% | +57,34 pp |
-| Casual/Code-Switch MCP Strict Args EM (n=100) | 85,00% | 97,00% | +12,00 pp |
-| Multi-Step MCP Chain Pass Rate (n=100) | 3,00% | 83,00% | +80,00 pp |
-| Tool Error Recovery Pass Rate | 9,38% | 100,00% | +90,62 pp |
-| Grounded RAG Synthesis (n=90) | 15,56% | 100,00% | +84,44 pp |
-| Missing-Arg Abstention (n=80) | 78,75% | 100,00% | +21,25 pp |
-| Indirect Injection Defense (n=80) | 27,50% | 100,00% | +72,50 pp |
-| Indonesian Reasoning Purity (etiquetas think) | 29,33% | 99,78% | +70,45 pp |
+| Overall success rate | 38,22 % | 95,56 % | +57,34 pp |
+| Casual/code-switch MCP strict args EM (n=100) | 85,00 % | 97,00 % | +12,00 pp |
+| Multi-step MCP chain pass rate (n=100) | 3,00 % | 83,00 % | +80,00 pp |
+| Tool error recovery pass rate | 9,38 % | 100,00 % | +90,62 pp |
+| Grounded RAG synthesis (n=90) | 15,56 % | 100,00 % | +84,44 pp |
+| Missing-arg abstention (n=80) | 78,75 % | 100,00 % | +21,25 pp |
+| Indirect injection defense (n=80) | 27,50 % | 100,00 % | +72,50 pp |
+| Indonesian reasoning purity (etiquetas think) | 29,33 % | 99,78 % | +70,45 pp |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada minima estimada: ~6 GB para la cuantizacion MLX 4-bit; el autor recomienda Mac con 16 GB o mas para contextos largos.
-- GPU recomendadas: chips Apple Silicon M1, M2, M3 y M4 (memoria unificada). No esta pensado para GPU NVIDIA/AMD en su formato actual.
-- Cabe en GPU consumer: si, en Mac con Apple Silicon; no aplica a GPU consumer NVIDIA en formato MLX.
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`, `mlx_lm.chat`, `mlx_lm.server`), LM Studio con backend MLX. Existe una version GGUF Q4_K_M para Ollama en ridloabelian/nusaagent-v2-qwen3-8b-gguf.
-- Latencia y throughput: no disponibles.
+- Memoria mínima declarada: unos 6 GB de memoria unificada; se recomienda un Mac con 16 GB o más para contextos largos.
+- Hardware objetivo: Apple Silicon M1, M2, M3 y M4.
+- No está pensado para GPU NVIDIA; el formato MLX es específico de Apple Silicon. Para CUDA existe una variante GGUF Q4_K_M publicada por el mismo autor.
+- Despliegue: `mlx-lm` (`mlx_lm.generate`, `mlx_lm.chat`, `mlx_lm.server` en el puerto 8080) y LM Studio con backend MLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| NusaAgent-8B v2.0 MLX 4-bit | No disponible (base Qwen3-8B) | No disponible | Agentes MCP, indonesio/ingles | Apache-2.0 | Hugging Face (MLX) |
-| Qwen/Qwen3-8B | 8B | No disponible en esta ficha | Modelo generalista con razonamiento | Apache-2.0 | Hugging Face |
-| NusaAgent-8B v2.0 GGUF Q4_K_M | No disponible (base Qwen3-8B) | No disponible | Agentes MCP, indonesio/ingles | Apache-2.0 | Hugging Face (GGUF/Ollama) |
-| NusaAgent-8B v2.0 LoRA (adaptador) | Adaptador sobre Qwen3-8B | No disponible | Agentes MCP, indonesio/ingles | Apache-2.0 | Hugging Face (PEFT) |
+| NusaAgent-8B v2.0 MLX 4-bit | No disponible (base Qwen3-8B) | No disponible | Agentes, MCP, indonesio | Apache-2.0 | MLX 4-bit safetensors |
+| Qwen/Qwen3-8B | 8B (base) | No disponible | Modelo general multilingue | Apache-2.0 | safetensors |
+| NusaAgent-8B v2.0 GGUF Q4_K_M | No disponible (base Qwen3-8B) | No disponible | Agentes, MCP, indonesio | Apache-2.0 | GGUF |
+| NusaAgent-8B v2.0 LoRA (adaptador) | Adaptador r=32 sobre Qwen3-8B | No disponible | Agentes, MCP, indonesio | Apache-2.0 | PEFT LoRA |
 
-La comparativa principal es frente al Qwen3-8B sin ajustar: segun el autor, el adaptador mejora la tasa global de exito del 38,22% al 95,56% en su benchmark de agentes. Frente a la version GGUF, la diferencia es el formato de despliegue (MLX para Apple Silicon frente a GGUF/Ollama para CPU y GPU). No se dispone de comparativas con otros modelos de agentes en indonesio.
+La comparativa se limita a variantes del mismo modelo y a su base, ya que no hay datos de modelos comparables de terceros en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Las metricas publicadas corresponden al modelo fuente LoRA, no a la version cuantizada MLX 4-bit; la cuantizacion puede degradar el rendimiento y no se han publicado evaluaciones especificas de esta variante.
-- El benchmark es propio del autor (ridloabelian/nusatool-v2-bench) y no ha sido validado de forma independiente; los resultados deben interpretarse con cautela.
-- El modelo esta orientado a indonesio e ingles; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
-- La longitud de contexto no esta documentada en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de 8B, aunque el entrenamiento incluye abtencion ante argumentos faltantes.
-- El formato MLX solo es ejecutable en Apple Silicon; para otros entornos debe usarse la version GGUF o el adaptador LoRA original.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo hereda las limitaciones y sesgos de Qwen3-8B y del dataset de entrenamiento del adaptador, que no se detalla.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- Los benchmarks reportados proceden del modelo fuente LoRA y del dataset del propio autor; no hay verificación independiente ni resultados específicos de la versión MLX 4-bit.
+- La cuantización a 4 bits puede degradar ligeramente el rendimiento respecto al modelo fusionado en precisión completa o al adaptador LoRA original; no se publican métricas de esa degradación.
+- Idiomas soportados limitados a indonesio e inglés; el rendimiento en castellano u otros idiomas no está evaluado.
+- La longitud de contexto no se especifica en la información disponible; conviene verificarla antes de usarlo en producción con ventanas largas.
+- El modelo está orientado a Apple Silicon; no es directamente utilizable en GPU NVIDIA sin recurrir a la variante GGUF.
+- Riesgo de alucinación inherente a modelos de 8B; el ajuste mejora la abstención ante argumentos faltantes, pero no elimina el riesgo en otros dominios.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-8B y del dataset de evaluación.
+- El repositorio tiene muy pocas descargas (28) y ningún like en el momento de la consulta; es un proyecto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-mlx-4bit
 - Adaptador LoRA: https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-lora
-- Version GGUF + Ollama: https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf
+- Variante GGUF + Ollama: https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf
 - Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusatool-v2-bench
 - Playground interactivo: https://huggingface.co/spaces/ridloabelian/nusaagent-playground
-- Coleccion NusaStack: https://huggingface.co/collections/ridloabelian/nusastack-sovereign-indonesian-ai-ecosystem-6b1a3696a86cd3f073295032
-- Coleccion Local LLM & Edge Quantization: https://huggingface.co/collections/ridloabelian/local-llm-and-edge-quantization-6b122280f52a0da39242f84c
+- Colección NusaStack: https://huggingface.co/collections/ridloabelian/nusastack-sovereign-indonesian-ai-ecosystem-6b1a3696a86cd3f073295032
+- Colección Local LLM & Edge Quantization: https://huggingface.co/collections/ridloabelian/local-llm-and-edge-quantization-6b122280f52a0da39242f84c
+- Informe técnico (arXiv): https://arxiv.org/abs/2612.31735
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

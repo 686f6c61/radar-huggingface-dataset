@@ -2,96 +2,104 @@
 
 ## Resumen
 
-LPBridge-Qwen3.5-4b-Qwen3.5-9b es un checkpoint de transferencia de estado (state-transfer) desarrollado por latentport que permite que un modelo Qwen3.5-4B procese la evidencia de una conversacion y transmita su estado interno a un Qwen3.5-9B para que este genere la respuesta. No es un modelo de lenguaje autonomo: es un adaptador de pesos de 22,9 millones de parametros que traduce la cache de atencion, el historial de convolucion, la memoria recurrente y el estado oculto terminal del modelo pequeno al espacio latente del modelo grande. El checkpoint se entreno con torres de texto en NF4 y se distribuye bajo licencia Apache 2.0.
+LPBridge-Qwen3.5-4b-Qwen3.5-9b es un puente de estado direccional entrenado que transfiere el estado interno de inferencia de Qwen/Qwen3.5-4B a Qwen/Qwen3.5-9B, de modo que el modelo destino pueda continuar una conversación sin volver a procesar (prefill) todo el contexto histórico. Lo desarrolla Simon P. Villani dentro del proyecto LatentPort, y se distribuye como un artefacto de pesos auxiliares (no como un modelo de lenguaje autónomo) bajo licencia Apache-2.0.
 
-El problema que aborda es el coste de ejecutar modelos grandes en tareas donde la mayor parte del contexto lo aporta un modelo pequeno: en lugar de alimentar al 9B con todo el historial, el 4B lo procesa y solo se transfiere un estado comprimido. El checkpoint corresponde al paso 64 de entrenamiento (L136) y esta pensado para ejecutarse con el runner de referencia o con el paquete LatentPort 0.4.1, que soporta backends bf16, nf4 y gguf.
+El puente traduce las claves y valores de atención, el historial de convolución, la memoria recurrente y el estado oculto terminal del modelo origen al espacio del modelo destino. El repositorio ocupa 0,2 GB y los metadatos del Hub registran 22.925.376 parámetros, coherentes con un transformador de estado y no con un LLM completo. La relevancia práctica está en la optimización de memoria y cómputo en despliegues con modelos emparejados: se captura el prefijo en el modelo pequeño y el modelo grande arranca directamente desde el estado traducido.
 
-La relevancia es experimental: el autor reconoce que la evaluacion completa planificada se interrumpio, por lo que la mejora sobre el modelo padre y el rendimiento en capacidades amplias quedan sin verificar. Los resultados publicados se limitan a pantallas reducidas de habilidades y de recuerdo de un dato.
+La librería `latentport` (versión 0.4.2 o superior) gestiona el flujo; los pesos de los modelos base se obtienen por separado. El modelo está pensado para pares fijados de revisiones concretas, con soporte de backends `bf16`, `nf4` y `gguf`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de transferencia de estado sobre Qwen3.5 (traduce cache de atencion, historial de convolucion, memoria recurrente y estado oculto terminal entre un 4B y un 9B) |
-| Parametros totales | 22.925.376 (checkpoint de transferencia; los modelos base no se incluyen en el repo) |
+| Arquitectura | Transformador de estado (puente de transferencia de KV-cache, estado recurrente y estado oculto terminal) sobre pares Qwen3.5; no es un LLM autónomo |
+| Parametros totales | 22.925.376 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NF4 (entrenamiento y evaluacion), bf16 y GGUF Q4_K_M (backends del paquete LatentPort) |
+| Longitud de contexto | no disponible como valor propio; heredada de los modelos base Qwen/Qwen3.5-4B y Qwen/Qwen3.5-9B |
+| Tipos de cuantizacion | bf16, nf4, gguf (compatibilidad declarada en tags y model card) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (step0064.safetensors); GGUF disponible a traves de los modelos base Q4_K_M fijados |
+| Licencia | Apache-2.0 (los modelos base y dependencias mantienen sus licencias de origen) |
+| Formato de pesos | safetensors (`step0064.safetensors`); soporte GGUF mediante librería nativa de LatentPort |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no es un transformer completo sino un modulo de traduccion de estado entre dos modelos de la familia Qwen3.5 (4B y 9B). El modelo 4B procesa la evidencia de la conversacion y genera un estado interno compuesto por la cache de atencion, el historial de convolucion, la memoria recurrente y el estado oculto terminal; el checkpoint transforma ese estado al espacio del 9B, que responde a la siguiente pregunta del usuario. El entrenamiento se realizo con torres de texto cuantizadas en NF4 y el runner de referencia usa NF4, decodificacion greedy y modo thinking desactivado.
+El artefacto es un puente direccional aprendido de Qwen3.5-4B hacia Qwen3.5-9B. Su función es traducir el estado de inferencia del modelo origen —claves y valores de atención, historial de convolución, memoria recurrente y estado oculto terminal— al espacio representacional del modelo destino, permitiendo que este continúe la generación sin repetir el prefill del contexto previo. La operación expuesta es `bridge.translate(state)`, independiente del backend seleccionado.
 
-El checkpoint publicado corresponde al paso 64 de entrenamiento (L136) y tiene SHA-256 `7a2ae07911662520dc38a59b11f1e49917942777563beb0d10f9809c5c1679cd`. El runner de referencia fija las revisiones de ambos modelos base y verifica este digest antes de cargar el writer. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO.
+El checkpoint liberado es `step0064.safetensors` (SHA-256 `7a2ae07911662520dc38a59b11f1e49917942777563beb0d10f9809c5c1679cd`). La model card indica que el checkpoint liberado empató con el "calibrated parent" (el writer antes del entrenamiento de continuación) en las dos pantallas de evaluación realizadas, por lo que la mejora sobre el padre no está verificada. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Transferencia de estado latente entre Qwen3.5-4B (lector) y Qwen3.5-9B (escritor) para responder preguntas sobre evidencia previa.
-- Recuerdo de un dato concreto: en la pantalla de recuerdo de un hecho, el paso 64 respondio 12/12 correctamente, igual que el 9B nativo.
-- Habilidades basicas evaluadas con thinking desactivado: coding 4/4, razonamiento 4/4, preguntas sobre documentos 3/4 y seguimiento de instrucciones 3/4.
-- Soporte de backends bf16, nf4 y gguf en el paquete LatentPort 0.4.1 mediante `lp.load(..., backend=..., thinking=False)`.
-- Modo thinking desactivado en el runner de referencia (no se documenta soporte de thinking activo).
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni multilingues mas alla de las heredadas de los modelos base.
+- Transferencia de estado entre modelos emparejados: traduce KV-cache, historial de convolución, memoria recurrente y estado oculto terminal de Qwen3.5-4B a Qwen3.5-9B.
+- Continuación de conversación sin prefill del contexto histórico en el modelo destino.
+- Soporte de backends bf16, nf4 y gguf mediante la librería LatentPort 0.4.2 o superior.
+- API de sesión compuesta (`port.composite.session()`) para conversaciones gestionadas.
+- Requiere `thinking=False` en la configuración de uso.
+- No es un modelo generativo autónomo: no produce texto por sí mismo, sino que habilita la generación del modelo destino.
 
 ## Casos de uso
 
-- Recuerdo de evidencia en conversaciones multi-turno: el 4B lee el contexto acumulado y el 9B responde solo con el estado transferido, util para escenarios donde se quiere reducir el coste de reinyectar todo el historial en el modelo grande.
-- Investigacion sobre transferencia de estado entre modelos: sirve como banco de pruebas reproducible (paso 64, digest fijado, runner de referencia) para estudiar si el estado latente de un modelo pequeno puede sustituir al contexto textual completo.
-- Experimentos de destilacion de contexto: permite comparar el rendimiento del 9B nativo con contexto completo frente al 9B alimentado por el estado del 4B, como muestran las columnas de la tabla de evaluacion.
-- Prototipos de enrutamiento lector/escritor: arquitectura en la que un modelo barato procesa documentos largos y un modelo mayor solo genera la respuesta final, aplicable a pipelines de pregunta-respuesta sobre documentacion.
-- Evaluacion de cuantizacion: los backends nf4, bf16 y gguf permiten medir el impacto de la cuantizacion en la fidelidad de la transferencia de estado sobre una GPU de 48 GB.
-- Docencia y divulgacion tecnica: el ejemplo incluido (ticket rojo, respuesta esperada `red`) es un caso minimo y verificable para explicar mecanismos de state-transfer en modelos de lenguaje.
+- Enrutado por dificultad en producción: se procesa el contexto con Qwen3.5-4B (más barato) y, cuando la consulta requiere más capacidad, se transfiere el estado a Qwen3.5-9B para responder sin rehacer el prefill, reduciendo el coste de cómputo en consultas largas.
+- Atención al cliente multi-turno: sesiones largas donde el prefijo del historial se captura una vez en el modelo pequeño y las respuestas de mayor calidad se generan en el 9B con el estado traducido.
+- Optimización de memoria en GPU: al evitar el prefill completo en el modelo grande, se reduce el pico de memoria y el tiempo de arranque de la sesión en el 9B.
+- Sistemas de agentes con contexto persistente: mantener el estado de conversación entre pasos y escalar a un modelo mayor solo cuando la tarea lo exige.
+- Evaluación y benchmarking de puentes de estado: usar el runner de referencia incluido para reproducir las pruebas de recall y skills documentadas.
+- Despliegue con cuantización NF4 o GGUF: escenarios con VRAM limitada donde el 9B se sirve cuantizado y el puente mantiene compatibilidad con esos backends.
+- Investigación sobre transferencia de estado entre modelos: base para estudiar la alineación de espacios representacionales entre modelos de distinto tamaño de la misma familia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (thinking desactivado, cuatro prompts por fila de habilidades):
+Resultados publicados en la model card (NF4, `thinking=False`; cada fila son cuatro prompts simples):
 
-| Habilidad | Paso 64 | Padre calibrado | 9B nativo | 9B solo pregunta |
+| Skill | Checkpoint liberado | Calibrated parent | Native 9B | Question-only 9B |
 |---|---:|---:|---:|---:|
 | Coding | 4/4 | 4/4 | 4/4 | 0/4 |
-| Razonamiento | 4/4 | 4/4 | 4/4 | 0/4 |
-| Preguntas sobre documentos | 3/4 | 3/4 | 4/4 | 0/4 |
-| Seguimiento de instrucciones | 3/4 | 3/4 | 4/4 | 1/4 |
-| **Total cuatro categorias** | **14/16** | **14/16** | **16/16** | **1/16** |
+| Reasoning | 4/4 | 4/4 | 4/4 | 0/4 |
+| Document questions | 3/4 | 3/4 | 4/4 | 0/4 |
+| Instruction following | 3/4 | 3/4 | 4/4 | 1/4 |
+| **Total cuatro categorías** | **14/16** | **14/16** | **16/16** | **1/16** |
 
-En la pantalla separada de recuerdo de un hecho, el paso 64, el padre y el 9B nativo respondieron 12/12; el 9B solo pregunta respondio 6/12. En una pantalla de coding parcial mas dificil se registraron cero exitos en las primeras 15 comparaciones de cada brazo. La evaluacion completa retenida se interrumpio, por lo que la mejora sobre el padre y el rendimiento en capacidades amplias no estan verificados.
+En una pantalla separada de recall de un hecho, el checkpoint liberado, el padre y el 9B nativo respondieron 12/12; el 9B solo con la pregunta respondió 6/12. En una pantalla de coding más difícil con contexto parcial se registraron cero éxitos en las primeras 15 comparaciones de cada brazo. La evaluación completa held-out prevista se recortó, por lo que la capacidad general y la mejora sobre el padre no están verificadas. Las pruebas de humo del paquete se ejecutaron en una NVIDIA L40S con BF16, NF4 y GGUF.
 
 ## Requisitos de hardware
 
-- GPU con CUDA; el experimento de referencia se ejecuto en una NVIDIA L40S de 48 GB.
-- Espacio en disco para ambos modelos base originales (el repo del checkpoint ocupa 0,2 GB, pero el runner descarga Qwen3.5-4B y Qwen3.5-9B en revisiones fijadas).
-- Backend nf4 como configuracion de referencia; backend bf16 requiere mas VRAM; backend gguf usa los modelos Q4_K_M fijados y una libreria nativa de LatentPort compilada para la GPU.
-- Python 3.11 o superior, torch 2.11.0 (index cu128) y huggingface_hub 1.33.0 segun el ejemplo del autor.
-- No se documentan latencia ni throughput medidos, ni se confirma que quepa en GPU de consumo (RTX 4090, etc.); el unico hardware citado es la L40S de 48 GB.
-- Opciones de despliegue: runner de referencia (`inference.py`) y paquete LatentPort 0.4.1; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM del puente: el repositorio ocupa 0,2 GB; el consumo dominante es el de los modelos base Qwen3.5-4B y Qwen3.5-9B, cuyos requisitos no se detallan en la información disponible.
+- Backends soportados: bf16, nf4 y gguf (este último requiere librería nativa de LatentPort y archivos de modelo cualificados).
+- GPU de referencia en las pruebas: NVIDIA L40S.
+- Entorno: Python 3.11 o superior, PyTorch con CUDA y las dependencias del backend elegido.
+- Latencia y throughput: no disponibles; la model card no publica mediciones de rendimiento del puente.
+- Despliegue: mediante la librería `latentport` (API de sesión y API compuesta); no se documenta integración con vLLM, llama.cpp, Ollama o TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LPBridge-Qwen3.5-4b-Qwen3.5-9b (paso 64) | 22,9 M (adaptador) | no disponible | 14/16 en cuatro categorias; 12/12 en recuerdo de un hecho | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen3.5-9B nativo (padre) | no disponible | no disponible | 16/16 en cuatro categorias; 12/12 en recuerdo de un hecho | no disponible | Modelo base referenciado |
-| Qwen3.5-9B solo pregunta | no disponible | no disponible | 1/16 en cuatro categorias; 6/12 en recuerdo de un hecho | no disponible | Baseline del propio autor |
+| Aspecto | LPBridge-Qwen3.5-4b-Qwen3.5-9b | Qwen/Qwen3.5-4B (origen) | Qwen/Qwen3.5-9B (destino) |
+|---|---|---|---|
+| Tipo | Puente de estado | LLM | LLM |
+| Parámetros | 22.925.376 (puente) | no disponible en esta ficha | no disponible en esta ficha |
+| Contexto | heredado de los base | no disponible | no disponible |
+| Función | Traducir estado entre ambos | Capturar prefijo | Continuar generación |
+| Licencia | Apache-2.0 | licencia upstream | licencia upstream |
+| Disponibilidad | Hugging Face (38 descargas) | Hugging Face | Hugging Face |
 
-No se dispone de datos de otros adaptadores de state-transfer comparables en la informacion proporcionada.
+No se conocen en la información disponible otros puentes de estado comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el runner de referencia o el paquete LatentPort y ambos modelos base Qwen3.5 (4B y 9B) descargados.
-- La evaluacion completa retenida se interrumpio; la mejora sobre el padre calibrado y el rendimiento en capacidades amplias no estan verificados.
-- En la pantalla de coding parcial mas dificil se registraron cero exitos en las primeras 15 comparaciones de cada brazo.
-- El checkpoint rinde igual que el padre calibrado (14/16) y por debajo del 9B nativo (16/16) en las pantallas publicadas.
-- El modo thinking esta desactivado en el runner de referencia; no se documenta comportamiento con thinking activo.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos; deben evaluarse los de los modelos base.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-11-17, por lo que carece de validacion externa.
-- La licencia Apache 2.0 cubre el checkpoint, pero el uso comercial esta sujeto tambien a las licencias de los modelos base Qwen3.5.
+- Es una transformación de estado direccional (4B hacia 9B), no un modelo de lenguaje autónomo ni un puente inverso.
+- La compatibilidad está fijada a un par concreto de modelos y revisiones; no funciona con otras variantes.
+- No se admiten para traducción estados residentes del origen compactados ni de sufijo acotado.
+- Requiere `thinking=False`; el uso con modo de razonamiento no está soportado.
+- Los resultados de paneles pequeños de tareas no establecen capacidad general; la evaluación held-out más amplia se recortó y la mejora sobre el padre no está verificada.
+- Las pruebas de humo de runtime no cualifican la calidad de las respuestas entre backends.
+- Los modelos base y las dependencias de runtime conservan sus licencias upstream, que deben revisarse por separado para uso comercial.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/latentport/LPBridge-Qwen3.5-4b-Qwen3.5-9b
-- Modelo base 4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base 9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Paquete LatentPort (PR y ejemplo ejecutable): https://github.com/LatentPort/latentport/pull/7
+- [Hugging Face: latentport/LPBridge-Qwen3.5-4b-Qwen3.5-9b](https://huggingface.co/latentport/LPBridge-Qwen3.5-4b-Qwen3.5-9b)
+- [GitHub de LatentPort](https://github.com/LatentPort/latentport)
+- [PyPI: latentport](https://pypi.org/project/latentport/)
+- [Guía de instalación](https://github.com/LatentPort/latentport/blob/main/docs/installation.md)
+- [Documentación de la API](https://github.com/LatentPort/latentport/blob/main/docs/api.md)
+- [Perfil del autor: Simon P. Villani](https://au.linkedin.com/in/simon-villani)
+- Modelo base origen: [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)
+- Modelo base destino: [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)

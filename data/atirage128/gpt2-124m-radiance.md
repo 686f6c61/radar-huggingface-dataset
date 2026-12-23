@@ -2,89 +2,92 @@
 
 ## Resumen
 
-`AtiRage128/gpt2-124m-radiance` es un contenedor de pesos en formato `.rad` (bf16) del modelo GPT-2 124M de OpenAI, convertido mediante la herramienta `rad-convert` para el motor de inferencia radiance. No se trata de un modelo nuevo ni de un fine-tuning: es un reempaquetado del checkpoint original `openai-community/gpt2` en fp32 safetensors a un contenedor de 149 pesos en bf16 (~313 MiB) con una receta de conversión asociada.
+GPT-2 124M — radiance container es una conversion a formato `.rad` en bf16 del modelo GPT-2 124M original de OpenAI, publicada por el usuario AtiRage128. No se trata de un modelo nuevo ni de un fine-tuning: es un reempaquetado del checkpoint `openai-community/gpt2` (fp32 safetensors) mediante la herramienta `rad-convert`, pensado para el motor de inferencia radiance.
 
-El modelo subyacente es un transformer decoder-only de 124 millones de parámetros con 12 capas, dimensión oculta 768, 12 cabezas de atención (head_dim 64), FFN de 3072 y vocabulario de 50 257 tokens mediante BPE a nivel de byte. Su contexto máximo es de 1024 tokens con embeddings posicionales aprendidos (sin RoPE).
+El contenedor incluye 149 pesos en bf16 (aproximadamente 313 MiB), la receta de conversion `gpt2-bf16.recipe` y el `config.json` y `tokenizer.json` originales. La geometria es la de GPT-2 small: 12 capas, 768 dimensiones ocultas, 12 cabezas de atencion (head_dim 64), FFN de 3072, vocabulario de 50257 tokens y contexto de 1024 tokens con embeddings posicionales aprendidos (sin RoPE).
 
-Su relevancia es limitada y muy específica: sirve como banco de pruebas para el motor radiance, no como modelo de producción. El propio autor advierte de que el contenedor no funciona en una build estándar de radiance, sino que requiere un plugin de arquitectura `gpt2_bf16` que solo existe en un fork no publicado. Con 0 descargas y 0 likes, debe considerarse un artefacto experimental.
+Su relevancia es acotada: sirve como banco de pruebas para el motor radiance y su plugin `gpt2_bf16`, no como alternativa competitiva a modelos generativos actuales. El modelo base es de 2019, con 124M de parametros y una ventana de contexto muy limitada, por lo que su uso en produccion es practicamente nulo fuera de experimentacion con el propio motor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2), 12 capas, 768 hidden, 12 cabezas (head_dim 64), FFN 3072, activación `gelu_new`, embeddings posicionales aprendidos (sin RoPE) |
-| Parámetros totales | 124M |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only (GPT-2), 12 capas, 768 hidden, 12 heads (head_dim 64), FFN 3072, activacion `gelu_new`, embeddings posicionales aprendidos (sin RoPE) |
+| Parametros totales | 124M |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantización | bf16 (contenedor `.rad`); el checkpoint base original está en fp32 safetensors |
-| Idiomas soportados | No disponible (GPT-2 se entrenó principalmente en inglés; la model card no declara idiomas) |
+| Tipos de cuantizacion | bf16 (contenedor `.rad`); el checkpoint original esta en fp32 safetensors |
+| Idiomas soportados | No disponible (el modelo base es principalmente ingles) |
 | Licencia | MIT |
-| Formato de pesos | `.rad` (contenedor radiance, 149 pesos, ~313 MiB) + `config.json` y `tokenizer.json` de referencia |
+| Formato de pesos | `.rad` (contenedor radiance, 149 pesos, ~313 MiB) y safetensors fp32 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de GPT-2 124M: transformer decoder-only con atención causal multi-cabeza estándar, normalización tipo pre-LN, embeddings posicionales aprendidos y tokenizador BPE a nivel de byte con vocabulario de 50 257 tokens. No incorpora mecanismos modernos como RoPE, GQA, SwiGLU ni atención lineal. La conversión a radiance castea 51 de los pesos a bf16 según la receta `gpt2-bf16.recipe` incluida en el repositorio.
+La arquitectura es la del GPT-2 original: transformer decoder-only con atencion causal, normalizacion pre-LayerNorm, embeddings posicionales aprendidos de 1024 filas y activacion `gelu_new`. No incorpora innovaciones posteriores como RoPE, SwiGLU, GQA o atencion lineal. El tokenizador es byte-level BPE con vocabulario de 50257 tokens.
 
-No hay entrenamiento adicional ni fine-tuning: el modelo es el checkpoint original de OpenAI. La model card no documenta datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO, y no se han publicado detalles al respecto en la información disponible.
+No se ha realizado ningun entrenamiento adicional: el proceso es exclusivamente una conversion de formato. Segun la model card, `rad-convert` castea 51 de los pesos a bf16 para generar el contenedor `.rad`. No hay informacion sobre datos de entrenamiento, RLHF, DPO ni procesos de alineacion en la informacion proporcionada; se heredan las caracteristicas del GPT-2 124M original de OpenAI.
+
+La unica innovacion tecnica destacable es de infraestructura, no de modelo: el fork `AtiRage128/radiance` (rama `gpt2`) anade el plugin de arquitectura `gpt2_bf16` y una fila de dispositivo `attn_paged` h64/gqa1 en `libr4d`, lo que permite ejecutar GPT-2 en GPU. El modelo no funciona en el radiance estandar.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, heredada del GPT-2 original.
-- Razonamiento básico y coherencia a corto plazo, limitada por los 1024 tokens de contexto.
-- Generación de código y matemáticas muy limitada, propia de un modelo de 2019 de 124M de parámetros.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso estructurado.
-- Capacidades multilingües no disponibles (entrenamiento predominantemente en inglés).
-- Sin modo de razonamiento explícito, sin visión, sin audio y sin etiquetas think.
-- Capacidad operativa real condicionada a la disponibilidad del plugin `gpt2_bf16` en el fork de radiance.
+- Generacion de texto autoregresiva en ingles, con calidad propia de un modelo de 124M parametros de 2019.
+- Razonamiento basico y continuacion de texto; sin modo de pensamiento ni capacidades de razonamiento extendido.
+- Generacion de codigo muy limitada y poco fiable.
+- Matematicas basicas, con alta tasa de error en operaciones multi-paso.
+- Sin soporte de vision, audio ni multimodalidad.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no disponibles de forma fiable; el modelo base esta entrenado principalmente en ingles.
+- Sin etiquetas think ni modos de razonamiento explicito.
 
 ## Casos de uso
 
-- Validación de integración del motor radiance: usar el contenedor `.rad` como fixture para comprobar que el plugin `gpt2_bf16` carga pesos, tokenizador y configuración correctamente en el backend host.
-- Pruebas de regresión de conversión de pesos: comparar las salidas del contenedor bf16 frente al checkpoint fp32 original para detectar divergencias introducidas por el casteo de los 51 pesos.
-- Benchmarking de motores de inferencia: medir latencia y throughput de radiance con un modelo pequeño y bien conocido como referencia frente a llama.cpp, Ollama o vLLM.
-- Prototipado de pipelines de generación de texto en entornos con recursos muy limitados (CPU o GPU de gama baja), siempre que se disponga del fork con el plugin.
-- Educación y experimentación sobre formatos de contenedor de pesos y recetas de conversión, dado que el repositorio incluye la receta `gpt2-bf16.recipe` y el `config.json` original.
-- Generación de texto de relleno o completado corto en demos internas donde la calidad no es crítica y se prioriza el tamaño reducido (~313 MiB).
+- Pruebas de integracion del motor radiance: el contenedor sirve para validar el plugin `gpt2_bf16` y la fila `attn_paged` h64/gqa1 en `libr4d` sobre GPU, verificando que la conversion `.rad` carga y genera correctamente.
+- Benchmark de rendimiento del motor: con ~1100 tok/s en modo greedy sobre una R9700, es util como carga de trabajo ligera para medir latencia y throughput del servidor radiance con `max-num-seqs: 2` y `max-model-len: 1024`.
+- Desarrollo de herramientas de conversion: sirve como caso de referencia para probar `rad-convert` y el formato de receta (`gpt2-bf16.recipe`), comparando el contenedor bf16 con el checkpoint fp32 original.
+- Educacion e investigacion sobre transformers: por su tamano (124M) y su arquitectura canonica, es adecuado para estudiar el funcionamiento interno de un decoder-only clasico, inspeccionar pesos y reproducir calculos de atencion.
+- Generacion de texto de relleno o prototipado: en demos internas donde no se requiere calidad alta, puede generar continuaciones cortas en ingles con baja latencia.
+- Validacion de pipelines de tokenizacion: el `tokenizer.json` byte-level BPE incluido permite probar flujos de preprocesado y detokenizacion sin cargar modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El unico dato de rendimiento proporcionado es de inferencia: aproximadamente 1100 tok/s en modo greedy sobre una GPU R9700 con el fork de radiance y el plugin `gpt2_bf16`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~313 MiB de pesos en bf16, más overhead de activaciones y KV cache; en la práctica cabe en menos de 1 GB de memoria.
-- GPU recomendadas: cualquier GPU con soporte bf16 (Ampere o superior, p. ej. RTX 3090, RTX 4090, A100, H100); también es viable en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en GPUs de gama baja con bf16 o fp16.
-- Opciones de despliegue: exclusivamente el servidor de radiance apuntando `model:` a `gpt2-124m.rad`, y solo con el fork `AtiRage128/radiance` (rama `gpt2`) que incluye el plugin `gpt2_bf16`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato `.rad`.
-- Backend: en el fork, GPT-2 corre en el backend host porque la forma `attn_paged` h64/gqa1 no tiene fila de dispositivo en libr4d; el soporte en tarjeta gráfica está pendiente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 313 MiB para los pesos en bf16, mas overhead de KV cache y buffers; en la practica cabe en cualquier GPU con 1-2 GB libres.
+- GPU recomendadas: cualquier GPU moderna; el autor reporta ~1100 tok/s greedy en una R9700. Tambien es viable en A100, H100, RTX 4090 y GPUs consumer de gama media.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con al menos 1 GB de VRAM.
+- Opciones de despliegue: exclusivamente el servidor radiance con el fork `AtiRage128/radiance` (rama `gpt2`) y el plugin `gpt2_bf16`. No funciona en radiance estandar. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este contenedor `.rad`; el modelo base `openai-community/gpt2` si es compatible con esos motores en sus formatos originales.
+- Latencia y throughput estimados: ~1100 tok/s greedy en R9700 segun el autor; no hay mas datos disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `AtiRage128/gpt2-124m-radiance` | 124M | 1024 | `.rad` (bf16) | MIT | Repo HF, requiere fork de radiance |
-| `openai-community/gpt2` | 124M | 1024 | safetensors (fp32) | MIT | Estándar, compatible con transformers, vLLM, llama.cpp |
-| GPT-2 355M (`openai-community/gpt2-medium`) | 355M | 1024 | safetensors | MIT | Estándar |
-| Modelos pequeños actuales (p. ej. Qwen2.5-0.5B) | ~500M | 32 768 | safetensors/GGUF | Apache 2.0 | Estándar, con tool calling y multilingüe |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| GPT-2 124M radiance container (este) | 124M | 1024 | MIT | `.rad` bf16, requiere fork de radiance |
+| openai-community/gpt2 | 124M | 1024 | MIT | safetensors fp32, ampliamente soportado |
+| GPT-2 Medium | 355M | 1024 | MIT | safetensors, soportado en la mayoria de motores |
+| GPT-2 Large | 774M | 1024 | MIT | safetensors, soportado en la mayoria de motores |
 
-El contenedor radiance no aporta ventajas de rendimiento ni de capacidad frente al GPT-2 original; su única diferencia es el formato y el casteo a bf16. Frente a modelos pequeños actuales, GPT-2 124M queda muy por detrás en contexto, multilingüismo y capacidades.
+La comparativa se limita a variantes de la misma familia porque el contenedor es una conversion del GPT-2 124M original; en parametros, contexto y licencia es identico al modelo base, y la diferencia es unicamente el formato y el motor de ejecucion. No hay datos de benchmarks para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- El contenedor no funciona en una build estándar de radiance: requiere el plugin `gpt2_bf16` del fork `AtiRage128/radiance` (rama `gpt2`), que no está publicado.
-- El soporte en GPU está pendiente (falta la fila de dispositivo para `attn_paged` h64/gqa1 en libr4d); actualmente solo corre en el backend host.
-- Contexto máximo de 1024 tokens, insuficiente para la mayoría de aplicaciones modernas.
-- Modelo entrenado principalmente en inglés; rendimiento multilingüe muy limitado.
-- Riesgo alto de alucinación y de incoherencia en generaciones largas, propio de un modelo de 124M de 2019.
-- Sin soporte de tool calling, agentes ni razonamiento estructurado.
-- Licencia MIT heredada del GPT-2 original: permite uso comercial, pero el modelo base tiene sesgos conocidos de su dataset de entrenamiento (WebText), no documentados en esta ficha.
-- Repositorio con 0 descargas y 0 likes; sin pipeline declarado ni idiomas declarados. No apto para producción.
+- Sesgos conocidos: hereda los sesgos del GPT-2 original entrenado con WebText, incluyendo sesgos de genero, raza y estereotipos en las continuaciones.
+- Riesgo de alucinacion: alto; un modelo de 124M sin alineacion moderna genera texto plausible pero frecuentemente incorrecto.
+- Limitaciones de contexto: ventana maxima de 1024 tokens, fijada por la tabla de posiciones aprendidas; `max-model-len` esta capado a 1024 en la configuracion de radiance.
+- Limitaciones de idioma: el modelo base esta entrenado principalmente en ingles; el rendimiento en castellano es pobre.
+- Restricciones de licencia: MIT, permite uso comercial con atribucion; el contenedor hereda la licencia del modelo base.
+- Caveat de produccion: no funciona en radiance estandar; requiere el fork `AtiRage128/radiance` rama `gpt2` con el plugin `gpt2_bf16`. El autor describe el modelo como "toy" y advierte que el valor por defecto de `max-num-seqs` (256) es sobredimensionado, por lo que hay que declararlo explicitamente.
+- Calidad insuficiente para tareas de produccion reales: 124M parametros y arquitectura de 2019 no compiten con modelos actuales en generacion, codigo ni razonamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AtiRage128/gpt2-124m-radiance
+- Modelo en Hugging Face: https://huggingface.co/AtiRage128/gpt2-124m-radiance
 - Modelo base: https://huggingface.co/openai-community/gpt2
-- Motor radiance: https://codeberg.org/StillDeadcode/radiance
-- Fork con el plugin `gpt2_bf16`: https://codeberg.org/AtiRage128/radiance (rama `gpt2`)
+- Repositorio radiance: https://codeberg.org/StillDeadcode/radiance
+- Fork con soporte GPT-2: https://codeberg.org/AtiRage128/radiance/src/branch/gpt2

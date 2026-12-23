@@ -2,84 +2,85 @@
 
 ## Resumen
 
-`evidence-audit-timezero7b-iougrpo-pc-lam001-s0` es un adaptador LoRA publicado por jinzijie-bupt sobre el modelo base `wwwyyy/TimeZero-Charades-7B`, un modelo de 7B parametros para localizacion temporal de eventos en video (video temporal grounding). El adaptador se entrena con GRPO usando una recompensa basada en IoU temporal evaluada a 2 fps, mas un termino de control de placebo (placebo-controlled) con peso lambda = 0.01, y semilla 0.
+`evidence-audit-timezero7b-iougrpo-pc-lam001-s0` es un adaptador LoRA (PEFT) sobre el modelo base `wwwyyy/TimeZero-Charades-7B`, orientado a la tarea de video temporal grounding (localizacion de intervalos temporales en video a partir de una consulta textual). Lo publica el usuario `jinzijie-bupt` como material complementario del articulo *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding* (ICLR 2027, arXiv:2611.30320).
 
-El adaptador acompana al articulo "Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding" (arXiv:2611.30320), cuyo objetivo es medir y entrenar la dependencia de la evidencia: es decir, que el modelo base sus predicciones en el contenido visual real y no en atajos o sesgos del dataset. El adaptador aparece en la Tabla 23 (Apendice F) del articulo.
+El adaptador se entrena con GRPO usando una recompensa de IoU temporal a 2 fps, anadiendo un termino de control placebo (lambda = 0.01) que penaliza la dependencia de evidencia espuria. El objetivo no es solo mejorar la precision del grounding, sino medir y reducir la dependencia del modelo respecto a senales de evidencia no fiable. El repositorio ocupa 0.2 GB y contiene unicamente los pesos LoRA en safetensors.
 
-Es relevante para investigadores que trabajen en evaluacion rigurosa de modelos de video, en particular para reproducir los experimentos del paper y para comprobar si una mejora en IoU temporal se corresponde con una mayor dependencia de la evidencia visual. El repo ocupa 0.2 GB y contiene unicamente los pesos del adaptador, no el modelo completo.
+Es relevante porque introduce una metodologia de auditoria de evidencia aplicada a un modelo de video-lenguaje de 7B, con configuracion reproducible (seed 0, hiperparametros documentados) y scripts de evaluacion publicos. El modelo base emplea la arquitectura Qwen2.5-VL (clase `Qwen2_5_VLForConditionalGeneration`), aunque sus parametros exactos no se detallan en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen2.5-VL (modelo base TimeZero-Charades-7B) |
-| Parametros totales | no disponible (adaptador LoRA de rango 16; el modelo base es de 7B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base admite hasta 768 frames de video a 2 fps) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite bfloat16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA sobre Qwen2.5-VL (modelo base `wwwyyy/TimeZero-Charades-7B`, 7B) |
+| Parametros totales | No disponible (adaptador LoRA: r=16, alpha=32 sobre proyecciones q/k/v/o y gate/up/down) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el base admite bfloat16 segun el ejemplo) |
+| Idiomas soportados | No disponible |
 | Licencia | other |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `wwwyyy/TimeZero-Charades-7B`, construido sobre `Qwen2_5_VLForConditionalGeneration`, un transformer multimodal con torre de vision y modelo de lenguaje. El LoRA tiene rango r=16, alpha=32, dropout 0.05, y se aplica a las proyecciones q/k/v/o y gate/up/down. Segun la model card, los pesos LoRA de la torre de vision quedaron a cero (no recibieron gradiente por el gradient checkpointing en transformers 4.51), por lo que el adaptador modifica unicamente el modelo de lenguaje.
+El adaptador se aplica sobre un modelo de vision-lenguaje de la familia Qwen2.5-VL (7B), cargado con `transformers==4.51.3` y `peft==0.20.0`. La configuracion LoRA usa rango 16, alpha 32, dropout 0.05 y se aplica a las proyecciones de atencion (q, k, v, o) y de las capas feed-forward (gate, up, down). Segun la model card, los pesos LoRA de la torre de vision quedaron a cero por el uso de gradient checkpointing, de modo que el adaptador modifica unicamente el modelo de lenguaje.
 
-El entrenamiento usa GRPO con recompensa de IoU temporal a 2 fps, con los ajustes del adaptador `evidence-audit-qwen7b-iougrpo-2fps-s0`, anadiendo el termino placebo-controlled descrito en la Seccion 4 del paper con lambda = 0.01. Se usan 2.400 pares del split de entrenamiento de Charades-STA, 8 muestras por pregunta, 4 preguntas por paso, 20 pasos de warm-up, 600 pasos del optimizador, learning rate 1e-5, coeficiente KL 0.04 y semilla 0. El entrenador es `code/30_grpo_plus_placebo.py` y la plantilla de prompt es `timer1_default`. La entrada de video se limita a 2 fps y como maximo 768 frames.
+El entrenamiento usa GRPO con recompensa de IoU temporal a 2 fps, con un termino de control placebo (lambda = 0.01) descrito en la seccion 4 del articulo. Hiperparametros: coeficiente KL 0.04, 8 muestras por pregunta, 4 preguntas por paso, 20 pasos de warm-up, 2.400 pares de entrenamiento del split de entrenamiento de Charades-STA, 600 pasos del optimizador, learning rate 1e-5, seed 0. La entrada de video se muestrea a 2 fps con un maximo de 768 frames y se usa la plantilla de prompt `timer1_default`. El script de entrenamiento es `code/30_grpo_plus_placebo.py`.
 
 ## Capacidades
 
-- Localizacion temporal de eventos en video (video temporal grounding) sobre el dataset Charades-STA.
-- Prediccion de intervalos temporales con recompensa optimizada por IoU temporal.
-- Entrenamiento orientado a aumentar la dependencia de la evidencia visual (placebo-controlled).
-- Razonamiento multimodal video-texto heredado del modelo base Qwen2.5-VL.
-- Soporte de evaluacion con scripts del repositorio `Accuracy-Is-Not-Evidence` mediante `--model` y `--adapter`.
-- Capacidades de tool calling, agentes o thinking mode: no disponibles en la informacion proporcionada.
+- Video temporal grounding: localizacion de intervalos temporales en video a partir de una consulta textual, evaluado en Charades-STA.
+- Razonamiento multimodal video-lenguaje heredado del modelo base Qwen2.5-VL (7B).
+- Procesamiento de video a 2 fps con hasta 768 frames.
+- Auditoria de dependencia de evidencia: el adaptador incorpora un termino placebo para medir y reducir el uso de evidencia espuria.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reproduccion de experimentos del paper: cargar el adaptador con transformers 4.51.3 y peft 0.20.0 para replicar los resultados de la Tabla 23 (Apendice F) sobre Charades-STA.
-- Auditoria de dependencia de evidencia: usar los scripts del repositorio para medir si el modelo responde al contenido visual o a atajos, comparando con el modelo base sin adaptador.
-- Investigacion en RL para video grounding: servir como punto de partida para experimentar con variaciones de la recompensa IoU y del termino placebo-controlled.
-- Evaluacion comparativa de adaptadores: contrastar este adaptador (lambda = 0.01, semilla 0) con otras semillas y valores de lambda del mismo autor para estudiar varianza.
-- Analisis de sesgos en datasets de video: emplear el marco placebo-controlled para detectar si el modelo explota correlaciones espurias en Charades-STA.
-- Docencia y formacion: ejemplo practico de entrenamiento GRPO con PEFT sobre un modelo multimodal de 7B en un entorno controlado.
+- Recuperacion de clips en archivos audiovisuales: dado un texto descriptivo, el modelo devuelve el intervalo temporal del video que corresponde a la accion; es adecuado porque el adaptador esta entrenado especificamente con recompensa de IoU temporal sobre Charades-STA.
+- Segmentacion de contenido para edicion y postproduccion: localizar automaticamente planos o acciones concretas en material bruto para generar marcadores de corte, aprovechando el muestreo a 2 fps y hasta 768 frames.
+- Indexacion semantica de video para buscadores internos: generar intervalos etiquetados por consulta textual que alimenten un indice de busqueda sobre grabaciones largas.
+- Auditoria de fiabilidad de modelos de grounding: usar el adaptador junto con los scripts del repositorio `Accuracy-Is-Not-Evidence` para medir si el modelo depende de evidencia real o de atajos, en un contexto de evaluacion de sistemas.
+- Investigacion academica en video-lenguaje: reproducir los resultados de la Tabla 6(a) y la Tabla 9(a) del articulo con seed 0 y los hiperparametros publicados.
+- Analisis de vigilancia o monitorizacion de video: detectar la ventana temporal de eventos descritos por texto en grabaciones, con la cautela de que el modelo no esta validado para dominios distintos de Charades-STA.
+- Generacion de datos de entrenamiento: usar los intervalos predichos como pseudoetiquetas para aumentar datasets de temporal grounding.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la Tabla 23 (Apendice F) del paper arXiv:2611.30320 para los resultados numericos, pero no se incluyen cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el adaptador aparece en la Tabla 6(a) (Apendice C) y en la Tabla 9(a) (Apendice E), donde el bloque con base Charades-STA alcanza R@0.5 de 0.507, pero no se detallan las metricas concretas de este adaptador.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0.2 GB; el modelo base de 7B requiere cargarse en bfloat16 (aproximadamente 14-16 GB de VRAM) o cuantizado.
-- GPU recomendadas: A100 40/80 GB o H100 para evaluacion comoda con video de hasta 768 frames; RTX 4090 (24 GB) puede ser suficiente en bfloat16 para inferencia con batch pequeno.
-- Cabe en GPU de consumo como RTX 3090/4090 (24 GB) en bfloat16; en GPUs de 16 GB seria necesario cuantizar el modelo base, aunque la model card no documenta cuantizaciones probadas.
-- Despliegue: transformers 4.51.3 con peft 0.20.0 (version obligatoria segun la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el ejemplo de carga usa `torch_dtype=torch.bfloat16` con `device_map="auto"` sobre un modelo base de 7B, lo que en la practica requiere del orden de 16 GB de VRAM en bfloat16 (estimacion orientativa, no confirmada en la informacion).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; un modelo de 7B en bfloat16 no cabe en GPUs de 8 GB sin cuantizacion, y no se documentan opciones de cuantizacion.
+- Opciones de despliegue: `transformers==4.51.3` con `peft==0.20.0` y `qwen-vl-utils`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| evidence-audit-timezero7b-iougrpo-pc-lam001-s0 (este) | LoRA r=16 sobre base 7B | no disponible (768 frames a 2 fps) | Video temporal grounding con auditoria de evidencia | other | Hugging Face, 27 descargas |
-| wwwyyy/TimeZero-Charades-7B (base) | 7B | no disponible (768 frames a 2 fps) | Video temporal grounding | no disponible | Hugging Face |
-| jinzijie-bupt/evidence-audit-qwen7b-iougrpo-2fps-s0 | LoRA sobre base 7B | no disponible | Video temporal grounding con GRPO (sin termino placebo) | no disponible | Hugging Face (referenciado en la model card) |
+| `evidence-audit-timezero7b-iougrpo-pc-lam001-s0` | LoRA sobre 7B | No disponible | Video temporal grounding | other | Hugging Face (adaptador) |
+| `wwwyyy/TimeZero-Charades-7B` (base) | 7B | No disponible | Video temporal grounding | No disponible | Hugging Face |
+| `jinzijie-bupt/evidence-audit-qwen7b-iougrpo-2fps-s0` | LoRA sobre 7B | No disponible | Video temporal grounding | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparado en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo modifica el modelo de lenguaje: los pesos LoRA de la torre de vision son cero por el gradient checkpointing, por lo que no hay adaptacion visual.
-- Requiere estrictamente transformers 4.51.3 y peft 0.20.0; cargarlo con transformers 5 no da error pero deja los pesos LoRA sin usar. El script `tools/check_lora_keys.py` permite verificar la carga.
-- Entrenado unicamente sobre Charades-STA (2.400 pares); la generalizacion a otros datasets de video no esta documentada.
-- Licencia "other": es necesario revisar los terminos exactos antes de cualquier uso comercial, no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; el propio paper aborda la dependencia de evidencia, lo que sugiere que el modelo base puede explotar atajos del dataset.
-- Idiomas soportados no disponibles; el modelo base Qwen2.5-VL es multilingue, pero no se confirma para este adaptador.
-- No hay benchmarks publicados en la informacion disponible; el rendimiento debe consultarse en la Tabla 23 del paper.
+- Licencia `other`: no se especifican los terminos exactos, por lo que el uso comercial requiere revisar la licencia del modelo base y del adaptador.
+- Los pesos LoRA de la torre de vision son cero; el adaptador solo modifica el modelo de lenguaje.
+- Los adaptadores guardados con transformers 4.51 y 5 usan nombres de modulo distintos: cargar uno bajo la version equivocada no lanza error pero deja los pesos LoRA sin usar. Es obligatorio usar `transformers==4.51.3` y `peft==0.20.0`, y verificar con `tools/check_lora_keys.py`.
+- Entrenado unicamente sobre Charades-STA (2.400 pares); no hay evidencia de generalizacion a otros dominios de video.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponible.
+- No se documentan requisitos de hardware ni opciones de cuantizacion para produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jinzijie-bupt/evidence-audit-timezero7b-iougrpo-pc-lam001-s0
 - Modelo base: https://huggingface.co/wwwyyy/TimeZero-Charades-7B
-- Paper: https://arxiv.org/abs/2611.30320
-- Codigo y scripts de evaluacion: https://github.com/jinzijie-bupt/Accuracy-Is-Not-Evidence
+- Articulo (arXiv): https://arxiv.org/abs/2611.30320
+- Repositorio de codigo: https://github.com/jinzijie-bupt/Accuracy-Is-Not-Evidence

@@ -2,85 +2,103 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Heretic-NVFP4-Basalt es un empaquetado en formato Basalt (NVFP4) del modelo Muse-Glimmer-1.5-30B-Heretic de synthetic0x, una edición "abliterated" (reducción de rechazos) del modelo multimodal Muse Glimmer 1.5 30B de Meta. Se trata de un modelo denso de 30.000 millones de parámetros con 52 capas y torre de visión, capaz de procesar entradas de imagen y texto. La conversión la ha realizado L3Digital, que ha cuantizado los pesos de texto a NVFP4 mediante GPTQ post-entrenamiento y los ha empaquetado junto con la torre de visión de Meta y el drafter DFlash 2 NVFP4 en un único archivo autónomo de 19,3 GB.
+Muse-Glimmer-1.5-30B-Heretic-NVFP4-Basalt es un empaquetado en formato `.basalt` (cuantizacion NVFP4) del modelo Muse-Glimmer-1.5-30B-Heretic de synthetic0x, a su vez una edicion "refusal-reduced" (uncensored/abliterated) del Muse Glimmer 1.5 30B de Meta. Lo publica L3Digital como pack independiente para el motor de inferencia Basalt, e incluye en un unico archivo de 19,3 GB los pesos de texto en NVFP4, la torre de vision de Meta y el drafter DFlash 2 de Meta para decodificacion especulativa.
 
-La relevancia de este paquete radica en que permite decodificación especulativa dentro del motor Basalt sin necesidad de un segundo archivo, y está orientado a GPUs NVIDIA Blackwell. La edición de synthetic0x modifica exactamente 104 matrices de texto (proyecciones `self_attn.o_proj` y `mlp.down_proj` en las 52 capas), dejando intactos el resto de tensores, incluida la torre de visión y el embedding. La cuantización NVFP4 de los pesos de texto es propia de L3Digital y sigue un recetario distinto al de la release NVFP4 oficial de Meta, que empleó cuantización en el bucle de entrenamiento.
+El modelo es un transformer denso de 30.000 millones de parametros con 52 capas y soporte multimodal imagen-texto. Su configuracion declara una longitud de contexto de 1.048.576 tokens, con una prueba funcional documentada de 1.000.314 tokens de entrada. El pack esta pensado para GPUs NVIDIA Blackwell y requiere Basalt v0.10.0 o superior compilado con la familia `museglimmer`.
+
+La relevancia de esta ficha radica en que documenta una conversion cuantizada de tercera parte con validacion extensa: fidelidad frente al padre BF16 (divergencia KL media de 0,0436), precision en tareas (99,0% en los primeros 200 problemas de test de GSM8K, 100% en HumanEval, 87,4% en GPQA Diamond), velocidad de decodificacion (280,9 ± 9,1 tokens/s con drafter a profundidad 0) y evaluacion de tool calling. Es un caso poco comun de pack cuantizado con trazabilidad de calidad publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto + torre de visión) |
-| Parametros totales | 30B (modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 (E2M1 con escala E4M3 cada 16 valores y escala FP32 por tensor); W4A4 para MLP gate/up/down con escalas de entrada estáticas; W4A16 para atención q/k/v/o/gate, embedding y output head; normas en BF16 |
+| Arquitectura | Transformer denso, 52 capas, con torre de vision (image-text-to-text) |
+| Parametros totales | 30B (modelo base denominado 30B; el pack no detalla el desglose exacto) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1.048.576 tokens en configuracion; maximo probado 1.000.314 tokens |
+| Tipos de cuantizacion | NVFP4 (pesos de texto); torre de vision y drafter DFlash 2 en NVFP4 segun la model card |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (`.basalt`, archivo único de 19,3 GB); requiere Basalt v0.10.0 o superior con soporte `museglimmer` |
+| Formato de pesos | `.basalt` (formato propio del motor Basalt), archivo unico de 19.307.681.320 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30B parámetros con 52 capas y una torre de visión integrada, lo que lo habilita para tareas image-text-to-text. La edición Heretic de synthetic0x aplica una modificación de reducción de rechazos que altera únicamente 104 matrices de texto (las proyecciones de salida de atención y de bajada del MLP en cada una de las 52 capas), verificada tensor a tensor contra la release BF16 de Meta: los otros 1.332 tensores, incluidos embedding, output head y toda la torre de visión, son idénticos.
+La arquitectura es un transformer denso de 52 capas con torre de vision integrada, orientado a tareas de imagen-texto (`image-text-to-text`). El modelo original es Muse Glimmer 1.5 30B de Meta; sobre el, synthetic0x aplico una edicion de reduccion de rechazos ("heretic"/abliterated) que, segun su model card, modifica exactamente 104 matrices de texto del modelo BF16 de Meta: `self_attn.o_proj` y `mlp.down_proj` en cada una de las 52 capas, dejando el resto de tensores y metadatos sin cambios. L3Digital verifico esa edicion comparando tensor a tensor y byte a byte frente al release BF16 de Meta.
 
-La cuantización NVFP4 se realizó con NVIDIA Model Optimizer 0.49.0 en modo post-entrenamiento con GPTQ, bloque de 128 y damping de 0,01, sobre 512 bloques de 2.048 tokens (1.048.576 tokens) extraídos de cuatro conjuntos de datos públicos. El proceso tardó 70 minutos en una GPU de 96 GB. La torre de visión se tomó sin cambios de la release NVFP4 de Meta (MXFP8 para atención y segunda capa MLP, NVFP4 para primera capa MLP, BF16 para adaptador y proyección), al igual que el tokenizer, la plantilla de chat y los archivos de configuración. El drafter DFlash 2 NVFP4 de Meta se incrusta sin modificar para permitir decodificación especulativa.
+El pack de L3Digital no reaplica la edicion: parte del modelo ya editado y realiza dos operaciones. Primero redondea el stack de texto a NVFP4; despues lo empaqueta en el formato propietario de Basalt. Ademas incluye el drafter DFlash 2 de Meta en NVFP4, lo que permite decodificacion especulativa sin un segundo archivo. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO, porque la informacion proporcionada no los detalla.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto).
-- Procesamiento de imágenes mediante torre de visión integrada.
-- Decodificación especulativa nativa gracias al drafter DFlash 2 embebido en el paquete.
-- Capacidad de conversación multi-turno con plantilla de chat incluida.
-- Edición "uncensored/abliterated": reducción de rechazos en las respuestas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en modalidad texto.
+- Capacidad de vision verificada solo funcionalmente, con imagenes sinteticas; el video no ha sido probado.
+- Tool calling: una llamada por respuesta en Basalt v0.10.0.
+- Decodificacion especulativa activada por defecto mediante el drafter DFlash 2 incluido en el pack.
+- Contexto muy largo: hasta 1.048.576 tokens en configuracion, con prueba funcional de 1.000.314 tokens de entrada.
+- Modo "uncensored"/abliterated: reduccion deliberada de rechazos respecto al modelo original de Meta.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia visual en atención al cliente: el modelo puede recibir capturas de pantalla o fotos de producto junto con texto para resolver consultas, aprovechando la torre de visión y la ventana de contexto conversacional (longitud exacta no disponible).
-- Análisis de documentos con imágenes: extracción de información de facturas, formularios o gráficos combinando entrada visual y texto, útil en pipelines de automatización documental.
-- Generación de descripciones y etiquetado de imágenes a escala: el paquete único y la decodificación especulativa reducen la latencia en entornos de producción con GPU Blackwell.
-- Investigación sobre alineación y edición de modelos: la edición Heretic permite estudiar el efecto de la reducción de rechazos sobre un modelo de 30B con torre de visión intacta, comparando contra la release BF16 original.
-- Evaluación de cuantización NVFP4: el paquete sirve como caso de estudio de cuantización post-entrenamiento frente a la cuantización en bucle de Meta, con test de fidelidad incluido en la model card.
-- Despliegue en entornos con VRAM limitada: con 18,0 GiB de GPU tras la carga en una RTX PRO 6000 Blackwell, cabe en GPUs profesionales de 24 GB o superiores con margen para caché KV.
-- Prototipado de agentes multimodales con Basalt: la integración nativa con el motor Basalt v0.10.0 permite decodificación especulativa sin archivos adicionales.
+- Analisis de documentos extensos: con 1.048.576 tokens de contexto, el modelo puede ingerir libros completos, expedientes o bases de codigo y responder preguntas sobre ellos en una sola pasada, sin troceado ni recuperacion externa.
+- Revision de codigo en pipelines de integracion continua: el 100% en HumanEval y el soporte de tool calling permiten integrarlo como revisor automatizado de pull requests, invocando herramientas para consultar el repositorio o ejecutar linters.
+- Razonamiento matematico asistido: el 99,0% en los primeros 200 problemas de test de GSM8K lo hace adecuado para tutoria o resolucion de problemas aritmeticos de varios pasos en productos educativos.
+- Preguntas y respuestas de dominio cientifico: el 87,4% en GPQA Diamond lo posiciona para asistentes de investigacion en fisica, quimica y biologia a nivel de posgrado, siempre con verificacion humana.
+- Procesamiento de imagenes con texto asociado: la torre de vision permite extraer informacion de capturas, formularios o diagramas y combinarla con el contexto textual; la validacion es solo funcional, por lo que requiere pruebas propias antes de produccion.
+- Generacion de contenido sin filtros de rechazo: la edicion abliterated resulta util en entornos de investigacion sobre seguridad, red teaming o generacion creativa donde los rechazos del modelo base interfieren con la evaluacion.
+- Despliegue de baja latencia en GPU Blackwell: con 280,9 tokens/s de decodificacion y 18,0 GiB de VRAM para el pack, es viable como servicio interactivo en una RTX PRO 6000 Blackwell.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las mediciones del autor de la edición (rechazos, MMLU-Pro, divergencia KL, prueba de humo de visión, aceptación del drafter) están en la card de synthetic0x y no se reproducen en este paquete. Tampoco se proporcionan resultados del test de fidelidad de la cuantización NVFP4 de L3Digital.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| GSM8K (primeros 200 problemas de test) | 99,0% (198/200) | Medido en Basalt v0.10.0 |
+| HumanEval | 100% (164/164) | Medido en Basalt v0.10.0 |
+| GPQA Diamond | 87,4% | Resultado en `.eval_results/gpqa_diamond.yaml` |
+| Tool calling (tool-eval-bench) | 90,0 de media | Una llamada por respuesta en Basalt v0.10.0 |
+| Divergencia KL media frente al padre BF16 | 0,0436 | Menor es mas cercano; el pack MXFP8 obtiene 0,0072 |
+| Velocidad de decodificacion (drafter a profundidad 0) | 280,9 ± 9,1 tokens/s | El pack MXFP8 obtiene 172,4 ± 19,2 tokens/s |
+| Memoria GPU tras carga (contexto 1.048.576, cache FP16) | 18,0 GiB GPU + 2,9 GiB RAM del motor | Medido en una RTX PRO 6000 Blackwell de 96 GB; no medido a contexto completo |
+
+Validacion funcional: 13 comprobaciones superadas, 2 fallidas y 1 sin confirmar. La fidelidad frente al padre BF16 supero sus limites declarados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 18,0 GiB en GPU tras la carga del paquete (medido en RTX PRO 6000 Blackwell de 96 GB); el consumo de RAM del motor fue de 2,9 GiB. La caché crece con las conversaciones, por lo que contextos largos requieren más memoria.
-- GPU recomendadas: NVIDIA Blackwell (RTX PRO 6000 Blackwell, B200, etc.) por el requisito de NVFP4; el paquete necesita una GPU Blackwell.
-- ¿Cabe en GPU de consumo? No disponible en la información proporcionada; el requisito de Blackwell y el tamaño de 19,3 GB sugieren GPUs profesionales o de gama alta con soporte NVFP4.
-- Opciones de despliegue: motor Basalt v0.10.0 o superior con soporte de la familia `museglimmer`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la decodificación especulativa con el drafter DFlash 2 está habilitada por diseño.
+- GPU NVIDIA Blackwell obligatoria (el formato NVFP4 no se ejecuta en generaciones anteriores).
+- Memoria medida: 18,0 GiB de VRAM y 2,9 GiB de RAM del motor tras la carga, con contexto de 1.048.576 y cache FP16, en una RTX PRO 6000 Blackwell de 96 GB. Es lo que uso la ejecucion de referencia, no un minimo garantizado; no se midio a contexto completo.
+- Tamano de descarga: 19,3 GB en un unico archivo `.basalt`.
+- Motor de inferencia: Basalt v0.10.0 o posterior compilado con la familia `museglimmer`. No se mencionan soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Throughput estimado: 280,9 ± 9,1 tokens/s de decodificacion con el drafter a profundidad 0.
+- No cabe en GPUs de consumo habituales por el requisito de arquitectura Blackwell y por el consumo de memoria del contexto largo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Heretic-NVFP4-Basalt (este) | 30B | No disponible | NVFP4 propia (GPTQ) | Apache 2.0 | Edición Heretic + torre de visión + drafter DFlash 2 |
-| jesdga/Muse-Glimmer-1.5-Basalt | 30B | No disponible | NVFP4 de Meta | Apache 2.0 | Release NVFP4 oficial de Meta reempaquetada, sin edición |
-| synthetic0x/Muse-Glimmer-1.5-30B-Heretic | 30B | No disponible | BF16 | Apache 2.0 | Edición Heretic en BF16, modelo base de este paquete |
-| Muse Glimmer 1.5 30B (Meta, BF16) | 30B | No disponible | BF16 | Apache 2.0 | Release original de Meta sin edición |
+| Muse-Glimmer-1.5-30B-Heretic NVFP4 (este pack) | 30B denso | 1.048.576 | GSM8K 99,0%, HumanEval 100%, GPQA Diamond 87,4% | Apache 2.0 | Pack `.basalt`, 19,3 GB, requiere Basalt v0.10.0+ |
+| Muse-Glimmer-1.5-30B-Heretic MXFP8 (mismo autor) | 30B denso | 1.048.576 | GSM8K 198/200, HumanEval 164/164, GPQA Diamond 84,3%, tool calling 90,7 | Apache 2.0 | Pack `.basalt`, 32,4 GB, requiere Basalt compilado con PR #3752 |
+| Muse-Glimmer-1.5-30B-Heretic (BF16, synthetic0x) | 30B denso | 1.048.576 | Padre de referencia de ambos packs | Apache 2.0 | Disponible en Hugging Face |
+| Muse Glimmer 1.5 30B (Meta, original) | 30B denso | No disponible | Modelo base sin edicion de rechazos | No disponible en la informacion | Release BF16 de Meta |
+
+La diferencia clave entre los dos packs de L3Digital es el compromiso velocidad-fidelidad: NVFP4 es mas rapido (280,9 frente a 172,4 tokens/s) y ocupa menos VRAM (18,0 frente a 30,3 GiB), mientras que MXFP8 se acerca mas a los pesos BF16 (KL 0,0072 frente a 0,0436). En tareas, ambos resuelven 198 de 200 problemas de GSM8K y los 164 de HumanEval, y sus diferencias en tool calling y GPQA Diamond caen dentro de la variacion entre ejecuciones segun la model card.
 
 ## Limitaciones y advertencias
 
-- La edición "uncensored/abliterated" reduce los rechazos del modelo, lo que puede aumentar la probabilidad de generar contenido inapropiado o no alineado con políticas de seguridad; requiere filtros adicionales en producción.
-- La cuantización NVFP4 post-entrenamiento de L3Digital no es la misma que la de Meta (cuantización en bucle); el coste de fidelidad no se ha publicado en la información disponible.
-- El paquete solo funciona con el motor Basalt v0.10.0 o superior con soporte `museglimmer` y requiere GPU NVIDIA Blackwell; no es portable a otros runtimes sin conversión.
-- La caché de conversación crece con el contexto, por lo que ventanas largas pueden agotar la VRAM disponible.
-- No se dispone de información sobre idiomas soportados, sesgos conocidos ni comportamiento en tool calling.
-- La licencia Apache 2.0 permite uso comercial, pero el paquete es una conversión independiente no avalada por Meta, synthetic0x ni el autor de Basalt.
-- El test de fidelidad de la cuantización no se ha publicado; no hay garantía cuantitativa de la degradación introducida por el redondeo NVFP4.
+- La edicion "heretic"/abliterated reduce deliberadamente los rechazos; el modelo puede producir contenido que el Muse Glimmer original rechazaria. Requiere politicas de moderacion propias en produccion.
+- La vision solo se ha verificado funcionalmente con imagenes sinteticas; el video no se ha probado. No se recomienda uso visual en produccion sin evaluacion propia.
+- Tool calling limitado a una llamada por respuesta en Basalt v0.10.0.
+- Requiere GPU NVIDIA Blackwell y una version concreta del motor Basalt; no hay soporte documentado en otros motores.
+- La memoria de 18,0 GiB se midio con contexto de 1.048.576 pero no a contexto completo; el consumo real a maxima longitud no esta caracterizado.
+- Dos comprobaciones funcionales fallaron y una quedo sin confirmar en la validacion del pack.
+- La divergencia KL de 0,0436 frente al BF16 indica una deriva de distribucion mayor que la del pack MXFP8; para tareas sensibles a la fidelidad al modelo original conviene evaluar el pack MXFP8.
+- No hay datos de idiomas soportados ni de sesgos conocidos en la informacion disponible.
+- La licencia Apache 2.0 cubre el pack, pero el autor declara que la conversion es independiente y no esta avalada por Meta, synthetic0x ni el autor de Basalt; existen archivos `LICENSE` y `USAGE_POLICY.md` en el repositorio que conviene revisar antes de uso comercial.
+- Riesgo de alucinacion no cuantificado en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/L3Digital/Muse-Glimmer-1.5-30B-Heretic-NVFP4-Basalt
-- Modelo base (edición Heretic): https://huggingface.co/synthetic0x/Muse-Glimmer-1.5-30B-Heretic
+- Pack en Hugging Face: https://huggingface.co/L3Digital/Muse-Glimmer-1.5-30B-Heretic-NVFP4-Basalt
+- Modelo base (synthetic0x): https://huggingface.co/synthetic0x/Muse-Glimmer-1.5-30B-Heretic
+- Pack MXFP8 del mismo autor: https://huggingface.co/L3Digital/Muse-Glimmer-1.5-30B-Heretic-MXFP8-Basalt
+- Coleccion de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Colección de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
-- Pack stock de referencia: https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt
+- Perfil del conversor: https://huggingface.co/L3Digital

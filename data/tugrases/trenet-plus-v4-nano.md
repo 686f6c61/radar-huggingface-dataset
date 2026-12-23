@@ -2,105 +2,106 @@
 
 ## Resumen
 
-trenet+-v4-nano es un modelo de lenguaje conversacional en turco de 23,5 millones de parametros, desarrollado por Tugrases y entrenado desde cero. Forma parte de la familia trenet y es el miembro mas pequeno de su cuarta generacion, con un tokenizer nuevo, una arquitectura propia denominada trenet4 y datos de conversacion depurados de fugas de test. Su objetivo es ofrecer conversacion cotidiana breve en turco (saludos, memoria de corto plazo dentro del dialogo, aritmetica basica y logica sencilla) en un tamano que cabe en cualquier equipo.
+`trenet-plus-v4-nano` es un modelo de lenguaje en turco de 23,5 millones de parametros, desarrollado por Tugrases y publicado bajo licencia MIT. Se trata de un modelo de tipo decoder-only Transformer, entrenado desde cero y ajustado para conversacion multi-turno en turco, con una ventana de contexto de 2048 tokens. Es la primera y menor variante de la nueva generacion "trenet", con tokenizer y arquitectura renovados y un conjunto de datos de chat libre de filtraciones del conjunto de test.
 
-Es relevante como experimento de investigacion sobre modelos de lenguaje pequenos para una lengua concreta: con 23,5 M de parametros iguala o supera en pruebas de conversacion a su predecesor trenet+-v2.5 de 55 M, y su tokenizer de 8.192 tokens logra 1,86 tokens por palabra en turco, mas eficiente que los de Gemma-3, Llama-3 o Qwen2.5 pese a tener un vocabulario mucho menor. El autor lo presenta explicitamente como una prueba de investigacion, no como una herramienta para uso serio.
+El modelo resuelve tareas basicas de conversacion cotidiana en turco: saludos, memoria conversacional a corto plazo (nombre, ciudad, preferencias), aritmetica de una sola operacion, logica sencilla y seguimiento de instrucciones de una frase. Su relevancia actual radica en que demuestra que un modelo de 23M entrenado en un solo equipo domestico con una GPU puede igualar en pruebas de chat a su predecesor `trenet+-v2.5` de 55M (105 aciertos frente a 103 en 190 preguntas de un turno), con un tokenizer turco optimizado que reduce el coste por palabra a 1,86 tokens.
 
-La arquitectura es un transformer decoder-only de 12 capas y dimension 384 con FFN ReLU², contexto de 2.048 tokens y entrenamiento en dos fases: preentrenamiento y ajuste fino conversacional multiturno de aproximadamente 144 M de tokens objetivo. La licencia es MIT y los pesos se distribuyen en safetensors.
+Es un proyecto experimental orientado a investigacion, no a produccion: el propio autor advierte de que no debe usarse como fuente de informacion ni en tareas serias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (denominada trenet4); 12 capas, dimension 384, FFN ReLU² |
-| Parametros totales | 23.533.506 (23,5 M) |
+| Arquitectura | Transformer decoder-only (`trenet4`), 12 capas, dimension 384, FFN ReLU² |
+| Parametros totales | 23.533.506 (23,5M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor indica que funciona en CPU) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones GGUF/INT8/INT4) |
 | Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 0,1 GB con model.safetensors, config.json, tokenizer.json y codigo de ejecucion) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo usa una arquitectura transformer decoder-only propia llamada trenet4, con 12 capas, dimension de modelo 384 y una red feed-forward con activacion ReLU². El tokenizer es un BPE byte-level de 8.192 tokens disenado especificamente para turco, con un pre-segmentador que separa sufijos y divide los digitos uno a uno; segun el autor, consigue 1,86 tokens por palabra en texto periodistico turco, frente a 2,02 de Gemma-3, 2,07 de Llama-3 y 2,44 de Qwen2.5, acercandose a tokenizers especializados de 32-50K. El vocabulario reducido deja mas parametros disponibles para el propio modelo.
+El modelo emplea la arquitectura propietaria `trenet4`, un Transformer decoder-only de 12 capas con dimension oculta de 384 y funcion de activacion FFN ReLU². El tokenizer es un byte-level BPE de 8.192 tokens, con un pre-tokenizador especifico para turco que separa sufijos y trata los digitos de uno en uno. El autor reporta una eficiencia de 1,86 tokens por palabra en texto periodistico turco, mejor que Gemma-3 (2,02), Llama-3 (2,07) y Qwen2.5 (2,44), y cercana a tokenizers especializados de 32-50K.
 
-El entrenamiento consta de preentrenamiento y un ajuste fino conversacional multiturno de aproximadamente 144 M de tokens objetivo. El autor no publica el dataset ni los detalles completos del entrenamiento, y senala que los datos de conversacion se depuraron para evitar fugas de los conjuntos de test. El modelo se entreno en un equipo domestico con una sola tarjeta grafica. En inferencia, el autor recomienda decodificacion greedy con penalizacion de repeticion (mejor resultado en sus pruebas) y sugiere temperatura 0,3 para respuestas mas variadas.
+El entrenamiento consta de dos fases: preentrenamiento y ajuste fino de chat multi-turno con aproximadamente 144M tokens objetivo. El modelo se entreno en un entorno domestico con una sola GPU. El autor no publica el dataset ni los detalles completos del entrenamiento, y no se documenta el uso de RLHF, DPO u otras tecnicas de alineacion.
 
 ## Capacidades
 
-- Conversacion cotidiana breve en turco: saludos, cortesia y respuestas empaticas.
-- Memoria dentro de la conversacion a corto plazo: recuerda nombre, ciudad, preferencias o profesion mencionados en turnos previos.
-- Aritmetica basica de cuatro operaciones y problemas verbales de un solo paso.
-- Logica sencilla y ordenacion (por ejemplo, comparaciones transitivas de longitud) y preguntas linguisticas como antonimos.
-- Seguimiento de instrucciones cortas de una frase o listas simples.
-- Generacion de texto en turco con contexto de 2.048 tokens.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
+- Generacion de texto en turco: conversacion cotidiana natural y breve (saludos, cortesia, empatia).
+- Memoria conversacional a corto plazo: recuerda nombre, ciudad, preferencias y profesion dentro de la conversacion.
+- Aritmetica basica: operaciones de cuatro reglas y problemas verbales de un solo paso.
+- Logica simple y ordenacion, asi como preguntas linguisticas como antonimos.
+- Seguimiento de instrucciones cortas (una frase o una lista).
+- Capacidades multilingues: solo turco.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (no se mencionan etiquetas think).
 
 ## Casos de uso
 
-- Prototipado de chatbots turcos de bajo coste: el modelo gestiona conversaciones multiturno cortas (saludos, memoria de nombre y ciudad) con 2.048 tokens de contexto, adecuado para demos academicas o pruebas de concepto en CPU o GPU de gama baja.
-- Asistente de practica de turco para principiantes: puede mantener intercambios simples y responder a preguntas de vocabulario basico (antonimos, ordenaciones), aunque sus respuestas de conocimiento general no son fiables.
-- Investigacion sobre tokenizacion y eficiencia en lenguas morfologicamente ricas: su tokenizer BPE de 8.192 tokens con pre-segmentacion de sufijos sirve como referencia reproducible para estudios de compresion en turco.
-- Linea base (baseline) en experimentos de modelos pequenos: con 23,5 M de parametros y resultados publicados frente a trenet+-v1.5 y v2.5 bajo el mismo protocolo de evaluacion, es util como punto de comparacion en papers y benchmarks de modelos diminutos.
-- Juguete educativo de inferencia local: el repositorio incluye chat.py y funciona en CPU, lo que permite ensenar conceptos de generacion autoregresiva, decodificacion greedy y penalizacion de repeticion sin infraestructura.
-- Evaluacion de seguridad y alucinacion en modelos diminutos: al ser un modelo que "uydurur" (inventa) con tono seguro en preguntas de cultura general, sirve para estudiar y medir tasas de alucinacion en modelos de muy baja capacidad.
+- Chatbot de atencion al cliente en turco para consultas triviales: el modelo gestiona conversaciones multi-turno con contexto de 2048 tokens y mantiene datos basicos del usuario, aunque solo es apto para flujos muy guiados y de baja criticidad.
+- Prototipado de interfaces conversacionales: permite validar pipelines de inferencia y tokenizers en turco con un coste computacional minimo (0,1 GB de repositorio), ejecutandose incluso en CPU.
+- Educacion e investigacion: util como banco de pruebas para estudiar tokenizers turcos y tecnicas de ajuste fino de chat en modelos de menos de 50M de parametros.
+- Asistente domestico offline: al caber en cualquier portatil sin GPU, puede integrarse en aplicaciones locales de recordatorios, listas y pequenas tareas de memoria conversacional.
+- Generacion de respuestas breves para juegos o demos: su baja latencia y su capacidad de mantener contexto corto lo hacen adecuado para dialogos de personajes no jugadores en turco.
+- Evaluacion comparativa de modelos pequenos: sirve como referencia en benchmarks turcos de 0-shot (XCOPA-TR, HellaSwag-TR, Belebele-TR, TurkishMMLU) para calibrar el nivel de azar en modelos de este tamano.
 
 ## Benchmarks y rendimiento
 
-Prueba de conversacion propia del autor: 190 preguntas de un turno y 44 de varios turnos (aritmetica, conocimiento, identidad, logica, Python, instrucciones, ortografia), con preguntas ausentes de los datos de entrenamiento y puntuacion automatica con el mismo criterio.
+Pruebas de chat (190 preguntas de un turno y 44 de varios turnos, con preguntas fuera de los datos de entrenamiento):
 
-| Metrica | trenet+-v1.5 (25M) | trenet+-v2.5 (55M) | trenet+-v4-nano (23M) |
+| Metrica | `trenet+-v1.5` (25M) | `trenet+-v2.5` (55M) | `trenet+-v4-nano` (23M) |
 |---|---:|---:|---:|
 | Un turno (/190) | 68 | 103 | 105 |
 | Varios turnos (/44) | 16 | 25 | 23 |
-| Bucle de repeticion | 0,3 % | 1,4 % | 0,0 % |
+| Bucle de repeticion | %0,3 | %1,4 | %0,0 |
 
-Benchmarks abiertos en turco (0-shot, log-probabilidad; el autor advierte que en este tamano todos los modelos estan cerca del azar):
+Benchmarks abiertos en turco (0-shot, log-probabilidad):
 
-| Benchmark | Azar | v1.5 | v2.5 | v4-nano |
+| Benchmark | Azar | `trenet+-v1.5` | `trenet+-v2.5` | `trenet+-v4-nano` |
 |---|---:|---:|---:|---:|
-| XCOPA-TR | 50,0 % | 54,4 % | 57,2 % | 55,0 % |
-| HellaSwag-TR | 25,0 % | 25,4 % | 29,1 % | 25,4 % |
-| WinoGrande-TR | 50,0 % | 49,5 % | 48,7 % | 47,1 % |
-| ARC-Challenge-TR | 25,0 % | 24,3 % | 26,2 % | 24,9 % |
-| Belebele-TR | 25,0 % | 30,3 % | 30,3 % | 29,9 % |
-| TurkishMMLU | 20,0 % | 18,3 % | 19,3 % | 20,6 % |
-| Media | 32,5 % | 33,7 % | 35,1 % | 33,8 % |
+| XCOPA-TR | %50,0 | %54,4 | %57,2 | %55,0 |
+| HellaSwag-TR | %25,0 | %25,4 | %29,1 | %25,4 |
+| WinoGrande-TR | %50,0 | %49,5 | %48,7 | %47,1 |
+| ARC-Challenge-TR | %25,0 | %24,3 | %26,2 | %24,9 |
+| Belebele-TR | %25,0 | %30,3 | %30,3 | %29,9 |
+| TurkishMMLU | %20,0 | %18,3 | %19,3 | %20,6 |
+| Media (6 primeros) | %32,5 | %33,7 | %35,1 | %33,8 |
+| ARC-Easy-TR | %25,0 | — | — | %33,4 |
+| PIQA-TR | %50,0 | — | — | %56,9 |
 
-Ademas, el autor cita un 2,5 % en GSM8K-TR para matematicas de varios pasos. No se han publicado otros resultados de benchmarks en la informacion disponible.
+Media de los 8 tests para `v4-nano`: %36,7 en 0-shot y %36,8 en 5-shot. El autor indica que GSM8K-TR se situa en %2,5.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; 23,5 M de parametros en safetensors ocupan alrededor de 94 MB en FP32 (el repo completo pesa 0,1 GB). En FP16 serian unos 47 MB y en cuantizacion de 8 bits unos 24 MB, aunque el autor no publica cifras de cuantizacion.
-- GPU recomendadas: cualquier GPU consumer sirve; el autor indica que funciona en CPU sin GPU. No se especifican modelos concretos como A100, H100 o RTX 4090 porque el modelo es demasiado pequeno para necesitarlos.
-- Cabe en cualquier GPU consumer (incluidas integradas) y en CPU.
-- Opciones de despliegue: el repositorio incluye codigo propio (trenet/ y chat.py) con dependencias torch, tokenizers y safetensors. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: inferior a 1 GB en precision completa (23,5M de parametros en FP32 ocupan aproximadamente 94 MB; el repositorio completo pesa 0,1 GB).
+- GPU recomendadas: cualquier GPU consumer, incluidas integradas; el modelo cabe en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo (GTX 1050, RTX 2060, RTX 4090, etc.).
+- Opciones de despliegue: el autor proporciona `chat.py` y el paquete `trenet/` con dependencias `torch`, `tokenizers` y `safetensors`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor recomienda decodificacion greedy con penalizacion de repeticion por defecto, y `--temperature 0.3` para respuestas mas variadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Conversacion un turno (/190) | Conversacion varios turnos (/44) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| trenet+-v4-nano | 23,5 M | 2.048 | 105 | 23 | MIT | Hugging Face (Tugrases) |
-| trenet+-v2.5 | 55 M | no disponible | 103 | 25 | no disponible | Hugging Face (Tugrases) |
-| trenet+-v1.5 | 25 M | no disponible | 68 | 16 | no disponible | Hugging Face (Tugrases) |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---:|---:|---|---|
+| `trenet+-v4-nano` | 23,5M | 2048 | MIT | Turco, experimental, chat basico |
+| `trenet+-v2.5` | 55M | no disponible | MIT | Predecesor; mejor media en benchmarks abiertos (%35,1 frente a %33,8) y mejor en varios turnos (25 frente a 23) |
+| `trenet+-v1.5` | 25M | no disponible | MIT | Predecesor; peor en chat de un turno (68 frente a 105) |
 
-La comparativa se limita a la propia familia trenet, unica para la que hay datos en la informacion proporcionada. Frente a v2.5, con 2,4 veces mas parametros, v4-nano empata en conversacion de un turno, queda dos puntos por debajo en multiturno y elimina los bucles de repeticion. No hay datos disponibles para comparar con modelos turcos de terceros.
+No se dispone de comparativas con modelos de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es una fuente de conocimiento: el autor advierte que falla con frecuencia en preguntas de cultura general y responde con tono seguro inventando datos (alucinacion alta).
-- Matematicas de varios pasos muy debiles: 2,5 % en GSM8K-TR.
-- Pierde detalles en conversaciones largas y en informacion de varios turnos atras.
-- No es capaz de escribir codigo, traducir ni generar textos largos; el propio autor lo situa fuera de su alcance.
+- No es una fuente de informacion fiable: en preguntas de cultura general falla con frecuencia y responde con seguridad a datos inventados.
+- Razonamiento matematico multi-paso muy limitado (GSM8K-TR: %2,5).
+- Puede perder detalles en conversaciones largas o de varios turnos.
+- No apto para generacion de codigo, traduccion ni textos largos.
 - Solo soporta turco; no hay capacidades multilingues.
-- Contexto limitado a 2.048 tokens.
-- El autor lo califica explicitamente de experimento de investigacion y pide no usarlo en trabajos serios.
-- Licencia MIT: uso comercial, modificacion y distribucion permitidos conservando el aviso de copyright.
-- No se publican el dataset ni los detalles de entrenamiento, lo que dificulta auditar sesgos o contaminacion.
-- Cero descargas y cero likes en el Hub en el momento de la consulta; sin comunidad ni soporte.
+- Licencia MIT: uso comercial permitido manteniendo el aviso de copyright.
+- Proyecto experimental segun el propio autor: no debe emplearse en tareas serias ni en produccion sin validacion adicional.
+- No se publican el dataset de entrenamiento ni los detalles completos del proceso, lo que dificulta auditar sesgos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tugrases/trenet-plus-v4-nano
+- Modelo en Hugging Face: https://huggingface.co/Tugrases/trenet-plus-v4-nano
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

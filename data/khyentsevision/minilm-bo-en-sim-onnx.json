@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ANTON - Lerne kostenlos mit Übungen für Mathe, Deutsch, …",
-      "url": "https://anton.app/de/",
-      "snippet": "ANTON funktioniert auf Tablets, Smartphones, Computern und interaktiven Tafeln. Erstelle einfach oben auf dieser Seite ein neues …"
-    },
-    {
-      "title": "Login • Anton",
-      "url": "https://app.meinanton.de/",
-      "snippet": "Willkommen zurück! Bitte loggen Sie sich ein, um Ihren digitalen Telefonassistenten Anton zu verwalten."
-    },
-    {
-      "title": "ANTON Login",
-      "url": "https://antonp.de/login",
-      "snippet": "E-Mail Adresse Passwort Passwort vergessen?"
-    },
-    {
-      "title": "ANTON - Learn for free with lessons in English, maths, science, EAL ...",
-      "url": "https://anton.app/en_gb/",
-      "snippet": "ANTON is compatible with tablets, smartphones, computers (including Chromebooks) and interactive whiteboards. Create an account …"
-    },
-    {
-      "title": "ANTON - Learn for free with lessons in English language arts, math ...",
-      "url": "https://anton.app/en_us/",
-      "snippet": "ANTON is compatible with tablets, smartphones, computers (including Chromebooks) and interactive whiteboards. Create an account …"
-    }
-  ]
+  "sources": []
 }

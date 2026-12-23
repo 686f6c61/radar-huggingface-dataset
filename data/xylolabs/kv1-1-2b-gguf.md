@@ -1,99 +1,121 @@
 # Xylolabs/KV1-1.2B-GGUF
 
 ## Resumen
-KV1-1.2B-GGUF es la version cuantizada en formato GGUF de klein-ml/KV1-1.2B, un modelo de 1.170.340.608 parametros (~1,2B) derivado de LiquidAI/LFM2.5-1.2B-Instruct mediante un proceso de entrenamiento con cuantizacion consciente del KV-cache (KV-cache quantization-aware training) orientado a una cache de 2 bits. La conversion a GGUF y las cuantizaciones no-BF16 con matriz de importancia (imatrix) las ha realizado Xylolabs, que publica el repositorio con 8.408 descargas acumuladas.
 
-El modelo resuelve el problema del coste de memoria en inferencia local de modelos pequenos: al reducir el peso a 0,483-1,246 GB segun cuantizacion y disenar la cache KV para 2 bits, permite ejecutar un modelo conversacional en hardware muy modesto (CPU o GPU consumer) con llama.cpp. Es relevante porque demuestra que la cuantizacion agresiva del KV-cache puede aplicarse con entrenamiento especifico y no solo como post-procesado, manteniendo una fidelidad medible frente al BF16 de referencia.
+KV1-1.2B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo KV1-1.2B, publicada por Xylolabs a partir de los pesos originales de klein-ml/KV1-1.2B, que a su vez deriva de LiquidAI/LFM2.5-1.2B-Instruct. Se trata de un modelo de generacion de texto conversacional de aproximadamente 1.170 millones de parametros, pensado para ejecutarse en llama.cpp y en cualquier runtime compatible con GGUF, incluyendo entornos de consumo sin GPU dedicada de gran capacidad.
 
-La arquitectura subyacente es de tipo LFM2 (familia de Liquid AI), segun las etiquetas y la model card, aunque no se detallan parametros de contexto ni composicion del entrenamiento en la informacion disponible. El repositorio ocupa 10,8 GB en total, correspondiente a los distintos ficheros de cuantizacion publicados.
+La relevancia de esta publicacion esta en el proceso de cuantizacion: Xylolabs aplica calibracion con matriz de importancia (imatrix) sobre el checkpoint original y publica una tabla de degradacion medida en KL-divergence y top-1 agreement frente a los pesos BF16 de referencia, con 18 variantes de cuantizacion que van desde IQ1_S (0,304 GB) hasta Q8_0 (1,246 GB). Eso permite elegir el compromiso tamano-fidelidad con datos, algo poco habitual en repositorios GGUF de terceros.
+
+El modelo base emplea la arquitectura LFM2 (familia de LiquidAI) y el checkpoint original usa una cache KV personalizada de 2 bits que llama.cpp estandar no reproduce: en el runtime habitual se ejecuta con cache KV FP16 o Q8. El repositorio ocupa 10,8 GB en total por contener todas las variantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 (familia Liquid AI; detalles internos no disponibles) |
-| Parametros totales | 1.170.340.608 (~1,2B) |
+| Arquitectura | LFM2 (familia LiquidAI; tags del repo: lfm2) |
+| Parametros totales | 1.170.340.608 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (mas BF16 de referencia) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso emplea `-c 4096`) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (calibradas con imatrix) |
 | Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (LFM Open License v1.0, Licensor: Liquid AI, Inc.) |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
-| Tamano de fichero | 0,483 GB (Q2_K) a 1,246 GB (Q8_0) |
-| Repositorio | 10,8 GB |
-| Libreria | gguf / llama-cpp |
-| Modelo base | klein-ml/KV1-1.2B (derivado de LiquidAI/LFM2.5-1.2B-Instruct) |
+| Licencia | lfm1.0 (declarada como `other` con `license_name: lfm1.0`) |
+| Formato de pesos | GGUF |
+| Modelo base | klein-ml/KV1-1.2B |
+| Tamano del repo | 10,8 GB |
+| Libreria / runtime | gguf, llama-cpp |
 
 ## Arquitectura y entrenamiento
-El modelo parte de LiquidAI/LFM2.5-1.2B-Instruct, de la familia LFM2 de Liquid AI, y ha sido adaptado por klein-ml con entrenamiento consciente de la cuantizacion del KV-cache para soportar una cache de 2 bits. Xylolabs ha convertido los pesos a GGUF y ha cuantizado los ficheros no-BF16 con su propia matriz de importancia (imatrix), lo que explica la disponibilidad de cuantizaciones IQ4_XS junto a las K-quants clasicas.
 
-Un detalle tecnico importante: el llama.cpp estandar no implementa la cache KV de 2 bits del checkpoint original; ejecuta los pesos con los tipos de cache que soporta (por ejemplo, f16, q8_0, q4_0). Para usar la cache de 2 bits real hay que recurrir al runtime descrito en la model card de klein-ml. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO en la informacion proporcionada.
+El checkpoint subyacente pertenece a la familia LFM2 de LiquidAI, segun los tags del repositorio y la referencia explicita a LiquidAI/LFM2.5-1.2B-Instruct como origen de klein-ml/KV1-1.2B. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones de atencion, tipo exacto de mezclador de secuencia ni sobre el dataset o el proceso de entrenamiento (tokens, composicion, RLHF o DPO).
+
+El detalle tecnico destacable que si aparece es que el checkpoint original incorpora una cache KV personalizada de 2 bits, que llama.cpp estandar no implementa: al ejecutar las cuantizaciones se usa cache KV FP16 o Q8 convencional. La cuantizacion de Xylolabs se realiza con calibracion imatrix, y la evaluacion de fidelidad se hace contra los pesos BF16 de referencia de klein-ml/KV1-1.2B-GGUF sobre tres conjuntos: WikiText-2 (80 fragmentos), chat (40 fragmentos) y texto reservado (40 fragmentos), con ventana de 512 tokens.
 
 ## Capacidades
-- Generacion de texto conversacional en un modelo de ~1,2B parametros.
-- Inferencia local en CPU o GPU de gama baja mediante llama.cpp.
-- Ejecucion con cache KV comprimida a 2 bits (con runtime compatible), lo que reduce drasticamente la memoria de contexto.
-- Etiquetas de la model card: `conversational`, `text-generation`, `endpoints_compatible`.
-- Soporte de cuantizacion desde Q2_K hasta Q8_0 con degradacion medible y graduada.
-- No se documentan capacidades de tool calling, agentes, vision, audio, razonamiento multi-paso ni multilingues en la informacion disponible.
+
+- Generacion de texto conversacional en un solo turno o multiturno (tag `conversational`).
+- Ejecucion local en llama.cpp y runtimes compatibles con GGUF (endpoints_compatible en los tags del Hub).
+- Razonamiento y generacion de codigo: no se documentan capacidades especificas en la informacion disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se listan idiomas).
+- Modo thinking, vision o audio: no disponible; el pipeline declarado es unicamente text-generation.
+- Ajuste fino de fidelidad mediante seleccion de cuantizacion: desde IQ1_S para entornos extremos hasta Q8_0 casi sin perdida (KL medio 0,0008, top-1 98,35 %).
 
 ## Casos de uso
-- Asistentes conversacionales en local: con cuantizacion Q4_K_M (0,731 GB) el modelo cabe en cualquier portatil y puede gestionar dialogos en llama.cpp sin GPU dedicada, lo que lo hace adecuado para prototipos de chatbot offline.
-- Inferencia en dispositivos edge con poca RAM: la variante Q2_K (0,483 GB) permite ejecutar el modelo en entornos con menos de 1 GB de memoria para pesos, util en Raspberry Pi o moviles con llama.cpp.
-- Evaluacion de tecnicas de cuantizacion de KV-cache: el repositorio publica curvas de divergencia KL y acuerdo top-1 frente al BF16, lo que lo convierte en banco de pruebas para investigar el impacto de la cache de 2 bits.
-- Generacion de texto en pipelines de CI/CD con requisitos de latencia baja y sin acceso a API externa: al ser un GGUF de 1,2B, la carga es rapida y el coste de inferencia es minimo.
-- Fine-tuning y destilacion de modelos pequenos: sirve como punto de partida cuantizado para experimentos de adaptacion con LoRA sobre modelos de ~1B.
-- Despliegue en entornos con restricciones de red o privacidad: al ejecutarse 100% en local con llama.cpp, no requiere enviar datos a servicios externos, adecuado para prototipos de procesamiento de texto sensible.
-- Comparativa de fidelidad entre cuantizaciones: la tabla de KL/top-1 por tamano permite elegir el punto de equilibrio entre memoria y calidad para una aplicacion concreta.
+
+- Asistentes conversacionales en local: con Q4_K_M (0,731 GB) el modelo cabe en cualquier portatil y puede gestionar dialogos multiturno mediante `llama-cli` o `llama-server`, sin depender de API externa.
+- Clasificacion y etiquetado de texto por lotes: la variante Q8_0 (1,246 GB) ofrece top-1 agreement del 98,35 % frente a BF16, suficiente para tareas de etiquetado donde la fidelidad al modelo original importa mas que el tamano.
+- Prototipado rapido de aplicaciones LLM: con Q4_K_M como valor por defecto se puede integrar en un endpoint compatible con OpenAI usando llama.cpp server y validar el flujo completo antes de escalar a un modelo mayor.
+- Despliegue en dispositivos con memoria muy limitada: las variantes IQ2_M (0,434 GB) o IQ3_M (0,567 GB) permiten ejecutar generacion de texto en Raspberry Pi, telefonos o contenedores con poca RAM, asumiendo la perdida de calidad documentada (KL 0,4748 y 0,1257 respectivamente).
+- Generacion de texto en pipelines de CI o entornos air-gapped: al ser un unico fichero GGUF sin dependencias de red, se puede versionar y ejecutar en runners sin acceso a internet para tareas de resumen, extraccion o generacion de plantillas.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye `accuracy-by-size.csv` y `BENCHMARKS.md`, utiles para investigar el compromiso entre tamano y fidelidad en modelos de ~1B y para reproducir el metodo imatrix en otros checkpoints.
+- Chat integrado en herramientas de escritorio: con Q4_K_M o Q5_K_M (0,843 GB) se puede incrustar en un editor o IDE como asistente de texto y autocompletado, con latencia baja en CPU moderna.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si publica metricas de fidelidad de cuantizacion frente al GGUF BF16, medidas en fragmentos de 512 tokens de WikiText-2, texto de chat y texto held-out:
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Q2_K | 0,483 GB | 0,489100 | 65,603% | 0,364506 | 73,882% | 0,530517 | 65,275% |
-| Q3_K_M | 0,600 GB | 0,121888 | 81,426% | 0,081154 | 87,588% | 0,118618 | 83,118% |
-| IQ4_XS | 0,663 GB | 0,047491 | 88,235% | 0,033110 | 91,608% | 0,047569 | 88,451% |
-| Q4_K_S | 0,700 GB | 0,035893 | 89,833% | 0,024449 | 92,559% | 0,034045 | 90,686% |
-| Q4_K_M | 0,731 GB | 0,032203 | 90,147% | 0,022258 | 93,127% | 0,030316 | 91,176% |
-| Q5_K_M | 0,843 GB | 0,009376 | 94,716% | 0,006321 | 96,275% | 0,009376 | 94,853% |
-| Q6_K | 0,963 GB | 0,004100 | 96,446% | 0,002398 | 97,892% | 0,003592 | 96,902% |
-| Q8_0 | 1,246 GB | 0,000844 | 98,402% | 0,000539 | 99,039% | 0,000835 | 98,333% |
+Los datos publicados por el autor son metricas de fidelidad de cuantizacion frente a los pesos BF16 de referencia (KL-divergence media y top-1 agreement en WikiText-2), no benchmarks de tareas como MMLU o HumanEval:
+
+| Cuantizacion | Tamano | KL medio | Wiki top-1 | Nota |
+|---|---:|---:|---:|---|
+| IQ1_S | 0,304 GB | 2,8281 | 29,98 % | extrema |
+| IQ1_M | 0,327 GB | 2,0532 | 39,26 % | extrema |
+| IQ2_XXS | 0,365 GB | 1,1817 | 51,64 % | extrema |
+| IQ2_XS | 0,396 GB | 0,7908 | 59,44 % | extrema |
+| IQ2_S | 0,404 GB | 0,6458 | 63,12 % | extrema |
+| IQ2_M | 0,434 GB | 0,4748 | 67,25 % | muy pequena |
+| Q2_K | 0,483 GB | 0,4761 | 65,57 % | muy pequena |
+| IQ3_XXS | 0,491 GB | 0,2392 | 74,92 % | muy pequena |
+| IQ3_S | 0,558 GB | 0,1476 | 78,83 % | pequena |
+| IQ3_M | 0,567 GB | 0,1257 | 80,16 % | pequena |
+| Q3_K_M | 0,600 GB | 0,1100 | 81,50 % | pequena |
+| IQ4_XS | 0,663 GB | 0,0437 | 88,18 % | 4 bits compacta |
+| IQ4_NL | 0,696 GB | 0,0432 | 87,95 % | 4 bits compacta |
+| Q4_K_S | 0,700 GB | 0,0319 | 89,81 % | 4 bits compacta |
+| Q4_K_M | 0,731 GB | 0,0286 | 90,11 % | por defecto |
+| Q5_K_M | 0,843 GB | 0,0085 | 94,75 % | equilibrada |
+| Q6_K | 0,963 GB | 0,0034 | 96,47 % | alta precision |
+| Q8_0 | 1,246 GB | 0,0008 | 98,35 % | casi sin perdida |
+
+Comparativa directa citada por el autor: en Q4_K_M (0,731 GB), Xylolabs obtiene un KL medio de 0,0286 frente a 0,0417 de klein-ml. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM para pesos: entre 0,483 GB (Q2_K) y 1,246 GB (Q8_0); con overhead de runtime, aproximadamente 0,6-1,5 GB.
-- Cache KV: con cache de 2 bits (runtime de klein-ml) el consumo de contexto es minimo; con llama.cpp estandar se usan caches f16/q8_0/q4_0, lo que anade memoria proporcional a la longitud de contexto (no se publica la longitud de contexto del modelo).
-- GPU recomendadas: cualquier GPU consumer con >=2 GB de VRAM (GTX 1050, RTX 3050, RTX 4060, etc.); tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas y en muchas integradas.
-- Opciones de despliegue: llama.cpp (requiere build con soporte LFM2), llama-cli, servidor llama-server; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+
+- VRAM/RAM para inferencia: entre 0,3 GB (IQ1_S) y 1,25 GB (Q8_0) solo para los pesos; el valor por defecto Q4_K_M ocupa 0,731 GB. Hay que sumar la cache KV, que en llama.cpp estandar se usa en FP16 o Q8 (no la cache de 2 bits del checkpoint original), por lo que con contextos largos la memoria crece de forma apreciable.
+- GPU recomendadas: al ser un modelo de ~1,2B, cualquier GPU consumer moderna es sobrada. RTX 4090, RTX 3090 o RTX 4070 permiten cargar Q8_0 completo en VRAM con contexto amplio; GPUs de datacenter como A100 u H100 no aportan ventaja practica para este tamano.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2-4 GB de VRAM, y tambien en CPU con 2-4 GB de RAM libre.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama y cualquier runtime que acepte GGUF (LM Studio, kobold.cpp, text-generation-webui). El ejemplo del autor es `llama-cli -m KV1-1.2B-Q4_K_M.gguf -ngl 99 -c 4096`.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| KV1-1.2B-GGUF (este) | ~1,2B | no disponible | GGUF Q2_K a Q8_0 | lfm1.0 (uso comercial si ingresos < 10M USD) | Cache KV 2 bits con QAT |
-| LiquidAI/LFM2.5-1.2B-Instruct | ~1,2B | no disponible | safetensors | lfm1.0 | Modelo original sin adaptacion de cache |
-| klein-ml/KV1-1.2B | ~1,2B | no disponible | safetensors | lfm1.0 | Version base con QAT de KV-cache |
-| Otros GGUF de ~1B (p. ej. Llama 3.2 1B, Qwen2.5 0.5B) | 0,5-1,2B | no disponible en la fuente | GGUF | variable | Alternativas de tamano similar; comparativa no disponible en la informacion proporcionada |
+| Xylolabs/KV1-1.2B-GGUF | 1,17B | no disponible | lfm1.0 | GGUF (18 cuantizaciones) | Cuantizaciones imatrix con tabla de KL publicada |
+| klein-ml/KV1-1.2B-GGUF | 1,17B | no disponible | lfm1.0 | GGUF (BF16 y otras) | Referencia BF16 usada por Xylolabs; KL 0,0417 en Q4_K_M segun el autor |
+| LiquidAI/LFM2.5-1.2B-Instruct | ~1,2B | no disponible | lfm1.0 | safetensors / GGUF | Modelo original de la familia; no se dispone de datos comparativos de rendimiento en la informacion proporcionada |
+| klein-ml/KV1-1.2B | 1,17B | no disponible | lfm1.0 | safetensors | Checkpoint base sin cuantizar; no se dispone de datos comparativos |
+
+No se dispone de datos de benchmarks de tareas que permitan comparar el rendimiento cualitativo frente a alternativas de la misma categoria (por ejemplo, otros modelos de ~1B como Qwen o Llama de tamano equivalente); la comparativa disponible se limita a fidelidad de cuantizacion.
 
 ## Limitaciones y advertencias
-- La licencia lfm1.0 restringe el uso comercial a empresas con ingresos anuales inferiores a 10 millones de USD; por encima se requiere licencia aparte de Liquid AI.
-- El llama.cpp estandar no implementa la cache KV de 2 bits del checkpoint; el beneficio de memoria de contexto solo se obtiene con el runtime especifico de klein-ml.
-- Requiere una build de llama.cpp con soporte LFM2; versiones antiguas pueden no cargar el modelo.
-- La cuantizacion Q2_K pierde bastante fidelidad (65,6% de top-1 en WikiText-2 frente al BF16); para produccion conviene Q4_K_M o superior.
-- Riesgo de alucinacion esperable en un modelo de ~1,2B; no se documentan evaluaciones de seguridad ni de sesgo.
-- No se dispone de informacion sobre idiomas soportados, longitud de contexto ni capacidades de tool calling, por lo que no debe asumirse su uso en tareas agenticas o multilingues sin validacion previa.
-- El modelo es una conversion cuantizada de terceros; la responsabilidad sobre el entrenamiento original recae en klein-ml y Liquid AI.
+
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de un modelo de ~1,2B entrenado por terceros, hereda los sesgos del checkpoint original.
+- Riesgo de alucinacion: propio de un modelo de 1,2B; no se han publicado evaluaciones de factualidad.
+- Limitaciones de contexto e idioma: no se especifica la longitud de contexto soportada ni los idiomas cubiertos; el ejemplo de uso emplea 4096 tokens.
+- Restricciones de licencia: licencia lfm1.0 (etiquetada como `other` en el Hub). Es necesario revisar el fichero LICENSE del repositorio antes de uso comercial, ya que las condiciones de LFM 1.0 pueden imponer requisitos de atribucion o restricciones de escala.
+- Cache KV: llama.cpp estandar no reproduce la cache KV de 2 bits del checkpoint original; se usa FP16 o Q8, lo que incrementa el consumo de memoria con contextos largos respecto al diseno original.
+- Cuantizaciones extremas: las variantes IQ1 e IQ2 presentan degradaciones severas (KL medio de 0,47 a 2,83 y top-1 entre 29,98 % y 67,25 %); no son aptas para produccion salvo en escenarios donde la calidad es secundaria.
+- Fecha de creacion del repositorio: los metadatos indican 2026-12-03, dato a tener en cuenta si se cita la ficha.
+- El repositorio ocupa 10,8 GB por incluir todas las variantes; para descargar una sola cuantizacion conviene usar el fichero especifico.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/KV1-1.2B-GGUF
 - Modelo base: https://huggingface.co/klein-ml/KV1-1.2B
-- Modelo original: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Modelo de referencia BF16 GGUF: https://huggingface.co/klein-ml/KV1-1.2B-GGUF
+- Modelo original de la familia: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
 - Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/kv1-1.2b-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Datos de precision por tamano: https://huggingface.co/Xylolabs/KV1-1.2B-GGUF/blob/main/accuracy-by-size.csv
-- Benchmarks completos: https://huggingface.co/Xylolabs/KV1-1.2B-GGUF/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/Xylolabs/KV1-1.2B-GGUF/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/Xylolabs/KV1-1.2B-GGUF/blob/main/NOTICE
+- Repositorio de utilidades de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Tabla de benchmarks del autor: https://huggingface.co/Xylolabs/KV1-1.2B-GGUF/blob/main/BENCHMARKS.md
+- CSV de precision por tamano: https://huggingface.co/Xylolabs/KV1-1.2B-GGUF/blob/main/accuracy-by-size.csv

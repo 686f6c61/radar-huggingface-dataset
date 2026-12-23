@@ -2,96 +2,92 @@
 
 ## Resumen
 
-`invoice-receipt-bank-statement-0.5b-GGUF` es un ajuste fino (fine-tune) de Qwen2.5-0.5B-Instruct, publicado por el usuario `heartandkarma`, orientado a la extraccion de datos estructurados en JSON a partir de documentos financieros: facturas, recibos y extractos bancarios. El modelo se distribuye exclusivamente en formato GGUF y esta pensado para ejecutarse en CPU o en hardware de muy baja capacidad (edge), lo que lo convierte en una alternativa ligera para pipelines de extraccion documental sin dependencia de GPU.
+`heartandkarma/invoice-receipt-bank-statement-0.5b-GGUF` es un ajuste fino (fine-tune) del modelo Qwen2.5-0.5B-Instruct, publicado por el usuario heartandkarma y distribuido exclusivamente en formato GGUF para su uso con llama.cpp y Ollama. Su objetivo es la extraccion de campos estructurados en JSON a partir de documentos financieros: facturas, recibos y extractos bancarios. Con 494 millones de parametros, esta disenado para ejecutarse en CPU o en hardware de muy baja capacidad, lo que lo hace adecuado para despliegues en el borde (edge) donde no hay GPU disponible.
 
-El modelo base aporta una arquitectura transformer decoder-only de aproximadamente 494 millones de parametros, con soporte conversacional y una ventana de contexto heredada de la familia Qwen2.5. El ajuste se realizo sobre el dataset `heartandkarma/amber-fin-extract-2k`, de generacion sintetica segun la propia model card, y esta etiquetado como "clean-room". La licencia es Apache-2.0, aunque el repositorio aplica un gating manual de acceso que, segun el autor, no anade restricciones comerciales.
+El modelo se entrena sobre el dataset sintetico `heartandkarma/amber-fin-extract-2k` y hereda la arquitectura transformer densa de Qwen2.5-0.5B-Instruct. Su propuesta de valor es la especializacion en salida estructurada y el bajo coste computacional, no el rendimiento generalista. El autor no publica cifras de precision para este checkpoint concreto, y advierte explicitamente de que los datos de entrenamiento son generados sinteticamente, por lo que cualquier evaluacion refleja el techo del generador y no la precision en documentos reales.
 
-Es relevante ahora porque los modelos de menos de 1.000 millones de parametros cuantizados en GGUF permiten desplegar extraccion estructurada en entornos locales o sin GPU, y porque el autor publica ademas un ecosistema de evaluacion (arenas de comparacion, kits de auditoria y bundles de datos etiquetados) que contextualiza el uso del modelo. Conviene senalar que el propio autor advierte de que no se ha publicado ninguna cifra de precision para este checkpoint concreto.
+La relevancia actual radica en la demanda de modelos pequenos y especializados que puedan ejecutarse localmente en entornos contables o de auditoria sin enviar documentos sensibles a la nube. El repositorio usa un acceso restringido manual (gating) que se aprueba a todos los solicitantes en pocas horas, sin anadir restricciones comerciales a la licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-0.5B-Instruct) |
 | Parametros totales | 494.032.768 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF (el repositorio incluye variantes cuantizadas; el detalle de cada tipo no esta especificado) |
+| Tipos de cuantizacion | GGUF (variantes concretas no detalladas en la model card) |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
-| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
-| Dataset de ajuste | heartandkarma/amber-fin-extract-2k |
-| Tamano del repositorio | 1,9 GB |
-| Pipeline | text-generation |
-| Libreria | gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de 494 millones de parametros con atencion causal estandar y capacidad conversacional. Sobre esa base se aplico un ajuste fino supervisado orientado a la tarea de extraccion de campos desde documentos financieros y a la generacion de salida JSON estructurada.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer denso de 0,5 mil millones de parametros con atencion causal estandar. El ajuste fino se realizo sobre el dataset `heartandkarma/amber-fin-extract-2k`, un conjunto de 2.000 filas orientado a la extraccion de campos de facturas, recibos y extractos bancarios con salida en JSON. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; tampoco se especifica si el ajuste fue supervisado (SFT) o mediante otro metodo.
 
-Segun la model card, los datos de entrenamiento proceden del dataset `heartandkarma/amber-fin-extract-2k`, cuyos objetivos son de generacion sintetica. El autor indica explicitamente que, al ser sinteticos, cualquier metrica de precision reflejaria el techo del generador y no la precision en documentos reales. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se describen innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El autor etiqueta el proceso como "clean-room", lo que sugiere que el dataset se genero de forma sintetica y controlada. La model card advierte de que los objetivos de entrenamiento son generados sinteticamente, por lo que el rendimiento observado refleja el techo del generador y no la precision en documentos reales. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y salida estructurada en JSON para extraccion de campos de facturas, recibos y extractos bancarios.
-- Extraccion de entidades y valores numericos orientada a documentos financieros (importes, fechas, lineas de detalle).
-- Soporte conversacional heredado del modelo base (etiqueta `conversational`).
-- Capacidad de ejecucion en CPU y en dispositivos de baja capacidad (etiquetas `cpu`, `edge`, `tiny`).
-- Compatible con endpoints y con el ecosistema GGUF (`llama.cpp`, `ollama`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto en ingles con salida estructurada en JSON.
+- Extraccion de campos de facturas, recibos y extractos bancarios (invoice, receipt, bank-statement extraction).
+- Parseo de documentos financieros orientado a contabilidad.
+- Salida estructurada (structured output) disenada para integrarse en pipelines de extraccion.
+- Ejecucion en CPU y en hardware de borde (edge) gracias al formato GGUF y al tamano reducido.
+- Conversacional (hereda la naturaleza instruct del modelo base).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Extraccion de campos de facturas en local: el modelo recibe el texto de una factura y devuelve un JSON con importes, fechas y conceptos; su tamano reducido permite ejecutarlo en CPU dentro de un flujo de contabilidad sin enviar documentos a la nube.
-- Procesamiento de recibos en dispositivos edge: al caber en hardware de baja capacidad, puede integrarse en terminales o equipos de punto de venta para estructurar recibos en tiempo real.
-- Normalizacion de extractos bancarios: convierte lineas de movimiento de un extracto en registros JSON para su posterior conciliacion con sistemas contables.
-- Preprocesado en pipelines de documentos: actua como primera etapa que transforma texto no estructurado en JSON antes de pasarlo a un modelo mayor o a una base de datos.
-- Prototipado y pruebas de integracion: su licencia Apache-2.0 y su formato GGUF facilitan validar rapidamente un flujo de extraccion documental antes de invertir en modelos mayores.
-- Clasificacion y verificacion de documentos financieros: puede usarse para comprobar campos esperados en facturas y recibos dentro de un proceso de auditoria automatizada, siempre que se valide con documentos propios.
-- Ejecucion offline en entornos con requisitos de privacidad: al no requerir GPU ni servicios externos, encaja en escenarios donde los documentos no pueden salir de la organizacion.
+- Extraccion de campos de facturas en un pipeline contable local: el modelo recibe el texto de una factura y devuelve un JSON con importes, fechas y proveedor, ejecutandose en CPU sin enviar datos a la nube.
+- Parseo de recibos en dispositivos de borde: al ser un modelo de 0,5B en GGUF, puede desplegarse en mini-PC o portatiles sin GPU para procesar recibos de gastos en el momento.
+- Conciliacion de extractos bancarios: extraccion de lineas de movimiento y saldos a JSON para su posterior volcado en hojas de calculo o sistemas de contabilidad.
+- Auditoria de duplicados y cargos: el JSON estructurado generado puede alimentar comprobaciones deterministas de aritmetica y duplicados mediante scripts en Python.
+- Preprocesado en flujos RPA (automatizacion robotica de procesos): el modelo actua como primer paso de extraccion antes de un validador deterministico, reduciendo el coste de OCR manual.
+- Prototipado rapido de asistentes financieros internos: permite validar la viabilidad de un flujo de extraccion sin invertir en GPU ni en infraestructura en la nube.
+- Clasificacion y normalizacion de documentos financieros en entornos con requisitos de privacidad: al ejecutarse 100% en local, cumple con politicas de no exfiltracion de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint concreto. El autor advierte explicitamente de que no existe una cifra de precision publicada para este modelo y de que sus objetivos de entrenamiento son sinteticos. Las metricas que aparecen en la model card (por ejemplo, 90,0 % de veredicto exacto frente a 42,7 % sin ajuste, macro-F1 de 88,7 y 13/13 dominios) corresponden al modelo `amber-enterprise-auditor-3b-GGUF`, no a este checkpoint.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay cifra de precision publicada para este checkpoint concreto y que, al ser los datos de entrenamiento sinteticos, cualquier evaluacion reflejaria el techo del generador. Las cifras que aparecen en la model card (90,0% de veredicto exacto, macro-F1 88,7, 13/13 dominios) corresponden al modelo `amber-enterprise-auditor-3b-GGUF`, no a este checkpoint de 0,5B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 494 millones de parametros en GGUF, las variantes cuantizadas de 4 bits ocupan del orden de 300-400 MB de pesos; el repositorio completo ocupa 1,9 GB por incluir varias cuantizaciones.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. En caso de usar GPU, cualquier tarjeta consumer moderna (por ejemplo, RTX 3060, RTX 4090) es mas que suficiente, asi como A100 o H100 en entornos de servidor.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual, e incluso en CPU.
-- Opciones de despliegue: `llama.cpp`, `ollama` (etiqueta `ollama`), y servidores compatibles con GGUF; el repositorio esta marcado como `endpoints_compatible`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita; por el tamano de pesos (494M parametros) y el formato GGUF, la inferencia en cuantizaciones de 4 bits ronda los 0,3-0,5 GB de memoria, y en 8 bits alrededor de 0,5-0,7 GB (estimacion basada en el tamano de los pesos, no en datos publicados).
+- GPU recomendadas: no se especifican; el modelo esta orientado a CPU y hardware de borde.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual, aunque su diseno apunta a ejecucion en CPU.
+- Opciones de despliegue: llama.cpp y Ollama (etiquetados explicitamente en el repositorio); el repo es compatible con endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| invoice-receipt-bank-statement-0.5b-GGUF (este) | 494 M | No disponible | GGUF | Apache-2.0 | Ajuste especifico para extraccion financiera; gating manual de acceso |
-| Qwen/Qwen2.5-0.5B-Instruct (base) | 494 M | No disponible | Safetensors / GGUF | Apache-2.0 | Modelo generalista conversacional; sin ajuste documental |
-| amber-enterprise-auditor-3b-GGUF | ~3 B | 4.096 (evaluado) | GGUF | Apache-2.0 | Modelo del mismo autor, 13 dominios, con metricas publicadas |
+| heartandkarma/invoice-receipt-bank-statement-0.5b-GGUF | 494M | No disponible | No publicado para este checkpoint | Apache-2.0 | GGUF (gating manual, aprobacion automatica) |
+| Qwen/Qwen2.5-0.5B-Instruct (base) | 494M | No disponible en la informacion | No disponible en la informacion | Apache-2.0 | Publico en HF |
+| heartandkarma/amber-enterprise-auditor-3b-GGUF | 3B | 4.096 (evaluado) | 90,0% veredicto exacto, macro-F1 88,7, 13/13 dominios | Apache-2.0 | GGUF, 1,93 GB Q4_K_M |
+
+La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de benchmarks para este checkpoint de 0,5B que permitan una comparacion cuantitativa con alternativas especializadas.
 
 ## Limitaciones y advertencias
 
-- No hay cifras de precision publicadas para este checkpoint; el autor recomienda re-evaluarlo con documentos propios desidentificados antes de confiar en el.
-- Los datos de entrenamiento son sinteticos, por lo que el rendimiento en documentos reales puede diferir del observado en el conjunto de ajuste.
-- Solo soporta ingles; no hay garantia de comportamiento en otros idiomas.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que limita la planificacion para documentos extensos.
-- El repositorio aplica un gating manual de acceso; aunque el autor indica que se aprueba a todos y que no anade restricciones comerciales, introduce una dependencia operativa para la descarga.
-- La model card incluye promociones de kits y bundles de pago en USDC; conviene separar el modelo (Apache-2.0, gratuito) del material comercial asociado.
-- Riesgo de alucinacion en campos extraidos: al ser un modelo pequeno, la salida JSON debe validarse y verificarse aritmeticamente en el pipeline.
-- No es una herramienta de redaccion ni de anonimizacion; el autor lo describe como orientado a extraccion/veredicto, no a redaccion.
+- Los datos de entrenamiento son sinteticos, por lo que el rendimiento en documentos reales puede diferir del observado en el conjunto de entrenamiento.
+- No hay cifra de precision publicada para este checkpoint; el autor recomienda re-evaluarlo sobre documentos propios desidentificados antes de confiar en el.
+- El modelo solo soporta ingles (`en`); no se documenta soporte multilingue.
+- La longitud de contexto no esta documentada en la informacion disponible.
+- Riesgo de alucinacion en la extraccion de campos: al ser un modelo de 0,5B, la salida JSON puede contener valores inventados o mal formados; se recomienda validacion determinista posterior.
+- El acceso al repositorio requiere solicitud manual (gating); aunque se aprueba a todos, introduce una dependencia operativa en pipelines automatizados.
+- La model card promociona productos de pago (kits de evaluacion en USDC) que no forman parte de los pesos; no afectan a la licencia Apache-2.0 de los pesos, pero conviene tenerlo en cuenta al interpretar la documentacion.
+- No se documentan sesgos especificos, pero al derivar de Qwen2.5-0.5B-Instruct hereda los sesgos del modelo base.
+- Uso comercial permitido bajo Apache-2.0, sin restricciones adicionales segun la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/heartandkarma/invoice-receipt-bank-statement-0.5b-GGUF
+- Hugging Face: https://huggingface.co/heartandkarma/invoice-receipt-bank-statement-0.5b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset de ajuste: https://huggingface.co/datasets/heartandkarma/amber-fin-extract-2k
-- Demo en vivo: https://huggingface.co/spaces/heartandkarma/amber-finance-auditor-live
-- Arena de comparacion: https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
-- Modelo insignia 3B: https://huggingface.co/heartandkarma/amber-enterprise-auditor-3b-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/heartandkarma/amber-fin-extract-2k
+- Demo en vivo (Space): https://huggingface.co/spaces/heartandkarma/amber-finance-auditor-live
+- Arena de benchmarks: https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
+- Modelo flagship 3B: https://huggingface.co/heartandkarma/amber-enterprise-auditor-3b-GGUF
 - Servidor MCP: https://amberprotocol.org/mcp
-- Tienda de bundles: https://amberprotocol.org/store
+- Tienda de kits de evaluacion: https://amberprotocol.org/store

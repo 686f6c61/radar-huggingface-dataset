@@ -22,12 +22,11 @@
     "endpoints_compatible",
     "8-bit",
     "fp8",
-    "deploy:azure",
     "deploy:sagemaker",
     "region:us"
   ],
   "likes": 2376,
-  "downloads_30d": 525932,
+  "downloads_30d": 511097,
   "trending_score": 15,
   "parameters": 290944616402,
   "parameters_human": "290.94B",

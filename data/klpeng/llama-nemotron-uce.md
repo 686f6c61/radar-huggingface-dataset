@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Llama Nemotron UCE es un modelo de codificacion de conceptos (Universal Concept Encoder) que transforma texto en un vector binario disperso sobre 64.735 conceptos con nombre. Lo publica el usuario klpeng sobre el backbone congelado `nvidia/llama-embed-nemotron-8b`, e incluye una cabeza lineal filtrada de conceptos junto con un diccionario de conceptos. Cada columna de salida se corresponde con `model.concept_dict[column_id]`, lo que permite interpretar directamente las activaciones del modelo en terminos semanticos.
+Llama Nemotron UCE es un codificador de conceptos universales (Universal Concept Encoder, UCE) derivado de `nvidia/llama-embed-nemotron-8b`, publicado por el usuario klpeng en Hugging Face. Su funcion no es generar texto, sino proyectar cada documento en un vector binario disperso sobre un vocabulario cerrado de 64.735 conceptos con etiquetas en lenguaje natural (por ejemplo, "Healthcare and medical topics" o "Graph coloring and chromatic properties"). El resultado es una matriz CSR de SciPy con una fila por texto y como maximo 128 entradas no nulas por fila.
 
-Su relevancia radica en que convierte un modelo de embeddings de 8.000 millones de parametros en una herramienta de interpretabilidad y extraccion de caracteristicas: en lugar de vectores densos opacos, devuelve un conjunto de conceptos activos con etiquetas legibles, util para analisis de corpus, auditoria de modelos y clasificacion interpretable. La release usa atencion causal (no bidireccional) para reproducir los embeddings historicos con los que se entreno la cabeza de conceptos, y los resultados medidos aplican a esta variante.
+El modelo resuelve un problema concreto de analisis de datos no estructurados: convertir corpus de texto libre en conjuntos de datos estructurados y anotados con conceptos reutilizables, sin necesidad de definir taxonomias ad hoc ni de entrenar clasificadores por tarea. Es relevante porque combina un backbone de embeddings de 8.000 millones de parametros con una cabeza de conceptos fija, lo que permite hacer analisis de prevalencia, recuperacion de ejemplos por concepto y segmentacion semantica de corpus a escala.
 
-El modelo se distribuye con licencia `customized-nscl-v1` (NSCl), orientada a investigacion no comercial, con un repositorio de 16,1 GB que incluye backbone, cabeza y diccionario.
+La ficha se basa exclusivamente en la informacion disponible en la model card y en los metadatos del repositorio; varios datos tecnicos (idiomas, benchmarks, cuantizaciones) no estan publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Llama) con atencion causal, backbone congelado `nvidia/llama-embed-nemotron-8b` mas cabeza lineal de conceptos |
-| Parametros totales | Backbone de 8B (aprox. 8.000 millones) mas cabeza lineal; total exacto no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Truncado a 10.000 caracteres y despues a 256 tokens (limite de entrenamiento) |
-| Tipos de cuantizacion | No disponible (la referencia usa fp16 en CUDA y float32 en CPU; la cabeza siempre en float32) |
-| Idiomas soportados | No disponible |
-| Licencia | `customized-nscl-v1` (NSCl, uso no comercial en investigacion) |
-| Formato de pesos | Safetensors (repo de 16,1 GB) |
+| Arquitectura | Backbone transformer de embeddings (derivado de nvidia/llama-embed-nemotron-8b) con cabeza de proyeccion a 64.735 conceptos y salida binaria dispersa |
+| Parametros totales | 8B en el backbone (float16 en la configuracion de referencia); parametros de la cabeza no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (la model card solo describe ejecucion en float16 y en CPU) |
+| Idiomas soportados | no disponible |
+| Licencia | customized-nscl-v1 (licencia personalizada, enlazada como LICENSE en el repo) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 16,1 GB |
+| Dimension de salida | 64.735 columnas, maximo 128 entradas no nulas por fila |
+| Umbral de activacion | sigmoide estrictamente mayor que 0,91293 |
+| Modelo base | nvidia/llama-embed-nemotron-8b |
+| Dependencias de referencia | Linux, Python 3.10, CUDA 11.8, torch 2.7.1, huggingface-hub 0.36.0, pandas, pyarrow |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un backbone textual congelado `nvidia/llama-embed-nemotron-8b` (familia Llama, atencion causal) con una cabeza lineal filtrada que proyecta la representacion del texto sobre 64.735 conceptos. La salida se ordena por logits en float32, se retienen los 128 conceptos con mayor puntuacion y se activa un concepto cuando la sigmoid supera estrictamente 0,91293. Ese umbral se fijo antes de la anotacion de test y coincide con la tasa media de activacion del profesor Gemini sobre 1,7 millones de textos de validacion.
+El modelo reutiliza el backbone de embeddings `nvidia/llama-embed-nemotron-8b` y anade una cabeza que proyecta la representacion del texto sobre un diccionario de 64.735 conceptos etiquetados en lenguaje natural, organizados en categorias (la model card distingue, por ejemplo, la categoria "semantic" frente a otras). La inferencia aplica una sigmoide sobre los logits de concepto, retiene los 128 logits mas altos y marca como activo todo concepto cuya puntuacion supere estrictamente el umbral 0,91293. La salida es una matriz CSR de SciPy con una fila por documento.
 
-Los conceptos se organizan en tres categorias: contenido semantico (39.605 conceptos, IDs 0-39604), patrones lexicos (21.093, IDs 39605-60697) y lenguaje y estructura (4.037, IDs 60698-64734). El archivo `concept_id_mapping.csv` mapea cada columna nueva a su coordenada original en un espacio de 80.513 conceptos y a la feature historica del profesor. Las categorias reutilizan clasificaciones guardadas de Gemma sobre etiquetas y descripciones, por lo que son interpretaciones automatizadas y pueden ser imperfectas. La prevalencia por concepto se calcula sobre 89.827.558 filas de corpus del profesor Gemini.
-
-Una innovacion destacable es la doble salida: binaria (matriz CSR booleana de SciPy) y continua (puntuaciones sigmoid en float32 CSR, top 128). Ademas, el diccionario de conceptos puede cargarse sin Torch ni pesos, solo con la biblioteca estandar de Python.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documenta ninguna innovacion de decodificacion especulativa ni atencion lineal. La innovacion principal del enfoque UCE es la propia formulacion: en lugar de generar embeddings densos que requieren comparacion por similitud coseno, el modelo produce etiquetas de concepto interpretables y directamente agregables, lo que permite calcular prevalencias por concepto sobre un corpus completo.
 
 ## Capacidades
 
-- Codificacion de texto a vector binario disperso sobre 64.735 conceptos con etiquetas legibles.
-- Salida continua con puntuaciones sigmoid (no calibradas como probabilidades) para ranking y explicacion (`model.explain`).
-- Diccionario de conceptos con etiqueta, discusion, ID original, feature historica del profesor, categoria, rango y fidelidad F1 guardada.
-- Consulta de prevalencia historica por concepto sobre el corpus del profesor.
-- Procesamiento por lotes con `encode_iter` sin retener todas las salidas en memoria.
-- Carga ligera del diccionario sin dependencias de Torch, Transformers ni SciPy.
-- No es un modelo generativo: no hace chat, tool calling ni razonamiento multi-paso; es un codificador de conceptos.
+- Proyeccion de texto a un vector binario disperso sobre 64.735 conceptos con etiquetas en lenguaje natural.
+- Anotacion automatica de corpus no estructurados para convertirlos en datasets estructurados.
+- Calculo de prevalencia de conceptos: fraccion de documentos cuyo score supera el umbral de corte.
+- Recuperacion de los ejemplos con mayor puntuacion para un concepto dado (ranking por score).
+- Filtrado por categoria de concepto (por ejemplo, restringir el analisis a la categoria "semantic").
+- Salida en dos modos: `encode(texts, binary=False)` devuelve scores continuos y `encode(texts)` devuelve decisiones binarias.
+- Procesamiento por lotes de listas de documentos, con ejecucion en GPU CUDA o en CPU.
+- No es un modelo generativo: no produce texto, no soporta tool calling, no tiene modo de razonamiento ni capacidades multimodales.
 
 ## Casos de uso
 
-- Analisis de corpus a gran escala: codificar millones de textos en vectores binarios dispersos de 64.735 dimensiones permite agregar frecuencias por concepto y detectar temas dominantes sin modelos densos costosos.
-- Auditoria de sesgos y contenido: al disponer de conceptos etiquetados y su prevalencia historica, se pueden medir tasas de activacion de conceptos sensibles en un conjunto de textos y compararlas con la linea base del corpus.
-- Clasificacion interpretable: usar los conceptos activos como caracteristicas de entrada para clasificadores ligeros, con la ventaja de que cada feature tiene un nombre y una descripcion.
-- Filtrado y moderacion de textos: activar conceptos de categorias concretas para marcar documentos que superen umbrales definidos por el usuario (`threshold=0.95`, por ejemplo).
-- Investigacion en interpretabilidad: analizar que conceptos se activan ante prompts o textos concretos y comparar la variante causal con la bidireccional prevista.
-- Recuperacion semantica explicable: indexar documentos por sus conceptos activos y recuperar por coincidencia de conceptos con trazabilidad completa.
-- Extraccion de rasgos lexicos y estructurales: los 21.093 conceptos de patrones lexicos y los 4.037 de lenguaje y estructura permiten caracterizar estilo y forma del texto de manera automatica.
+- Analisis de opinion publica en redes sociales: codificar un corpus de tuits (la model card usa 1.000 tuits de PoliticalTweets) y calcular la prevalencia de conceptos como "Government and public-policy discourse" (34,2%) o "Healthcare and medical topics" (7,1%) para medir la agenda tematica sin anotacion manual.
+- Monitorizacion de tendencias legislativas: agrupar documentos parlamentarios o notas de prensa por conceptos como "Legislation and laws" o "Senates and their roles" y detectar cambios de prevalencia a lo largo del tiempo.
+- Construccion de datasets etiquetados para entrenar clasificadores supervisados: usar la salida binaria del UCE como etiquetado debil sobre grandes volumenes de texto y reducir el coste de anotacion humana.
+- Recuperacion de evidencia por concepto: dado un concepto de interes (por ejemplo, ID 14948, "Recommendations for improving systems or addressing policy gaps"), recuperar los documentos con score mas alto para revision humana.
+- Segmentacion de corpus documentales en dominios: clasificar articulos, informes o tickets por categorias semanticas antes de enrutarlos a equipos o pipelines especificos.
+- Analisis de discurso en investigacion social: cuantificar la presencia de marcos tematicos (salud, defensa, politica exterior) en corpus historicos o comparativos entre fuentes.
+- Filtrado previo en pipelines de datos: descartar o priorizar documentos segun su pertenencia a un conjunto de conceptos relevantes antes de pasarlos a un modelo generativo, reduciendo coste computacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona resultados medidos para la variante de atencion causal, pero no incluye cifras de benchmarks en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de prevalencias sobre una muestra de 1.000 tuits (por ejemplo, "Twitter and its use" con 550 tuits y 55,0% de prevalencia; "Government and public-policy discourse" con 342 tuits y 34,2%), pero se trata de una demostracion cualitativa del uso del modelo, no de una evaluacion comparativa frente a otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el backbone de 8B en fp16 requiere del orden de 16 GB de VRAM, mas la cabeza lineal en float32; la model card indica que un dispositivo CUDA necesita espacio para el backbone de 8B y la cabeza.
-- CPU: la inferencia en CPU usa float32 y necesita aproximadamente 32 GB solo para los pesos del backbone.
-- GPU recomendadas: no disponibles de forma explicita; por tamano, encajan A100, H100, L40S o GPUs consumer de 24 GB en fp16.
-- Cabe en GPU consumer: si, en modelos de 24 GB o superiores (RTX 3090/4090) en fp16; en GPUs de 16 GB no hay margen para backbone mas cabeza.
-- Despliegue: no usa vLLM, llama.cpp, Ollama ni TGI; se ejecuta con el cargador propio `UCENemotron` y las versiones fijadas de Transformers 4.57.1, Sentence Transformers 5.4.0 y Tokenizers 0.22.1.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: la model card indica que hay que reservar memoria para un backbone de 8B en float16, la cabeza y los tensores intermedios; no se da una cifra exacta de VRAM. Como referencia, un backbone de 8B en float16 ocupa aproximadamente 16 GB solo en pesos, por lo que se recomienda una GPU con al menos 24 GB para dejar margen a la cabeza y a los tensores intermedios.
+- GPU recomendadas: no se especifican modelos concretos; el ejemplo de referencia usa CUDA. Por tamano, encajan A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB, con margen ajustado).
+- Ejecucion en CPU: la model card indica que solo los pesos del backbone en CPU requieren aproximadamente 32 GB de memoria, y que para CPU hay que sustituir `cu118` por `cpu` en la URL de instalacion de PyTorch y usar `device="cpu"`.
+- Opciones de despliegue: el paquete `uce_nemotron` con la clase `UCENemotron.from_pretrained(".", device=...)`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama Nemotron UCE | 8B backbone + cabeza | 256 tokens (10.000 caracteres) | Vector binario/continuo de 64.735 conceptos | customized-nscl-v1 (no comercial) | Hugging Face |
-| nvidia/llama-embed-nemotron-8b | 8B | No disponible | Embedding denso | No disponible | Hugging Face |
-| UCE clasico (Universal Concept Encoder) | No disponible | No disponible | Vector de conceptos disperso | No disponible | No disponible |
-| Modelos de embeddings abiertos de 7-8B (familia BGE, E5) | 7-8B | Variable | Embedding denso | MIT/Apache en algunos casos | Hugging Face |
+| Llama Nemotron UCE (klpeng) | 8B (backbone) | no disponible | Vector binario disperso sobre 64.735 conceptos | customized-nscl-v1 | Hugging Face, 49 descargas, 3 likes |
+| nvidia/llama-embed-nemotron-8b | 8B | no disponible | Embedding denso | no disponible en esta ficha | Modelo base en Hugging Face |
+| Codificadores de conceptos alternativos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia clave frente a los modelos de embeddings densos es la salida dispersa e interpretable con etiquetas, a cambio de un contexto muy corto (256 tokens) y de una licencia no comercial.
+La comparativa se limita al modelo base, ya que la informacion proporcionada no incluye otros codificadores de conceptos comparables con datos verificables. La diferencia clave frente al modelo base es la salida: densa y continua en `llama-embed-nemotron-8b`, binaria y dispersa sobre un vocabulario fijo de conceptos en el UCE.
 
 ## Limitaciones y advertencias
 
-- Licencia `customized-nscl-v1` con restriccion de uso no comercial en investigacion; revisar el archivo LICENSE antes de cualquier uso en produccion.
-- Contexto muy limitado: truncado a 10.000 caracteres y despues a 256 tokens, lo que restringe el analisis de documentos largos.
-- Atencion causal en esta release: los resultados medidos no aplican a la atencion bidireccional prevista; cambiarla exigiria regenerar embeddings y reentrenar la cabeza.
-- Las puntuaciones sigmoid continuas no son probabilidades calibradas.
-- Las categorias de conceptos provienen de clasificaciones automatizadas de Gemma y pueden ser imperfectas.
-- Las puntuaciones en CPU y CUDA pueden diferir cerca de los umbrales.
-- Riesgo de sesgo heredado del backbone y del profesor Gemini usado para generar las etiquetas.
-- No es un modelo generativo: no sirve para chat, generacion de codigo ni agentes.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria.
-- Idiomas soportados no documentados.
+- Los scores son no calibrados y pueden variar cerca del umbral de corte (0,91293); la model card lo advierte explicitamente, por lo que decisiones binarias en la frontera deben tratarse con cautela.
+- Solo se retienen los 128 logits mas altos por documento; conceptos con puntuacion relevante fuera de ese top-128 no apareceran en la salida.
+- La salida es un vector binario sobre un vocabulario cerrado de 64.735 conceptos: no cubre conceptos fuera de ese diccionario y no permite anadir categorias nuevas sin reentrenar la cabeza.
+- No es un modelo generativo: no sirve para generacion de texto, razonamiento, codigo ni agentes.
+- Idiomas soportados no disponibles: no se puede asumir cobertura multilingue sin evaluacion.
+- Licencia personalizada `customized-nscl-v1`: es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial, ya que las condiciones no se detallan en la model card.
+- El modelo deriva de `nvidia/llama-embed-nemotron-8b`, por lo que pueden aplicar restricciones adicionales heredadas del modelo base.
+- Repositorio con muy poca traccion (49 descargas, 3 likes) y sin pipeline declarado en Hugging Face: no hay evidencia publica de validacion en produccion.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/klpeng/llama-nemotron-uce
-- Backbone base: https://huggingface.co/nvidia/llama-embed-nemotron-8b
+- Modelo base: https://huggingface.co/nvidia/llama-embed-nemotron-8b
+- Pagina del proyecto UCE: https://kennypeng.me/uce
+- Dataset de ejemplo (PoliticalTweets): https://huggingface.co/datasets/Jacobvs/PoliticalTweets
+- Licencia: archivo LICENSE dentro del repositorio del modelo

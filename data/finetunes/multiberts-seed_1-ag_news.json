@@ -5,7 +5,7 @@
   "author": "finetunes",
   "url": "https://huggingface.co/finetunes/multiberts-seed_1-ag_news",
   "created_at": "2026-12-20T11:23:13.000Z",
-  "updated_at": "2026-12-20T11:23:32.000Z",
+  "updated_at": "2026-12-22T08:56:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 15,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": 109485316,
   "parameters_human": "109.5M",

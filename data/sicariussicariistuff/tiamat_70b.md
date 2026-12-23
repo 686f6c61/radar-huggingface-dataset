@@ -2,52 +2,48 @@
 
 ## Resumen
 
-Tiamat_70B es un ajuste fino (fine-tune) del modelo meta-llama/Llama-3.3-70B-Instruct, publicado por el usuario SicariusSicariiStuff en Hugging Face. El modelo esta orientado a escritura creativa, ficcion, generacion de historias, roleplay y encarnacion de personajes (persona), y se distribuye explicitamente como "uncensored". Con 70.553.706.496 parametros reales en formato safetensors y un repositorio de 141,2 GB, hereda la arquitectura transformer densa de la familia Llama 3.3 y su ventana de contexto, aunque la model card no detalla cambios estructurales.
+Tiamat_70B es un ajuste fino (fine-tune) del modelo Llama-3.3-70B-Instruct de Meta, publicado por el usuario SicariusSicariiStuff en Hugging Face. Su orientacion principal es la escritura creativa, la generacion de ficcion, el roleplay y la creacion de personajes, con un enfasis explicito en contenido sin censura ("uncensored") y en casos de uso narrativos y de aventura.
 
-El modelo parte de una base instructiva ya alineada y la especializa mediante ajuste fino adicional sobre un dataset propio del autor (etiquetado como SICAtxt). No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF, DPO o similar. La relevancia actual del modelo es acotada: se trata de un fine-tune comunitario con 85 descargas y 7 likes en el momento de la consulta, pensado para nichos de escritura de ficcion y roleplay sin filtros, no como modelo de proposito general.
+El modelo conserva la arquitectura y el tamano del modelo base: 70.553.706.496 parametros en precision bfloat16, con pesos en formato safetensors y un repositorio de 141,2 GB. Al derivar de Llama-3.3-70B-Instruct, hereda la ventana de contexto y las capacidades generales del modelo original, aunque la model card no documenta detalles adicionales sobre el proceso de ajuste ni sobre posibles modificaciones de la arquitectura.
 
-Es importante senalar que la model card disponible esta compuesta principalmente por estilos CSS y elementos de presentacion, y no incluye secciones tecnicas sustantivas (entrenamiento, hiperparametros, benchmarks o limitaciones). Por ello, gran parte de las especificaciones que siguen se infieren del modelo base o se marcan como no disponibles.
+Su relevancia es acotada: se trata de un fine-tune comunitario con 183 descargas y 11 likes en el momento de la consulta, orientado a un nicho concreto (RP y ficcion sin filtros) y distribuido bajo la licencia Llama 3.3, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivada de Llama 3.3 70B Instruct) |
+| Arquitectura | Transformer (derivada de Llama-3.3-70B-Instruct; detalles de la arquitectura base no disponibles en la informacion proporcionada) |
 | Parametros totales | 70.553.706.496 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card; heredada de Llama 3.3 70B Instruct |
-| Tipos de cuantizacion | no disponible (repo en bfloat16; no se publican GGUF ni otras variantes) |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos publicados estan en bfloat16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | llama3.3 |
-| Formato de pesos | safetensors (bfloat16) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint meta-llama/Llama-3.3-70B-Instruct, por lo que mantiene la arquitectura transformer denso de 70.000 millones de parametros de la familia Llama 3.3, con pesos en bfloat16. No se documenta ninguna modificacion estructural (atencion, capas, tokenizador) respecto al modelo base. El ajuste se etiqueta como "fine tune" y se asocia a un dataset propio denominado SICAtxt, pero la informacion proporcionada no incluye el numero de tokens de entrenamiento, la mezcla de datos, la longitud de secuencia usada ni los hiperparametros del ajuste.
+El modelo es un fine-tune de Llama-3.3-70B-Instruct, un transformer denso de aproximadamente 70.500 millones de parametros. La model card no documenta la arquitectura interna mas alla de la herencia del modelo base, ni detalla innovaciones tecnicas propias como atencion lineal, decodificacion especulativa u otras modificaciones estructurales.
 
-Tampoco se especifica si se aplicaron tecnicas de alineacion adicionales (RLHF, DPO, KTO) ni innovaciones como decodificacion especulativa, atencion lineal o modos de razonamiento explicitos. La model card no menciona etiquetas think ni ningun otro mecanismo de cadena de pensamiento. En consecuencia, el comportamiento esperado es el de Llama 3.3 70B Instruct con un sesgo estilistico hacia narrativa, personajes y roleplay, y con las salvaguardas de contenido relajadas segun la declaracion "uncensored" del autor.
+Tampoco se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF, DPO u otras. La model card unicamente etiqueta el modelo con categorias relacionadas con escritura creativa, ficcion, roleplay, generacion de historias y contenido sin censura, lo que sugiere un ajuste orientado a esos dominios, pero sin datos verificables sobre el procedimiento.
 
 ## Capacidades
 
-- Generacion de texto narrativo y de ficcion: relatos, dialogos y descripciones con estilo sostenido.
-- Roleplay y encarnacion de personajes (persona): mantiene voces y motivaciones de personajes a lo largo de conversaciones.
-- Escritura creativa en general: prosa, guiones y material de campana ("adventure").
-- Generacion de texto instructivo heredada del modelo base (Llama 3.3 70B Instruct).
-- Capacidades de razonamiento y codigo heredadas del modelo base, aunque no son el foco del ajuste.
-- Soporte multilingue limitado: la model card declara unicamente ingles.
-- Tool calling y function calling: no documentado en la model card; se heredaria, en su caso, del modelo base.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo "uncensored": el autor declara ausencia de filtrado, lo que afecta al tono y al contenido permitido.
+- Generacion de texto y escritura creativa en ingles, con enfasis en ficcion y narrativa.
+- Roleplay y creacion de personajes (persona), segun las etiquetas de la model card.
+- Generacion de historias y contenido de aventura.
+- Comportamiento "uncensored": el autor lo promociona como modelo sin filtros de contenido, orientado a escritura sin restricciones.
+- Capacidades heredadas del modelo base Llama-3.3-70B-Instruct (razonamiento, codigo, matematicas, tool calling), aunque no se documenta en la informacion proporcionada si el ajuste las preserva o las degrada.
+- Soporte multilingue: limitado al ingles segun el campo de idiomas declarado.
 
 ## Casos de uso
 
-- Escritura de ficcion interactiva: el modelo puede sostener narrativas largas y coherentes en ingles, con control de personajes y tono, aprovechando la base instructiva de 70B para mantener consistencia en tramas.
-- Roleplay conversacional: adecuado para bots de personaje con personalidad fija, ya que el ajuste esta especificamente orientado a mantener "persona" y estilo a lo largo de varios turnos.
-- Generacion de material para juegos de rol de mesa: descripciones de escenarios, dialogos de PNJ y tramas de aventura, alineado con la etiqueta "adventure" del autor.
-- Prototipado de asistentes creativos sin filtros: util en entornos controlados donde se necesita explorar tonos adultos o temas sensibles que los modelos alineados rechazan, siempre con revision humana.
-- Generacion de dialogos para guiones y narrativa serial: el modelo puede producir variantes de dialogo con voz de personaje consistente para revision editorial.
-- Fine-tuning posterior o destilacion: al estar en safetensors y bfloat16, sirve como punto de partida para ajustes adicionales en dominios narrativos especificos.
-- Investigacion sobre desalineacion y contenido "uncensored": util para estudiar como un fine-tune relaja las salvaguardas de un modelo instructivo y que sesgos introduce.
+- Escritura de ficcion y narrativa: el modelo esta ajustado especificamente para generar prosa creativa, relatos y dialogos, lo que lo hace adecuado para autores que buscan asistencia en borradores de ficcion.
+- Roleplay interactivo: las etiquetas de persona y roleplaying indican que el modelo puede mantener personajes consistentes en conversaciones multi-turno, util en plataformas de RP y juegos de texto.
+- Generacion de contenido para juegos de rol de mesa: puede redactar descripciones de escenas, trasfondos de personajes y respuestas de PNJ en partidas dirigidas por un master.
+- Prototipado de chatbots de personaje: al estar ajustado para mantener una persona, sirve como base para asistentes conversacionales con caracter definido, siempre que el contenido generado se filtre o modere segun el caso.
+- Creacion de guiones y dialogos para proyectos creativos: util para generar borradores de guiones o dialogos de ficcion que luego se revisan manualmente.
+- Exploracion de escritura sin restricciones tematicas: el enfasis "uncensored" lo orienta a autores que trabajan generos o tematicas que los modelos alineados suelen rechazar, con la responsabilidad legal y etica que ello implica.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 140 GB solo para pesos, mas cache KV; requiere multiples GPU o una GPU de 141 GB o superior.
-- Cuantizacion: no se publican variantes GGUF ni cuantizadas en el repo; para reducir VRAM habria que generarlas a partir de los safetensors (por ejemplo, con llama.cpp o GPTQ/AWQ).
-- GPU recomendadas: para bfloat16 completo, 2x H100 80 GB o 1x H200 141 GB; con cuantizacion 4-bit, una sola A100 80 GB o H100 80 GB seria suficiente.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en bfloat16; con cuantizacion 4-bit agresiva podria intentarse en 2x RTX 4090 o en una RTX 5090 de 32 GB, con rendimiento limitado.
-- Opciones de despliegue: vLLM, TGI o SGLang para bfloat16 en servidor; llama.cpp u Ollama solo si se generan pesos GGUF propios, ya que el repo no los incluye.
-- Latencia y throughput: no disponibles; dependen del hardware y del backend.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 141 GB solo para los pesos, por lo que se requiere hardware de clase servidor (varias GPU o GPU con memoria unificada de gran capacidad).
+- Cuantizaciones de menor precision (por ejemplo, 4 bits) reducirian el requisito a decenas de GB, pero no se documentan cuantizaciones publicadas en la informacion disponible.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, el modelo en bfloat16 exige configuraciones multi-GPU de gama alta (clase A100/H100 con 80 GB por GPU).
+- No cabe en GPU de consumo en precision completa; solo seria viable en consumer GPU mediante cuantizacion agresiva y offloading, sin datos de rendimiento publicados.
+- Opciones de despliegue: no disponible en la informacion proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI en la model card).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tiamat_70B | 70,55B | no disponible (heredado de Llama 3.3) | Ficcion y roleplay sin filtros | llama3.3 | Hugging Face, safetensors bfloat16 |
-| meta-llama/Llama-3.3-70B-Instruct | 70B | 128K (segun model card oficial) | Proposito general alineado | llama3.3 | Hugging Face, safetensors |
-| Fine-tunes comunitarios de rolplay sobre Llama 3 (varios) | 8B-70B | variable | Roleplay y personajes | variable (a menudo llama3) | Hugging Face |
+| Tiamat_70B | 70,55 B | No disponible | RP, ficcion, uncensored | llama3.3 | Hugging Face (183 descargas) |
+| Llama-3.3-70B-Instruct (base) | 70,55 B | No disponible en esta ficha | Instrucciones generales | llama3.3 | Hugging Face (oficial de Meta) |
+| Otros fine-tunes de RP sobre Llama 70B | No disponible | No disponible | RP y ficcion | Variable | No disponible |
 
-La comparativa cuantitativa con alternativas concretas no esta disponible en la informacion proporcionada; los datos de contexto del modelo base deben verificarse en su model card oficial.
+La comparativa se limita al modelo base, ya que la informacion proporcionada no incluye datos de otros fine-tunes comparables ni resultados de rendimiento que permitan contrastar calidad.
 
 ## Limitaciones y advertencias
 
-- Modelo declarado "uncensored": puede generar contenido sensible, ofensivo o inapropiado sin las salvaguardas del modelo base; no apto para exposicion directa al publico sin moderacion.
-- Riesgo de alucinacion: como todo modelo de 70B sin datos de evaluacion publicados, no hay garantia de precision factual; el foco narrativo agrava este riesgo en usos informativos.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta garantizado ni evaluado.
-- Licencia llama3.3: impone restricciones de uso comercial y obligaciones de atribucion; debe revisarse la licencia de Llama 3.3 antes de cualquier despliegue en produccion.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia objetiva de calidad frente al modelo base ni frente a otros fine-tunes.
-- Repositorio de 141,2 GB en bfloat16 sin variantes cuantizadas: el despliegue exige hardware de gama alta o trabajo adicional de cuantizacion.
-- Model card escasa en contenido tecnico: no documenta dataset, hiperparametros ni proceso de entrenamiento, lo que dificulta la reproducibilidad y la evaluacion de sesgos.
-- Proyecto comunitario con bajo numero de descargas (85) y likes (7): soporte y mantenimiento inciertos.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al heredar de Llama-3.3-70B-Instruct y ajustarse con datos no especificados, los sesgos del modelo base y del dataset de ajuste pueden persistir.
+- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
+- Limitaciones de idioma: el modelo declara unicamente ingles, por lo que su rendimiento en castellano u otros idiomas no esta garantizado.
+- Restricciones de licencia: la licencia llama3.3 impone condiciones de uso (politica de uso aceptable de Llama) que deben revisarse antes de cualquier despliegue comercial.
+- El enfasis "uncensored" implica que el modelo puede generar contenido sensible o inapropiado; en produccion requiere moderacion y filtrado adicional.
+- Fine-tune comunitario con poca traccion (183 descargas, 11 likes): no hay garantias de mantenimiento, soporte ni evaluacion independiente.
+- No se documentan cuantizaciones ni guias de despliegue, lo que complica la puesta en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SicariusSicariiStuff/Tiamat_70B
+- Hugging Face: https://huggingface.co/SicariusSicariiStuff/Tiamat_70B
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
 - Repositorio de tarjetas de roleplay del autor: https://huggingface.co/SicariusSicariiStuff/Roleplay_Cards
-- Imagen del modelo: https://huggingface.co/SicariusSicariiStuff/Tiamat_70B/resolve/main/Images/Tiamat_70B.png

@@ -2,98 +2,99 @@
 
 ## Resumen
 
-`harshpatel2898/gemma-4-e4b-edit-lora-gold-sft` es un adaptador LoRA (PEFT) sobre el modelo Gemma 4 E4B en su variante cuantizada QAT int4 (`google/gemma-4-E4B-it-qat-w4a16-ct`), publicado por el autor independiente harshpatel2898 junto con el paper *Small Coding Agents Fail at the Edit, Not the Search*. Su proposito es acotado: servir como evidencia reproducible de un resultado negativo en fine-tuning de edicion de codigo, no como un modelo mejorado para programar.
+`harshpatel2898/gemma-4-e4b-edit-lora-gold-sft` es un adaptador LoRA (PEFT) sobre el modelo base `google/gemma-4-E4B-it-qat-w4a16-ct`, un Gemma 4 E4B cuantizado con QAT a int4 (w4a16). El adaptador fue entrenado mediante supervisión fina (SFT) sobre ediciones de referencia de parches de código, y se publica como acompañamiento del artículo *Small Coding Agents Fail at the Edit, Not the Search* (arXiv:2612.30224), cuyo hallazgo principal es un resultado negativo: el ajuste fino con LoRA sobre unos cientos de ejemplos no mejora la tasa de ediciones correctas en un agente de programación pequeño.
 
-El adaptador se ha entrenado con SFT sobre 402 pares (prompt de edicion -> edicion de referencia en formato SEARCH/REPLACE) extraidos del dataset `harshpatel2898/sound-swe-tasks`. El resultado reportado en el paper es peor que la linea base: 13,2% de ediciones correctas frente al 20,2% de E4B sin adaptar, con 2 tareas mejoradas y 18 empeoradas (sign test pareado, p < 0,001). Es relevante para investigadores que evalúan agentes de codigo pequenos porque documenta que el cuello de botella esta en el paso de edicion y no en la busqueda, y porque publica receta, logs y datos para verificar y extender el experimento.
-
-El repositorio ocupa 0,1 GB y contiene solo los tensores del adaptador, no pesos completos. El modelo base es el checkpoint QAT int4 de Gemma 4 E4B, con el vision tower descartado durante el entrenamiento.
+El modelo resuelve una pregunta experimental acotada: dado un issue y una región de código concreta, generar una edición en formato SEARCH/REPLACE. Es relevante ahora porque documenta de forma reproducible que el cuello de botella de los agentes de código pequeños está en la fase de edición, no en la de búsqueda, y porque libera el adaptador, los datos y el recetario completos para que otros investigadores puedan verificar o extender ese resultado. El repositorio ocupa 0,1 GB, lo que confirma que se trata únicamente de los pesos del adaptador, no del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Gemma 4; rango 16 sobre `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` del stack de texto |
-| Parametros totales | No disponible para el adaptador (repo de 0,1 GB); parametros del modelo base E4B no disponibles en la informacion proporcionada |
+| Arquitectura | Transformer (Gemma 4) con atención de ventana deslizante; adaptador LoRA sobre la pila de texto |
+| Parametros totales | No disponible (adaptador LoRA de rango 16, alpha 16, dropout 0,05 sobre `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible en la ficha; el entrenamiento usa max length 4096 tokens |
-| Tipos de cuantizacion | El adaptador se sirve sobre el checkpoint base QAT int4 (w4a16); el adaptador se entrena en bf16 tras dequantizar el base |
+| Longitud de contexto | 4096 tokens durante el entrenamiento (longitud máxima); contexto máximo del base no disponible en la información proporcionada |
+| Tipos de cuantizacion | Base en int4 QAT (w4a16); el adaptador se entrenó con el checkpoint desquantizado a bf16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT) |
+| Formato de pesos | safetensors (PEFT), nombres estándar `base_model.model.model.language_model.layers.*` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 16 y dropout 0,05 aplicado a las proyecciones de atencion y MLP del stack de texto de Gemma 4. El checkpoint base int4 QAT se dequantiza a bf16 para el entrenamiento y se descarta el vision tower. El trainer construye la mascara de atencion de ventana deslizante propia de Gemma 4 para que entrenamiento y serving coincidan; segun el autor, los log-likelihoods por token coinciden con vLLM dentro de 0,001.
+El adaptador se aplica sobre la pila de texto de Gemma 4 E4B, concretamente sobre las proyecciones de atención y de la MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). La torre de visión se descartó y el checkpoint int4 QAT se desquantizó a bf16 para el entrenamiento. Un detalle técnico destacable es que el entrenador construye la máscara de atención de ventana deslizante propia de Gemma 4 para que entrenamiento e inferencia coincidan: las log-verosimilitudes por token se alinean con las de vLLM con una diferencia menor que 0,001.
 
-Los datos son 402 ejemplos de entrenamiento y 25 de validacion, divididos por tarea, donde cada ejemplo empareja un prompt de edicion con la edicion de referencia SEARCH/REPLACE de una correccion que cae dentro de una unica region. Se excluyen las 100 tareas de test y 8 tareas de entrenamiento cuyo texto de issue se repite en alguna tarea de test. Hiperparametros: AdamW, learning rate 0,0001, 2 epocas, acumulacion de gradiente 8, warm-up del 5% seguido de coseno, perdida solo sobre tokens de completado, longitud maxima 4096, semilla 42. Se conserva el adaptador con mejor perdida de validacion. No se reportan datos sobre volumen total de tokens de preentrenamiento del modelo base ni sobre composicion del dataset original de Gemma 4.
+Los datos consisten en un par (prompt de edición, edición SEARCH/REPLACE de referencia) por tarea de entrenamiento cuyo parche de referencia cae dentro de una única región, extraídos del dataset `harshpatel2898/sound-swe-tasks` (configuración `sft`). El conjunto tiene 402 ejemplos de entrenamiento y 25 de validación, divididos por tarea; se excluyeron las 100 tareas de test y 8 tareas de entrenamiento cuyo texto de issue reaparece en alguna tarea de test. El ajuste usó AdamW con lr 0,0001, 2 épocas, acumulación de gradiente 8, warm-up del 5 % seguido de coseno, pérdida solo sobre los tokens de completado, semilla 42 y se conservó el adaptador con mejor pérdida de validación. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de ediciones de codigo en formato SEARCH/REPLACE dado un issue y una region de codigo concreta.
-- Aplicable como adaptador de un modelo base de chat (variante `-it`) con capacidades generales de generacion de texto y conversacion heredadas de Gemma 4 E4B.
-- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso en la informacion proporcionada.
-- No se documenta modo de razonamiento (etiquetas think) ni capacidades de vision en el adaptador (el vision tower se descarto en el entrenamiento).
-- Capacidades multilingues: no disponibles.
-- Capacidad especial: el adaptador esta pensado para evaluacion de edicion en pipelines de reparacion de programas, no para uso general.
+- Generación de texto en el dominio de edición de código: dado un issue y una región de código, produce una edición en formato SEARCH/REPLACE.
+- Reparación de programas (program repair) a nivel de edición puntual sobre una región delimitada.
+- Razonamiento de un solo paso sobre el contexto de edición; no hay evidencia de capacidades de agente multi-paso en la información proporcionada.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Capacidades de visión: no disponibles; la torre de visión se eliminó durante el entrenamiento y el adaptador solo cubre la pila de texto.
+- Modo de razonamiento extendido (etiquetas think): el artículo compara contra una ejecución base sin think (`ers_e4b_ft_base_nothink`), pero no se documenta soporte explícito de modo think en el adaptador.
 
 ## Casos de uso
 
-- Reproduccion de resultados negativos en investigacion: cargar el adaptador sobre `google/gemma-4-E4B-it-qat-w4a16-ct` con vLLM y ejecutar las 100 tareas de test del paper para verificar el 13,2% de ediciones correctas frente al 20,2% del base.
-- Estudio del cuello de botella de edicion en agentes de codigo: usar el adaptador como punto de partida para comparar politicas de busqueda frente a politicas de edicion en modelos pequenos.
-- Extension del experimento de fine-tuning: partir de la receta publicada (LoRA r=16, lr 0,0001, 2 epocas, 402 ejemplos) y variar rango, datos o longitud de entrenamiento para buscar si el resultado negativo se invierte.
-- Analisis de seleccion en tiempo de test: reproducir la comparativa de CodeT (26 tareas resueltas con el base frente a 23 con el adaptador) para estudiar como el muestreo multiple interactua con adaptadores degradados.
-- Auditoria de calidad de datos SFT: comparar la tasa de ediciones usables (92% base frente a 81% adaptador) para diagnosticar si los pares de referencia del dataset `sound-swe-tasks` introducen sesgos.
-- Docencia y divulgacion sobre evaluacion de agentes: usar el par base/adaptador como ejemplo controlado de como un SFT con pocos cientos de ejemplos puede degradar una tarea especializada.
+- Verificación de resultados de investigación: el adaptador se publica para que terceros reproduzcan la Tabla 4 del artículo y comprueben que el ajuste fino con LoRA sobre unos cientos de ejemplos no eleva la tasa de ediciones correctas (20,2 % base frente a 13,2 % con adaptador). Es su uso principal declarado.
+- Línea base negativa en experimentos de agentes de código: sirve como referencia controlada al evaluar técnicas alternativas de edición (RL, más datos, modelos mayores) sobre el mismo benchmark de 100 tareas de test.
+- Estudio de la fase de edición en pipelines de agentes: permite aislar el paso de edición (issue + región -> SEARCH/REPLACE) del paso de búsqueda y medir cuánto contribuye cada uno al éxito final de la tarea.
+- Extensión del recetario de ajuste fino: los tensores usan nombres PEFT estándar y el repositorio incluye `train_log.json` y `FINETUNING.md`, de modo que se puede reutilizar la configuración (rango 16, alpha 16, lr 0,0001, 2 épocas) como punto de partida en otros conjuntos de parches.
+- Evaluación de selección en tiempo de test (CodeT): el artículo mide tareas resueltas tras selección con CodeT (26 base frente a 23 con adaptador), por lo que el adaptador permite reproducir y comparar estrategias de selección de ediciones muestreadas.
+- Despliegue experimental con vLLM y LoRA dinámico: se sirve con `vllm serve` sobre el checkpoint int4 con `--enable-lora --max-lora-rank 16 --max-loras 1`, útil para comparar en un mismo servidor el base y el adaptador bajo prompts idénticos.
 
 ## Benchmarks y rendimiento
 
-Resultados del paper (Tabla 4), evaluados sobre 100 tareas de test con el mismo grader de competicion y las mismas regiones y prompts que la ejecucion base `ers_e4b_ft_base_nothink`:
+Resultados del artículo (Tabla 4), solo en el paso de edición: 100 tareas de test, mismas regiones y prompts que la ejecución base emparejada (`ers_e4b_ft_base_nothink`), cada edición muestreada evaluada por el grader de la competición sin modificar.
 
 | Metrica | Base E4B | Este adaptador |
 |---|---:|---:|
-| Ediciones correctas por edicion muestreada | 20,2% | 13,2% |
-| Tareas mejoradas / empeoradas (sign test pareado) | - | 2 / 18 (p < 0,001) |
-| Ediciones usables (aplican y cambian la region) | 92% | 81% |
-| Tareas resueltas tras seleccion CodeT | 26 | 23 |
-| Tareas con al menos una edicion propia correcta | 27 | 22 |
+| Ediciones correctas por edición muestreada | 20,2 % | 13,2 % |
+| Tareas mejores / peores (test de signos emparejado) | — | 2 / 18 (p < 0,001) |
+| Ediciones utilizables (aplican y cambian la región) | 92 % | 81 % |
+| Tareas resueltas tras selección en tiempo de test (CodeT) | 26 | 23 |
+| Tareas con al menos una edición propia correcta | 27 | 22 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El resultado es consistentemente negativo: el adaptador empeora tanto la tasa de ediciones correctas como la utilizabilidad de las ediciones y el número de tareas resueltas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al servirse sobre el checkpoint QAT int4 w4a16 de Gemma 4 E4B, el consumo depende del base, no del adaptador (0,1 GB adicionales).
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: vLLM 0.19.1 con `--enable-lora --max-lora-rank 16 --max-loras 1 --lora-modules edit=<repo>`; el autor indica que la imagen estandar de vLLM rechaza LoRA sobre `Gemma4ForConditionalGeneration` y que uso el wheel de la competicion. Los tensores siguen nombres estandar de PEFT (`base_model.model.model.language_model.layers.*`), por lo que `PeftModel.from_pretrained` sobre el mismo base deberia cargarlos, aunque solo se valido la ruta de vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El base es un Gemma 4 E4B en int4 QAT (w4a16), lo que reduce el peso del modelo respecto a bf16, pero no se publican cifras de VRAM.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPU de consumo: no disponible. No se especifica el hardware usado en el artículo.
+- Opciones de despliegue: vLLM 0.19.1 con `--enable-lora --max-lora-rank 16 --max-loras 1` sobre el checkpoint int4; la imagen estándar de vLLM rechaza LoRA sobre `Gemma4ForConditionalGeneration`, por lo que se usó la rueda de vLLM de la competición. También debería cargar con `PeftModel.from_pretrained` sobre el mismo base, aunque solo la ruta de vLLM se usó para las cifras del artículo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento en la tarea | Licencia |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en edición | Licencia |
 |---|---|---|---|---|---|
-| Adaptador `gemma-4-e4b-edit-lora-gold-sft` | LoRA sobre Gemma 4 E4B | No disponible (repo 0,1 GB) | No disponible (entrenamiento a 4096) | 13,2% ediciones correctas; 23 tareas con CodeT | Apache-2.0 |
-| Gemma 4 E4B base (`google/gemma-4-E4B-it-qat-w4a16-ct`) | Modelo base QAT int4 | No disponible | No disponible | 20,2% ediciones correctas; 26 tareas con CodeT | Apache-2.0 |
-| Otros adaptadores LoRA de edicion de codigo | LoRA | No disponible | No disponible | No disponible | No disponible |
+| `gemma-4-e4b-edit-lora-gold-sft` (este adaptador) | LoRA sobre Gemma 4 E4B int4 | No disponible (rango 16) | 4096 en entrenamiento | 13,2 % ediciones correctas; 23 tareas resueltas (CodeT) | Apache-2.0 |
+| `google/gemma-4-E4B-it-qat-w4a16-ct` (base) | Gemma 4 E4B int4 QAT | No disponible | No disponible | 20,2 % ediciones correctas; 26 tareas resueltas (CodeT) | Apache-2.0 |
+| `ers_e4b_ft_base_nothink` (ejecución base emparejada del artículo) | Gemma 4 E4B sin modo think | No disponible | No disponible | Referencia de comparación del artículo | No disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se han publicado en la información disponible comparaciones con otros adaptadores LoRA o con modelos de código de tamaño similar (por ejemplo, variantes de 4B orientadas a programación); no disponible.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el adaptador no mejora a E4B como programador: degrada la tasa de ediciones correctas del 20,2% al 13,2% y empeora 18 tareas frente a 2 mejoradas.
-- Entrenado con solo 402 ejemplos; el resultado negativo puede no generalizar a otros volumenes de datos o hiperparametros.
-- La evaluacion se limita a 100 tareas de test de un unico dataset (`sound-swe-tasks`) y a un unico paso de edicion; no cubre tareas de busqueda ni agentes completos.
-- El adaptador se sirvio solo con vLLM 0.19.1 y el wheel de la competicion; la ruta con `PeftModel.from_pretrained` no fue validada por el autor.
-- El vision tower del modelo base se descarto durante el entrenamiento, por lo que el adaptador no aporta capacidades multimodales.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
-- Restricciones de licencia: Apache-2.0, igual que Gemma 4; el uso comercial del adaptador queda sujeto a la licencia del modelo base.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en diciembre de 2026; no hay evidencia de uso comunitario ni mantenimiento.
+- Resultado negativo declarado por el autor: el adaptador no mejora a E4B como programador; reduce la tasa de ediciones correctas del 20,2 % al 13,2 % y las ediciones utilizables del 92 % al 81 %.
+- Entrenado con solo 402 ejemplos y 2 épocas; el tamaño de datos es insuficiente para extraer conclusiones generales sobre ajuste fino de agentes de código.
+- Alcance restringido a la fase de edición: no cubre búsqueda, planificación ni razonamiento multi-paso.
+- La torre de visión se eliminó durante el entrenamiento; el adaptador solo afecta a la pila de texto.
+- Longitud máxima de entrenamiento de 4096 tokens; el comportamiento con contextos más largos no está documentado.
+- Idiomas soportados no disponibles; no hay evaluación multilingüe.
+- Riesgo de alucinación en ediciones de código: no se reportan métricas específicas, pero el 81 % de ediciones utilizables implica que un 19 % no aplica o no modifica la región.
+- Restricciones de licencia: Apache-2.0, igual que Gemma 4; el uso comercial está permitido según la licencia declarada, pero conviene verificar los términos del modelo base.
+- Caveat de producción: la ruta de servicio validada es vLLM 0.19.1 con la rueda de la competición; la imagen estándar de vLLM rechaza LoRA sobre `Gemma4ForConditionalGeneration`. La carga vía `PeftModel.from_pretrained` no se validó para las cifras publicadas.
+- Repositorio con 12 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso comunitario ni mantenimiento continuado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/harshpatel2898/gemma-4-e4b-edit-lora-gold-sft
+- Hugging Face del adaptador: https://huggingface.co/harshpatel2898/gemma-4-e4b-edit-lora-gold-sft
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-w4a16-ct
-- Dataset de tareas: https://huggingface.co/datasets/harshpatel2898/sound-swe-tasks
-- Codigo del paper: https://github.com/harshpatel1692/gemma4-editwall
-- Receta de fine-tuning: https://github.com/harshpatel1692/gemma4-editwall/blob/main/FINETUNING.md
-- Walkthrough del paper: https://gemma4-editwall.harshpatel.live
+- Dataset: https://huggingface.co/datasets/harshpatel2898/sound-swe-tasks
+- Artículo: https://arxiv.org/abs/2612.30224
+- Código: https://github.com/harshpatel1692/gemma4-editwall
+- Recetario de ajuste fino: https://github.com/harshpatel1692/gemma4-editwall/blob/main/FINETUNING.md
+- Walkthrough: https://gemma4-editwall.harshpatel.live

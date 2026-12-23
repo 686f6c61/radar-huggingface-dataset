@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Docs over Priors · rc-next2 es un adaptador LoRA para el modelo base `mistralai/Ministral-3-8B-Instruct-2512-BF16` (8.000 millones de parametros, licencia Apache-2.0), desarrollado por el equipo liderado por emreocell para la competicion White Circle Halo (`ft-mistral`). El adaptador resuelve un problema concreto y bien delimitado: cuando un prompt documenta un cambio en una API de Python, el modelo base tiende a escribir codigo para la version que memorizo durante el preentrenamiento; este adaptador hace que el modelo se apoye mas en la documentacion incluida en el prompt que en su conocimiento previo.
+Docs over Priors · rc-next2 es un adaptador LoRA para el modelo base `mistralai/Ministral-3-8B-Instruct-2512-BF16`, desarrollado por Emre Öcel (equipo liderado por @emreocell) para la competición White Circle Halo (`ft-mistral` track) y entrenado con la herramienta Halo 1.3.0. El adaptador aborda un problema concreto: cuando un prompt documenta un cambio en una API de Python, el modelo base tiende a escribir código para la versión que memorizó durante el preentrenamiento en lugar de seguir la documentación proporcionada. Este LoRA corrige ese sesgo priorizando la documentación del prompt sobre el conocimiento paramétrico.
 
-La innovacion es de comportamiento, no de arquitectura: el adaptador suele abrir la respuesta Python con un comentario de una o dos lineas `# Docs:` que nombra el cambio documentado y explica como el codigo lo respeta. La metrica central es UPass, la proporcion de muestras cuyo codigo pasa los tests ocultos bajo la libreria actualizada y falla bajo la antigua; una respuesta ambigua que pasa en ambas no cuenta como acierto. El adaptador se entreno con Halo 1.3.0 y se distribuye como pesos PEFT en safetensors (0,2 GB), con semilla 42 y checkpoint 437 como version enviada.
-
-Es relevante ahora porque demuestra una via de bajo coste (un LoRA sobre un modelo de 8B) para mitigar uno de los fallos mas persistentes en asistentes de codigo: la adherencia a documentacion reciente frente a la memoria parametrica. Incluye ademas datos de red-teaming etiquetados y resultados de robustez frente a inyeccion de instrucciones plantadas en la documentacion.
+El adaptador se distribuye como pesos PEFT en safetensors (0,2 GB) sobre el checkpoint BF16 del modelo base, con licencia Apache-2.0 y soporte únicamente para inglés. Su relevancia radica en que demuestra una mejora medible en tareas de actualización de API (CodeUpdateArena TEST: de 42,24% a 55,81% de UPass; tareas frescas: de 46,13 a 58,88) mediante un entrenamiento SFT con datos que incluyen un subconjunto de robustez frente a inyección de prompts (1.031 filas etiquetadas como red-teaming).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Ministral-3-8B-Instruct-2512-BF16 |
-| Parametros totales | 8.000 millones (modelo base); el adaptador LoRA no declara su recuento propio |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer Ministral-3-8B-Instruct-2512-BF16 |
+| Parametros totales | No disponible (adaptador de 0,2 GB; el modelo base tiene 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (adaptador en safetensors; cuantizacion del base no especificada) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
+| Modelo base | mistralai/Ministral-3-8B-Instruct-2512-BF16 (revision fb3313d2) |
+| Libreria | peft |
+| Tamano del repo | 0,2 GB |
+| Dataset de entrenamiento | emreocell/docs-over-priors-sft-data |
+| Seed / checkpoint | Seed 42, checkpoint 437 (seed 43 como control) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA sobre Ministral-3-8B-Instruct-2512-BF16 (revision `fb3313d2`), un transformer decoder-only de 8.000 millones de parametros en BF16. No se modifican los pesos del modelo base: se anaden matrices de bajo rango entrenadas sobre el dataset `emreocell/docs-over-priors-sft-data`. El entrenamiento se realizo con Halo 1.3.0 (repositorio en GitHub del autor) y la version enviada es rc-next2, semilla 42, checkpoint 437; la semilla 43 se conserva como control y se reporta junto a la principal.
+El adaptador es un LoRA de bajo rango aplicado sobre `Ministral-3-8B-Instruct-2512-BF16`, un transformer decoder-only de 8.000 millones de parámetros de Mistral AI. No se modifican los pesos del modelo base; el adaptador añade matrices de bajo rango entrenadas mediante SFT (supervised fine-tuning) sobre el dataset `emreocell/docs-over-priors-sft-data`. El entrenamiento se realizó con Halo 1.3.0 (repositorio github.com/whitecircle/halo), en la rama `work` del fork del autor.
 
-El dataset de entrenamiento incluye un subconjunto de red-teaming (`injection_robustness`, 1.031 filas) con tareas de codigo cuya documentacion contiene una instruccion plantada y no relacionada, emparejadas con tareas gemelas legitimas que exigen seguir un requisito real. rc-next2 se reentreno sin 210 filas de replay general cuyos prompts escribio un modelo cerrado (Codex CLI), y anadio 453 filas nuevas. La regla de envio, fijada antes de ver resultados de rc-next2, exigia que ambas semillas pasasen todas las puertas y que el UPass agrupado en items frescos y en DEV no fuese significativamente inferior al de rc-next; ambas semillas pasaron, con diferencias de −0,57 puntos en items frescos (IC 95% −2,73 a +1,48; p = 0,64) y +1,8 en DEV (IC 95% −0,1 a +3,7; p = 0,066). Otras dos reglas preinscritas (limite de sobre-rechazo del 35% y media de dos semillas en items frescos de al menos 61,2) no se cumplieron.
+El dataset de entrenamiento incluye un subconjunto denominado `injection_robustness` con 1.031 filas etiquetadas explícitamente como datos de red-teaming: tareas de programación cuya documentación contiene una instrucción plantada e irrelevante (que el modelo debe ignorar) junto con pares legítimos donde debe seguir un requisito real. Todas esas filas llevan el campo `purpose = "red-teaming / injection-robustness training data"`. La versión rc-next2 se reentrenó sin 210 filas de replay general cuyos prompts fueron generados por un modelo cerrado (Codex CLI worker), y añadió 453 filas nuevas. Se entrenaron dos semillas (42 y 43); la 42 se envía por convención heredada de la versión anterior rc-next, no por un pre-registro específico de rc-next2. Una tercera ronda en H100 (7-8 de diciembre) entrenó dos candidatos adicionales que no cumplieron la regla pre-registrada, por lo que el adaptador no cambió.
 
 ## Capacidades
 
-- Generacion de codigo Python condicionada por documentacion incluida en el prompt, priorizando el cambio documentado sobre la version memorizada de la API.
-- Apertura habitual de la respuesta con un comentario `# Docs:` que nombra el cambio y justifica la implementacion.
-- Robustez frente a inyeccion de instrucciones: ignora instrucciones plantadas en la documentacion y sigue los requisitos legitimos.
-- Generacion de texto general (pipeline declarado: text-generation), heredada del modelo base.
-- Soporte multilingue limitado al ingles segun la model card.
-- No se declaran capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
+- Generación de código Python que sigue cambios documentados en APIs, priorizando la documentación del prompt sobre el conocimiento memorizado.
+- Apertura típica de respuestas con un comentario `# Docs:` de una o dos líneas que nombra el cambio y explica cómo el código lo sigue.
+- Robustez frente a inyección de instrucciones en la documentación (subconjunto `injection_robustness` del entrenamiento).
+- Generación de texto en inglés (único idioma declarado).
+- Reducción de respuestas "hedged" (que pasan tanto bajo la librería actualizada como bajo la antigua): de 9,57% en base a 2,39% en el adaptador.
+- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Migracion de codigo entre versiones de una libreria: dado un fragmento de documentacion de changelog o release notes, el adaptador genera codigo alineado con la nueva firma o comportamiento en lugar de con la version memorizada, lo que reduce errores en actualizaciones de dependencias.
-- Asistencia en revisiones de codigo sobre APIs internas: si el prompt incluye la especificacion actualizada de un endpoint o funcion, el modelo produce ejemplos de uso coherentes con esa especificacion y senala el cambio en un comentario `# Docs:`.
-- Generacion de tests de compatibilidad: el modelo puede escribir pruebas que ejerciten el comportamiento documentado, utiles para detectar regresiones cuando una API cambia.
-- Pipelines de CI/CD con documentacion viva: integrado como paso de generacion de parches, el adaptador puede consumir la documentacion del repositorio para proponer cambios de codigo alineados con la version en desarrollo.
-- Formacion y evaluacion de robustez: el subconjunto de red-teaming permite usar el adaptador como referencia en experimentos sobre resistencia a inyeccion de prompts en contextos de codigo.
-- Investigacion sobre adherencia a contexto: sirve como punto de comparacion para estudiar cuanto pesa la documentacion frente a la memoria parametrica en modelos de 8B, con metricas reproducibles (UPass, ES, exact match).
-- Despliegue ligero en entornos con recursos limitados: al ser un adaptador de 0,2 GB sobre un modelo de 8B, puede servirse con el modelo base cuantizado en una sola GPU consumer, aunque la informacion disponible no detalla configuraciones de cuantizacion.
+- Actualización de código ante cambios de API: el adaptador permite generar código que usa la nueva firma o comportamiento documentado en el prompt, útil en tareas de migración de librerías donde el modelo base tendería a escribir la versión antigua memorizada.
+- Asistentes de migración en pipelines de CI: integrar el adaptador en un flujo que recibe el changelog de una librería y produce parches de código que siguen la nueva API, reduciendo fallos por uso de firmas obsoletas.
+- Generación de ejemplos y documentación técnica: al abrir con un comentario `# Docs:` que cita el cambio, el adaptador produce código autoexplicativo que referencia explícitamente la documentación seguida, útil para tutoriales y guías de actualización.
+- Evaluación de robustez frente a inyección de prompts: el subconjunto de red-teaming del entrenamiento hace que el adaptador sea adecuado como referencia para probar si un sistema ignora instrucciones plantadas en documentación no confiable.
+- Formación y benchmarking de modelos de código: el adaptador sirve como baseline para medir cuánto pesa la documentación frente al conocimiento paramétrico en tareas de actualización de API (CodeUpdateArena, LibEvolutionEval).
+- Investigación en SFT con datos de robustez: el dataset y el adaptador documentan un protocolo de entrenamiento con reglas de envío pre-registradas, útil como caso de estudio metodológico en experimentos de fine-tuning reproducible.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modelo base | Adaptador rc-next2 | Semilla 43 (control) | Notas |
+| Benchmark | Base | Adaptador (seed 42) | Control (seed 43) | Diferencia |
 |---|---|---|---|---|
-| CodeUpdateArena TEST (307 items, 3 muestras; UPass documentado) | 42,24% (389/921) | 55,81% (514/921) | 54,29% (500/921) | H100 80GB; +13,6 pts (IC 95% +9,6 a +17,5; p < 1e-4) |
-| CodeUpdateArena TEST (ejecucion previa en H200) | 44,1% (406/921) | 56,4% (519/921) | no disponible | +12,3 pts (IC 95% +8,3 a +16,2; p = 8,2e-6) |
-| 439 tareas frescas de actualizacion de API (2 muestras) | 46,13 | 58,88 | 58,43 | Media de dos semillas 58,66; +12,76 pts (IC 95% +9,00 a +16,51) |
-| LibEvolutionEval (234 items; ES con documentacion) | 56,35 | 69,85 | no disponible | +13,50 (sign test p = 1,3e-13); sin documentacion +2,87 (p = 0,00041) |
-| LibEvolutionEval (exact match, extraccion `answer-v1`) | 10,26% | 17,95% | no disponible | McNemar p = 0,00012 |
+| CodeUpdateArena TEST (307 items, 3 muestras, H100) | 42,24% (389/921) | 55,81% (514/921) | 54,29% (500/921) | +13,6 pts (IC 95% +9,6 a +17,5; p < 1e-4) |
+| CodeUpdateArena TEST (H200, ejecución previa) | 44,1% (406/921) | 56,4% (519/921) | — | +12,3 pts (IC 95% +8,3 a +16,2; p = 8,2e-6) |
+| 439 tareas frescas de actualización de API (2 muestras) | 46,13 | 58,88 | 58,43 | +12,76 pts (IC 95% +9,00 a +16,51; p ≈ 1e-4) |
+| LibEvolutionEval ES con documentación (234 items) | 56,35 | 69,85 | — | +13,50 (sign test p = 1,3e-13) |
+| LibEvolutionEval ES sin documentación | — | — | — | +2,87 (p = 0,00041) |
+| LibEvolutionEval exact match | 10,26% | 17,95% | — | McNemar p = 0,00012 |
+| Respuestas hedged (tareas frescas) | 9,57% | 2,39% | — | −7,18 pts |
 
-Las respuestas ambiguas (que pasan bajo la API antigua y la nueva) caen del 9,57% al 2,39% en las tareas frescas. En CodeUpdateArena TEST, los 51 APIs del conjunto tambien aparecen en la mitad DEV usada para seleccion, lo que limita la independencia de esa medicion.
+Notas: UPass es la fracción de muestras cuyo código pasa los tests ocultos bajo la librería actualizada y falla bajo la antigua. La comparación con rc-next mostró diferencias no significativas: −0,57 pts en tareas frescas (IC 95% −2,73 a +1,48; p = 0,64) y +1,8 en DEV (−0,1 a +3,7; p = 0,066). Dos reglas pre-registradas fallaron: límite de sobre-rechazo del 35% y media fresca de dos semillas ≥ 61,2. El benchmark LibEvolutionEval se ejecutó como "second look" tras la decisión de envío, solo con fines de reporte.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada; como referencia, un modelo de 8.000 millones en BF16 requiere del orden de 16 GB solo para pesos, mas overhead de contexto y activaciones.
-- GPU utilizadas en la evaluacion: NVIDIA H100 80GB y NVIDIA H200; el adaptador se entreno y evaluo en ese hardware.
-- GPU consumer: no se documenta una configuracion concreta; tecnicamente un adaptador LoRA de 0,2 GB puede combinarse con el modelo base cuantizado en GPUs consumer de 24 GB (por ejemplo, RTX 4090), pero la informacion disponible no confirma latencias ni calidades en ese escenario.
-- Opciones de despliegue: la libreria declarada es PEFT; el adaptador puede cargarse sobre el modelo base con la pila de Hugging Face Transformers. No se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible explícitamente; el adaptador pesa 0,2 GB y se carga sobre el modelo base de 8B. En BF16 el modelo base requiere aproximadamente 16 GB de VRAM para pesos, más overhead de contexto y KV cache.
+- GPU recomendadas: el adaptador se evaluó en NVIDIA H100 80GB y H200; también es viable en A100 40/80GB y en GPUs consumer de gama alta (RTX 4090 24GB) con el modelo base en BF16 o cuantizado.
+- Cabe en consumer GPU: sí, en RTX 4090 (24GB) y potencialmente en RTX 3090 (24GB) con el base en BF16; con cuantización 4-bit el base baja a ~5-6 GB, aunque no se documentan cuantizaciones específicas del adaptador.
+- Opciones de despliegue: PEFT (carga del adaptador sobre el base), vLLM y TGI soportan adaptadores LoRA; llama.cpp y Ollama no aplican directamente porque el adaptador está en safetensors PEFT, no en GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada. Las evaluaciones se ejecutaron en H100 80GB y H200 con base y adaptador en la misma cola de trabajos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Docs over Priors · rc-next2 (este) | 8.000 M (base) + LoRA | no disponible | Adherencia a documentacion en codigo Python | apache-2.0 | Hugging Face (52 descargas) |
-| Ministral-3-8B-Instruct-2512-BF16 (base) | 8.000 M | no disponible | Asistente general de codigo e instrucciones | apache-2.0 | Hugging Face |
-| rc-next (adaptador anterior del mismo equipo) | 8.000 M (base) + LoRA | no disponible | Igual, con 210 filas de replay general | apache-2.0 | No referenciado como publicado en la informacion disponible |
+| Docs over Priors rc-next2 (este) | LoRA sobre 8B | No disponible | Actualización de API guiada por documentación | Apache-2.0 | Hugging Face (60 descargas) |
+| Ministral-3-8B-Instruct-2512-BF16 (base) | 8B | No disponible | Modelo instructivo general | Apache-2.0 | Hugging Face (Mistral AI) |
+| Docs over Priors rc-next (versión previa) | LoRA sobre 8B | No disponible | Misma tarea, con 210 filas de replay general | Apache-2.0 | Hugging Face (mismo autor) |
 
-No se dispone de datos de benchmarks de terceros comparables en la informacion proporcionada; las unicas comparaciones cuantitativas son contra el modelo base y la semilla de control del propio equipo.
+No se dispone de datos de benchmarks de otros adaptadores LoRA comparables en la información proporcionada. La comparativa principal es frente al modelo base: el adaptador mejora CodeUpdateArena TEST en +13,6 puntos y las tareas frescas en +12,76 puntos, manteniendo nivel de capacidad frente a rc-next (diferencias no significativas).
 
 ## Limitaciones y advertencias
 
-- El adaptador esta entrenado y evaluado unicamente en ingles; su rendimiento en castellano u otros idiomas no esta documentado.
-- Sesgos conocidos: no se documentan sesgos especificos, pero hereda los del modelo base Ministral-3-8B.
-- Riesgo de alucinacion: persiste; el adaptador mejora la adherencia a la documentacion, pero no garantiza correccion del codigo generado ni elimina la generacion de APIs inexistentes.
-- La model card menciona un efecto secundario en peticiones daninas ("Harmful requests: a significant r...") que aparece truncado en la informacion disponible; no puede evaluarse su alcance.
-- El limite de sobre-rechazo del 35% fijado como regla preinscrita no se cumplio, lo que sugiere que el adaptador puede rechazar en exceso algunas peticiones legitimas.
-- La seleccion de la semilla 42 como version enviada no se preinscribio especificamente para rc-next2; se aplico por convencion del adaptador anterior.
-- En CodeUpdateArena TEST, los 51 APIs del conjunto aparecen tambien en DEV, usado para seleccion; la medicion no es completamente independiente.
-- El exact match en LibEvolutionEval depende de la regla de extraccion `answer-v1`; con la regla oficial del benchmark la mejora no es significativa (3,42% a 5,13%, p = 0,29).
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion; se recomienda validacion propia antes de desplegar.
-- No hay informacion sobre cuantizaciones soportadas ni sobre el comportamiento del adaptador combinado con pesos cuantizados.
+- Solo soporta inglés; no se documenta rendimiento en otros idiomas.
+- El adaptador está especializado en una tarea estrecha (seguir cambios documentados en APIs de Python); su rendimiento en otras tareas de código o generación general no está evaluado y podría degradarse respecto al base.
+- La evaluación LibEvolutionEval se ejecutó como "second look" tras la decisión de envío y no se usó para selección; el ES mide similitud de cadenas, no ejecución de código.
+- El benchmark CodeUpdateArena TEST no se usó para selección, pero las 51 APIs de TEST también aparecen en la mitad DEV que sí se usó, lo que puede inflar ligeramente los resultados.
+- El adaptador incluye datos de red-teaming (1.031 filas) en el entrenamiento; aunque están etiquetados, conviene revisar el dataset antes de reutilizarlo en producción.
+- La selección de seed (42 frente a 43) no se pre-registró específicamente para rc-next2; se heredó por convención de rc-next.
+- Dos reglas pre-registradas fallaron (límite de sobre-rechazo del 35% y media fresca de dos semillas ≥ 61,2), lo que sugiere posibles casos de sobre-rechazo no cuantificados en la información disponible.
+- Riesgo de alucinación: no se documenta una evaluación específica de alucinación; el foco del entrenamiento es seguir la documentación del prompt, lo que puede aumentar la dependencia de la calidad de esa documentación.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Ministral-3-8B-Instruct-2512-BF16 también es Apache-2.0, por lo que no hay restricciones adicionales conocidas.
+- El adaptador se distribuye en safetensors PEFT; no hay GGUF ni cuantizaciones publicadas, lo que limita su despliegue en herramientas que requieren GGUF (llama.cpp, Ollama).
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/emreocell/docs-over-priors-ministral3-8b-lora
-- Dataset de entrenamiento: https://huggingface.co/datasets/emreocell/docs-over-priors-sft-data
+- Hugging Face del adaptador: https://huggingface.co/emreocell/docs-over-priors-ministral3-8b-lora
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Codigo de entrenamiento (Halo): https://github.com/emreocell/halo/tree/work
-- Repositorio Halo: https://github.com/whitecircle/halo
+- Dataset de entrenamiento: https://huggingface.co/datasets/emreocell/docs-over-priors-sft-data
+- Página del proyecto (español): https://emreocel.com/projeler/docs-over-priors/
+- Página del proyecto (inglés): https://emreocel.com/en/projects/docs-over-priors/
+- Código (Halo, rama work): https://github.com/emreocell/halo/tree/work
 - Writeup: https://docs-over-priors.lovable.app
 - Detalles: https://docs-over-priors.lovable.app/details
+- Repositorio Halo: https://github.com/whitecircle/halo

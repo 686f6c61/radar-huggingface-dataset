@@ -2,106 +2,99 @@
 
 ## Resumen
 
-MNN-Pocket-0.3B-Dec-LiteRT es una conversión al formato LiteRT (el sucesor de TensorFlow Lite, mantenido por Google) del modelo de decisión `taobao-mnn/MNN-Pocket-0.3B-Dec`, publicado por la comunidad `litert-community`. No es un modelo generativo ni conversacional: recibe un `state` (texto de contexto) y un conjunto de `questions` tipadas (`choice`, `noul`, `score`) y devuelve, en un único forward pass, la probabilidad de cada opción candidata. Está construido sobre el modelo base `taobao-mnn/MNN-Pocket-0.3B` (0,3 mil millones de parámetros, familia Qwen3) y está pensado para ejecutarse íntegramente en dispositivo, incluyendo móviles Android.
+MNN-Pocket-0.3B-Dec-LiteRT es la conversion a LiteRT del modelo taobao-mnn/MNN-Pocket-0.3B-Dec, un modelo de decision de 0,3B parametros construido sobre taobao-mnn/MNN-Pocket-0.3B. No es un modelo de chat ni genera texto: recibe un `state` (contexto) y un conjunto de `questions` tipadas (`choice`, `noul`, `score`) y devuelve en una sola pasada forward la probabilidad de cada opcion candidata. La tarea declarada es clasificacion de texto.
 
-La relevancia de esta ficha está en que ejemplifica un patrón distinto al de los LLM generativos: sustituir la generación de texto libre por una cabeza de clasificación/clasificación tipada que devuelve probabilidades calibradas. Esto permite enrutado de tickets, etiquetado estructurado o puntuación de opciones con una latencia de decenas de milisegundos y sin coste de servidor. La conversión se realizó con litert-torch 0.10.0 para LiteRT 2.3.0 y el adaptador LoRA del modelo fuente está fusionado en los pesos.
+La relevancia de esta version radica en su orientacion a inferencia en dispositivo (on-device): los pesos se distribuyen como grafos TFLite (LiteRT 2.3.0) con pesos lineales en float16, el adaptador LoRA plegado en los pesos, y variantes compiladas especificamente para las NPU de Qualcomm SM8850 (Galaxy S26) y Google Tensor G6 (Pixel 11 Pro). Segun la model card, la ejecucion en NPU de Galaxy S26 en modo Burst arroja una mediana de 11,3 ms para el ejemplo de referencia.
 
-El repositorio ocupa 3,1 GB e incluye seis grafos (cinco para CPU/GPU con ventanas de 128, 256, 512, 1.024 y 2.048 tokens, y uno adicional de hasta 512 tokens orientado a la NPU de Qualcomm), además de un host en Python que reconstruye la petición, selecciona el grafo más pequeño que la contiene y aplica la cabeza y la temperatura del modelo original.
+El repositorio ocupa 14,0 GB e incluye ocho grafos para longitudes de hasta 64, 96, 128, 256, 512, 768, 1.024 y 2.048 tokens, mas un host en Python que construye la peticion, selecciona el grafo mas pequeno que la contiene y lee las respuestas con la cabeza y la temperatura del modelo original. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (base Qwen3) con cabeza de decisión tipada; conversión a LiteRT (TFLite) |
-| Parámetros totales | 0,3 mil millones (modelo base MNN-Pocket-0.3B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens en esta conversión (el modelo fuente soporta 32.768) |
-| Tipos de cuantización | Pesos de capas lineales en float16; ejecución FP32 o FP16 (con acumulación FP32) en runtime |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Arquitectura | Transformer (base Qwen3, segun tag de la model card), adaptador LoRA plegado en los pesos |
+| Parametros totales | 0,3B (segun el identificador del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens en esta conversion (grafos de 64 a 2.048); el modelo original soporta 32.768 tokens |
+| Tipos de cuantizacion | Pesos lineales en float16; ejecucion en float32 recomendada en GPU; variantes NPU compiladas |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT / TFLite (grafos `.tflite`), con host Python auxiliar |
+| Formato de pesos | TFLite / LiteRT (`.tflite`), con variantes `_npu_SM8850`, `_npu` y `_tensor` |
 
 ## Arquitectura y entrenamiento
 
-El modelo fuente `MNN-Pocket-0.3B-Dec` parte de `MNN-Pocket-0.3B`, un transformer decoder de 0,3 mil millones de parámetros de la familia Qwen3, y le añade una cabeza de decisión que, dada una representación de estado y un conjunto de preguntas tipadas, produce una distribución de probabilidad sobre las opciones candidatas en un solo forward pass. No genera texto: la salida es probabilística y se interpreta con la cabeza y la temperatura del modelo original. El modelo fuente incorpora un adaptador LoRA que, en esta conversión, se ha fusionado en los pesos.
+El modelo se construye sobre taobao-mnn/MNN-Pocket-0.3B y se especializa como modelo de decision: en lugar de generar texto token a token, procesa un estado y una serie de preguntas tipadas (`choice`, `noul`, `score`) y emite probabilidades sobre las opciones candidatas en un unico forward pass. La model card menciona el tag `qwen3`, lo que indica que la arquitectura base es un transformer de la familia Qwen3, con un adaptador LoRA que en esta conversion se ha plegado en los pesos.
 
-La conversión a LiteRT se hizo con litert-torch 0.10.0 para LiteRT 2.3.0. Cada grafo recibe los embeddings de los tokens de la petición, las tablas rotatorias y la máscara de atención, y devuelve los hidden states tras la normalización final; el host en Python (`host/pocket_dec_litert.py`) construye la petición, elige el grafo más pequeño que la acomoda y aplica la cabeza de decisión. Los pesos de las capas lineales se almacenan en float16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo fuente en la información proporcionada.
+La conversion se realizo con litert-torch 0.10.0 para LiteRT 2.3.0. Los pesos de las capas lineales se almacenan en float16. Cada grafo recibe los embeddings de los tokens de la peticion, las tablas rotatorias y la mascara de atencion, y devuelve los hidden states tras la normalizacion final. El host en Python replica el comportamiento de `inference.py` del modelo fuente: construye la peticion, elige el grafo mas pequeno que la contiene y lee las respuestas con la cabeza y temperatura originales. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Clasificación y decisión tipada: responde preguntas de tipo `choice` (elegir entre opciones), `noul` y `score`, devolviendo la probabilidad de cada candidato.
-- Enrutado y etiquetado estructurado: asignación de categorías (por ejemplo, departamento de atención al cliente) a partir de un estado textual.
-- Puntuación de opciones: comparación numérica de alternativas mediante la pregunta de tipo `score`.
-- Inferencia en un solo paso: no hay decodificación autoregresiva ni generación de tokens.
-- Ejecución en dispositivo: CPU, GPU (Metal en Apple, GPU Android con FP32/FP16) y NPU de Qualcomm (grafo específico de 512 tokens).
-- Multilingüe limitado a inglés y chino.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los LLM generativos; tampoco visión ni audio.
+- Clasificacion de texto mediante preguntas tipadas: `choice` (seleccion entre opciones), `noul` y `score` (puntuacion).
+- Devuelve la probabilidad de cada opcion candidata en una sola pasada forward, sin generacion autoregresiva.
+- No es un modelo de chat: nunca genera texto.
+- Soporte de contexto de hasta 2.048 tokens por peticion en esta conversion (32.768 en el modelo original); las peticiones mas largas lanzan `ValueError` y el host no las recorta.
+- Ejecucion en CPU, GPU (Metal en macOS, GPU en Android) y NPU (Qualcomm SM8850 y Google Tensor G6).
+- Multilingue limitado a ingles y chino.
+- No se documentan capacidades de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: dado el texto de una incidencia y un conjunto de departamentos candidatos (`returns`, `billing`, etc.), el modelo devuelve la probabilidad de cada uno y permite derivar el ticket al equipo correcto con una latencia de decenas de milisegundos, como muestra el ejemplo de la model card (60 tokens, 0,864 para `returns` frente a 0,136 para `billing`).
-- Clasificación de intención en asistentes de voz o chatbots: sustituir la generación libre por una elección entre intenciones predefinidas, reduciendo el riesgo de respuestas fuera de catálogo y el coste computacional.
-- Moderación y etiquetado de contenido: puntuar textos cortos contra criterios definidos (`score`) para priorizar revisiones humanas.
-- Triaje en aplicaciones móviles sin conexión: al ejecutarse en LiteRT sobre CPU, GPU o NPU de Android, permite clasificar localmente sin enviar datos a un servidor, útil en sectores con requisitos de privacidad.
-- Encuestas y formularios inteligentes: mapear respuestas de texto libre a opciones cerradas con probabilidades calibradas, facilitando el análisis agregado.
-- Enrutado en pipelines de datos: clasificar registros de un lote (por ejemplo, correos o mensajes) antes de pasarlos a un modelo mayor, actuando como prefiltro barato en un sistema híbrido.
-- Evaluación de opciones en sistemas de recomendación: usar la pregunta de tipo `score` para ordenar candidatos según el estado del usuario.
+- Enrutado de tickets de soporte: el ejemplo de la model card clasifica una reclamacion de cliente entre los departamentos `returns` y `billing` con probabilidades (0,86379 frente a 0,13621 en CPU), lo que permite asignar automaticamente la cola correcta en un sistema de atencion al cliente.
+- Clasificacion de intenciones en asistentes moviles: al ejecutarse en NPU con una mediana de 11,3 ms en Galaxy S26, es adecuado para decidir la accion siguiente en interfaces conversacionales on-device sin enviar datos a la nube.
+- Moderacion o etiquetado de contenido en dispositivo: las preguntas de tipo `choice` permiten mapear un texto a categorias predefinidas localmente, preservando la privacidad del usuario.
+- Puntuacion de relevancia o calidad: el tipo de pregunta `score` sirve para asignar una puntuacion a candidatos en tareas de ranking ligero (por ejemplo, ordenar respuestas o resultados) en el propio terminal.
+- Filtrado previo en pipelines de datos: al procesar hasta 2.048 tokens por peticion y ejecutarse en CPU o GPU, puede usarse para preclasificar grandes volumenes de texto antes de un modelo mayor.
+- Decisiones de bajo consumo en Android: las variantes `_npu` y `_tensor` permiten integrar la clasificacion en aplicaciones Android que aprovechan la NPU del dispositivo, con pesos en float16 y grafo seleccionado segun la longitud de la peticion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye datos de fidelidad frente al modelo fuente y de latencia:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si aporta datos de fidelidad frente al modelo fuente y de latencia:
 
-| Escenario | Runtime | Resultado |
-|---|---|---|
-| Galaxy S26, ejemplo de la model card (60 tokens) | GPU FP32 | mediana de 51,5 ms |
-| Apple M4 Max | CPU 4 hilos / Metal FP32 | mismo ganador en todas las preguntas; \|Δp\| máx. 0,0021; media ≤ 1,9e-4 |
-| Galaxy S26 | CPU 4 hilos / GPU FP32 | mismo ganador en todas las preguntas; \|Δp\| máx. 0,0021; media ≤ 1,9e-4 |
-| Galaxy S26 | GPU FP16 con acumulación FP32 | mismo ganador salvo 28 de 35 empates cercanos; \|Δp\| máx. 0,0126 |
-| Galaxy S26 | NPU (grafo de 512 tokens) | mismo ganador salvo 3 de 5 empates cercanos; \|Δp\| máx. 0,0060 |
-| Pixel 11 Pro | CPU / GPU FP32 | mismo ganador en todas las preguntas; \|Δp\| máx. 0,0021 |
-
-La evaluación de fidelidad usó 2.409 preguntas en Mac (2.000 del split de test de `LocalLLaMA/typed-decisions`, 402 de las peticiones de `litert-community/Kev-0.8B-LiteRT` y 7 de los ejemplos) y subconjuntos fijos en móvil (322, 61, 142, 127 y 16 preguntas según el grafo).
+| Metrica | Valor |
+|---|---|
+| Latencia en NPU Galaxy S26 (Burst, ejemplo de referencia) | 11,3 ms de mediana |
+| Probabilidad `returns` (ejemplo, 60 tokens) | 0,86392 (fuente, float32 CPU) / 0,86379 (esta conversion, CPU y Metal float32) |
+| Probabilidad `billing` (ejemplo, 60 tokens) | 0,13608 (fuente) / 0,13621 (esta conversion) |
+| Conjunto de evaluacion en Mac | 2.409 preguntas (2.000 de typed-decisions test, 402 de Kev-0.8B-LiteRT, 7 de ejemplos) |
+| Preguntas ejecutadas en telefonos | 71, 278, 322, 61, 142, 124, 127 y 16 en los grafos de 64 a 2.048 tokens |
+| Cambios de ganador en FP16 (preguntas con top-2 separados >0,02) | Hasta 5 de 305 en Galaxy S26, 1 de 305 en Pixel 11 Pro, 9 de 2.314 en Apple Metal |
+| Desviacion maxima de probabilidad en FP16 | 0,068 (Galaxy S26), 0,029 (Pixel 11 Pro), 0,058 (Apple Metal) |
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el repositorio ocupa 3,1 GB; el modelo base tiene 0,3 mil millones de parámetros, por lo que en float16 los pesos rondan los 0,6 GB y en float32 alrededor de 1,2 GB, más el overhead de los seis grafos empaquetados.
-- GPU recomendadas: no requiere GPU de datacenter; está diseñado para GPU integradas y móviles (Metal en Apple M4 Max, GPU de Galaxy S26 y Pixel 11 Pro). No se han publicado pruebas en A100/H100.
-- GPU de consumo: cabe holgadamente en cualquier GPU de consumo moderna; el caso de uso principal es móvil y edge.
-- Despliegue: runtime LiteRT 2.3.0 (CPU, GPU, NPU Qualcomm), con host Python (`host/pocket_dec_litert.py`) que requiere `host/requirements.txt`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia: mediana de 51,5 ms en GPU FP32 de Galaxy S26 para una petición de 60 tokens. No se han publicado cifras de throughput agregado.
+- VRAM/RAM estimada para inferencia: no disponible de forma explicita; el modelo tiene 0,3B parametros con pesos lineales en float16, por lo que la huella en memoria es reducida, pero el repositorio completo ocupa 14,0 GB por incluir todos los grafos y las variantes NPU (10,0 GB).
+- GPU recomendadas: no se especifican modelos de GPU de escritorio; la model card cita ejecucion en Metal (Mac), GPU de Android y NPU de Galaxy S26 (Qualcomm SM8850) y Pixel 11 Pro (Google Tensor G6).
+- Cabe en GPU de consumo: si, al tratarse de un modelo de 0,3B parametros en float16; no se detallan modelos concretos.
+- Opciones de despliegue: runtime LiteRT 2.3.0 con host Python (`PocketDecisionLiteRT`, backends `cpu` y `gpu`), y compilacion en el telefono para NPU Qualcomm y Google Tensor.
+- Latencia y throughput: 11,3 ms de mediana en NPU Galaxy S26 en modo Burst para el ejemplo de la model card; no se publican cifras de throughput.
+- Requisitos del host: Python 3.12 a 3.14 (los paquetes fijados no instalan en versiones anteriores).
+- Precision en GPU: es obligatorio usar float32 (`GpuOptions(enforce_f32=True)` en el host, `CompiledModel.GpuOptions.Precision.FP32` en Kotlin o `kLiteRtDelegatePrecisionFp32` en la API C); con FP16 cambian las respuestas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MNN-Pocket-0.3B-Dec-LiteRT (esta ficha) | 0,3 B | 2.048 tokens (fuente: 32.768) | Decisión/clasificación tipada | Apache 2.0 | LiteRT/TFLite |
-| taobao-mnn/MNN-Pocket-0.3B-Dec (fuente) | 0,3 B | 32.768 tokens | Decisión/clasificación tipada | no disponible en la información | safetensors (PyTorch) |
-| litert-community/MNN-Pocket-0.3B | 0,3 B | 4.096 tokens (prompt + respuesta) | Generación de texto | no disponible en la información | LiteRT |
-| litert-community/Kev-0.8B-LiteRT | 0,8 B | no disponible | Generación de texto | no disponible en la información | LiteRT |
+| MNN-Pocket-0.3B-Dec-LiteRT | 0,3B | 2.048 tokens (32.768 en el original) | Clasificacion / decision | Apache 2.0 | LiteRT / TFLite, NPU Android |
+| taobao-mnn/MNN-Pocket-0.3B-Dec (modelo fuente) | 0,3B | 32.768 tokens | Clasificacion / decision | Apache 2.0 | Pesos originales con `inference.py` |
+| litert-community/Kev-0.8B-LiteRT | 0,8B | No disponible | No disponible | No disponible | LiteRT |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional: no genera texto libre; solo devuelve probabilidades sobre opciones predefinidas.
-- Límite de contexto de 2.048 tokens en esta conversión, frente a los 32.768 del modelo fuente; una petición más larga lanza `ValueError` y el host no la trunca.
-- En GPU es obligatorio usar precisión FP32 (`GpuOptions(enforce_f32=True)` o equivalente en Kotlin/C). En FP16 el ganador cambia en hasta 5 de 305 preguntas en Galaxy S26, 1 de 305 en Pixel 11 Pro y 9 de 2.314 en Apple Metal, con variaciones de probabilidad de hasta 0,068.
-- FP16 con acumulación FP32 en Pixel 11 Pro incumple el umbral de error medio en 3 de 5 ficheros; FP16 simple lo incumple en todos los ficheros de ambos móviles.
-- Los empates cercanos (diferencia ≤ 0,02 entre las dos opciones más probables) pueden invertirse en las variantes no exactas; el ejemplo por defecto del modelo fuente (`shipping` 0,41064 frente a `returns` 0,40709) es un caso de este tipo.
-- Idiomas limitados a inglés y chino; no hay evidencia de rendimiento en castellano.
-- Riesgo de sesgo y alucinación: no se documentan evaluaciones de sesgo; al ser un clasificador, el riesgo se manifiesta como etiquetas mal calibradas más que como texto inventado.
-- Licencia Apache 2.0, que permite uso comercial con atribución; conviene verificar las condiciones del modelo base y del dataset `LocalLLaMA/typed-decisions` si se redistribuye.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
+- No es un modelo generativo: no puede usarse para chat, redaccion ni generacion de codigo; solo devuelve probabilidades sobre opciones candidatas.
+- La longitud de contexto en esta conversion esta limitada a 2.048 tokens, frente a los 32.768 del modelo original; las peticiones mas largas lanzan `ValueError` y no se recortan.
+- En GPU es imprescindible fijar precision float32: con FP16 el ganador cambia en hasta 9 de 2.314 preguntas en Apple Metal y la probabilidad se desvia hasta 0,068 en Galaxy S26.
+- Las variantes NPU estan probadas solo en Qualcomm SM8850 (Galaxy S26) y Google Tensor G6 (Pixel 11 Pro, limitado a 64-256 tokens); el resto de chips no esta validado.
+- Idiomas limitados a ingles y chino; no se documenta soporte para castellano.
+- No se han publicado datos sobre sesgos, tasa de alucinacion (aplicable solo en la medida en que las probabilidades puedan estar mal calibradas) ni evaluaciones de robustez.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales del modelo base.
+- El repositorio completo ocupa 14,0 GB; para el host Python deben excluirse los ficheros NPU (10,0 GB) con los patrones `*_npu*` y `*_tensor*`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/MNN-Pocket-0.3B-Dec-LiteRT
 - Modelo base: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B-Dec
-- Modelo base del anterior: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B
-- Conversión LiteRT del modelo base: https://huggingface.co/litert-community/MNN-Pocket-0.3B
-- Modelo de referencia para evaluación: https://huggingface.co/litert-community/Kev-0.8B-LiteRT
-- Dataset de evaluación: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
-- Repositorio LiteRT: https://github.com/google-ai-edge/litert
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Documentación LiteRT: https://developers.google.com/edge/litert
-- Página de la comunidad LiteRT: https://huggingface.co/litert-community
+- Modelo subyacente: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B
+- Dataset de evaluacion typed-decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
+- Modelo relacionado: https://huggingface.co/litert-community/Kev-0.8B-LiteRT

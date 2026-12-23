@@ -40,6 +40,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Zero-shot image classification",
+      "dataset": "CIFAR-100 (640 images, 20 held-out classes)",
+      "metric": "Top-1 accuracy",
+      "value": 90.16
+    },
+    {
+      "task": "Zero-shot image classification",
+      "dataset": "CIFAR-100 (640 images, 20 held-out classes)",
+      "metric": "Top-5 accuracy",
+      "value": 98.91
+    }
+  ],
   "sources": []
 }

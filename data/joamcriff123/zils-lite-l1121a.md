@@ -1,87 +1,75 @@
 # joamCriff123/zils-lite-l1121a
 
 ## Resumen
+`joamCriff123/zils-lite-l1121a` es un modelo de tipo feature-extraction publicado en Hugging Face por el usuario joamCriff123 bajo licencia Apache 2.0. Se trata de un derivado del modelo base Qwen/Qwen3.5-0.8B, con aproximadamente 853 millones de parámetros según los metadatos del Hub, y un tamaño de repositorio de 1,7 GB. La model card del autor no aporta descripción alguna del modelo más allá de la licencia.
 
-zils-lite-l1121a es un modelo de decisión ("decision body") publicado por el usuario joamCriff123 en Hugging Face, construido como fine-tuning del modelo base Qwen/Qwen3.5-0.8B. Según la model card, está pensado para el "Zils subnet 127 lite pool", un contexto de despliegue que el autor no detalla. El repositorio se etiqueta con los identificadores `decision-model`, `zils` y `d3-lite`, y se declara compatible con endpoints de inferencia. El pipeline asignado en el Hub es `feature-extraction`, aunque el modelo base es un modelo de lenguaje generativo.
-
-El modelo tiene 852.985.920 parámetros (datos reales de los pesos en safetensors), lo que lo sitúa en la franja de los 0,85 mil millones de parámetros, coherente con la familia Qwen3.5-0.8B. El repositorio ocupa 1,7 GB y se distribuye en formato safetensors con código personalizado (`custom_code`), lo que implica que la arquitectura requiere cargar módulos propios del repositorio y no solo la clase estándar de transformers. La licencia declarada es Apache-2.0.
-
-La relevancia de esta ficha es limitada pero concreta: se trata de un modelo pequeño, de licencia permisiva y derivado de una familia conocida, lo que lo hace potencialmente útil para tareas de clasificación o decisión de baja latencia en entornos con recursos restringidos. No obstante, la información pública es mínima: no hay datos de entrenamiento, benchmarks, idiomas soportados ni documentación sobre el formato de entrada y salida esperado.
+El interés de esta ficha es limitado desde el punto de vista técnico: el modelo no ofrece documentación sobre su entrenamiento, datos, capacidades declaradas ni benchmarks, y presenta un uso muy bajo en el Hub (35 descargas, 0 likes). Aun así, se documentan los datos disponibles para que desarrolladores e investigadores puedan evaluar su idoneidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado `qwen3_5`; requiere `custom_code`) |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no aplica (no se declara como MoE) |
+| Arquitectura | no disponible (derivado de Qwen/Qwen3.5-0.8B, arquitectura no detallada) |
+| Parametros totales | 852.985.920 (según metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información sobre la arquitectura concreta, el proceso de entrenamiento, el número de tokens utilizados, la composición del dataset ni si se emplearon técnicas de alineamiento como RLHF o DPO. El único dato estructural disponible es que el modelo deriva de Qwen/Qwen3.5-0.8B y se distribuye en formato safetensors con 852.985.920 parámetros.
 
-La información disponible no describe la arquitectura interna más allá de la etiqueta `qwen3_5` y la referencia al modelo base Qwen/Qwen3.5-0.8B. El repositorio incluye código personalizado, lo que sugiere que la implementación no se limita a las clases estándar de transformers y que la carga del modelo requiere confiar en el código del autor. El pipeline declarado es `feature-extraction`, lo que apunta a un uso como extractor de representaciones o clasificador más que como generador de texto libre, aunque no se especifica la cabeza de salida.
-
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF, DPO u otra etapa de alineamiento, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se documenta el proceso de fine-tuning a partir del modelo base. Todo ello debe considerarse no disponible.
+La model card del autor no contiene secciones descriptivas: únicamente incluye la declaración de licencia Apache 2.0. No hay información sobre innovaciones técnicas, decodificación especulativa, atención lineal ni otros detalles de implementación.
 
 ## Capacidades
-
-- No se documentan capacidades específicas en la model card más allá de su uso como "decision body" para el pool lite de Zils subnet 127.
-- El pipeline declarado es `feature-extraction`, lo que sugiere uso para obtener representaciones vectoriales o puntuaciones de decisión.
-- No hay evidencia publicada de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No hay información sobre capacidades multilingües.
-- No hay información sobre modo de razonamiento explícito (thinking mode), visión, audio ni otras modalidades.
-- Al derivar de Qwen3.5-0.8B, podría heredar parte de las capacidades del base, pero no se confirma ni se cuantifica en la información disponible.
+- Generación de texto: no confirmada; el pipeline declarado es feature-extraction, no text-generation.
+- Extracción de características (embeddings): es la única tarea declarada en el pipeline del Hub.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (el campo de idiomas está vacío).
+- Capacidades especiales (visión, audio, modo de razonamiento): no disponible.
 
 ## Casos de uso
-
-- Clasificación o filtrado de candidatos en un pipeline de decisión: dado que el autor lo describe como "decision body", podría emplearse para puntuar opciones o rutas en un sistema de enrutamiento, siempre que se documente el formato de entrada y salida esperado.
-- Extracción de características para búsqueda semántica: el pipeline `feature-extraction` permite usarlo como encoder para generar embeddings de frases o documentos en un índice vectorial, con la ventaja de su tamaño reducido.
-- Despliegue en entornos con recursos limitados: con menos de 1.000 millones de parámetros, puede ejecutarse en CPU o en GPU de gama media para tareas de baja latencia.
-- Prototipado de agentes con módulo de decisión ligero: integrar el modelo como componente de selección de acciones en un agente mayor, dejando la generación de texto a un modelo más grande.
-- Evaluación comparativa de fine-tunes pequeños: sirve como caso de estudio para medir el efecto de un fine-tuning sobre Qwen3.5-0.8B en tareas de decisión, aunque sin benchmarks publicados la comparación es limitada.
-- Investigación sobre modelos derivados con código personalizado: útil para estudiar cómo se empaquetan y distribuyen fine-tunes que requieren `trust_remote_code`.
+- Extracción de embeddings para búsqueda semántica: el pipeline declarado (feature-extraction) permite usarlo como codificador de texto para sistemas de recuperación, siempre que se valide su calidad con la arquitectura Qwen3.5-0.8B de base.
+- Clasificación de texto mediante embeddings: usar las representaciones generadas como entrada a un clasificador ligero para tareas de moderación o etiquetado.
+- Agrupamiento (clustering) de documentos: aprovechar el tamaño reducido (853 M de parámetros) para procesar corpus grandes en recursos limitados.
+- Detección de duplicados y similitud semántica: comparar embeddings de pares de textos para pipelines de deduplicación.
+- Base para ajuste fino (fine-tuning): al derivar de Qwen3.5-0.8B y tener licencia Apache 2.0, puede servir como punto de partida para tareas específicas, aunque sin documentación de entrenamiento el riesgo es alto.
+- Prototipado de recuperación aumentada (RAG): integrar el modelo como retriever en un pipeline RAG experimental, validando antes su rendimiento frente a alternativas establecidas.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en precisión nativa (probablemente fp32 o bf16): entre 3,4 GB (fp32) y 1,7 GB (bf16) solo para pesos, más memoria para activaciones y contexto.
-- En cuantización de 8 bits: aproximadamente 0,9 GB de pesos; en 4 bits: aproximadamente 0,5 GB. No se confirman cuantizaciones oficiales en el repositorio.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16 (por ejemplo, RTX 3050, RTX 4060, T4). Para fp32 se recomienda al menos 6-8 GB.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 6 GB o más, y potencialmente en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía indicada por las etiquetas. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, y la presencia de `custom_code` complica el uso en runtimes que no ejecutan código Python arbitrario.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (FP32): aproximadamente 3,4 GB para 853 M de parámetros.
+- VRAM estimada en FP16/BF16: aproximadamente 1,7 GB.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 0,9 GB; en 4 bits: aproximadamente 0,5 GB (estimaciones teóricas, no verificadas).
+- GPU recomendadas: no hay datos publicados; por tamaño cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores, y en GPUs de datacenter (A100, H100) con holgura.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo, aunque no se ha verificado el soporte de cuantización.
+- Opciones de despliegue: la librería declarada es transformers; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| zils-lite-l1121a | 852.985.920 | no disponible | Apache-2.0 | safetensors + custom_code | Fine-tuning de Qwen3.5-0.8B para decision; sin benchmarks |
-| Qwen/Qwen3.5-0.8B | ~0,8 B (familia) | no disponible en esta ficha | no disponible en esta ficha | safetensors | Modelo base del que deriva; capacidades generativas estándar de la familia |
-| Modelos de ~1 B parámetros de la familia Qwen3 | ~1 B | no disponible en esta ficha | no disponible en esta ficha | safetensors, GGUF | Alternativas genéricas de tamaño similar; no se dispone de datos comparativos verificados |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| zils-lite-l1121a | 852.985.920 | no disponible | Apache 2.0 | Hugging Face (35 descargas) |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| Alternativas de ~0,8 B para feature-extraction | no disponible | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa no es posible con la información disponible, ya que no hay benchmarks ni especificaciones de contexto publicadas para el modelo evaluado.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa fiable con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad, por lo que no debe asumirse un rendimiento concreto en producción.
-- Documentación mínima: la model card no describe el formato de entrada/salida, el tokenizador esperado ni el propósito exacto del "decision body".
-- Código personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; debe auditarse antes de usarlo en entornos sensibles.
-- Riesgo de alucinación: no evaluado; al ser un modelo pequeño y posiblemente especializado, la generación de texto libre no está validada.
-- Idiomas: no se declaran idiomas soportados; no debe asumirse multilingüismo.
-- Contexto: no se declara longitud de contexto; planificar con margen conservador.
-- Licencia Apache-2.0: permite uso comercial, pero deben revisarse los ficheros LICENSE y NOTICE para las atribuciones del modelo base y de terceros.
-- Procedencia: el autor tiene 0 descargas y 0 likes en el momento de la consulta; no hay señales de validación por la comunidad.
-- Fecha de creación futura (2026-11-21) en los metadatos del Hub: conviene verificar la integridad y el origen del repositorio antes de confiar en él.
+- Ausencia total de documentación: la model card no describe entrenamiento, datos, capacidades ni evaluación; no es posible verificar su calidad.
+- Uso y adopción muy bajos: 35 descargas y 0 likes en el Hub, sin evidencia de validación por la comunidad.
+- Riesgo de alucinación: no evaluado; al no haber benchmarks ni documentación, no se puede estimar.
+- Idiomas soportados desconocidos: el campo de idiomas está vacío, por lo que no se garantiza cobertura multilingüe.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías sobre el origen de los datos de entrenamiento del modelo derivado.
+- Pipeline declarado como feature-extraction: no debe asumirse que funcione como modelo generativo sin verificación previa.
+- Para producción: se recomienda validar exhaustivamente antes de cualquier despliegue, dado que no hay información sobre sesgos, robustez ni comportamiento en dominios específicos.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/joamCriff123/zils-lite-l1121a
+- Hugging Face: https://huggingface.co/joamCriff123/zils-lite-l1121a
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

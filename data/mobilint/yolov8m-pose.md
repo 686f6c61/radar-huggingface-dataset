@@ -2,105 +2,103 @@
 
 ## Resumen
 
-YOLOv8m-pose es la variante de tamano medio del modelo de estimacion de pose (deteccion de keypoints) de la familia YOLOv8, desarrollada originalmente por Ultralytics. Esta ficha concreta corresponde a la reproduccion y cuantizacion publicada por mobilint bajo el identificador `mobilint/YOLOv8m-pose`, orientada a su runtime propietario y a su acelerador Aries. El modelo resuelve la deteccion de esqueletos humanos en imagen: localiza personas y predice los keypoints corporales (hombros, codos, munecas, caderas, rodillas, tobillos, etc.) en una sola pasada.
+mobilint/YOLOv8m-pose es una versión cuantizada y compilada del modelo Ultralytics YOLOv8m en su variante de estimación de pose (detección de keypoints), publicada por Mobilint para su acelerador ARIES-RB. El modelo original es un detector de un solo disparo basado en la arquitectura YOLOv8 de Ultralytics, orientado a localizar personas y estimar sus puntos clave corporales en imagen. Mobilint redistribuye los pesos en formato MXQv7 (propietario de su toolchain) junto con un ONNX, con modos de ejecución `single`, `multi`, `global4` y `global8`.
 
-El artefacto publicado no es un modelo en formato PyTorch, sino un binario compilado en formato MXQv7 generado con `qbcompiler 1.4.0` y evaluado con `qbruntime 1.5.0`. El repositorio ocupa 0,2 GB y el binario principal pesa 37.967.584 bytes. La relevancia de esta publicacion es acotada: sirve como referencia reproducible de la cuantizacion de YOLOv8m-pose para el hardware de mobilint, con metricas verificadas sobre COCO y hashes de integridad, no como sustituto generico del modelo original de Ultralytics.
+La relevancia de esta ficha es acotada: no es un modelo de lenguaje, sino un modelo de visión por computador empaquetado para un runtime y hardware concretos. Su interés práctico radica en que incluye una evaluación reproducible sobre COCO val2017 (5000 muestras) con un mAP50-95 de 0,63688 y una retención del 98,75 % respecto al modelo de referencia, lo que permite auditar la pérdida de precisión introducida por la cuantización. El repositorio ocupa 0,2 GB y el artefacto MXQ pesa 32 946 212 bytes.
 
-La arquitectura subyacente es la red convolucional de YOLOv8 en su cabeza de pose, con deteccion de persona y regresion de keypoints. No se trata de un modelo de lenguaje ni de un transformer generativo: es un modelo de vision por computador de una sola etapa. La licencia AGPL-3.0 del modelo base se hereda y condiciona fuertemente su uso comercial.
+Al estar derivado de Ultralytics/YOLOv8, hereda la licencia AGPL-3.0, con las implicaciones que ello tiene para uso comercial y distribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de una etapa (YOLOv8, cabeza de pose/keypoints) |
+| Arquitectura | YOLOv8m (detector de un solo disparo, variante pose/keypoint) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | compilado a MXQv7 (variante `c0923-asym-gptaq`) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible (empaquetado en MXQv7; el grado de cuantización no se detalla) |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | MXQv7 (binario compilado para runtime mobilint); modelo base en PyTorch/ONNX |
-| Resolucion de entrada | no disponible en la informacion proporcionada |
-| Numero de keypoints | no disponible en la informacion proporcionada |
-| Modos de inferencia soportados | `single`, `multi`, `global4`, `global8` |
-| Runtime requerido | qbruntime 1.5.0 |
-| Compilador | qbcompiler 1.4.0 (imagen `mobilint/qbcompiler:1.4-cuda12.8.1-ubuntu22.04`) |
-| Tamano del binario | 37.967.584 bytes |
-| SHA-256 del binario | `4b218eec3b82e3017c68512a0892b06f7c5755984959aa9cadd8db67938001a1` |
+| Formato de pesos | MXQv7 (directorio `aries-rb/`) y ONNX |
+| Tarea (pipeline) | keypoint-detection |
+| Modelo base | Ultralytics/YOLOv8 |
+| Relación con el base | quantized |
+| Tamaño del repositorio | 0,2 GB |
+| Tamaño del artefacto MXQ | 32 946 212 bytes |
+| SHA-256 del MXQ | ef3efc9140539fa3f3943de256b03292058662cefb85e125e75777715b769aba |
+| Modos soportados | single, multi, global4, global8 |
+| Librería | mobilint |
+| Descargas / likes | 21 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es YOLOv8m-pose de Ultralytics: una red convolucional de deteccion en una sola etapa que combina la backbone y el cuello de YOLOv8 con una cabeza especifica de estimacion de pose. La cabeza predice simultaneamente las cajas delimitadoras de las personas y un conjunto de keypoints con sus coordenadas y visibilidad. El sufijo "m" indica el tamano medio de la familia (frente a n, s, l y x).
+El modelo subyacente es YOLOv8m-pose de Ultralytics: una red convolucional de detección en una sola etapa que, además de las cajas delimitadoras de personas, regresa un conjunto de keypoints con sus coordenadas y visibilidad. La variante "m" (medium) es el escalón intermedio de la familia YOLOv8, pensado para equilibrar precisión y coste computacional frente a las variantes n/s (más ligeras) y l/x (más pesadas).
 
-Sobre el entrenamiento original no se aporta informacion en la model card: no se detallan el numero de tokens (no aplica), la composicion del dataset de entrenamiento ni si hubo etapas de ajuste fino especificas mas alla del pipeline estandar de Ultralytics. Lo que si documenta el autor es el proceso de reproduccion y cuantizacion: el modelo se compilo con `qbcompiler 1.4.0` usando `--inference-scheme all`, lo que genera soporte para los modos de nucleo `single`, `multi`, `global4` y `global8`. La variante de cuantizacion se identifica como `c0923-asym-gptaq`. El binario resultante se valido con `qbruntime 1.5.0` en modo `async` sobre 5000 muestras de COCO, con auditoria de identidad de los datos de evaluacion (`identity_audit: verified`) y hashes SHA-256 tanto del conjunto de anotaciones como de la lista de muestras. El autor indica que solo se midio el modo de nucleo evaluado y que `aries-rb/best_result.json` contiene valores de build heredados que se conservan por compatibilidad con los valores por defecto de compilacion de `mblt-vision-python`.
+Mobilint no entrena el modelo desde cero: toma los pesos de Ultralytics, los cuantiza y los compila para su acelerador ARIES-RB mediante su toolchain (hash `2ce0bc8a4676` en la release check 1.5.1). El paquete incluye un artefacto MXQv7 con cuatro modos de ejecución (`single`, `multi`, `global4`, `global8`), que corresponden a distintas configuraciones de compilación/paralelismo del runtime. No se documentan en la información disponible los detalles del dataset de entrenamiento original (composición, número de imágenes, aumentos de datos) ni si hubo fases de ajuste fino posteriores a la cuantización.
 
 ## Capacidades
 
-- Deteccion de personas y estimacion de pose multi-persona en una sola pasada.
-- Prediccion de keypoints corporales con coordenadas y puntuaciones de confianza (el numero exacto de keypoints no se especifica en la informacion disponible).
-- Inferencia en cuatro modos de nucleo (`single`, `multi`, `global4`, `global8`) segun el esquema de compilacion.
-- Ejecucion en modo asincrono (`async`) mediante qbruntime 1.5.0.
-- Verificacion de integridad del binario mediante SHA-256 documentado.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
-- No dispone de modo "thinking", vision multimodal, audio ni generacion de texto.
+- Detección de personas con cajas delimitadoras y estimación de keypoints corporales (pose estimation) sobre imágenes.
+- Salida compatible con el protocolo de evaluación COCO keypoint mAP (`coco/coco-keypoint-map@1`).
+- Ejecución en cuatro modos de compilación (`single`, `multi`, `global4`, `global8`) para adaptarse a distintas configuraciones del acelerador ARIES-RB.
+- Distribución en dos formatos: MXQv7 para el runtime de Mobilint y ONNX para interoperabilidad.
+- No soporta generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües: es un modelo exclusivamente de visión.
+- No se documentan capacidades de visión adicionales (segmentación, clasificación, detección de objetos genérica) en la información disponible.
 
 ## Casos de uso
 
-- Analisis deportivo automatizado: el modelo permite extraer la pose de deportistas en secuencias de video para calcular angulos articulares, trayectorias y posturas, aprovechando la inferencia asincrona del runtime para procesar fotogramas en paralelo.
-- Monitorizacion de ergonomia en puestos de trabajo: con una camara fija se pueden detectar posturas incorrectas (flexion de tronco, elevacion de hombros) y generar alertas, usando el modo `multi` para escenas con varias personas.
-- Control de calidad en fabricacion con operarios: verificacion de que los trabajadores adoptan las posturas requeridas en lineas de montaje, desplegando el binario MXQv7 sobre hardware Aries de mobilint.
-- Rehabilitacion y fisioterapia: seguimiento de ejercicios de movilidad articular comparando los keypoints detectados con rangos de referencia, con la ventaja de que el modelo es ligero (37,9 MB) y apto para dispositivos de borde.
-- Analitica de aforo y comportamiento en retail: deteccion de personas y orientacion corporal para estimar direccion de movimiento y zonas de interes, apoyandose en los modos `global4`/`global8` para lotes de imagenes.
-- Investigacion en vision por computador: uso como referencia reproducible de cuantizacion de YOLOv8m-pose, con metricas COCO verificadas y hashes de integridad, para comparar el impacto de la cuantizacion frente al modelo original de Ultralytics.
-- Anonimizacion de video: localizacion de personas y keypoints para desenfocar rostros o siluetas en grabaciones, integrado en pipelines de preprocesado.
+- Análisis de pose en aplicaciones de fitness y rehabilitación: el modelo devuelve keypoints corporales por persona, lo que permite calcular ángulos articulares y comparar la ejecución de un ejercicio contra una referencia. Su mAP50-95 de 0,63688 en COCO val2017 es adecuado para prototipos y productos con tolerancia moderada al error.
+- Monitorización de seguridad laboral: detección de posturas de riesgo (trabajo en altura, manipulación de cargas) en flujos de vídeo, ejecutando el modelo en el acelerador ARIES-RB con el modo `multi` para procesar varias cámaras.
+- Control de aforo y análisis de comportamiento en espacios comerciales: combinación de detección de personas y pose para estimar orientación y trayectorias, con la ventaja de que el artefacto MXQ pesa solo 32,9 MB y cabe en dispositivos embebidos.
+- Animación y captura de movimiento de bajo coste: extracción de esqueletos 2D a partir de vídeo para alimentar rigs de personajes o herramientas de motion capture sin hardware dedicado.
+- Deporte y arbitraje asistido: seguimiento de keypoints para detectar eventos (contactos, posiciones de pie) en aplicaciones de análisis deportivo, usando el modo `single` cuando se procesa un único flujo.
+- Investigación en visión por computador: el paquete incluye evaluación reproducible con hashes de anotaciones y de la lista de muestras, lo que facilita la comparación de la pérdida por cuantización frente al YOLOv8m-pose original de Ultralytics en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre COCO (5000 muestras), modo de inferencia `async`, runtime qbruntime 1.5.0:
+Datos de la release check 1.5.1 (run `20261205T091500Z-81718779`, toolchain `2ce0bc8a4676`) sobre COCO val2017, 5000 muestras:
 
 | Metrica | Valor |
 |---|---|
-| mAP@50-95 | 0,63547 |
-| mAP@50 | 0,88159 |
-| Retencion de mAP@50-95 | 98,536 % |
+| mAP50-95 (keypoints) | 0,63688 |
+| Retención de mAP50-95 respecto al modelo base | 98,75 % |
+| Protocolo de evaluación | coco/coco-keypoint-map@1 |
+| Conjunto de evaluación | coco/val2017/all |
 
-El autor indica que solo se midio el modo de nucleo evaluado. No se proporcionan resultados comparativos con el modelo original en FP32 ni con otras variantes de YOLOv8-pose, por lo que no es posible cuantificar la perdida exacta de precision respecto al modelo de referencia mas alla del dato de retencion reportado.
+No se han publicado en la información disponible resultados comparativos frente a otros modelos ni métricas adicionales (mAP50, AR, latencia).
 
 ## Requisitos de hardware
 
-- Hardware objetivo: acelerador Aries de mobilint (el repositorio y la metadata hacen referencia explicita a `aries-rb`).
-- Runtime: qbruntime 1.5.0, en modo `async`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de vision).
-- VRAM estimada: no disponible en la informacion proporcionada.
-- GPU recomendadas: no disponible; el binario MXQv7 esta compilado para el hardware de mobilint, no para GPU genericas.
-- Compatibilidad con GPU de consumo (RTX 4090, etc.): no disponible para el binario MXQv7; para el modelo base de Ultralytics habria que consultar la documentacion del autor original.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota de compatibilidad: `mblt-model-zoo <= 2.12` debe fijar una revision anterior, ya que el directorio legacy `aries/` fue eliminado.
+- El artefacto principal está compilado en MXQv7 para el acelerador ARIES-RB de Mobilint; su ejecución en producción requiere ese hardware y el runtime `mobilint`.
+- Tamaño del artefacto MXQ: 32 946 212 bytes (aproximadamente 31,4 MiB), lo que indica un modelo compacto y apto para dispositivos embebidos.
+- Existe una exportación ONNX en el repositorio, que permite inferencia en GPU o CPU mediante ONNX Runtime, aunque no se documentan en la información disponible los requisitos de VRAM ni el rendimiento en ese formato.
+- No se dispone de datos de VRAM estimada, GPU recomendadas, latencia ni throughput para ninguno de los formatos.
+- Opciones de despliegue documentadas: runtime de Mobilint sobre ARIES-RB (modos `single`, `multi`, `global4`, `global8`). Para ONNX, el despliegue estándar sería ONNX Runtime, sin datos de rendimiento publicados en esta ficha.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | mAP@50-95 (COCO) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mobilint/YOLOv8m-pose (esta ficha) | no disponible | no aplica | 0,63547 | AGPL-3.0 | MXQv7 |
-| Ultralytics YOLOv8m-pose (original) | no disponible | no aplica | no disponible en esta informacion | AGPL-3.0 | PyTorch / ONNX |
-| YOLOv8n-pose (variante nano) | no disponible | no aplica | no disponible en esta informacion | AGPL-3.0 | PyTorch / ONNX |
-| YOLOv8l-pose / x-pose (variantes grandes) | no disponible | no aplica | no disponible en esta informacion | AGPL-3.0 | PyTorch / ONNX |
+| mobilint/YOLOv8m-pose | no disponible | no aplica | mAP50-95 0,63688 en COCO val2017 (5000 muestras) | AGPL-3.0 | Hugging Face, formato MXQv7 y ONNX |
+| Ultralytics/YOLOv8m-pose (base) | no disponible | no aplica | no disponible en la información proporcionada | AGPL-3.0 | Ultralytics / Hugging Face |
+| Otras variantes YOLOv8-pose (n, s, l, x) | no disponible | no aplica | no disponible en la información proporcionada | AGPL-3.0 | Ultralytics |
 
-No se dispone de datos de benchmarks de las alternativas en la informacion proporcionada; la comparativa se limita a la licencia, el formato y la variante de tamano.
+La única comparación cuantitativa disponible es la retención del 98,75 % de mAP50-95 frente al modelo base, según la propia release check de Mobilint. No se han proporcionado datos de otros modelos de estimación de pose (por ejemplo, familias basadas en ViT o en detectores de dos etapas) para establecer una comparativa más amplia.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: cualquier uso comercial o despliegue en red exige cumplir las obligaciones de la AGPL, incluida la publicacion del codigo fuente de las modificaciones. Para uso propietario es necesario contactar con Ultralytics para una licencia comercial.
-- El binario publicado esta compilado exclusivamente para el runtime y el hardware de mobilint (MXQv7, qbruntime 1.5.0); no es portable a otros entornos sin recompilacion.
-- Solo se midio uno de los modos de nucleo soportados; el rendimiento en `single`, `multi`, `global4` y `global8` puede diferir del reportado.
-- No se documentan sesgos del modelo base ni del proceso de cuantizacion; al ser un modelo de vision, los sesgos potenciales se relacionan con la representacion de personas en COCO (pose, genero, complexiones, oclusiones).
-- Riesgo de falsos positivos y negativos en escenas con oclusiones severas, personas de cuerpo parcial o condiciones de iluminacion adversas, habitual en modelos de pose de una etapa.
-- No se especifica la resolucion de entrada ni el numero de keypoints, lo que dificulta evaluar su idoneidad para casos concretos sin consultar el repositorio original.
-- El modelo no procesa lenguaje: no admite prompts, tool calling ni razonamiento; cualquier caso de uso debe integrarse en un pipeline externo.
-- El repositorio tiene muy pocas descargas (39) y ningun "like", lo que limita la evidencia de uso en produccion.
+- Licencia AGPL-3.0 heredada de Ultralytics: el uso en servicios en red puede obligar a liberar el código fuente de la aplicación que lo integra. Es un punto crítico para uso comercial y para productos propietarios.
+- El artefacto principal (MXQv7) está atado al acelerador ARIES-RB y al runtime de Mobilint; fuera de ese ecosistema solo es utilizable la exportación ONNX, cuyo rendimiento no está documentado.
+- La cuantización introduce una pérdida de precisión del 1,25 % en mAP50-95 respecto al modelo base; en escenarios con keypoints ocluidos o personas de pequeño tamaño el impacto puede ser mayor que la media reportada.
+- El modelo está entrenado para keypoints de personas según el esquema COCO (17 puntos); no cubre pose de animales, manos ni rostro detallado.
+- No se documentan sesgos específicos, pero al derivar de YOLOv8 sobre COCO hereda los sesgos de ese dataset en cuanto a distribución demográfica, iluminación y contextos de captura.
+- Riesgo de falsos positivos y de keypoints mal localizados en imágenes con oclusiones severas, multitudes o resoluciones bajas; no hay métricas desagregadas por condición en la información disponible.
+- No se especifican los detalles de cuantización (por ejemplo, si es INT8 o de otro tipo), lo que dificulta estimar el impacto en dominios distintos de COCO.
+- El repositorio tiene un historial mínimo (21 descargas, 0 likes) y la model card es fundamentalmente un volcado de metadatos de la release check; no hay documentación de uso, ejemplos de código ni guía de integración.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mobilint/YOLOv8m-pose
-- Repositorio original de Ultralytics: https://github.com/ultralytics/ultralytics
-- Carpeta de reproduccion en mobilint-model-arxiv: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/pose_estimation/YOLOv8m_pose
-- Modelo base en Hugging Face: https://huggingface.co/Ultralytics/YOLOv8
+- Repositorio de artefactos de Mobilint (arxiv): https://github.com/mobilint/mblt-model-arxiv/tree/main/models/pose_estimation/YOLOv8m_pose
+- Código fuente de Ultralytics: https://github.com/ultralytics/ultralytics
+- Modelo base: Ultralytics/YOLOv8 (referenciado en la model card; no se proporciona URL directa)

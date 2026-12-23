@@ -2,101 +2,99 @@
 
 ## Resumen
 
-`parakeet-unified-en-0.6b-UD-MXFP4-Q6-GPTQ-GGUF` es una cuantizacion mixta en formato GGUF del modelo de reconocimiento automatico del habla (ASR) `nvidia/parakeet-unified-en-0.6b`, publicada por Integral-Inference. El modelo base es un FastConformer-RNNT unificado de 618 millones de parametros disenado por NVIDIA para transcripcion de audio en ingles a 16 kHz (entrada de 128 mel), con 24 capas de encoder, `d_model=1024`, `d_ff=4096`, 8 cabezas de atencion y un predictor de 2 capas con 640 unidades ocultas que emite tokens BPE (1024 + blank).
+`parakeet-unified-en-0.6b-UD-MXFP4-Q6-GPTQ-GGUF` es una cuantización mixta en formato GGUF del modelo de reconocimiento automático del habla (ASR) `nvidia/parakeet-unified-en-0.6b`, publicada por Integral-Inference. El modelo base es un FastConformer-RNNT de NVIDIA con 618.309.121 parámetros, 24 capas de encoder, `d_model=1024`, `d_ff=4096` y 8 cabezas de atención, entrenado para transcripción de inglés a 16 kHz con 128 bandas mel y un vocabulario de 1024 tokens BPE más blank.
 
-El checkpoint aplica una estrategia de precision mixta guiada por sensibilidad: 182 matrices lineales (78,69% de los parametros) se cuantizan a MXFP4, 82 proyecciones sensibles se mantienen en Q6_K (18,99%) y 9 tensores criticos (`pred.*`, `joint.*`, `enc.pre_encode.*`) permanecen en Q8_0 (2,12%). El resultado pesa 356,35 MiB (4,835 bits por peso, 3,32 veces menor que FP16) y esta pensado para motores como transcribe.cpp y Tacita.
+La relevancia de este checkpoint reside en la estrategia de cuantización: combina capas en MXFP4 (4 bits), Q6_K y Q8_0 con GPTQ de segundo orden (Hessian Cholesky en `float64`) y búsqueda de escalas E8M0, logrando 4,835 bits por peso y un tamaño de 356,35 MiB (3,32x menor que FP16). Según la model card, iguala o supera ligeramente a FP16 en dictado, reuniones AMI con ruido y voz a -20 dB, con cero alucinaciones en segmentos no speech.
 
-Su relevancia practica es que, segun el autor, iguala o supera ligeramente al modelo FP16 sin cuantizar en dictado limpio, reuniones ruidosas AMI y voz a -20 dB, con cero alucinaciones en segmentos no verbales, y mantiene paridad entre ejecucion W4A8 (CPU) y W4A16 (Metal/Vulkan). Es una de las primeras cuantizaciones MXFP4 con GPTQ de segundo orden (Hessian en float64) disponibles para Parakeet en Hugging Face.
+Está pensado para su uso en `transcribe.cpp` y en la aplicación Tacita (Windows, macOS, Linux, con soporte móvil en camino), lo que lo convierte en una opción práctica para transcripción local en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer-RNNT unificado (24 capas de encoder, `d_model=1024`, `d_ff=4096`, 8 cabezas, predictor de 2 capas con 640 unidades ocultas, 1024 BPE + blank, 128 mel a 16 kHz) |
+| Arquitectura | FastConformer-RNNT (Unified), 24 capas de encoder, `d_model=1024`, `d_ff=4096`, 8 cabezas, predictor de 2 capas con 640 de dimensión oculta, vocabulario de 1024 BPE + blank |
 | Parametros totales | 618.309.121 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MXFP4 (182 tensores, 486,54M params, 78,69%), Q6_K (82 tensores, 117,44M, 18,99%), Q8_0 (9 tensores, 13,12M, 2,12%), F32 (688 tensores, 1,20M, 0,19%); 4,835 bits por peso |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | No disponible (modelo ASR; ventana de audio no especificada en la información) |
+| Tipos de cuantizacion | MXFP4 (182 tensores, 486,54M params, 78,69%), Q6_K (82 tensores, 117,44M, 18,99%), Q8_0 (9 tensores, 13,12M, 2,12%), F32 (688 tensores, 1,20M, 0,19%); 4,835 bpw |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | NVIDIA Open Model License (heredada del modelo base) |
-| Formato de pesos | GGUF (archivo `parakeet-unified-en-0.6b-UD-MXFP4-Q6-GPTQ-d10.gguf`, 373.661.696 bytes) |
+| Formato de pesos | GGUF (archivo `parakeet-unified-en-0.6b-UD-MXFP4-Q6-GPTQ-d10.gguf`, 373.661.696 bytes, 356,35 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un FastConformer-RNNT unificado: un encoder convolucional-aumentado con atencion (24 bloques, `d_model=1024`, `d_ff=4096`, 8 cabezas) seguido de un predictor RNN-T de 2 capas con 640 unidades ocultas y un joint network que produce 1024 tokens BPE mas el token blank. La entrada de audio se representa como 128 caracteristicas mel a 16 kHz. El checkpoint no es un reentrenamiento, sino una cuantizacion del modelo oficial de NVIDIA.
+El modelo base es un FastConformer-RNNT unificado de NVIDIA: un encoder Conformer con 24 bloques, `d_model=1024`, `d_ff=4096` y 8 cabezas de atención, acoplado a un predictor RNNT de 2 capas con dimensión oculta 640 y un decoder conjunto. La entrada es audio de 16 kHz con 128 bandas mel y la salida es texto tokenizado con 1024 BPE más blank. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre el uso de RLHF/DPO en el modelo original.
 
-La cuantizacion se realizo con GPTQ de segundo orden usando Hessians de entrada en `float64` (265 matrices, 8,39 GB) calculadas sobre 300 enunciados disjuntos de GigaSpeech (34,1 minutos, sin solapamiento con los conjuntos de test). Cada una de las 182 matrices MXFP4 se resolvio con Cholesky (`dpotrf`) y `dtrsm`/`dgemm` en `float64`, con compensacion de error alineada a bloques MXFP4 de B=32 y busqueda de exponente E8M0 de segundo orden en `{e0-1, e0, e0+1}`. Se aplico un damping Tikhonov de `--damp 0.10`, que reduce el sobreajuste al subespacio nulo de calibracion limpia y mejora el rendimiento en audio ruidoso frente a `--damp 0.01`. El autor reporta 0 fallbacks de Cholesky y un residuo inverso maximo de `2,76e-13`; el error relativo ponderado por Hessian bajo de 7,851% (RTN) a 4,743% (GPTQ), con una reduccion media de MSE del 63,5% (hasta -91,9% en `enc.blocks.17.ff1.linear2`).
+La cuantización se realizó con GPTQ de segundo orden usando Hessians de entrada en `float64` (8,39 GB en 265 matrices) recolectados en una RTX 5090 mediante `cuBLAS Sgemm` sobre 300 enunciados disjuntos de GigaSpeech (34,1 min). Cada matriz MXFP4 se cuantizó con `cuSOLVER dpotrf` y `cuBLAS dtrsm`/`dgemm` en `float64`, compensación de error alineada a bloques MXFP4 de `B=32` y búsqueda de exponentes E8M0 de segundo orden sobre `{e0-1, e0, e0+1}`. Se aplicó damping de Tikhonov `--damp 0.10` para evitar sobreajuste al subespacio nulo limpio de calibración. La asignación de precisión es guiada por sensibilidad: `pred.*`, `joint.*` y `enc.pre_encode.*` en Q8_0; `attn.linear_out`, `attn.linear_pos` y `conv.pointwise2` de los 24 bloques más `ff1.linear2` y `ff2.linear2` de los bloques 16, 19, 21, 22 y 23 en Q6_K; el resto de capas lineales en MXFP4; normas, sesgos y convoluciones depthwise en F32.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles (transcripcion de audio a texto con tokens BPE).
-- Manejo de audio limpio, reuniones ruidosas con multiples hablantes (AMI) y voz de baja amplitud (-20 dB).
-- Cero alucinaciones en segmentos no verbales segun las pruebas del autor (18 clips no verbales evaluados).
-- Inferencia en CPU (x86_64 y ARM64 con NEON, W4A8) y en GPU (Metal y Vulkan, W4A16).
-- Integracion con los motores transcribe.cpp y Tacita mediante formato GGUF.
-- No dispone de tool calling, modo thinking, vision, audio generativo ni capacidades de agente; es exclusivamente un modelo ASR.
+- Reconocimiento automático del habla en inglés sobre audio de 16 kHz.
+- Transcripción de dictado limpio, reuniones multihablante con ruido (AMI) y voz de baja intensidad (-20 dB).
+- Salida en texto con tokenización BPE (1024 tokens + blank).
+- Cero alucinaciones en segmentos no speech según la model card (18 pruebas).
+- Inferencia local en CPU (W4A8 con activaciones Q8_0 en x86_64/ARM64), Apple Metal y AMD Vulkan (W4A16 con activaciones FP16).
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo ASR puro.
+- Capacidad multilingüe: no disponible; solo inglés.
 
 ## Casos de uso
 
-- Transcripcion de dictado en aplicaciones de escritorio: el checkpoint esta optimizado para dictado limpio (4,14-4,18% WER segun el autor, por debajo de FP16 a 4,23%) y cabe en 356 MiB, lo que permite ejecutarlo en portatiles sin GPU dedicada.
-- Actas de reuniones multihablante: el modelo mantiene 8,80-8,82% WER en AMI-1000, por debajo del modelo FP16 (8,91%), lo que lo hace apto para transcripcion de reuniones ruidosas en local.
-- Subtitulado y transcripcion offline en dispositivos con recursos limitados: con 4,835 bpw y soporte W4A8 en ARM64 (NEON), puede desplegarse en Raspberry Pi o moviles para procesar audio sin conexion.
-- Procesado de audio de baja amplitud: el modelo mantiene 16,50-16,73% WER a -20 dB, mejor que FP16 (17,24%), util para grabaciones de vigilancia o entrevistas con microfonos lejanos.
-- Integracion en pipelines de transcripcion masiva en servidor: al ejecutarse en transcribe.cpp con cuantizacion MXFP4, reduce el consumo de memoria y ancho de banda frente a ONNX int8 (688 MB) y FP16 (1.181,6 MiB).
-- Transcripcion en tiempo real en aplicaciones de accesibilidad: el bajo peso del modelo y la paridad entre backends permiten streaming de audio en CPU o GPU integrada sin depender de servicios en la nube.
-- Evaluacion y prototipado de tecnicas de cuantizacion: el checkpoint incluye documentacion detallada del proceso (Hessians, GPTQ, E8M0) y sirve como referencia reproducible para investigadores que estudien cuantizacion de modelos ASR.
+- Dictado local en escritorio: integrar el GGUF en `transcribe.cpp` o Tacita para transcripción en tiempo real en Windows, macOS y Linux con 356 MiB de pesos, sin necesidad de GPU dedicada.
+- Reuniones multihablante con ruido: el checkpoint mantiene 8,80% WER en AMI-1000 (frente a 8,91% de FP16), lo que lo hace adecuado para diarización y transcripción de llamadas o reuniones grabadas.
+- Subtitulado y transcripción offline en dispositivos móviles: el tamaño reducido y la paridad W4A8/W4A16 permiten desplegarlo en iOS y Android (soporte anunciado por Tacita).
+- Procesado de audio de baja intensidad: útil para grabar voz a -20 dB (16,50% WER en W4A8), escenario típico de micrófonos lejanos o vigilancia.
+- Pipelines de accesibilidad: transcripción de voz a texto en aplicaciones para personas con discapacidad auditiva en entornos con recursos limitados.
+- Automatización de notas de voz: transcripción por lotes de grabaciones en servidores CPU x86_64/ARM64 usando activaciones Q8_0, con 4,835 bpw y sin GPU.
+- Integración en asistentes de voz locales: como primer eslabón ASR en un pipeline que luego pase el texto a un LLM, aprovechando el bajo consumo de memoria.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (WER, menor es mejor):
+Resultados de la model card (WER, menor es mejor):
 
 | Modelo | Tamano | Activaciones | FLEURS (647) | Dict `stream0` (24) | Dict raw | AMI-1000 | -20 dB quiet | Non-speech (18) |
 |---|---:|---|---:|---:|---:|---:|---:|---:|
-| ONNX int8 (`rqpw`) | 688 MB | INT8 | 3,60% | 4,28% | no disponible | 8,90% | no disponible | 0 |
+| Shipped ONNX int8 (`rqpw`) | 688 MB | INT8 | 3,60% | 4,28% | — | 8,90% | — | 0 |
 | `F16-pw` (sin cuantizar) | 1.181,6 MiB | FP16 | 3,52% | 4,23% | 4,28% | 8,91% | 17,24% | 0 |
 | `Q8_0-pw` | 629,9 MiB | W8A8 | 3,51% | 4,23% | 4,32% | 8,90% | 16,87% | 0 |
 | `MXFP4-pw` (Blackwell CUDA) | 321,8 MiB | W4A4 | 3,70% | 5,07% | 6,55% | 9,85% | 20,26% | 0 |
-| `MXFP4-pw` (RTN ciego) | 321,8 MiB | W4A8 | 3,56% | 4,37% | 5,86% | 9,28% | 18,54% | 0 |
-| `MXFP4-GPTQ-pw` (`d=0.01`) | 321,9 MiB | W4A8 | 3,57% | 4,14% | 4,37% | 9,28% | 17,98% | 0 |
-| `UD-MXFP4-Q6-GPTQ-d10` (este) | 356,35 MiB | W4A8 | no disponible | 4,18% | no disponible | 8,80% | 16,50% | 0 |
-| `UD-MXFP4-Q6-GPTQ-d10` (este) | 356,35 MiB | W4A16 | no disponible | 4,14% | no disponible | 8,82% | 16,73% | 0 |
 
-Notas: la tabla de la model card esta parcialmente truncada en la fuente; los valores de FLEURS y dictado raw para el checkpoint final no aparecen completos. El autor indica que el checkpoint supera a FP16 en dictado, AMI y -20 dB, y que W4A8 y W4A16 difieren en 0,02-0,05 puntos porcentuales.
+Datos adicionales del checkpoint `UD-MXFP4-Q6-GPTQ-d10` en la model card: dictado 4,18% (W4A8) / 4,14% (W4A16) frente a 4,23% de FP16; AMI 8,80% (W4A8) / 8,82% (W4A16); -20 dB 16,50% (W4A8) / 16,73% (W4A16). La cuantización MXFP4 uniforme (RTN) empeoraba el dictado de 4,28% a 5,86% (+1,58 pp). El error relativo ponderado por Hessian bajó de 7,851% (RTN) a 4,743% (GPTQ), con reducción media de MSE del 63,5%.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: aproximadamente 356 MiB para los pesos en GGUF; con overhead de runtime y buffers de audio, se puede ejecutar en menos de 1 GB de memoria.
-- GPU recomendadas: cualquier GPU con soporte Metal (Apple Silicon) o Vulkan (AMD, Intel, NVIDIA) para W4A16; en NVIDIA Blackwell (`sm_120`) el path CUDA MMQ de `ggml` fuerza W4A4, lo que degrada la precision segun el autor.
-- Compatibilidad con GPU de consumo: si, cabe en cualquier GPU consumer con mas de 1 GB de VRAM (RTX 3060, RTX 4090, Apple M1/M2/M3, Steam Deck, entre otras).
-- Despliegue: transcribe.cpp y Tacita; tambien es compatible con runtimes GGUF que soporten MXFP4, Q6_K y Q8_0.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: ~356 MiB de pesos más overhead de activaciones y buffers; inferior a 1 GB en la mayoría de configuraciones.
+- GPU recomendadas: funciona en cualquier GPU con soporte Metal o Vulkan (W4A16) y en CPU x86_64/ARM64 (W4A8); la model card menciona pruebas en RTX 5090 para la calibración, no para inferencia.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) y en iGPU con Metal/Vulkan.
+- Opciones de despliegue: `transcribe.cpp`, Tacita (escritorio y móvil), y presumiblemente cualquier runtime GGUF compatible con MXFP4; no se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER dictado | WER AMI | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| `Integral-Inference/parakeet-unified-en-0.6b-UD-MXFP4-Q6-GPTQ-GGUF` | 618M (4,835 bpw) | no disponible | 4,14-4,18% | 8,80-8,82% | NVIDIA Open Model License | GGUF |
-| `nvidia/parakeet-unified-en-0.6b` (FP16) | 618M | no disponible | 4,23% | 8,91% | NVIDIA Open Model License | safetensors/ONNX |
-| `Q8_0-pw` (mismo modelo base) | 618M (8-bit) | no disponible | 4,23% | 8,90% | NVIDIA Open Model License | GGUF |
-| ONNX int8 (`rqpw`) | 618M (INT8) | no disponible | 4,28% | 8,90% | NVIDIA Open Model License | ONNX |
+| Modelo | Parametros | Contexto | WER dictado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `parakeet-unified-en-0.6b-UD-MXFP4-Q6-GPTQ-GGUF` (este) | 618,3M | No disponible | 4,18% (W4A8) / 4,14% (W4A16) | NVIDIA Open Model License | GGUF en HF |
+| `nvidia/parakeet-unified-en-0.6b` (FP16) | 618,3M | No disponible | 4,23% | NVIDIA Open Model License | HF |
+| `Q8_0-pw` (GGUF) | 618,3M | No disponible | 4,23% | NVIDIA Open Model License | GGUF en HF |
+| `MXFP4-pw` (Blackwell CUDA, W4A4) | 618,3M | No disponible | 5,07% | NVIDIA Open Model License | GGUF en HF |
+| Shipped ONNX int8 (`rqpw`) | 618,3M | No disponible | 4,28% | NVIDIA Open Model License | ONNX |
 
-Todas las alternativas comparten el mismo modelo base; la diferencia esta en el formato y la precision. La cuantizacion MXFP4+Q6+Q8 reduce el tamano a la mitad respecto a Q8_0 y a un tercio respecto a FP16, con WER igual o ligeramente inferior.
+Las alternativas son variantes de cuantización del mismo modelo base; no se dispone de comparación con otros modelos ASR de distinto autor en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues.
-- Es un modelo ASR puro: no genera texto libre, no admite tool calling ni razonamiento multi-paso.
-- La licencia NVIDIA Open Model License impone condiciones especificas para uso comercial; es necesario revisar el texto completo antes de desplegar en produccion.
-- En NVIDIA Blackwell (`sm_120`), el path CUDA MMQ de `ggml` ejecuta W4A4 y degrada la precision (5,07% en dictado frente a 4,14-4,18% con W4A8/W4A16); se recomienda forzar W4A8 o W4A16 si el hardware lo permite.
-- El checkpoint se construyo con 300 enunciados de GigaSpeech como calibracion; el rendimiento en dominios muy alejados (acentos no vistos, audio telefonico de baja calidad) no esta documentado.
-- La model card esta parcialmente truncada en la fuente, por lo que faltan algunos valores de benchmark (FLEURS y dictado raw del checkpoint final).
-- No se dispone de datos sobre latencia, throughput ni consumo energetico.
-- El modelo puede alucinar en audio con ruido extremo o segmentos ambiguos, aunque el autor reporta cero alucinaciones en los 18 clips no verbales evaluados.
+- Solo inglés: no soporta otros idiomas.
+- Licencia NVIDIA Open Model License: revisar términos antes de uso comercial; no es Apache 2.0 ni MIT.
+- Riesgo de alucinación: la model card reporta cero alucinaciones en 18 pruebas no speech, pero no hay garantía general fuera de ese conjunto.
+- En Blackwell con CUDA MMQ, las activaciones se cuantizan a FP4 (W4A4), lo que degrada el WER (5,07% en dictado, 9,85% en AMI); se recomienda forzar W4A8/W4A16 o usar CPU/Metal/Vulkan.
+- La cuantización MXFP4 uniforme sin GPTQ degrada gravemente la precisión; no sustituir por variantes RTN.
+- Dependencia de `transcribe.cpp` o Tacita para el formato GGUF con MXFP4; otros runtimes pueden no soportar este esquema.
+- No hay datos de latencia, throughput ni consumo energético en la información disponible.
+- El modelo es ASR puro: no hacer tool calling, agentes ni generación de texto libre.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Integral-Inference/parakeet-unified-en-0.6b-UD-MXFP4-Q6-GPTQ-GGUF
 - Modelo base: https://huggingface.co/nvidia/parakeet-unified-en-0.6b
 - Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Motor transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- Motor Tacita: https://gitlab.com/integral-inference/tacita
+- transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Tacita: https://gitlab.com/integral-inference/tacita

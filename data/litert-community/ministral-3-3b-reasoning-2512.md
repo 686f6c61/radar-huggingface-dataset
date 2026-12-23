@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Ministral-3-3B-Reasoning-2512 en formato LiteRT-LM es una conversión del modelo de razonamiento Ministral 3B de Mistral AI, publicada por la comunidad `litert-community`, pensada para inferencia en dispositivo (on-device) y en el borde (edge) mediante el runtime LiteRT-LM de Google. El paquete `.litertlm` incluye tokenizador, plantilla de prompt y pesos cuantizados en un único fichero de 2,34 GB, lo que simplifica el despliegue en móviles, portátiles y navegadores sin necesidad de infraestructura de servidor.
+Ministral-3-3B-Reasoning-2512 (LiteRT-LM) es una conversion del modelo de razonamiento Ministral-3-3B-Reasoning-2512 de Mistral AI al formato `.litertlm` de Google, preparada por la comunidad `litert-community` para inferencia en dispositivo (on-device) y entornos edge. El paquete resultante es solo texto: se conserva el decodificador de texto de Ministral-3 y se descarta la torre de vision Pixtral del modelo original.
 
-La conversión es solo de texto: se conserva el decodificador de Ministral-3 y se descarta la torre de visión Pixtral del modelo base. Los pesos están cuantizados a int4 por bloques (bloque 32, simétrico, con recorte OCTAV) y el embedding y la cabeza lm_head atados se mantienen en INT8. La ventana de contexto del KV cache está fijada en 4096 tokens.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de razonamiento de 3.000 millones de parametros en telefonos Android (Galaxy S26, Pixel 11 Pro) y en navegador via WebGPU, con cuantizacion int4 por bloques de 32 y cache KV de 4096 tokens. El archivo pesa 2,34 GB, lo que lo hace viable en memoria movil y en descargas web de un solo fichero.
 
-El interés actual del modelo radica en que demuestra que un modelo de razonamiento de 3B puede ejecutarse en hardware de consumo con latencias utilizables: en una GPU de Galaxy S26 alcanza 22,3 tokens/s de decodificación y 213 tokens/s de prefill sobre 1.024 tokens. Es una opción relevante para prototipos de agentes locales, asistentes offline y demos web con WebGPU, con licencia Apache-2.0.
+Al tratarse de una conversion cuantizada y no de un modelo nuevo, no hay entrenamiento adicional ni datos propios de evaluacion: las cifras de rendimiento disponibles son mediciones de throughput del runtime LiteRT-LM, no resultados de benchmarks academicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (decodificador de texto de Ministral-3; sin torre de visión) |
-| Parametros totales | 3B (heredados del modelo base) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (KV cache del paquete LiteRT-LM) |
-| Tipos de cuantizacion | int4 por bloques (bloque 32, simétrico, OCTAV clipping); embedding/lm_head atados en INT8 |
+| Arquitectura | Transformer decoder-only (decodificador de texto de Ministral-3; torre de vision Pixtral eliminada en la conversion) |
+| Parametros totales | 3B (modelo base Ministral-3-3B-Reasoning-2512) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 (cache KV) |
+| Tipos de cuantizacion | int4 por bloques (blockwise, bloque 32), simetrica, con clipping OCTAV; embedding/lm_head compartidos en INT8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM); no se publican safetensors ni GGUF en este repo |
+| Formato de pesos | `.litertlm` (bundle LiteRT-LM con tokenizer y plantilla de prompt incluidos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `mistralai/Ministral-3-3B-Reasoning-2512`, un transformer decoder-only denso de 3B parámetros orientado a razonamiento paso a paso (genera un bloque de pensamiento antes de la respuesta final). La conversión de LiteRT-LM mantiene únicamente el decodificador de texto; la información disponible no detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en el modelo original.
+El modelo base es Ministral-3-3B-Reasoning-2512 de Mistral AI, un transformer decoder-only de 3.000 millones de parametros especializado en razonamiento paso a paso. Esta ficha corresponde a una conversion comunitaria al formato LiteRT-LM, no a un reentrenamiento: los pesos provienen del modelo original y solo se transforman para el runtime de Google.
 
-La innovación técnica de esta publicación no está en el entrenamiento sino en el empaquetado y la optimización para edge: cuantización int4 por bloques con recorte OCTAV, embedding y lm_head atados en INT8, y un grafo de prefill/decode reescrito para GPU (versión del 2026-11-16, sin cambios en los pesos). El bundle incorpora tokenizador y plantilla nativa de Mistral (`[INST] … [/INST]`, stop token `</s>`), y el runtime expone un canal de pensamiento separado (`[thought] … [/thought]`).
+La cuantizacion aplicada es int4 por bloques de 32 elementos, simetrica, con clipping OCTAV, y el embedding y la lm_head (compartidos) se mantienen en INT8. El bundle incluye tokenizer y plantilla de prompt nativa de Mistral (`[INST] ... [/INST]`, token de parada `</s>`). El 16 de noviembre de 2026 se sustituyo el archivo por una version con el grafo de prefill/decode reescrito para GPU, sin cambios en los pesos; segun el autor, esa revision decodifica entre 1,40 y 1,43 veces mas rapido y hace prefill entre 1,22 y 1,30 veces mas rapido en la GPU del Galaxy S26 respecto al archivo anterior.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso con canal de pensamiento explícito.
-- Razonamiento matemático de tipo chain-of-thought (el ejemplo de la model card resuelve un problema aritmético de dos pasos correctamente).
-- Generación de código y respuesta a instrucciones en formato chat de Mistral.
-- Inferencia on-device en Android (GPU y CPU), macOS y navegador con WebGPU.
-- Streaming de tokens mediante `send_message_async` en el runtime LiteRT-LM.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Visión: no soportada en esta conversión (torre Pixtral descartada).
+- Generacion de texto con modo de razonamiento: el modelo elabora el problema paso a paso antes de dar la respuesta final (etiquetas think en la salida).
+- Razonamiento aritmetico y resolucion de problemas de varios pasos (el ejemplo de la model card resuelve un problema de sumas de fracciones).
+- Generacion de codigo y texto general, heredada del modelo base Ministral-3.
+- Soporte de conversacion multi-turno mediante la plantilla Mistral `[INST] ... [/INST]` incluida en el bundle.
+- Ejecucion en dispositivo: GPU movil (Android con LiteRT-LM 0.19.0 o superior), CPU y navegador via WebGPU.
+- Capacidades de vision: no disponibles en esta conversion (la torre Pixtral se elimino).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Asistentes offline en móvil Android: el paquete de 2,34 GB se ejecuta con LiteRT-LM 0.19.0 o superior en la GPU del dispositivo (22,3 tok/s de decode en Galaxy S26), lo que permite asistentes sin conexión con contexto de 4.096 tokens.
-- Demos web sin backend: la rama `web` del repo permite cargar el modelo en el navegador con WebGPU y ejecutar chat interactivo sin servidor.
-- Razonamiento matemático y resolución de problemas paso a paso: el canal de pensamiento permite auditar el razonamiento intermedio, útil en herramientas educativas o de verificación.
-- Prototipado de agentes locales: el modelo puede integrarse en pipelines de agentes en el propio dispositivo para tareas de clasificación, extracción o generación de texto con baja latencia de prefill (213 tok/s sobre 1.024 tokens).
-- Aplicaciones de privacidad estricta: al ejecutarse íntegramente en el dispositivo, los datos no salen del terminal, adecuado para sectores regulados o datos personales.
-- Evaluación de runtimes edge: sirve como banco de pruebas para medir throughput y consumo de memoria (4,69 GB de pico en CPU de Galaxy S26) en distintas plataformas antes de comprometerse con un despliegue.
+- Asistente de razonamiento offline en movil: el modelo cabe en un telefono Android moderno (2,34 GB de archivo, 4096 tokens de contexto) y puede resolver problemas matematicos o logicos sin conexion, usando la GPU del dispositivo con LiteRT-LM 0.19.0 o superior.
+- Demo interactiva en navegador: la rama `web` del repositorio permite cargar `model.litertlm` (descarga de 2,34 GB) y ejecutarlo con WebGPU en la demo oficial de LiteRT-LM, util para prototipos y evaluacion rapida sin instalacion local.
+- Tutoria educativa paso a paso: el modo de razonamiento muestra el desarrollo intermedio entre las etiquetas think, lo que resulta adecuado para explicar la resolucion de ejercicios de aritmetica y algebra en aplicaciones de aprendizaje.
+- Procesamiento de texto en edge sin nube: aplicaciones de privacidad (notas, correo, documentos locales) donde no se quiere enviar datos a un servidor; el modelo corre en CPU o GPU del dispositivo con 4096 tokens de ventana.
+- Integracion en pipelines de CI para validacion de runtimes: el bundle y el CLI `litert-lm` permiten comprobar de forma reproducible el comportamiento de LiteRT-LM (prefill, decode, memoria) sobre un modelo de razonamiento pequeno.
+- Prototipado de agentes locales de un solo paso: con la plantilla de chat incluida se pueden construir asistentes conversacionales sencillos en Mac o Android; para flujos multi-paso con herramientas no hay soporte documentado en esta ficha.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son de inferencia en dispositivo:
+No se han publicado resultados de benchmarks academicos (MMLU, GSM8K, HumanEval, etc.) en la informacion disponible. Las unicas cifras son mediciones de throughput del runtime LiteRT-LM:
 
-| Plataforma | Metrica | Valor |
+| Medicion | Valor | Dispositivo / runtime |
 |---|---|---|
-| Galaxy S26, GPU | Decodificacion | 22,3 tokens/s |
-| Galaxy S26, GPU | Prefill (1.024 tokens) | 213 tokens/s |
-| Galaxy S26, GPU | Memoria GPU adicional (`kgsl_page_alloc`) | 4,35 GB |
-| Galaxy S26, CPU | Memoria pico (`VmHWM`) | 4,69 GB |
-| Pixel 11 Pro, GPU | Decodificacion vs. fichero anterior | 1,31–1,40x mas rapido |
-| Pixel 11 Pro, GPU | Prefill vs. fichero anterior | 1,22–1,39x mas rapido |
-
-Mediciones realizadas con LiteRT-LM v0.19.0; cada ejecución repite la carga tres veces y se reporta la mediana de las iteraciones 2 y 3 sobre dos pasadas.
+| Decodificacion | 22,3 tokens/s | Galaxy S26 GPU, LiteRT-LM v0.19.0 |
+| Prefill | 213 tokens/s (1.024 tokens) | Galaxy S26 GPU, LiteRT-LM v0.19.0 |
+| Mejora frente al archivo anterior (decode) | 1,40-1,43x | Galaxy S26 GPU |
+| Mejora frente al archivo anterior (prefill) | 1,22-1,30x | Galaxy S26 GPU |
+| Mejora frente al archivo anterior (decode) | 1,31-1,40x | Pixel 11 Pro GPU |
+| Memoria GPU (kgsl_page_alloc) | 4,35 GB | Galaxy S26 GPU |
+| Memoria pico CPU (VmHWM) | 4,69 GB | Galaxy S26 CPU |
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: fichero de 2,34 GB; asignación GPU de 4,35 GB en Galaxy S26; pico de memoria en CPU de 4,69 GB.
-- GPU recomendadas: GPU integradas de móviles recientes (Galaxy S26, Pixel 11 Pro) con soporte LiteRT-LM 0.19.0 o superior; en Mac, ejecución validada con LiteRT-LM 0.19.1–0.19.2.
-- Consumer GPU de escritorio: no se han publicado mediciones con A100, H100 ni RTX 4090; el modelo está pensado para edge, no para servidor.
-- Navegador: WebGPU con descarga de 2,34 GB desde la rama `web`.
-- Opciones de despliegue: runtime LiteRT-LM (CLI `litert-lm run`, binario `litert_lm_main` con `--backend gpu`), API Python con `send_message` y `send_message_async`, y demo web WebGPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; el prefill es sustancialmente más rápido que el decode en GPU móvil.
+- VRAM/memoria: el archivo ocupa 2,34 GB; en GPU del Galaxy S26 la asignacion GPU del telefono subio 4,35 GB durante la ejecucion, y en CPU el pico de memoria (VmHWM) fue de 4,69 GB.
+- GPU recomendadas: GPU integrada de moviles Android (Galaxy S26, Pixel 11 Pro) con LiteRT-LM 0.19.0 o superior; en Mac se ejecuto con LiteRT-LM 0.19.1-0.19.2; en navegador via WebGPU.
+- Cabe en hardware consumer: si, en telefonos de gama alta y en portatiles con WebGPU; no se documentan pruebas en GPUs de escritorio dedicadas ni en iOS.
+- Opciones de despliegue: runtime LiteRT-LM (`litert-lm` CLI y `litert_lm_main`), demo web oficial con WebGPU. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 22,3 tokens/s de decode y 213 tokens/s de prefill en Galaxy S26 GPU; en CPU del Galaxy S26 el decode fue 1,00-1,02x respecto al archivo anterior (sin valor absoluto publicado).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ministral-3-3B-Reasoning-2512 (LiteRT-LM) | 3B | 4096 (KV cache) | `.litertlm` int4 | Apache-2.0 | Optimizado para edge; sin visión |
-| mistralai/Ministral-3-3B-Reasoning-2512 | 3B | no disponible | safetensors (base) | Apache-2.0 | Modelo original con torre Pixtral |
-| Otros modelos edge de 3B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Ministral-3-3B-Reasoning-2512 (LiteRT-LM) | 3B | 4096 | `.litertlm`, int4 blockwise | Apache-2.0 | Conversion solo texto, on-device y WebGPU |
+| mistralai/Ministral-3-3B-Reasoning-2512 | 3B | no disponible | safetensors (formato original) | Apache-2.0 | Modelo base, incluye torre de vision Pixtral |
+| Otros modelos de 3B para edge | no disponible | no disponible | no disponible | no disponible | No hay datos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El flag `--thinking false` no desactiva el bloque de pensamiento con litert-lm 0.19.2; hay que asignar un límite de tokens alto para evitar respuestas truncadas.
-- En litert-lm 0.18.x y 0.19.0, una llamada bloqueante `send_message` que siga generando tras 10 minutos falla con `DEADLINE_EXCEEDED` y puede provocar un crash; usar `send_message_async` para respuestas largas.
-- La CLI de litert-lm (0.14.0–0.19.2) reutiliza un `model.litertlm` descargado previamente sin verificar contra el repo; ficheros antiguos o descargas incompletas quedan en uso hasta borrarlos manualmente.
-- En Android la ruta GPU requiere LiteRT-LM 0.19.0 o superior.
-- El fichero no se ha probado en iOS.
-- Contexto limitado a 4.096 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Sin capacidades de visión ni de audio en esta conversión.
-- Riesgo de alucinación inherente a modelos de 3B; no se han publicado evaluaciones de sesgo ni de robustez.
-- Idiomas soportados no documentados; no se garantiza calidad multilingüe más allá del inglés.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar los términos del modelo base y del runtime LiteRT-LM.
+- Posible fallo silencioso en GPU con prompts largos: con la configuracion por defecto, si el prompt supera unos 2.048 tokens (incluidos system prompt y turnos previos), el modelo puede copiar mal numeros largos o entrar en repeticiones sin dar error; el autor recomienda usar CPU en esos casos.
+- El modo de razonamiento no se desactiva: con litert-lm 0.19.2, `--thinking false` no funciono, por lo que conviene fijar un limite de tokens alto.
+- Timeout fijo en el runtime: en litert-lm 0.18.x y 0.19.0, un `send_message` bloqueante que siga generando tras 10 minutos falla con `DEADLINE_EXCEEDED` y la generacion residual puede tumbar el proceso.
+- Cache de descargas del CLI: litert-lm 0.14.0-0.19.2 reutiliza un `model.litertlm` descargado previamente sin comprobarlo contra el repositorio, por lo que copias antiguas o incompletas siguen en uso.
+- Sin vision: la torre Pixtral fue eliminada en la conversion, de modo que no procesa imagenes.
+- Sin datos de idiomas ni de sesgos: la informacion disponible no documenta cobertura linguistica ni sesgos conocidos.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base y el runtime LiteRT-LM tienen sus propias condiciones que conviene revisar.
+- No probado en iOS y solo validado con LiteRT-LM 0.19.0-0.19.2; runtimes anteriores no se probaron con este archivo.
+- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad o tasas de alucinacion para esta conversion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/litert-community/Ministral-3-3B-Reasoning-2512
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Reasoning-2512
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Demo web WebGPU: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Ministral-3-3B-Reasoning-2512
+- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Ministral-3-3B-Reasoning-2512

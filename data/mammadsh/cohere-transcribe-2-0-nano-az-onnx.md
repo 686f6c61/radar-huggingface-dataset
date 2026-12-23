@@ -2,102 +2,109 @@
 
 ## Resumen
 
-`mammadsh/cohere-transcribe-2.0-nano-az-ONNX` es la conversion a ONNX del modelo de reconocimiento automatico del habla (ASR) `cohere-transcribe-2.0-nano-az`, una adaptacion al azerbaiyano del modelo base `CohereLabs/cohere-transcribe-2.0-nano`. El modelo original, de 456 millones de parametros y arquitectura FastConformer con decodificador de atencion cruzada, ha sido cuantizado a 4 bits (`MatMulNBits`, `block_size=32`) y exportado para ejecutarse integramente en el navegador mediante Transformers.js, WebGPU o WebAssembly, sin que el audio salga del dispositivo del usuario.
+`mammadsh/cohere-transcribe-2.0-nano-az-ONNX` es una conversion a ONNX del modelo de reconocimiento automatico del habla (ASR) `cohere-transcribe-2.0-nano-az`, un ajuste fino en azerbaiyano de `CohereLabs/cohere-transcribe-2.0-nano`. El modelo original tiene 456 millones de parametros y emplea una arquitectura FastConformer con encoder y decoder de tipo transformer, orientada a transcripcion de voz en un unico idioma: azerbaiyano (`az`).
 
-La relevancia de esta ficha radica en que combina dos aspectos poco frecuentes: un modelo ASR afinado especificamente para azerbaiyano (idioma de bajos recursos) y un formato de despliegue orientado a inferencia 100 % offline en cliente. El repositorio ocupa 0,9 GB e incluye dos variantes cuantizadas (`q4` de 544 MB y `q4f16` de 399 MB) que, segun el autor, no presentan degradacion medible frente a la exportacion FP32 de referencia.
+La relevancia de esta version concreta es su formato: pesos ONNX cuantizados en 4 bits con `MatMulNBits` (`block_size=32`), disenados para ejecutarse integramente en el navegador mediante Transformers.js sobre WebGPU o WebAssembly, o en Node.js y Python con ONNX Runtime. El resultado es un pipeline ASR offline de 399-544 MB de descarga que no envia audio fuera del dispositivo del usuario.
 
-El modelo se distribuye bajo licencia Apache 2.0 y esta pensado para desarrolladores que necesiten transcripcion de voz en azerbaiyano en aplicaciones web, Node.js o Python con ONNX Runtime, sin depender de servicios en la nube.
+El repositorio, de 0,9 GB, incluye dos variantes (`q4` y `q4f16`) y declara resultados de WER y CER sobre FLEURS azerbaiyano, con degradacion nula respecto al modelo FP32 de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (encoder) + decodificador con atencion cruzada cacheada (`cohere_asr_v2`) |
-| Parametros totales | 456 M (modelo base `cohere-transcribe-2.0-nano`) |
+| Arquitectura | FastConformer (encoder) + decoder transformer, familia `cohere_asr_v2` |
+| Parametros totales | 456 M (modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (entrada de audio; `max_new_tokens=512` en los benchmarks) |
 | Tipos de cuantizacion | 4-bit simetrica `MatMulNBits` (`block_size=32`); variantes `q4` (activaciones FP32) y `q4f16` (activaciones FP16, RMSNorm/Softmax en FP32) |
 | Idiomas soportados | azerbaiyano (`az`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`encoder_model_q4.onnx`, `decoder_model_merged_q4.onnx` y equivalentes `q4f16`), con ficheros `_data` externos |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`encoder_model_q4.onnx`, `decoder_model_merged_q4.onnx` y equivalentes `q4f16`) con ficheros `_data` externos; el modelo base esta en PyTorch BF16 y existe una variante MLX 8-bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura `cohere_asr_v2` del modelo base de Cohere Labs: un encoder FastConformer que procesa caracteristicas log-mel de 128 bins a 16 kHz (`n_fft=512`) y un decodificador autorregresivo con atencion cruzada cacheada. La exportacion ONNX elimina los nodos de control de flujo `If` (compatibilidad total con WebGPU) e implementa la atencion cruzada cacheada mediante `Slice` y `Concat` dinamicos, ademas de recortar el LM-head al ultimo token para reducir calculo.
+El modelo sigue la familia `cohere_asr_v2` de Cohere Labs, con un encoder FastConformer y un decoder autorregresivo de tipo transformer. La conversion a ONNX elimina por completo los nodos de control de flujo `If` (compatibilidad total con WebGPU) y aplica una atencion cruzada cacheada de coste cero mediante `Slice` + `Concat` dinamicos, ademas de recorte del LM-head al ultimo token. El preprocesado espera caracteristicas log-mel de 128 bins a 16 kHz (`n_fft=512`, `win_length=400`, `hop_length=160`, `preemphasis=0.97`).
 
-El afinamiento al azerbaiyano se realizo sobre una mezcla de datasets publicos, entre ellos `LocalDoc/azerbaijani_asr`, `disco-eth/WorldSpeech`, `asmarhajizada/azerbaijani-audiobooks`, `LocalDoc/fleurs-azerbaijani-asr`, `espnet/yodas2`, `fsicoli/common_voice_22_0` y varios corpus TTS de `ughurabbasov` y `Vaqif0000`. No se especifican en la informacion disponible el numero de tokens de audio, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO. La cuantizacion 4-bit se verifico contra la exportacion FP32 con resultados equivalentes hasta el segundo decimal.
+El ajuste fino en azerbaiyano se realizo sobre una mezcla de datasets declarados en la model card: `LocalDoc/azerbaijani_asr`, `disco-eth/WorldSpeech`, `asmarhajizada/azerbaijani-audiobooks`, `LocalDoc/fleurs-azerbaijani-asr`, `espnet/yodas2`, `fsicoli/common_voice_22_0` y varios corpus TTS de `ughurabbasov` y `Vaqif0000`. No se especifican en la informacion disponible el numero de tokens, las horas de audio efectivas ni si hubo etapas de RLHF o DPO. El modelo deriva de `CohereLabs/cohere-transcribe-2.0-nano` y comparte linaje con `ekremcet/cohere-transcribe-2.0-nano-tr` (variante turca).
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en azerbaiyano (`az`), con modo de idioma explicito (`language: 'az'`) o automatico (`auto`), ambos con WER practicamente identico.
-- Transcripcion con modo `transcript_mode: 'clean'` y limite configurable de tokens generados (`max_new_tokens`, por defecto 512 en los benchmarks).
-- Decodificacion greedy y beam search (beam=4 evaluado).
-- Ejecucion 100 % offline en navegador via Transformers.js (`@huggingface/transformers`) con backend WebGPU o WebAssembly, y en Node.js o Python mediante ONNX Runtime.
-- Cacheado del modelo en la Cache API del navegador para uso posterior sin red.
-- No soporta tool calling, agentes, vision, audio de entrada distinto a ASR ni razonamiento multi-paso: es un modelo especializado exclusivamente en transcripcion.
+- Reconocimiento automatico del habla en azerbaiyano con salida de texto (`transcript_mode: 'clean'`).
+- Deteccion automatica de idioma opcional: los modos `language: 'az'` y `auto` producen resultados practicamente identicos (~13,2 % WER).
+- Decodificacion greedy y beam search (beam=4 documentado).
+- Ejecucion 100 % offline en navegador (WebGPU con `shader-f16` o WebAssembly/CPU), Node.js y Python ONNX Runtime.
+- Integracion con la libreria Transformers.js (`@huggingface/transformers`) mediante el pipeline `automatic-speech-recognition`, con cache en la Cache API del navegador.
+- Uso directo con `onnxruntime-web` sin dependencias de framework.
+- No soporta tool calling, agentes, vision, audio de salida ni razonamiento multi-paso: es un modelo ASR puro.
 
 ## Casos de uso
 
-- Transcripcion offline en aplicaciones web: integrar el pipeline de Transformers.js con `dtype: 'q4'` y `device: 'wasm'` para ofrecer dictado o subtitulado en azerbaiyano sin enviar audio a servidores, con 544 MB de descarga inicial cacheada.
-- Procesamiento de audio confidencial en el cliente: al ejecutarse integramente en el navegador, es adecuado para entornos sanitarios, legales o administrativos donde el audio no puede salir del dispositivo.
-- Subtitulado de contenido audiovisual en azerbaiyano: el modelo procesa clips de audio a 16 kHz y genera transcripciones con WER de ~13 % en FLEURS, suficiente para subtitulos con revision humana posterior.
-- Transcripcion de emisiones de radio o television: los resultados en `WorldSpeech-az dev` (11,34 % WER greedy, 11,02 % beam=4) indican buen comportamiento en audio de difusion.
-- Aplicaciones de accesibilidad: dictado por voz en navegador para usuarios azerbaiyanos, con la variante `q4f16` (399 MB) para minimizar la descarga en dispositivos WebGPU con `shader-f16`.
-- Pipeline de datos para entrenamiento de modelos: transcripcion masiva de corpus de audio en azerbaiyano usando ONNX Runtime en Python sobre CPU, con velocidades del orden de 18-19x tiempo real en Apple Silicon.
-- Integracion en extensiones o PWA: al no depender de framework mas alla de `onnxruntime-web`, puede embeberse en extensiones de navegador o aplicaciones de escritorio basadas en Electron.
+- Transcripcion offline en aplicaciones web: integrar el pipeline de Transformers.js en una SPA para transcribir dictado o notas de voz directamente en el navegador, sin enviar el audio a ningun servidor, gracias a los 399-544 MB de descarga y a la ejecucion en WebGPU o WASM.
+- Herramientas de accesibilidad en azerbaiyano: subtitulado en tiempo real de reuniones o videos en el propio dispositivo, usando el modo `q4f16` sobre WebGPU para minimizar latencia.
+- Procesamiento de audio sensible en entornos regulados: transcripcion de grabaciones medicas, legales o periodisticas donde el audio no puede salir del equipo del usuario; el modelo se ejecuta en Node.js o Python con ONNX Runtime.
+- Extension de navegador para toma de notas: captura de voz a texto en campos de formulario o editores, con arranque en frio corto y cache local persistente.
+- Pipeline de transcripcion por lotes en servidor: procesar archivos de audio en azerbaiyano con ONNX Runtime en CPU, aprovechando la paridad de cuantizacion (WER 14,83 % frente a 14,94 % en FP32 sobre FLEURS-az dev).
+- Transcripcion de emisiones de radio o television en azerbaiyano: el modelo reporta 11,34 % WER en `WorldSpeech-az dev` (524 clips de difusion), adecuado para monitorizacion de medios.
+- Prototipado rapido de ASR de bajo coste: usar el modelo como baseline en investigacion sobre azerbaiyano sin necesidad de GPU dedicada, dado que corre a 18,9x tiempo real en CPU de Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados por el editor):
+Resultados declarados por el autor (no verificados):
 
-| Benchmark | Greedy (`az`/clean) | Greedy (`auto`/clean) | Beam=4 (`az`/clean) | `hasan0v/whisper-turbo-az` (809 M, beam=5) |
-|---|---:|---:|---:|---:|
-| FLEURS-az test (921 clips) | 13,21 % WER / 4,07 % CER | 13,24 % WER / 4,09 % CER | 12,68 % WER / 3,84 % CER | 10,45 % WER / 2,80 % CER |
-| WorldSpeech-az dev (524 clips de difusion) | 11,34 % WER / 5,26 % CER | no disponible | 11,02 % WER / 5,12 % CER | 14,72 % WER / 6,56 % CER |
+| Benchmark | Modo | WER | CER |
+|---|---|---|---|
+| FLEURS-az test (921 clips, BF16) | Greedy (`az`/`clean`) | 13,21 % | 4,07 % |
+| FLEURS-az test (921 clips, BF16) | Greedy (`auto`/`clean`) | 13,24 % | 4,09 % |
+| FLEURS-az test (921 clips, BF16) | Beam=4 (`az`/`clean`) | 12,68 % | 3,84 % |
+| WorldSpeech-az dev (524 clips, BF16) | Greedy (`az`/`clean`) | 11,34 % | 5,26 % |
+| WorldSpeech-az dev (524 clips, BF16) | Beam=4 (`az`/`clean`) | 11,02 % | 5,12 % |
 
-Verificacion de paridad de cuantizacion (FLEURS-az dev[0:50], 647 s de audio, CPU Apple Silicon, greedy `az/clean`):
+Comprobacion de paridad de cuantizacion ONNX sobre FLEURS-az dev[0:50] (647 s de audio, CPU de Apple Silicon, greedy `az/clean`):
 
 | Precision ONNX | Tamano total | WER | CER | Velocidad CPU |
 |---|---:|---:|---:|---:|
-| FP32 (referencia) | 1.892 MB | 14,94 % | 4,65 % | 18,4x tiempo real |
-| `q4` (`MatMulNBits`, block 32) | 544 MB | 14,83 % | 4,61 % | 18,9x tiempo real |
-| `q4f16` (`MatMulNBits` + FP16) | 399 MB | 14,83 % | 4,61 % | 17,9x tiempo real (CPU) |
+| FP32 (referencia) | 1.892 MB | 14,94 % | 4,65 % | 18,4x RT |
+| `q4` (`MatMulNBits`, block 32) | 544 MB | 14,83 % | 4,61 % | 18,9x RT |
+| `q4f16` (`MatMulNBits` + FP16) | 399 MB | 14,83 % | 4,61 % | 17,9x RT |
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: la variante `q4` ocupa 544 MB en disco y la `q4f16` 399 MB; con activaciones FP32 o FP16 el consumo en memoria es del orden de 0,5-0,8 GB, apto para cualquier portatil moderno.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU (WASM) a ~18-19x tiempo real en Apple Silicon. En WebGPU se recomienda `shader-f16` para usar la variante `q4f16`.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, iGPU con WebGPU) e incluso en navegadores sin GPU mediante WebAssembly.
-- Opciones de despliegue: Transformers.js (`@huggingface/transformers` con soporte `cohere_asr_v2`), `onnxruntime-web` directo, ONNX Runtime en Node.js y Python. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un modelo ASR ONNX).
-- Latencia y throughput: ~18,9x tiempo real en CPU Apple Silicon con `q4` y greedy; el autor reporta 80x tiempo real en Apple Silicon con la variante MLX 8-bit del modelo fuente (539 MB), no incluida en este repositorio.
+- VRAM/RAM estimada para inferencia: entre 400 y 550 MB para los pesos (`q4f16` y `q4` respectivamente) mas activaciones y cache KV; el repo completo ocupa 0,9 GB.
+- GPU recomendadas: cualquier GPU con WebGPU y soporte de `shader-f16` (para `q4f16`); el modo `q4` funciona en CPU/WASM sin requisitos especiales. En servidor, el modelo base BF16 se evaluo en A100.
+- Cabe en GPU de consumo: si, en cualquier GPU moderna con WebGPU; en CPU funciona a 18-19x tiempo real sobre Apple Silicon.
+- Opciones de despliegue: Transformers.js (`@huggingface/transformers` con soporte `cohere_asr_v2`, ver PR #1995), `onnxruntime-web` directo, ONNX Runtime en Node.js y Python; el modelo base en PyTorch/Transformers y variante MLX 8-bit para Apple Silicon (80x tiempo real en Mac).
+- Latencia y throughput: 18,9x RT en CPU de Apple Silicon con `q4`; 17,9x RT con `q4f16`; no hay datos de latencia en WebGPU publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER FLEURS-az | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `cohere-transcribe-2.0-nano-az-ONNX` (este) | 456 M | no disponible | 13,21 % (greedy) / 12,68 % (beam=4) | Apache 2.0 | ONNX, Transformers.js, navegador offline |
-| `hasan0v/whisper-turbo-az` | 809 M | no disponible | 10,45 % (beam=5) | no disponible | no disponible en la informacion |
-| `mammadsh/cohere-transcribe-2.0-nano-az` (BF16) | 456 M | no disponible | mismos resultados (modelo fuente) | Apache 2.0 | PyTorch/Transformers, 927 MB |
-| `mammadsh/cohere-transcribe-2.0-nano-az-mlx-8bit` | 456 M | no disponible | no disponible | Apache 2.0 | MLX, Apple Silicon, 539 MB |
+| `mammadsh/cohere-transcribe-2.0-nano-az-ONNX` | 456 M | `az` | ONNX 4-bit | Apache-2.0 | Ejecucion en navegador, offline |
+| `mammadsh/cohere-transcribe-2.0-nano-az` | 456 M | `az` | PyTorch BF16 (927 MB) | Apache-2.0 | Mismo modelo, sin cuantizar |
+| `mammadsh/cohere-transcribe-2.0-nano-az-mlx-8bit` | 456 M | `az` | MLX 8-bit (539 MB) | Apache-2.0 | Optimizado para Apple Silicon |
+| `CohereLabs/cohere-transcribe-2.0-nano` | 456 M | multilingue (no detallado) | PyTorch | no disponible | Modelo base de Cohere Labs |
+| `ekremcet/cohere-transcribe-2.0-nano-tr` | 456 M | `tr` | PyTorch | no disponible | Variante en turco del mismo base |
+
+No se dispone de datos comparativos de WER frente a otros sistemas ASR en azerbaiyano en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en azerbaiyano (`az`); no se garantiza transcripcion correcta de otros idiomas.
-- WER de ~13 % en FLEURS-az: inferior al de `whisper-turbo-az` (10,45 %) en ese benchmark, aunque mejor en WorldSpeech-az (11,02 % frente a 14,72 %). Requiere revision humana en aplicaciones sensibles.
-- Riesgo de alucinacion en segmentos de silencio, ruido o audio fuera de dominio, comun en modelos ASR autorregresivos; no se han publicado tasas de insercion.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false` en el model-index).
-- Requiere una version de `@huggingface/transformers` con soporte `cohere_asr_v2` (PR #1995); versiones anteriores no cargaran el modelo.
-- La variante `q4f16` necesita WebGPU con `shader-f16`; en dispositivos sin esa extension debe usarse `q4` con WASM.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las licencias de los datasets de entrenamiento (algunos, como Common Voice, tienen terminos propios).
-- No dispone de puntuacion de confianza por token ni de marcas de tiempo a nivel de palabra documentadas en la informacion disponible.
+- Modelo monoidioma: solo transcribe azerbaiyano (`az`); no hay garantia de comportamiento en otros idiomas.
+- Riesgo de alucinacion en audio ruidoso, con musica o con voces superpuestas, comun en modelos ASR autorregresivos; no se documentan filtros de alucinacion.
+- Los benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`).
+- La cuantizacion 4-bit se valido sobre 50 clips de FLEURS-az dev; el comportamiento en dominios muy distintos (acentos, jerga, audio telefonico) no esta medido.
+- El soporte de `cohere_asr_v2` en Transformers.js depende de una version concreta de la libreria (PR #1995); versiones anteriores no cargaran el modelo.
+- Limitacion practica de despliegue: el modo `q4f16` requiere WebGPU con `shader-f16`; en dispositivos sin esa extension hay que usar `q4` sobre WASM con mayor tamano de descarga.
+- No se especifican limitaciones de longitud de audio maxima; los benchmarks usan `max_new_tokens=512`.
+- Licencia Apache-2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las condiciones del modelo base de Cohere Labs.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az-ONNX
-- Modelo fuente BF16: https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az
-- Modelo base de Cohere Labs: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Conversion ONNX de referencia: https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX
+- Repositorio Hugging Face: https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az-ONNX
+- Modelo base en PyTorch BF16: https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az
 - Variante MLX 8-bit: https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az-mlx-8bit
-- PR de soporte `cohere_asr_v2` en Transformers.js: https://github.com/huggingface/transformers.js/pull/1995
-- Dataset FLEURS azerbaiyano: https://huggingface.co/datasets/LocalDoc/fleurs-azerbaijani-asr
-- Dataset WorldSpeech: https://huggingface.co/datasets/disco-eth/WorldSpeech
+- Modelo base de Cohere Labs: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Variante turca: https://huggingface.co/ekremcet/cohere-transcribe-2.0-nano-tr
+- Conversion ONNX de referencia: https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX
+- PR de Transformers.js con soporte `cohere_asr_v2`: https://github.com/huggingface/transformers.js/pull/1995
+- Dataset de evaluacion FLEURS azerbaiyano: https://huggingface.co/datasets/LocalDoc/fleurs-azerbaijani-asr

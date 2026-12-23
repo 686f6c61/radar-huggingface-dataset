@@ -2,82 +2,77 @@
 
 ## Resumen
 
-El repositorio `qiaopingfu/fix-apps-releases` no contiene un modelo de inteligencia artificial, sino un canal de distribucion de instaladores y paquetes de actualizacion para aplicaciones de escritorio de Windows x64 bajo la marca Fix Apps Studio. El autor, qiaopingfu, lo mantiene como punto oficial de descarga de ejecutables como Fix-Dubber-Pro, Fix-Dubber-Air, Fix-Thumbnail-Generator o Fix-Movie360-Downloader, junto con ficheros de actualizacion incremental (`.pak`, `.blockmap.json`) y sus hashes SHA-256.
+El repositorio `qiaopingfu/fix-apps-releases` no contiene un modelo de inteligencia artificial, sino un conjunto de instaladores y paquetes de actualización para aplicaciones de escritorio de Windows x64 distribuidas bajo la marca Fix Apps (Fix Dubber Air, Fix Dubber Pro, Fix Thumbnail Generator, Fix Movie360 Downloader, Fix BiliTV, Fix Hongguo VIP Downloader, Fix KissKH y Fix StarDustTV). El propietario del repositorio es el usuario `qiaopingfu`, y la licencia declarada es `fix-apps-proprietary` (licencia propietaria, etiquetada como `other` en Hugging Face).
 
-El repositorio ocupa 4,5 GB y se actualiza mediante releases versionadas (por ejemplo, v1.1.3 para varias utilidades y v1.6.9.4.1 para Fix-Dubber-Pro). La licencia declarada es `fix-apps-proprietary`, de caracter propietario y con restricciones de redistribucion. Los idiomas etiquetados son khmer (`km`) e ingles (`en`), lo que sugiere que el publico objetivo principal son usuarios de Camboya y del sudeste asiatico.
-
-Es relevante ahora porque ilustra un uso creciente de Hugging Face como CDN de software de escritorio y paquetes de recursos, no solo de pesos de modelos. Para desarrolladores e investigadores que buscan un modelo desplegable, este repositorio no es utilizable: no hay pesos, tokenizador, configuracion de arquitectura ni pipeline de inferencia.
+El repositorio ocupa 10,4 GB y aloja ejecutables `.exe`, paquetes `.pak` y ficheros `blockmap.json` con sumas SHA-256 parciales publicadas en la model card. No se declara arquitectura de red neuronal, número de parámetros, longitud de contexto ni formato de pesos tipo safetensors o GGUF. La relevancia de esta ficha es, por tanto, documentar que se trata de un artefacto de distribución de software y no de un modelo evaluable como LLM, para evitar confusión en catálogos de modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; repositorio de instaladores) |
+| Arquitectura | no disponible (no es un modelo de IA; repositorio de instaladores de escritorio) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | km (khmer), en (ingles) |
-| Licencia | fix-apps-proprietary (propietaria, `license: other`) |
-| Formato de pesos | no disponible (ejecutables `.exe`, paquetes `.pak`, `.blockmap.json`) |
+| Idiomas soportados | khmer (km), ingles (en) |
+| Licencia | fix-apps-proprietary (etiqueta `other` en Hugging Face) |
+| Formato de pesos | no disponible (artefactos `.exe`, `.pak`, `.blockmap.json`) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni artefactos de aprendizaje automatico. Su contenido son binarios de instalacion para Windows x64: instaladores NSIS/Electron habituales en aplicaciones de escritorio, con ficheros de actualizacion diferencial (`.pak` y `.blockmap.json`) que permiten actualizaciones incrementales sin descargar el instalador completo.
+No disponible. El repositorio no publica información sobre arquitectura de red neuronal, datos de entrenamiento, número de tokens, técnicas de alineación (RLHF, DPO) ni innovaciones de inferencia. Los artefactos son binarios de instalación y actualización para Windows x64, con deltas identificados mediante ficheros `blockmap.json`, lo que sugiere un mecanismo de actualización incremental propio de aplicaciones Electron o similares.
 
-Los paquetes listados incluyen Fix-Thumbnail-Generator-Setup-v1.1.3.exe (278,0 MB), Fix-Movie360-Downloader-Setup-v1.1.3.exe (184,8 MB), Fix-BiliTV-Setup-v1.1.3.exe (184,2 MB), Fix-Hongguo-VIP-Downloader-Setup-v1.1.3.exe (174,5 MB), Fix-KissKH-Setup-v1.1.3.exe (183,3 MB), Fix-StarDustTV-Setup-v1.1.3.exe (186,2 MB), FIx-Dubber-Pro-Update-v1.6.9.4.1.exe (105,3 MB), FIx-Dubber-Pro-Update-v1.6.9.4.1.pak (147,1 MB), FIx-Dubber-Pro-Update-v1.6.9.4.1.blockmap.json (0,7 MB), FIx-Dubber-Pro-Setup.exe (1,18 GB) y Fix-Dubber-Air-Setup.exe (1,63 GB). Cada entrada incluye un prefijo de hash SHA-256 para verificacion de integridad.
+El tamaño del repositorio (10,4 GB) corresponde a la suma de los instaladores listados en la model card, entre los que destacan `FIx-Dubber-Pro-Setup.exe` (1,18 GB) y `Fix-Dubber-Air-Setup.exe` (408,4 MB). El resto de instaladores oscilan entre 174,5 MB y 278,0 MB.
 
 ## Capacidades
 
-- Distribucion de instaladores Windows x64 firmados y versionados.
-- Actualizaciones incrementales mediante paquetes `.pak` y ficheros de mapa de bloques (`.blockmap.json`).
-- Verificacion de integridad mediante hashes SHA-256 publicados por fichero.
-- Enlaces directos de descarga desde el propio repositorio de Hugging Face.
-- Punto de entrada a un ecosistema asociado: Fix Apps Store (mini app web), Fix Apps Hub (Hugging Face Space) y canal de soporte en Telegram.
-- Repositorio complementario de paquetes de recursos y modelos: `qiaopingfu/fix-dubber-air-packs`.
-- No incluye generacion de texto, vision, codigo, tool calling, agentes ni ninguna capacidad de inferencia.
+- Distribución de instaladores Windows x64 para las aplicaciones Fix Apps Studio.
+- Publicación de paquetes de actualización (`Update`) y deltas (`blockmap.json`) para actualizaciones incrementales.
+- Verificación de integridad mediante prefijos SHA-256 publicados en la model card.
+- Enlace a un paquete complementario de modelos y assets en `qiaopingfu/fix-dubber-air-packs`.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Despliegue interno de utilidades de escritorio: un equipo de soporte puede descargar los instaladores de Fix-Dubber-Pro y Fix-Dubber-Air desde un unico punto con hashes verificables, evitando distribuir binarios por canales no controlados.
-- Actualizacion remota de flotas de escritorio: los ficheros `.pak` y `.blockmap.json` permiten a un sistema de gestion de endpoints aplicar actualizaciones diferenciales de unos 147 MB en lugar de reinstalar el ejecutable completo de 1,18 GB.
-- Verificacion de cadena de suministro: los prefijos SHA-256 publicados permiten a un equipo de seguridad validar que el binario descargado coincide con el publicado antes de desplegarlo.
-- Distribucion para usuarios finales en Camboya: la etiqueta de idioma khmer y los enlaces a Telegram indican un canal de soporte orientado a ese mercado, util para un distribuidor local que necesite empaquetar las aplicaciones con instrucciones en khmer.
-- Integracion en un portal de descargas propio: el patron de enlaces directos de Hugging Face puede replicarse en una web corporativa para servir los instaladores con control de versiones y trazabilidad.
-- Base para un pipeline de empaquetado reproducible: un equipo puede automatizar la descarga, verificacion de hash y despliegue de estas aplicaciones en imagenes de Windows mediante scripts que consuman la tabla de ficheros del README.
+- Descarga y verificación de instaladores oficiales: un usuario o administrador puede descargar cada `.exe` desde el repositorio y comprobar el prefijo SHA-256 publicado antes de ejecutarlo en un equipo Windows x64.
+- Actualización incremental de Fix Dubber Pro: los ficheros `Update-v1.6.9.4.1.exe`, `.pak` y `.blockmap.json` permiten aplicar solo los bloques modificados en lugar de reinstalar el paquete completo de 1,18 GB.
+- Despliegue en parques de equipos: un equipo de soporte puede automatizar la descarga de los instaladores desde el repositorio y distribuirlos mediante herramientas de gestión de software en Windows.
+- Integración con el hub interactivo: el enlace al Space `qiaopingfu/fix-apps-hub` permite descubrir y lanzar las aplicaciones desde una interfaz web complementaria.
+- Soporte a usuarios en khmer e inglés: los tags de idioma (`km`, `en`) indican que la distribución está orientada a usuarios camboyanos y angloparlantes, lo que facilita la localización de soporte vía Telegram (`@fixappstore`).
+- Auditoría de cadena de suministro: los prefijos SHA-256 y el tamaño de cada binario permiten registrar huellas de los artefactos distribuidos y detectar sustituciones no autorizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: las aplicaciones son ejecutables de escritorio para Windows x64.
-- Espacio en disco: entre 175 MB y 1,63 GB por instalador, segun la aplicacion; el repositorio completo ocupa 4,5 GB si se clona integro.
-- Sistema operativo: Windows x64 (etiqueta `windows` y sufijo `-Setup.exe` en todos los binarios).
-- Memoria RAM: no disponible en la informacion proporcionada.
-- Opciones de despliegue: descarga directa desde Hugging Face, distribucion mediante Fix Apps Store (mini app web) o instalacion manual en cada equipo.
-- Latencia y throughput: no aplica; no hay inferencia.
+- No aplica VRAM de inferencia: el repositorio no contiene pesos de modelo.
+- Requisitos de ejecución de los instaladores: Windows x64 (según los tags `windows` e `installer`).
+- Espacio en disco estimado: hasta 1,18 GB para `FIx-Dubber-Pro-Setup.exe` y 408,4 MB para `Fix-Dubber-Air-Setup.exe`; el conjunto completo del repositorio suma 10,4 GB.
+- GPU recomendadas: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de IA y no existen alternativas comparables en la misma categoria de modelo. Como referencia de categoria (repositorios de distribucion de software en Hugging Face), el patron es equivalente a otros repositorios de releases de aplicaciones de escritorio, pero no se dispone de datos de comparacion en la informacion proporcionada.
+No disponible. No se identifican modelos comparables porque el repositorio no es un modelo de IA. Como referencia de categoría, podría compararse con otros repositorios de distribución de software en Hugging Face, pero no se dispone de datos de alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no contiene pesos, tokenizador ni configuracion de arquitectura; no puede cargarse con transformers, vLLM, llama.cpp ni Ollama.
-- Licencia propietaria (`fix-apps-proprietary`): la redistribucion, modificacion o uso comercial de los binarios esta restringida por los terminos del autor; hay que revisar la licencia antes de cualquier despliegue corporativo.
-- Riesgo de seguridad en la cadena de suministro: son ejecutables de terceros descargados de un repositorio personal; conviene verificar los hashes SHA-256 y analizar los binarios antes de instalarlos en entornos corporativos.
-- Los hashes publicados solo muestran un prefijo, no el valor completo, lo que limita la verificacion automatica sin consultar los ficheros originales.
-- Contenido de terceros: varias aplicaciones tienen nombres que sugieren descarga de contenido de plataformas (KissKH, Hongguo VIP, BiliTV, Movie360); el uso de estas herramientas puede entrar en conflicto con los terminos de servicio de dichas plataformas y con la legislacion de propiedad intelectual aplicable.
-- Idiomas limitados a khmer e ingles en la documentacion; no hay soporte documentado en castellano.
-- Sin mantenimiento verificable: 0 descargas y 0 likes en el momento de la consulta, y fechas de creacion y actualizacion en 2026, lo que no permite confirmar la actividad real del proyecto.
-- No hay informacion sobre firma de codigo, telemetria ni requisitos de red de las aplicaciones.
+- El repositorio está etiquetado como `model` en Hugging Face, pero su contenido son binarios de instalación; no debe tratarse como un modelo evaluable en pipelines de inferencia.
+- La licencia es propietaria (`fix-apps-proprietary`), lo que restringe la redistribución y el uso comercial sin autorización expresa del titular.
+- Los binarios `.exe` se distribuyen sin código fuente y sin proceso de compilación verificable públicamente; el riesgo de cadena de suministro debe mitigarse verificando las sumas SHA-256 publicadas.
+- Las sumas SHA-256 se publican solo como prefijo, no como hash completo, lo que reduce la garantía de integridad.
+- El repositorio no declara arquitectura, parámetros ni benchmarks; cualquier afirmación sobre capacidades de IA debe considerarse no soportada.
+- El número de descargas y likes es 0 en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- No se documentan sesgos, riesgo de alucinación ni limitaciones de contexto porque no aplican a un artefacto de software.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/qiaopingfu/fix-apps-releases
-- Paquetes de recursos y modelos asociados: https://huggingface.co/qiaopingfu/fix-dubber-air-packs
-- Fix Apps Hub (Hugging Face Space): https://huggingface.co/spaces/qiaopingfu/fix-apps-hub
-- Fix Apps Store (mini app web): https://fixapps-store.pages.dev
+- Paquetes complementarios de modelos y assets: https://huggingface.co/qiaopingfu/fix-dubber-air-packs
+- Space interactivo (Fix Apps Hub): https://huggingface.co/spaces/qiaopingfu/fix-apps-hub
+- Tienda Fix Apps: https://fixapps-store.pages.dev
 - Soporte en Telegram: https://t.me/fixappstore

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-darklearn-150m es un transformer a nivel de caracter (char-level) de 170,4 millones de parametros entrenado desde cero por Gaurav Singh Bisht (usuario Uchiha80971) con un metodo propio denominado "layer-to-layer activation training". La arquitectura emplea d_model de 768, 24 capas, 12 cabezas de atencion, longitud de bloque de 256 y un vocabulario de 97 caracteres. El objetivo principal del proyecto no es competir en calidad de lenguaje, sino demostrar que es posible entrenar un modelo de este tamano en una GPU de gama baja (una T4 gratuita de Kaggle) con un pico de memoria de solo 2,294 GB.
+darklearn-150m es un transformer a nivel de caracter de 170,4 millones de parámetros (d_model 768, 24 capas, 12 cabezas de atención, bloque de 256 tokens, vocabulario de 97 caracteres) desarrollado por Gaurav Singh Bisht (usuario Uchiha80971 en Hugging Face) y entrenado desde cero. Su principal particularidad no es el modelo en sí, sino el método de entrenamiento: layer-to-layer, que mantiene en la GPU únicamente la capa que se está computando en cada momento, almacenando los pesos en disco en bf16 y los estados de Adam en CPU. Esto permite entrenar con un pico de memoria GPU de solo 2,294 GB, es decir, en una T4 gratuita de Kaggle.
 
-El metodo mantiene en GPU unicamente la capa que se esta calculando: los pesos de cada bloque residen en disco en bf16, la pasada forward carga un bloque cada vez y guarda su activacion de entrada, y la backward recarga los bloques en orden inverso recomputando cada forward desde la activacion guardada. Los estados de Adam se almacenan en bf16 en CPU y las actualizaciones se escriben a disco con redondeo estocastico. El intercambio es velocidad por memoria: cada paso tarda unos 20,5 segundos, pero permite entrenar modelos que no cabrian en una tarjeta pequena con entrenamiento convencional.
+El modelo se entrenó únicamente 877 de los 3.000 pasos previstos (sesión de 5 horas con guarda de tiempo), por lo que se trata de un checkpoint temprano publicado como prueba de concepto de que el método produce un modelo que genera texto legible. El entrenamiento usó 128 millones de caracteres: 64 millones de TinyStories y 64 millones de Simple Wikipedia, a partes iguales.
 
-El checkpoint publicado corresponde al paso 877 de los 3.000 planificados, con una perplejidad de validacion de 3,07. Es un modelo experimental de investigacion, no un asistente listo para produccion: no esta ajustado por instrucciones, no tiene tuning de seguridad y su conocimiento factual es practicamente nulo.
+Es relevante ahora porque demuestra de forma reproducible y con métricas honestas que es posible entrenar transformers de escala media en hardware de consumo extremadamente limitado, con gradientes exactos (perplejidad idéntica a entrenamiento normal en la prueba controlada: 11,75 frente a 11,75). Incluye además un artefacto comprimido propio ("smallbite") de 56,1 MB a 2,63 bits por peso.
 
 ## Especificaciones tecnicas
 
@@ -14,89 +14,89 @@ El checkpoint publicado corresponde al paso 877 de los 3.000 planificados, con u
 |---|---|
 | Arquitectura | Transformer decoder-only a nivel de caracter (d_model 768, 24 capas, 12 cabezas, bloque 256) |
 | Parametros totales | 170,4 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 caracteres (longitud de bloque) |
-| Tipos de cuantizacion | bf16 (pesos originales); artefacto "smallbite" propietario de 1 bit agrupado + SVD de bajo rango (2,6328 bits/peso) |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 caracteres (tamaño de bloque) |
+| Tipos de cuantizacion | bf16 (pesos originales); artefacto "smallbite" (SVD de bajo rango + residual agrupado de 1 bit) a 2,6328 bits/peso |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | binarios bf16 por capa (`block_0.bin` ... `block_23.bin`, `tok_emb.bin`, `pos_emb.bin`, `ln_f.bin`, `lm_head.bin`) con `manifest.json`; artefacto `model.smallbite` + `sidecar.json` |
+| Formato de pesos | Ficheros binarios bf16 por capa (`block_0.bin` ... `block_23.bin`, `tok_emb.bin`, `pos_emb.bin`, `ln_f.bin`, `lm_head.bin`) + `manifest.json`; artefacto comprimido `model.smallbite` + `sidecar.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only estandar a nivel de caracter, con embedding de tokens de tamano 97, embedding posicional, 24 bloques y una cabeza de lenguaje final. El entrenamiento se realizo desde cero con el metodo layer-to-layer, disenado por Gaurav Singh Bisht, documentado en el repositorio de GitHub del autor. En este esquema, los pesos de cada bloque viven en disco en bf16; la pasada forward carga un bloque cada vez, guarda su activacion de entrada y lo descarta de la memoria de la GPU; la backward recarga los bloques en orden inverso y recomputa cada forward desde la activacion guardada, de modo que los gradientes son exactos (el autor reporta perplejidad identica a entrenamiento normal en una prueba controlada: 11,75 frente a 11,75). Los estados de Adam se mantienen en bf16 en CPU y las actualizaciones se escriben a disco con redondeo estocastico para no perder actualizaciones pequenas.
+La arquitectura es un transformer decoder-only estándar a nivel de carácter, con embeddings de token y de posición, 24 bloques de atención y MLP, normalización final y cabeza de lenguaje, con un vocabulario de 97 caracteres. La innovación está en el procedimiento de entrenamiento layer-to-layer: cada bloque de pesos reside en disco en bf16; en la pasada forward se carga un bloque cada vez, se guarda su activación de entrada y se libera de la GPU; en la backward se recargan los bloques en orden inverso y se recalcula el forward a partir de la activación guardada, obteniendo gradientes exactos (backpropagation real, no aproximada). Las actualizaciones del optimizador se escriben de vuelta a disco en bf16 con redondeo estocástico para no perder actualizaciones pequeñas, y los estados de Adam se mantienen en bf16 en CPU.
 
-Los datos de entrenamiento son una mezcla 50/50 a nivel de caracter de 64 millones de caracteres cada fuente (128 millones en total): TinyStories (CDLA-Sharing-1.0) y Simple Wikipedia (CC BY-SA, contribuyentes de Wikimedia). No se menciona uso de RLHF, DPO ni ninguna fase de ajuste por instrucciones. El checkpoint publicado corresponde al paso 877 de 3.000, con una guarda de sesion de 5 horas, y se describe explicitamente como un checkpoint temprano de prueba de concepto. El artefacto comprimido smallbite (SVD de bajo rango mas residual de 1 bit agrupado) reduce los pesos de 340,94 MB a 56,1 MB (6,08x), con perplejidad de validacion que pasa de 3,07 a 4,54 tras comprimir y a 3,30 tras un ajuste fino de escalas.
+El entrenamiento usó 128 millones de caracteres (50/50 entre TinyStories y Simple Wikipedia en su versión "simple"), con un pico de memoria GPU de 2,294 GB y un tiempo de paso de ~20,5 s (57 % backward, 27 % forward, 15 % optimizador). Se completaron 877 de los 3.000 pasos planificados; la pérdida de entrenamiento bajó de 4,6405 a 1,0363 (media de las últimas 20: 1,0568) y la perplejidad de validación medida fue de 3,07. No hubo RLHF, DPO ni ajuste por instrucciones. El paper del autor menciona una comparación controlada de paridad con un modelo de 472,8 M: 4,29 veces menos memoria y 8,53 veces más lento.
 
 ## Capacidades
 
-- Generacion de texto a nivel de caracter en ingles, orientada a la reproduccion de estilo narrativo de cuentos infantiles.
-- Capacidad limitada de continuacion de frases cortas en estilo enciclopedico, heredada de la porcion de Simple Wikipedia del dataset.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de soporte de agentes ni razonamiento multi-paso.
-- Soporte multilingue: solo ingles.
-- No tiene modo de razonamiento, vision, audio ni capacidades multimodales.
-- No esta ajustado por instrucciones: no responde a preguntas ni sigue ordenes, solo continua texto.
-- Entrenamiento con pico de memoria de 2,294 GB en GPU y 0,795 GB en evaluacion, lo que constituye en si mismo una capacidad tecnica destacable del metodo.
+- Generación de texto a nivel de carácter en inglés, con estilo de cuento infantil (TinyStories) y frases simples de Wikipedia.
+- Continuación de prompts cortos: produce inglés legible en prompts narrativos ("Once upon a time", "The little dog").
+- Capacidad de generación con muestreo (temperatura 0,8) y decodificación greedy.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Multilingüe: no; solo inglés.
+- No dispone de modo de razonamiento (etiquetas think), visión, audio ni capacidades multimodales.
+- No está ajustado por instrucciones ni es un chatbot; no tiene ajuste de seguridad.
 
 ## Casos de uso
 
-- Investigacion sobre entrenamiento con memoria reducida: el modelo sirve como referencia reproducible para validar que el metodo layer-to-layer produce gradientes exactos y perplejidad equivalente al entrenamiento convencional. El repositorio incluye `results.json` con las metricas completas.
-- Pruebas de concepto de modelos char-level en docencia: permite ilustrar de forma tangible como un transformer aprende estilo narrativo sin tokenizador BPE ni vocabulario subword, con un vocabulario de solo 97 simbolos.
-- Experimentos de compresion de pesos: el artefacto smallbite (2,6328 bits/peso, 56,1 MB) es un caso de estudio concreto de SVD de bajo rango combinado con cuantizacion de 1 bit y ajuste fino de escalas, con perplejidad verificada antes y despues.
-- Generacion de texto de relleno para pruebas de infraestructura: al ser un modelo pequeno y con un runner propio (`talk_smallbite.py`), resulta util para validar pipelines de inferencia, carga de artefactos y verificacion de hashes SHA-256 sin consumir recursos significativos.
-- Benchmark de metodos de entrenamiento por capas: comparar el coste en tiempo por paso (unos 20,5 s, con un 57 % en backward, 27 % en forward y 15 % en optimizador) frente a esquemas de offloading convencionales en tarjetas de 16 GB.
-- Reproduccion de experimentos de mezcla de datasets: la combinacion 50/50 de TinyStories y Simple Wikipedia con 128 millones de caracteres permite estudiar como se reparte el aprendizaje entre estilo narrativo y texto enciclopedico en un modelo char-level.
+- Prueba de concepto de entrenamiento con memoria GPU mínima: sirve para validar que el método layer-to-layer entrena un transformer real en una T4 gratuita de Kaggle, con gradientes exactos verificados (perplejidad 11,75 frente a 11,75 en la prueba controlada).
+- Investigación educativa sobre backpropagation con recálculo: el modelo y su código (`talk_smallbite.py`, ficheros por capa) permiten estudiar cómo se guardan activaciones y se recargan bloques en orden inverso durante el backward.
+- Generación de cuentos infantiles sintéticos a pequeña escala: con prompts narrativos como "Once upon a time" produce historias cortas con personajes y trama simple, útil para generar datos de estilo TinyStories.
+- Evaluación de compresión extrema de pesos: el artefacto `model.smallbite` (56,1 MB, 2,6328 bits/peso, 6,08 veces más pequeño que los 340,94 MB en bf16) permite estudiar el impacto de SVD de bajo rango más residual de 1 bit en la perplejidad (3,07 → 4,54 → 3,30 tras fine-tune de escalas).
+- Benchmark de referencia para métodos de entrenamiento con memoria reducida: la comparación de paridad con 472,8 M (4,29× menos memoria, 8,53× más lento) sirve como línea base reproducible.
+- Prototipado de inferencia en hardware muy limitado: el pico de memoria de evaluación es de 0,795 GB, por lo que puede ejecutarse en GPUs de gama baja o en CPU para experimentos de decodificación a nivel de carácter.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Pasos entrenados | 877 de 3.000 planificados (guarda de sesion de 5 h) |
-| Loss de entrenamiento | 4,6405 a 1,0363 (cola de 20: 1,0568) |
+| Pasos entrenados | 877 / 3.000 planificados |
+| Train loss | 4,6405 → 1,0363 (tail-20: 1,0568) |
 | Perplejidad de validacion | 3,07 |
-| Pico de GPU en entrenamiento | 2,294 GB (Kaggle T4) |
-| Pico de GPU en evaluacion | 0,795 GB |
+| Pico de memoria GPU en entrenamiento | 2,294 GB (Kaggle T4) |
+| Pico de memoria GPU en evaluacion | 0,795 GB |
 | Tiempo por paso | ~20,5 s (backward 57 %, forward 27 %, optimizador 15 %) |
-| Perplejidad tras compresion smallbite | 4,54; 3,30 tras ajuste fino de escalas |
-| Tamano comprimido | 56,1 MB (2,6328 bits/peso, 6,08x menor que 340,94 MB en bf16) |
+| Perplejidad tras compresion smallbite | 3,07 → 4,54 comprimido → 3,30 tras fine-tune de escalas |
+| Prueba de exactitud (paridad) | Perplejidad 11,75 frente a 11,75 con entrenamiento normal |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0,795 GB de pico medido en evaluacion con pesos bf16; el artefacto smallbite de 56,1 MB reduce aun mas el requisito.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; el entrenamiento se realizo en una Tesla T4 de Kaggle con 2,294 GB de pico.
-- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060 y superiores, e incluso en iGPU con memoria compartida suficiente.
-- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI. El unico runner publicado es `talk_smallbite.py`, especifico para el artefacto smallbite.
-- Latencia y throughput: no disponibles. El unico dato de tiempo es el de entrenamiento (~20,5 s por paso), no de inferencia.
+- VRAM estimada para inferencia: ~0,795 GB de pico en evaluación (medido en una T4 de Kaggle).
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM libre; el entrenamiento se realizó en una T4 gratuita de Kaggle.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna (GTX 1050, RTX 2060, RTX 3060, RTX 4090) y probablemente en CPU, dado el pico de 0,795 GB.
+- Opciones de despliegue: no se documenta integración con vLLM, llama.cpp, Ollama ni TGI; el repositorio incluye `talk_smallbite.py` como runner para el artefacto comprimido.
+- Latencia y throughput: no disponibles; el tiempo de paso de entrenamiento es de ~20,5 s por paso en T4, pero no se reportan métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Nivel | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| darklearn-150m | 170,4 M | 256 caracteres | Caracter | CC BY-SA 4.0 | Hugging Face, pesos por capa en bf16 y artefacto smallbite |
-| karpathy/tinyllamas (Stories-110M) | ~110 M | 2048 tokens | Subword (BPE) | MIT | Hugging Face, pesos estandar |
-| roneneldan/TinyStories-33M | ~33 M | 2048 tokens | Subword (BPE) | CDLA-Sharing-1.0 | Hugging Face |
+| darklearn-150m | 170,4 M | 256 caracteres | Char-level, entrenamiento layer-to-layer | CC BY-SA 4.0 | Hugging Face y GitHub |
+| TinyStories (modelos de referencia de Eldan y Li) | ~1 M a 33 M | Variable | Token-level, cuentos infantiles | No disponible en la información | No disponible en la información |
+| Microsoft L2L (2020) | No disponible | No disponible | Layer-to-layer como trabajo previo citado | No disponible | No disponible |
 
-La comparativa se limita a modelos de la misma escala y orientacion a texto narrativo simple. No hay datos de benchmarks comparativos publicados para darklearn-150m en la informacion disponible, por lo que no es posible establecer una comparacion cuantitativa de calidad. Las diferencias estructurales son claras: darklearn-150m opera a nivel de caracter con contexto de 256 caracteres, frente a los modelos TinyStories que usan tokenizacion BPE y contexto de 2048 tokens.
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Checkpoint temprano: solo 877 de 3.000 pasos planificados; el propio autor lo describe como prueba de concepto de que el metodo entrena un modelo que "habla".
-- Los prompts narrativos producen ingles legible, pero los prompts de conocimiento entran en bucles de repeticion (por ejemplo, "the state of the state of the state...").
-- Aprendio estilo de cuento, no hechos: el conocimiento factual es practicamente inexistente.
-- No esta ajustado por instrucciones, no es un chatbot y no tiene tuning de seguridad; puede generar contenido inapropiado sin filtros.
-- Contexto muy corto (256 caracteres), lo que impide mantener coherencia en textos largos.
-- Solo ingles; no hay soporte multilingue.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribucion y a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo en productos propietarios.
-- El artefacto smallbite emplea un formato propietario sin soporte en frameworks estandar; requiere el runner del autor.
-- El metodo layer-to-layer es aproximadamente 20,5 s por paso, muy lento frente a entrenamiento convencional; no es adecuado para iteracion rapida.
-- Riesgo de alucinacion alto en cualquier tarea que requiera conocimiento del mundo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la comunidad.
+- Checkpoint temprano: solo 877 de 3.000 pasos planificados; el autor lo describe explícitamente como prueba de concepto de que el método entrena un modelo que habla.
+- Aprendió estilo narrativo, no hechos: los prompts de conocimiento ("The Earth is", "Water is made of") entran en bucles repetitivos ("the state of the state of...").
+- No está ajustado por instrucciones, no es un chatbot y no tiene ajuste de seguridad.
+- Modelo a nivel de carácter con contexto de solo 256 caracteres, lo que limita la coherencia a frases cortas.
+- Solo inglés; no hay capacidades multilingües.
+- Riesgo alto de alucinación y repetición en dominios fuera de cuentos infantiles.
+- Licencia CC BY-SA 4.0: permite uso comercial con atribución y obligación de compartir derivados bajo la misma licencia; conviene revisar los términos antes de integrarlo en productos propietarios.
+- El artefacto comprimido smallbite degrada la perplejidad de 3,07 a 3,30 tras fine-tune de escalas; no es equivalente al modelo original.
+- Entrenado únicamente en hardware gratuito (Kaggle T4); no hay garantías de calidad para producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Uchiha80971/darklearn-150m
-- Repositorio del metodo (GitHub): https://github.com/UchihaTheGOD/darklearn
+- Hugging Face: https://huggingface.co/Uchiha80971/darklearn-150m
+- Repositorio GitHub: https://github.com/UchihaTheGOD/darklearn
+- Paper (Markdown): https://github.com/UchihaTheGOD/darklearn/blob/main/PAPER.md
+- Paper (PDF): https://github.com/UchihaTheGOD/darklearn/blob/main/PAPER.pdf
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
 - Dataset Simple Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

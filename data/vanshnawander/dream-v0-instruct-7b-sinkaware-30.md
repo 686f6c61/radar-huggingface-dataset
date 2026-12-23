@@ -2,87 +2,108 @@
 
 ## Resumen
 
-Dream-v0-Instruct-7B-SinkAware-30 es un checkpoint derivado de Dream-org/Dream-v0-Instruct-7B, un modelo de lenguaje de difusion (diffusion LM) de 7.615.616.512 parametros, al que se le ha aplicado una poda estructurada del 30 % con patron 3:10. El autor del checkpoint es vanshnawander y el modelo se publica en Hugging Face con codigo personalizado (custom_code) y pesos en formato safetensors.
+Dream-v0-Instruct-7B-SinkAware-30 es un checkpoint derivado de Dream-org/Dream-v0-Instruct-7B, un modelo de difusion para generacion de texto desarrollado por Dream-org, al que se le ha aplicado una poda estructurada del 30 % con patron 3:10 y un criterio de seleccion de pesos basado en "sink awareness". Lo publica el usuario vanshnawander como parte de una coleccion de checkpoints podados que incluye variantes de LLaDA y de Dream Base con la misma configuracion de calibracion.
 
-El modelo base Dream-v0-Instruct-7B pertenece a la familia Dream, desarrollada por Dream-org, que emplea un paradigma de generacion por difusion discreta en lugar de la decodificacion autorregresiva clasica: el modelo parte de una secuencia enmascarada y la desenmascara iterativamente. Este checkpoint concreto anade una tecnica de "sink-aware pruning" (poda consciente de los token sink) que preserva los canales y cabezas de atencion asociados a los token sink durante la poda, con el objetivo de mantener la calidad tras reducir la densidad de pesos.
+El modelo conserva la arquitectura de difusion del original (generacion por desruido iterativo en lugar de decodificacion autoregresiva) y el mismo tokenizador, con 7.615.616.512 parametros en los metadatos del Hub. Su interes es practico: permite evaluar cuanto rendimiento se pierde al eliminar el 30 % de los pesos en un modelo de difusion de 7B, algo poco explorado frente a la poda de transformers autoregresivos.
 
-La relevancia de este checkpoint es experimental: demuestra que es posible podar un modelo de difusion de 7B con un patron semi-estructurado 3:10 sin reentrenamiento completo, calibrando con WikiText-2 (128 secuencias de 2048 tokens, semilla 42), y que los pesos resultantes se pueden recargar y ejecutar con un forward pass correcto. No obstante, se trata de un modelo con 0 descargas y 0 likes en el momento de la consulta, sin licencia ni idiomas declarados, y sin benchmarks publicados.
+La ficha se redacta a partir de la informacion disponible en el Hub y la model card; no hay datos sobre licencia, idiomas, requisitos de despliegue ni comparativas oficiales con el modelo sin podar, por lo que esos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion discreta (diffusion LM, familia Dream), con poda estructurada 3:10 y sink-aware |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo safetensors sin cuantizar en el repo) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (con custom_code, requiere trust_remote_code=True) |
+| Arquitectura | Difusion para generacion de texto (Dream, no autoregresiva), con codigo personalizado (`trust_remote_code=True`) |
+| Parametros totales | 7.615.616.512 (segun metadatos del Hub; incluye los pesos tras poda del 30 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; la model card solo reporta evaluacion en BF16) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (repo de 15,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Dream-v0-Instruct-7B es un modelo de difusion para texto que genera secuencias mediante desenmascaramiento iterativo: en lugar de predecir el siguiente token de forma autorregresiva, predice tokens enmascarados en paralelo a lo largo de varios pasos de difusion. El checkpoint derivado mantiene esta arquitectura y aplica una poda estructurada del 30 % de los parametros con patron 3:10 (tres pesos conservados por cada diez, en grupos de diez), una poda semi-estructurada compatible con kernels dispersos en GPU.
+El checkpoint parte de Dream-org/Dream-v0-Instruct-7B en la revision `05334cb9faaf763692dcf9d8737c642be2b2a6ae`. Dream es un modelo de difusion discreta para texto: en lugar de predecir el siguiente token de forma autoregresiva, genera la secuencia completa mediante un proceso de desruido iterativo, lo que permite decodificacion en paralelo y control del numero de pasos de denoising. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
-La poda se realizo con la misma configuracion que los checkpoints LLaDA y Dream Base de la misma coleccion: calibracion con WikiText-2, 128 secuencias de 2048 tokens y semilla 42. La variante "SinkAware" indica que la seleccion de pesos a podar tiene en cuenta los token sink (tokens de atencion con activaciones de magnitud anomala que actuan como sumideros de atencion), de modo que se protegen las estructuras criticas asociadas a ellos. El autor indica que los pesos y el tokenizer se guardaron y verificaron con un forward pass tras la recarga, y que las metricas medidas estan en pruning_statistics.json. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO.
+La innovacion de esta variante es la poda estructurada: se elimina el 30 % de los pesos con un patron 3:10 (tres pesos no nulos de cada diez), guiado por un criterio "sink aware" que prioriza la preservacion de los canales o atenciones identificados como sumideros de informacion. La calibracion se realizo con WikiText-2, usando 128 muestras de 2048 tokens y semilla 42, la misma configuracion empleada en los checkpoints LLaDA y Dream Base de la coleccion. Las estadisticas medidas de la poda se guardan en `pruning_statistics.json`, y los pesos y el tokenizador se verificaron con una pasada forward tras recargar el modelo.
 
 ## Capacidades
 
-- Generacion de texto mediante difusion discreta con desenmascaramiento iterativo.
-- Razonamiento y generacion de codigo heredados del modelo base Dream-v0-Instruct-7B (no verificados en este checkpoint podado).
-- Seguimiento de instrucciones (variante Instruct del modelo base).
-- Capacidad de ejecutar inferencia con transformers.AutoModel.from_pretrained usando trust_remote_code=True.
-- No se ha documentado soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto mediante difusion discreta con desruido iterativo (no autoregresiva).
+- Razonamiento y conocimiento general evaluados en tareas de opcion multiple (ARC, BoolQ, OpenBookQA, PIQA, WinoGrande).
+- Aritmetica basica y problemas de matematicas de primaria (tinyGSM8k, con evaluacion en 5-shot).
+- Generacion de codigo no verificada: la model card menciona HumanEval en la configuracion de evaluacion, pero no reporta resultado.
+- Modelo instructivo: hereda el ajuste de instrucciones del checkpoint base Dream-v0-Instruct-7B.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre poda de modelos de difusion: el checkpoint sirve como punto de comparacion para estudiar el impacto de la poda 3:10 sink-aware frente a la poda uniforme en modelos de difusion de texto, usando WikiText-2 como conjunto de calibracion y evaluacion.
-- Despliegue con menor huella de memoria: al reducir un 30 % los parametros respecto al modelo base de 7.6B, permite probar inferencia en GPUs consumer de 24 GB (por ejemplo, RTX 4090) con cuantizacion adicional, aunque no hay datos de latencia publicados.
-- Experimentos de generacion no autorregresiva: util para comparar calidad y diversidad de la generacion por difusion frente a modelos autorregresivos del mismo tamano en tareas de generacion condicionada.
-- Prototipado de pipelines de desenmascaramiento iterativo: permite ajustar el numero de pasos de difusion y la estrategia de desenmascaramiento en un modelo mas ligero que el original.
-- Evaluacion de robustez de la atencion sink: al preservar explicitamente los token sink durante la poda, es un caso de estudio para medir si esa preservacion reduce la degradacion en tareas de contexto largo.
-- Base para fine-tuning ligero: al ser un checkpoint podado y verificado con forward pass, puede servir como inicializacion para experimentos de recuperacion de calidad (distillation o LoRA) sobre el modelo original.
+- Evaluacion de metodos de compresion: este checkpoint sirve como referencia para medir la degradacion de un modelo de difusion de 7B al aplicar poda estructurada 3:10, comparando sus perplexidades (C4 y WikiText-2) con las del modelo sin podar.
+- Investigacion en generacion no autoregresiva: permite estudiar el efecto de la poda sobre el proceso de desruido y sobre el numero de pasos necesarios para converger, un aspecto que no se puede analizar con transformers autoregresivos.
+- Clasificacion y respuesta a preguntas de opcion multiple: con resultados medidos en ARC-Challenge (59,1 % acc_norm), ARC-Easy (83,1 % acc_norm) y BoolQ (87,2 % acc), es utilizable como baseline en pipelines de evaluacion zero-shot.
+- Razonamiento aritmetico de baja dificultad: tinyGSM8k con 5-shot integrado alcanza 37,9 % de exact match, adecuado para prototipos de resolucion de problemas de primaria donde no se requiere precision alta.
+- Banco de pruebas de despliegue con codigo personalizado: al requerir `trust_remote_code=True`, sirve para validar integraciones de transformers con arquitecturas de difusion antes de pasar a modelos mayores.
+- Estudio de robustez de la poda sink-aware: comparando este checkpoint con las variantes LLaDA y Dream Base de la misma coleccion se puede aislar si el criterio de seleccion de pesos funciona igual en arquitecturas de difusion y en modelos de lenguaje convencionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona que las metricas medidas estan en pruning_statistics.json, pero no se incluyen valores en la model card proporcionada.
+Resultados reportados en la model card (BF16, semilla 42, MC=128, batch size 32, zero-shot salvo tinyGSM8k en 5-shot; HumanEval y tinyGSM8k con 512 tokens y 512 pasos de denoising):
+
+| Benchmark | Metrica | Valor |
+|---|---|---:|
+| ppl:c4 | perplexity | 22,381418 |
+| ppl:wikitext2 | perplexity | 16,253453 |
+| arc_challenge | acc | 0,554608 |
+| arc_challenge | acc_norm | 0,591297 |
+| arc_easy | acc | 0,824074 |
+| arc_easy | acc_norm | 0,831229 |
+| boolq | acc | 0,871560 |
+| openbookqa | acc | 0,304000 |
+| openbookqa | acc_norm | 0,430000 |
+| piqa | acc | 0,735582 |
+| piqa | acc_norm | 0,751360 |
+| tinyGSM8k | exact_match (strict) | 0,378881 |
+| tinyGSM8k | exact_match (flexible) | 0,378881 |
+| winogrande | acc | 0,681137 |
+
+No se han publicado en la informacion disponible los resultados de HumanEval ni los del modelo base sin podar, por lo que no es posible cuantificar la perdida exacta atribuible a la poda.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 15-16 GB solo para pesos (7.615.616.512 parametros x 2 bytes), mas activaciones y cache de atencion; en la practica se recomienda al menos 24 GB para secuencias largas.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 8 GB de pesos; en 4 bits: aproximadamente 4-5 GB de pesos.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para fp16 con contexto moderado; GPUs consumer de 16 GB solo con cuantizacion.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en fp16 con contexto limitado, y en GPUs de 12-16 GB con cuantizacion de 8 o 4 bits.
-- Opciones de despliegue: transformers con trust_remote_code=True (metodo documentado por el autor). No se ha documentado compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al ser un modelo de difusion con custom_code, el soporte en esos motores no esta garantizado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 15,2 GB solo para pesos (7,615 mil millones de parametros a 2 bytes), mas overhead de activaciones y KV cache; en la practica se recomienda al menos 24 GB para comodidad.
+- Cuantizacion a 8 bits: en torno a 8 GB de pesos; a 4 bits, en torno a 4 GB, aunque la model card no publica recetas de cuantizacion para este checkpoint.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX A6000 para BF16 sin restricciones; RTX 4090 (24 GB) es suficiente en BF16 con lotes pequenos.
+- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en BF16 y en GPUs de 12-16 GB si se cuantiza.
+- Opciones de despliegue: la model card solo indica carga con `transformers.AutoModel.from_pretrained(..., trust_remote_code=True)`. No hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI, y el codigo personalizado de difusion limita las opciones habituales.
+- Latencia y throughput: no disponibles. En modelos de difusion el coste depende del numero de pasos de denoising; la evaluacion uso 512 pasos para generaciones de 512 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dream-v0-Instruct-7B-SinkAware-30 (este) | 7.615.616.512 | no disponible | Diffusion LM podado 30 % (3:10) | no disponible | Hugging Face, 0 descargas |
-| Dream-org/Dream-v0-Instruct-7B (base) | ~7.6B | no disponible | Diffusion LM | no disponible en esta ficha | Hugging Face (modelo base oficial) |
-| LLaDA (checkpoint podado de la misma coleccion) | no disponible | no disponible | Diffusion LM podado | no disponible | Mencionado en la model card |
-| Dream Base (checkpoint podado de la misma coleccion) | no disponible | no disponible | Diffusion LM podado | no disponible | Mencionado en la model card |
+No se dispone de datos comparativos publicados en la informacion proporcionada para este checkpoint frente a alternativas. Como referencias de la misma coleccion y del mismo autor se mencionan los checkpoints podados de LLaDA y Dream Base con la misma configuracion de poda (WikiText-2, 128 x 2048 tokens, semilla 42), pero no se incluyen sus metricas. El modelo base sin podar es Dream-org/Dream-v0-Instruct-7B, del que tampoco se aportan resultados en esta ficha.
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de rendimiento ni de contexto para establecer diferencias cuantitativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Dream-v0-Instruct-7B-SinkAware-30 | 7,62 B (tras poda) | No disponible | No disponible | Hugging Face |
+| Dream-org/Dream-v0-Instruct-7B | No disponible | No disponible | No disponible | Hugging Face |
+| Variantes LLaDA y Dream Base podadas (misma coleccion) | No disponible | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion por la comunidad.
-- La poda del 30 % con patron 3:10 degrada la calidad respecto al modelo base; no se publican metricas que cuantifiquen esa degradacion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que consultar la licencia del modelo base Dream-org/Dream-v0-Instruct-7B antes de cualquier uso.
-- Idiomas no declarados: no hay garantia de soporte multilingue.
-- Requiere trust_remote_code=True, lo que implica ejecutar codigo personalizado del repositorio; riesgo de seguridad en entornos no confiables.
-- Al ser un modelo de difusion, la generacion no es autorregresiva y puede presentar incoherencias locales o repeticiones segun el numero de pasos de desenmascaramiento.
-- Riesgo de alucinacion no cuantificado; no hay evaluaciones de fidelidad publicadas.
-- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin verificar la configuracion del modelo base.
-- Soporte limitado en motores de inferencia habituales (vLLM, llama.cpp, Ollama) no confirmado.
+- La poda del 30 % con patron 3:10 introduce degradacion no cuantificada: no hay comparacion publicada con el modelo base, por lo que no se conoce la perdida real de calidad.
+- Perplexidades relativamente altas (22,38 en C4 y 16,25 en WikiText-2) que deben interpretarse con cautela al no existir linea base en la ficha.
+- Resultados debiles en OpenBookQA (43,0 % acc_norm) y tinyGSM8k (37,9 % exact match), lo que limita su uso en tareas de razonamiento complejo o matematicas.
+- Requiere `trust_remote_code=True`: el codigo personalizado de la arquitectura de difusion debe auditarse antes de ejecutarlo en entornos de produccion.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que consultar la licencia del modelo base Dream-org/Dream-v0-Instruct-7B.
+- Idiomas no disponibles: no hay garantia de soporte multilingue, y el modelo base esta orientado presumiblemente al ingles.
+- Longitud de contexto no disponible, lo que impide planificar casos de uso con ventanas largas.
+- Riesgo de alucinacion no evaluado en la model card; al ser un modelo de difusion, la generacion por desruido puede producir texto incoherente si el numero de pasos es insuficiente.
+- El checkpoint tiene 33 descargas y 0 likes: es un artefacto de investigacion sin validacion comunitaria ni mantenimiento garantizado.
+- No hay informacion sobre sesgos conocidos ni sobre el proceso de alineacion del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vanshnawander/Dream-v0-Instruct-7B-SinkAware-30
 - Modelo base: https://huggingface.co/Dream-org/Dream-v0-Instruct-7B
-- Revision del modelo base citada en la model card: commit 05334cb9faaf763692dcf9d8737c642be2b2a6ae
+- Revision del modelo base citada: `05334cb9faaf763692dcf9d8737c642be2b2a6ae`
+- Estadisticas de poda: `pruning_statistics.json` en el repositorio del checkpoint
+- Resultados crudos de evaluacion: directorio `eval/aea55dd92ca1ce04cf83db0de52f0095ab33f208/fcd7a3a2c0cc/` del repositorio

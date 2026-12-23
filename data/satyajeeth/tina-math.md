@@ -2,103 +2,111 @@
 
 ## Resumen
 
-TINA-Math es un modelo de lenguaje decoder-only de 5,84 millones de parámetros entrenado desde cero por Satyajeeth en una única máquina Apple Silicon con PyTorch MPS, sin cómputo de pago. Es una variante especializada en aritmética elemental de la familia TINA, diseñada para la tarea de continuación de problemas matemáticos de primaria que evalúa el Neo-Open-SLM Leaderboard (ArithMark-3, junto con HellaSwag, ARC y PIQA).
+TINA-Math es un modelo de lenguaje decoder-only de 5,85 millones de parametros, desarrollado por Satyajeeth y entrenado desde cero en una unica maquina Apple Silicon usando PyTorch MPS, sin computo de pago. Su arquitectura es una GPT-2 estandar (`GPT2LMHeadModel`) con 6 capas, dimension oculta de 256, 8 cabezas de atencion, vocabulario de 4096 tokens BPE a nivel de byte y una ventana de contexto de 256 tokens.
 
-El modelo parte de un preentrenamiento base estilo nanoGPT sobre FineWeb-Edu y WikiText (~1.100 millones de tokens) y se afina después con un corpus sintético de ~500.000 problemas aritméticos generados por plantillas, mezclado 70/30 con el corpus base. Su relevancia es fundamentalmente metodológica: demuestra hasta dónde se puede llevar un modelo de menos de 10 millones de parámetros en una tarea estrecha con hardware de consumo gratuito.
+El modelo esta especializado deliberadamente en aritmetica elemental: lee problemas matematicos cortos en formato de texto y continua con la respuesta numerica. Fuera de esa tarea se comporta como un LM diminuto entrenado desde cero, con rendimiento cercano al azar en benchmarks generales de lenguaje. Su relevancia radica en demostrar hasta donde se puede llevar un modelo de menos de 10 millones de parametros en aritmetica elemental con hardware de consumo gratuito, y en que su evaluacion se realiza con ArithMark-3.0, un benchmark disenado para separar modelos de este tamano.
 
-No es un modelo de propósito general. Fuera de la familia de tareas de continuación aritmética se comporta como un LM diminuto entrenado desde cero, con resultados cercanos al azar en la mayoría de benchmarks de lenguaje. El contexto es de solo 256 tokens.
+La ficha se basa en la informacion publicada en la model card y en los metadatos del Hub; los datos no disponibles se indican explicitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (estilo nanoGPT), embeddings atados |
-| Parametros totales | 5.839.360 |
+| Arquitectura | GPT-2 decoder-only estandar (`GPT2LMHeadModel`), sin `trust_remote_code` |
+| Parametros totales | 5.853.184 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor recomienda float32 para reproducir resultados) |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el repo ocupa 0,1 GB) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers, requiere trust_remote_code=True) |
-| Capas | 6 |
-| Dimension oculta | 256 |
-| Cabezas de atencion | 8 |
-| Vocabulario | 4096 (BPE a nivel de byte) |
-| Tamano del repo | 0,0 GB (metadatos del Hub) |
+| Formato de pesos | safetensors (libreria transformers) |
+| Capas / oculta / cabezas | 6 / 256 / 8 |
+| Vocabulario | 4096 (byte-level BPE) |
+| Embeddings atados | si (tying canonico de GPT-2) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de 6 capas, dimensión oculta 256, 8 cabezas de atención y embeddings atados, con un vocabulario de 4096 tokens BPE a nivel de byte. Se distribuye con un wrapper propio de `transformers` que exige `trust_remote_code=True`; ese código remoto conserva la cola de las entradas más largas que el contexto y devuelve logits de longitud completa e invariantes al batch.
+La arquitectura es una GPT-2 estandar sin modificaciones: 6 capas transformer, dimension oculta 256, 8 cabezas de atencion, embeddings atados y vocabulario de 4096 tokens byte-level BPE. Se carga con un `AutoModelForCausalLM.from_pretrained(...)` convencional, sin codigo personalizado.
 
-El entrenamiento tiene dos fases. La base se preentrenó desde cero (sin usar ningún modelo preentrenado previo) sobre FineWeb-Edu y WikiText, aproximadamente 1.100 millones de tokens, con contexto de 256 tokens. Después se afinó partiendo de ese checkpoint base con un corpus sintético de unas 500.000 preguntas aritméticas de primaria, mezclado aproximadamente 70/30 con el corpus de texto base para retener capacidad lingüística. Los problemas sintéticos se generan por plantillas de la misma familia de formato que ArithMark (suma, resta, multiplicación, división, dinero, medidas, tiempo, comparación, datos, fracciones, geometría, patrones y problemas de dos pasos), con nombres, números y unidades generados aleatoriamente.
+El pretraining base se realizo desde cero, al estilo nanoGPT, sobre FineWeb-Edu y WikiText, con contexto de 256 tokens y vocabulario de 4096 tokens. La linea de entrenamiento es completamente propia: no parte de ningun modelo preentrenado de terceros. Posteriormente se hizo un ajuste fino aritmetico partiendo del checkpoint base, sobre un corpus sintetico de problemas de matematicas elementales generados a partir de plantillas (suma, resta, multiplicacion, division, dinero, medidas, tiempo, comparacion, datos, fracciones, geometria, patrones y operaciones de dos pasos) con nombres, numeros y unidades generados aleatoriamente, mezclado con texto base para preservar la capacidad linguistica. Esta release anade una segunda pasada de ajuste fino con una mezcla sintetica ponderada hacia las categorias debiles del modelo (comparacion, dos pasos, fracciones, dinero, suma), lo que elevo ArithMark-3 de 69,0% a 75,4% acc_norm mientras las categorias fuertes (geometria, multiplicacion, patrones) se mantuvieron y la perdida de texto general no cambio.
 
-El autor declara controles de integridad: ningún ítem de benchmark se usa en el entrenamiento y la generación sintética se filtra contra el conjunto público de ArithMark-3 descartando contextos que coincidan exactamente. Como evidencia de que el modelo calcula y no memoriza, señala que la precisión escala con el espacio de operandos (multiplicación con rango pequeño de operandos ~96 %, suma con rango amplio de 2 a 3 dígitos ~53 %). No se menciona RLHF ni DPO.
+El autor indica que no se usan items de benchmark en entrenamiento: la generacion se comprueba contra el conjunto de test publico de ArithMark-3 y se descarta cualquier contexto generado que coincida exactamente con un contexto de test. El corpus sintetico completo y los generadores estan publicados en el dataset `Satyajeeth/tina-math-arithmetic-corpus`.
 
 ## Capacidades
 
-- Continuación de problemas aritméticos elementales en inglés: lee un enunciado corto y lo continúa con la respuesta numérica.
-- Aritmética de suma, resta, multiplicación, división, dinero, medidas, tiempo, comparación, datos, fracciones, geometría, patrones y problemas de dos pasos (familias de plantilla de ArithMark).
-- Generación de texto básica en inglés derivada del preentrenamiento base, con calidad muy limitada.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni razonamiento multi-paso fuera de los problemas de dos pasos de la familia aritmética.
-- Capacidad multilingüe: solo inglés.
-- No tiene visión, audio ni modo de razonamiento explícito (etiquetas think: no aplica).
+- Generacion de texto autoregresiva con continuacion de problemas aritmeticos elementales en ingles.
+- Resolucion de problemas de matematicas de primaria en formato de respuesta numerica: suma, resta, multiplicacion, division, dinero, medidas, tiempo, comparacion, datos, fracciones, geometria, patrones y operaciones de dos pasos.
+- Calculo sobre valores frescos: los numeros y nombres se aleatorizan en el entrenamiento, por lo que el modelo computa en lugar de memorizar respuestas.
+- Capacidad linguistica general muy limitada: comportamiento cercano al azar en benchmarks amplios de lenguaje.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso general, vision, audio ni modo de pensamiento.
+- Soporte multilingue: solo ingles.
 
 ## Casos de uso
 
-- Evaluación comparativa de modelos diminutos entrenados desde cero: sirve como referencia reproducible en el Neo-Open-SLM Leaderboard para medir hasta dónde llega un LM de 5,8 M de parámetros en ArithMark-3 con entrenamiento en hardware de consumo.
-- Investigación sobre currículos sintéticos de aritmética: el modelo permite estudiar cómo afecta la mezcla 70/30 entre datos sintéticos y texto base a la retención de capacidad lingüística frente a la precisión aritmética.
-- Estudio de escalado de precisión con el espacio de operandos: la diferencia entre ~96 % en multiplicación de rango pequeño y ~53 % en suma de 2 a 3 dígitos lo convierte en un caso práctico para analizar si un modelo pequeño calcula o memoriza.
-- Prototipado educativo de pipelines de evaluación: su script de reproducción con ArithMark-3 y lm-evaluation-harness (0-shot, `max_length=1024`) sirve para validar infraestructura de evaluación en CPU con float32.
-- Demostración de entrenamiento desde cero en Apple Silicon: el modelo documenta un flujo completo (preentrenamiento nanoGPT, fine-tuning sintético, publicación en el Hub) reproducible sin GPU dedicada.
-- Banco de pruebas de wrappers `transformers` con código remoto: su wrapper que trunca por la cola y devuelve logits invariantes al batch es útil para probar integraciones con `trust_remote_code=True` y evaluación con secuencias más largas que el contexto.
-- No es adecuado para atención al cliente, generación de código en producción, resumen, traducción ni ninguna tarea de texto general.
+- Evaluacion de modelos sub-10M en aritmetica: el modelo sirve como referencia reproducible para medir cuanto puede rendir un LM diminuto entrenado desde cero en tareas de matematicas elementales, usando ArithMark-3 como benchmark.
+- Investigacion sobre entrenamiento desde cero en hardware de consumo: permite reproducir el pipeline completo (pretraining, fine-tuning sintetico y evaluacion) en una sola maquina Apple Silicon con PyTorch MPS, sin coste de computo.
+- Generacion de corpus sinteticos para aritmetica: el modelo y el dataset asociado se usan para estudiar tecnicas de generacion de datos sinteticos con plantillas y aleatorizacion de valores, y para analizar el efecto de ponderar categorias debiles en el fine-tuning.
+- Ensayo de metodos de evaluacion con contexto corto: con solo 256 tokens de contexto, sirve para probar estrategias de truncado a la izquierda y manejo de continuaciones largas en harness de evaluacion como `lm-eval-harness`.
+- Prototipado de pipelines de inferencia ligeros: al cargarse con transformers estandar y ocupar 0,1 GB, es util para validar integraciones de text-generation-inference o endpoints compatibles en entornos de recursos muy limitados.
+- Demostracion educativa de arquitectura GPT-2: por su tamano reducido y su carga sin codigo personalizado, es adecuado para explicar el funcionamiento interno de un transformer decoder-only y su tokenizador BPE.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, estrictamente 0-shot:
+Resultados de ArithMark-3.0 (matematicas elementales de 4 opciones, azar 25%), verificados con `bencharithmark-3.py` sobre el conjunto completo de 1000 items:
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| ArithMark-3 | acc_norm (script oficial) | 69,00 % |
-| HellaSwag | acc_norm (lm-eval) | 27,48 % |
-| ARC-Easy | acc_norm (lm-eval) | 32,20 % |
-| ARC-Challenge | acc_norm (lm-eval) | 21,25 % |
-| PIQA | acc_norm (lm-eval) | 53,37 % |
-| Chance-normalized Intelligence Index (formula del board, Combined-ARC = media de ARC-Easy y ARC-Challenge) | indice | ≈ 13,8 |
+| Metrica | Resultado |
+|---|---|
+| acc_norm (normalizada por longitud, primaria) | 75,40% |
+| acc (bruta) | 76,10% |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible. Los JSON crudos de evaluación están en la carpeta `evals/` del repositorio.
+Desglose por categoria (acc_norm): geometry_area 98,1; geometry_perimeter 97,8; multiplication 94,6; patterns 94,3; data 83,7; division 83,3; measurement 77,6; time 76,4; two_step_add_subtract 76,1; money 73,4; comparison_difference 72,9; subtraction 70,1; fractions_counting 62,0; comparison 61,4; two_step_addition 57,9; addition 56,3; two_step_subtraction 53,1. El JSON bruto esta en `evals/`.
+
+Benchmarks de lenguaje (acc_norm), medidos sobre los conjuntos de validacion/test completos con el contexto nativo de 256 tokens y truncado a la izquierda de las continuaciones:
+
+| Benchmark | acc_norm | Azar |
+|---|---:|---:|
+| HellaSwag | 27,56 | 25 |
+| ARC-Easy | 31,31 | 25 |
+| ARC-Challenge | 21,50 | 25 |
+| PIQA | 53,26 | 50 |
+
+El autor advierte de que los leaderboards que reevaluan entradas miden estos numeros con su propio harness, por lo que pueden variar ligeramente segun el contexto y el truncado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en float32 (5,84 M de parámetros, ~23 MB de pesos) más el overhead de activaciones y del wrapper; el autor ejecuta la evaluación en CPU con `--device cpu --dtype float32`.
-- GPU recomendadas: no se requiere GPU; el entrenamiento original se hizo en una máquina Apple Silicon con PyTorch MPS. Cualquier GPU consumer (incluso integradas) es suficiente para inferencia.
-- Cabe en cualquier GPU consumer y en CPU; también en dispositivos de borde.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (vía documentada); no se documentan soportes de vLLM, llama.cpp, Ollama ni TGI, y el formato publicado es safetensors, no GGUF.
-- Latencia y throughput estimados: no disponible. El autor solo indica que la evaluación de benchmarks se ejecutó en CPU con `dtype=float32` y `batch_size=16` para lm-eval.
+- VRAM estimada para inferencia: el repo pesa 0,1 GB y el modelo tiene 5,85M de parametros; en float32 ocupa aproximadamente 23 MB de pesos, por lo que cabe en cualquier GPU consumer, CPU o incluso en memoria de un dispositivo movil.
+- GPU recomendadas: no requiere GPU dedicada; el autor lo entreno en una maquina Apple Silicon con PyTorch MPS. Cualquier RTX, A100 o H100 es sobredimensionado para este modelo.
+- Cabe en GPU consumer: si, en practicamente todas, incluidas las de gama de entrada.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM.from_pretrained(...)`; el tag incluye text-generation-inference y endpoints compatibles. No se documentan instrucciones especificas para llama.cpp, Ollama ni vLLM.
+- Latencia y throughput estimados: no disponible.
+- Reproduccion de la evaluacion: `python bencharithmark-3.py --model <path-or-hub-id> --tokenizer <path-or-hub-id> --no-trust-remote-code --device cpu --dtype float32 --max-context 256`.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la informacion disponible. Como referencia de categoría, el propio autor lo sitúa frente a otros modelos del Neo-Open-SLM Leaderboard (modelos open de menos de 10 M de parámetros entrenados desde cero), pero no se proporcionan cifras de esos competidores.
+No se han publicado en la informacion disponible comparativas directas con modelos de la misma categoria. Los modelos sub-10M entrenados desde cero son poco frecuentes en el ecosistema publico, y la model card no incluye una tabla comparativa con alternativas. Los datos disponibles se limitan a los resultados propios del modelo en ArithMark-3 y en benchmarks de lenguaje general.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TINA-Math | 5,84 M | 256 | Apache 2.0 | Hugging Face (`Satyajeeth/tina-math`) |
-| Alternativas del Neo-Open-SLM Leaderboard | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | ArithMark-3 acc_norm | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TINA-Math | 5.853.184 | 256 | 75,40% | Apache 2.0 | Hugging Face |
+| Alternativas sub-10M comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: fuera de la familia de tareas de continuación aritmética se comporta como un LM diminuto entrenado desde cero, con resultados cercanos al azar (HellaSwag 27,48 %, ARC-Challenge 21,25 %).
-- Contexto muy corto (256 tokens); las continuaciones de benchmark más largas requieren pasar `max_length=1024` al harness porque el wrapper conserva la cola de la entrada.
-- Solo inglés y vocabulario de 4096 tokens BPE a nivel de byte, lo que limita la cobertura léxica.
-- Riesgo de alucinación alto en cualquier uso fuera de la tarea aritmética; incluso dentro de ella, la precisión cae con operandos grandes (suma de 2 a 3 dígitos ~53 %).
-- Sesgos conocidos: no disponible; no hay análisis de sesgos publicado.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no es apto para producción ni para toma de decisiones downstream, según el propio autor.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio del autor; conviene revisarlo antes de desplegar.
-- No se documentan cuantizaciones ni formatos GGUF; el autor recomienda float32 para reproducir los resultados.
+- Contexto muy corto: solo 256 tokens, lo que limita la longitud de los problemas y de las conversaciones.
+- Especializacion estrecha: disenado para continuacion aritmetica; no es apto para generacion de texto general ni para tomar decisiones downstream.
+- Rendimiento cercano al azar en benchmarks generales de lenguaje (HellaSwag 27,56; ARC-Easy 31,31; ARC-Challenge 21,50; PIQA 53,26), por lo que no debe usarse como modelo de proposito general.
+- Solo ingles: no hay soporte multilingue documentado.
+- Riesgo de alucinacion: como todo LM, puede generar respuestas incorrectas; el desglose por categoria muestra un rendimiento desigual (98% en geometria frente a 53-56% en suma y resta de dos pasos).
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; el entrenamiento con datos sinteticos y FineWeb-Edu/WikiText puede heredar sesgos de esas fuentes.
+- Restricciones de licencia: Apache 2.0, que permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- Caveat para produccion: el modelo no esta pensado para uso en produccion; es una demostracion de investigacion. Los numeros en leaderboards pueden diferir ligeramente segun el harness y el manejo del truncado a 256 tokens.
+- El vocabulario de 4096 tokens hace que algunas continuaciones superen los 256 tokens, lo que obliga a truncar a la izquierda en evaluacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Satyajeeth/tina-math
-- Neo-Open-SLM Leaderboard: https://huggingface.co/spaces/AtomixLabs/Neo-Open-SLM-Leaderboard
-- Carpeta de evaluaciones del repositorio: https://huggingface.co/Satyajeeth/tina-math/tree/main/evals
+- Modelo en Hugging Face: https://huggingface.co/Satyajeeth/tina-math
+- Dataset del corpus aritmetico: https://huggingface.co/datasets/Satyajeeth/tina-math-arithmetic-corpus
+- DOI (Zenodo): https://doi.org/10.5281/zenodo.25543248
+- Resultados brutos de evaluacion: carpeta `evals/` del repositorio del modelo
+- Script de evaluacion ArithMark-3: `bencharithmark-3.py` (referenciado en la model card)

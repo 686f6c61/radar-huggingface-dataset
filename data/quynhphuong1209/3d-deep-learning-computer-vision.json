@@ -64,6 +64,31 @@
   "removal_pattern": null,
   "renamed_to": "quynhphuong1209/RehabMotion-Fusion-3D",
   "renamed_at": "2026-12-21T12:33:39.927Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Shoulder exercise reference agreement",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
+      "metric": "Dynamic fusion at 100% coverage, Mean fold balanced accuracy (%)",
+      "value": 61.83
+    },
+    {
+      "task": "Shoulder exercise reference agreement",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
+      "metric": "Dynamic fusion at 100% coverage, Pooled balanced accuracy (%)",
+      "value": 57.19
+    },
+    {
+      "task": "Shoulder exercise reference agreement",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
+      "metric": "Dynamic fusion at 100% coverage, Pooled accuracy (%)",
+      "value": 79.87
+    },
+    {
+      "task": "Shoulder exercise reference agreement",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
+      "metric": "Dynamic fusion at 100% coverage, Pooled macro-F1",
+      "value": 0.5717
+    }
+  ],
   "sources": []
 }

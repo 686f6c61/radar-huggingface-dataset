@@ -2,86 +2,98 @@
 
 ## Resumen
 
-`hardikm21/gemma-3-1b-it-hindi-ner-filtered-seed0` es un adaptador LoRA sobre el modelo base `google/gemma-3-1b-it` de Google, especializado en reconocimiento de entidades nombradas (NER) en hindi con salida en formato JSON. Lo desarrolla el usuario `hardikm21` y su funcion es transformar una frase en hindi en una estructura `{"entities": [{"text": "...", "type": "PER"}]}` con las entidades de tipo PER, ORG y LOC detectadas.
+`hardikm21/gemma-3-1b-it-hindi-ner-filtered-seed0` es un adaptador LoRA sobre el modelo base `google/gemma-3-1b-it` de Google, publicado por el usuario hardikm21, especializado en reconocimiento de entidades nombradas (NER) en hindi con salida en JSON. El adaptador devuelve las entidades de tipo PER (persona), ORG (organización) y LOC (localización) de una frase en hindi con el formato `{"entities": [{"text": "...", "type": "PER"}]}`.
 
-El adaptador se entrena sobre 40.000 filas del dataset `hardikm21/naamapadam-hi-ner-json` (derivado de `ai4bharat/naamapadam`) con LoRA de rango 16 sobre todas las proyecciones de atencion y MLP, optimizando solo la perdida sobre los tokens de respuesta. Es relevante porque demuestra un caso de ajuste fino ligero (71,3 minutos en una Tesla T4, pico de 9,1 GB) que convierte un modelo generativo pequeno de 1B en un extractor de entidades estructurado para un idioma de bajos recursos como el hindi.
+El modelo resuelve un problema muy concreto: extraer entidades estructuradas en hindi de forma fiable y en un formato consumible por programas, con un modelo de solo 1.000 millones de parámetros que puede ejecutarse en hardware modesto. Se entrenó con Unsloth y TRL sobre 40.000 filas del dataset `hardikm21/naamapadam-hi-ner-json` (derivado de `ai4bharat/naamapadam`), con un máximo de 256 tokens por ejemplo.
 
-El checkpoint seleccionado (`checkpoint-1250`) alcanza un F1 de entidades de 0,716 sobre 300 filas de validacion. El repositorio ocupa 0,1 GB y se publica bajo licencia Gemma.
+Su relevancia radica en la mejora medida frente al modelo base: pasa de un F1 global de 0,313 en zero-shot (31,5 % de JSON inválido) a 0,761 en el conjunto de test, con solo un 1,038 % de salidas JSON inválidas. El repositorio ocupa 0,1 GB y la licencia es la de Gemma.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Gemma 3 1B) con adaptador LoRA |
-| Parametros totales | No disponible (modelo base de 1B; el adaptador LoRA r=16 anade una fraccion no especificada) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (entrenamiento con max length 256 tokens) |
-| Tipos de cuantizacion | No disponible (entrenamiento e inferencia en float32 segun la model card) |
+| Arquitectura | Transformer decoder-only (modelo base `google/gemma-3-1b-it`) con adaptador LoRA (r=16, alpha=32, dropout 0) sobre todas las proyecciones de atención y MLP |
+| Parámetros totales | 1.000 millones en el modelo base (tamaño del adaptador LoRA no disponible) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud máxima usada en entrenamiento; contexto nativo del modelo base no disponible en la información proporcionada) |
+| Tipos de cuantización | No disponible (el adaptador se entrenó y se documenta en float32; no se especifican cuantizaciones publicadas) |
 | Idiomas soportados | Hindi (`hi`) |
-| Licencia | Gemma |
+| Licencia | gemma |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=16, alpha=32, dropout 0) aplicado sobre todas las proyecciones de atencion y MLP de `google/gemma-3-1b-it`. La perdida se calcula unicamente sobre los tokens de respuesta, de modo que el adaptador aprende a emitir el JSON de entidades sin alterar la distribucion del prompt. El entrenamiento usa 40.000 filas del dataset `hardikm21/naamapadam-hi-ner-json` (config `default`) con longitud maxima de 256 tokens, 1 epoca, tasa de aprendizaje 0,0002 con scheduler coseno y warmup del 3 %, batch 16x2, AdamW de 8 bits y semilla 0.
+El adaptador se aplica sobre `google/gemma-3-1b-it`, un transformer decoder-only de 1.000 millones de parámetros. El ajuste fino usa LoRA con rango 16, alpha 32 y dropout 0 sobre todas las proyecciones de atención y MLP, con la pérdida calculada únicamente sobre los tokens de la respuesta (loss on answer tokens only). El entrenamiento se realizó con Unsloth y TRL, en precisión float32 (Unsloth fuerza fp32 para Gemma 3 en GPUs sin bf16), durante 1 época, con learning rate 0,0002, scheduler coseno, warmup del 3 %, batch 16×2 y AdamW de 8 bits, con semilla 0.
 
-La precision fue float32 (Unsloth fuerza fp32 para Gemma 3 en GPUs sin bf16), con inferencia tambien en fp32. El entrenamiento se ejecuto en una Tesla T4 durante 71,3 minutos con un pico de 9,1 GB de memoria. La seleccion de checkpoint se hizo por mejor F1 de entidades sobre 300 filas de validacion sin usar el conjunto de test, eligiendo `checkpoint-1250` con F1 0,716. El proyecto usa Unsloth y TRL.
+Los datos de entrenamiento son 40.000 filas de la configuración `default` de `hardikm21/naamapadam-hi-ner-json`, con longitud máxima de 256 tokens. La selección de checkpoint se hizo por mejor F1 de entidades sobre 300 filas de validación (sin usar test), eligiendo `checkpoint-1250` con F1 0,716. El entrenamiento se ejecutó en una Tesla T4 durante 71,3 minutos con un pico de 9,1 GB de memoria. La variante `filtered` se compara en la model card con una variante `unfiltered`, lo que sugiere un filtrado del dataset de entrenamiento, aunque el criterio exacto de filtrado no está detallado en la información disponible.
 
 ## Capacidades
 
-- Extraccion de entidades nombradas en hindi con tipos PER (persona), ORG (organizacion) y LOC (localizacion).
-- Salida estructurada en JSON con el esquema `{"entities": [{"text": "...", "type": "..."}]}`.
-- Generacion de texto conversacional heredada del modelo base Gemma 3 1B-it.
-- Uso mediante `transformers` + `peft` con el prompt exacto de `src/infer.py` y decodificacion greedy.
-- No se documenta soporte de tool calling, agentes, vision ni modo de razonamiento en la informacion disponible.
+- Extracción de entidades nombradas en hindi de tipo PER, ORG y LOC.
+- Generación de salida estructurada en JSON con el esquema `{"entities": [{"text": "...", "type": "..."}]}`.
+- Generación de texto conversacional heredada del modelo base `gemma-3-1b-it` (pipeline `text-generation`, tag `conversational`).
+- Procesamiento de frases en hindi de hasta 256 tokens.
+- Inferencia con decodificación greedy usando el prompt exacto de `src/infer.py` del repositorio del proyecto.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Extraccion de entidades en articulos de prensa en hindi: el adaptador devuelve directamente un JSON con personas, organizaciones y lugares, listo para indexar en una base de datos o un motor de busqueda sin postprocesado adicional.
-- Anonimizacion de datos personales: al detectar entidades PER en texto hindi, se pueden enmascarar nombres antes de almacenar o compartir documentos, usando la salida JSON como lista de spans a sustituir.
-- Construccion de grafos de conocimiento: las entidades ORG y LOC extraidas de forma estructurada permiten poblar relaciones organizacion-ubicacion en pipelines de analisis documental.
-- Enriquecimiento de registros en back-office: procesar formularios o transcripciones en hindi y extraer automaticamente nombres de personas y organizaciones para completar campos estructurados.
-- Etiquetado asistido para anotadores humanos: el modelo preanota entidades en hindi y los anotadores solo revisan, reduciendo el coste de crear corpus NER.
-- Clasificacion y enrutado de consultas: extraer entidades LOC u ORG de mensajes de usuarios en hindi para dirigirlos al departamento o servicio correspondiente.
-- Investigacion en NLP para idiomas de bajos recursos: servir como linea base reproducible (semilla 0, dataset publico, hiperparametros documentados) para comparar estrategias de ajuste fino en hindi.
+- Extracción de entidades en pipelines de procesamiento de documentos en hindi: el adaptador convierte frases en JSON con entidades PER/ORG/LOC, lo que permite indexar nombres de personas, organizaciones y lugares en bases de datos o motores de búsqueda sin postprocesado complejo.
+- Enriquecimiento de corpus periodísticos en hindi: dado un artículo, se segmenta en frases de hasta 256 tokens y se extraen entidades para construir grafos de entidades o etiquetar noticias por persona, organización y localización.
+- Anonimización y moderación de contenido: la detección de nombres de persona (PER) y organizaciones (ORG) permite enmascarar datos personales en textos en hindi antes de almacenarlos o compartirlos.
+- Análisis de atención al cliente en hindi: extraer nombres de productos, organizaciones y localizaciones de transcripciones o mensajes para clasificar y enrutar tickets.
+- Etiquetado asistido de datasets: el modelo puede preanotar entidades en hindi para que anotadores humanos revisen, reduciendo el coste de creación de corpus NER.
+- Integración en servicios de extracción de información con hardware limitado: al ser un adaptador sobre un modelo de 1.000 millones de parámetros con pico de entrenamiento de 9,1 GB en T4, es viable desplegarlo en GPUs de gama media o en entornos con cuantización del modelo base.
+- Búsqueda semántica sobre documentos en hindi: las entidades extraídas pueden usarse como facetas de filtrado en un sistema de recuperación de información.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| F1 de entidades (validacion, 300 filas) | 0,716 (checkpoint-1250) |
-| F1 de entidades en test | No disponible en la informacion proporcionada (remite al README del repositorio del proyecto) |
+Resultados en el conjunto de test de `naamapadam-hi` (867 frases etiquetadas por humanos). Coincidencia estricta de entidad (texto + tipo tras normalización NFC y de espacios); JSON inválido cuenta como cero entidades. Intervalos de confianza: 1.000 remuestreos bootstrap de las frases de test.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Modelo | PER F1 | ORG F1 | LOC F1 | F1 global | IC 95 % F1 global | JSON inválido % |
+|---|---|---|---|---|---|---|
+| base zero-shot | 0,325 | 0,286 | 0,321 | 0,313 | [0,287, 0,338] | 31,488 |
+| base 4-shot | 0,440 | 0,407 | 0,391 | 0,417 | [0,393, 0,443] | 13,610 |
+| filtered_seed0 (este adaptador) | 0,788 | 0,685 | 0,794 | 0,761 | [0,735, 0,785] | 1,038 |
+| filtered_seed1 | 0,799 | 0,712 | 0,806 | 0,777 | [0,755, 0,800] | 0,346 |
+| unfiltered_seed0 | 0,775 | 0,678 | 0,784 | 0,751 | [0,725, 0,778] | 0,807 |
+| filtered (media ± sd, 2 semillas) | 0,793 ± 0,008 | 0,699 ± 0,019 | 0,800 ± 0,009 | 0,769 ± 0,011 | – | 0,692 ± 0,489 |
+
+Validación (300 filas, sin test): mejor checkpoint `checkpoint-1250` con F1 0,716.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el entrenamiento alcanzo un pico de 9,1 GB en float32 sobre una Tesla T4; la inferencia en fp32 del modelo base de 1B mas el adaptador deberia situarse en un rango similar o inferior (no se documenta una cifra exacta de inferencia).
-- GPU recomendadas: cualquier GPU con al menos ~10 GB de VRAM para fp32; Tesla T4 validada en entrenamiento.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas (por ejemplo RTX 3060 12 GB, RTX 4070) en fp32; no se documentan pesos cuantizados.
-- Opciones de despliegue: `transformers` + `peft` (metodo documentado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita en la model card; el entrenamiento tuvo un pico de 9,1 GB en una Tesla T4 (float32). La inferencia del modelo base de 1.000 millones de parámetros en float32 requiere aproximadamente 4 GB de pesos, más overhead de activaciones y contexto.
+- GPU recomendadas: Tesla T4 (hardware usado en entrenamiento, 9,1 GB de pico); cualquier GPU con al menos ~10 GB de VRAM para reproducir el entrenamiento en fp32.
+- GPU de consumo: no se documenta explícitamente, pero un modelo base de 1.000 millones de parámetros en cuantización de 4 bits (no publicada en este repo) cabría en GPUs de consumo de 8 GB o más. Requiere verificar compatibilidad del adaptador LoRA con el modelo base cuantizado.
+- Opciones de despliegue: PEFT + Transformers (documentado en la model card con `PeftModel.from_pretrained` sobre `google/gemma-3-1b-it` en float32). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
+- Nota: el adaptador debe usarse con el prompt exacto de `src/infer.py` del repositorio del proyecto y decodificación greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `hardikm21/gemma-3-1b-it-hindi-ner-filtered-seed0` | Base 1B + LoRA r=16 | No disponible | NER hindi a JSON | Gemma | Hugging Face (0 descargas) |
-| `google/gemma-3-1b-it` | 1B | No disponible | Modelo generativo generalista | Gemma | Hugging Face |
-| Modelos NER de `ai4bharat/naamapadam` | No disponible | No disponible | Etiquetado de entidades sobre Naamapadam | No disponible | Hugging Face / proyecto AI4Bharat |
+| Modelo | Parámetros | Contexto | F1 global (naamapadam-hi test) | JSON inválido % | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| gemma-3-1b-it base zero-shot | 1.000 M | 256 tokens (entrenamiento) | 0,313 | 31,488 | gemma | Hugging Face |
+| gemma-3-1b-it base 4-shot | 1.000 M | 256 tokens (entrenamiento) | 0,417 | 13,610 | gemma | Hugging Face |
+| Este adaptador (filtered_seed0) | 1.000 M + LoRA | 256 tokens | 0,761 | 1,038 | gemma | Hugging Face |
+| Adaptador filtered_seed1 | 1.000 M + LoRA | 256 tokens | 0,777 | 0,346 | gemma | Hugging Face |
+| Adaptador unfiltered_seed0 | 1.000 M + LoRA | 256 tokens | 0,751 | 0,807 | gemma | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
+No se dispone de comparativas con modelos NER dedicados de terceros (por ejemplo, modelos basados en BERT o XLM-R para hindi) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo cubre hindi (`hi`) y las etiquetas PER, ORG y LOC; no se documentan otras categorias de entidades.
-- La evaluacion publicada se limita a 300 filas de validacion (F1 0,716); el rendimiento en test no se incluye en la informacion disponible.
-- Requiere el prompt exacto de `src/infer.py` y decodificacion greedy; desviarse de ese formato puede degradar la salida JSON.
-- Riesgo de alucinacion inherente al modelo base generativo: puede emitir entidades no presentes en el texto o JSON mal formado en entradas fuera de distribucion.
-- Licencia Gemma: existen restricciones y obligaciones especificas para uso comercial que deben revisarse antes de desplegar en produccion.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion independiente.
-- Entrenado con longitud maxima de 256 tokens, por lo que frases largas pueden truncarse.
-- Precision float32 en inferencia: mayor consumo de memoria que alternativas en bf16 o cuantizadas.
+- El adaptador está entrenado exclusivamente para hindi (`hi`); su rendimiento en otros idiomas no está documentado.
+- La longitud máxima de entrenamiento es de 256 tokens; frases más largas deben segmentarse antes de la inferencia.
+- La salida JSON inválida se produce en aproximadamente el 1,038 % de las frases de test (frente al 31,488 % del base zero-shot), por lo que en producción conviene validar el JSON y aplicar un fallback.
+- El rendimiento en ORG (F1 0,685) es notablemente inferior al de PER (0,788) y LOC (0,794); las organizaciones son la categoría más difícil para este adaptador.
+- La variabilidad entre semillas es pequeña pero existente: F1 global 0,769 ± 0,011 entre las dos semillas filtradas, con ORG variando 0,699 ± 0,019.
+- La licencia es la de Gemma; es necesario revisar los términos de la licencia de Gemma para uso comercial y redistribución.
+- El adaptador requiere el prompt exacto de `src/infer.py` y decodificación greedy; desviarse del prompt puede degradar el formato de salida.
+- El modelo base puede heredar sesgos de sus datos de entrenamiento; no se documenta un análisis de sesgos específico para este adaptador.
+- Riesgo de alucinación de entidades no presentes en el texto: no se documenta una evaluación específica de falsos positivos más allá del F1 estricto.
+- El repositorio tiene solo 34 descargas y 0 likes, lo que indica un uso muy limitado y poca validación comunitaria.
 
 ## Enlaces
 
@@ -89,3 +101,4 @@ No se dispone de datos de rendimiento de los modelos comparables en la informaci
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
 - Dataset de entrenamiento: https://huggingface.co/datasets/hardikm21/naamapadam-hi-ner-json
 - Dataset original: https://huggingface.co/datasets/ai4bharat/naamapadam
+- Repositorio del proyecto (referenciado en la model card, URL no disponible en la información proporcionada): `src/infer.py` y README con análisis de errores y varianza

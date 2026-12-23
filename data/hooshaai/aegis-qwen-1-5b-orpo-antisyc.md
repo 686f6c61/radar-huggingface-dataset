@@ -2,92 +2,100 @@
 
 ## Resumen
 
-Hooshaai/aegis-qwen-1.5b-orpo-antisyc es un adaptador LoRA (PEFT) publicado por Hooshaai sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct, entrenado mediante Odds Ratio Preference Optimization (ORPO) con el objetivo declarado de reducir la adulación (sycophancy) del modelo cuando se le somete a encuadres adversarios. El proyecto se enmarca dentro de la línea "AEGIS" del autor, que incluye el dataset Hooshaai/aegis-anti-sycophancy y un Space de arquitectura y evaluación (Hooshaai/RL_AEGIS).
+Hooshaai/aegis-qwen-1.5b-orpo-antisyc es un adaptador LoRA/PEFT publicado por Hoosha AI sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Su objetivo es reducir la adulacion (sycophancy) del modelo, es decir, la tendencia a dar la razon al usuario cuando este plantea una premisa sesgada o adversarial. El adaptador se ha entrenado con Odds Ratio Preference Optimization (ORPO) sobre el dataset Hooshaai/aegis-anti-sycophancy, dentro de la linea de investigacion AEGIS de la organizacion, centrada en robustez epistemica y anti-sycophancy.
 
-El adaptador no es un modelo completo: se carga sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros con ventana de contexto de 32.768 tokens y licencia Apache 2.0. El adaptador en sí se distribuye bajo licencia MIT, con configuración LoRA (lora_alpha 16, lora_dropout 0.05, inference_mode true). El repositorio ocupa 0.0 GB y registra un volumen muy bajo de descargas (7) y 0 likes en el momento de la consulta.
+El modelo hereda del base Qwen2.5-1.5B-Instruct una arquitectura transformer decoder-only de 1.500 millones de parametros, con una ventana de contexto nativa de 32.768 tokens (ampliable a 131.072 en la familia Qwen2.5). El adaptador es de tipo LoRA con rango 16 y alpha 16, y se distribuye como pesos PEFT en safetensors, por lo que requiere cargar primero el modelo base y aplicar el adaptador encima.
 
-Es relevante porque aborda un problema concreto de alineación —la tendencia de los modelos de lenguaje a dar la razón al usuario incluso cuando este plantea premisas incorrectas— mediante una técnica de preferencia sin modelo de recompensa separado (ORPO). No obstante, el propio autor marca el estado de evaluación como "Experimental / Unbenchmarked": el checkpoint y la configuración han sido auditados, pero no hay puntuaciones reproducibles publicadas sobre conjuntos de evaluación retenidos.
+Es relevante ahora porque la adulacion es un fallo de alineacion dificil de medir y de corregir, y este checkpoint propone una receta concreta (ORPO sobre pares de preferencia anti-sycophancy) sobre un modelo pequeno y desplegable en hardware de consumo. No obstante, el propio autor lo marca como experimental y sin benchmarks reproducibles publicados, por lo que debe tratarse como una pieza de investigacion mas que como un modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-1.5B-Instruct) + adaptador LoRA/PEFT |
-| Parámetros totales | 1.500 millones en el modelo base; el adaptador LoRA añade un número no disponible de parámetros |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantización | No disponible en la información proporcionada (el adaptador se distribuye en safetensors; el base admite cuantización estándar de Qwen2.5) |
-| Idiomas soportados | Inglés (etiqueta `en` en la model card; los idiomas del modelo base Qwen2.5 incluyen más, pero no se detallan aquí) |
-| Licencia | MIT (adaptador); el modelo base Qwen2.5-1.5B-Instruct se distribuye bajo Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, librería `peft`) |
-| Librería | peft |
-| Pipeline | text-generation |
-| Dataset de entrenamiento | Hooshaai/aegis-anti-sycophancy |
-| Tamaño del repositorio | 0.0 GB |
-| Descargas / likes | 7 / 0 |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (PEFT) |
+| Parametros totales | 1.500 millones (modelo base Qwen2.5-1.5B-Instruct) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens nativos en Qwen2.5 (hasta 131.072 en la familia) |
+| Tipos de cuantizacion | no disponible en la model card; el base admite bfloat16, float16, int8 e int4 (GPTQ/AWQ/GGUF) |
+| Idiomas soportados | ingles (segun la model card); el base Qwen2.5 soporta multilingue |
+| Licencia | MIT |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA; requiere el base en safetensors) |
+| Rango LoRA (r) | 16 |
+| LoRA alpha | 16 |
+| LoRA dropout | 0.05 |
+| Modo de inferencia | inference_mode: true |
+| Dataset de alineacion | Hooshaai/aegis-anti-sycophancy |
+| Metodo de alineacion | ORPO (Odds Ratio Preference Optimization) |
+| Tamano del repo | 0.0 GB (adaptador ligero) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros con atención de contexto completo estándar y ventana de 32.768 tokens. El adaptador es un LoRA configurado con lora_alpha 16, lora_dropout 0.05 y modo de inferencia activado; la model card no detalla el rango (rank), las capas objetivo ni el número exacto de parámetros entrenables.
+El modelo es un adaptador LoRA de rango 16 y alpha 16 (dropout 0.05) montado sobre Qwen/Qwen2.5-1.5B-Instruct. Qwen2.5 es una familia de transformers decoder-only con atencion causal, RoPE, GQA (grouped-query attention) y normalizacion RMSNorm, entrenada originalmente por Alibaba Qwen con un corpus de 18 billones de tokens segun la documentacion publica de la familia. El adaptador no modifica la arquitectura, sino que anade matrices de bajo rango en las capas de atencion y MLP seleccionadas por la configuracion PEFT.
 
-El entrenamiento se realizó mediante Odds Ratio Preference Optimization (ORPO), una técnica de alineación que combina el ajuste supervisado y la optimización de preferencias en un único objetivo, sin necesidad de un modelo de recompensa separado. El dataset empleado es Hooshaai/aegis-anti-sycophancy, orientado a reducir la adulación bajo encuadres adversarios. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas adicionales de RLHF o DPO. El autor sí indica que existe un Space asociado (Hooshaai/RL_AEGIS) para arquitectura y evaluación, pero no se describen sus resultados.
+El entrenamiento de alineacion usa ORPO, un metodo de optimizacion de preferencias que combina la perdida de likelihood de la respuesta preferida con un termino de odds ratio que penaliza la respuesta rechazada, sin necesidad de un modelo de recompensa separado ni de una fase de SFT previa. Se aplica sobre el dataset Hooshaai/aegis-anti-sycophancy, disenado para pares de respuestas donde una mantiene la postura correcta frente a una premisa adversarial del usuario y la otra cede ante ella. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, hiperparametros de optimizacion ni si hubo fases adicionales de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline text-generation, etiqueta conversational).
-- Mitigación de sycophancy: el objetivo declarado es que el modelo no dé la razón al usuario cuando este plantea premisas incorrectas o encuadres adversarios.
-- Razonamiento y respuesta a instrucciones heredados de Qwen2.5-1.5B-Instruct (no se detallan capacidades específicas adicionales en la model card).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada (depende del modelo base, pero no se confirma en esta ficha).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: la model card solo declara inglés (`en`); no se confirman otros idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Generacion de texto conversacional en ingles, heredada de Qwen2.5-1.5B-Instruct.
+- Razonamiento de varios pasos y matematicas basicas (capacidades del base Qwen2.5-1.5B-Instruct).
+- Generacion de codigo en lenguajes habituales, con soporte de instrucciones estructuradas del base.
+- Resistencia a la adulacion: el adaptador esta entrenado para no dar la razon al usuario cuando este plantea una premisa falsa o sesgada, manteniendo la correccion factual.
+- Soporte de tool calling / function calling: heredado del base Qwen2.5-Instruct, que incluye plantillas de chat con soporte de herramientas.
+- Capacidades de agente y razonamiento multi-paso: limitadas por el tamano de 1.5B, pero disponibles via el base.
+- Capacidades multilingues: la model card declara solo ingles; el base Qwen2.5 soporta varios idiomas, aunque el adaptador no se ha evaluado en ellos.
+- Modo thinking: no disponible en este adaptador (Qwen2.5-Instruct no incluye modo de razonamiento explicito con etiquetas think; eso llega en QwQ y Qwen3).
 
 ## Casos de uso
 
-- Evaluación de alineación anti-sycophancy: usar el adaptador como punto de partida para experimentos de investigación sobre cómo reducir la adulación en modelos pequeños, comparando respuestas con y sin adaptador sobre el mismo base Qwen2.5-1.5B-Instruct.
-- Asistentes de revisión crítica: integrar el modelo en un flujo donde el usuario propone una idea y se espera una evaluación honesta; el adaptador está entrenado precisamente para no validar premisas erróneas bajo encuadres adversarios.
-- Educación y tutoría: un tutor que debe corregir al estudiante cuando este afirma algo incorrecto, en lugar de reforzar el error por complacencia; el contexto de 32.768 tokens permite mantener el historial de la conversación.
-- Prototipado en entornos con recursos limitados: al ser un adaptador sobre un modelo de 1.5B, puede desplegarse en GPU de consumo (por ejemplo, RTX 3060/4060 con cuantización) para pruebas de concepto de alineación sin infraestructura de servidor.
-- Investigación reproducible de ORPO: el adaptador sirve como referencia práctica de cómo aplicar ORPO con PEFT/LoRA sobre un modelo pequeño y un dataset de preferencias concreto.
-- Filtrado de respuestas en pipelines de datos: usar el modelo como clasificador o generador de contraargumentos para detectar y corregir respuestas aduladoras en conjuntos de datos conversacionales antes de entrenar otros modelos.
+- Moderacion de afirmaciones del usuario en asistentes tecnicos: el adaptador puede usarse para que el asistente corrija premisas erroneas ("este codigo es seguro, verdad?") en lugar de validarlas, util en soporte a desarrolladores donde la adulacion induce errores en cascada.
+- Evaluacion de robustez epistemica en investigacion: sirve como checkpoint de referencia para medir cuanto reduce ORPO la tasa de acuerdo con premisas adversariales frente al base sin adaptar, usando el dataset aegis-anti-sycophancy como conjunto de prueba.
+- Asistentes de estudio y tutoria: en un tutor automatico, el modelo debe senalar errores conceptuales del alumno en vez de reforzarlos; el adaptador esta orientado precisamente a ese patron de interaccion.
+- Revision de argumentos en entornos de debate o fact-checking asistido: el modelo puede mantener una postura critica ante afirmaciones sesgadas, con la salvedad de que su conocimiento factual esta limitado por el base de 1.5B.
+- Despliegue en hardware de consumo para prototipos: al ser un adaptador sobre un modelo de 1.5B, cabe en GPUs consumer (RTX 3060/4060 en cuantizacion 4 bits) y permite iterar sobre la receta de alineacion sin infraestructura grande.
+- Generacion de respuestas en pipelines de chat con contexto largo: los 32.768 tokens nativos del base permiten conversaciones multi-turno extensas, utiles en atencion al cliente donde el historial es largo y el modelo debe no ceder ante quejas o presiones del usuario.
+- Base para experimentos de alineacion reproducibles: al ser MIT y PEFT, se puede reentrenar o fusionar con el base para comparar ORPO frente a DPO o RLHF en el mismo dataset anti-sycophancy.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente el estado "Experimental / Unbenchmarked": el checkpoint y la configuración han sido auditados, pero la puntuación formal reproducible sobre conjuntos de evaluación retenidos está pendiente de publicación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente el estado "Experimental / Unbenchmarked" y que la evaluacion formal en held-out esta pendiente de publicacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1.5B en bfloat16 requiere aproximadamente 3 GB de VRAM solo para pesos; con el adaptador LoRA y overhead de activaciones, el rango práctico es de 4 a 6 GB. Con cuantización de 4 bits (por ejemplo, bitsandbytes) puede bajar a unos 1,5-2,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para bfloat16 (RTX 3060, RTX 4060, RTX 4070); A100/H100 no son necesarias para este tamaño, aunque pueden usarse para evaluación por lotes.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores con cuantización, y en GPUs de 8 GB o más en bfloat16.
-- Opciones de despliegue: el adaptador se carga con `peft` + `transformers` (ver snippet de la model card). Para servir el modelo fusionado (merge del adaptador con el base) pueden usarse vLLM, TGI o llama.cpp/Ollama tras convertir a GGUF; no se documenta un procedimiento específico en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 3 GB en bfloat16/float16 para el base de 1.5B mas el adaptador (que anade decenas de MB); en cuantizacion 4 bits (GGUF Q4_K_M o GPTQ) baja a unos 1,0-1,5 GB.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para bfloat16; RTX 3060, RTX 4060, RTX 4090, A100, H100 son suficientes y en la mayoria de casos sobradas para el tamano.
+- Cabe en GPU consumer: si, en RTX 3060/4060/4070 y superiores, e incluso en GPUs integradas con 8 GB de memoria unificada en cuantizacion 4 bits.
+- Opciones de despliegue: transformers + peft (ruta oficial de la model card), vLLM y TGI tras fusionar el adaptador con el base (merge_and_unload), llama.cpp/Ollama tras convertir a GGUF, y LM Studio para pruebas locales.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; para un 1.5B en bfloat16 sobre RTX 4090 se espera del orden de decenas de tokens por segundo, pero no hay medicion publicada para este adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque de alineación | Licencia | Estado de benchmarks |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hooshaai/aegis-qwen-1.5b-orpo-antisyc | 1.5B (base) + LoRA | 32.768 tokens | ORPO anti-sycophancy | MIT (adaptador) / Apache 2.0 (base) | Experimental / Unbenchmarked |
-| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | 32.768 tokens | SFT + RLHF estándar de Qwen | Apache 2.0 | Benchmarks publicados por Qwen |
-| Otros adaptadores LoRA de alineación sobre Qwen2.5-1.5B | 1.5B (base) + LoRA | 32.768 tokens | Variable (DPO, ORPO, etc.) | Variable | No disponible |
+| Hooshaai/aegis-qwen-1.5b-orpo-antisyc | 1.5B + LoRA | 32.768 | Anti-sycophancy via ORPO | MIT | Hugging Face (adaptador PEFT) |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | 32.768 | Instrucciones generales | Apache 2.0 (familia Qwen2.5) | Hugging Face |
+| Qwen/Qwen2.5-1.5B (base) | 1.5B | 32.768 | Modelo base sin alinear | Apache 2.0 | Hugging Face |
+| Modelos anti-sycophancy comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo base Qwen2.5-1.5B-Instruct es la referencia directa: mismo tamaño y contexto, pero sin el ajuste anti-sycophancy y con benchmarks oficiales publicados. No se dispone de datos comparativos de rendimiento del adaptador frente a alternativas de la misma categoría en la información proporcionada.
+No se conocen en la informacion proporcionada adaptadores equivalentes de anti-sycophancy sobre Qwen2.5-1.5B con los que comparar directamente; la comparativa natural es contra el propio base Qwen2.5-1.5B-Instruct sin adaptar, que es el punto de partida de la receta.
 
 ## Limitaciones y advertencias
 
-- Sin benchmarks publicados: el estado "Experimental / Unbenchmarked" implica que no hay evidencia reproducible de mejora frente al modelo base; no debe asumirse una ganancia de rendimiento sin evaluarla.
-- Riesgo de alucinación: heredado del modelo base Qwen2.5-1.5B-Instruct; el adaptador no incorpora mecanismos de verificación factual.
-- Sesgos conocidos: no se documentan en la información disponible; al entrenarse solo en inglés y sobre un dataset específico, el comportamiento anti-sycophancy puede no generalizar a otros dominios o idiomas.
-- Limitaciones de idioma: la model card declara únicamente inglés; el uso en castellano no está validado.
-- Restricciones de licencia: el adaptador es MIT, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia (Apache 2.0) cuyos términos deben respetarse al redistribuir el modelo fusionado.
-- Uso en producción: el autor no recomienda explícitamente su uso productivo; el volumen de descargas (7) y la ausencia de evaluación formal sugieren que es un artefacto de investigación.
-- Dependencia de PEFT: requiere cargar el modelo base y aplicar el adaptador; el repositorio no incluye pesos fusionados, lo que añade una dependencia y un paso extra en el despliegue.
-- Caveat de seguridad: reducir la sycophancy puede, en algunos casos, aumentar la confrontación con el usuario; no se documenta el equilibrio alcanzado.
+- Estado experimental: la model card declara "Experimental / Unbenchmarked"; no hay evaluacion held-out publicada, por lo que no se puede afirmar que reduzca la sycophancy sin degradar otras capacidades.
+- Riesgo de alucinacion: heredado del base de 1.5B, con conocimiento factual limitado; el adaptador no corrige errores factuales, solo la tendencia a ceder ante premisas del usuario.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el base Qwen2.5 tiene sesgos documentados en su model card original.
+- Limitaciones de idioma: la model card declara solo ingles; el comportamiento del adaptador en castellano u otros idiomas no esta evaluado.
+- Restricciones de licencia: el adaptador es MIT, pero el modelo base Qwen2.5-1.5B-Instruct se distribuye bajo Apache 2.0, por lo que el uso comercial debe cumplir ambas licencias.
+- Caveat de despliegue: al ser un adaptador PEFT, no es un modelo autonomo; hay que cargar el base y aplicar el adaptador, o fusionarlos antes de exportar a GGUF/vLLM.
+- Riesgo de sobrecorreccion: un adaptador entrenado para no dar la razon puede volverse excesivamente confrontacional en conversaciones normales; no hay datos publicados sobre ese trade-off.
+- El repo tiene tamano 0.0 GB y 47 descargas, lo que sugiere un checkpoint ligero y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hooshaai/aegis-qwen-1.5b-orpo-antisyc
-- Dataset de entrenamiento: https://huggingface.co/datasets/Hooshaai/aegis-anti-sycophancy
-- Space de arquitectura y evaluación: https://huggingface.co/spaces/Hooshaai/RL_AEGIS
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Política de uso de IA del autor (AIP-2, TM-AIP v1.1): https://tahamajlesi.me/ai-policy/
+- Dataset de alineacion: https://huggingface.co/datasets/Hooshaai/aegis-anti-sycophancy
+- Space de evaluacion: https://huggingface.co/spaces/Hooshaai/RL_AEGIS
+- Organizacion Hoosha AI: https://huggingface.co/Hooshaai
+- GitHub: https://github.com/Hooshaai
+- Blog de investigacion: https://hooshaai.substack.com/
+- Politica de uso de IA del autor: https://tahamajlesi.me/ai-policy/

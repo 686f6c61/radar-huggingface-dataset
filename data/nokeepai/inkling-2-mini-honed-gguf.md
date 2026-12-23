@@ -2,105 +2,93 @@
 
 ## Resumen
 
-Inkling-2-Mini-Honed-GGUF es la distribucion en formato GGUF de Inkling-2-Mini-Prime v1.1, una variante afinada mediante un adaptador LoRA (el llamado "Prime add-on") sobre Inkling 2 Mini, el modelo de razonamiento multimodal de pesos abiertos desarrollado por Thinking Machines Lab. El modelo original acepta texto e imagenes y emplea un modo de "pensamiento" privado antes de emitir la respuesta final; la variante Prime reduce la longitud de ese razonamiento y lo hace mas decisivo, orientandose a agentes y conversaciones multi-turno. El repositorio lo publica nokeepai bajo licencia Apache 2.0.
+Inkling-2-Mini-Honed-GGUF es la version cuantizada en formato GGUF de Inkling-2-Mini-Prime v1.1, un modelo multimodal de razonamiento desarrollado por nokeepai como adaptacion del modelo abierto Inkling 2 Mini de Thinking Machines Lab. El modelo acepta texto e imagenes (pipeline image-text-to-text) y emplea un modo de razonamiento interno antes de responder, con el objetivo de reducir el exceso de "pensamiento" y los bucles en tareas de varios pasos. Su relevancia actual radica en que permite ejecutar en hardware de consumo un modelo de aproximadamente 26.000 millones de parametros mediante cuantizacion GGUF y llama.cpp.
 
-Tecnicamente se trata de un modelo de mezcla de expertos (MoE) con 26.070.385.152 parametros totales segun los pesos en safetensors del modelo base. La model card no detalla el numero de parametros activos por token, la longitud maxima de contexto nativa ni la composicion del dataset de entrenamiento. El repositorio GGUF ocupa 499,1 GB e incluye multiples niveles de cuantizacion, desde BF16 (52,23 GB) hasta IQ2_M (11,16 GB), ademas de los proyectores de vision en formato `mmproj`.
-
-La relevancia actual del modelo radica en dos factores: por un lado, ofrece capacidades de razonamiento y vision en un paquete ejecutable localmente mediante llama.cpp, LM Studio u Ollama; por otro, la version v1.1 corrige parcialmente el problema de bucles repetitivos que afectaba a la v1.0 en sesiones de agente largas, reduciendo la tasa de bucles del 1,6 % al 0,8 % en prompts held-out a temperatura 0,6.
+La arquitectura es de mezcla de expertos (MoE), segun indica la propia model card al explicar que solo parte del modelo se activa por token. El repositorio ofrece multiples niveles de cuantizacion (desde BF16 de 52,23 GB hasta IQ2_M de 11,16 GB) y un proyector de vision independiente en formato `mmproj`. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, con proyector de vision separado; detalles de capas y atencion no disponibles |
-| Parametros totales | 26.070.385.152 (26,07 mil millones) |
+| Arquitectura | Mezcla de expertos (MoE), transformer multimodal (texto e imagen) |
+| Parametros totales | 26.070.385.152 (segun metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el ejemplo de llama.cpp usa `-c 32768` (32.768 tokens) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ3_M, IQ2_M; proyector de vision en Q8_0 y BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp, LM Studio, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-Inkling 2 Mini es un modelo de mezcla de expertos en el que solo una parte de los parametros se activa por token, lo que permite que llama.cpp mantenga algunos expertos en RAM del sistema mediante la opcion `--n-cpu-moe N` cuando el modelo no cabe integramente en VRAM. El modelo procesa imagenes a traves de un proyector de vision independiente (`mmproj`) que transforma la imagen en una representacion legible por el modelo de lenguaje; este proyector no fue modificado por el add-on Prime y se distribuye en sus versiones originales Q8_0 y BF16.
+Inkling-2-Mini-Prime parte de Inkling 2 Mini, un modelo de pesos abiertos de Thinking Machines Lab que procesa texto e imagenes y razona internamente antes de contestar. Sobre ese modelo base, nokeepai aplica el denominado "Prime add-on": un conjunto reducido de cambios de pesos en forma de adaptador LoRA entrenado unicamente con tareas inocuas, cuyo proposito es acortar el razonamiento y hacerlo mas decisivo. La v1.1 entrena ese adaptador 20 pasos adicionales para reducir los bucles de repeticion observados en v1.0, tanto en el razonamiento como en la llamada repetida a herramientas con los mismos argumentos.
 
-El entrenamiento original de Inkling 2 Mini corresponde a Thinking Machines Lab y la model card no documenta el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. La variante Prime anade un unico paso de entrenamiento adicional: un adaptador LoRA entrenado exclusivamente sobre tareas innocuas. La version v1.1 entrena ese adaptador 20 pasos mas con el objetivo especifico de reducir bucles, tanto de razonamiento repetido como de llamadas repetidas a la misma herramienta con los mismos argumentos en sesiones de agente prolongadas. Segun la model card, los bucles provienen del modelo y no de los ficheros GGUF, por lo que cambiar de tamano de cuantizacion no los elimina.
+La model card reporta que la tasa de bucles en prompts no vistos, a temperatura recomendada de 0,6 y sobre los pesos de precision completa, baja del 1,6 % [0,8, 2,9] en v1.0 al 0,8 % [0,3, 1,8] en v1.1, con una diferencia pareada de -0,8 puntos [-1,9, +0,2]. Los archivos GGUF no cambian el modelo en si: la correccion de bucles proviene del adaptador, no del nivel de cuantizacion. La lectura de imagenes se realiza mediante un proyector de vision separado (`mmproj`), que no fue modificado por el add-on y corresponde al modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento privado antes de la respuesta final, ajustable mediante el parametro `reasoning_effort` (0,9 en el ejemplo de la model card).
-- Entrada multimodal imagen-texto: lectura de imagenes a traves del proyector de vision `mmproj`.
-- Generacion de codigo, con enfasis en depuracion multi-paso: segun la model card, en tareas de debugging multi-step escribe codigo en lugar de limitarse a describirlo.
-- Soporte de tool calling y function calling, orientado a agentes; la v1.1 reduce la repeticion de llamadas identicas.
-- Razonamiento multi-paso y flujos de agente multi-turno.
-- Capacidades multilingues: no disponibles (la model card no especifica idiomas).
-- El modelo no esta descensurado: rechaza peticiones con una frecuencia similar al modelo original, y la v1.1 es ligeramente mas cauta que la v1.0 en solicitudes sensibles.
+- Generacion de texto y razonamiento con modo de pensamiento interno (etiquetas think).
+- Procesamiento de imagenes junto con texto (image-text-to-text) mediante el proyector de vision.
+- Generacion y depuracion de codigo; en depuracion de varios pasos escribe codigo en lugar de solo describirlo.
+- Soporte de llamada a herramientas (tool calling), orientado a agentes y sesiones multiturno.
+- Razonamiento de varios pasos con menor tendencia a bucles que la version v1.0.
+- Capacidades multilingues: no disponible.
+- Modo de vision: si, con archivos `mmproj` opcionales (solo necesarios si se envian imagenes).
 
 ## Casos de uso
 
-- Depuracion de codigo en pipelines de desarrollo: el modelo puede recibir un fragmento de codigo o una captura de error y generar el parche correspondiente, gracias a su capacidad de escribir codigo durante el razonamiento multi-paso en lugar de solo describir el fallo.
-- Agentes autonomos con tool calling: su soporte de function calling y la reduccion de bucles de la v1.1 (0,8 % de tasa en prompts held-out) lo hacen adecuado para sesiones largas en las que el agente invoca repetidamente herramientas con argumentos distintos.
-- Asistencia tecnica sobre documentacion visual: al aceptar imagenes, puede interpretar diagramas de arquitectura, capturas de paneles de monitorizacion o esquemas de error y responder preguntas sobre ellos.
-- Analisis de imagenes en flujos de trabajo locales: con el proyector `mmproj` en Q8_0 y una cuantizacion Q4_K_M (17,78 GB), es desplegable en una estacion de trabajo con 16-24 GB de VRAM para tareas de extraccion de informacion a partir de capturas o documentos escaneados.
-- Razonamiento con presupuesto de computo controlado: el parametro `reasoning_effort` permite ajustar cuanto "piensa" el modelo antes de responder, util en entornos interactivos donde la latencia importa y en procesos por lotes donde se prefiere mas profundidad.
-- Despliegue en hardware de consumo mediante llama.cpp, LM Studio u Ollama: las cuantizaciones IQ3_M (13,26 GB) e IQ2_M (11,16 GB) permiten ejecutar el modelo en GPUs de 12-16 GB o menos, con la opcion de descargar expertos a RAM del sistema con `--n-cpu-moe`.
-- Conversaciones multi-turno con contexto de hasta 32.768 tokens: el ejemplo oficial de llama.cpp configura `-c 32768`, suficiente para sesiones de agente con historial extenso y varias imagenes.
+- Depuracion de codigo en agentes: el modelo puede inspeccionar un error, escribir codigo correctivo y ejecutar llamadas a herramientas en varios pasos, con menos bucles repetitivos que v1.0, lo que reduce el consumo de contexto en sesiones largas.
+- Asistentes de programacion locales: al ejecutarse con llama.cpp o LM Studio en una GPU de 16 a 24 GB (Q4_K_M, 17,78 GB), permite autocompletado y generacion de codigo sin enviar datos a la nube.
+- Analisis de capturas y diagramas: con el proyector `mmproj-Inkling-2-Mini-Q8_0.gguf` puede interpretar imagenes junto a texto, por ejemplo para explicar errores mostrados en pantallas o revisar diagramas de arquitectura.
+- Automatizacion de atencion al cliente: gestiona conversaciones multiturno con llamada a herramientas para consultar sistemas internos, aunque la longitud de contexto no esta documentada y debe verificarse antes de desplegar.
+- Revision de documentos con imagenes: extraccion y resumen de informacion de PDF escaneados o capturas combinando entrada visual y textual.
+- Prototipado de agentes en estaciones de trabajo: el reparto de expertos en RAM del sistema mediante `--n-cpu-moe N` permite ejecutar el modelo en equipos sin VRAM suficiente, a costa de mayor latencia.
+- Investigacion sobre razonamiento eficiente: la comparativa v1.0 frente a v1.1 con intervalos de confianza publicada por el autor sirve para estudiar la reduccion de bucles en modelos de razonamiento.
 
 ## Benchmarks y rendimiento
 
-La informacion disponible unicamente incluye la metrica de bucles medida sobre los pesos en precision completa, a temperatura 0,6, en prompts held-out no usados en entrenamiento:
-
-| Metrica | Prime v1.0 | Prime v1.1 | Diferencia pareada |
-|---|---|---|---|
-| Tasa de bucles (temperatura 0,6) | 1,6 % [0,8; 2,9] | 0,8 % [0,3; 1,8] | -0,8 pts [-1,9; +0,2] |
-
-Los intervalos entre corchetes son intervalos de confianza al 95 %. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la tasa de bucles: 1,6 % [0,8, 2,9] en v1.0 frente a 0,8 % [0,3, 1,8] en v1.1, a temperatura 0,6 y sobre pesos de precision completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (la model card indica que se necesita aproximadamente el tamano del fichero mas unos pocos GB para la conversacion):
-  - BF16: 52,23 GB; pensado para crear cuantizaciones propias, demasiado grande para la mayoria de equipos.
-  - Q8_0: 27,82 GB; requiere 32 GB o mas de VRAM o abundante RAM del sistema; casi sin perdida.
-  - Q6_K: 23,64 GB; para 24-32 GB de VRAM.
-  - Q5_K_M: 20,14 GB; para 24-32 GB de VRAM.
-  - Q4_K_M: 17,78 GB; recomendado para la mayoria, 16-24 GB de VRAM.
-  - IQ3_M: 13,26 GB; para 12-16 GB de VRAM, con perdida notable.
-  - IQ2_M: 11,16 GB; para menos de 12 GB de VRAM, con perdida.
-- Proyector de vision: `mmproj-Inkling-2-Mini-Q8_0.gguf` (recomendado) o `mmproj-Inkling-2-Mini-BF16.gguf`; solo necesario si se envian imagenes.
-- GPU recomendadas: no se especifican modelos concretos en la model card; los rangos de VRAM indican que una RTX 4090 (24 GB) puede ejecutar Q4_K_M, Q5_K_M y Q6_K, y que tarjetas de 16 GB pueden ejecutar Q4_K_M. Para Q8_0 se requieren 32 GB o mas, lo que apunta a A100 40 GB, H100 o configuraciones multi-GPU.
-- Si el modelo no cabe: usar `--n-cpu-moe N` en llama.cpp para mantener parte de los expertos en RAM del sistema, con penalizacion de velocidad.
-- Opciones de despliegue: llama.cpp (con soporte de Inkling 2 que incluya el fix de bucles del PR #32704; el commit usado fue `19bc41dbb`; las releases etiquetadas hasta b12608 no lo incluyen), LM Studio y Ollama, segun la model card. El repositorio esta marcado como `endpoints_compatible`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente el tamano del archivo mas unos pocos GB para la conversacion.
+- BF16 (52,23 GB): solo para crear cuantizaciones propias; demasiado grande para la mayoria de equipos.
+- Q8_0 (27,82 GB): 32 GB o mas de VRAM o abundante RAM del sistema; casi sin perdida.
+- Q6_K (23,64 GB) y Q5_K_M (20,14 GB): 24 a 32 GB de VRAM.
+- Q4_K_M (17,78 GB): opcion recomendada para 16 a 24 GB de VRAM.
+- IQ3_M (13,26 GB): 12 a 16 GB de VRAM, con perdida notable.
+- IQ2_M (11,16 GB): menos de 12 GB de VRAM, con perdida.
+- Proyector de vision: `mmproj-Inkling-2-Mini-Q8_0.gguf` (recomendado) o `mmproj-Inkling-2-Mini-BF16.gguf`; innecesario si solo se usa texto.
+- Si no cabe en VRAM: llama.cpp puede mantener parte de los expertos en RAM del sistema con `--n-cpu-moe N`, con mayor latencia.
+- Despliegue: llama.cpp (build con soporte de Inkling 2 que incluya la correccion de bucles del PR #32704; el autor uso el commit `19bc41dbb`, y las releases etiquetadas hasta b12608 no la incluyen), LM Studio y Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Honed-GGUF (Prime v1.1) | 26,07 mil millones (MoE) | no disponible (ejemplo a 32.768) | Apache 2.0 | GGUF en Hugging Face | Multimodal imagen-texto, tool calling, modo de razonamiento, tasa de bucles 0,8 % |
-| Inkling 2 Mini (original) | no disponible | no disponible | no disponible en la informacion | Hugging Face (thinkingmachines/Inkling-2-Mini) | Modelo base de Thinking Machines Lab; Prime es un reemplazo directo con menos pensamiento y menos bucles |
-| Inkling-2-Mini-Unbound | no disponible | no disponible | no disponible en la informacion | Hugging Face (nokeepai/Inkling-2-Mini-Unbound) | Variante descensurada con el mismo add-on Prime |
-
-No se dispone de datos de benchmarks comparativos con otras familias de modelos en la informacion proporcionada.
+| Inkling-2-Mini-Honed-GGUF (este) | 26,07 B (MoE) | no disponible | Apache 2.0 | GGUF en Hugging Face | Version cuantizada del Prime v1.1, con vision y razonamiento |
+| nokeepai/Inkling-2-Mini-Prime | no disponible | no disponible | Apache 2.0 | Pesos completos en Hugging Face | Modelo base del que derivan estos GGUF |
+| nokeepai/Inkling-2-Mini-Unbound | no disponible | no disponible | no disponible | Hugging Face | Variante sin censura con el mismo add-on Prime |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | Pesos abiertos en Hugging Face | Modelo original de Thinking Machines Lab |
 
 ## Limitaciones y advertencias
 
-- Bucles residuales: la v1.1 reduce la tasa de bucles al 0,8 % [0,3; 1,8], pero no los elimina; en sesiones de agente muy largas puede repetir razonamiento o llamadas a herramientas identicas.
-- Cautela en solicitudes sensibles: el modelo no esta descensurado y rechaza peticiones con una frecuencia similar al original; la v1.1 es ligeramente mas cauta que la v1.0 en temas sensibles.
-- Dependencia de version de llama.cpp: requiere una build con soporte de Inkling 2 que incluya el fix del PR #32704; las releases etiquetadas hasta b12608 no lo incorporan, lo que puede provocar comportamiento incorrecto si se usa una version antigua.
-- Idiomas soportados no documentados: no hay informacion sobre cobertura multilingue ni sobre el rendimiento en castellano.
-- Longitud de contexto nativa no documentada: el valor de 32.768 tokens proviene del ejemplo de ejecucion, no de una especificacion oficial del modelo.
-- Perdida de calidad en cuantizaciones bajas: IQ3_M e IQ2_M se describen como notablemente lossy; para produccion se recomienda Q4_K_M o superior.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo habitual de los modelos generativos, especialmente en tareas de codigo y analisis de imagenes.
-- Sesgos conocidos: no documentados en la model card.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribucion correspondiente; verificar las condiciones del modelo base original de Thinking Machines Lab.
+- El modelo no esta descensurado: rechaza peticiones con una frecuencia similar a la del original, y la v1.1 es ligeramente mas cauta que la v1.0 en solicitudes sensibles.
+- Los bucles se reducen pero no desaparecen: la tasa pasa de 1,6 % a 0,8 % en prompts no vistos, por lo que en produccion conviene limitar el numero de pasos y de llamadas a herramientas.
+- Las cuantizaciones IQ3_M e IQ2_M introducen perdida de calidad apreciable; para uso serio se recomienda Q4_K_M o superior.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o benchmarks que lo cuantifiquen.
+- Longitud de contexto e idiomas soportados no documentados en la informacion disponible.
+- Requiere una build de llama.cpp con soporte de Inkling 2 y la correccion del PR #32704; las releases etiquetadas hasta b12608 no la incluyen.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base de Thinking Machines Lab.
+- El repositorio ocupa 499,1 GB por incluir todas las cuantizaciones; descargar solo los archivos necesarios.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/nokeepai/Inkling-2-Mini-Honed-GGUF
-- Modelo base Prime (v1.1): https://huggingface.co/nokeepai/Inkling-2-Mini-Prime
-- Modelo original de Thinking Machines Lab: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Variante descensurada: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Ficheros v1.0 (tag): https://huggingface.co/nokeepai/Inkling-2-Mini-Prime-GGUF/tree/v1.0
+- Modelo base Prime: https://huggingface.co/nokeepai/Inkling-2-Mini-Prime
+- Variante sin censura: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Archivos v1.0 (tag): https://huggingface.co/nokeepai/Inkling-2-Mini-Prime-GGUF/tree/v1.0
+- API de nokeep: https://nokeep.ai/api?ref=hf-prime
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Sitio del autor: https://nokeep.ai/?ref=huggingface

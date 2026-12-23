@@ -2,87 +2,94 @@
 
 ## Resumen
 
-BigBearKing/Qwen4-35B-A3B-NovelX es un ajuste fino (fine-tune) del modelo Qwen4-35B-A3B orientado a escritura creativa y narrativa, distribuido en formato GGUF y cuantizado con la tecnica imatrix de UD (Unsloth Dynamic). El modelo deriva de la cadena OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3, que a su vez parte del base Qwen/Qwen4-35B-A3B, e incorpora modificaciones de "abliteracion" (uncensoring) y ajuste especifico para generacion de ficcion y prosa en chino e ingles.
+Qwen4-35B-A3B-NovelX es una cuantización GGUF de un solo archivo, en formato `UD-PLUS-Q4_K_XL`, derivada de `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3`, que a su vez parte del modelo base `Qwen/Qwen4-35B-A3B`. La publica el usuario BigBearKing y está orientada a la generación de texto en chino (ficción, narrativa de alta densidad, anatomía y fisiología del ejercicio) y al razonamiento lógico multi-paso. Se distribuye bajo licencia Apache 2.0, con 2.374 descargas y 4 likes en el momento de la consulta.
 
-La nomenclatura A3B indica una arquitectura Mixture-of-Experts (MoE) con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, si bien los metadatos del Hub reportan 56.376.690.560 parametros en los pesos completos, lo que sugiere una discrepancia entre el nombre comercial y el conteo real de parametros almacenados. El modelo esta pensado para generacion de texto conversacional y narrativa sin restricciones de contenido, con soporte para chino y ingles, y se publica bajo licencia Apache 2.0 con acceso restringido (gated) en Hugging Face.
+El interés de esta variante reside en dos decisiones técnicas concretas: elevar a `Q8_0` la capa de embeddings (`token_embd.weight`) y la cabeza de salida (`output.weight`), que en el `UD-Q4_K_XL` original estaban en `IQ4_NL` y `Q6_K`, y recalibrar la cuantización con una matriz de importancia (`imatrix`) propia de 250 bloques y 632 entradas de tensor, construida con corpus en chino simplificado. El resultado es un archivo de unos 34,06 GiB (5,1876 bits por peso) que, según el autor, cabe en una configuración de 12 GB de VRAM más 32 GB de RAM sin desbordamiento a SSD.
 
-Su relevancia radica en que combina una arquitectura MoE eficiente en inferencia con cuantizaciones GGUF listas para ejecucion local, lo que permite desplegar un modelo de gran tamano en hardware de consumo o servidores modestos, aunque su naturaleza "uncensored" y su orientacion a contenido para adultos ("not-for-all-audiences") lo hacen inadecuado para entornos de produccion con requisitos de moderacion.
+El modelo es de tipo MoE con 35B de parámetros nominales y 3B activos, según la nomenclatura del identificador; los metadatos del Hub informan de 56.376.690.560 parámetros totales en los pesos. La model card menciona además un modo de razonamiento con etiquetas think, ventana de contexto de 256K y soporte de visión en el paquete Basalt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture-of-Experts), derivada de Qwen4-35B-A3B; detalles de capas y atencion no disponibles |
-| Parametros totales | 56.376.690.560 (segun metadatos del Hub); nombre comercial indica 35B |
-| Parametros activos | Aproximadamente 3.000 millones (segun nomenclatura A3B); no confirmado en metadatos |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con imatrix y UD (Unsloth Dynamic); niveles concretos no disponibles |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con capas de atención/SSM, expertos compartidos y matrices de hiperconexión; detalles exactos no disponibles |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B nominales según el identificador del modelo |
+| Parametros activos | 3B (según el identificador A3B); desglose exacto no disponible |
+| Longitud de contexto | 262.144 tokens (256K), según la configuración recomendada por el autor |
+| Tipos de cuantizacion | GGUF `UD-PLUS-Q4_K_XL` (5,1876 BPW); mezcla de `Q8_0`, `Q4_K`, `Q5_K`, `Q6_K` e `IQ4_NL` según grupo de tensores |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria basalt); safetensors no disponible en este repo |
-| Tamano del repositorio | 37,0 GB |
-| Modelo base | OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3; Qwen/Qwen4-35B-A3B |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Formato de pesos | GGUF de archivo único (34,06 GiB) y paquete Basalt de archivo único (36,01 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts (MoE) heredada de Qwen4-35B-A3B, en la que solo una fraccion de los parametros se activa por token (aproximadamente 3.000 millones segun la nomenclatura A3B), lo que reduce el coste computacional de inferencia frente a un modelo denso de tamano equivalente. Los metadatos del Hub indican 56.376.690.560 parametros totales, cifra que no coincide con la denominacion comercial de 35B y que podria reflejar pesos adicionales, embeddings o una version distinta de la arquitectura; no se dispone de informacion para resolver esta discrepancia.
+La arquitectura es una mezcla de expertos (MoE) con 40 capas de expertos enrutados, expertos compartidos (`blk.*.ffn_*_shexp.weight`), capas de atención y componentes SSM (`attn_*`, `ssm_alpha/beta/out`), matrices de hiperconexión (`hc_attn_*`, `hc_ffn_*`, `output_hc_*`) y una tabla grande PLE/Engram (`per_layer_token_embd.weight`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset original ni si el modelo base empleó RLHF o DPO; la model card no lo detalla.
 
-El proceso de entrenamiento incluye al menos dos etapas de ajuste: primero una version "Uncensored-Heretic-v3" que aplica tecnicas de abliteracion para eliminar o reducir los mecanismos de rechazo del modelo base, y despues un ajuste adicional "NovelX" orientado a escritura creativa y narrativa. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o preferencia humana. La cuantizacion se realiza con imatrix y el esquema UD (Unsloth Dynamic), que asigna bits de forma no uniforme segun la importancia de cada capa.
+La innovación destacable de esta ficha no está en el entrenamiento sino en la cuantización. El autor parte del donante `UD-Q8_K_XL` de la misma línea y recompone los pesos con `llama-quantize --allow-requantize --imatrix novel_x_imatrix.gguf`. La matriz de importancia se calibró con corpus de novela china contemporánea, razonamiento lógico-matemático y científico en chino, anatomía humana y fisiología del ejercicio, y prosa sensorial y emocional; se excluyeron deliberadamente el código y textos multilingües irrelevantes para concentrar la fidelidad de los expertos enrutados en los canales de narrativa y lógica en chino. La distribución de bits es escalonada por profundidad: expertos enrutados de las capas 0-15 en `Q4_K`/`Q5_K`, capas 16-23 en `Q4_K`/`Q6_K` y capas 24-39 en `Q5_K`/`Q6_K`, mientras que embeddings, cabeza de salida, atención/SSM, expertos compartidos e hiperconexión se mantienen en `Q8_0`. La tabla PLE/Engram queda en `IQ4_NL`.
 
 ## Capacidades
 
-- Generacion de texto narrativo y escritura creativa en chino e ingles, con enfasis en ficcion y prosa extendida.
-- Generacion de texto conversacional multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen4-35B-A3B, aunque no se documentan resultados especificos.
-- Soporte de contenido sin restricciones ("uncensored"), orientado a tematicas para adultos ("not-for-all-audiences").
-- Capacidades multilingues limitadas a chino e ingles.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
-- Compatible con endpoints (tag endpoints_compatible).
+- Generación de texto en chino e inglés, con especial énfasis en narrativa y ficción en chino simplificado.
+- Razonamiento multi-paso, incluyendo cadenas de inferencia espacial, temporal y matemático-científica en chino.
+- Modo de razonamiento explícito con etiquetas think, con parámetros de esfuerzo (`reasoning-effort: "high"`) y presupuesto de tokens de razonamiento (8.192 en la configuración recomendada).
+- Escritura creativa de largo alcance con coherencia de trama y consistencia de personajes, favorecida por la ventana de 256K tokens.
+- Conocimiento de dominio en anatomía humana y fisiología del ejercicio en chino, orientado a descripciones detalladas de movimiento y esfuerzo físico.
+- Capacidad de visión en el paquete Basalt (`vision/mmproj` integrado, modo `vision: "dynamic"`); no confirmada en el GGUF plano.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso dentro de un bucle de herramientas: no documentado explícitamente; el modo de razonamiento con presupuesto de tokens es compatible con flujos agénticos.
+- Modelo sin mecanismos estándar de rechazo (variante "uncensored"), lo que permite seguir indicaciones sensibles o de escritura creativa cruda.
 
 ## Casos de uso
 
-- Generacion de novelas y ficcion larga: el modelo esta ajustado especificamente para prosa narrativa en chino e ingles, por lo que puede emplearse en pipelines de escritura asistida por capitulos, manteniendo coherencia estilistica dentro de la ventana de contexto disponible (longitud no confirmada).
-- Escritura creativa sin filtros de moderacion: para proyectos editoriales o de entretenimiento que requieren contenido adulto o tematicas sensibles, el ajuste "uncensored" evita los rechazos tipicos de modelos alineados.
-- Generacion de dialogos para videojuegos o narrativa interactiva: su naturaleza conversacional y su soporte multi-turno permiten generar respuestas de personajes en chino e ingles dentro de un bucle de interaccion.
-- Prototipado local de asistentes creativos: al estar en formato GGUF con cuantizacion imatrix/UD, puede ejecutarse en estaciones de trabajo con GPU de consumo mediante llama.cpp u Ollama, sin depender de infraestructura en la nube.
-- Traduccion creativa chino-ingles: el soporte bilingue permite adaptar textos narrativos entre ambos idiomas, aunque sin garantias de calidad documentadas.
-- Experimentacion en investigacion sobre alineacion y abliteracion: el modelo sirve como caso de estudio de como los ajustes "heretic" modifican el comportamiento de rechazo del base Qwen4-35B-A3B.
-- Generacion de guiones y material de entretenimiento para adultos: su orientacion "not-for-all-audiences" lo hace adecuado para este nicho, con las advertencias legales y de moderacion correspondientes.
+- Escritura de novela china de largo alcance: el modelo mantiene consistencia de trama y personajes a lo largo de capítulos extensos gracias a la ventana de 256K tokens y a una matriz de importancia calibrada específicamente con prosa narrativa en chino simplificado.
+- Generación de capítulos con continuidad de "biblia" de historia: se puede inyectar en el contexto el resumen acumulado de la obra y los rasgos de los personajes, y el modelo produce texto coherente con el arco narrativo sin degradación apreciable en pasajes largos.
+- Asistente de escritura con modo de razonamiento: con `reasoning-effort: "high"` y un presupuesto de 8.192 tokens, el modelo planifica la estructura de un capítulo o resuelve incoherencias de continuidad antes de redactar.
+- Descripción técnica de movimiento y ejercicio: los corpus de anatomía y fisiología del ejercicio permiten generar explicaciones detalladas de biomecánica, activación muscular y progresión de cargas en chino.
+- Razonamiento lógico y matemático en chino: útil para problemas de varios pasos con contexto extenso, donde la calibración de imatrix preserva la fidelidad de los expertos enrutados en las capas profundas (24-39 en `Q5_K`/`Q6_K`).
+- Despliegue local en estación de trabajo con GPU de gama media: con 12 GB de VRAM y 32 GB de RAM el autor reporta unos 7,9 GiB en VRAM y 12,1 GiB en RAM residentes, sin desbordamiento a SSD, lo que habilita un asistente de escritura privado y sin conexión.
+- Role-play y narrativa interactiva: la ausencia de rechazos estándar y el ajuste de muestreo recomendado (temperatura 0,78, top-p 0,95, top-k 20, min-p 0,03, presence-penalty 0,35) están orientados a diálogo natural y a evitar repeticiones en turnos largos.
+- Evaluación de cuantizaciones: la matriz `novel_x_imatrix.gguf` publicada aparte permite reproducir el proceso sobre otros niveles (`Q3_K_XL`, `Q5_K_XL`), útil para investigación en cuantización con imatrix por dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento proporcionado por el autor es de inferencia: aproximadamente 97-115 tokens por segundo en Basalt v0.8.0 sobre una RTX 5070 de 12 GB con 32 GB de RAM, con 7,9 GiB de VRAM y 12,1 GiB de RAM residentes y 0 GiB de desbordamiento a SSD.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 37,0 GB en GGUF, por lo que la cuantizacion mas grande requiere al menos 40 GB de VRAM o memoria unificada; cuantizaciones de 4 bits rondarian los 20-25 GB y las de 2-3 bits podrian bajar de 15 GB (estimaciones basadas en el tamano del repo, no confirmadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o RTX 6000 Ada para las cuantizaciones mayores; RTX 4090 (24 GB) para cuantizaciones de 4 bits o inferiores.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones de 4 bits o menores; en GPUs de 16 GB solo con cuantizaciones agresivas (2-3 bits) y posible descarga a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; la libreria declarada es basalt. No se documenta soporte para vLLM o TGI en formato GGUF.
-- Latencia y throughput estimados: no disponibles. Al ser MoE con ~3B parametros activos, el throughput por token deberia ser superior al de un modelo denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: el autor reporta unos 7,9 GiB de VRAM residentes con el paquete Basalt y KV cache en `nvfp4` (`kv-resident: 20480`); el archivo GGUF pesa 34,06 GiB y el paquete Basalt 36,01 GiB, por lo que el resto de pesos se reparte en RAM del sistema.
+- RAM del sistema: 32 GB recomendados por el autor; con menos memoria el modelo no cabe sin desbordamiento a SSD.
+- GPU recomendadas: RTX 5070 12 GB es la configuración validada por el autor; no hay datos publicados para A100, H100 u otras GPU de datacenter.
+- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más siempre que se acompañen de 32 GB de RAM del sistema.
+- Opciones de despliegue: `llama.cpp`, LM Studio, Ollama y Basalt v0.8.0 (este último con soporte de visión y las 16 particiones del paquete `.basalt`).
+- Latencia y throughput: 97-115 tok/s en RTX 5070 12 GB + 32 GB RAM con Basalt v0.8.0; no hay mediciones para `llama.cpp` u otros motores.
+- Parámetros de ejecución recomendados por el autor: `max-context: 262144`, `prefill: 4096`, `vram-reserve-mib: 192`, `ple-io: "direct"`, `ple-row-cache: 1048576`, `spec: 0`, `fit-max-tokens: true`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| BigBearKing/Qwen4-35B-A3B-NovelX | 56,4B totales / ~3B activos (MoE) | No disponible | Apache 2.0 | GGUF | Fine-tune uncensored para narrativa, zh/en, acceso gated |
-| Qwen/Qwen4-35B-A3B (base) | 35B (MoE) | No disponible | No disponible | No disponible | Modelo base original, con alineacion estandar |
-| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3 | 35B (MoE) | No disponible | No disponible | No disponible | Version intermedia uncensored de la que deriva NovelX |
-| Alternativas de escritura creativa open source | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
+| BigBearKing/Qwen4-35B-A3B-NovelX | 56,4B totales (35B nominales, 3B activos) | 262.144 | GGUF y Basalt | Apache 2.0 | Cuantización `UD-PLUS-Q4_K_XL` recalibrada con imatrix de novela y lógica en chino |
+| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3 | 35B nominales, 3B activos | no disponible | safetensors y GGUF (`UD-Q8_K_XL` como donante) | no disponible | Modelo base directo de esta ficha; variante sin rechazos estándar |
+| Qwen/Qwen4-35B-A3B | 35B nominales, 3B activos | no disponible | safetensors | no disponible | Modelo base original de Qwen |
+| mahdisml/Qwen4-35B-A3B-UD-PLUS-GGUF | 35B nominales, 3B activos | no disponible | GGUF | no disponible | Referencia citada por el autor para la estrategia UD-PLUS de embeddings y cabeza en `Q8_0` |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento numérico entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al ser un ajuste "uncensored" sobre un modelo chino-ingles, es previsible que herede sesgos culturales y linguisticos del base, aunque no hay evaluacion publicada.
-- Riesgo de alucinacion: no evaluado; los modelos de escritura creativa tienden a priorizar fluidez sobre veracidad, por lo que no es adecuado para tareas factuales sin verificacion.
-- Limitaciones de contexto o idioma: solo chino e ingles; la longitud de contexto no esta documentada, lo que impide planificar tareas de contexto largo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso es gated y el contenido "not-for-all-audiences" puede incumplir politicas de plataformas, entornos laborales o legislaciones sobre contenido adulto.
-- Caveat para produccion: la discrepancia entre el nombre (35B) y los parametros reales (56,4B) debe verificarse antes de dimensionar hardware; el modelo no esta alineado para seguridad y puede generar contenido inapropiado sin filtros.
-- El modelo tiene muy baja adopcion (1 descarga, 1 like en el momento de la consulta), por lo que no hay validacion comunitaria de su calidad o estabilidad.
-- No se documentan capacidades de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- El modelo está construido sobre pesos "uncensored" (`Heretic-v3`) y no incorpora mecanismos estándar de rechazo: puede producir contenido sensible, explícito o inapropiado sin filtros. El uso debe ajustarse a la legislación local.
+- Riesgo de alucinación: la cuantización a 4-6 bits en los expertos enrutados introduce errores aritméticos y de detalle en pasajes largos, aunque el autor afirma que la calibración con imatrix y los `Q8_0` en embeddings y cabeza lo reducen respecto al `UD-Q4_K_XL` original. No hay mediciones cuantitativas publicadas de esta mejora.
+- Sesgos conocidos: no disponibles. La calibración de imatrix se hizo exclusivamente con corpus en chino simplificado, lo que puede sesgar el comportamiento hacia ese registro y variedad lingüística.
+- Limitaciones de idioma: la model card declara solo chino e inglés; el rendimiento en otros idiomas no está evaluado y el sesgo de calibración hacia chino sugiere degradación fuera de ese idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la naturaleza "uncensored" de los pesos base traslada al usuario la responsabilidad sobre el cumplimiento normativo y sobre los términos de la licencia del modelo original de Qwen, no detallados en la información disponible.
+- Caveats para producción: el throughput reportado (97-115 tok/s) corresponde a un único entorno (RTX 5070 12 GB + 32 GB RAM, Basalt v0.8.0) y no hay datos para `llama.cpp` ni para servidores de mayor escala. La ventana de 256K exige configuraciones específicas de KV cache (`nvfp4`, `kv-resident: 20480`) y no está claro que sea alcanzable en todos los motores.
+- La capacidad de visión solo está confirmada en el paquete Basalt (`.basalt` con `vision/mmproj`); el GGUF plano no la incluye de forma explícita en la documentación.
+- El repositorio ocupa 75,6 GB, muy por encima del tamaño de un solo archivo, por lo que conviene descargar únicamente el archivo GGUF o el paquete Basalt necesarios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BigBearKing/Qwen4-35B-A3B-NovelX
+- Modelo en Hugging Face: https://huggingface.co/BigBearKing/Qwen4-35B-A3B-NovelX
 - Modelo base intermedio: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3
 - Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Referencia de la estrategia UD-PLUS: https://huggingface.co/mahdisml/Qwen4-35B-A3B-UD-PLUS-GGUF
+- Repositorio GGUF del modelo base: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF

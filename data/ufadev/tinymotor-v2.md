@@ -2,96 +2,98 @@
 
 ## Resumen
 
-TinyMotor v2 es un componente de seguimiento de puntos sobre interfaces graficas (GUI point tracking) publicado por el usuario ufadev en Hugging Face. No es un modelo de lenguaje ni un sistema de vision general: es un modulo especializado que, dado un punto de pixel previamente seleccionado en una captura de pantalla, estima su nueva posicion en capturas posteriores. Se distribuye como dos pequenas redes neuronales cuyos pesos estan en formato NumPy (rank.npz y visibility.npz), con un total de 6.596 bytes de pesos, y utiliza OpenCV para calcular las caracteristicas de template matching.
+TinyMotor v2 es un modelo de seguimiento de puntos (point tracking) sobre interfaces gráficas de usuario, desarrollado por el usuario ufadev y publicado en Hugging Face. No es un modelo de lenguaje: es un componente de visión por computador que rastrea un punto previamente seleccionado en una interfaz a lo largo de una secuencia de frames, pensado para integrarse en pipelines de automatización de GUI junto a modelos de grounding como Dexter. Su propuesta es extrema en eficiencia: 6.596 bytes de pesos en formato NumPy, con una actualización mediana de 1,99 ms en CPU (Apple M1 Pro), sin necesidad de GPU.
 
-El modelo resuelve un problema concreto en pipelines de automatizacion de GUI: mantener la referencia de un control (boton, enlace, campo) entre frames consecutivos sin necesidad de volver a ejecutar un modelo de grounding completo en cada frame. Segun la model card, el update mediano es de 1,99 ms en CPU (Apple M1 Pro), excluyendo la captura de pantalla, el grounding inicial y el envio del clic. En el benchmark Click Grid reportado, combinado con Dexter-1-0.8B como modelo de grounding, pasa de 309/311 hits en 60 segundos a 3.180/3.180, con un intervalo mediano entre hits de 16,67 ms frente a 148,81 ms.
+El release incluye dos redes neuronales pequeñas: el ranker de similitud original de v2 (`rank.npz`, 2.306 bytes) y el clasificador de visibilidad de v2.1 (`visibility.npz`, 4.290 bytes). OpenCV se encarga de calcular las características de template matching. El modelo no interpreta instrucciones ni decide qué control quiere pulsar el usuario: solo mantiene el seguimiento de un punto dado, lo que lo convierte en una pieza de bajo coste para agentes de automatización de escritorio que necesitan tracking rápido entre frames.
 
-Su relevancia actual es acotada pero clara: demuestra que un tracker de GUI de menos de 7 KB puede acelerar de forma sustancial un agente de interfaz cuando se usa como capa de seguimiento entre predicciones de un modelo de grounding, a costa de una dependencia de NumPy y OpenCV y de un alcance funcional muy limitado (no interpreta instrucciones ni decide que control pulsar).
+Su relevancia actual radica en que demuestra que el tracking de UI puede resolverse con redes de unos pocos kilobytes y latencia de milisegundos en CPU, frente a alternativas que requieren modelos de grounding de cientos de millones de parámetros en cada paso. El modelo se distribuye con un demo en navegador (Hugging Face Spaces) que ejecuta una implementación JavaScript independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos redes neuronales pequenas con pesos en NumPy: similarity ranker (v2, rank.npz) y visibility classifier (v2.1, visibility.npz); features de template matching calculadas con OpenCV |
-| Parametros totales | No disponible en numero de parametros; el tamano total de pesos es de 6.596 bytes (rank.npz: 2.306 bytes; visibility.npz: 4.290 bytes) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; opera sobre pares de frames RGB del mismo tamano, con al menos 64 pixeles en cada dimension |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen directamente en formato NumPy |
-| Idiomas soportados | No disponible (no procesa texto) |
+| Arquitectura | Redes neuronales pequeñas con pesos NumPy (ranker de similitud + clasificador de visibilidad); features de template matching calculadas con OpenCV |
+| Parametros totales | No disponible en numero de parametros; pesos de 6.596 bytes en total (ranker 2.306 bytes, visibilidad 4.290 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; requiere frames RGB del mismo tamano, minimo 64 px por lado |
+| Tipos de cuantizacion | No aplica; pesos en NumPy (.npz) |
+| Idiomas soportados | No disponible (modelo de vision, sin componente de lenguaje) |
 | Licencia | No disponible |
 | Formato de pesos | NumPy (.npz) |
 
 ## Arquitectura y entrenamiento
 
-TinyMotor v2 combina dos componentes: un ranker de similitud (version v2, rank.npz) y un clasificador de visibilidad (version v2.1, visibility.npz). Ambos son redes neuronales pequenas con pesos almacenados en ficheros NumPy. El calculo de caracteristicas de template matching se delega en OpenCV, de modo que el modelo no implementa extraccion de features desde cero. La API expuesta (clase Tracker con metodos begin y update) devuelve estado, punto, confianza y escala, y permite un modo opcional jump=True con busqueda global para tableros pequenos con movimiento discontinuo.
+TinyMotor v2 combina dos componentes: un ranker de similitud (v2, `rank.npz`) y un clasificador de visibilidad (v2.1, `visibility.npz`). Ambos son redes neuronales pequeñas con pesos almacenados en NumPy, y el pipeline utiliza OpenCV para extraer características de template matching. El tracker se inicializa con una coordenada de pixel (proporcionada por una persona o por un modelo de grounding como Dexter) y en cada actualización devuelve estado, punto, confianza y escala. El modo opcional `jump=True` activa una búsqueda global para tableros pequeños con movimiento discontinuo.
 
-Segun la model card, el ranker se entreno con ejemplos sinteticos de emparejamiento y la red de visibilidad aprende de pares de parches positivos y negativos sobre interfaces renderizadas. Las pruebas de busqueda local aproximan escalas entre 0,8 y 1,2. No se especifican el numero de tokens, el volumen del dataset, la composicion exacta ni si hubo tecnicas de RLHF o DPO; al no ser un modelo de lenguaje, esas categorias no aplican. Tampoco se detalla la arquitectura interna (numero de capas, dimensiones) de las dos redes.
+El ranker se entrenó con ejemplos sinteticos de emparejamiento, mientras que la red de visibilidad aprende de pares de parches de imagen positivos y negativos sobre interfaces renderizadas. La búsqueda local prueba escalas aproximadas de 0,8 a 1,2. No se dispone de informacion sobre numero de tokens, composicion del dataset ni uso de RLHF/DPO, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Seguimiento de un punto de pixel previamente seleccionado a traves de frames consecutivos de una interfaz grafica.
-- Estimacion de escala dentro del rango aproximado 0,8 a 1,2 mediante busqueda local.
-- Clasificacion de visibilidad del objetivo, con abstencion cuando el punto no se encuentra (el estado de la observacion indica la situacion).
-- Modo opcional de busqueda global (jump=True) para tableros pequenos con movimiento discontinuo.
-- Integracion con modelos de grounding como Dexter-1-0.8B: TinyMotor no interpreta instrucciones ni decide que control pulsar, solo mantiene la referencia una vez inicializado.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues, vision general, audio ni modos de pensamiento.
+- Seguimiento de un punto previamente seleccionado en una interfaz de usuario a lo largo de frames sucesivos.
+- Actualizacion en CPU con latencia mediana de 1,99 ms (excluyendo captura de pantalla, grounding inicial y entrega del clic).
+- Clasificacion de visibilidad del objetivo (el clasificador v2.1 distingue si el punto sigue visible).
+- Busqueda local con escalas aproximadas de 0,8 a 1,2 y modo opcional de busqueda global (`jump=True`) para movimiento discontinuo.
+- Abstención explicita: un punto ausente significa que el tracker se abstiene.
+- Gestion de fallos: tras cuatro fallos consecutivos o un cambio de tamano de imagen, requiere re-adquisicion externa y nueva llamada a `begin`.
+- Soporte de multiples objetivos mediante un tracker independiente por objetivo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Automatizacion de escritorio con agente de grounding: un modelo como Dexter localiza el control en el primer frame y TinyMotor mantiene la referencia en los frames siguientes durante hasta cinco pasos, reduciendo el coste de re-grounding. Es adecuado porque su update mediano es de 1,99 ms en CPU, muy por debajo de una inferencia de grounding completa.
-- Rellenado de formularios en interfaces con desplazamiento: tras seleccionar un campo, el tracker sigue el control mientras la pagina se desplaza o se redimensiona, siempre que el movimiento quede dentro de la ventana de busqueda local.
-- Seguimiento de controles en paneles con zoom: el rango de escala aproximado 0,8 a 1,2 cubre cambios moderados de zoom; util en visores de mapas, editores graficos o dashboards que cambian de nivel de detalle.
-- Pruebas de regresion de interfaz: verificar que un boton o enlace permanece localizable entre capturas de distintas versiones de una aplicacion, usando el tracker como sonda barata en pipelines de CI.
-- Grabacion y reproduccion de macros: registrar la posicion inicial de un control y reproducir clics posteriores siguiendo el punto a traves de capturas, con verificacion independiente antes de acciones consecuentes.
-- Agentes de navegador en entornos con CPU: al no requerir GPU y pesar 6.596 bytes, el tracker puede ejecutarse en el mismo proceso que la captura de pantalla en entornos sin acelerador.
-- Filtrado de falsos clics: el clasificador de visibilidad permite abstenerse cuando el objetivo desaparece, lo que en el benchmark reportado reduce las propuestas de clic sobre objetivos ocultos de 117/200 a 70/200.
+- Automatizacion de escritorio asistida por agentes: un modelo de grounding (por ejemplo Dexter) localiza un control en el primer frame y TinyMotor mantiene el seguimiento durante los frames siguientes a coste casi nulo, reduciendo el numero de invocaciones al modelo grande.
+- Rastreo de cursores o controles en grabaciones de video de interfaces: el tracker sigue un punto seleccionado a traves de frames consecutivos para reconstruir trayectorias de interaccion.
+- Demos interactivas en navegador: el Space oficial permite probar el tracking con Click Grid, dos imagenes o un video local sin enviar archivos al servidor.
+- Pipelines de QA visual de UI: verificar que un elemento permanece visible y estable tras cambios de layout, usando la confianza y el estado de visibilidad como senal.
+- Automatizacion de tests de interfaz: seguir un boton o campo concreto a traves de animaciones, zoom u oclusion parcial para validar que la interaccion llega al objetivo correcto.
+- Sistemas embebidos o de bajo consumo: al ejecutarse en CPU con 6.596 bytes de pesos, es viable en entornos sin GPU donde un modelo de grounding no cabe o es demasiado lento.
+- Prototipado de agentes de GUI en local: combinado con un grounding externo, permite construir un bucle de clic-seguimiento-verificacion sin dependencias de red.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card, medidos en Apple M1 Pro:
+Resultados publicados en la model card, medidos en Apple M1 Pro:
 
 | Metrica | Dexter-1-0.8B | Dexter + TinyMotor v2.1 |
 |---|---:|---:|
-| Click Grid hits en 60 segundos | 309 / 311 | 3.180 / 3.180 |
-| Intervalo mediano entre hits | 148,81 ms | 16,67 ms |
-| Hits finales en 500 objetivos UI moviles | 448 / 500 | 380 / 500 |
+| Aciertos en Click Grid en 60 segundos | 309 / 311 | 3.180 / 3.180 |
+| Intervalo mediano entre aciertos | 148,81 ms | 16,67 ms |
+| Aciertos finales sobre 500 objetivos UI en movimiento | 448 / 500 | 380 / 500 |
 | Propuestas de clic falsas sobre objetivos ocultos (menor es mejor) | 117 / 200 | 70 / 200 |
 
-Notas de la model card sobre la medicion: Click Grid reutiliza una unica apariencia de objetivo; la ejecucion final uso una semilla familiar tras corregir el manejo de reintentos y la retencion de plantillas. Dexter se encargo de la seleccion inicial y del fallback. Las 500 secuencias sinteticas incluyen zoom y oclusion. Dexter busco en el frame final de forma independiente, mientras que TinyMotor siguio la prediccion inicial de Dexter durante cinco frames. El update de 1,99 ms excluye captura, grounding inicial y envio del clic. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Notas de la model card: Click Grid reutiliza una apariencia de objetivo; la ejecucion final uso una semilla familiar tras correcciones en el manejo de reintentos y retencion de plantillas. Dexter se encargo de la seleccion inicial y del fallback. Las 500 secuencias sinteticas incluyen zoom y oclusion. Dexter busco el frame final de forma independiente, mientras que TinyMotor rastreo desde la prediccion inicial de Dexter durante cinco frames. La actualizacion de 1,99 ms excluye captura, grounding inicial y entrega del clic.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el tracker corre en CPU y sus pesos ocupan 6.596 bytes en disco.
-- GPU recomendadas: no requiere GPU. El benchmark reportado se ejecuto en CPU de Apple M1 Pro.
-- Cabe en cualquier equipo consumer: el requisito practico es Python 3.10 o superior con NumPy, OpenCV y Pillow, segun las dependencias del repositorio.
-- Opciones de despliegue: ejecucion local desde el repositorio descargado con `python -m pip install -r requirements.txt`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de componente.
-- Latencia y throughput estimados: update mediano de 1,99 ms en Apple M1 Pro, excluyendo captura de pantalla, grounding inicial y envio del clic. En el benchmark Click Grid, intervalo mediano entre hits de 16,67 ms con Dexter + TinyMotor v2.1.
+- VRAM estimada: no aplica; el modelo se ejecuta en CPU con pesos NumPy de 6.596 bytes.
+- GPU recomendadas: no requiere GPU; los benchmarks se midieron en CPU Apple M1 Pro.
+- Cabe en cualquier equipo consumer, incluidos portatiles y sistemas embebidos, al no necesitar aceleracion grafica.
+- Opciones de despliegue: paquete Python `tinymotor` (Python 3.10 o superior, con `requirements.txt`), dependiente de OpenCV y Pillow; demo en navegador mediante implementacion JavaScript independiente en Hugging Face Spaces.
+- Latencia: mediana de 1,99 ms por actualizacion de tracking (excluyendo captura, grounding inicial y entrega del clic); intervalo mediano entre aciertos de 16,67 ms en el benchmark Click Grid.
+- Throughput: no disponible de forma explicita; el intervalo mediano entre aciertos de 16,67 ms implica aproximadamente 60 aciertos por segundo en el escenario Click Grid.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros trackers de GUI en la informacion proporcionada. La unica referencia de la model card es Dexter-1-0.8B, que no es un tracker equivalente sino un modelo de grounding usado como componente complementario:
+| Modelo | Parametros | Contexto / entrada | Rendimiento en tracking UI | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TinyMotor v2 | 6.596 bytes de pesos | Frames RGB >= 64 px por lado | 3.180 / 3.180 aciertos en Click Grid; 1,99 ms por actualizacion | No disponible | Hugging Face (ufadev/TinyMotor-v2) |
+| Dexter-1-0.8B | 0,8B (segun nombre) | No disponible | 309 / 311 aciertos en Click Grid; 148,81 ms entre aciertos; 448 / 500 en objetivos en movimiento | No disponible | Usado como baseline y grounding en la model card |
+| Dexter + TinyMotor v2.1 | Combinacion | No disponible | 3.180 / 3.180 en Click Grid; 380 / 500 en objetivos en movimiento; 70 / 200 falsos clics | No disponible | Combinacion descrita en la model card |
 
-| Aspecto | TinyMotor v2 | Dexter-1-0.8B |
-|---|---|---|
-| Funcion | Seguimiento de un punto ya seleccionado | Grounding inicial y fallback |
-| Tamano de pesos | 6.596 bytes (NumPy) | No disponible |
-| Ejecucion | CPU | No disponible |
-| Licencia | No disponible | No disponible |
-| Contexto de uso en el benchmark | Seguimiento durante cinco frames desde la prediccion de Dexter | Seleccion inicial y busqueda independiente en el frame final |
+No se dispone de informacion sobre otros modelos comparables de tracking de puntos en GUI en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No interpreta instrucciones ni decide que control quiere el usuario; requiere una coordenada inicial de una persona o de un modelo de grounding.
-- La puntuacion de confianza no esta calibrada, segun la propia model card.
-- Puede producir falsos emparejamientos con controles similares, oclusion, fondos uniformes, movimiento fuera de la ventana de busqueda local y cambios de apariencia.
-- Tras cuatro fallos consecutivos o un cambio de tamano de imagen, es necesario re-adquirir el objetivo externamente y llamar de nuevo a begin.
-- Los frames deben ser RGB, del mismo tamano y de al menos 64 pixeles en cada dimension; se recomienda un tracker separado por objetivo.
-- En el benchmark de 500 objetivos moviles con zoom y oclusion, la combinacion Dexter + TinyMotor obtiene 380/500 hits frente a 448/500 de Dexter solo; el tracker acelera el caso Click Grid pero no mejora la precision en ese escenario.
-- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial.
-- Antes de ejecutar acciones consecuentes, la model card recomienda verificacion independiente del punto seguido.
-- No se incluyen pesos de Dexter, capturas de pantalla ni automatizacion de clics en el repositorio.
+- TinyMotor no interpreta instrucciones ni decide que control quiere el usuario; requiere una coordenada inicial de una persona o de un modelo de grounding.
+- La puntuacion de confianza no esta calibrada.
+- Controles similares, oclusion, fondos uniformes, movimiento fuera de la ventana de busqueda y cambios de apariencia pueden provocar emparejamientos falsos.
+- En objetivos UI en movimiento (500 secuencias sinteticas con zoom y oclusion) rinde peor que Dexter en solitario: 380 / 500 frente a 448 / 500.
+- Tras cuatro fallos consecutivos o un cambio de tamano de imagen es obligatorio re-adquirir el objetivo externamente y llamar a `begin` de nuevo.
+- La licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar el uso comercial.
+- No incluye pesos de Dexter, capturas de pantalla ni automatizacion de clics; el demo en navegador es una implementacion JavaScript separada sin fallback a Dexter.
+- Se recomienda verificar de forma independiente antes de ejecutar acciones con consecuencias.
+- El modelo no tiene capacidades de lenguaje, razonamiento ni multilingues.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ufadev/TinyMotor-v2
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Demo en navegador (Hugging Face Spaces): https://huggingface.co/spaces/ufadev/TinyMotor-v2
+- GIF de Click Grid incluido en la model card: ./click-grid.gif (relativo al repositorio)

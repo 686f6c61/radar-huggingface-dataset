@@ -2,98 +2,101 @@
 
 ## Resumen
 
-aadha es un modelo de clasificación de texto de tipo encoder, derivado de `microsoft/MiniLM-L12-H384-uncased`, desarrollado por prayasabhinav. Su función es asignar a cada frase una de cuatro marcas discretas (0: ruido no deseado, 1: "el buen ruido", 2: historia, 3: "moneda común"), sin generar texto: es un clasificador de cuatro vías que actúa como lector de frases para una herramienta de análisis de escritura llamada *teetar aadhi bater*. El modelo se enmarca en una categoría propia del autor, los NSMnum (Narrow Small Model, numerating), caracterizados por dar respuestas cerradas en lugar de texto libre.
+aadha es un modelo de clasificación de texto en inglés desarrollado por prayasabhinav, construido como un ajuste fino de `microsoft/MiniLM-L12-H384-uncased` con una nueva cabeza de clasificación de cuatro clases. Su tarea es asignar a cada frase una de cuatro marcas numéricas: 0 (ruido no deseado), 1 (ruido bueno, escritura con abstracción o capas de significado), 2 (historia, significado llano) y 3 (moneda común, frase hecha o dicho en circulación). El modelo no genera texto: solo emite una etiqueta por frase, y es el código de la aplicación el que interpreta esas marcas.
 
-Con 33,4 millones de parámetros, un contexto de 96 tokens por frase y licencia CC BY 4.0 para los pesos, aadha es un modelo muy pequeño orientado a una tarea de nicho: etiquetar oraciones según su grado de abstracción, si son frases hechas o si carecen de sustancia. Es relevante como ejemplo de modelo ultraespecializado y de bajo coste computacional que puede ejecutarse en cualquier entorno, incluido CPU, y como caso de estudio de destilación de criterios de anotación (las etiquetas de entrenamiento provienen de lecturas de Claude, según indica la model card).
+Se trata de un ejemplo de lo que el autor denomina NSMnum (Narrow Small Model [numerating]), una categoría de modelos pequeños con una respuesta estrecha y acotada. El modelo tiene 33 millones de parámetros y un tamaño de repositorio de 0,1 GB, lo que lo hace muy ligero para inferencia en CPU o GPU de consumo. Su relevancia actual es limitada fuera de su nicho: es una herramienta de análisis estilístico de escritura, no un modelo de propósito general, y su uso principal es el proyecto `teetar aadhi bater`, construido sobre él.
 
-La versión publicada corresponde a la última servida en producción (*o4x3* con el adaptador *reflect*), activa del 3 al 9 de noviembre de 2026. El modelo no genera texto ni razona: solo emite una marca, y es el código de la aplicación el que interpreta esas marcas.
+La versión publicada corresponde a la última servida en producción (*o4x3* con el adaptador *reflect*), activa entre el 3 y el 9 de noviembre de 2026. Las etiquetas de entrenamiento provienen de la lectura de Claude sobre las filas de datos, según indica el autor, y las filas de entrenamiento no se han publicado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT), basado en MiniLM-L12-H384-uncased con cabeza de clasificación de 4 clases |
-| Parámetros totales | 33.361.540 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 96 tokens por frase |
-| Tipos de cuantización | no disponible (pesos safetensors en fp32; cuantización no documentada) |
+| Arquitectura | Transformer encoder (BERT), base MiniLM-L12-H384-uncased con cabeza de clasificación de 4 clases |
+| Parametros totales | 33 millones (según model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 96 tokens por frase (límite de lectura indicado en la model card) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | inglés (en) |
-| Licencia | CC BY 4.0 (pesos); el código del repositorio es AGPL-3.0 |
-| Formato de pesos | safetensors (transformers) |
+| Licencia | cc-by-4.0 para los pesos; AGPL-3.0 para el código del proyecto |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-aadha parte de `microsoft/MiniLM-L12-H384-uncased`, un encoder BERT de 12 capas y 384 dimensiones ocultas, al que se le añade una nueva cabeza de clasificación de cuatro vías. El entrenamiento consistió en tres pasadas con tasa de aprendizaje 5e-5 y tamaño de lote 16, sobre tres semillas cuyos pesos se promedian en uno solo (técnica de *souping*). Las frases se truncan a 96 tokens. Los scripts de generación de filas (`gen.py` y los constructores de filas) y el de entrenamiento (`train.py`) están en el repositorio; el adaptador *reflect* es un adaptador LoRA entrenado con `adapter.py` sobre el lector base.
+El modelo parte de `microsoft/MiniLM-L12-H384-uncased`, un encoder BERT de 12 capas y dimensión oculta 384, al que se añade una nueva cabeza de clasificación de cuatro salidas. El entrenamiento se realizó en tres pasadas con tasa de aprendizaje 5e-5, tamaño de batch 16 y tres semillas cuyos pesos se promediaron en uno solo (técnica conocida como *souping*). Las frases se leen hasta 96 tokens.
 
-Las etiquetas de entrenamiento son la lectura de Claude sobre las filas generadas, según declara el autor, no sus propias claves. Los conjuntos de test fueron anotados manualmente por el autor antes del entrenamiento. Las filas de entrenamiento no se publican. La innovación principal no es arquitectónica sino de enfoque: un modelo diminuto que destila un criterio de anotación subjetivo y lo convierte en una señal numérica reproducible, con dos lectores (base y *reflect*) que el usuario elige manualmente.
+Las filas de entrenamiento se generaron con scripts del repositorio (`gen.py` y los constructores de filas asociados) y `train.py` entrena cada brazo del modelo. El adaptador *reflect* es un adaptador LoRA entrenado con `adapter.py` sobre el modelo base, orientado a piezas argumentativas o reflexivas. Las etiquetas de entrenamiento son la lectura de Claude sobre las filas, aceptada por el autor, y no las claves propias del autor. Las filas de entrenamiento no se han liberado.
 
 ## Capacidades
 
-- Clasificación de frases en cuatro categorías: 0 (ruido no deseado), 1 (buen ruido: abstracción, analogía, significado estratificado), 2 (historia: significado llano) y 3 (moneda común: frases hechas o paremias en circulación).
-- Procesamiento frase a frase, con truncamiento a 96 tokens.
-- Dos modos de lectura: el lector base y el adaptador *reflect*, orientado a textos argumentativos o reflexivos.
-- No genera texto: la salida es siempre una de las cuatro marcas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni visión.
-- Capacidad multilingüe limitada al inglés.
-- Integración con la librería transformers y con text-embeddings-inference; compatible con endpoints.
+- Clasificación de frases en inglés en cuatro categorías discretas (0 a 3) según el tipo de escritura.
+- Detección de escritura abstracta o con capas de significado (*the good noise*).
+- Detección de frases hechas y dichos en circulación (*common coin*).
+- Detección de ruido decorativo o sin sustento (*unwanted noise*).
+- Distinción de significado llano (*story*).
+- Variante *reflect* (adaptador LoRA) para piezas argumentativas o reflexivas.
+- No genera texto: solo emite una marca por frase.
+- No soporta tool calling, agentes ni razonamiento multi-paso.
+- Sin capacidades multilingües: solo inglés.
+- Sin visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Análisis estilístico de manuscritos: pasar cada frase de un texto por aadha para obtener la distribución de marcas y detectar proporciones anómalas de frases hechas o de ruido, útil en edición literaria y revisión de estilo.
-- Filtrado de contenido decorativo en corpus: marcar y descartar oraciones clasificadas como ruido no deseado antes de alimentar pipelines de datos o de entrenamiento.
-- Detección de clichés y frases hechas: identificar oraciones etiquetadas como moneda común en textos generados o traducidos, para su reescritura.
-- Herramienta de escritura asistida: integrar el modelo en un editor que resalte frases abstractas o vacías y sugiera revisión, con el código de la aplicación decidiendo la presentación.
-- Investigación sobre estilometría: usar las marcas como variable cuantitativa en estudios de estilo, comparando el perfil de distintos autores o géneros.
-- Evaluación de textos generados por LLM: medir la proporción de frases hechas y de ruido en salidas de modelos generativos como indicador indirecto de calidad estilística.
-- Despliegue en entornos con recursos mínimos: al tener 33 millones de parámetros, puede ejecutarse en CPU o en GPUs de gama baja para procesar lotes grandes de frases con bajo coste.
+- Análisis estilístico de textos literarios: el modelo marca cada frase de una pieza y el código agregado muestra la distribución de marcas, como en el ejemplo de la página *Music* (2023) del autor, donde el lector plano marcó 78 frases como *story*, 1 como *common coin* y 1 como *unwanted noise*.
+- Detección de frases hechas en edición: filtrar *common coin* permite señalar clichés y dichos en un borrador antes de publicar.
+- Control de calidad de contenido generado: marcar *unwanted noise* ayuda a localizar relleno decorativo o frases sin sustento en textos producidos automáticamente.
+- Análisis de discurso argumentativo: con el adaptador *reflect* se pueden marcar piezas reflexivas y comparar la proporción de *the good noise* frente a *story*.
+- Investigación en estilometría: como clasificador ligero de 33 millones de parámetros, sirve para experimentos de etiquetado estilístico a escala con coste computacional mínimo.
+- Integración en pipelines de edición: al ser un modelo de 0,1 GB y 33 millones de parámetros, puede ejecutarse en CPU o en GPU de consumo dentro de un flujo de revisión de textos por lotes.
+- Evaluación comparativa de lectores: el proyecto permite elegir entre el lector plano y el adaptador *reflect*, de modo que un usuario puede contrastar ambas lecturas sobre el mismo documento.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado | Referencia de comparación | Conjunto de test |
-|---|---|---|---|
-| Todas las frases | 576 de 603 marcadas igual que el autor | Haiku 441, Sonnet 456 | 603 frases anotadas el 30 de octubre de 2026; versión anterior, no la publicada |
-| El buen ruido (detección) | 62 de 72 encontradas | Haiku 72, Sonnet 67 | Las mismas 603 frases, misma versión anterior |
-| Marcas presentes | 176 de 182 correctas | no disponible | Conjuntos anotados bajo las marcas presentes (datos incompletos en la información disponible) |
+| Conjunto | Resultado | Notas |
+|---|---|---|
+| Conjunto de test interno (182 frases, 4 marcas) | 176 de 182 correctas | Frases escritas para el test; Claude las marcó según las definiciones del autor, con correcciones del autor; el mismo conjunto ayudó a elegir esta versión |
+| Escritura marcada a ciegas | sin cifra | El autor indica que aún no hay figura |
+| Tamaño y velocidad | 33 millones de parámetros, 133 MB | La model card menciona "about 4 milli..." (dato truncado en la información disponible) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible. Los datos anteriores corresponden a una versión anterior del modelo, no a la publicada.
+El propio autor advierte que la cifra de 176/182 refleja lo que el modelo fue hecho para hacer y no su rendimiento sobre escritura que no ha visto. No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (33 millones de parámetros); en la práctica cabe en cualquier GPU o incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, en GPUs de consumo como GTX 1650 o superiores, y en cualquier A100/H100 sin aprovechar su capacidad.
-- Cabe en cualquier GPU de consumo, incluidas las integradas, y en entornos sin GPU.
-- Opciones de despliegue: transformers (con torch y peft para el adaptador *reflect*), text-embeddings-inference, y cualquier servidor compatible con endpoints de Hugging Face.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en CPU para lotes de frases.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 33 millones de parámetros y 133 MB de pesos, la inferencia cabe holgadamente en cualquier GPU de consumo y en CPU.
+- GPU recomendadas: cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente; también funciona en CPU.
+- Cabe en GPU consumer: sí, con margen amplio.
+- Opciones de despliegue: transformers (librería indicada), text-embeddings-inference (etiqueta del repo), endpoints compatibles; el autor menciona `pip install torch transformers peft` y un script `use.py`.
+- Latencia y throughput estimados: no disponible; la model card solo indica "about 4 milli..." sin completar la unidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aadha | 33,4 M | 96 tokens | Clasificación de 4 clases | CC BY 4.0 (pesos), AGPL-3.0 (código) | Hugging Face |
-| microsoft/MiniLM-L12-H384-uncased | 33,4 M | 512 tokens | Modelo base encoder | MIT | Hugging Face |
-| Modelos de clasificación de estilo (p. ej. clasificadores de toxicidad o de calidad) | Variable | Variable | Clasificación binaria o multietiqueta | Variable | Hugging Face |
+| aadha | 33 M | 96 tokens por frase | Clasificación en 4 marcas estilísticas | CC BY 4.0 (pesos), AGPL-3.0 (código) | Hugging Face |
+| microsoft/MiniLM-L12-H384-uncased | ~33 M | 512 tokens (modelo base) | Modelo base de lenguaje (encoder) | MIT (según el modelo base) | Hugging Face |
+| Clasificadores de sentimiento basados en MiniLM | ~33 M | 512 tokens | Clasificación binaria o multiclase de sentimiento | variable | Hugging Face |
 
-No se dispone de comparaciones directas con modelos de la misma tarea específica en la información proporcionada; la categoría NSMnum es propia del autor y no tiene equivalentes públicos documentados.
+La comparación directa con otros clasificadores estilísticos de cuatro clases no está disponible en la información proporcionada. El modelo base MiniLM-L12-H384-uncased es el referente más cercano por tamaño y arquitectura, pero su tarea es distinta: es un encoder preentrenado sin cabeza de clasificación específica para estas cuatro marcas.
 
 ## Limitaciones y advertencias
 
-- Sesgos de anotación: las etiquetas de entrenamiento provienen de la lectura de Claude, según declara el autor, lo que introduce el sesgo del modelo anotador en el criterio aprendido.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de clasificación errónea en frases ambiguas o fuera de distribución.
-- Limitación de contexto: solo 96 tokens por frase; frases más largas se truncan, lo que puede alterar la marca.
-- Solo inglés: no se ha entrenado ni evaluado en otros idiomas.
-- Licencia: los pesos son CC BY 4.0 (permite uso comercial con atribución), pero el código del repositorio es AGPL-3.0, lo que impone obligaciones de copyleft si se usa el código en un servicio en red.
-- Las filas de entrenamiento no se publican, lo que dificulta la reproducibilidad completa.
-- Los resultados de benchmarks corresponden a una versión anterior, no a la publicada.
-- El modelo no genera texto ni razona: cualquier interpretación de las marcas depende del código de la aplicación, no del modelo.
-- Uso en producción: la herramienta original fue retirada el 9 de noviembre de 2026; el modelo se publica como pieza aislada sin garantía de mantenimiento.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado con etiquetas de Claude sobre filas generadas por scripts, puede heredar sesgos del etiquetador y de las definiciones del autor.
+- Riesgo de alucinación: no aplica en el sentido habitual, porque el modelo no genera texto; el riesgo es de clasificación errónea en frases ambiguas.
+- Limitaciones de contexto: solo lee hasta 96 tokens por frase, por lo que frases más largas quedan truncadas.
+- Limitaciones de idioma: solo inglés; no hay soporte para castellano ni otros idiomas.
+- Restricciones de licencia: los pesos son CC BY 4.0 (uso comercial permitido con atribución); el código del proyecto es AGPL-3.0, lo que impone obligaciones de copyleft si se integra en un servicio.
+- Caveat de producción: la única métrica publicada (176/182) proviene de un conjunto de test interno que también se usó para elegir la versión, por lo que no es una estimación fiable de generalización. No hay cifra sobre escritura marcada a ciegas.
+- Las filas de entrenamiento no se han liberado, lo que dificulta la reproducibilidad y la auditoría del modelo.
+- El modelo fue retirado del servicio el 9 de noviembre de 2026; la versión publicada corresponde a la última servida.
+- La información sobre latencia y throughput está truncada en la model card ("about 4 milli..."), por lo que no puede citarse una cifra completa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/prayasabhinav/aadha
+- Hugging Face: https://huggingface.co/prayasabhinav/aadha
 - Modelo base: https://huggingface.co/microsoft/MiniLM-L12-H384-uncased
-- Repositorio de código: https://github.com/syntax-context/aadha
+- Repositorio GitHub: https://github.com/syntax-context/aadha
 - Releases: https://github.com/syntax-context/aadha/releases/latest
 - Licencia del código: https://github.com/syntax-context/aadha/blob/main/LICENSE
-- Página del proyecto NSMnum: https://syntax.prayasabhinav.net/nsmnum/
-- Herramienta ungli: https://ungli.syntax.prayasabhinav.net/#aadha
-- Proyecto SYNTAX: https://syntax.prayasabhinav.net/
+- Proyecto SYNTAX: https://syntax.prayasabhinav.net
+- Página NSMnum: https://syntax.prayasabhinav.net/nsmnum/
+- Constructor ungli: https://ungli.syntax.prayasabhinav.net/#aadha

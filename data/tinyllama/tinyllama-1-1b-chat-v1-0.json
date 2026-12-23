@@ -28,11 +28,10 @@
     "text-generation-inference",
     "endpoints_compatible",
     "deploy:sagemaker",
-    "deploy:azure",
     "region:us"
   ],
-  "likes": 1948,
-  "downloads_30d": 809463,
+  "likes": 1949,
+  "downloads_30d": 799853,
   "trending_score": 12,
   "parameters": 1100048384,
   "parameters_human": "1.10B",

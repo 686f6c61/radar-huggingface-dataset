@@ -2,95 +2,90 @@
 
 ## Resumen
 
-SPAR-9B-CoSFT es un checkpoint de la etapa 2 del proyecto SPAR (Scaling Native Robot Control in Foundation Models from Pre-Training to Real-Time Deployment), desarrollado por Meituan Robotics. Se trata de un modelo de visión-lenguaje-acción (VLA) construido sobre el backbone sin modificar de Qwen/Qwen3.5-9B, con 9.409.813.744 parámetros, que integra el control nativo de robots directamente en un modelo fundacional sin cabezas de acción adicionales ni modificaciones del vocabulario.
+SPAR-9B-CoSFT es un checkpoint de la familia SPAR (Scaling Native Robot Use in Foundation Models from Pre-Training to Real-Time Deployment), desarrollado por Meituan Robotics y publicado por el usuario manyuan97. Se trata de un modelo de vision-lenguaje (VLM) de 9.409.813.744 parametros construido sobre el backbone sin modificar Qwen/Qwen3.5-9B, orientado a robotica y agentes de uso de robot en entornos embodied.
 
-El modelo resuelve el problema de conectar la comprensión visual y lingüística de un VLM con la generación de acciones motoras en entornos de manipulación robótica. Se inicializa desde SPAR-9B-CPT y se entrena mediante Co-SFT (co-supervisión de ajuste fino) sobre aproximadamente 550.000 episodios verificados por replay, procedentes de 7 suites de simulación de manipulación, incluidas 46 tareas bimanuales de RoboDojo, combinados con anclajes espaciales y textuales de VLM.
+El checkpoint corresponde a la etapa 2 del ciclo de entrenamiento (Co-SFT multi-fuente de episodio completo con anclas VLM) y se inicializa desde SPAR-9B-CPT. Se entrena sobre aproximadamente 550.000 episodios verificados por replay en 7 suites de simulacion de manipulacion (incluidas 46 tareas RoboDojo de doble brazo) y entre un 8 % y un 16 % de anclas espaciales y de texto VLM, con episodios de hasta 278.000 tokens sin truncar.
 
-Su relevancia actual radica en que sirve como inicialización pre-RL para todos los checkpoints de la etapa 3 del proyecto, y demuestra que un VLM de propósito general puede adaptarse a control robótico de tiempo real manteniendo capacidades de razonamiento visual y espacial, con modos duales de inferencia (Think con cadena de pensamiento cinemática compacta y 0-CoT Fast).
+Su relevancia radica en que unifica en un unico modelo tareas de manipulacion robotica y comprension visual-lenguaje, con dos modos de control (Think con CoT cinematico compacto y 0-CoT Fast) y sin cabezas de accion adicionales ni modificaciones del vocabulario, lo que facilita el despliegue con vLLM o en un stack de servido de GPU unica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 24 capas Gated DeltaNet + 8 capas de atención completa (backbone Qwen3.5-9B sin modificar) |
-| Parametros totales | 9.409.813.744 |
+| Arquitectura | Transformer hibrido: 24 capas Gated DeltaNet + 8 capas de atencion completa (backbone Qwen/Qwen3.5-9B sin modificar) |
+| Parametros totales | 9.409.813.744 (~9,4 mil millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 278K tokens en entrenamiento (episodios sin truncar); serving recomendado con max-model-len 32768 |
-| Tipos de cuantizacion | No disponible (el ejemplo de serving usa bfloat16) |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | Episodios de entrenamiento de hasta 278.000 tokens sin truncar; el ejemplo de servido usa `--max-model-len 32768` |
+| Tipos de cuantizacion | No disponible (el ejemplo de servido usa `bfloat16`) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 18,8 GB) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea el backbone Qwen3.5-9B sin modificaciones: una arquitectura híbrida compuesta por 24 capas Gated DeltaNet (atención lineal con estado recurrente) y 8 capas de atención completa, lo que permite manejar secuencias muy largas con coste computacional reducido. No se añaden cabezas de acción ni se altera el vocabulario, de modo que el control robótico se expresa a través de la propia generación de tokens del modelo.
+El modelo parte del backbone Qwen/Qwen3.5-9B sin modificar, con 24 capas Gated DeltaNet y 8 capas de atencion completa, y sin cabezas de accion extra ni cambios en el vocabulario. Esta etapa 2 (Co-SFT) se inicializa desde SPAR-9B-CPT y se entrena con aproximadamente 550.000 episodios verificados por replay procedentes de 7 suites de simulacion de manipulacion, incluidas 46 tareas de doble brazo RoboDojo, combinados con un 8-16 % de anclas espaciales y de texto VLM. Los episodios llegan hasta 278.000 tokens sin truncar.
 
-El entrenamiento corresponde a la etapa 2 (Full-Episode Multi-Source & VLM Co-SFT), partiendo de SPAR-9B-CPT. Se utilizaron aproximadamente 550.000 episodios verificados por replay de 7 suites de simulación de manipulación (incluyendo 46 tareas bimanuales de RoboDojo) y entre un 8% y un 16% de anclajes espaciales y textuales de VLM, con episodios de hasta 278K tokens sin truncar. El modelo soporta dos modos de control: Think, con cadena de pensamiento cinemática compacta, y 0-CoT Fast, sin cadena de pensamiento. Para la inferencia 0-CoT se requiere un prefill BPE-safe hasta los dos puntos de apertura de coordenada (función `build_bpe_safe_json_prefill` en `spar.protocol`) sin espacios finales, para que la tokenización BPE de números negativos coincida con la del entrenamiento.
+El checkpoint actua como inicializacion previa al RL para todos los checkpoints de etapa 3. El control es dual: modo Think, con CoT cinematico compacto, y modo 0-CoT Fast. Para la inferencia en modo Fast, la model card indica que se debe hacer prefill hasta los dos puntos de apertura de coordenada (`build_bpe_safe_json_prefill` en `spar.protocol`) sin espacios finales, de modo que la tokenizacion BPE de numeros negativos coincida con la del entrenamiento.
 
 ## Capacidades
 
-- Generación de acciones robóticas de manipulación en formato de coordenadas, con control nativo integrado en el espacio de tokens del VLM.
-- Razonamiento visual y espacial: mantiene las capacidades del VLM base, con anclajes espaciales y textuales durante el ajuste.
-- Modo Think: cadena de pensamiento cinemática compacta para tareas que requieren planificación explícita.
-- Modo 0-CoT Fast: inferencia directa sin cadena de pensamiento, orientada a control en tiempo real.
-- Procesamiento de entradas imagen-texto (pipeline image-text-to-text).
-- Manejo de episodios de contexto largo, hasta 278K tokens en entrenamiento.
-- Soporte de tareas bimanuales (46 tareas de RoboDojo) y manipulación en 7 suites de simulación.
-- Compatible con endpoints (tag endpoints_compatible) y serving mediante vLLM.
+- Generacion de texto y razonamiento multimodal (pipeline image-text-to-text).
+- Control de robots y agentes de uso de robot en entornos embodied (manipulacion simulada, tareas de doble brazo).
+- Modo Think con CoT cinematico compacto y modo 0-CoT Fast para inferencia de baja latencia.
+- Anclas espaciales y de texto VLM integradas en el entrenamiento para razonamiento espacial.
+- Comprension visual-lenguaje evaluada en un conjunto de 16 benchmarks VLM (59.214 muestras).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Manipulación robótica en simulación: evaluación cerrada en LIBERO y suites derivadas, usando el modelo como política de control que recibe observaciones visuales y genera comandos de acción. Adecuado por su entrenamiento específico en estas suites y su rendimiento del 94,05% en LIBERO-2000 en modo Think.
-- Control de robots bimanuales: las 46 tareas de RoboDojo incluidas en el entrenamiento permiten abordar manipulación con dos brazos, donde el contexto largo ayuda a mantener coherencia entre subtareas.
-- Despliegue en tiempo real en hardware de consumo: el modo 0-CoT Fast, junto con el stack de serving para RTX 5090D, permite ejecutar el modelo en una única GPU consumer para bucles de control cerrado.
-- Inicialización para ajuste fino con RL: al ser el checkpoint pre-RL de la etapa 3, sirve como punto de partida para entrenamiento por refuerzo en tareas robóticas específicas.
-- Investigación en VLA y modelos fundacionales: permite estudiar la transferencia de capacidades VLM a control motor sin modificar la arquitectura del backbone, útil para experimentos de ablación sobre modos Think frente a 0-CoT.
-- Evaluación de robustez fuera de distribución: los benchmarks LIBERO-Plus y LIBERO-Pro (perturbaciones) permiten medir el comportamiento ante variaciones visuales y físicas, útil para validar políticas antes de pasar a hardware real.
-- Anclaje de razonamiento espacial: el modelo conserva capacidades de VLM (evaluado en un conjunto de 16 benchmarks con 59.214 muestras), por lo que puede emplearse en tareas de comprensión visual que requieran localización y razonamiento espacial.
+- Evaluacion de manipulacion robotica en LIBERO: el modelo se emplea en evaluacion cerrada (closed-loop) sobre LIBERO-2000, LIBERO-Plus y LIBERO-Pro, con los scripts `examples/eval/eval_libero.sh`, alcanzando 94,05 % en LIBERO-2000 en modo Think.
+- Despliegue en robotica de tiempo real: el modo 0-CoT Fast permite inferencia sin cadena de pensamiento, adecuado para bucles de control donde la latencia es critica (90,75 % en LIBERO-2000 en este modo).
+- Servido en GPU unica: el stack de servido para RTX 5090D y vLLM permite ejecutar el modelo en una sola GPU consumer de gama alta, con `--max-model-len 32768` y prefix caching.
+- Inicializacion para RL: el checkpoint sirve como punto de partida para los checkpoints de etapa 3 con aprendizaje por refuerzo.
+- Agente embodied multimodal: al combinar anclas VLM con control de robot, el modelo puede interpretar instrucciones en lenguaje natural y generar acciones de manipulacion.
+- Investigacion en generalizacion OOD: los benchmarks LIBERO-Plus y LIBERO-Pro (perturbaciones) permiten estudiar la robustez del modelo ante cambios de distribucion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modo Think | Modo 0-CoT Fast |
+| Benchmark | Think Mode | 0-CoT Fast Mode |
 |---|---|---|
-| LIBERO-2000 | 94,05% | 90,75% |
-| LIBERO-Plus (OOD) | 81,21% | 78,91% |
-| LIBERO-Pro (4 perturbaciones OOD) | 73,95% | 68,86% |
-| 16-Benchmark VLM (59.214 muestras) | 73,09% (+4,93 pp frente al base) | — |
+| LIBERO-2000 | 94,05 % | 90,75 % |
+| LIBERO-Plus (OOD) | 81,21 % | 78,91 % |
+| LIBERO-Pro (4-Perturbation OOD) | 73,95 % | 68,86 % |
+| 16-Benchmark VLM (59.214 muestras) | 73,09 % (+4,93 pp vs. Base) | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 19 GB solo para pesos (9,4B parámetros), más overhead de KV cache y activaciones; con contexto de 32K la demanda crece de forma notable.
-- GPU recomendadas: A100 80 GB o H100 para contextos largos y serving con vLLM; RTX 5090D (32 GB) validada por el autor para el stack de serving de una sola GPU.
-- Cabe en GPU consumer: sí, en RTX 5090D (32 GB) según el stack oficial; en GPUs de 24 GB requeriría cuantización, no documentada por el autor.
-- Opciones de despliegue: vLLM (`vllm serve manyuan97/SPAR-9B-CoSFT --dtype bfloat16 --enable-prefix-caching --max-model-len 32768`), stack de serving para RTX 5090D del repositorio SPAR, y evaluación cerrada mediante `examples/eval/eval_libero.sh`. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 9,4 mil millones de parametros en `bfloat16` se requieren aproximadamente 19 GB solo para pesos, mas KV cache y activaciones.
+- GPU recomendadas: el stack de servido documentado esta pensado para una RTX 5090D de GPU unica; tambien se menciona vLLM como opcion de servido.
+- Cabe en GPU consumer: si, segun la model card, en RTX 5090D con el stack de servido incluido.
+- Opciones de despliegue: vLLM (`vllm serve manyuan97/SPAR-9B-CoSFT --dtype bfloat16 --enable-prefix-caching --max-model-len 32768`) y el motor de servido RTX 5090D del repositorio SPAR. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SPAR-9B-CoSFT | 9,4B | Hasta 278K en entrenamiento; 32K en serving | VLA sobre Qwen3.5-9B, control robótico nativo | Apache 2.0 | Hugging Face (manyuan97) |
-| Qwen3.5-9B (base) | 9,4B | No disponible | VLM de propósito general | No disponible en la información | Hugging Face (Qwen) |
-| SPAR-9B-CPT | No disponible | No disponible | Etapa 1 del proyecto SPAR (pre-entrenamiento) | Apache 2.0 (según colección) | Hugging Face (manyuan97) |
-
-No se dispone de datos de benchmarks comparativos con otros modelos VLA de la misma categoría en la información proporcionada.
+| SPAR-9B-CoSFT | 9,4 mil millones | Hasta 278.000 tokens en entrenamiento; 32.768 en el ejemplo de servido | LIBERO-2000: 94,05 % (Think); VLM 16 benchmarks: 73,09 % | Apache 2.0 | Hugging Face (manyuan97/SPAR-9B-CoSFT) |
+| Qwen/Qwen3.5-9B (base) | 9,4 mil millones (mismo backbone) | No disponible | 16-Benchmark VLM: 4,93 pp por debajo de SPAR-9B-CoSFT | No disponible en la informacion proporcionada | Hugging Face |
+| SPAR-9B-CPT (etapa previa) | No disponible | No disponible | No disponible | Apache 2.0 (segun la coleccion SPAR) | Hugging Face (coleccion manyuan97/spar) |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en control robótico: su uso fuera de tareas de manipulación o de las suites de entrenamiento puede degradar el rendimiento; los benchmarks OOD (LIBERO-Plus, LIBERO-Pro) muestran caídas claras respecto a LIBERO-2000.
-- El modo 0-CoT Fast exige un prefill BPE-safe específico; un prefill incorrecto altera la tokenización de números negativos y puede producir acciones erróneas.
-- Sesgos conocidos: no documentados en la información disponible; al heredar el backbone Qwen3.5-9B, podría arrastrar sesgos del corpus del modelo base.
-- Riesgo de alucinación: no evaluado específicamente para este checkpoint; en tareas de razonamiento visual podría generar descripciones o coordenadas no fundamentadas.
-- Idiomas soportados: no disponibles; no se especifica el comportamiento multilingüe.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B y de los datos de entrenamiento de simulación.
-- Despliegue en producción: requiere el paquete SPAR y su protocolo de prefill; no es un modelo plug-and-play con transformers estándar para control robótico.
-- Cuantizaciones no documentadas: no hay pesos GGUF ni cuantizados publicados, lo que limita el despliegue en GPUs de menos de 24 GB.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; al ser un VLM de 9,4 mil millones de parametros, conviene validar salidas en produccion.
+- Limitaciones de contexto o idioma: los idiomas soportados no estan disponibles; el contexto de entrenamiento llega a 278.000 tokens, pero el ejemplo de servido limita a 32.768 tokens.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con las obligaciones de atribucion y aviso de licencia.
+- Caveat de produccion: en modo 0-CoT Fast es necesario aplicar `build_bpe_safe_json_prefill` hasta los dos puntos de apertura de coordenada sin espacios finales para que la tokenizacion BPE de numeros negativos coincida con la del entrenamiento.
+- El checkpoint es una etapa intermedia (etapa 2) pensada como inicializacion para RL; los checkpoints de etapa 3 pueden ofrecer mejor rendimiento.
+- El modelo esta orientado a robotica y manipulacion simulada; su rendimiento fuera de esos dominios no esta documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/manyuan97/SPAR-9B-CoSFT
-- Página del proyecto: https://manyuan97.github.io/spar/
-- Informe técnico: https://github.com/manyuan97/spar/blob/main/assets/paper/SPAR_Technical_Report.pdf
-- Repositorio GitHub: https://github.com/manyuan97/spar
-- Colección SPAR en Hugging Face: https://huggingface.co/collections/manyuan97/spar-6b1aea59cad86fb813852a13
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Project Page: https://manyuan97.github.io/spar/
+- arXiv: https://arxiv.org/abs/2612.22941
+- Paper PDF: https://github.com/manyuan97/spar/blob/main/assets/paper/SPAR_Technical_Report.pdf
+- GitHub: https://github.com/manyuan97/spar
+- Coleccion SPAR en Hugging Face: https://huggingface.co/collections/manyuan97/spar

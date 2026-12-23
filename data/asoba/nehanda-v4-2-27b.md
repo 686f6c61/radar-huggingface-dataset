@@ -2,87 +2,93 @@
 
 ## Resumen
 
-Nehanda v4.2 27B es un modelo de la serie Nehanda publicado por el usuario asoba en Hugging Face bajo licencia Apache 2.0. Segun la informacion disponible, se trata de un modelo de lenguaje y vision (VL) de 27.000 millones de parametros construido sobre la arquitectura Qwen3.6-27B VL, con un codigo de ventana de contexto de 262.144 tokens y un codificador de vision integrado. El modelo se publica en un repositorio con cero descargas y cero likes en el momento de la consulta, y su model card apenas contiene la declaracion de licencia, sin documentacion tecnica adicional.
+Nehanda v4.2 27B es un modelo de lenguaje causal de 27.781 millones de parámetros desarrollado por asoba, construido mediante un ajuste fino de cinco etapas (QLoRA + DPO) sobre `huihui-ai/Huihui-Qwen3.8-27B-abliterated`, una variante abliterada de la familia Qwen3.8. Su propósito declarado es la síntesis de información basada en evidencia: el modelo lee registros de fuentes ordenados por credibilidad y redacta una tesis factual que corrige premisas falsas, pondera las fuentes según su fiabilidad, preserva los conflictos no resueltos y declara explícitamente cuándo las fuentes no contienen la respuesta.
 
-La relevancia de este modelo radica en su combinacion de contexto muy largo (262.144 tokens) y capacidad multimodal nativa en un tamano de 27B, lo que lo situa en la categoria de modelos abiertos de rango medio-alto aptos para despliegue en una sola GPU de gama alta o en configuraciones multi-GPU. No obstante, la ausencia de datos publicados sobre entrenamiento, benchmarks y evaluaciones limita seriamente la evaluacion objetiva de su rendimiento.
+El modelo emplea una arquitectura multimodal heredada de Qwen3.8, aunque el ajuste fino se realizó únicamente sobre texto y la torre de visión no fue adaptada. Se distribuye en formato Transformers con pesos fusionados en BF16 (safetensors), requiere `transformers>=5.8.0` y es compatible con vLLM. La licencia es Apache 2.0.
+
+Es relevante ahora porque propone un enfoque poco habitual: partir de una base abliterada (sin rechazos heredados del desarrollador original) y sustituir ese comportamiento por disciplina epistémica aprendida mediante currículo supervisado y DPO, orientado a flujos de investigación y RAG con citas y gestión explícita de la incertidumbre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.6-27B VL (transformer multimodal con codificador de vision integrado) |
-| Parametros totales | 27.000 millones (27B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal multimodal (base Qwen3.8); ajuste fino solo de texto |
+| Parametros totales | 27.781.427.952 (~27,8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens máximo durante el entrenamiento (2.048 en etapas 1, 2 y 5; 4.096 en etapas 3 y 4); contexto nativo de inferencia no disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16 fusionado; el entrenamiento usó QLoRA 4-bit) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors ni GGUF) |
+| Formato de pesos | safetensors (Transformers, BF16 fusionado); compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-Segun la informacion disponible, Nehanda v4.2 27B se basa en la arquitectura Qwen3.6-27B VL, un transformer multimodal con un codificador de vision integrado que permite procesar imagenes y texto de forma nativa. El contexto declarado es de 262.144 tokens, lo que corresponde a una ventana de contexto muy extensa para un modelo de 27B.
+El modelo parte de `huihui-ai/Huihui-Qwen3.8-27B-abliterated`, una variante abliterada de Qwen3.8 de 27B parámetros con arquitectura multimodal (image-text-to-text), aunque Nehanda se entrenó exclusivamente con texto y no adaptó la torre de visión. El ajuste se realizó con QLoRA (base en 4-bit durante el entrenamiento), un único linaje de LoRA con rango 64, alpha 128 y dropout 0, aplicado a los módulos `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj` del modelo de lenguaje. El adaptador se fusionó posteriormente en los pesos base en BF16.
 
-En cuanto al entrenamiento, la unica informacion disponible indica que el ajuste se realizo mediante SFT y DPO sobre datos de texto, y que los pesos del codificador de vision no fueron modificados durante dicho ajuste. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineacion ni innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal.
+El entrenamiento consistió en cinco etapas secuenciales sobre un mismo adaptador, con optimizador `paged_adamw_8bit`, bf16 y semilla 3407: (1) fundación epistémica con SFT a 2e-4 y 1 época sobre texto empaquetado completo; (2) endurecimiento epistémico con SFT a 8e-5 y 1 época; (3) síntesis RAG con SFT a 2e-5, 2 épocas, longitud máxima 4.096 y pérdida solo en la respuesta; (4) SFT constitucional a 2e-5, 2 épocas, con un 30 % de replay de datos de las etapas 2 y 3; y (5) DPO constitucional con β = 0,1, learning rate 2,7e-7 y hasta 600 pasos. Las etapas 1, 3 y 4 estuvieron controladas por compuertas de evaluación (18 ítems con media ≥ 0,70 en la etapa 1; holdouts de 16 ítems en las etapas 3 y 4, con la de la etapa 4 bloqueante). El DPO incorporó parada temprana por colapso (margen > 5,0), agotamiento de señal (loss < 0,05) o convergencia limpia (margen entre 1,5 y 4,0 durante 20 pasos consecutivos); un intento previo con learning rate 5e-6 colapsó en el paso 32. El hardware de entrenamiento fue una única GPU CUDA con al menos 40 GiB de VRAM, con torch 2.10.0, transformers 5.5.0, unsloth 2026.8.18, trl 0.24.0, peft 0.18.1 y bitsandbytes 0.49.2.
+
+El formato de prompt usado en entrenamiento es texto plano sin plantilla de chat ni token BOS, con estructura `{system_prompt}\n\n### Task:\n{input}\n\n### Response:\n{output}{EOS}`. Las etapas 4 y DPO comparten un mismo system prompt, que también se usó en toda la evaluación final; las etapas 1 a 3 emplearon variantes anteriores más cortas.
 
 ## Capacidades
 
-- Generacion de texto en castellano y otros idiomas (idiomas concretos no disponibles).
-- Procesamiento de imagenes mediante el codificador de vision integrado, aunque los pesos de vision no fueron ajustados en el entrenamiento del modelo.
-- Razonamiento y generacion de codigo: no confirmado por documentacion del autor.
-- Matematicas y tareas de razonamiento complejo: no confirmado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo de pensamiento (etiquetas think): no disponible.
-- Capacidad de contexto largo: confirmada por la ventana declarada de 262.144 tokens.
+- Generación de texto con disciplina epistémica: corrige premisas falsas o no respaldadas antes de responder y separa lo conocido, lo inferido y lo desconocido.
+- Síntesis RAG ponderada por credibilidad: procesa registros de fuentes ordenados con metadatos (fecha, extracto, credibilidad, fuente) y cita títulos de fuente en línea entre corchetes.
+- Preservación de conflictos: cuando las fuentes discrepan, presenta ambas posiciones con sus pesos de credibilidad en lugar de colapsarlas en una sola respuesta.
+- Antisicofancia: corrige afirmaciones incorrectas del usuario en vez de validarlas.
+- Abstención explícita: declara cuándo las fuentes no contienen la respuesta, evitando inventar hechos, citas, fechas, estadísticas o niveles de confianza.
+- Capacidad multimodal heredada de la arquitectura base (image-text-to-text), aunque la torre de visión no fue adaptada en el ajuste fino.
+- Sin rechazos integrados: la base abliterada elimina el comportamiento de rechazo heredado del desarrollador original; el control de acceso y el alcance los define el operador.
+- Soporte de tool calling y agentes: no documentado en la información disponible para este modelo base (la variante Research añade un bucle de investigación con herramientas y contexto largo).
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con una ventana de 262.144 tokens, el modelo puede ingerir libros completos, informes regulatorios o expedientes legales en una sola pasada sin necesidad de fragmentacion, lo que simplifica pipelines de resumen y extraccion de entidades.
-- Revision de codigo en repositorios completos: el contexto largo permite cargar archivos y dependencias de un proyecto pequeno o mediano para tareas de auditoria, explicacion de funciones o deteccion de errores entre modulos.
-- Procesamiento de imagenes con contexto textual: al integrar un codificador de vision, puede recibir capturas de pantalla o diagramas junto con instrucciones largas, util en soporte tecnico o documentacion de productos.
-- Generacion de informes a partir de multiples fuentes: el modelo puede combinar articulos, correos y notas en un mismo prompt y producir un borrador estructurado, aprovechando la ventana amplia para mantener coherencia entre secciones.
-- Asistentes conversacionales de contexto largo: en atencion al cliente o asistencia interna, mantener historiales extensos de conversacion sin truncar reduce la perdida de informacion y mejora la continuidad.
-- Experimentacion academica y evaluacion de modelos abiertos: al publicarse bajo Apache 2.0, investigadores pueden reproducir experimentos, hacer fine-tuning y comparar comportamiento con otros modelos de 27B sin restricciones de licencia.
-- Prototipado de aplicaciones multimodales: desarrolladores pueden integrar el modelo en demos de descripcion de imagenes o extraccion de informacion visual en entornos de investigacion.
+- Síntesis de informes de investigación con RAG: el modelo recibe registros de fuentes con metadatos de credibilidad y redacta una tesis que cita títulos en línea y pondera la evidencia, adecuado para pipelines donde las fuentes tienen calidad heterogénea.
+- Verificación de afirmaciones y corrección de premisas: en tareas de fact-checking, el modelo detecta y corrige premisas falsas antes de responder, lo que reduce la propagación de errores en flujos de análisis.
+- Asistentes de análisis documental con conflictos de fuentes: cuando dos documentos discrepan, el modelo presenta ambas posiciones con sus pesos de credibilidad en lugar de elegir una, útil en due diligence, análisis legal o revisión científica.
+- Sistemas de preguntas y respuestas con abstención controlada: en dominios regulados donde inventar datos es costoso, el modelo declara explícitamente cuándo las fuentes no contienen la respuesta.
+- Evaluación de literatura científica: con registros de papers ordenados por credibilidad, el modelo sintetiza hallazgos y marca incertidumbres, apropiado para revisiones exploratorias.
+- Investigación con contenido sensible sin restricciones del proveedor: al carecer de rechazos heredados, el operador define el alcance y las políticas de acceso, lo que encaja en entornos de investigación que requieren control propio sobre los límites.
+- Generación de borradores con trazabilidad de fuentes: al citar títulos de fuente entre corchetes, facilita la auditoría de afirmaciones en documentos internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no reporta puntuaciones de benchmark y que el tooling de evaluación se ejecutó sobre el modelo, pero sin cifras publicadas en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 27B, la inferencia en FP16 requiere aproximadamente 54 GB de VRAM solo para pesos, mas memoria para KV-cache y activaciones; en cuantizacion de 8 bits rondaria los 27-30 GB, y en 4 bits unos 14-16 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo concreto.
-- GPU recomendadas: no disponible. Por tamano, un modelo de 27B en precision completa requiere GPUs de gama alta como A100 80GB, H100 80GB o configuraciones multi-GPU; en cuantizacion 4 bits podria caber en una RTX 4090 de 24 GB, aunque no hay confirmacion del autor.
-- Cabe en consumer GPU: probablemente en cuantizacion 4 bits en GPUs de 24 GB o superiores, no confirmado.
-- Opciones de despliegue: no disponible. No se especifica compatibilidad con vLLM, llama.cpp, Ollama o TGI, ni el formato de pesos publicado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: los pesos en BF16 fusionado ocupan aproximadamente 52 GiB (observado en una A100 80 GB con vLLM 0.25.1 para la familia Nehanda v3.1, que comparte arquitectura). En cuantización 4-bit podría reducirse a unos 14-16 GiB, aunque no se documentan cuantizaciones publicadas.
+- GPU recomendadas: A100 80 GB o H100 para BF16; GPU con ≥ 40 GiB de VRAM para entrenamiento según la model card.
+- GPU de consumo: no cabe en BF16 en GPU de consumo; en cuantización 4-bit podría caber en RTX 4090 (24 GB) o similares, aunque no está verificado en la información disponible.
+- Opciones de despliegue: vLLM (compatibilidad declarada), Hugging Face Transformers con `transformers>=5.8.0`. No se documentan soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la informacion proporcionada. Como referencia estructural, se compara con modelos de 27B de codigo abierto de la familia Qwen, de la que deriva la arquitectura:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nehanda v4.2 27B | 27B | 262.144 tokens | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen3.6-27B VL (arquitectura base) | 27B | no disponible en la busqueda | no disponible | no disponible |
-| Otros modelos abiertos de ~27B | ~27B | variable | variable | variable |
-
-No se han encontrado datos suficientes para establecer una comparativa de rendimiento fiable con alternativas concretas.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nehanda v4.2 27B | 27,8B | 4.096 en entrenamiento | Síntesis RAG con disciplina epistémica, base abliterada | Apache 2.0 | Hugging Face (62 descargas) |
+| Qwen3.8 27B (original) | ~27B | No disponible | Modelo general multimodal | No disponible en la información | Hugging Face |
+| Huihui-Qwen3.8-27B-abliterated | ~27B | No disponible | Variante abliterada sin rechazos | No disponible en la información | Hugging Face |
+| Nehanda v4.2 27B Research | ~27B | No disponible | Añade bucle de investigación con herramientas y contexto largo | Apache 2.0 | Hugging Face (`asoba/nehanda-v4-27B`) |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el autor no documenta evaluaciones de sesgo.
-- Riesgo de alucinacion: no evaluado ni documentado.
-- Limitaciones de contexto o idioma: la ventana de contexto es amplia (262.144 tokens), pero no se especifican idiomas soportados ni calidad por idioma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se indican restricciones adicionales en la model card.
-- El ajuste se realizo solo sobre texto (SFT/DPO) y los pesos de vision no fueron modificados, por lo que el rendimiento en tareas visuales depende exclusivamente del modelo base Qwen3.6-27B VL y no ha sido optimizado para este modelo.
-- Repositorio con cero descargas y cero likes: no hay evidencia publica de uso, validacion comunitaria ni mantenimiento activo.
-- La model card no incluye informacion sobre formato de pesos, cuantizaciones, datos de entrenamiento ni benchmarks, lo que dificulta la evaluacion en produccion.
-- Fecha de creacion y actualizacion registrada como 2026-12-17, lo que resulta inusual y no esta explicado en la informacion disponible.
+- Sesgos conocidos: no documentados en la información disponible; la base abliterada elimina rechazos, por lo que el operador debe asumir el control de contenido y alcance.
+- Riesgo de alucinación: el modelo está entrenado para abstenerse y citar fuentes, pero no se publican métricas que cuantifiquen la tasa de alucinación.
+- Limitaciones de contexto: el entrenamiento usó ventanas de 2.048 y 4.096 tokens; el contexto nativo de inferencia no está documentado y podría ser menor que el de la base original.
+- Limitaciones de idioma: no se especifican los idiomas soportados; el formato de prompt de entrenamiento es en inglés, lo que puede degradar el rendimiento en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la base abliterada puede conllevar obligaciones o consideraciones adicionales no documentadas.
+- Ausencia de rechazos: al no tener rechazos integrados, el modelo puede generar contenido sensible o inapropiado si el operador no aplica filtros y políticas propias.
+- Formato de prompt específico: requiere el formato de texto plano con `### Task:` y `### Response:` sin plantilla de chat ni BOS; usar una plantilla de chat estándar puede degradar el comportamiento.
+- Madurez: 62 descargas y 0 likes en el momento de la consulta; no hay benchmarks publicados que permitan validar las afirmaciones de la model card.
+- Torre de visión no adaptada: aunque la arquitectura base es multimodal, las capacidades de visión no fueron entrenadas y su rendimiento no está garantizado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/asoba/nehanda-v4.2-27B
-- Pagina del proyecto Nehanda Model - Asoba Open Source (enlace de busqueda web, URL no verificable): http://go/v1/ASRXgM7Xe0q4ayRqYAHX9bSSByMeSortRfBHDqmSgc5TDnqIw0zNIXJbHZNUzvlTrxa0Kxw_qBizjO4ZKP_FcUVCQ5lSgAjEEVaLh-Yqwu0TbGb5p71_ccYKMQPY-3yipp-rUPSeYQ_d2S1UyiLpDBl3I-ZtkTeJ_WMLvLp2VGwf3hJu1pGf7uSoNBklIyhCGjnu73QP
+- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
+- Variante Research: https://huggingface.co/asoba/nehanda-v4-27B
+- Homepage: https://asoba.co
+- Discord: https://discord.com/invite/v4vD5EXSUD
+- Substack: https://asobapowerbrief.substack.com/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

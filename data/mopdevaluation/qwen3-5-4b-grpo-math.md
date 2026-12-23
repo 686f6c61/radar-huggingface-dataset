@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Qwen3.5-4B-GRPO-math es un ajuste fino del modelo base Qwen3.5-4B-Base, publicado por el usuario mopdEvaluation en Hugging Face. El nombre sugiere que se ha entrenado con GRPO (Group Relative Policy Optimization) sobre tareas matematicas, aunque la model card no documenta el proceso de entrenamiento ni los datos utilizados. El modelo hereda la arquitectura y capacidades del Qwen3.5-4B original, un modelo causal con codificador de vision desarrollado por Alibaba Qwen.
+Qwen3.5-4B-GRPO-math es un modelo derivado de Qwen/Qwen3.5-4B, afinado mediante Group Relative Policy Optimization (GRPO) por el grupo mopdEvaluation como parte del proyecto MOPD-Bench (Benchmarking Multi-Teacher On-Policy Distillation for Practical Capability Consolidation). Se trata de un "teacher" especializado en razonamiento matemático de un solo turno, entrenado sobre el conjunto Rethinking-OPD DAPO Math (17.917 problemas) y evaluado en GSM8K, MATH500, AIME24, AIME25 y HMMT25.
 
-El Qwen3.5-4B base combina una arquitectura hibrida de Gated DeltaNet (atencion lineal) y Gated Attention, con 32 capas y 4.660 millones de parametros. Soporta nativamente 262.144 tokens de contexto, extensible hasta 1.010.000, y esta disenado para tareas multimodales de imagen-texto. La relevancia de este ajuste concreto radica en su especializacion potencial en razonamiento matematico mediante RL, aunque al no haber publicado benchmarks propios, su rendimiento real en esa tarea no esta verificado.
+Su relevancia radica en su papel dentro de MOPD-Bench: es uno de los 18 teachers de dominio (3 escalas × 6 dominios) que se utilizan como profesores congelados para consolidar, mediante destilación on-policy multi-teacher, las capacidades de seis dominios distintos en un único estudiante Qwen3.5-4B. Por tanto, no es un modelo de propósito general, sino un artefacto de investigación pensado para reproducir el pipeline de destilación y como referencia de evaluación.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion reciente y sin validacion comunitaria. La licencia Apache 2.0 permite uso comercial, pero la falta de documentacion sobre el ajuste GRPO limita la confianza para produccion.
+El checkpoint se publica en formato estándar de Hugging Face `transformers` (safetensors) bajo licencia Apache 2.0, con un tamaño de repositorio de 9,3 GB. El modelo base declara la arquitectura `qwen3_5` y la pipeline `image-text-to-text`, aunque la model card describe el uso principal como generación de texto y razonamiento matemático.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con Vision Encoder; hibrida Gated DeltaNet + Gated Attention |
-| Parametros totales | 4.659.865.088 (4,66 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens nativo, extensible a 1.010.000 |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base declara 201 idiomas y dialectos) |
+| Arquitectura | qwen3_5 (transformer, segun el campo `architecture` del modelo base) |
+| Parametros totales | 4B (segun la denominacion del modelo base Qwen/Qwen3.5-4B; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors en precision completa; no se publican variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (el campo `language` no esta informado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (formato `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-4B emplea una arquitectura hibrida con 32 capas organizadas en 8 bloques de la forma 3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN). La Gated DeltaNet usa 32 cabezas de atencion lineal para V y 16 para QK, con dimension de cabeza 128. La Gated Attention usa 16 cabezas para Q y 4 para KV, con dimension de cabeza 256 y RoPE de 64 dimensiones. La FFN tiene dimension intermedia de 9216, hidden dimension de 2560 y embeddings de 248.320 tokens (con padding), atados a la salida LM. Incluye MTP (multi-token prediction) entrenado con multiples pasos.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.000 millones de parametros de la familia Qwen3.5. Sobre esa base se aplica un ajuste fino con Group Relative Policy Optimization (GRPO), una variante de aprendizaje por refuerzo que estima ventajas relativas dentro de grupos de respuestas muestreadas para una misma pregunta, evitando la necesidad de un modelo de valor separado. El entrenamiento se restringe al dominio de matematicas de un solo turno y utiliza el dataset Rethinking-OPD DAPO Math, compuesto por 17.917 problemas.
 
-El modelo base fue preentrenado y postentrenado por Alibaba Qwen, con fusion temprana de tokens multimodales y RL escalado en entornos multiagente. Sin embargo, la model card del ajuste mopdEvaluation no documenta el proceso GRPO especifico: no se indica el dataset matematico, el numero de pasos, la funcion de recompensa ni la composicion de datos. Solo el nombre del repositorio sugiere un ajuste con GRPO orientado a matematicas.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset, la funcion de recompensa empleada ni hiperparametros de GRPO (tamano de grupo, KL, tasa de aprendizaje). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El checkpoint se distribuye como profesor congelado dentro de MOPD-Bench: su funcion es generar trayectorias de alta calidad en su dominio para que un estudiante Qwen3.5-4B las destile junto a las de los otros cinco profesores (codigo, seguimiento de instrucciones, ALFWorld, WebShop y Search-QA).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (image-text-to-text), heredado del modelo base.
-- Procesamiento de imagenes junto con texto, gracias al codificador de vision del Qwen3.5-4B.
-- Razonamiento matematico potencialmente reforzado mediante GRPO, aunque no verificado con benchmarks propios.
-- Soporte de contexto largo: 262.144 tokens nativos, extensible a 1.010.000.
-- Capacidades multilingues heredadas del modelo base (201 idiomas y dialectos declarados por Qwen).
-- Compatibilidad con tool calling y function calling segun las capacidades del modelo base (no documentado en esta model card).
-- Soporte de agentes y razonamiento multi-paso segun el modelo base (no documentado en esta model card).
-- Etiquetas think: la model card del base menciona modo thinking, pero no se detalla en este ajuste.
+- Razonamiento matematico de un solo turno: resolucion de problemas aritmeticos, algebraicos y de competicion, evaluado en GSM8K, MATH500, AIME24, AIME25 y HMMT25.
+- Generacion de texto conversacional en formato `transformers` (`pipeline_tag: text-generation`).
+- Uso como profesor en destilacion on-policy multi-teacher: genera respuestas de referencia en su dominio para el estudiante.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags) y carga directa en `transformers` y vLLM.
+- Capacidad de vision: el modelo base declara la pipeline `image-text-to-text`, pero no se documenta si el ajuste GRPO conserva o degrada esa capacidad.
+- Soporte de tool calling, agentes multi-paso, modo thinking o capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el ajuste GRPO sugiere especializacion en resolucion de problemas matematicos; podria usarse para generar soluciones paso a paso en entornos educativos o de investigacion, aunque sin benchmarks propios no hay garantia de mejora frente al base.
-- Analisis de documentos con imagenes y texto: al heredar el pipeline image-text-to-text, puede procesar capturas, diagramas o graficos junto con preguntas textuales en un mismo contexto.
-- Procesamiento de contextos muy largos: con 262.144 tokens nativos, adecuado para analizar libros tecnicos, expedientes o repositorios de codigo extensos en una sola pasada.
-- Experimentacion en investigacion de RL: util como punto de partida para estudiar los efectos de GRPO sobre un modelo base de 4B en tareas de matematicas.
-- Prototipado de asistentes tecnicos: su tamano de 4,66 B permite desplegarlo en una sola GPU consumer o de gama media para pruebas de concepto.
-- Evaluacion comparativa de ajustes: sirve como referencia para comparar el efecto de GRPO frente al Qwen3.5-4B-Base original en tareas STEM.
-- Generacion de codigo con contexto visual: podria integrarse en herramientas que reciben capturas de pantalla o diagramas de arquitectura y generan codigo asociado, segun las capacidades del base.
+- Destilacion multi-teacher en investigacion: el caso de uso principal es servir como profesor de matematicas congelado en el pipeline de MOPD-Bench, generando trayectorias on-policy que el estudiante Qwen3.5-4B consolida junto a las de los otros cinco dominios.
+- Reproduccion de experimentos de RL: permite reproducir los resultados del paper arXiv:2612.36522 ejecutando `scripts/eval_gpu.sh --teacher math --size 4b --benchmarks math` sobre GSM8K, MATH500, AIME24, AIME25 y HMMT25.
+- Linea base de evaluacion matematica: al estar afinado especificamente en matematicas, sirve como referencia para medir cuanto de esa capacidad se transfiere al estudiante destilado y cuanto se pierde en la consolidacion.
+- Generacion de soluciones paso a paso para datasets de entrenamiento: puede utilizarse para sintetizar soluciones razonadas de problemas matematicos que alimenten otros ajustes supervisados o pipelines de RL.
+- Comparacion de escalas: junto a Qwen3.5-2B-GRPO-math y Qwen3.5-9B-GRPO-math, permite estudiar el efecto del tamano del profesor en la calidad de la destilacion.
+- Evaluacion de tecnicas de RL: como checkpoint GRPO publicado, sirve para comparar GRPO frente a otras variantes de refuerzo en tareas de razonamiento matematico con un presupuesto de 4B parametros.
+- Inferencia local de matematicas: al ser un modelo de 4B en safetensors, puede desplegarse en una GPU consumer para resolver problemas matematicos de forma aislada, aunque no es su proposito declarado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este ajuste concreto. La model card del repositorio reproduce la tabla del Qwen3.5-4B base, que incluye resultados como MMLU-Pro 79,1 y MMLU-Redux (valor truncado en la informacion proporcionada), pero no hay datos especificos del ajuste GRPO-math ni comparacion con el base en tareas matematicas.
+La model card enumera los benchmarks en los que se evalua el modelo (GSM8K, MATH500, AIME24, AIME25, HMMT25), pero no publica las puntuaciones obtenidas en ninguno de ellos.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 9,3 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 16-24 GB para contextos largos.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 5 GB para pesos; en 4 bits, alrededor de 3 GB (estimaciones teoricas, no confirmadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para produccion con contexto completo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizacion.
-- Cabe en GPU consumer: si, en RTX 4090, 3090, 4080 y similares con cuantizacion o contexto reducido.
-- Opciones de despliegue: transformers, vLLM, SGLang, KTransformers (segun la model card del base); llama.cpp y Ollama no confirmados para esta arquitectura hibrida.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 4B en safetensors (16 bits), la carga completa ronda los 8-9 GB de pesos, a lo que hay que sumar la memoria de la cache KV; el tamano del repo (9,3 GB) es coherente con pesos en precision de 16 bits. Esta estimacion no procede de datos publicados por el autor.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- GPU consumer: no se documenta compatibilidad; por tamano, un modelo de 4B en 16 bits es desplegable en GPUs consumer con 12-16 GB o mas, pero no hay confirmacion del autor.
+- Opciones de despliegue: `transformers` y vLLM, segun la model card; el script de evaluacion de MOPD-Bench usa 8 GPUs (`GPU_ID=0,1,2,3,4,5,6,7`).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.5-4B-GRPO-math | 4,66 B | 262.144 (ext. 1.010.000) | Apache 2.0 | Ajuste GRPO no documentado; sin benchmarks propios |
-| Qwen3.5-4B (base) | 4 B | 262.144 (ext. 1.010.000) | Apache 2.0 | Modelo original de Alibaba Qwen; benchmarks publicados |
-| Qwen3.5-9B | no disponible | no disponible | Apache 2.0 | Version superior de la misma familia; MMLU-Pro 82,5 |
-| GPT-OSS-20B | 20 B | no disponible | no disponible | Alternativa de otro proveedor; MMLU-Pro 74,8 |
+| Modelo | Parametros | Dominio | Metodo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-GRPO-math | 4B | Matematicas (un turno) | GRPO sobre Qwen3.5-4B | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen3.5-2B-GRPO-math | 2B | Matematicas (un turno) | GRPO sobre Qwen3.5-2B | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen3.5-9B-GRPO-math | 9B | Matematicas (un turno) | GRPO sobre Qwen3.5-9B | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen/Qwen3.5-4B | 4B | Generalista | Modelo base | Apache 2.0 | Hugging Face |
+
+Los tres teachers de matematicas comparten metodo (GRPO), dominio y licencia, y difieren solo en la escala del modelo base (2B, 4B, 9B). Frente al Qwen3.5-4B base, este checkpoint esta especializado en matematicas de un solo turno, a costa de no estar optimizado para los otros dominios del benchmark. No se dispone de datos de rendimiento para comparar numericamente ninguno de ellos.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados del ajuste GRPO-math; se desconoce si mejora o degrada el rendimiento del base en matematicas o en otras tareas.
-- La model card no documenta el dataset, la funcion de recompensa ni los hiperparametros del entrenamiento GRPO, lo que impide evaluar la calidad del ajuste.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no mitigado por informacion especifica del autor.
-- Sesgos conocidos del modelo base no documentados en este repositorio; se heredan los del Qwen3.5-4B.
-- Idiomas soportados no declarados en este repositorio; el base declara 201, pero el ajuste podria haber degradado alguno.
-- 0 descargas y 0 likes: sin validacion comunitaria ni evidencia de uso en produccion.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base y de los datos de entrenamiento del ajuste antes de uso comercial.
-- El pipeline image-text-to-text requiere gestionar entradas multimodales; no se detalla el soporte de tool calling en este ajuste concreto.
+- Especializacion estrecha: el ajuste GRPO se limita a matematicas de un solo turno; el comportamiento en codigo, agentes, dialogo multi-turno o seguimiento de instrucciones no esta documentado y puede degradarse respecto al modelo base.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion ni evaluaciones de calibracion; en problemas de competicion (AIME, HMMT) el riesgo de razonamiento incorrecto es relevante.
+- Sin resultados publicados: la model card no incluye puntuaciones de GSM8K, MATH500, AIME24, AIME25 ni HMMT25, por lo que no es posible verificar la mejora frente al modelo base.
+- Idiomas y contexto: no se informa la lista de idiomas soportados ni la longitud de contexto; no debe asumirse cobertura multilingue.
+- Capacidad de vision incierta: el tag de pipeline es `image-text-to-text`, pero no se documenta si el ajuste conserva la modalidad de imagen.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye como artefacto de investigacion para MOPD-Bench; no hay garantias de calidad para produccion.
+- Recuento de parametros no verificado: el tamano de 4B procede de la denominacion del modelo base, no de un recuento comprobado.
+- Adopcion muy baja: 36 descargas y 0 likes en el momento de la consulta, lo que indica que no es un checkpoint ampliamente validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mopdEvaluation/Qwen3.5-4B-GRPO-math
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
-- Licencia: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/mopdEvaluation/Qwen3.5-4B-GRPO-math
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Paper (arXiv): https://arxiv.org/abs/2612.36522
+- Project page: https://aim-uofa.github.io/MOPD-Bench
+- Repositorio GitHub: https://github.com/aim-uofa/MOPD-Bench
+- Dataset y assets: https://huggingface.co/datasets/mopdEvaluation/mopd-data
+- Organizacion en Hugging Face: https://huggingface.co/mopdEvaluation

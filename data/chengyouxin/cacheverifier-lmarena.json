@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ChengyouXin/cacheverifier-lmarena · Hugging Face",
-      "url": "https://huggingface.co/ChengyouXin/cacheverifier-lmarena",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "ChengyouXin (chengyou xin) - Hugging Face",
-      "url": "https://huggingface.co/ChengyouXin",
-      "snippet": "updated a model about 18 hours ago ChengyouXin/cacheverifier-lmarena published a model about 19 hours ago ChengyouXin/cacheverifier-searchqueries View all activity"
-    }
-  ]
+  "sources": []
 }

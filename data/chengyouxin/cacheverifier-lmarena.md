@@ -2,94 +2,102 @@
 
 ## Resumen
 
-`cacheverifier-lmarena` es un cross-encoder de reranking afinado a partir de `cross-encoder/ms-marco-MiniLM-L6-v2` por el autor ChengyouXin. Forma parte del trabajo de investigación "Synchronous Online Verification Gating in Semantic Caches" (CacheVerifier), un servicio que verifica si una respuesta cacheada de un LLM sigue siendo correcta antes de servirla. El checkpoint corresponde al grupo experimental E (LmArena) y se publica únicamente para reproducir los resultados del artículo.
+`ChengyouXin/cacheverifier-lmarena` es un cross-encoder de 22,7 millones de parámetros afinado a partir de `cross-encoder/ms-marco-MiniLM-L6-v2`. Su tarea es puntuar pares `(consulta nueva, respuesta en caché)` y decidir si la respuesta cacheada puede reutilizarse, lo que lo convierte en un verificador para cachés semánticas de LLM. Es el checkpoint de investigación asociado al artículo "Synchronous Online Verification Gating in Semantic Caches" y al servicio CacheVerifier.
 
-No es un modelo generativo: recibe pares de textos (consulta, respuesta) y produce una puntuación de relevancia o corrección. Con 22,7 millones de parámetros y una longitud máxima de 512 tokens, es un modelo muy ligero orientado a inferencia de baja latencia en pipelines de búsqueda semántica y verificación.
+El interés práctico está en la zona gris de la caché semántica: cuando la similitud de embeddings entre la consulta nueva y la original cae entre τ_low = 0,80 y τ_high = 0,97, un umbral de similitud no basta para decidir. Este modelo lee ambos textos conjuntamente y emite una única puntuación de reutilización. Fue entrenado sobre 11.271 pares de la zona gris del conjunto SemCacheLmArena, con partición por posición en el flujo (70 % entrenamiento, 30 % test), no aleatoria.
 
-Su relevancia es acotada: la licencia es "all rights reserved" y el modelo base se entrenó sobre MS MARCO, cuyos términos restringen el uso a investigación no comercial. Por tanto, es útil para reproducir el paper y experimentar, pero no para producción comercial.
+Su relevancia es doble: por un lado, mejora el AUC en held-out de 0,7212 (modelo base sin afinar) a 0,8789; por otro, es un ejemplo de checkpoint publicado únicamente para reproducibilidad, con licencia restrictiva y limitaciones documentadas de forma explícita por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en BERT (BertForSequenceClassification, 6 capas) |
+| Arquitectura | Cross-encoder basado en transformer BERT (sequence-classification, 1 etiqueta de salida) |
 | Parametros totales | 22.713.601 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens (longitud máxima de secuencia) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de transformers, no documentada por el autor) |
-| Idiomas soportados | no disponible (el modelo base MS MARCO es predominantemente inglés) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de sentence-transformers/ONNX no documentada por el autor) |
+| Idiomas soportados | inglés únicamente |
 | Licencia | all-rights-reserved (no cubierto por Apache-2.0 / CC BY 4.0 del repositorio de investigación) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: un transformer BERT de 6 capas y 22,7 millones de parámetros que procesa conjuntamente el par de textos y emite un único logit de clasificación. La arquitectura declarada en la model card es `CrossEncoder` con un módulo `BertForSequenceClassification` y una única etiqueta de salida. El modelo base es `cross-encoder/ms-marco-MiniLM-L6-v2`, afinado con la librería `sentence-transformers`.
+Se trata de un cross-encoder: un transformer tipo BERT que recibe el par de textos concatenado y produce una puntuación escalar mediante una cabeza de clasificación binaria. El modelo base es `cross-encoder/ms-marco-MiniLM-L6-v2`, entrenado originalmente sobre MS MARCO para reranking. La función de pérdida del ajuste fino es `BinaryCrossEntropyLoss`.
 
-El ajuste fino se realizó sobre un conjunto de 11.271 ejemplos con función de pérdida `BinaryCrossEntropyLoss`, según las etiquetas del repositorio. El autor no detalla la composición del dataset, el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO; esa información no está disponible. La innovación asociada no reside en el modelo en sí, sino en su uso dentro del sistema CacheVerifier: verificación síncrona en línea para decidir si una respuesta cacheada se puede servir o debe regenerarse.
+El conjunto de entrenamiento es SemCacheLmArena (Hugging Face `vCache/SemBenchmarkLmArena`), con 11.271 pares de entrenamiento y 4.831 de test, todos ellos en la zona gris de similitud (0,80–0,97) y con prompts conversacionales. La partición se hizo por posición en el flujo, lo que evita fuga de información entre entrenamiento y evaluación. No se documentan en la información disponible detalles sobre número de tokens de entrenamiento, composición completa del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Puntuación de pares de textos (consulta, respuesta) para reranking y verificación de relevancia.
-- Reranking en pipelines de búsqueda semántica de dos etapas (recuperación + reordenación).
-- Verificación de respuestas cacheadas en sistemas de caché semántica de LLM.
-- Clasificación binaria de corrección mediante un único logit.
-- Procesamiento de secuencias de hasta 512 tokens.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multimodales (solo texto).
-- Capacidades multilingües no documentadas; el modelo base está orientado a inglés.
+- Puntuación de pares de textos para decidir si una respuesta cacheada es reutilizable para una consulta nueva.
+- Reranking de textos y búsqueda semántica, por herencia de su base cross-encoder.
+- Salida de una única puntuación por par, con umbral a elegir por el usuario sobre sus propios datos de validación.
+- Integración directa con la librería `sentence-transformers` mediante la clase `CrossEncoder`.
+- Compatible con `text-embeddings-inference` y con endpoints de Hugging Face.
+- Sin soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe: no; solo inglés.
 
 ## Casos de uso
 
-- Verificación de caché semántica en producción: dado un par (consulta del usuario, respuesta cacheada), el cross-encoder puntúa si la respuesta sigue siendo válida antes de servirla, reduciendo respuestas obsoletas o incorrectas en un servicio de caché de LLM.
-- Reranking de resultados de búsqueda: tras una recuperación inicial con embeddings bi-encoder, el modelo reordena los candidatos por relevancia; sus 22,7 M de parámetros permiten latencias bajas en este paso.
-- Reproducción de experimentos del paper CacheVerifier: el checkpoint del grupo E (LmArena) permite replicar las métricas publicadas en el repositorio de investigación.
-- Filtrado de pares pregunta-respuesta en datasets: puntuar pares para descartar respuestas irrelevantes antes de construir conjuntos de entrenamiento o evaluación.
-- Evaluación automática de sistemas RAG: usar la puntuación del cross-encoder como señal de calidad de la respuesta recuperada frente a la consulta.
-- Detección de desalineación pregunta-respuesta en logs: procesar pares históricos de consultas y respuestas para identificar casos donde la respuesta no corresponde a la pregunta.
-- Prototipado de investigación en reranking: al ser un modelo pequeño (0,1 GB de repo), es adecuado para experimentos en una sola GPU consumer.
+- Verificación de caché semántica en producción: antes de servir una respuesta cacheada, el modelo puntúa el par `(consulta nueva, respuesta cacheada)` y solo se reutiliza si supera un umbral calibrado con datos propios. Es el caso de uso para el que fue entrenado.
+- Reproducción de resultados de investigación: permite replicar la sección 5.6 del artículo con el checkpoint exacto que generó las cifras publicadas.
+- Reranking en pipelines de búsqueda: al ser un cross-encoder derivado de MS MARCO MiniLM, puede reordenar candidatos recuperados por un retriever bi-encoder en aplicaciones de búsqueda documental en inglés.
+- Filtrado de respuestas en sistemas de FAQ conversacionales: en flujos de soporte con preguntas repetidas, reduce el coste de inferencia al evitar llamadas al LLM cuando la respuesta previa es válida.
+- Evaluación comparativa de umbrales: sirve como referencia para medir cuánto aporta un verificador aprendido frente a un simple umbral de similitud coseno en un dominio concreto.
+- Docencia y experimentación sobre cachés semánticas: su tamaño reducido (0,1 GB de repo) permite ejecutarlo en cualquier equipo y estudiar el comportamiento de la zona gris en condiciones controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | AUC en held-out |
+|---|---|
+| Modelo base sin afinar (`cross-encoder/ms-marco-MiniLM-L6-v2`) | 0,7212 |
+| Este checkpoint | 0,8789 |
+
+Dato adicional del artículo (Paper C, DOI 10.5281/zenodo.22661311): en pares deliberadamente engañosos (negación, cambio de número, entidad o acción), este checkpoint acepta falsamente el 87,6 % frente al 84,0 % del modelo base sin afinar.
+
+No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K, que no aplican a un modelo de ranking.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,7 M de parámetros, ~91 MB de pesos); en fp16, ~45 MB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; no requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090, etc.), e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: `sentence-transformers` (CrossEncoder), `transformers` con `BertForSequenceClassification`, y `text-embeddings-inference` (la model card incluye la etiqueta `text-embeddings-inference` y `endpoints_compatible`).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos por par en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (22,7 M de parámetros, unos 91 MB de pesos) más el overhead de activaciones para secuencias de hasta 512 tokens; el repositorio ocupa 0,1 GB.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia de milisegundos por par. Cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) es sobrada.
+- Cabe en cualquier GPU consumer y en entornos sin GPU.
+- Opciones de despliegue: `sentence-transformers` (CrossEncoder), `text-embeddings-inference`, endpoints de Hugging Face; también exportable a ONNX para inferencia en CPU.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera del orden de pocos milisegundos por par en GPU y decenas de milisegundos en CPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Notas |
 |---|---|---|---|---|---|
-| ChengyouXin/cacheverifier-lmarena | 22,7 M | 512 | Cross-encoder de verificación/reranking | all-rights-reserved | Hugging Face |
-| cross-encoder/ms-marco-MiniLM-L6-v2 (base) | ~22,7 M | 512 | Cross-encoder de reranking | Apache-2.0 (con restricciones de MS MARCO) | Hugging Face |
-| cross-encoder/ms-marco-MiniLM-L12-v2 | ~33 M | 512 | Cross-encoder de reranking | Apache-2.0 (con restricciones de MS MARCO) | Hugging Face |
+| `ChengyouXin/cacheverifier-lmarena` | 22,7 M | 512 tokens | Verificación de reutilización de caché (cross-encoder) | all-rights-reserved | AUC 0,8789 en su benchmark |
+| `cross-encoder/ms-marco-MiniLM-L6-v2` | ~22,7 M | 512 tokens | Reranking MS MARCO | Apache-2.0 (según el modelo base) | AUC 0,7212 en el mismo benchmark; base de este checkpoint |
+| `cross-encoder/nli-MiniLM2-L6-H768` | ~22,7 M | 512 tokens | NLI (SNLI + MultiNLI) | Apache-2.0 | Base por defecto del servicio comercial CacheVerifier, no de este checkpoint |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa se limita a modelos de la misma familia y tamaño; no se dispone de datos de otros verificadores de caché semántica en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "all rights reserved": no se permite uso comercial sin autorización expresa del autor; el checkpoint no está cubierto por las licencias Apache-2.0 / CC BY 4.0 del repositorio de investigación.
-- El modelo base se entrenó sobre MS MARCO, cuyos términos permiten únicamente uso en investigación no comercial.
-- Longitud máxima de 512 tokens: pares de textos más largos se truncan, lo que puede degradar la puntuación en respuestas extensas.
-- Idiomas soportados no documentados; el modelo base está orientado a inglés, por lo que el rendimiento en castellano es incierto.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero la puntuación puede ser poco fiable fuera de la distribución de entrenamiento.
-- Sesgos: no documentados por el autor; hereda los posibles sesgos del dataset de ajuste fino (11.271 ejemplos, composición no detallada).
-- Publicado únicamente para reproducir los resultados del paper; no hay garantías de mantenimiento ni soporte.
-- No apto para tareas generativas, tool calling ni agentes.
+- Licencia all-rights-reserved: el checkpoint no está cubierto por las licencias Apache-2.0 ni CC BY 4.0 del repositorio de investigación, y se publica solo para reproducir los resultados del artículo. No es apto para uso comercial.
+- El modelo base se entrenó sobre MS MARCO, cuyos términos restringen el uso a investigación no comercial.
+- No es el modelo del servicio CacheVerifier: el servicio comercial afina un verificador distinto por cliente, por defecto desde `cross-encoder/nli-MiniLM2-L6-H768`.
+- Entrenado sobre el tráfico de un único benchmark; en otro dominio hay que medirlo con datos etiquetados propios. En el artículo, un verificador no ajustado al tráfico resultó netamente perjudicial en SearchQueries (§5.4) y uno afinado dejó de ser beneficioso al derivar el tráfico real de soporte (§5.8).
+- Solo inglés.
+- Las etiquetas del benchmark son ruidosas, especialmente en casi duplicados (similitud ≥ 0,97); las tasas de error absolutas del artículo son cifras de etiqueta de benchmark (véase la errata del 2026-09-27).
+- Fácil de engañar deliberadamente: acepta falsamente el 87,6 % de pares con negación, cambio de número, entidad o acción. No debe usarse como filtro de seguridad frente a entrada adversaria.
+- Riesgo de alucinación no aplicable en el sentido habitual (no genera texto), pero sí riesgo de falsos positivos en la decisión de reutilizar una respuesta incorrecta.
+- El umbral de decisión debe calibrarse sobre datos propios de validación; el modelo solo devuelve una puntuación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ChengyouXin/cacheverifier-lmarena
+- Hugging Face: https://huggingface.co/ChengyouXin/cacheverifier-lmarena
 - Repositorio de investigación CacheVerifier: https://github.com/imxinchengyou/CacheVerifier
-- Documento de licencias de checkpoints: https://github.com/imxinchengyou/CacheVerifier/blob/main/results/PRETRAINED_MODELS.md
+- Licencias de checkpoints preentrenados: https://github.com/imxinchengyou/CacheVerifier/blob/main/results/PRETRAINED_MODELS.md
 - Servicio CacheVerifier: https://www.cacheverifier.com
+- Página de transparencia del servicio: https://www.cacheverifier.com/transparency
+- FAQ del servicio: https://www.cacheverifier.com/faq
+- Artículo (DOI): https://doi.org/10.5281/zenodo.22660440
+- Artículo C (DOI): https://doi.org/10.5281/zenodo.22661311
 - Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2
-- Documentación de Sentence Transformers: https://sbert.net
-- Documentación de Cross Encoder: https://www.sbert.net/docs/cross_encoder/usage/usage.html
-- Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
-- Cross encoders en Hugging Face: https://huggingface.co/models?library=sentence-transformers&other=cross-encoder
-- Perfil del autor: https://huggingface.co/ChengyouXin
+- Dataset SemCacheLmArena: https://huggingface.co/vCache/SemBenchmarkLmArena
+- Documentación de CrossEncoder: https://www.sbert.net/docs/cross_encoder/usage/usage.html
+- Repositorio sentence-transformers: https://github.com/huggingface/sentence-transformers

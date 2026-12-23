@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Rumble-2.3-OpenVINO es la conversión a formato OpenVINO IR del modelo de reconocimiento automático del habla Rumble-2.3, desarrollado por Lucasgitguy-co. El modelo original deriva de Reson8/Rumble-2-Flash y está etiquetado con la arquitectura `qwen3_asr`, lo que indica que se trata de un sistema ASR basado en la familia Qwen3. Esta versión empaqueta los grafos en FP16 e INT8 para ejecutarse en CPUs, GPUs y NPUs de Intel a través del runtime de OpenVINO, sin necesidad de GPU dedicada.
+Rumble-2.3-OpenVINO es una conversión a formato OpenVINO IR del modelo de reconocimiento automático de voz Rumble-2.3, desarrollado por Lucasgitguy-co. Se trata de un modelo basado en la arquitectura Qwen3-ASR, orientado a transcripción de audio con soporte especializado para galés (cy) y suajili (sw), aunque también mantiene capacidades para otros idiomas como neerlandés, alemán, japonés e inglés. El modelo está diseñado para ejecutarse en CPUs, GPUs y NPUs de Intel mediante OpenVINO, lo que facilita su despliegue en hardware sin GPU dedicada.
 
-El modelo está pensado para transcripción de audio en varios idiomas, con especial foco en idiomas de bajos recursos como el galés (Welsh) y el suajili (Swahili), donde según la propia model card obtiene los mejores resultados medidos frente a versiones anteriores de la familia. Sin embargo, la propia tarjeta advierte de que el "gate" de calidad ha fallado: para la mayoría de idiomas, Rumble-2-Flash original es igual o ligeramente mejor, y solo en galés Rumble-2.3 es la mejor opción medida.
-
-El repositorio ocupa 1,5 GB e incluye dos carpetas de pesos (FP16 en la raíz e INT8 en `int8/`), además del procesador, el tokenizador y un script de inferencia (`ov_transcribe.py`). La licencia es Apache 2.0.
+La relevancia de esta versión radica en su empaquetado optimizado: ofrece pesos en FP16 e INT8 (comprimidos con NNCF), junto con un script de inferencia (`ov_transcribe.py`) que reproduce el pipeline del procesador de Transformers. El modelo base Rumble-2.3 se presenta como la mejor opción medida para galés según la model card, mientras que para suajili se recomienda usar versiones anteriores (Rumble-2.1 o Rumble-2.2) según el tipo de habla. El repositorio ocupa 1,5 GB e incluye los grafos `conv_frontend`, `encoder` y `decoder` en formato `.xml`/`.bin`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ASR basado en Qwen3 (`qwen3_asr`), con frontend convolucional (`conv_frontend`), encoder y decoder |
+| Arquitectura | Qwen3-ASR (encoder-decoder para reconocimiento de voz) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 512 posiciones de KV cache en el decoder (equivale a unos 25 segundos de audio por uttancia) |
-| Tipos de cuantizacion | FP16 (raiz) e INT8 asimetrico con NNCF (`int8/`) |
-| Idiomas soportados | no disponible en la metadata; la model card menciona pruebas en galés, suajili, neerlandés, alemán, japonés e inglés, con detección automatica de idioma |
+| Parametros activos | no disponible |
+| Longitud de contexto | 512 posiciones de KV cache en el decoder (audio de hasta ~25 segundos) |
+| Tipos de cuantizacion | FP16, INT8 (NNCF, asimétrica) |
+| Idiomas soportados | Galés (cy), suajili (sw); evaluación adicional en neerlandés, alemán, japonés e inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (`.xml`/`.bin`) para `conv_frontend`, `encoder` y `decoder`; el modelo base usa safetensors y existe una version ONNX |
+| Formato de pesos | OpenVINO IR (.xml/.bin) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema `qwen3_asr`: un frontend convolucional que procesa el audio, un encoder y un decoder autorregresivo con KV cache. La conversión a OpenVINO se realizo con `ov.convert_model` a partir de los grafos ONNX publicados en `Lucasgitguy-co/Rumble-2.3-ONNX`, guardando los pesos en FP16. La variante INT8 se genero con compresion de pesos NNCF en modo `INT8_ASYM` para encoder y decoder.
+El modelo sigue la arquitectura Qwen3-ASR, un sistema encoder-decoder para reconocimiento automático de voz. La conversión a OpenVINO se realizó con `ov.convert_model` a partir de los grafos ONNX del modelo Rumble-2.3-ONNX, guardando los pesos en FP16. La carpeta `int8/` aplica compresión de pesos con NNCF en modo INT8 asimétrico para el encoder y el decoder. El script `ov_transcribe.py` construye el mismo prompt que el procesador de Transformers, ejecuta los tres grafos (`conv_frontend`, `encoder`, `decoder`) y escribe el KV cache del decoder in-place.
 
-El script `ov_transcribe.py` construye el mismo prompt que el procesador de Transformers, ejecuta los tres grafos y escribe la KV cache del decoder in situ. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que el modelo base es Reson8/Rumble-2-Flash y que Rumble-2.3 es un fine-tune del mismo.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Los datasets referenciados en los tags son `google/fleurs` y `fixie-ai/common_voice_17_0`. El modelo base es Rumble-2.3, que a su vez deriva de Reson8/Rumble-2-Flash. La model card indica que el modelo base fue entrenado o ajustado con foco en galés y suajili, y que para otros idiomas el modelo original Rumble-2-Flash es igual o ligeramente mejor.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en multiples idiomas.
-- Deteccion automatica de idioma si no se especifica `--language`.
-- Transcripcion con idioma forzado para mejorar la precision (por ejemplo, `--language Welsh`).
-- Ejecucion en CPUs, GPUs y NPUs de Intel mediante OpenVINO, y en cualquier CPU soportada por OpenVINO.
-- Inferencia con pesos FP16 o INT8 (NNCF asimetrico).
-- Procesamiento de audio por uttancia de hasta aproximadamente 25 segundos (limitado por la KV cache fija de 512 posiciones).
-- No se documentan capacidades de tool calling, agentes, vision ni audio generativo.
+- Reconocimiento automático de voz (ASR) con detección automática de idioma si no se especifica `--language`.
+- Transcripción de audio de hasta aproximadamente 25 segundos por uttancia (limitado por el KV cache fijo de 512 posiciones del decoder).
+- Soporte específico para galés y suajili, con evaluación adicional en neerlandés, alemán, japonés e inglés.
+- Ejecución en CPUs, GPUs y NPUs de Intel mediante OpenVINO, y en cualquier CPU soportada por OpenVINO.
+- Dos variantes de precisión: FP16 (carpeta raíz) e INT8 (carpeta `int8/`).
+- Script de inferencia incluido (`ov_transcribe.py`) que reproduce el pipeline de Transformers.
+- No se mencionan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Transcripcion de audio en galés: es el unico idioma donde la model card afirma que Rumble-2.3 es la mejor opcion medida de la familia, con una tasa de error de 35,08 % en FLEURS con INT8, por lo que resulta adecuado para proyectos de preservacion o documentacion de lengua galesa en entornos sin GPU dedicada.
-- Despliegue en equipos Intel sin GPU: al estar en formato OpenVINO IR, el modelo puede ejecutarse en CPUs Intel y NPUs, lo que permite integrar transcripcion en portatiles, mini-PCs o edge devices con OpenVINO 2026.5.
-- Procesamiento por lotes de uttancias cortas: el limite de 512 posiciones de KV cache (unos 25 segundos) lo hace apto para pipelines de transcripcion de clips cortos (notas de voz, entrevistas segmentadas, llamadas divididas en turnos) donde se trocea el audio antes de inferir.
-- Prototipado rapido de ASR multilingue: el script `ov_transcribe.py` y la deteccion automatica de idioma permiten montar una demo de transcripcion en minutos con `pip install openvino transformers torch librosa`.
-- Evaluacion comparativa de cuantizacion: el repositorio incluye FP16 e INT8 con resultados medidos en FLEURS, lo que lo convierte en un caso practico para estudiar el impacto de la compresion NNCF en un modelo ASR real.
-- Integracion en aplicaciones de accesibilidad: transcripcion local de audio a texto en equipos de sobremesa Intel para subtitulado o dictado, sin depender de servicios en la nube.
-- Investigacion en idiomas de bajos recursos: util como punto de partida para fine-tuning o evaluacion en suajili y galés, aunque para suajili la propia tarjeta recomienda Rumble-2.1 o Rumble-2.2 segun el tipo de habla.
+- Transcripción de audio en galés para aplicaciones de accesibilidad: el modelo es la mejor opción medida para galés según la model card, con una tasa de error del 35,08 % en FLEURS con INT8, lo que lo hace adecuado para prototipos y aplicaciones donde no existan alternativas específicas para este idioma.
+- Procesamiento de voz en dispositivos Intel sin GPU dedicada: al ejecutarse sobre OpenVINO en CPUs y NPUs, permite desplegar ASR en portátiles, mini-PCs o sistemas embebidos con hardware Intel.
+- Transcripción de audio en suajili para lectura de voz: la model card recomienda Rumble-2.1 para habla leída y Rumble-2.2 para Common Voice, pero Rumble-2.3-OpenVINO puede usarse en escenarios donde se requiera el formato OpenVINO y no haya requisitos estrictos de precisión.
+- Integración en pipelines de transcripción por lotes: el script `ov_transcribe.py` permite procesar archivos WAV de forma programática, facilitando la automatización de transcripciones en entornos de servidor con CPU Intel.
+- Evaluación comparativa de runtimes: al ofrecer FP16 e INT8 con el mismo script, permite medir el impacto de la cuantización en precisión y latencia sobre un mismo conjunto de clips (como los 20 clips de FLEURS por idioma usados en la model card).
+- Detección automática de idioma en grabaciones multilingües: al omitir `--language`, el modelo detecta el idioma, lo que resulta útil en entornos donde no se conoce a priori el idioma del audio.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificación sin restricciones copyleft, adecuada para productos propietarios.
 
 ## Benchmarks y rendimiento
 
-Tasa de error (WER en %, CER en % para japones) sobre 20 clips de test de FLEURS por idioma (semilla 2101), decodificacion greedy y idioma forzado. La propia tarjeta advierte de que 20 clips es una muestra pequena y las diferencias de uno o dos puntos son mayoritariamente ruido.
+La model card proporciona tasas de error (WER en %, CER para japonés) sobre 20 clips de test de FLEURS por idioma (semilla 2101), decodificación greedy y idioma especificado. La propia model card advierte que 20 clips es una muestra pequeña y que diferencias de uno o dos puntos son mayoritariamente ruido.
 
-| Runtime y ficheros | Gales | Suajili | Neerlandes | Aleman | Japones (CER) | Ingles |
+| Runtime y archivos | Galés | Suajili | Neerlandés | Alemán | Japonés (CER) | Inglés |
 |---|---:|---:|---:|---:|---:|---:|
 | Transformers (safetensors, MPS fp16) | 35,69 | 31,41 | 4,23 | 4,10 | 6,90 | 3,13 |
-| OpenVINO FP16 (`ov_transcribe.py`) | 35,69 | 31,65 | 4,63 | 4,71 | 6,79 | 3,13 |
-| OpenVINO INT8 (`ov_transcribe.py`) | 35,08 | 33,09 | 4,23 | 3,69 | 6,23 | 3,34 |
+| OpenVINO FP16 (ov_transcribe.py) | 35,69 | 31,65 | 4,63 | 4,71 | 6,79 | 3,13 |
+| OpenVINO INT8 weights (ov_transcribe.py) | 35,08 | 33,09 | 4,23 | 3,69 | 6,23 | 3,34 |
 
-FP16 e INT8 se mantienen dentro de unos 2 puntos del modelo en Transformers en estos clips. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+FP16 e INT8 se mantienen dentro de aproximadamente 2 puntos del modelo en Transformers en estos clips. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un modelo ASR y no de un modelo de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio completo ocupa 1,5 GB; los pesos FP16 son la carpeta raiz y los INT8 la subcarpeta `int8/`, por lo que la huella en memoria es del orden de gigabytes, aunque no se da una cifra exacta de VRAM.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica que funciona en CPUs, GPUs y NPUs de Intel a traves de OpenVINO, y en cualquier CPU soportada por OpenVINO.
-- Cabe en GPU consumer: si, en el sentido de que puede ejecutarse en CPU y en iGPU/NPU Intel; no se documenta compatibilidad con GPUs NVIDIA consumer en esta version OpenVINO.
-- Opciones de despliegue: OpenVINO Runtime 2026.5 con el script incluido `ov_transcribe.py`; el modelo base puede ejecutarse con Transformers (safetensors) y existe una version ONNX.
-- Latencia y throughput: no disponibles. La model card solo indica que en las pruebas realizadas unicamente se valido el dispositivo CPU (el ejemplo con `--device GPU` aparece en la documentacion, pero no se reportan mediciones).
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1,5 GB, lo que da una orientación del espacio en disco necesario para pesos FP16 e INT8.
+- GPU recomendadas: no se especifican modelos concretos; el modelo está pensado para CPUs, GPUs y NPUs de Intel mediante OpenVINO, y para cualquier CPU soportada por OpenVINO.
+- Cabe en consumer GPU: no disponible; la model card solo indica que se probó el dispositivo CPU ("Only the CPU device was tested here").
+- Opciones de despliegue: OpenVINO (probado con OpenVINO 2026.5), mediante el script `ov_transcribe.py` incluido. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Requisitos de software: `pip install openvino transformers torch librosa`, y descarga del repositorio con `hf download`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (FLEURS, muestra) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (galés FLEURS) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rumble-2.3-OpenVINO | no disponible | 512 posiciones KV cache (~25 s audio) | Gales 35,08-35,69; Ingles 3,13-3,34 (WER) | Apache 2.0 | Hugging Face, formato OpenVINO IR |
-| Rumble-2.3 (base) | no disponible | no disponible | Mismos datos que la version OpenVINO en Transformers | Apache 2.0 | Hugging Face, safetensors |
-| Rumble-2-Flash | no disponible | no disponible | Igual o ligeramente mejor que 2.3 en la mayoria de idiomas segun la tarjeta | Apache 2.0 | Hugging Face |
-| Rumble-2.1 / Rumble-2.2 | no disponible | no disponible | Recomendados para suajili (lectura y Common Voice respectivamente) | Apache 2.0 | Hugging Face |
+| Rumble-2.3-OpenVINO | no disponible | 512 posiciones KV cache (~25 s audio) | 35,08 % WER (INT8) | Apache 2.0 | Hugging Face, formato OpenVINO IR |
+| Rumble-2.3 (base) | no disponible | no disponible | 35,69 % WER (Transformers) | Apache 2.0 | Hugging Face, safetensors |
+| Rumble-2.1 | no disponible | no disponible | no disponible | no disponible | Hugging Face (recomendado para suajili en habla leída) |
+| Rumble-2.2 | no disponible | no disponible | no disponible | no disponible | Hugging Face (recomendado para suajili en Common Voice) |
+| Rumble-2-Flash | no disponible | no disponible | no disponible | Apache 2.0 (según model card) | Hugging Face (modelo base original) |
 
-No se dispone de datos de parametros ni de comparativas con modelos ASR de otros desarrolladores (Whisper, etc.) en la informacion proporcionada.
+La model card indica que Rumble-2.3 es la mejor opción medida para galés, mientras que para suajili se recomienda Rumble-2.1 (habla leída) o Rumble-2.2 (Common Voice), y para otros idiomas Rumble-2-Flash es igual o ligeramente mejor. No se dispone de datos de parámetros ni de contexto para los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- La propia model card declara "Gate: FAILED": Rumble-2.3 solo es la mejor opcion medida para gales; para el resto de idiomas, Rumble-2-Flash original es igual o ligeramente mejor.
-- Ventana de audio limitada: la KV cache fija de 512 posiciones restringe la transcripcion a uttancias de unos 25 segundos; audios mas largos deben trocearse.
-- Muestra de evaluacion muy pequena (20 clips por idioma), por lo que las diferencias de uno o dos puntos entre configuraciones son ruido y no deben interpretarse como mejoras reales.
-- Tasa de error muy alta en gales (en torno al 35 %) y suajili (en torno al 31-33 %), lo que limita su uso en produccion para esos idiomas sin revision humana.
-- Solo se valido el dispositivo CPU en las pruebas publicadas; el soporte de GPU y NPU Intel esta documentado pero no verificado con metricas.
-- No se dispone de informacion sobre sesgos, datos de entrenamiento ni riesgos de alucinacion especificos del modelo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero la calidad medida en la mayoria de idiomas no supera a la del modelo base, por lo que conviene evaluar Rumble-2-Flash antes de desplegar en produccion.
+- La model card marca explícitamente "Gate: FAILED", lo que indica que el modelo no supera algún criterio de calidad interno del autor.
+- Para suajili, el modelo no es la mejor opción: se recomienda Rumble-2.1 o Rumble-2.2 según el tipo de habla.
+- Para idiomas distintos del galés, Rumble-2-Flash es igual o ligeramente mejor.
+- La tasa de error en galés es alta (35,08 % WER con INT8), lo que limita su uso en producción para ese idioma.
+- El decoder tiene un KV cache fijo de 512 posiciones, por lo que solo admite audio de hasta aproximadamente 25 segundos; audios más largos requerirán segmentación previa.
+- Solo se probó el dispositivo CPU; el funcionamiento en GPU y NPU no está verificado en esta versión.
+- Los benchmarks se basan en 20 clips por idioma, una muestra pequeña; diferencias de uno o dos puntos son mayoritariamente ruido.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible, pero son riesgos inherentes a modelos ASR en idiomas de bajos recursos.
+- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el aviso de licencia y atribución.
+- El modelo está empaquetado en formato OpenVINO IR, lo que limita su uso a runtimes compatibles con OpenVINO; para otros runtimes debe usarse el modelo base en safetensors u ONNX.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/Rumble-2.3-OpenVINO
+- Hugging Face (este modelo): https://huggingface.co/Lucasgitguy-co/Rumble-2.3-OpenVINO
 - Modelo base Rumble-2.3: https://huggingface.co/Lucasgitguy-co/Rumble-2.3
-- Grafos ONNX de Rumble-2.3: https://huggingface.co/Lucasgitguy-co/Rumble-2.3-ONNX
-- Modelo original Reson8/Rumble-2-Flash: https://huggingface.co/Reson8/Rumble-2-Flash
+- Conversión ONNX: https://huggingface.co/Lucasgitguy-co/Rumble-2.3-ONNX
+- Modelo base original Reson8/Rumble-2-Flash: https://huggingface.co/Reson8/Rumble-2-Flash
+- Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/rumble
+- Dataset google/fleurs: https://huggingface.co/datasets/google/fleurs
+- Dataset fixie-ai/common_voice_17_0: https://huggingface.co/datasets/fixie-ai/common_voice_17_0

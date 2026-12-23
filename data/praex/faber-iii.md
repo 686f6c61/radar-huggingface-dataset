@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Faber III es un adaptador LoRA de 291 MiB publicado por Praex bajo licencia MIT, construido sobre el checkpoint base DeepSeek-V4.1-Flash-1017. Está orientado a tareas de agente de terminal y generación de código, y se distribuye como adaptador PEFT que se ejecuta sin fusionar sobre los pesos originales en formato MXFP4, preservando así el rendimiento nativo en FP4 y la decodificación especulativa DSpark-5 del modelo base.
+Faber III es un adaptador LoRA de tipo PEFT desarrollado por Praex, diseñado para tareas de agente de codigo y terminal, que se aplica sobre el modelo base DeepSeek-V4.1-Flash-1017. El adaptador ocupa 291 MiB y se distribuye bajo licencia MIT, lo que permite su uso comercial sin restricciones. El modelo esta orientado a la generacion de codigo, el uso de herramientas (tool calling) y la operacion autonoma en entornos de terminal.
 
-El modelo se posiciona como la variante "Pro" de la familia Praex para agentes de línea de comandos, con resultados autoinformados en Terminal-Bench 2.1 (75,28%), DeepSWE v1.1 (67,26% estricto) y LiveCodeBench release_v6 (75,66% pass@1). Su relevancia actual radica en que demuestra que un adaptador de bajo rango de apenas 0,3 GB puede especializar un modelo base grande para flujos de tool-use y terminal sin necesidad de reentrenamiento completo.
+La propuesta tecnica destaca por ejecutarse sin fusionar sobre el checkpoint MXFP4 original, preservando el rendimiento nativo en FP4 y la decodificacion especulativa DSpark-5, con un throughput declarado de entre 955 y 1.430 tokens por segundo en configuraciones de 8 GPU H200 o B200. El contexto maximo configurado en los ejemplos de despliegue es de 131.072 tokens. Su relevancia actual radica en que propone un enfoque de post-entrenamiento ligero (LoRA sobre un modelo base grande) para especializar agentes de codigo sin sacrificar la eficiencia del modelo subyacente.
 
-La información disponible no detalla el número de parámetros del modelo base ni su arquitectura interna más allá de las referencias al checkpoint DeepSeek-V4.1-Flash-1017 y al uso de MXFP4. El adaptador está etiquetado únicamente para inglés y se distribuye a través de Hugging Face con la librería transformers.
+La informacion disponible proviene de la model card del autor y de las etiquetas del repositorio de Hugging Face; no se han publicado detalles completos de composicion del dataset de entrenamiento ni del proceso de RLHF o DPO en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre DeepSeek-V4.1-Flash-1017; el modelo base usa cuantización MXFP4 |
-| Parametros totales | No disponible (el adaptador LoRA ocupa 291 MiB; los parámetros del base no se especifican) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer DeepSeek-V4.1-Flash-1017; el modelo base usa cuantizacion MXFP4 y decodificacion especulativa DSpark-5 |
+| Parametros totales | No disponible para el adaptador; el modelo base es DeepSeek-V4.1-Flash-1017 (tamano no especificado en la informacion disponible) |
 | Parametros activos | No disponible |
-| Longitud de contexto | 131.072 tokens (131K, según la configuración de despliegue y los benchmarks) |
-| Tipos de cuantizacion | MXFP4 en el modelo base; el adaptador se aplica sin fusionar |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | 131.072 tokens (segun la configuracion de despliegue documentada) |
+| Tipos de cuantizacion | MXFP4 (checkpoint base); KV cache en FP8 en el ejemplo de despliegue |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en MXFP4 |
+| Formato de pesos | safetensors (adaptador LoRA/PEFT); el modelo base se sirve como checkpoint MXFP4 |
 
 ## Arquitectura y entrenamiento
 
-Faber III es un adaptador LoRA de rango máximo 64 (según los flags de vLLM: `--max-lora-rank 64`) entrenado sobre DeepSeek-V4.1-Flash-1017, un checkpoint cuantizado en MXFP4. No se especifica en la información disponible la arquitectura interna del modelo base (transformer denso, MoE u otra), ni el número de tokens de entrenamiento, ni la composición del dataset.
+Faber III no es un modelo completo, sino un adaptador LoRA de 291 MiB que se aplica sobre DeepSeek-V4.1-Flash-1017. El modelo base emplea una arquitectura transformer con cuantizacion MXFP4 y soporte para decodificacion especulativa DSpark-5, que el adaptador aprovecha al ejecutarse sin fusionar. En el ejemplo de despliegue con vLLM se emplean tensor parallelism de 8, LoRA totalmente sharded con rango maximo 64, y un parser de razonamiento y de tool calling especifico de DeepSeek V4.1.
 
-La model card describe un proceso de post-entrenamiento por etapas (Stage 2, Stage 3, Stage 4) con autojuego (self-play). El hallazgo técnico destacado es la disciplina de razonamiento sin truncar: recortar `reasoning_content` a 1.600 caracteres en el 22,3% de los turnos de autojuego colapsó la profundidad de razonamiento en hasta 4,4x y redujo Terminal-Bench 4.0 de 5/20 a 1/20. Mantener las cadenas de razonamiento completas en la Stage 4 recuperó el rendimiento (1/20 a 3/20, 159/164 en HumanEval, 13/13 en gBench). El adaptador liberado corresponde a la Stage 2, que superó la puerta estricta de comportamiento 32/32. El despliegue recomendado usa decodificación especulativa DSpark-5 con 5 tokens especulativos.
+El entrenamiento se organizo en etapas (Stage 2, Stage 3 y Stage 4, segun la model card). El hallazgo principal documentado es que el truncado de las cadenas de razonamiento (`reasoning_content`) a 1.600 caracteres en el 22,3 % de los turnos de self-play colapso la profundidad de razonamiento en tiempo de inferencia hasta 4,4 veces y redujo Terminal-Bench 4.0 de 5/20 a 1/20. Mantener las cadenas de razonamiento sin truncar en Stage 4 recupero el rendimiento (de 1/20 a 3/20), mientras que la version publicada como Champion corresponde a Stage 2, con una puerta de comportamiento de 32/32. No se detalla el numero de tokens de entrenamiento ni la composicion del dataset en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de varios pasos, con cadenas de razonamiento no truncadas.
-- Agente de terminal: ejecución de comandos y resolución de tareas de línea de comandos (Terminal-Bench, DeepSWE).
-- Generación de código en Python y otros lenguajes, verificado con HumanEval-164 (95,7%).
-- Tool calling / function calling nativo, con parser `deepseek_v41` en vLLM (`--enable-auto-tool-choice`).
-- Uso estructurado de JSON, matemáticas y traducción (validado en gBench: template 4/4, tool use 2/2, code, math, structured JSON, translation, knowledge).
-- Modo de razonamiento con etiquetas think gestionado por el reasoning parser `deepseek_v41`.
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma.
-- Compatible con endpoints (tag `endpoints_compatible`).
+- Generacion de texto y razonamiento en ingles, con cadenas de razonamiento extensas sin truncar.
+- Generacion y ejecucion de codigo en Python y otros lenguajes, verificado en HumanEval-164 con ejecucion limpia.
+- Uso de herramientas (tool calling / function calling) con parser dedicado `deepseek_v41`.
+- Operacion como agente en terminal y entornos de linea de comandos, con tareas multi-paso.
+- Razonamiento multi-paso y agentes autonomos dentro de la CLI de Praex.
+- Capacidades de matematicas, JSON estructurado, traduccion y conocimiento evaluadas en gBench v0.6.0.
+- Cumplimiento de comportamiento y paridad con la CLI (32/32 y 20/20 respectivamente).
+- No se documentan capacidades de vision ni de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Automatización de tareas de terminal en CI/CD: el modelo resuelve tareas de línea de comandos (67/89 en Terminal-Bench 2.1) y puede integrarse en pipelines para ejecutar comandos, interpretar salidas y corregir errores en varios pasos.
-- Agente de codificación en producción: con HumanEval-164 al 95,7% y tool calling nativo, es adecuado para generar y parchear código dentro de flujos con verificación automática.
-- Resolución de incidencias sobre repositorios: DeepSWE v1.1 (76/113 estricto, F2P medio 95,46%) lo hace apto para localizar y corregir fallos en bases de código reales con contexto de 131K tokens.
-- Asistente de CLI interactivo: el modelo se probó dentro de Praex CLI con un turno mediano de 13,4 s, 0 rechazos y 0 fugas de tokens, lo que lo hace viable para asistentes de consola conversacionales.
-- Generación de código con verificación estructurada: el 100% en gBench (13/13) y el soporte de JSON estructurado permiten usarlo en pipelines que exigen salidas parseables y validables.
-- Despliegue self-hosted de bajo coste de almacenamiento: al ser un adaptador de 291 MiB sobre el base MXFP4, permite servir una variante especializada sin duplicar los pesos completos, útil en entornos con vLLM y GPUs de datacenter.
-- Evaluación comparativa de agentes: sus benchmarks reproducibles en sandboxes Docker (Harbor 0.28.0) lo hacen útil como referencia en pruebas de agentes de terminal.
+- Agente de terminal autonomo: el modelo puede resolver tareas de linea de comandos de varios pasos dentro de la CLI de Praex, con 67/89 tareas resueltas en Terminal-Bench 2.1 y un tiempo mediano de turno de 13,4 segundos en la CLI.
+- Generacion de codigo en produccion: con 157/164 en HumanEval-164 y 258/341 en LiveCodeBench release_v6, es adecuado para asistencia de codigo y parcheo de repositorios, integrándose en pipelines donde se requiera tool calling.
+- Reparacion de bugs en repositorios reales: en DeepSWE v1.1 resolvio 76/113 repos con un 95,46 % de F2P medio, lo que lo hace util para tareas de resolucion de issues y parches automatizados.
+- Asistente de desarrollo integrado en IDE o CLI: su soporte de function calling y de razonamiento multi-paso permite integrarlo en flujos de edicion de codigo con contexto de 131.072 tokens.
+- Evaluacion comparativa de agentes: sirve como referencia de codigo abierto (MIT) para comparar contra agentes propietarios en tareas de terminal y codigo, dado que el autor publica resultados frente a Claude Opus 5.5 y Claude Fable 5.2.
+- Despliegue en infraestructura propia con VPC europea: al ser un adaptador LoRA MIT sobre un modelo base, puede autoalojarse en configuraciones de 8 GPU H200/B200 con vLLM, segun la guia de self-hosting del autor.
+- Automatizacion de tareas estructuradas: el 13/13 en gBench (JSON estructurado, matematicas, traduccion) lo hace apto para extraccion y transformacion de datos con salida estructurada.
 
 ## Benchmarks y rendimiento
 
-Resultados autoinformados por el autor, ejecutados en sandboxes Docker oficiales con Harbor 0.28.0 y Praex CLI (contexto 131K):
-
-| Benchmark | Faber III | Comparación / detalles |
+| Benchmark | Resultado | Comparacion / Detalles |
 |---|---|---|
-| Terminal-Bench 2.1 (89 tareas, single-try) | 67/89 (75,28%) | +6,48 pts sobre Praex Lucia III (68,8%) |
-| Terminal-Bench 4.0 (20 tareas, 1.200 s) | 5/20 (25,0%, 0 rechazos) | Claude Opus 5.5: 4/20 (20,0%, 1 rechazo); Claude Fable 5.2: 0/20 (0,0%, 2 rechazos) |
-| DeepSWE v1.1 (113 repos, 3.600 s) | 76/113 (67,26% estricto) | F2P medio 95,46%; parcial medio 98,51%; 0 timeouts/errores de red |
-| LiveCodeBench (release_v6, 341 problemas) | 258/341 (75,66% pass@1) | Fácil 83/84 (98,8%), Medio 95/105 (90,5%), Difícil 80/152 (52,6%) |
-| gBench v0.6.0 Golden Set (13 checks) | 13/13 (100,0%) | 16/16 tokens `deepseek_v41` sin fugas |
-| MiMo-64 Terminal Eval (held-out) | 41/64 (64,06%) | Inicial 40/64 (62,50%) |
-| Praex Behaviour & CLI Parity | 32/32 comportamiento, 20/20 CLI | Turno CLI mediano 13,4 s, 0 rechazos |
-| HumanEval-164 | 157/164 (95,7%) | Ejecución Python verificada |
+| Terminal-Bench 2.1 (89 tareas, single-try) | 67/89 (75,28 %) | +6,48 pts sobre Praex Lucia III (68,8 %) |
+| Terminal-Bench 4.0 (20 tareas live H2H, 1.200 s) | 5/20 (25,0 %, 0 rechazos) | Claude Opus 5.5: 4/20 (20,0 %, 1 rechazo); Claude Fable 5.2: 0/20 (0,0 %, 2 rechazos) |
+| DeepSWE v1.1 (113 repos, limite oficial 3.600 s) | 76/113 (67,26 % estricto) | F2P medio 95,46 %; parcial medio 98,51 %; 0/113 timeouts |
+| LiveCodeBench (release_v6, 341 problemas) | 258/341 (75,66 % pass@1) | Facil 83/84 (98,8 %), Medio 95/105 (90,5 %), Dificil 80/152 (52,6 %) |
+| gBench v0.6.0 Golden Set (13 checks no seguridad) | 13/13 PASS (100,0 %) | 16/16 tokens deepseek_v41 sin fugas |
+| MiMo-64 Terminal Eval (disjoint) | 41/64 (64,06 %) | Evaluacion estrictamente held-out |
+| Paridad de comportamiento y CLI | 32/32 y 20/20 | Turno mediano CLI 13,4 s; 0 rechazos; 0 fugas de token |
+| HumanEval-164 | 157/164 (95,7 %) | Ejecucion limpia de Python |
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 291 MiB; el modelo base DeepSeek-V4.1-Flash-1017 en MXFP4 requiere su propio espacio de VRAM, no especificado en la información disponible.
-- Despliegue de referencia con vLLM sobre 8x H200 o B200 con tensor-parallel 8, `--kv-cache-dtype fp8` y `--max-model-len 131072`.
-- No se indica que quepa en GPU de consumo (RTX 4090, etc.); el ejemplo oficial usa GPUs de datacenter de 8 vías.
-- Opciones de despliegue: vLLM (con LoRA sin fusionar, `--enable-lora --fully-sharded-loras`), y el CLI propietario `@praex/cli`. No se mencionan llama.cpp, Ollama ni TGI.
-- Throughput con DSpark-5: 955 a 1.430 tokens/s (según la model card).
-- Flags críticos para estabilidad con TP8 + LoRA + DSpark-5: `"enable_adaptive_verification": false` y `--disable-custom-all-reduce`.
+- VRAM estimada: no disponible de forma explicita; el modelo base es un checkpoint MXFP4 de gran tamano y el ejemplo de despliegue usa 8 GPU H200 o B200 con tensor parallelism de 8 y KV cache en FP8.
+- GPU recomendadas: 8x H200 o 8x B200 para el despliegue de referencia con vLLM, LoRA sin fusionar y DSpark-5.
+- Cabe en GPU de consumo: no disponible; el despliegue documentado requiere 8 GPU de datacenter, por lo que no se indica compatibilidad con RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: vLLM (vllm-openai:latest) con `--enable-lora`, `--fully-sharded-loras`, `--max-lora-rank 64`, `--tensor-parallel-size 8`, `--disable-custom-all-reduce`, `--kv-cache-dtype fp8`, `--max-model-len 131072` y configuracion especulativa DSpark-5 con `enable_adaptive_verification: false`.
+- Latencia y throughput: 955 a 1.430 tokens/s con DSpark-5 en el despliegue de referencia; turno mediano de CLI de 13,4 segundos.
+- El autor ofrece tambien un hermano mas ligero, Velox-IV (35B MoE / 3B activos, una sola GPU de 96 GB), como alternativa de tier gratuito.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Terminal-Bench 2.1 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Faber III | LoRA sobre DeepSeek-V4.1-Flash-1017 | 131K | 75,28% | MIT | Hugging Face + API Praex |
-| Praex Lucia III | Modelo Praex previo | No disponible | 68,8% | No disponible | Hugging Face |
-| Praex Velox-IV | MoE 35B / 3B activos | No disponible | No disponible | No disponible | Hugging Face (free-tier) |
-| Claude Opus 5.5 | Propietario | No disponible | 20,0% (TB 4.0, 20 tareas) | Propietaria | API |
-
-La comparación con Claude Opus 5.5 y Claude Fable 5.2 solo está disponible para Terminal-Bench 4.0 (20 tareas), no para Terminal-Bench 2.1.
+| Faber III (este) | Adaptador LoRA 291 MiB sobre DeepSeek-V4.1-Flash-1017 | 131.072 tokens | TB 2.1 75,28 %; HumanEval 95,7 %; LiveCodeBench 75,66 % | MIT | Hugging Face, API y CLI |
+| Praex Lucia III | No disponible | No disponible | TB 2.1 68,8 % | No disponible en la informacion | Hugging Face |
+| Praex Velox-IV | 35B MoE / 3B activos | No disponible | Tier gratuito, una GPU de 96 GB | No disponible en la informacion | Hugging Face |
+| Claude Opus 5.5 | No disponible | No disponible | TB 4.0 4/20 (20,0 %) | Propietaria | API |
+| Claude Fable 5.2 | No disponible | No disponible | TB 4.0 0/20 (0,0 %) | Propietaria | API |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente.
-- El modelo está etiquetado únicamente para inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Es un adaptador LoRA, no un modelo autónomo: requiere el checkpoint base DeepSeek-V4.1-Flash-1017 para funcionar.
-- El despliegue de referencia exige 8x H200/B200, lo que limita su uso a entornos de datacenter; no se confirma viabilidad en GPU de consumo.
-- Riesgo de alucinación y de fugas de tokens no cuantificado de forma independiente; la model card reporta 16/16 tokens sin fugas en gBench, pero es una prueba interna.
-- El adaptador liberado corresponde a la Stage 2, no a la Stage 4 con mejor razonamiento (3/20 en TB 4.0 frente a 5/20 de la Stage 2); la model card indica que la Stage 2 se fijó como "Champion adapter".
-- Licencia MIT permite uso comercial, pero el modelo base puede tener sus propias condiciones que conviene revisar.
-- No se documentan sesgos conocidos ni composición del dataset de entrenamiento.
+- Solo soporta ingles; no se documenta soporte multilingue.
+- Es un adaptador LoRA, no un modelo autonomo: requiere el checkpoint base DeepSeek-V4.1-Flash-1017 para funcionar.
+- El despliegue de referencia exige 8 GPU H200 o B200, lo que limita su uso en entornos con hardware reducido.
+- El truncado de cadenas de razonamiento degrada gravemente el rendimiento (hasta 4,4x en profundidad de razonamiento y caida de TB 4.0 de 5/20 a 1/20), por lo que no debe aplicarse en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks publicados son autoinformados por el autor en sandboxes oficiales.
+- La version publicada corresponde a Stage 2 y no a Stage 4, que recupero parte del rendimiento de razonamiento; conviene verificar si existe una version posterior.
+- La licencia MIT del adaptador no exime de revisar la licencia del modelo base DeepSeek-V4.1-Flash-1017 antes de uso comercial.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/praex/Faber-III
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Web y API: https://praex.ai (API: https://api.praex.ai/v1, modelo `faber-iii`)
-- CLI open source: https://github.com/ailucius/praex-cli (`npm i -g @praex/cli`)
-- Instalador: https://praex.ai/install.sh
+- Web y API: https://praex.ai
+- API endpoint: https://api.praex.ai/v1 (modelo `faber-iii`)
+- CLI open source: https://github.com/ailucius/praex-cli
+- Write-up tecnico: https://praex.ai/blog/gen-3-faber-iii-velox-iv
+- Guia de self-hosting: https://praex.ai/self-hosted
+- Descarga CLI y Desktop: https://praex.ai/download
+- Comparativa con otras CLI: https://praex.ai/compare
+- Praex Tune: https://praex.ai/tune
 - Modelo hermano Velox-IV: https://huggingface.co/praex/Velox-IV
-- Modelo previo Lucia III: https://huggingface.co/praex/Lucia-III
-- Write-up de ingeniería (Gen 3): https://praex.ai/blog/gen-3-faber-iii-velox-iv
+- Modelo hermano Lucia III: https://huggingface.co/praex/Lucia-III

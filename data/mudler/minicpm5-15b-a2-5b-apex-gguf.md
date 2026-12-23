@@ -2,92 +2,97 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-APEX-GGUF es una coleccion de cuantizaciones GGUF del modelo openbmb/MiniCPM5-15B-A2.5B, un transformer disperso de tipo mixture-of-experts (MoE) desarrollado por OpenBMB y orientado a agentes que se ejecutan en dispositivo. El modelo original cuenta con 15.002.556.640 parametros totales (unos 15 B) y aproximadamente 2,5 B activos por token, lo que lo situa en la franja de modelos que pueden desplegarse en hardware de consumo o en estaciones de trabajo con memoria unificada. El trabajo de cuantizacion lo firma mudler, autor del proyecto LocalAI, dentro de la iniciativa APEX (Adaptive Precision for EXpert Models).
+MiniCPM5-15B-A2.5B-APEX-GGUF es la version cuantizada en formato GGUF del modelo openbmb/MiniCPM5-15B-A2.5B, un Mixture-of-Experts disperso de 15.000 millones de parametros totales con unos 2.500 millones activos por token, desarrollado por OpenBMB y orientado a agentes que se ejecutan en dispositivo. Esta ficha concreta la publica el equipo de LocalAI (mudler) bajo el esquema de cuantizacion APEX (Adaptive Precision for EXpert Models), que asigna precision en funcion del rol de cada tensor y de su posicion en la red.
 
-La relevancia de esta publicacion es doble. Por un lado, ofrece una via practica de ejecutar un MoE de 15 B con 524.288 tokens de contexto en llama.cpp y LocalAI, con ocho variantes que van desde 5,33 GB hasta 11,13 GB. Por otro, documenta una tecnica de cuantizacion especifica para MoE que asigna precision segun el rol del tensor y la posicion de la capa, en lugar de aplicar una receta uniforme. El autor advierte explicitamente de que se trata de una vista previa no evaluada: no se han publicado perplexity, KL ni benchmarks sobre estos ficheros.
+El modelo base tiene 28 capas: la primera es densa y las 27 restantes emplean 160 expertos enrutados con 16 activos por token mas un experto compartido. Su ventana de contexto alcanza los 524.288 tokens, soporta modo de pensamiento hibrido (activado por defecto) y tool calling, lo que lo hace adecuado para flujos agenticos de varios pasos con contexto muy largo.
 
-La licencia es Apache 2.0, heredada del modelo base, lo que permite uso comercial sin las restricciones tipicas de otras familias de pesos abiertos.
+La relevancia de esta publicacion radica en que ofrece ocho variantes GGUF de entre 5,33 GB y 11,13 GB, lo que permite ejecutar un MoE de 15B en hardware de consumo con llama.cpp, LocalAI u Ollama. Es importante senalar que el autor declara explicitamente que se trata de una vista previa sin evaluar: no se han medido perplejidad, KL ni benchmarks sobre estos ficheros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (28 capas: 1 densa + 27 con 160 expertos enrutados, 16 activos por token, mas 1 experto compartido) |
-| Parametros totales | 15.002.556.640 (~15 B) |
-| Parametros activos | ~2,5 B por token |
+| Arquitectura | Transformer Mixture-of-Experts disperso (27 de 28 capas con 160 expertos enrutados, 16 activos por token, mas 1 experto compartido; primera capa densa) |
+| Parametros totales | 15.002.556.640 (15B) |
+| Parametros activos | Aproximadamente 2,5B por token |
 | Longitud de contexto | 524.288 tokens |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_S, Q3_K, Q4_K, IQ4_XS, Q5_K (segun variante) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | IQ4_XS, Q5_K, Q4_K, Q3_K, IQ2_S, IQ2_XXS (combinaciones por capa y rol de tensor); variantes con y sin imatrix |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (8 ficheros: Quality, I-Quality, Balanced, I-Balanced, Compact, I-Compact, I-Mini, I-Nano) |
+| Formato de pesos | GGUF (8 ficheros; tamano del repo 110,2 GB) |
+| Modelo base | openbmb/MiniCPM5-15B-A2.5B |
+| Pipeline | text-generation |
+| Requisito minimo de runtime | llama.cpp b12847 o posterior; LocalAI 5.1.1 o posterior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos dispersa. De sus 28 capas, la primera es densa y las 27 restantes contienen 160 expertos enrutados cada una, de los cuales se activan 16 por token, ademas de un experto compartido que se ejecuta siempre. Esta configuracion permite mantener una huella de parametros total de 15 B mientras el coste computacional por token se aproxima al de un modelo de ~2,5 B. El contexto declarado alcanza los 524.288 tokens, una cifra que lo situa por encima de la mayoria de modelos abiertos de su tamano.
+El modelo base es un transformer de tipo Mixture-of-Experts disperso de 28 capas. La primera capa es densa y las 27 siguientes contienen 160 expertos enrutados, de los que se activan 16 por token, junto con un experto compartido adicional. Con 15B parametros totales y unos 2,5B activos, el coste computacional por token se mantiene en el rango de un modelo de 2-3B, mientras la capacidad de representacion corresponde a un 15B.
 
-Sobre el entrenamiento del modelo original no se dispone de detalles en la informacion proporcionada (numero de tokens, composicion del corpus, uso de RLHF o DPO): no disponible. La model card del autor de la cuantizacion unicamente remite a la ficha de OpenBMB para los resultados y recomendaciones de muestreo de los autores. La innovacion tecnica destacable de esta publicacion concreta es APEX: un esquema que cuantiza por rol de tensor y posicion de capa, manteniendo mayor precision en las capas primera y ultima y en el experto compartido, y comprimiendo mas agresivamente los expertos enrutados de las capas intermedias, que toleran menor precision porque solo unos pocos se activan por token. Las variantes con prefijo `I-` incorporan guiado por imatrix.
+La cuantizacion APEX, aplicada por el equipo de LocalAI, explota esa estructura: los expertos enrutados concentran la mayor parte de los pesos pero solo unos pocos se activan por token, por lo que toleran menor precision. APEX mantiene las primeras y ultimas capas en mayor precision, comprime con mas agresividad las capas intermedias, conserva el experto compartido en precision alta y aplica el mismo gradiente a la atencion. Las variantes con prefijo `I-` usan cuantizacion guiada por matriz de importancia (APEX v2 imatrix).
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (pipeline text-generation, tag conversational).
-- Razonamiento con modo thinking hibrido, activado por defecto segun la model card del modelo base.
-- Tool calling / function calling, soportado por el modelo base.
-- Orientacion a agentes y razonamiento multi-paso, segun la descripcion de OpenBMB para agentes en dispositivo.
-- Ventana de contexto muy larga (524.288 tokens), adecuada para documentos extensos y conversaciones prolongadas.
-- Capacidades multilingues: no disponible (no se detallan idiomas).
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y razonamiento en modo de pensamiento hibrido (thinking activado por defecto).
+- Tool calling y function calling, segun la model card del modelo base.
+- Flujos agenticos multi-paso, con soporte de contexto muy largo (524.288 tokens).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles; el pipeline declarado es text-generation.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y uso mediante plantilla Jinja (`--jinja` en llama.cpp).
+- Muestreo recomendado por los autores: `--min-p 0` con llama.cpp.
 
 ## Casos de uso
 
-- Agentes locales en estacion de trabajo: con ~2,5 B parametros activos por token, el modelo puede ejecutar bucles de razonamiento y llamadas a herramientas en una maquina con GPU consumer, manteniendo el estado del agente en contexto largo.
-- Asistente de codigo en IDE: la variante Compact (7,38 GB) o Mini (6,20 GB) permite integrar el modelo en un plugin de autocompletado y refactorizacion con latencia aceptable en una RTX 4090, usando tool calling para consultar el arbol de simbolos.
-- Analisis de repositorios y documentacion extensa: los 524.288 tokens de contexto permiten cargar varios ficheros o un manual completo y hacer preguntas cruzadas sin trocear el material en fragmentos.
-- Atencion al cliente automatizada: conversaciones multi-turno con historial largo y capacidad de invocar APIs de pedidos o devoluciones mediante function calling.
-- Procesamiento por lotes en servidor modesto: la variante Balanced (11,13 GB) cabe en una unica GPU de 16-24 GB y permite servir peticiones concurrentes con llama-server o LocalAI sin infraestructura de centro de datos.
-- Investigacion sobre cuantizacion de MoE: las ocho variantes permiten comparar el efecto de IQ4_XS frente a Q5_K en expertos intermedios y del uso de imatrix, aunque el autor no haya publicado metricas de calidad.
-- Despliegue en dispositivos con memoria unificada: el tamano de las variantes Nano (5,33 GB) y Mini (6,20 GB) encaja en equipos tipo DGX Spark o portatiles con GPU integrada de memoria compartida.
+- Agentes locales de codigo: con 2,5B parametros activos y tool calling, el modelo puede ejecutarse en una estacion de trabajo con GPU de consumo y orquestar llamadas a herramientas (busqueda, ejecucion de comandos, edicion de ficheros) en bucles multi-paso.
+- Analisis de repositorios y documentos extensos: la ventana de 524.288 tokens permite cargar codebases completos o contratos largos en una sola pasada sin chunking agresivo.
+- Asistentes de atencion al cliente autoalojados: el modo conversacional y el contexto largo permiten mantener historiales multi-turno extensos con conocimiento de producto inyectado en el prompt.
+- Automatizacion de back-office con herramientas: integracion via llama-server o LocalAI exponiendo una API compatible con OpenAI para clasificacion, extraccion estructurada y generacion de respuestas con function calling.
+- Prototipado de agentes en portatiles o equipos sin GPU dedicada: las variantes Compact (7,38 GB), Mini (6,20 GB) y Nano (5,33 GB) permiten inferencia en CPU o en GPU con poca VRAM.
+- Razonamiento con modo de pensamiento en tareas de matematicas y logica: el modo thinking hibrido permite activar cadenas de razonamiento cuando la tarea lo requiere y desactivarlo para respuestas rapidas.
+- Despliegue en entornos air-gapped: al ser pesos GGUF con licencia Apache 2.0 y runtime llama.cpp, puede ejecutarse sin conexion ni dependencias de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ha ejecutado perplexity, KL ni ningun benchmark sobre estos ficheros y que no emite ninguna afirmacion sobre su calidad.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las cuantizaciones son una vista previa sin evaluar: no se ha ejecutado perplejidad, KL ni ningun benchmark sobre estos ficheros, y no se emite ninguna afirmacion sobre su calidad. Tampoco se ofrecen datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 6 y 8 GB para la variante Nano (5,33 GB de pesos), entre 7 y 9 GB para Mini, entre 8 y 10 GB para Compact, y entre 12 y 14 GB para Balanced (11,13 GB), asumiendo overhead de contexto KV.
-- GPU recomendadas: RTX 4090 (24 GB) para las variantes Balanced y Quality con contexto amplio; RTX 4080/4070 Ti Super (16 GB) para Compact y Mini; GPUs de 8 GB solo con Nano y contexto reducido.
-- Cabe en GPU consumer: si, desde la variante Nano en adelante; Balanced requiere al menos 16 GB para contexto moderado.
-- Opciones de despliegue: llama.cpp b12847 o superior (llama-cli, llama-server), LocalAI 5.1.1 o superior, y cualquier frontend compatible con GGUF que use la implementacion de llama.cpp con soporte para esta arquitectura.
-- Parametros de muestreo recomendados por los autores: `--min-p 0` con llama.cpp, junto con `--jinja` para plantillas de chat.
-- Latencia y throughput estimados: no disponible (no se han publicado mediciones).
+- VRAM estimada para inferencia: entre 5,3 GB y 11,1 GB solo para los pesos, segun la variante elegida (Nano 5,33 GB, Mini 6,20 GB, Compact 7,38 GB, Quality 10,54 GB, Balanced 11,13 GB). Hay que sumar la cache KV para el contexto; con 524.288 tokens la cache KV puede dominar el consumo y requerira cuantizacion de cache o reducir el contexto efectivo.
+- GPU recomendadas: cualquier GPU con al menos 12-16 GB de VRAM para las variantes Balanced o Quality con contexto moderado; RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores. Para contexto muy largo, GPU de 24 GB o mas (RTX 4090, A6000) o configuraciones multi-GPU.
+- Cabe en GPU de consumo: si, las variantes Compact, Mini y Nano caben en GPUs de 8-12 GB; Balanced y Quality requieren 12-16 GB o descarga parcial de capas a CPU.
+- Opciones de despliegue: llama.cpp (b12847 o posterior, con `--jinja --min-p 0`), llama-server, LocalAI 5.1.1 o posterior (`local-ai run huggingface://mudler/MiniCPM5-15B-A2.5B-APEX-GGUF/...`), y Ollama u otros frontales basados en llama.cpp. vLLM y TGI no estan confirmados para este formato en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B (APEX GGUF) | 15 B / ~2,5 B | 524.288 | Apache 2.0 | GGUF en HF |
-| Modelos MoE abiertos de ~15 B (categoria generica) | ~14-16 B / variable | variable | variable | variable |
-| Modelos densos de ~7-8 B | 7-8 B | 32.000-128.000 tipico | variable | safetensors y GGUF |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B-APEX-GGUF (esta ficha) | 15B | ~2,5B | 524.288 | Apache 2.0 | GGUF | Cuantizacion APEX sin evaluar; 8 variantes de 5,33 a 11,13 GB |
+| openbmb/MiniCPM5-15B-A2.5B | 15B | ~2,5B | 524.288 | Apache 2.0 | Pesos originales | Modelo base; referencia de calidad para comparar las cuantizaciones |
+| Otros MoE de ~15B con cuantizacion GGUF | No disponible | No disponible | No disponible | No disponible | GGUF | No se dispone de datos verificados en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre este modelo y alternativas concretas en la informacion proporcionada. La comparativa se limita a parametros, contexto y licencia; cualquier afirmacion sobre calidad relativa seria especulativa.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de esta cuantizacion frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Vista previa no evaluada: el autor no ha medido perplexity, KL ni benchmarks, y declara no emitir ninguna afirmacion sobre la calidad de las cuantizaciones.
-- Los nombres de las variantes (Quality, Balanced, Compact) no reflejan una jerarquia de calidad medida; Balanced es de hecho mayor que Quality por diseno (Q5_K frente a IQ4_XS en expertos intermedios).
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen para este modelo.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; conviene validar el comportamiento en castellano antes de usarlo en produccion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base de OpenBMB por si anaden condiciones adicionales.
-- Requiere llama.cpp b12847 o superior y LocalAI 5.1.1 o superior; versiones anteriores no reconocen la arquitectura.
-- El contexto de 524.288 tokens exige memoria KV considerable; en GPUs de 16 GB habra que limitar la ventana efectiva.
-- El autor mantiene las cuantizaciones como investigacion independiente financiada por donaciones; no hay garantia de mantenimiento ni de soporte.
+- Vista previa sin evaluar: el autor declara que no se han medido perplejidad, KL ni benchmarks; no hay garantia de calidad de las cuantizaciones.
+- Los nombres de tier (Quality, Balanced, Compact, Mini, Nano) no ordenan calidad medida; Balanced es mayor que Quality por diseno (Q5_K frente a IQ4_XS en los expertos intermedios), no porque sea mejor.
+- Riesgo de degradacion en las variantes agresivas: Mini (Q3_K/IQ2_S) y Nano (IQ2/IQ2_XXS) pueden perder precision de forma notable en tareas sensibles.
+- Riesgo de alucinacion: inherente a modelos de lenguaje; no hay evaluaciones publicadas para este modelo que lo cuantifiquen.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingue.
+- Contexto de 524.288 tokens: requiere cache KV muy grande; en la practica habra que reducir el contexto o cuantizar la cache, lo que puede afectar a la calidad.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene conservar los avisos de licencia y atribucion al modelo base de OpenBMB.
+- Dependencia de version de runtime: requiere llama.cpp b12847 o posterior (LocalAI 5.1.1 o posterior); versiones anteriores no soportan la arquitectura.
+- Muestreo: los autores recomiendan `--min-p 0`; otros ajustes pueden degradar la calidad.
+- El modelo base activa el modo thinking por defecto, lo que incrementa el numero de tokens generados y la latencia si no se desactiva.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/mudler/MiniCPM5-15B-A2.5B-APEX-GGUF
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mudler/MiniCPM5-15B-A2.5B-APEX-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Proyecto LocalAI: https://github.com/mudler/LocalAI
 - Proyecto APEX: https://github.com/localai-org/apex-quant
+- LocalAI: https://github.com/mudler/LocalAI
 - Patreon del autor: https://www.patreon.com/cw/mudler
 - Buy Me a Coffee del autor: https://www.buymeacoffee.com/mudler
 - GitHub Sponsors del autor: https://github.com/sponsors/mudler

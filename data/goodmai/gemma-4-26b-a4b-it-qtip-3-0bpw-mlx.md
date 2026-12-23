@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantizacion experimental del modelo Gemma 4 26B-A4B-it de Google, publicada por el usuario independiente goodmai bajo la licencia Gemma. No es un modelo nuevo, sino un checkpoint derivado del modelo instructivo oficial, convertido al formato MLX para su ejecucion nativa en Apple Silicon mediante la herramienta Basalt. La cuantizacion emplea la tecnica QTIP (Quantization with Trellis and Incoherent Processing) a 3.0 bits por peso, con retroalimentacion Hessiana BlockLDLQ y transformada de Hadamard aleatorizada de Kronecker (RHT), aplicada sobre 205 proyecciones densas mientras los expertos enrutados se mantienen a 4 bits.
+`goodmai/gemma-4-26B-A4B-it-QTIP-3.0bpw-MLX` es un checkpoint cuantizado de forma experimental del modelo `google/gemma-4-26B-A4B-it` de Google, preparado por el usuario goodmai para ejecutarse en Apple Silicon mediante la librería MLX. La cuantización emplea QTIP (Quantization with Trellis-Informed Permutations) a 3,0 bits por peso (bpw) con trellis Bitshift (L=16, V=2, HYB Q=9), rotación Hadamard aleatoria de Kronecker (RHT) y retroalimentación Hessiana BlockLDLQ sobre 205 proyecciones densas, mientras que los expertos enrutados del modelo MoE se mantienen en 4 bits.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 24.316.280.061 parametros totales segun los safetensors del repo, y una designacion A4B que indica aproximadamente 4.000 millones de parametros activos por token. El checkpoint cuantizado ocupa 15,04 GB en disco, lo que lo hace viable en equipos Mac con memoria unificada de 24 GB o superior.
+El modelo base es un Mixture-of-Experts de 26B parámetros totales con 4B activos, orientado a generación de texto conversacional. Esta variante reduce el peso en disco a 15,04 GB, lo que permite cargarlo en equipos Apple con 24 GB de memoria unificada (medido en un M4 Pro), un espacio que el checkpoint original en precisión completa no ocupa. Es relevante para desarrolladores que quieran ejecutar localmente un MoE de esta escala en macOS sin depender de GPU dedicadas, aceptando la pérdida de calidad asociada a una cuantización agresiva de 3 bpw.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo MoE de gran tamano en hardware de consumo Apple sin Python, mediante un binario Swift nativo. Ahora bien, se trata de un artefacto marcado como experimental, con calidad medida y no validada de forma exhaustiva, por lo que su uso en produccion debe considerarse con cautela.
+La ficha se basa exclusivamente en la información pública del repositorio de Hugging Face y de la model card; los datos no publicados se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), modelo base Gemma 4 26B-A4B-it |
-| Parametros totales | 24.316.280.061 |
-| Parametros activos | aproximadamente 4.000 millones (designacion A4B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QTIP 3.0 bpw con trellis (L=16, V=2, HYB Q=9), Kronecker RHT y BlockLDLQ; expertos enrutados a 4 bits; pesos densos a 3.0 bpw |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma (terminos de licencia de Google) |
-| Formato de pesos | safetensors en formato MLX |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), según el modelo base `google/gemma-4-26B-A4B-it` |
+| Parámetros totales | 26B (nombre del modelo base; recuento no verificado) |
+| Parámetros activos | 4B (nombre del modelo base; recuento no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | QTIP 3,0 bpw trellis (L=16, V=2, HYB Q=9) en 205 proyecciones densas; expertos enrutados en 4 bits |
+| Idiomas soportados | No disponibles |
+| Licencia | Gemma (licencia del modelo base) |
+| Formato de pesos | safetensors (MLX); tamaño del repositorio 15,1 GB |
+| Librería | mlx |
+| Pipeline | text-generation |
+| Autor del checkpoint | goodmai |
+| Modelo base | google/gemma-4-26B-A4B-it |
+| Fecha de creación / actualización | 2026-11-15 / 2026-12-22 |
+| Descargas / likes | 39 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Gemma 4 26B-A4B-it es un transformer de mezcla de expertos con 24.316 millones de parametros totales y enrutamiento que activa aproximadamente 4.000 millones por token. La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni las fases de alineacion (RLHF, DPO u otras) del modelo original de Google.
+El checkpoint deriva del modelo base `google/gemma-4-26B-A4B-it`, un Mixture-of-Experts de 26B parámetros totales y 4B activos. La model card no describe la arquitectura interna del modelo base (número de capas, dimensión de atención, número de expertos, mecanismo de enrutamiento) ni los datos de entrenamiento (tokens, composición del dataset, RLHF/DPO). Tampoco se indica la longitud de contexto soportada.
 
-La innovacion de este checkpoint reside en el proceso de cuantizacion, no en el entrenamiento. Se aplica QTIP 3.0 bpw sobre 205 proyecciones densas mediante trellis con parametros L=16, V=2 y Q=9 en modo hibrido, combinado con una transformada de Hadamard aleatorizada de Kronecker (RHT) para reducir la incoherencia de los pesos y con retroalimentacion Hessiana BlockLDLQ para compensar el error de cuantizacion capa a capa. Los expertos enrutados se dejan a 4 bits. El resultado son 15,04 GB de pesos. El autor documenta el comando de reproduccion a partir de `mlx-community/gemma-4-26B-A4B-it-qat-4bit` con la marca `--experimental-qtip 3.0`.
+La aportación de este repositorio es el proceso de cuantización. Se aplica QTIP con trellis Bitshift (L=16, V=2, HYB Q=9) a 3,0 bpw sobre 205 proyecciones lineales densas, combinado con una rotación Hadamard aleatoria de Kronecker (RHT) y retroalimentación Hessiana mediante BlockLDLQ (referencia #409). Los expertos enrutados del MoE no se cuantizan a 3 bpw, sino que permanecen en 4 bits. El resultado son 15,04 GB de pesos. La model card incluye un comando reproducible para regenerar el checkpoint a partir de `mlx-community/gemma-4-26B-A4B-it-qat-4bit` con la herramienta Basalt (`basalt models convert ... --experimental-qtip 3.0`).
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct, heredadas del modelo base Gemma 4 26B-A4B-it.
-- Razonamiento de multiples pasos y respuesta a instrucciones, segun el comportamiento del modelo original.
-- Capacidades de codigo y matematicas propias del modelo base; no se documentan metricas especificas en este checkpoint.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
-- Ejecucion nativa en Apple Silicon mediante el binario Basalt con interfaz REST y CLI.
+- Generación de texto conversacional, según el pipeline declarado (`text-generation`, etiqueta `conversational`).
+- Razonamiento, código y matemáticas: no se documentan capacidades específicas en la model card; se heredan, en su caso, del modelo base, pero no hay confirmación en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la model card; el servidor Basalt expone APIs compatibles con OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP, pero eso es una capacidad del servidor, no una garantía del modelo.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas del repositorio está vacío).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Ejecución local en Apple Silicon mediante MLX y Basalt (Swift 6.4, macOS 27+).
 
 ## Casos de uso
 
-- Asistente conversacional local en macOS: el checkpoint se ejecuta con `basalt serve --model ... --rest` sobre Apple Silicon, ofreciendo una API REST para integrar un chatbot en aplicaciones de escritorio sin dependencias de Python ni conexion a la nube.
-- Prototipado de agentes en equipos de desarrollo con Mac: al caber en 24 GB de memoria unificada, permite iterar sobre flujos de razonamiento multi-turno en local antes de desplegar en infraestructura mayor.
-- Evaluacion de tecnicas de cuantizacion: investigadores pueden reproducir el pipeline QTIP 3.0 bpw con el comando documentado y comparar la perplejidad en WikiText-2 frente a otras cuantizaciones del mismo modelo base.
-- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse integramente en local, el modelo procesa el codigo sin enviarlo a servicios externos, lo que encaja en equipos con politicas estrictas de confidencialidad.
-- Docencia y experimentacion con modelos MoE: el checkpoint permite observar el comportamiento de un MoE de 24.000 millones de parametros con solo 4.000 millones activos en hardware de consumo, util para explicar el equilibrio entre coste computacional y calidad.
-- Benchmarking de hardware Apple: sirve como carga de trabajo reproducible para medir latencia y throughput de inferencia MLX en distintas configuraciones de chips M-series.
+- Asistente conversacional local en un Mac con 24 GB de memoria unificada: el checkpoint ocupa 15,04 GB, por lo que cabe en un M4 Pro de 24 GB y permite mantener conversaciones multi-turno sin conexión a servicios externos.
+- Prototipado de aplicaciones de chat con API compatible con OpenAI: el servidor Basalt expone `/v1/*`, lo que permite sustituir llamadas a una API remota por inferencia local durante el desarrollo.
+- Integración con clientes MCP: `basalt serve --mcp` permite conectar el modelo a herramientas locales mediante el protocolo MCP, útil para flujos de automatización en escritorio.
+- Evaluación de técnicas de cuantización: el repositorio documenta el método QTIP, la métrica de perplejidad y el comando de reproducción, por lo que sirve como caso de estudio reproducible para comparar 3 bpw frente a 4 bits en un MoE.
+- Inferencia privada en entornos sin GPU dedicada: al ejecutarse sobre Apple Silicon con MLX, encaja en equipos de desarrollo o portátiles donde no hay acceso a A100/H100.
+- Servidor local de generación de texto para pruebas de integración: el modo REST de Basalt permite levantar un endpoint de generación en la propia máquina para tests de pipelines.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor medido |
-|---|---|
-| Metodo de cuantizacion | QTIP 3.0 bpw Bitshift Trellis (L=16, V=2, HYB Q=9) + Kronecker RHT + BlockLDLQ (#409) |
-| Huella de pesos | 15,04 GB (205 lineales densas a 3.0 bpw; expertos enrutados a 4 bits) |
-| Perplejidad WikiText-2 16k (`4x4096`) | 176,46 (KL Step-0 de 0,354) |
-| Precision System One (N=300) | 280/300 (93,3%) |
-| Hardware de medida | Apple M4 Pro, 24 GB |
+Los únicos datos publicados en la model card son métricas de calidad y huella del propio checkpoint, medidas en un Apple M4 Pro de 24 GB:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Métrica | Valor medido |
+|---|---|
+| Método de cuantización | QTIP 3,0 bpw Bitshift Trellis (L=16, V=2, HYB Q=9) + Kronecker RHT + BlockLDLQ (#409) |
+| Huella de pesos | 15,04 GB (205 lineales densas a 3,0 bpw; expertos enrutados a 4 bits) |
+| WikiText-2 16k PPL (4×4096) | 176,46 (Step-0 KL 0,354) |
+| System One Accuracy (N=300) | 280/300 (93,3 %) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparativas con el modelo base en precisión completa o con otras cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 15,04 GB de pesos mas overhead de contexto y runtime; se recomienda un minimo de 24 GB de memoria unificada, configuracion en la que el autor realizo las mediciones.
-- GPU o SoC recomendados: Apple M4 Pro de 24 GB como referencia medida; chips Apple Silicon con 32 GB o mas ofrecen mayor margen para contextos largos.
-- Compatibilidad con GPU de consumo NVIDIA: no disponible; el checkpoint esta en formato MLX y depende del runtime Basalt para Apple Silicon.
-- Opciones de despliegue: Basalt v0.11.0 (macOS 27+, Swift 6.4, sin Python) mediante `basalt serve` con API REST; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada para inferencia: los pesos ocupan 15,04 GB; hay que añadir el espacio de la caché KV y del contexto, que depende de la longitud de contexto y no está documentada. La medición publicada se hizo en un Apple M4 Pro con 24 GB de memoria unificada, por lo que 24 GB es el mínimo práctico observado.
+- GPU recomendadas: Apple Silicon con memoria unificada de 24 GB o más (M4 Pro 24 GB es la referencia medida). No hay datos para GPUs NVIDIA (A100, H100, RTX 4090); el formato MLX está pensado para Apple Silicon.
+- ¿Cabe en GPU de consumo? No hay información sobre GPUs de consumo NVIDIA; en Apple Silicon cabe en equipos con 24 GB de memoria unificada.
+- Opciones de despliegue: Basalt v0.11.0 y v0.23.0 (Swift 6.4, macOS 27+, Apple Silicon) con `basalt serve --model ... --rest` y modo MCP (`basalt serve --mcp`); MLX como librería de inferencia. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/gemma-4-26B-A4B-it-QTIP-3.0bpw-MLX | 24.316 M totales, ~4.000 M activos | no disponible | MLX safetensors (3.0 bpw) | Gemma | Hugging Face, 101 descargas |
-| google/gemma-4-26B-A4B-it | 24.316 M totales, ~4.000 M activos | no disponible | safetensors originales | Gemma | Hugging Face (modelo base) |
-| mlx-community/gemma-4-26B-A4B-it-qat-4bit | 24.316 M totales, ~4.000 M activos | no disponible | MLX safetensors (4 bits) | Gemma | Hugging Face (origen de la conversion) |
+| goodmai/gemma-4-26B-A4B-it-QTIP-3.0bpw-MLX | 26B totales / 4B activos (no verificado) | No disponible | QTIP 3,0 bpw (densas) + 4 bits (expertos) | Gemma | Hugging Face, MLX |
+| google/gemma-4-26B-A4B-it | 26B totales / 4B activos (no verificado) | No disponible | Original (precisión completa) | Gemma | Hugging Face |
+| mlx-community/gemma-4-26B-A4B-it-qat-4bit | 26B totales / 4B activos (no verificado) | No disponible | QAT 4 bits | Gemma | Hugging Face, MLX |
 
-La comparativa se limita a variantes del mismo modelo base porque la informacion proporcionada no incluye datos de modelos alternativos de otros desarrolladores.
+La comparativa se limita a los modelos citados en la model card. No hay datos de rendimiento comparativo entre ellos en la información disponible; la única referencia es que el checkpoint QTIP se genera a partir del qat-4bit y reduce la huella de pesos a 15,04 GB.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental: el autor lo etiqueta explicitamente como experimental y la cuantizacion QTIP a 3.0 bpw no es un estandar consolidado; la calidad puede degradarse frente al modelo original.
-- Perplejidad elevada en WikiText-2 (176,46): conviene validar el comportamiento en las tareas concretas antes de usarlo en produccion, ya que una perplejidad alta puede correlacionar con mayor tasa de errores factuales.
-- Riesgo de alucinacion inherente al modelo base, no cuantificado en este checkpoint.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; se heredan los del modelo Gemma 4 original.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingue mas alla del comportamiento del modelo base.
-- Longitud de contexto no disponible; el uso con contextos largos incrementa la memoria necesaria mas alla de los 15,04 GB de pesos.
-- Restricciones de licencia: se aplica la licencia Gemma de Google, que impone condiciones de uso comercial, obligaciones de atribucion y restricciones de uso aceptable; revisar los terminos antes de un despliegue comercial.
-- Dependencia de plataforma: requiere Apple Silicon y el runtime Basalt; no es portable a CUDA ni a otras plataformas sin reconversion.
-- Comunidad reducida: 101 descargas y ningun like en el momento de la consulta, lo que limita la validacion externa del checkpoint.
+- Cuantización experimental: la propia model card la etiqueta como "experimental". La perplejidad medida (WikiText-2 16k, 176,46) no se acompaña de comparación con el modelo base, por lo que no se puede cuantificar la degradación.
+- Sesgos conocidos: no disponibles; se heredan los del modelo base Gemma, que no se documentan aquí.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están publicados en el repositorio.
+- Restricciones de licencia: licencia Gemma; la model card advierte de que cada repositorio de modelo tiene su propia licencia de pesos. Es necesario revisar los términos de la licencia Gemma antes de uso comercial.
+- Compatibilidad restringida: formato MLX y herramienta Basalt para Apple Silicon (macOS 27+, Swift 6.4); no hay soporte documentado para CUDA, vLLM, llama.cpp u Ollama.
+- Repositorio con muy poca tracción (39 descargas, 0 likes) y sin verificación de parámetros; conviene validar el comportamiento antes de usarlo en producción.
+- El servidor Basalt expone APIs compatibles con OpenAI, Anthropic y MCP, pero la model card no confirma que el modelo tenga capacidades de tool calling o agentes.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/goodmai/gemma-4-26B-A4B-it-QTIP-3.0bpw-MLX
+- Repositorio en Hugging Face: https://huggingface.co/goodmai/gemma-4-26B-A4B-it-QTIP-3.0bpw-MLX
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Modelo de origen de la conversion: https://huggingface.co/mlx-community/gemma-4-26B-A4B-it-qat-4bit
-- Repositorio Basalt: https://github.com/goodmai/basalt
-- Release Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Sitio web de Basalt: https://bas-alt.vercel.app
-- Demo de ejecucion en Hugging Face Spaces: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2Fgemma-4-26B-A4B-it-QTIP-3.0bpw-MLX&role=chat
+- Modelo de partida para la conversión: https://huggingface.co/mlx-community/gemma-4-26B-A4B-it-qat-4bit
+- Basalt v0.11.0 (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt v0.23.0 (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Web de Basalt: https://bas-alt.vercel.app
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- Lanzador de un clic: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2Fgemma-4-26B-A4B-it-QTIP-3.0bpw-MLX&role=chat
+- Índice en ModelScope: https://www.modelscope.ai/models/goodmai/Basalt

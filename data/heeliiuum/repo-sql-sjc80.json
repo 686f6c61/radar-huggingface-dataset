@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "heeliiuum/RePO-SQL-SJC80",
+  "slug": "heeliiuum-repo-sql-sjc80",
+  "author": "heeliiuum",
+  "url": "https://huggingface.co/heeliiuum/RePO-SQL-SJC80",
+  "created_at": "2026-12-23T08:23:21.000Z",
+  "updated_at": "2026-12-23T08:34:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "text-to-sql",
+    "lora",
+    "sqlite",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 692521584,
+  "storage_human": "693 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Les Arcs Snow Report and Ski conditions",
+      "url": "https://www.snow-forecast.com/resorts/Les-Arcs/snow-report",
+      "snippet": "1 day ago · This detailed weather log makes it easy to predict snow conditions at Les Arcs, even when the snow report is too old to …Read more"
+    },
+    {
+      "title": "Les Arcs Snow Report",
+      "url": "https://www.onthesnow.co.uk/northern-alps/les-arcs-bourg-st-maurice/skireport",
+      "snippet": "Les Arcs snow report and weather forecast: Here you will find current snow conditions and 5-day snow forecasts for Les Arcs, as well …Read more"
+    },
+    {
+      "title": "Weather Report - Les Arcs",
+      "url": "https://www.lesarcs.com/en/weather-report",
+      "snippet": "Dec 3, 2022 · Select your area in Les Arcs and see the weather forecast and snow conditions at a glance to help you plan your day …Read more"
+    }
+  ]
+}

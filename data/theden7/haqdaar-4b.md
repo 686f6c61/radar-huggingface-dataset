@@ -2,86 +2,112 @@
 
 ## Resumen
 
-Haqdaar-4B es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por theden7 (Rochit Lenin) para el HackCulture x Adaption Adaptive Intelligence Challenge en diciembre de 2026. Su propósito es leer la descripción en lenguaje natural de la situación vital de una persona y determinar a qué esquemas de bienestar social centrales de la India es elegible, explicando el motivo de cada decisión y los documentos necesarios para solicitarlos.
+Haqdaar-4B es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por theden7, disenado para determinar que esquemas de bienestar social del gobierno central de la India cumplen los ciudadanos a partir de una descripcion en lenguaje natural de su situacion personal. El nombre proviene del hindi "haqdaar" (aquel que tiene derecho). El modelo devuelve que esquemas le corresponden, cual es la razon de cada decision y que documentos debe aportar, con una salida en JSON verificable de forma automatica.
 
-El modelo cubre 11 esquemas: PM-KISAN, PMSBY, PMJJBY, APY, PM-SYM, PMMVY, IGNOAPS, IGNWPS, PMUY, SSY y Ayushman Bharat PM-JAY (solo para la expansión de 70 años o más). La elección de un modelo de 4B parámetros responde a un requisito de despliegue en hardware modesto: portátiles o PCs de Centros de Servicio Común (CSC), de modo que los datos personales de los ciudadanos no abandonen la máquina local.
+El adaptador se entreno con Adaption AutoScientist sobre el dataset SchemeBench-IN, cuyas etiquetas provienen de un motor de reglas construido a partir de las paginas oficiales de los esquemas. La eleccion de un modelo de 4B parametros responde a un requisito de despliegue: debe poder ejecutarse en un portatil o en un PC de un Common Service Centre sin que los datos personales del ciudadano salgan de la maquina.
 
-La relevancia actual del proyecto radica en su enfoque de verificación por motor de reglas: todas las etiquetas del dataset SchemeBench-IN provienen de un motor de reglas construido a partir de las páginas oficiales de los esquemas, lo que permite auditar las respuestas del modelo contra criterios objetivos. El adaptador ocupa aproximadamente 0,1 GB y se distribuye bajo licencia Apache-2.0.
+La relevancia actual del proyecto radica en su enfoque metodologico: demuestra que ensenar a un modelo de 4B a razonar explicitamente (primero restating los hechos, luego comprobando cada regla y finalmente emitiendo el JSON) eleva la precision exacta de conjunto del 8% al 71% en la version v2, frente al 19,7% de una linea base trivial. Es un caso de estudio sobre como el formato de los datos de entrenamiento supera a la escala en tareas de razonamiento con reglas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (adaptador LoRA sobre Qwen/Qwen3.5-4B) |
-| Parametros totales | No disponible (modelo base de 4B; el adaptador LoRA tiene r=16, alpha=32) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder (Qwen/Qwen3.5-4B) |
+| Parametros totales | No disponible (el adaptador LoRA se distribuye en 0,2 GB; el modelo base tiene 4B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (entrenado en ingles; expansion a hindi y tamil en preparacion, sin medir) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (PEFT/LoRA) |
+| Tipos de cuantizacion | No disponible (evaluado en bf16 tras fusionar el LoRA) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Haqdaar-4B es un adaptador LoRA de rango 16 y alpha 32, con dropout de 0,05, aplicado sobre todas las proyecciones de atención y MLP del modelo base Qwen/Qwen3.5-4B. El entrenamiento se realizó con la plataforma Adaption (AutoScientist), que ejecutó una búsqueda de SFT con LoRA durante 3 épocas, learning rate 1e-4 con decaimiento coseno y warmup del 8%. El adaptador final alcanzó una pérdida de evaluación de 0,020.
+Haqdaar-4B es un adaptador LoRA (r=16) sobre Qwen/Qwen3.5-4B, entrenado durante 3 epocas con Adaption AutoScientist sobre el dataset SchemeBench-IN. La version v2 se entreno sobre completions que primero reformulan los hechos del perfil del ciudadano, despues comprueban linea por linea la regla de cada esquema y finalmente emiten la respuesta JSON. La version v1 (conservada en el directorio `v1/` del repositorio) se entreno solo con la respuesta final.
 
-Los datos de entrenamiento consisten en 1.500 pares de prompt y completion en inglés extraídos del split de entrenamiento de SchemeBench-IN, un dataset cuyas etiquetas provienen de un motor de reglas escrito a partir de las páginas oficiales de los esquemas del Gobierno de la India (myScheme). AutoScientist ejecutó 2 iteraciones y seleccionó la mejor según la tasa de victoria frente al modelo base, que alcanzó un 77,65%. De forma separada, Adaption Adaptive Data se utilizó para construir una expansión en hindi y tamil alineada con el Blueprint, aunque la calidad de estos idiomas aún no se ha medido.
+El dataset cubre 11 esquemas: PM-KISAN, PMSBY, PMJJBY, APY, PM-SYM, PMMVY, IGNOAPS, IGNWPS, PMUY, SSY y Ayushman Bharat PM-JAY para mayores de 70 anos. Las etiquetas se generan mediante un motor de reglas escrito a partir de las paginas oficiales de cada esquema, lo que proporciona una verdad de referencia determinista y auditable. El split de test se regenera con `build_dataset.py --seed 7` y nunca se sube al repositorio.
 
-Una innovación destacable es el formato de salida estructurado: el modelo produce un bloque JSON con las claves `eligible` (lista de esquemas elegibles) y `not_eligible` (mapa de esquema a motivo de no elegibilidad), seguido de explicación en lenguaje natural, documentos a llevar y referencia al portal oficial o CSC más cercano. Esto permite que la respuesta sea verificable por máquina y auditable por una persona.
+La innovacion tecnica destacable no es arquitectonica sino de formato de entrenamiento: el paso intermedio de "hechos -> comprobacion de reglas -> respuesta" actua como una cadena de razonamiento supervisada que fuerza al modelo a verificar cada umbral antes de decidir. Segun la model card, la tasa de victoria frente al modelo base es de 0,966 en v2, frente a 0,776 en v1.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés orientada a evaluación de elegibilidad de esquemas de bienestar social.
-- Salida estructurada en JSON con conjuntos de esquemas elegibles y no elegibles, con motivos por esquema.
-- Explicación en lenguaje natural de la decisión, documentos requeridos y referencia al portal oficial o CSC.
-- Razonamiento sobre criterios de elegibilidad de 11 esquemas centrales indios: PM-KISAN, PMSBY, PMJJBY, APY, PM-SYM, PMMVY, IGNOAPS, IGNWPS, PMUY, SSY y Ayushman Bharat PM-JAY (70+).
-- Capacidad de distinguir entre elegibilidad y no elegibilidad, indicando la razón de exclusión.
-- Soporte de modo thinking desactivado en la generación (el autor indica greedy decoding, thinking off).
-- No dispone de capacidades de visión, audio, tool calling ni agentes multi-paso documentadas.
+- Generacion de texto en ingles orientada a conversacion multi-turno.
+- Evaluacion de elegibilidad para 11 esquemas de bienestar social del gobierno central de la India.
+- Razonamiento explicito con formato "hechos -> comprobacion de reglas -> respuesta" en la version v2.
+- Salida en JSON estructurado con las claves `eligible` y `not_eligible`, con una razon por esquema descartado.
+- Generacion de explicaciones en lenguaje llano, lista de documentos a aportar y referencia al portal oficial o al Common Service Centre mas cercano.
+- Capacidad de auditoria humana: cada decision va acompanada de su justificacion.
+- No soporta tool calling, function calling, agentes multi-paso, vision ni audio segun la informacion disponible.
+- Capacidades multilingues limitadas al ingles; no se documenta soporte de hindi ni de otras lenguas indias.
 
 ## Casos de uso
 
-- Atención al ciudadano en Centros de Servicio Común (CSC): el modelo puede ejecutarse en el PC del CSC para que un operador introduzca la descripción de la situación del ciudadano y obtenga la lista de esquemas elegibles, los motivos y los documentos requeridos, sin que los datos salgan de la máquina.
-- Asistente de ventanilla en oficinas de bienestar social: permite a funcionarios verificar rápidamente la elegibilidad de un solicitante frente a los 11 esquemas centrales y justificar la decisión con el bloque JSON auditable.
-- Aplicación móvil offline de orientación: al ser un adaptador de 0,1 GB sobre un modelo de 4B, puede integrarse en una app que funcione sin conexión y que muestre al ciudadano qué esquemas le corresponden y qué documentos debe llevar.
-- Auditoría de decisiones automatizadas: el bloque JSON con `eligible` y `not_eligible` permite que un sistema registre y revise las decisiones del modelo contra el motor de reglas oficial, facilitando la trazabilidad.
-- Formación de trabajadores sociales: el modelo puede generar explicaciones en lenguaje natural de por qué una persona no cumple un criterio, útil como material didáctico para agentes de campo.
-- Prototipado de asistentes de elegibilidad para ONG: organizaciones que trabajan con poblaciones rurales pueden desplegar el modelo en portátiles para orientar a beneficiarios sobre esquemas centrales antes de derivarlos a la oficina correspondiente.
-- Investigación sobre evaluación de modelos en dominios de reglas: SchemeBench-IN y el adaptador sirven como banco de pruebas para medir la fidelidad de modelos pequeños a reglas administrativas explícitas.
+- Atencion ciudadana en Common Service Centres: el modelo se ejecuta en el PC del centro sin conexion a la nube, de modo que el ciudadano describe su situacion en lenguaje natural y recibe en segundos una lista de esquemas elegibles con los documentos necesarios. La salida JSON permite que la aplicacion del centro muestre el resultado y que un operador humano lo audite antes de tramitar.
+- Triaje de solicitudes en ONG y trabajadores sociales: un asistente social puede introducir perfiles de familias de una aldea y obtener un cribado inicial de elegibilidad para PM-KISAN, PMMVY o PMUY antes de derivar los casos al portal oficial.
+- Integracion en aplicaciones moviles de bajo consumo: al ser un adaptador sobre un modelo de 4B, puede desplegarse en portatiles o equipos modestos, lo que permite aplicaciones de asistencia en zonas con conectividad limitada.
+- Generacion de formularios y listas de verificacion: a partir del JSON de elegibilidad, una aplicacion puede generar automaticamente la lista de documentos a presentar y el formulario correspondiente a cada esquema, reduciendo errores de tramitacion.
+- Investigacion y evaluacion de politicas publicas: el dataset SchemeBench-IN y el motor de reglas permiten medir la cobertura efectiva de los esquemas sobre perfiles sinteticos y comparar el comportamiento de distintos modelos frente a la verdad de referencia.
+- Educacion y formacion de funcionarios: el modelo puede usarse como herramienta de simulacion para que los agentes de los centros de servicio aprendan los criterios de elegibilidad de cada esquema con casos realistas y explicaciones paso a paso.
+- Auditoria de decisiones automatizadas: al incluir la razon de cada descarte en el JSON, un supervisor puede revisar por que un ciudadano fue excluido de un esquema y detectar errores sistematicos del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluación sobre los 300 perfiles reservados de SchemeBench-IN está en curso y que las cifras se añadirán. El único dato de rendimiento reportado es la tasa de victoria del 77,65% frente al modelo base durante la selección de hiperparámetros por AutoScientist, y una pérdida de evaluación final de 0,020.
+Resultados de la version v2 sobre los primeros 100 perfiles del conjunto de test (las mismas filas para todos los sistemas):
+
+| Sistema | Precision exacta de conjunto | Micro F1 | Macro F1 | JSON valido |
+|---|---|---|---|---|
+| Mayoria ("PMSBY + PMJJBY" para todos, 300 filas) | 19,7% | – | – | – |
+| Qwen3.5-4B base con system prompt de los 11 esquemas | 7% | 0,403 | 0,325 | 57% |
+| Haqdaar-4B v1 (solo respuesta) | 8% | 0,560 | 0,230 | 100% |
+| Haqdaar-4B v2 (hechos -> comprobacion -> respuesta) | 71% | 0,914 | 0,811 | 100% |
+
+F1 por esquema en v2: PMSBY 0,99; PMJJBY 0,99; APY 0,90; PMMVY 0,86; PM-KISAN 0,79; PMUY 0,78; PM-SYM 0,67; SSY 0,67; IGNOAPS 0,70; IGNWPS 0,57; PMJAY-70 1,00.
+
+Resultados de la version v1 sobre las 300 filas de test:
+
+| Sistema | Precision exacta de conjunto | Micro F1 | Macro F1 | JSON valido |
+|---|---|---|---|---|
+| Mayoria | 19,7% | – | – | – |
+| Qwen3.5-4B base con system prompt | 3,3% | 0,397 | 0,326 | 59,3% |
+| Haqdaar-4B v1 sin system prompt | 9,0% | 0,569 | 0,250 | 100% |
+| Motor de reglas de referencia | 100% | 1,000 | 1,000 | 100% |
+
+F1 por esquema en v1 (base -> Haqdaar-4B): PMSBY 0,57 -> 0,86; PMJJBY 0,55 -> 0,72; APY 0,44 -> 0,49; PM-SYM 0,11 -> 0,18; PMMVY 0,07 -> 0,09; PM-KISAN 0,55 -> 0,19; PMUY 0,30 -> 0,22; IGNOAPS, IGNWPS, SSY y PMJAY-70 caen a 0.
+
+Metodologia de evaluacion: decodificacion greedy, thinking desactivado, maximo 450 tokens nuevos en v1 y 700 en v2. El modelo base se evaluo en una Kaggle T4 con transformers; Haqdaar-4B en Apple Silicon con mlx-lm tras fusionar el LoRA en pesos bf16. La version v2 se puntuo sobre las primeras 100 de las 300 filas de test por limite de plazo; la ejecucion completa de las 300 filas queda pendiente segun la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador LoRA sobre un modelo base de 4B, la inferencia requiere cargar el modelo base Qwen/Qwen3.5-4B, cuyo consumo depende de la cuantización elegida (no especificada).
-- GPU recomendadas: no disponible. El autor indica que el objetivo es ejecutarlo en un portátil o en el PC de un Centro de Servicio Común, lo que sugiere hardware de consumo.
-- Cabe en GPU de consumo: sí, según la afirmación del autor de que un modelo de 4B es lo bastante pequeño para un portátil o PC de CSC; no se especifican modelos concretos de GPU.
-- Opciones de despliegue: PEFT + Transformers (ejemplo de código en la model card con `PeftModel.from_pretrained` y `AutoModelForCausalLM`). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el adaptador LoRA ocupa 0,2 GB en disco; el modelo base Qwen3.5-4B en bf16 requiere aproximadamente 8 GB de VRAM, y en cuantizacion de 4 bits puede reducirse a unos 2,5-3 GB (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: el autor evaluo el modelo base en una Kaggle T4 y el adaptador en Apple Silicon con mlx-lm. No se publican recomendaciones especificas de A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, al tratarse de un modelo de 4B; en tarjetas de 8 GB o mas en bf16 y en tarjetas de 4 GB en cuantizacion de 4 bits (estimacion).
+- Opciones de despliegue: transformers con PEFT (codigo de ejemplo en la model card), mlx-lm en Apple Silicon tras fusionar el LoRA con `merge_lora_mlx.py`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, aunque al ser un adaptador sobre Qwen3.5-4B podrian ser viables tras fusionar el adaptador (no confirmado por el autor).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables en la misma categoría (asistentes de elegibilidad de esquemas de bienestar social) ni resultados de benchmarks que permitan una comparación cuantitativa con alternativas.
+| Modelo | Parametros | Contexto | Precision exacta (SchemeBench-IN) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Haqdaar-4B v2 | 4B (LoRA) | No disponible | 71% (100 filas) | Apache 2.0 | Hugging Face, 48 descargas |
+| Qwen3.5-4B base | 4B | No disponible | 7% (100 filas) | No disponible en la informacion | Hugging Face |
+| Haqdaar-4B v1 | 4B (LoRA) | No disponible | 8% (100 filas) / 9,0% (300 filas) | Apache 2.0 | Directorio `v1/` del repositorio |
+| Motor de reglas de referencia | No aplica | No aplica | 100% | No disponible | No disponible |
+
+No se dispone de datos de otros modelos comparables en la misma tarea de elegibilidad de esquemas de bienestar indios. La comparativa se limita al modelo base, la version anterior del adaptador y el motor de reglas que genera las etiquetas.
 
 ## Limitaciones y advertencias
 
-- Es una herramienta de orientación, no asesoramiento legal: nunca garantiza la aprobación de un esquema, ya que la decisión final corresponde al departamento competente.
-- Solo cubre esquemas centrales; no incluye complementos estatales. PM-JAY se decide únicamente para la expansión de personas de 70 años o más.
-- Entrenado con perfiles sintéticos en inglés. La calidad en hindi y tamil no se ha medido todavía, aunque se construyó una expansión de datos en esos idiomas.
-- Si falta un dato en el mensaje del usuario, el modelo asume que no aplica; un asistente real debería formular preguntas de seguimiento.
-- Riesgo de alucinación en criterios de elegibilidad no cubiertos por el motor de reglas o en descripciones de documentos.
-- El modelo nunca debe solicitar números de Aadhaar, datos bancarios ni OTP, y el despliegue debería bloquear cualquier petición de ese tipo.
-- Sesgos conocidos: no disponibles de forma explícita; al entrenarse con perfiles sintéticos, puede no reflejar la variabilidad real de situaciones de los ciudadanos.
-- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, pero el modelo base Qwen/Qwen3.5-4B también es Apache-2.0 según la atribución de la model card.
-- La evaluación completa sobre los 300 perfiles reservados está pendiente, por lo que no hay métricas de precisión publicadas.
+- Sesgos conocidos: la version v1 sobrepredice los esquemas de seguro y pension comunes (PMSBY, PMJJBY) y falla en los esquemas con reglas mas complejas (pensiones de vejez y viudedad, SSY, PM-JAY 70+). La version v2 corrige este problema segun la model card, pero solo se ha evaluado sobre 100 de las 300 filas de test.
+- Riesgo de alucinacion: el modelo puede emitir JSON valido con una decision incorrecta; el 100% de JSON valido no garantiza correccion. La evaluacion completa de las 300 filas esta pendiente.
+- Limitaciones de contexto e idioma: solo soporta ingles; no se documenta soporte de hindi ni de otras lenguas indias, lo que limita su uso directo con ciudadanos que no hablen ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse por separado antes de desplegar en produccion.
+- Caveats para produccion: el modelo no sustituye la determinacion oficial de elegibilidad; debe usarse como cribado previo con revision humana. Los datos de entrenamiento son perfiles sinteticos generados por un motor de reglas, no casos reales, por lo que el rendimiento sobre distribuciones reales de ciudadanos no esta validado. El autor no publica la longitud de contexto ni los tipos de cuantizacion soportados.
+- La evaluacion de v2 se realizo con thinking desactivado y decodificacion greedy; el comportamiento con muestreo o con thinking activado no esta documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/theden7/haqdaar-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset SchemeBench-IN: https://huggingface.co/datasets/theden7/schemebench-in
-- Código y datos en Kaggle: https://www.kaggle.com/datasets/rochitlen/schemebench-in
-- Portal oficial myScheme (Gobierno de la India): https://www.myscheme.gov.in
-- Plataforma Adaption: https://adaptionlabs.ai
+- Plataforma de entrenamiento Adaption: https://adaptionlabs.ai
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

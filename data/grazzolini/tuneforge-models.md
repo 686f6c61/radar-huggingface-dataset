@@ -2,52 +2,50 @@
 
 ## Resumen
 
-TuneForge model catalog es un repositorio de Hugging Face que distribuye versiones convertidas y verificadas de modelos de recuperación de información musical (MIR, por sus siglas en inglés) para su uso en la aplicación TuneForge. No es un modelo entrenado por el autor: se trata de un catálogo de artefactos de terceros empaquetados con manifiestos, licencias y sumas de comprobación SHA256, orientados a tareas de análisis de audio como el reconocimiento de acordes y el seguimiento de pulso y compás.
+TuneForge model catalog es un repositorio de artefactos de modelos de recuperacion de informacion musical (MIR) y audio, mantenido por el usuario grazzolini para el proyecto TuneForge. No se trata de un unico modelo entrenado por el autor, sino de un catalogo versionado y verificado con checksums que empaqueta conversiones de modelos de terceros en formatos de despliegue concretos: ONNX y ExecuTorch. El autor indica explicitamente que TuneForge no ha entrenado estos modelos.
 
-El catálogo incluye dos familias en el momento de la última actualización: Crema 0.2.0, para reconocimiento de acordes, exportado a ONNX (opset 18) para ONNX Runtime 1.29.0 en CPU bajo licencia BSD 2-Clause; y Beat This 1.1.0 en la variante `small0`, para seguimiento de pulso y compás, exportado a ExecuTorch PTE en FP32 para ExecuTorch 1.4.0 con backend XNNPACK bajo licencia MIT. El repositorio ocupa aproximadamente 0,1 GB y presenta un pipeline de publicación reproducible con credenciales OIDC de corta duración y atestaciones de procedencia.
+Las familias incluidas cubren dos tareas principales: reconocimiento de acordes (Crema 0.2.0, exportado a ONNX opset 18 para ONNX Runtime 1.29.0 CPU) y seguimiento de pulsos y tiempos fuertes (Beat This 1.1.0 `small0`, exportado a ExecuTorch PTE en FP32 con XNNPACK). Ademas, el repositorio aloja espejos de pesos upstream de la familia Whisper (de `tiny` a `large-v3`) y una submission ensemble de LV Chordia, lo que lo convierte en un punto de distribucion reproducible para pipelines de audio.
 
-Su relevancia radica en que ofrece artefactos de MIR listos para integrar en aplicaciones de escritorio y móviles con runtimes ligeros (ONNX Runtime, ExecuTorch), evitando la dependencia de frameworks de aprendizaje profundo pesados. No obstante, al tratarse de un catálogo de modelos de terceros, la información técnica detallada de cada arquitectura reside en las tarjetas de cada familia y no en la tarjeta raíz.
+Su relevancia actual radica en el enfoque de cadena de suministro: releases versionados, manifiestos, licencias, ficheros `SHA256SUMS`, credenciales OIDC de corta duracion y atestaciones de procedencia de artefactos. El tamano del repositorio es de 17,1 GB, coherente con la inclusion de multiples variantes de Whisper.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelos de terceros empaquetados; Crema y Beat This) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelos de audio, no de texto) |
-| Tipos de cuantizacion | FP32 (Beat This PTE); cuantizacion de Crema no disponible |
-| Idiomas soportados | no disponible (entrada de audio, no texto) |
-| Licencia | BSD 2-Clause (Crema); MIT (Beat This); runtime BSD 3-Clause |
-| Formato de pesos | ONNX opset 18 (Crema); ExecuTorch PTE (Beat This) |
+| Arquitectura | No disponible (catalogo de modelos de terceros: Crema, Beat This, Whisper, LV Chordia) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (Beat This se distribuye en PTE FP32; Crema en ONNX opset 18) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible a nivel de repo; por familia: Crema BSD 2-Clause, Beat This MIT (runtime BSD 3-Clause) |
+| Formato de pesos | ONNX (opset 18), ExecuTorch PTE, espejos de pesos upstream (Whisper, LV Chordia) |
 
 ## Arquitectura y entrenamiento
 
-La tarjeta raíz no describe la arquitectura interna de los modelos, ya que TuneForge no los entrena ni los modifica en su topología: únicamente realiza conversiones reproducibles a formatos de despliegue ligeros. Crema 0.2.0 se exporta a ONNX opset 18 para ejecutarse sobre ONNX Runtime 1.29.0 en CPU, e incluye su estado de runtime fijo. Beat This 1.1.0 `small0` se exporta a ExecuTorch PTE en precisión FP32 para ExecuTorch 1.4.0 con backend XNNPACK; en este caso, la distribución de la aplicación debe aportar el runtime.
+El repositorio no documenta arquitecturas propias ni procesos de entrenamiento: agrupa conversiones reproducibles de modelos existentes. Las dos familias con conversion propia son Crema 0.2.0, orientada a reconocimiento de acordes y exportada a ONNX opset 18 para ejecucion en ONNX Runtime 1.29.0 sobre CPU, y Beat This 1.1.0 en la variante `small0`, orientada a beat y downbeat tracking y exportada a ExecuTorch PTE en FP32 con backend XNNPACK (ExecuTorch 1.4.0).
 
-No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset, técnicas de ajuste (RLHF, DPO) ni innovaciones técnicas de los modelos subyacentes en la información proporcionada. El proceso de publicación del catálogo sí está documentado: flujos de trabajo aprobados por mantenedores, credenciales OIDC de corta duración, verificación anónima de bytes y atestaciones de procedencia de artefactos, con sumas SHA256 en la raíz de cada familia.
+El resto de entradas son espejos de pesos upstream: multiples variantes de Whisper (`tiny`, `tiny.en`, `base`, `base.en`, `small`, `small.en`, `medium`, `medium.en`, `large-v1`, `large-v2`, `large-v3`, `large-v3-turbo`) y una submission ensemble de LV Chordia. Cada familia conserva su model card, manifiesto, licencia y `SHA256SUMS` en la raiz de la familia; en los espejos upstream los metadatos se agrupan bajo `metadata/<variant>/`. No se dispone de datos sobre tokens de entrenamiento, composicion de datasets ni tecnicas de alineacion.
 
 ## Capacidades
 
-- Reconocimiento de acordes musicales (familia Crema).
-- Seguimiento de pulso y compás, incluyendo downbeats (familia Beat This).
-- Procesamiento de audio como modalidad de entrada, no de texto.
-- Ejecución en CPU mediante ONNX Runtime (Crema) y en dispositivos con XNNPACK (Beat This).
-- Verificación de integridad de artefactos mediante sumas SHA256 y manifiestos.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no es un modelo de lenguaje).
-- Modo thinking, visión o audio generativo: no disponible.
+- Reconocimiento de acordes musicales mediante Crema 0.2.0 en ONNX Runtime CPU.
+- Seguimiento de pulsos (beat) y tiempos fuertes (downbeat) mediante Beat This 1.1.0 `small0` en ExecuTorch con XNNPACK.
+- Transcripcion de audio y reconocimiento de voz mediante los espejos de Whisper incluidos (`tiny` a `large-v3`, con variantes `.en` y `large-v3-turbo`).
+- Estimacion de acordes por ensemble mediante la submission LV Chordia.
+- Verificacion de integridad de artefactos mediante checksums SHA-256 y atestaciones de procedencia.
+- No disponible: generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes o modo de pensamiento. El catalogo no incluye modelos de lenguaje generativos.
 
 ## Casos de uso
 
-- Análisis armónico de canciones en aplicaciones de escritorio: integrar Crema 0.2.0 vía ONNX Runtime en CPU para extraer la progresión de acordes de un archivo de audio sin requerir GPU ni frameworks pesados.
-- Detección de tempo y compás en herramientas de DJ o edición musical: usar Beat This `small0` en formato PTE para obtener pulsos y downbeats en tiempo real sobre dispositivos con XNNPACK.
-- Sincronización de letras o partituras con audio: combinar la salida de acordes de Crema con los pulsos de Beat This para alinear eventos musicales en una línea temporal.
-- Aplicaciones móviles de práctica musical: el formato ExecuTorch PTE permite desplegar el seguimiento de pulso en Android o iOS con un runtime ligero, aportado por la distribución de la aplicación.
-- Herramientas de etiquetado y anotación de datasets MIR: ejecutar ambos modelos en lote sobre corpus de audio para generar anotaciones preliminares de acordes y compás.
-- Verificación de cadena de suministro en pipelines de publicación: emplear los manifiestos y `SHA256SUMS` del catálogo para auditar la integridad de los artefactos antes de empaquetarlos en una release.
-- Reproducción de conversiones: utilizar el repositorio Git de TuneForge models para regenerar los artefactos con el tooling de conversión y los flujos de publicación documentados.
+- Analisis armonico de grabaciones: usar Crema 0.2.0 sobre ONNX Runtime CPU para extraer la secuencia de acordes de una pista y alimentar herramientas de practica musical o transcripcion.
+- Deteccion de tempo y estructura ritmica: emplear Beat This `small0` en PTE para obtener marcas de beat y downbeat en aplicaciones de DJ, sincronizacion o analisis de interpretacion.
+- Transcripcion de audio a texto en local: desplegar alguna variante de Whisper del espejo (`small`, `medium` o `large-v3-turbo`) segun el equilibrio entre precision y recursos disponibles.
+- Pipeline de anotacion musical a gran escala: combinar Crema y Beat This para etiquetar automaticamente un corpus de audio con acordes y pulsos, con verificacion de integridad por `SHA256SUMS` antes de procesar.
+- Integracion en aplicaciones de escritorio o movil: el formato ExecuTorch PTE con XNNPACK permite ejecutar Beat This en dispositivos sin GPU dedicada, aportando el runtime desde la distribucion de la aplicacion.
+- Benchmarking de modelos de timing: el espejo Beat This `final0` esta indicado en la documentacion para benchmarks de temporizacion, util para comparar variantes en condiciones controladas.
+- Auditoria de cadena de suministro de modelos: usar los manifiestos, licencias, checksums y atestaciones de procedencia para validar artefactos antes de incorporarlos a un producto.
+- Reproduccion de conversiones: el repositorio de GitHub de TuneForge models contiene el codigo fuente y las herramientas de conversion reproducibles para regenerar los artefactos.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; ambos artefactos están orientados a ejecución en CPU (ONNX Runtime) y en dispositivos con XNNPACK (ExecuTorch), no a GPU.
-- GPU recomendadas: no aplica según la información disponible; el catálogo declara runtimes de CPU y XNNPACK.
-- Cabe en consumer GPU: no disponible; el diseño apunta a CPU y dispositivos móviles.
-- Opciones de despliegue: ONNX Runtime 1.29.0 (Crema, CPU) y ExecuTorch 1.4.0 con XNNPACK (Beat This, PTE FP32). El runtime de Beat This debe ser aportado por la distribución de la aplicación.
-- Latencia y throughput estimados: no disponible.
-- Tamaño del repositorio: aproximadamente 0,1 GB en total.
+- VRAM estimada: no disponible. Crema 0.2.0 esta pensado para ONNX Runtime CPU y Beat This `small0` para ExecuTorch con XNNPACK, por lo que no requieren GPU dedicada en su configuracion documentada.
+- GPU recomendadas: no disponible; las conversiones documentadas no especifican backend GPU.
+- Ejecucion en GPU consumer: no disponible para Crema y Beat This (diseno CPU/edge). Para los espejos de Whisper, los requisitos dependen de la variante elegida (`tiny` a `large-v3`) y no se detallan en la informacion proporcionada.
+- Opciones de despliegue: ONNX Runtime 1.29.0 (CPU) para Crema; ExecuTorch 1.4.0 con XNNPACK para Beat This PTE; el runtime de Beat This lo aporta la distribucion de la aplicacion.
+- Latencia y throughput: no disponible.
+- Almacenamiento: el repositorio completo ocupa 17,1 GB; conviene descargar solo las familias necesarias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Formato | Licencia | Disponibilidad |
+| Modelo / catalogo | Tarea | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| TuneForge catalog (Crema 0.2.0) | Reconocimiento de acordes | ONNX opset 18 | BSD 2-Clause | Hugging Face, 23 descargas |
-| TuneForge catalog (Beat This 1.1.0 `small0`) | Pulso y compás | ExecuTorch PTE FP32 | MIT | Hugging Face, 23 descargas |
-| Beat This 1.1.0 `final0` | Pulso y compás (benchmarks de timing) | no disponible en la tarjeta raíz | no disponible | Mirror en el mismo catálogo |
-| LV Chordia ensemble | Reconocimiento de acordes | no disponible en la tarjeta raíz | no disponible | Mirror en el mismo catálogo |
+| TuneForge model catalog | Acordes, beat/downbeat, ASR (espejos) | ONNX, ExecuTorch PTE, pesos upstream | Por familia (BSD 2-Clause, MIT) | Hugging Face y GitHub |
+| Crema (upstream) | Reconocimiento de acordes | Pesos originales | BSD 2-Clause | Upstream del proyecto Crema |
+| Beat This (upstream) | Beat y downbeat tracking | Pesos originales | MIT | Upstream del proyecto Beat This |
+| OpenAI Whisper (upstream) | Reconocimiento de voz | Pesos originales | No disponible en la informacion proporcionada | OpenAI / Hugging Face |
 
-No se dispone de información sobre modelos comparables externos al catálogo en la información proporcionada.
+La comparativa se limita a los modelos de origen de cada familia, ya que el catalogo no incluye modelos propios. No se dispone de datos de rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- TuneForge no entrena estos modelos; la responsabilidad sobre la precisión y el comportamiento recae en los modelos upstream (Crema y Beat This).
-- La tarjeta raíz no documenta sesgos, tasas de alucinación ni limitaciones de dominio de cada modelo; deben consultarse las tarjetas de cada familia.
-- Las licencias difieren por familia (BSD 2-Clause para Crema, MIT para Beat This, BSD 3-Clause para el runtime de ExecuTorch); es necesario verificar el cumplimiento en uso comercial caso por caso.
-- El PTE de Beat This no incluye el runtime: la distribución de la aplicación debe aportar ExecuTorch 1.4.0 con XNNPACK, lo que añade una dependencia de despliegue.
-- El repositorio tiene un volumen de descargas muy bajo (23) y ningún like, lo que sugiere una adopción limitada y poca validación comunitaria.
-- La información de arquitectura, parámetros y entrenamiento no está disponible en la tarjeta raíz, lo que dificulta evaluar el rendimiento esperado sin acudir a las fuentes upstream.
-- Los modelos están orientados a audio y no ofrecen capacidades de texto, tool calling ni agentes; no son adecuados para tareas de lenguaje natural.
+- El repositorio no es un modelo entrenado por el autor: TuneForge no ha entrenado estos modelos, solo los versiona y convierte.
+- Las licencias son por familia (Crema BSD 2-Clause, Beat This MIT con runtime BSD 3-Clause); el resto de familias, incluidos los espejos de Whisper, no tienen licencia indicada en la informacion disponible. Verificar cada model card antes de uso comercial.
+- La informacion disponible no detalla parametros, contexto, idiomas ni cuantizaciones; no debe asumirse ningun dato no documentado.
+- Los modelos de audio pueden presentar sesgos derivados de sus datasets de entrenamiento originales, no documentados aqui.
+- La precision de Crema y Beat This depende de la conversion a ONNX y ExecuTorch; no se han publicado metricas de rendimiento tras la conversion.
+- El tamano total de 17,1 GB puede dificultar descargas completas; descargar por familia y verificar con `SHA256SUMS` desde el directorio de la familia.
+- El runtime de Beat This PTE no se incluye: la aplicacion debe aportarlo.
+- Para los espejos de Whisper, las limitaciones de contexto, idioma y alucinacion son las de los modelos originales de OpenAI, no evaluadas en esta ficha.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/grazzolini/tuneforge-models
-- Repositorio Git de TuneForge models: https://github.com/grazzolini/tuneforge-models
-- Proyecto TuneForge: https://github.com/grazzolini/tuneforge
-- Tarjeta de Crema: https://huggingface.co/grazzolini/tuneforge-models/blob/main/crema/README.md
-- Tarjeta de Beat This: https://huggingface.co/grazzolini/tuneforge-models/blob/main/beat-this/README.md
-- Mirror de Beat This `small0` para escritorio: https://huggingface.co/grazzolini/tuneforge-models/blob/main/beat-this/metadata/small0/README.md
-- Mirror de Beat This `final0` para benchmarks de timing: https://huggingface.co/grazzolini/tuneforge-models/blob/main/beat-this/metadata/final0/README.md
-- Mirror del ensemble LV Chordia: https://huggingface.co/grazzolini/tuneforge-models/blob/main/lv-chordia/metadata/ensemble/README.md
+- Repositorio TuneForge en GitHub: https://github.com/grazzolini/tuneforge
+- Repositorio TuneForge models en GitHub: https://github.com/grazzolini/tuneforge-models
+- Model card de Crema: https://huggingface.co/grazzolini/tuneforge-models/blob/main/crema/README.md
+- Model card de Beat This: https://huggingface.co/grazzolini/tuneforge-models/blob/main/beat-this/README.md
+- Espejo Beat This `small0`: https://huggingface.co/grazzolini/tuneforge-models/blob/main/beat-this/metadata/small0/README.md
+- Espejo Beat This `final0`: https://huggingface.co/grazzolini/tuneforge-models/blob/main/beat-this/metadata/final0/README.md
+- Espejo Whisper `large-v3-turbo`: https://huggingface.co/grazzolini/tuneforge-models/blob/main/whisper/metadata/large-v3-turbo/README.md
+- Espejo LV Chordia ensemble: https://huggingface.co/grazzolini/tuneforge-models/blob/main/lv-chordia/metadata/ensemble/README.md

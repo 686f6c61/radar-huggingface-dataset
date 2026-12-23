@@ -2,108 +2,87 @@
 
 ## Resumen
 
-`hun2eng-70m` es un modelo de traduccion automatica hungaro-ingles desarrollado por el usuario pkrisz, entrenado desde cero con una arquitectura T5Gemma2 de tipo encoder-decoder. Con 70,6 millones de parametros, 9 capas de encoder y 3 de decoder, esta disenado para traducir frases sueltas o pasajes cortos (hasta 256 tokens de entrada y salida). El autor lo presenta explicitamente como un proyecto de aprendizaje ("toy model") y advierte de que no debe usarse para tareas serias.
+`pkrisz/hun2eng-70m` es un modelo de traduccion automatica hungaro-ingles de 70,7 millones de parametros, desarrollado por el usuario pkrisz como proyecto de aprendizaje. Utiliza una arquitectura T5Gemma2 (encoder-decoder) con 9 capas de encoder y 3 de decoder, sin el componente multimodal del modelo original, y un tokenizador BPE propio de 32.000 entradas sensible a mayusculas.
 
-Su relevancia radica en que demuestra que es posible entrenar un modelo de traduccion funcional con un presupuesto minimo: 22 horas en una RTX 4090 alquilada y unos 16 dolares. El corpus de entrenamiento contiene 7,28 millones de pares de traduccion tras el filtrado, con aproximadamente 6.200 millones de tokens vistos a lo largo de 15 epocas, predominantemente sinteticos (algunos por destilacion y otros generados programaticamente) y complementados con el dataset MASSIVE de AmazonScience.
+El modelo se entrena desde cero sobre un corpus predominantemente sintetico de 7,28 millones de pares de traduccion (unos 6.200 millones de tokens vistos en 15 epocas), con datos procedentes de generacion programatica, destilacion y del dataset AmazonScience/massive. El entrenamiento final requirio 22 horas en una RTX 4090 alquilada, con un coste aproximado de 16 dolares.
 
-La arquitectura T5Gemma2 se ha usado sin la parte multimodal, con un tokenizador BPE personalizado de 32.000 tokens y sensible a mayusculas, y con mas capas en el encoder para concentrar capacidad en la comprension del hungaro.
+Es relevante como ejemplo de modelo compacto especializado en una tarea acotada (traduccion de frases cortas) y por su enfoque en robustez frente a entrada real (mayusculas, erratas leves, emojis, unicode). El propio autor advierte explicitamente de que no debe usarse para tareas serias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T5Gemma2 (encoder-decoder transformer, sin componente multimodal) |
+| Arquitectura | T5Gemma2 (encoder-decoder, sin componente multimodal) |
 | Parametros totales | 70.676.992 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens de entrada y 256 tokens de salida |
-| Tipos de cuantizacion | No disponible (el repo solo contiene pesos en fp32, 283 MB) |
-| Idiomas soportados | Hungaro (hu) como origen, ingles (en) como destino |
-| Licencia | CC-BY-SA-4.0 |
+| Tipos de cuantizacion | no disponible (pesos en fp32; el autor no documenta cuantizaciones publicadas) |
+| Idiomas soportados | hungaro (entrada), ingles (salida) |
+| Licencia | cc-by-sa-4.0 |
 | Formato de pesos | safetensors |
 
-Otras especificaciones de arquitectura:
-
-| Parametro | Valor |
-|---|---|
-| Capas de encoder | 9 |
-| Capas de decoder | 3 |
-| Dimension oculta | 512 |
-| Dimension feed-forward | 1920 |
-| Mecanismo de atencion | GQA (Grouped Query Attention) |
-| Cabezas de query | 8 |
-| Cabezas key-value | 4 |
-| Dimension de cabeza | 128 |
-| Embeddings atados | Si |
-| Vocabulario | 32.000 (BPE personalizado, sensible a mayusculas) |
-| Tamano del repo | 0,3 GB |
+Datos adicionales de arquitectura: dimension oculta 512, dimension feed-forward 1920, atencion GQA con 8 cabezas de query y 4 de key-value, dimension de cabeza 128, embeddings compartidos (tied), vocabulario de 32.000 tokens con BPE personalizado, tamano del repo 0,3 GB (283 MB en fp32).
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura T5Gemma2, una variante moderna de encoder-decoder que en su forma original incluye capacidades multimodales; aqui se ha despojado de la torre de vision y del proyector multimodal para reducir el consumo de memoria. La asignacion de capas (9 en el encoder frente a 3 en el decoder) prioriza la comprension de la entrada hungara, que es la parte mas compleja de la tarea, y acelera la inferencia al reducir el coste del decoder autoregresivo. La atencion usa GQA con 8 cabezas de query y 4 de key-value, y los embeddings estan atados entre encoder y decoder.
+El modelo emplea una arquitectura T5Gemma2 con la parte multimodal eliminada. La distribucion de capas es asimetrica: 9 capas de encoder frente a 3 de decoder, con el objetivo de asignar mas capacidad a la comprension del hungaro (lengua con morfologia compleja) y acelerar la inferencia. La atencion usa GQA (8 cabezas de query, 4 de key-value) y los embeddings estan compartidos entre entrada y salida.
 
-El entrenamiento se realizo sobre un corpus predominantemente sintetico que combina datos generados programaticamente, datos destilados y el dataset MASSIVE. Tras aplicar heuristicas de filtrado especificas del corpus (longitudes muy dispares, eliminacion de boilerplate, reparacion de codificaciones y comprobaciones de consistencia), quedaron 7,28 millones de pares de traduccion. El modelo vio unos 6.200 millones de tokens en 15 epocas, con 22 horas de entrenamiento en una RTX 4090 alquilada. Se aplico aumento de datos para cubrir debilidades detectadas, como la conversion de texto en minusculas a mayusculas para mejorar la alineacion con el tokenizador sensible a mayusculas. El dataset sintetico incluye frases cortas generadas programaticamente para ensenar convenciones concretas: horas de reloj (por ejemplo, "fel 7" se traduce como "half past 6"), parentescos ("huga" como "younger sister"), uso de "they" singular para genero ambiguo y preservacion literal de cantidades, unidades, nombres e identificadores.
+El entrenamiento se realizo desde cero sobre 7,28 millones de pares de traduccion filtrados, con aproximadamente 6.200 millones de tokens vistos durante 15 epocas. Las fuentes incluyen datasets sinteticos del propio autor (`pkrisz/hun2eng-synthetic-word-formatting`, `pkrisz/hun2eng-synthetic-everyday-sentences`), datos de destilacion, generacion programatica y `AmazonScience/massive`. Se aplicaron heuristicas basadas en reglas para limpiar los pares (desajustes de longitud, eliminacion de boilerplate, reparacion de codificacion, comprobaciones de consistencia) y aumentacion de datos orientada a mayusculas, erratas y caracteres unicode. Se incluyeron frases generadas programaticamente para ensenar convenciones concretas: horas (p. ej. *fel 7* → *half past 6*), parentesco, uso de "singular they" para genero ambiguo y preservacion literal de cantidades, unidades, nombres e identificadores. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Traduccion de texto de hungaro a ingles para frases sueltas y pasajes cortos (hasta 256 tokens).
-- Entrada de texto plano sin prompt ni prefijo especial.
-- Cierta robustez ante entrada del mundo real: mayusculas, erratas menores, caracteres unicode y emojis.
-- Preservacion de formato y marcado: etiquetas HTML, cadenas JSON, nombres de fichero e identificadores se mantienen verbatim.
-- Manejo de convenciones culturales hungaras: horas de reloj, parentescos y genero ambiguo con "they" singular.
+- Traduccion de hungaro a ingles de frases sueltas y parrafos cortos (hasta 256 tokens de entrada).
+- Tolerancia parcial a mayusculas, erratas leves, caracteres unicode y emojis gracias a la aumentacion de datos.
+- Preservacion de elementos verbatim: cantidades, unidades, nombres propios, identificadores, rutas de fichero.
+- Traduccion de fragmentos con marcado HTML y cadenas JSON (segun los ejemplos de la model card).
+- Conversiones especificas aprendidas: horas, terminos de parentesco, genero neutro ("they").
 - No soporta traduccion inversa (ingles a hungaro).
-- No dispone de tool calling, modo thinking, vision ni audio.
+- No dispone de tool calling, modo de razonamiento, vision ni audio.
 
 ## Casos de uso
 
-- Prototipado e investigacion de traduccion automatica: sirve como linea base ligera para experimentar con arquitecturas encoder-decoder y pipelines de datos sinteticos sin necesidad de GPUs de gran capacidad.
-- Traduccion de contenido breve en aplicaciones de bajo riesgo: mensajes de chat, titulares, pies de foto o notificaciones cortas donde un error ocasional es tolerable y no hay consecuencias criticas.
-- Normalizacion de datos multilingues en investigacion: traduccion rapida de corpus hungaros de dominio especifico (por ejemplo, comentarios o resenas) para analisis exploratorio o generacion de datasets paralelos aproximados.
-- Extraccion de informacion estructurada: al preservar JSON, etiquetas HTML y nombres de fichero, puede usarse para traducir los campos de texto de registros estructurados manteniendo intacta la sintaxis.
-- Educacion y demostraciones: su bajo coste de ejecucion (283 MB en fp32) lo hace adecuado para talleres y tutoriales sobre entrenamiento de modelos de traduccion desde cero.
-- Filtrado o preetiquetado en pipelines de datos: como primer paso para generar traducciones aproximadas que luego se revisan o se usan para entrenar modelos mayores.
-- Traduccion de interfaces y cadenas cortas en prototipos: textos de botones, menus o mensajes de error de pocas palabras, aprovechando la preservacion de mayusculas y formato.
+- Traduccion de frases cortas en prototipos y experimentos academicos: el modelo procesa entradas de hasta 256 tokens y devuelve traducciones de frases simples, adecuado para validar pipelines de traduccion sin coste de API.
+- Normalizacion de texto hungaro en pipelines de datos: al tolerar mayusculas, emojis y unicode, puede usarse como paso previo para convertir contenido de usuario en ingles antes de alimentar otros sistemas.
+- Traduccion de cadenas de interfaz y mensajes cortos: los ejemplos de HTML y JSON de la model card muestran que puede traducir valores de cadenas preservando la estructura, util en localizacion de menus o notificaciones.
+- Extraccion de informacion en documentos hungaros: traduciendo identificadores, nombres de fichero y cantidades de forma literal, sirve como capa intermedia para busquedas o indexacion en ingles.
+- Educacion y demostraciones: por su tamano (283 MB en fp32) y su entrenamiento documentado, es un caso de estudio reproducible para ensenar arquitecturas encoder-decoder y entrenamiento desde cero.
+- Evaluacion comparativa de modelos pequenos: sirve como linea base en experimentos sobre traduccion de bajo coste (entrenamiento de 22 h en una RTX 4090) frente a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente una tabla de ejemplos seleccionados manualmente ("cherry-picked") que muestran traducciones correctas de frases como "Az orvos azt mondta, hogy tobbet kellene mozognom..." o "HOL A SZINHAZ?", pero no se proporcionan metricas cuantitativas como BLEU, COMET o METEOR.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo ocupa 283 MB en fp32; con cuantizacion a fp16 o int8 el consumo seria aun menor (no se han publicado pesos cuantizados).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el propio autor lo entreno en una RTX 4090, pero para inferencia basta con una GPU de gama baja o incluso CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con al menos 1 GB de VRAM, y tambien en CPU.
-- Opciones de despliegue: transformers (verificado para PyTorch 2.14.0 y Transformers 5.17.0), con la clase `T5Gemma2ForConditionalGeneration` o una subclase que elimine la torre de vision. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: muy reducida. Con 70,7 millones de parametros, los pesos en fp32 ocupan unos 283 MB; en fp16 o bf16, unos 141 MB; en cuantizacion de 8 bits, unos 71 MB. La VRAM total dependera de la longitud de secuencia y del batch, pero cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien puede ejecutarse en CPU para inferencia por lotes pequenos.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM.
+- Opciones de despliegue: la model card solo verifica PyTorch 2.14.0 y Transformers 5.17.0 con `T5Gemma2ForConditionalGeneration`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. El autor proporciona una subclase `TextOnlyT5Gemma2` que elimina el vision tower y el proyector multimodal para reducir memoria.
+- Latencia y throughput: no disponible. El autor indica que la arquitectura asimetrica (9 encoder / 3 decoder) acelera la inferencia, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| hun2eng-70m | 70,6 M | 256 tokens | hu -> en | CC-BY-SA-4.0 | Entrenado desde cero, corpus sintetico, proyecto de aprendizaje |
-| Helsinki-NLP/opus-mt-hu-en | ~77 M | ~512 tokens | hu -> en | CC-BY-4.0 | Modelo MarianMT entrenado con datos paralelos de OPUS; referencia establecida en traduccion hungaro-ingles |
-| Facebook NLLB-200 (variante 600M) | 600 M | 512 tokens | 200 idiomas | CC-BY-NC-4.0 | Modelo multilingue de mayor tamano y cobertura, pero con licencia no comercial |
-
-La comparativa se basa en caracteristicas publicas conocidas de los modelos alternativos; no se dispone de datos de benchmarks para comparar el rendimiento real de `hun2eng-70m` frente a ellos.
+No se han publicado comparativas en la informacion disponible. Como referencia de categoria, los modelos de traduccion compactos de tipo encoder-decoder (p. ej. variantes pequenas de MarianMT o NLLB-200 distilled) operan en rangos de 60-300 millones de parametros, pero no se dispone de datos verificados para establecer una comparacion numerica con este modelo.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente de que el modelo "no esta pensado para tareas serias" y "generara sinsentidos".
+- El autor advierte explicitamente de que es un proyecto de aprendizaje y que "no debe usarse para tareas serias"; generara texto sin sentido en muchos casos.
 - Los modismos suelen traducirse de forma literal.
 - Pueden desaparecer palabras, calificadores y negaciones durante la traduccion.
-- Las traducciones de erratas y texto sin acentos pueden ser peores que las de texto limpio.
-- Sesgo estereotipado de genero (he/she) en la eleccion de pronombres.
+- Las traducciones de erratas y texto sin acentos pueden ser peores.
+- Sesgo estereotipado de genero (he/she) pese al uso de "singular they" en algunos casos.
 - No soporta traduccion de ingles a hungaro.
-- Contexto muy limitado: 256 tokens de entrada y salida, insuficiente para documentos o parrafos largos.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero exige atribucion y compartir derivados bajo la misma licencia.
-- Alucinacion posible en entradas fuera de distribucion o con vocabulario poco frecuente.
-- No se han publicado benchmarks ni evaluaciones sistematicas que permitan estimar su calidad real.
+- Ventana de contexto muy limitada: 256 tokens de entrada y 256 de salida; no apto para documentos largos.
+- Entrenado sobre datos mayoritariamente sinteticos, lo que puede introducir artefactos y distribuciones poco realistas.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero exige atribucion y compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo en productos propietarios.
+- No apto para tareas donde la correccion sea critica (traduccion juridica, medica, contractual, etc.).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pkrisz/hun2eng-70m
-- Dataset de formato de palabras sintetico: https://huggingface.co/datasets/pkrisz/hun2eng-synthetic-word-formatting
-- Dataset de frases cotidianas sinteticas: https://huggingface.co/datasets/pkrisz/hun2eng-synthetic-everyday-sentences
-- Dataset MASSIVE (AmazonScience): https://huggingface.co/datasets/AmazonScience/massive
-- Articulo arXiv 2010.06354 (MASSIVE): https://arxiv.org/abs/2010.06354
-- Articulo arXiv 2204.08582: https://arxiv.org/abs/2204.08582
-- Articulo arXiv 2512.14856: https://arxiv.org/abs/2512.14856
+- Dataset `pkrisz/hun2eng-synthetic-word-formatting`: https://huggingface.co/datasets/pkrisz/hun2eng-synthetic-word-formatting
+- Dataset `pkrisz/hun2eng-synthetic-everyday-sentences`: https://huggingface.co/datasets/pkrisz/hun2eng-synthetic-everyday-sentences
+- Dataset `AmazonScience/massive`: https://huggingface.co/datasets/AmazonScience/massive
+- Paper arXiv 2010.06354: https://arxiv.org/abs/2010.06354
+- Paper arXiv 2204.08582: https://arxiv.org/abs/2204.08582
+- Paper arXiv 2512.14856: https://arxiv.org/abs/2512.14856

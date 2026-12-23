@@ -2,85 +2,84 @@
 
 ## Resumen
 
-FWEM-Qwen3.5-4B-v1 es un conjunto de pesos de memoria externa de pesos rápidos (Fast Weight External Memory, FWEM) desarrollado por sdkyuan (Samuel Yuan, Hongning Wang y Kaku Benti) para el modelo base Qwen/Qwen3.5-4B. No se trata de un modelo de lenguaje completo, sino de un módulo de memoria neuronal de 304,1 millones de parámetros que se acopla al modelo base para ampliar su capacidad de manejo de contexto largo.
+FWEM-Qwen3.5-4B-v1 es un conjunto de pesos preentrenados de Fast Weight External Memory (FWEM) para el modelo base Qwen/Qwen3.5-4B, publicado por el autor sdkyuan. No se trata de un modelo completo, sino de 304,1 millones de parametros adicionales que implementan una memoria externa de pesos rapidos, pensada para ampliar la capacidad de retencion y recuperacion de informacion en contextos largos sobre el modelo Qwen3.5-4B subyacente. El repositorio ocupa 1,2 GB y se distribuye bajo licencia Apache 2.0.
 
-El problema que aborda es la degradación del rendimiento de los transformers cuando el contexto crece más allá de la ventana de atención nativa: en lugar de almacenar todo el historial en la KV cache, FWEM introduce pesos rápidos que actúan como memoria asociativa externa, actualizándose durante la inferencia. Esto permite mantener información de interacciones previas con un coste computacional menor que la atención completa sobre contextos muy largos.
-
-Es relevante ahora porque los modelos de 4B parámetros se están convirtiendo en la referencia para despliegue en una sola GPU consumer, y cualquier técnica que extienda su contexto efectivo sin multiplicar la VRAM tiene impacto directo en aplicaciones de agentes, conversaciones multi-turno y análisis de documentos largos. Los pesos se publican bajo licencia MIT, mientras que el código de referencia (repositorio FWEM) se distribuye bajo AGPL-3.0.
+La relevancia de esta publicacion radica en que propone una alternativa a las tecnicas clasicas de extension de contexto (ventanas deslizantes, compresion de KV cache o recuperacion externa basada en RAG): la memoria se integra como pesos rapidos dentro del propio modelo. El trabajo esta respaldado por el paper arXiv:2612.27029 ("Fast Weight External Memory", Yuan, Wang y Benti, 2026) y por un repositorio de codigo publico en GitHub. El modelo se publico en diciembre de 2026 y cuenta con 130 descargas y 1 like en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Módulo de memoria externa de pesos rápidos (FWEM) sobre transformer Qwen3.5-4B |
-| Parametros totales | 304.071.681 (pesos FWEM); el modelo base Qwen3.5-4B se carga aparte |
+| Arquitectura | Fast Weight External Memory (FWEM) sobre Qwen/Qwen3.5-4B; arquitectura interna del base no disponible |
+| Parametros totales | 304.071.681 (pesos FWEM publicados; no incluye los parametros del modelo base Qwen3.5-4B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base Qwen3.5-4B define la ventana; FWEM la extiende, pero no se especifica cifra) |
+| Longitud de contexto | no disponible (el tag "long-context" sugiere extension, pero no se especifica cifra) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos); AGPL-3.0 (código del repositorio FWEM) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-FWEM (Fast Weight External Memory) es una técnica de memoria neuronal externa: en lugar de depender únicamente de la atención sobre la KV cache, el modelo mantiene un conjunto de "pesos rápidos" que se actualizan dinámicamente durante el procesamiento de la secuencia y actúan como memoria asociativa recuperable. El módulo publicado contiene 304,1 millones de parámetros entrenados para acoplarse a Qwen/Qwen3.5-4B, que actúa como backbone congelado o parcialmente ajustado.
+El modelo implementa Fast Weight External Memory (FWEM), un mecanismo de memoria neuronal externa basado en pesos rapidos que se acopla al modelo base Qwen/Qwen3.5-4B. Los pesos publicados (304,1 M de parametros) corresponden exclusivamente al modulo de memoria FWEM, no al modelo completo; es necesario cargar Qwen3.5-4B como base y aplicar estos pesos mediante la libreria `fwem` del autor. La model card no detalla la arquitectura interna del modulo FWEM (numero de capas, dimensiones, mecanismo de actualizacion de pesos rapidos) ni el proceso de entrenamiento.
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifica la innovación exacta de actualización de pesos rápidos más allá de lo que indica el paper asociado (arXiv:2612.27029). El uso previsto se realiza a través del paquete `fwem` (clase `HarnessConfig` y función `load`), que carga el tokenizador y el runner del modelo base junto con los pesos FWEM.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO. La unica referencia tecnica es el paper arXiv:2612.27029, que describe el metodo FWEM. La innovacion principal es el uso de pesos rapidos como memoria externa persistente, lo que en principio permite retener informacion mas alla de la ventana de contexto estandar sin recurrir a recuperacion externa.
 
 ## Capacidades
 
-- Memoria externa de largo plazo: almacena y recupera información de interacciones previas mediante pesos rápidos actualizados en inferencia.
-- Extensión de contexto efectivo sobre Qwen3.5-4B sin requerir atención completa sobre todo el historial.
-- Hereda las capacidades del modelo base Qwen3.5-4B (generación de texto, razonamiento, código), aunque la model card no las enumera explícitamente.
-- Integración programática mediante el paquete `fwem` (configuración `HarnessConfig`, carga con `load`).
-- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Memoria externa de largo plazo: el modulo FWEM esta disenado para almacenar y recuperar informacion en contextos extensos, segun los tags "fast-weight-memory", "neural-memory" y "long-context".
+- Generacion de texto: hereda las capacidades generativas del modelo base Qwen3.5-4B.
+- Razonamiento y codigo: dependen del modelo base; no se documentan capacidades especificas adicionales.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; la model card no declara idiomas.
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Conversaciones multi-turno de larga duración: FWEM permite retener información de turnos anteriores sin que la KV cache crezca linealmente, útil en asistentes que mantienen sesiones extensas.
-- Agentes con memoria persistente: el módulo puede almacenar observaciones y resultados de herramientas entre pasos, reduciendo la necesidad de reinyectar todo el historial en cada iteración.
-- Análisis de documentos extensos: al actuar como memoria asociativa, permite consultar fragmentos procesados previamente sin recalcular la atención sobre todo el documento.
-- Sistemas de preguntas y respuestas sobre historiales: recuperación de hechos mencionados cientos de turnos atrás en un diálogo o registro.
-- Investigación en mecanismos de memoria neuronal: el modelo sirve como banco de pruebas reproducible (pesos MIT, paper y código públicos) para comparar FWEM frente a KV cache, RAG o attention lineal.
-- Despliegue en una sola GPU consumer: al añadir solo 304M de parámetros al backbone de 4B, el conjunto cabe en GPUs de 16-24 GB con cuantización adecuada del modelo base (aunque no se publican recetas de cuantización específicas).
-- Evaluación comparativa de contexto largo: el paquete `fwem.eval` facilita reproducir experimentos del paper sobre tareas de longitud de contexto extendida.
+- Procesamiento de documentos largos con memoria persistente: el modulo FWEM permitiria mantener informacion de documentos extensos entre consultas sin reinyectar todo el contexto, util en analisis de contratos, informes o expedientes.
+- Asistentes conversacionales de memoria larga: en conversaciones multi-turno prolongadas, la memoria de pesos rapidos podria retener preferencias y hechos del usuario mas alla de la ventana estandar del modelo base.
+- Investigacion en mecanismos de memoria neuronal: el repositorio y el paper permiten reproducir y extender el metodo FWEM sobre modelos Qwen3.5, un caso de uso academico directo.
+- Experimentos de extension de contexto sin RAG: como alternativa a pipelines de recuperacion externa, el modelo puede evaluarse en tareas de question answering sobre corpus largos donde se quiera evitar la infraestructura de un vector store.
+- Prototipado de agentes con estado persistente: la memoria FWEM podria actuar como almacen de estado entre pasos de un agente, aunque no hay documentacion de soporte de tool calling.
+- Evaluacion comparativa de tecnicas de memoria: util como linea base frente a metodos como memoria episodica, compresion de KV cache o ventanas deslizantes en benchmarks de contexto largo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia, el modelo base Qwen3.5-4B en FP16 requiere aproximadamente 8-9 GB solo para pesos, más la KV cache; los 304M parámetros FWEM añaden unos 0,6 GB en FP16.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, el conjunto es viable en RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB) y H100.
-- GPU consumer: previsiblemente sí en tarjetas de 16-24 GB, siempre que el modelo base se cuantice; no hay confirmación oficial.
-- Opciones de despliegue: el autor proporciona el paquete `fwem` (carga vía `HarnessConfig` y `load`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica. Los pesos FWEM ocupan 1,2 GB en safetensors (304,1 M de parametros); a ellos se suma el modelo base Qwen3.5-4B, cuyo requisito de VRAM no se detalla en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base Qwen3.5-4B y de la libreria `fwem`, sin datos publicados.
+- Opciones de despliegue: la model card solo documenta la carga mediante la libreria `fwem` (`fwem.eval.fwem.load` con `HarnessConfig`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FWEM-Qwen3.5-4B-v1 | 304M (módulo) + Qwen3.5-4B | no disponible | Memoria externa de pesos rápidos | MIT (pesos) / AGPL-3.0 (código) | Hugging Face |
-| Qwen/Qwen3.5-4B | ~4B | no disponible | Transformer estándar | según Qwen | Hugging Face |
-| Alternativas de memoria externa (p. ej. Memorizing Transformers, Recurrent Memory Transformer) | variable | variable | Memoria neuronal / recurrente | variable | papers y repos |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| FWEM-Qwen3.5-4B-v1 | 304,1 M (modulo FWEM) + base Qwen3.5-4B | no disponible | Apache 2.0 | Memoria externa de pesos rapidos sobre Qwen3.5-4B |
+| Qwen/Qwen3.5-4B | no disponible en la informacion | no disponible | no disponible en la informacion | Modelo base sobre el que se aplica FWEM |
+| Alternativas de memoria externa (RAG, KV cache comprimida) | no aplica | no disponible | variable | No son modelos comparables directamente; no hay datos de comparacion publicados |
 
-La comparación directa con otros módulos FWEM no está disponible en la información proporcionada. Frente al modelo base Qwen3.5-4B, FWEM añade 304M parámetros y una capa de memoria asociativa, con el objetivo de mejorar el rendimiento en contextos largos sin cambiar el backbone.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un módulo de memoria, no un modelo autónomo: requiere cargar Qwen/Qwen3.5-4B como base.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad.
-- La longitud de contexto efectiva y el comportamiento en contextos muy largos no están cuantificados en la model card.
-- Idiomas soportados no disponibles; dependen del modelo base.
-- Licencia dual: los pesos son MIT, pero el código del repositorio FWEM es AGPL-3.0, lo que puede afectar a integraciones en productos propietarios que enlacen con ese código.
-- No hay recetas de cuantización publicadas; el despliegue en GPUs consumer requiere validar manualmente el formato y la precisión.
-- Modelo con 0 descargas y 1 like en el momento de la consulta: ecosistema y soporte comunitario muy limitados.
-- No se especifica si el backbone se congela o se ajusta parcialmente durante el entrenamiento de FWEM, lo que afecta a la reproducibilidad de resultados.
+- No es un modelo autonomo: requiere cargar Qwen/Qwen3.5-4B como base y la libreria `fwem`; no funciona como un checkpoint completo de transformers.
+- Documentacion muy escasa: la model card no detalla arquitectura interna, datos de entrenamiento, idiomas ni benchmarks, lo que dificulta evaluar su calidad en produccion.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; hereda los riesgos del modelo base.
+- Sesgos: no documentados; dependen del modelo base Qwen3.5-4B y de los datos usados para entrenar el modulo FWEM.
+- Contexto e idiomas: no se especifica la longitud de contexto efectiva ni los idiomas soportados.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B y del codigo `fwem`.
+- Madurez: publicacion reciente (diciembre de 2026) con 130 descargas y 1 like; sin evidencia de uso en produccion.
+- Dependencia de codigo externo: el flujo de carga depende de la API de `fwem`, que puede cambiar sin aviso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sdkyuan/FWEM-Qwen3.5-4B-v1
-- Paper (arXiv): https://arxiv.org/abs/2612.27029
-- Código (GitHub): https://github.com/sdkyuanpanda/FWEM
+- Paper: https://arxiv.org/abs/2612.27029
+- Codigo: https://github.com/sdkyuanpanda/FWEM
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

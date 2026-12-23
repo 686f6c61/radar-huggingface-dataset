@@ -2,95 +2,101 @@
 
 ## Resumen
 
-HSPNet (`SLMSentencePointer`) es un modelo de question-answering en formato ONNX INT8 desarrollado por slmagents, empaquetado dentro del proyecto SLMAgents 2.1. Propone un enfoque de RAG sin generacion autoregresiva: en lugar de combinar un reranker cross-encoder con un LLM decodificador, utiliza una red neuronal jerarquica de punteros de offset en cuatro niveles que selecciona frases candidatas y extrae spans de palabras y caracteres directamente del contexto. El modelo parte del backbone `mixedbread-ai/mxbai-embed-large-v1` y se distribuye cuantizado a INT8 para inferencia pura en CPU.
+HSPNet (`HierarchicalSentencePointer`) es una red neuronal de punteros jerárquica de cuatro niveles desarrollada por slmagents, empaquetada dentro de SLMAgents 2.1 bajo el identificador `slm_sentence_pointer`. Resuelve un problema concreto de los pipelines RAG empresariales: evitar la generación autorregresiva con un LLM y el re-ranking con un cross-encoder, sustituyéndolos por un mecanismo de selección de oraciones candidatas y extracción de offsets de palabra. El resultado es una arquitectura de "RAG sin coste de tokens" que, según el autor, responde sobre 629 oraciones candidatas (11.151 tokens) en 326,7 ms p50 con un 100,0 % de precisión y sobre 1.887 oraciones multi-banco (34.120 tokens) en 698,6 ms p50 con un 98,6 % de precisión, todo en CPU de 4 núcleos.
 
-El problema que resuelve es el coste por token y la latencia de las pipelines RAG de dos etapas en entornos empresariales. Segun la model card, responde sobre 629 frases candidatas (11.151 tokens) en 326,7 ms p50 con una precision del 100%, y sobre 1.887 frases multi-banco (34.120 tokens) en 698,6 ms p50 con un 98,6% de precision, ejecutandose en un CPU de 4 nucleos con coste cero por token y sin reranker ni decodificacion autoregresiva.
-
-Su relevancia actual radica en que ofrece una alternativa determinista y de bajo coste a las pipelines RAG basadas en LLM para dominios cerrados con documentacion estructurada (manuales bancarios, formularios, tablas de tarifas), donde la trazabilidad literal de la respuesta y la ausencia de alucinacion numerica son requisitos criticos.
+Esta ficha corresponde a la variante ONNX INT8 del modelo, un bundle de 353 MB compuesto por cuatro grafos ONNX dinámicos (`level1` a `level4`) que se ejecuta íntegramente en CPU mediante ONNX Runtime, con un pico de RSS de aproximadamente 1,29–1,89 GB. El modelo base es `slmagents/slm-hspnet-sentence-pointer` en FP16 (PyTorch). Es relevante ahora porque propone una alternativa de coste cero en tokens y con trazabilidad literal de la respuesta para dominios regulados (banca, seguros, compliance), donde la alucinación de cifras o cláusulas es inaceptable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal jerarquica de punteros de offset en 4 niveles sobre backbone transformer (24 capas en nivel 1, inicializado desde `mixedbread-ai/mxbai-embed-large-v1`) |
-| Parametros totales | no disponible (tamano de repo 0,4 GB; 353,2 MB en ONNX INT8) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no especificada como ventana fija; la model card reporta evaluacion sobre pools de hasta 34.120 tokens de prompt por consulta |
-| Tipos de cuantizacion | INT8 (todos los grafos ONNX) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Red neuronal de punteros jerárquica de 4 niveles (encoder de ventana de 24 capas + transformer de grafo de 4 capas + decoder de punteros de 2 capas + cabeza de spans de palabra) |
+| Parametros totales | No disponible (el bundle ONNX INT8 ocupa 353,2 MB en disco; el FP16 SafeTensors 704 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como ventana de contexto clásica; el sistema procesa lotes de hasta 1.887 oraciones / 34.120 tokens en modo multi-banco |
+| Tipos de cuantizacion | INT8 dinámico (esta variante); el proyecto publica además GGUF Q8_0/Q4_0/F16, MLX 8-bit y ONNX FP16 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (4 grafos: `level1_window_encoder_int8.onnx`, `level2_global_graph_int8.onnx`, `level3_pointer_decoder_int8.onnx`, `level4_word_offset_span_int8.onnx`) |
+| Formato de pesos | ONNX (4 grafos dinámicos: `level1_window_encoder_int8.onnx`, `level2_global_graph_int8.onnx`, `level3_pointer_decoder_int8.onnx`, `level4_word_offset_span_int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se organiza en cuatro grafos ONNX independientes. El nivel 1 (`level1_window_encoder_int8.onnx`, 321,1 MB) es un encoder de 24 capas de tipo cross-window que empaqueta la consulta junto con ventanas multi-frase en memoria lineal O(N), incorporando embeddings de rol discursivo (HEADER, BULLET, EXCEPTION, PRONOUN) y de slab numerico (IN_RANGE, BELOW_MIN, ABOVE_MAX). El nivel 2 (`level2_global_graph_int8.onnx`, 12,7 MB) es un transformer bidireccional de 4 capas sobre el grafo de frases entre documentos, con sesgo de atencion `same_doc_matrix` invariante al orden de los chunks y una cabeza de veredicto de 6 clases (DIRECT, YES, NO, CONDITIONAL, AMBIGUOUS, UNANSWERABLE). El nivel 3 (`level3_pointer_decoder_int8.onnx`, 8,7 MB) es un decodificador autoregresivo de conjunto de punteros y orden procedural de 2 capas que predice `sentence_ids` ordenados hasta `[STOP]`, con fusion Product-of-Experts del nivel 1, cobertura de sub-consultas por unigramas y bigramas y supresion de duplicados lexicos y numericos. El nivel 4 (`level4_word_offset_span_int8.onnx`, 10,8 MB) predice `(token_start_logits, token_end_logits, joiner_logits)` para extraer offsets de palabra y caracter y ensamblar la respuesta con conectores discursivos.
+El sistema se organiza en cuatro grafos ONNX encadenados. `level1_window_encoder_int8.onnx` (321,1 MB) es un encoder de 24 capas inicializado desde `mixedbread-ai/mxbai-embed-large-v1` que empaqueta consulta y ventanas multi-oración en memoria lineal O(N), incorporando embeddings de rol discursivo (`HEADER`, `BULLET`, `EXCEPTION`, `PRONOUN`) y de franja numérica (`IN_RANGE`, `BELOW_MIN`, `ABOVE_MAX`). `level2_global_graph_int8.onnx` (12,7 MB) es un transformer de grafo bidireccional de 4 capas con sesgo de atención `same_doc_matrix` invariante al orden de los chunks y una cabeza de veredicto de 6 clases (`DIRECT`, `YES`, `NO`, `CONDITIONAL`, `AMBIGUOUS`, `UNANSWERABLE`). `level3_pointer_decoder_int8.onnx` (8,7 MB) es un decoder autorregresivo de conjunto de punteros y ordenación procedimental de 2 capas que predice `sentence_ids` ordenados hasta `[STOP]`, con fusión Product-of-Experts del nivel 1, cobertura de unigramas/bigramas de la subconsulta y supresión de duplicados léxicos y numéricos. `level4_word_offset_span_int8.onnx` (10,8 MB) predice `(token_start_logits, token_end_logits, joiner_logits)` para localizar el span exacto dentro de la oración y unir fragmentos con conectores gramaticales.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card indica que los benchmarks se ejecutaron sobre paginas web bancarias reales rastreadas y que el nivel 4 reporta un 96,39% de Word-Span IoU y un 94,29% de Joiner Accuracy. El modelo no realiza generacion autoregresiva de texto libre: la salida es un conjunto ordenado de frases o spans verbatim del contexto.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor reporta métricas de la cabeza de offsets: 96,39 % de IoU en word-span y 94,29 % de precisión en joiner. La innovación técnica principal es la eliminación de la generación autorregresiva de texto libre: el modelo no redacta, sino que selecciona oraciones y extrae spans literales, lo que el autor denomina "zero-hallucination" en hechos y cifras.
 
 ## Capacidades
 
-- Question-answering extractivo sobre documentacion estructurada, con dos modos de salida: `mode="offset"` (spans de palabra y caracter ensamblados con conectores) y `mode="sentence"` (frases completas verbatim en orden cronologico o procedural).
-- Prediccion de offsets exactos a nivel de palabra (`word_start -> word_end`) y caracter (`start_offset -> end_offset`, `passage_start_offset -> passage_end_offset`).
-- Clasificacion de veredicto en 6 clases, incluyendo abstenccion ante consultas no respondibles (UNANSWERABLE) y manejo de condiciones (CONDITIONAL).
-- Ordenacion procedural y de discurso: encadena frases de documentos dispersos respetando cabeceras de lista, escenarios hijos, anclas anafóricas y clausulas de excepcion legal.
-- Supresion de duplicados lexicos y numericos en la seleccion de frases.
-- No soporta tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido segun la informacion disponible.
-- Capacidad multilingue: solo ingles.
+- Respuesta extractiva sobre corpus documental con dos modos de salida: `mode="offset"` (predice `sentence_ids` en orden discursivo y extrae offsets de palabra y carácter, uniendo spans con conectores) y `mode="sentence"` (devuelve oraciones completas literales en orden cronológico o procedimental).
+- Localización de sub-spans a nivel de palabra y carácter (`word_start -> word_end`, `start_offset -> end_offset`, `passage_start_offset -> passage_end_offset`).
+- Cabeza de veredicto de 6 clases que distingue respuestas directas, afirmativas, negativas, condicionales, ambiguas y no respondibles.
+- Ordenación procedimental y respeto de jerarquía lista-cabecera -> escenario/checklist hijo.
+- Anclaje de referencias anafóricas hacia atrás ("as mentioned above") y recuperación obligatoria de cláusulas de excepción legal (`However`, `Unless`, `No penalty`).
+- Supresión de duplicados léxicos y numéricos durante la decodificación de punteros.
+- Ejecución pura en CPU mediante ONNX Runtime, sin GPU ni coste de tokens de API.
+- No soporta tool calling, function calling ni razonamiento multi-paso agéntico en el sentido de un LLM generativo; no hay capacidades de visión ni audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Atencion al cliente bancaria sobre manuales de producto: el modelo responde consultas como tarifas, penalizaciones o requisitos de un prestamo hipotecario extrayendo frases literales del manual con offsets exactos, lo que permite mostrar la fuente al usuario y evitar cifras inventadas.
-- Cumplimiento normativo y auditoria documental: al devolver spans verbatim con offsets de caracter, facilita la trazabilidad de cada afirmacion hasta el documento original, requisito habitual en revisiones regulatorias.
-- RAG empresarial sin coste por token: para volumenes altos de consultas internas sobre documentacion cerrada, sustituye la pipeline reranker + LLM por inferencia en CPU con coste cero por consulta, reduciendo el gasto en APIs.
-- Despliegue en entornos sin GPU: al ejecutarse en CPU de 4 nucleos con pico de RSS de 1,29 a 1,89 GB, es adecuado para sucursales, intranets o dispositivos edge donde no hay aceleradores disponibles.
-- Asistentes de formularios y tramites: el modo sentence con orden procedural encadena pasos de checklists y formularios (por ejemplo, secuencias de documentacion requerida) respetando el orden del manual.
-- Deteccion de consultas no respondibles: la cabeza de veredicto con clase UNANSWERABLE y la evaluacion de abstenccion ante near-miss (100% en el benchmark reportado) permiten descartar preguntas fuera de dominio antes de escalar a un humano.
-- Extraccion de clausulas de excepcion: el rol discursivo EXCEPTION y los conectores legales permiten recuperar condiciones como "However / Unless / No penalty" junto a la respuesta principal.
+- Atención al cliente bancaria sobre manuales de producto: el modelo selecciona y devuelve la cláusula exacta de un manual de hipotecas o cuentas de ahorro en menos de un segundo en CPU, con trazabilidad literal de la cifra o condición citada, lo que permite auditar cada respuesta.
+- Cumplimiento normativo y extracción de excepciones legales: gracias a la cabeza de veredicto y a la recuperación obligatoria de cláusulas `However`/`Unless`, se usa para responder consultas del tipo "¿hay penalización por cancelación anticipada?" devolviendo la condición completa y no una respuesta parcial.
+- Búsqueda documental multi-banco: con 1.887 oraciones y 34.120 tokens en 698,6 ms p50, es adecuado para un asistente interno que cruza varios manuales de producto (depósitos a plazo, préstamos de oro, cajas de seguridad) sin re-indexar ni re-ranquear.
+- Despliegue en entornos sin GPU: al ejecutarse en CPU x86-64 o ARM64 con ONNX Runtime y un pico de RSS de 1,29–1,89 GB, encaja en servidores de oficina, contenedores sin acelerador o equipos de sucursal.
+- Generación de respuestas con coste cero en tokens: en pipelines de soporte de alto volumen donde el coste por token de un LLM en la nube es prohibitivo, el modelo responde sin invocar ninguna API generativa.
+- Verificación de respuestas de un LLM: como capa de grounding, se usa para comprobar que una respuesta generada está respaldada por un span literal del corpus antes de mostrarla al usuario.
+- Sistemas de FAQ sobre documentación técnica o contractual: el modo `sentence` devuelve la oración completa en orden procedimental, útil para checklists y guiones de proceso.
 
 ## Benchmarks y rendimiento
 
-La model card reporta dos leaderboards ejecutados en vivo. El primero corresponde a un suite multi-banco de 1.887 frases (34.120 tokens por consulta, 6 manuales bancarios fusionados, 30 consultas):
+Los datos publicados por el autor corresponden a ejecuciones en CPU Apple M5 con 4 hilos de rendimiento fijados y `n_gpu_layers=0`. La información disponible no incluye la tabla completa de comparación con SLMs generativos en CPU (el extracto se corta antes de las filas comparativas), por lo que solo se reproducen las cifras del propio HSPNet.
 
-| Modelo / pipeline | Hardware | Reranker | Decodificacion LLM | Precision (%) | Recall factual (%) | Abstenccion near-miss (%) | Alucinacion (%) | Latencia p50 (ms) | Latencia p95 (ms) | Coste / 1M consultas (USD) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| HSPNet (modo offset) | CPU 4 nucleos, ONNX INT8 | No | No | 98,6 | 98,3 | 100,0 | 0,0 | 698,6 | 824,1 | 0,00 |
-| HSPNet (modo sentence) | CPU 4 nucleos, ONNX INT8 | No | No | 98,6 | 98,3 | 100,0 | 0,0 | 712,0 | 785,3 | 0,00 |
-| OpenAI GPT-6.2 Sol | GPU en nube | No | Si | 97,8 | 97,2 | 100,0 | 0,0 | 2.714,3 | no disponible | no disponible |
+| Escenario | Oraciones / tokens | Latencia p50 | Precisión |
+|---|---|---|---|
+| Suite de 629 oraciones candidatas | 629 / 11.151 | 326,7 ms | 100,0 % |
+| Suite multi-banco de 1.887 oraciones (6 manuales, 30 consultas) | 1.887 / 34.120 | 698,6 ms | 98,6 % |
 
-La model card menciona tambien un segundo benchmark sobre 629 frases (11.151 tokens) con 326,7 ms p50 y 100% de precision, descrito como 6,4x a 7,0x mas rapido que GPT-6 Luna y GPT-6.2 Sol, pero la tabla completa de ese benchmark no esta incluida en la informacion proporcionada. Los resultados proceden del propio autor y no se han verificado de forma independiente.
+| Métrica de la cabeza de offsets | Valor |
+|---|---|
+| Word-Span IoU | 96,39 % |
+| Joiner Accuracy | 94,29 % |
+
+El autor afirma que el sistema es entre 12,3x y 21,5x más rápido que SLMs generativos locales en CPU con reranker. No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el modo previsto; el modelo esta disenado para inferencia en CPU con ONNX INT8 y un pico de RSS de 1,29 a 1,89 GB.
-- GPU recomendadas: no se especifican; el benchmark se ejecuto con `n_gpu_layers=0` en un Apple M5 con 4 hilos de rendimiento fijados.
-- Cabe en GPU consumer: si, dado el tamano de 353,2 MB en disco, aunque el autor no reporta metricas en GPU.
-- Opciones de despliegue: runtime ONNX (libreria `onnx`), empaquetado dentro de SLMAgents 2.1 como `slm_sentence_pointer`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 326,7 ms p50 sobre 629 frases y 698,6 ms p50 (824,1 ms p95) sobre 1.887 frases en CPU de 4 nucleos. No se reporta throughput en consultas por segundo.
+- VRAM: no requiere GPU; el bundle ONNX INT8 ocupa 353,2 MB en disco y el pico de RSS en CPU es de aproximadamente 1,29–1,89 GB.
+- GPU recomendadas: no aplica para esta variante; el proyecto publica una variante ONNX FP16 (`slmagents/slm-hspnet-sentence-pointer-onnx-fp16`) para ONNX Runtime CUDA, TensorRT, CoreML y DirectML.
+- Cabe en cualquier CPU consumer multi-núcleo x86-64 o ARM64; las cifras publicadas se obtuvieron en un Apple M5 con 4 hilos.
+- Opciones de despliegue: ONNX Runtime (esta variante), GGUF para ecosistemas llama.cpp/Ollama (`slmagents/slm-hspnet-sentence-pointer-gguf`), MLX 8-bit en Apple Silicon (`slmagents/slm-hspnet-sentence-pointer-mlx-8bit`) y PyTorch con SafeTensors FP16 (`slmagents/slm-hspnet-sentence-pointer`).
+- Latencia y throughput: 326,7 ms p50 sobre 629 oraciones / 11.151 tokens y 698,6 ms p50 sobre 1.887 oraciones / 34.120 tokens en CPU Apple M5 de 4 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto evaluado | Precision reportada | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / alcance | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HSPNet (este modelo) | no disponible (353,2 MB INT8) | hasta 34.120 tokens por consulta | 98,6% en suite de 1.887 frases | MIT | Hugging Face, ONNX |
-| OpenAI GPT-6.2 Sol | no disponible | 34.120 tokens por consulta | 97,8% en la misma suite | propietaria | API en nube |
-| OpenAI GPT-6 Luna | no disponible | 34.120 tokens por consulta | 91,0% en la misma suite | propietaria | API en nube |
+| HSPNet (`slm-hspnet-sentence-pointer-onnx`) | Red de punteros jerárquica, extractiva | No disponible (353 MB INT8) | Hasta 1.887 oraciones / 34.120 tokens por lote | MIT | Hugging Face, ONNX Runtime |
+| SLMs generativos en CPU con reranker (categoría comparada por el autor) | LLM autorregresivo + cross-encoder | No disponible | Ventana de contexto del LLM | Variable | Variable |
+| `mixedbread-ai/mxbai-embed-large-v1` | Modelo de embeddings (base del nivel 1) | No disponible | Embeddings de oración | No disponible en la información | Hugging Face |
 
-La comparativa se limita a los datos de la model card; no se dispone de resultados de modelos open source comparables en la misma suite. Para tareas de question-answering extractivo en CPU, alternativas como modelos de embedding con reranker cross-encoder no se evaluan en la informacion disponible.
+La comparación cuantitativa con SLMs generativos en CPU no está completa en la información proporcionada; el autor solo reporta el rango de 12,3x–21,5x de mejora en latencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evaluacion en castellano ni en otros idiomas.
-- Esta disenado para question-answering extractivo sobre documentacion cerrada y estructurada; no genera texto libre ni mantiene conversaciones multi-turno.
-- No soporta tool calling, agentes, vision ni audio.
-- Los benchmarks proceden exclusivamente del autor del modelo y no se han verificado de forma independiente; el modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta.
-- La evaluacion se realizo sobre manuales bancarios rastreados; el rendimiento en otros dominios o en texto no estructurado no esta documentado.
-- La latencia escala con el tamano del pool de frases candidatas (de 326,7 ms a 698,6 ms al pasar de 629 a 1.887 frases); pools mayores podrian degradar el tiempo de respuesta.
-- La licencia MIT permite uso comercial, pero el modelo base `mixedbread-ai/mxbai-embed-large-v1` tiene su propia licencia que conviene revisar antes de desplegar.
-- La afirmacion de "0,0% de alucinacion" se refiere a alucinacion numerica o de hechos en el benchmark; no implica ausencia de errores de seleccion o de ensamblaje de spans.
-- El repo ocupa 0,4 GB y requiere el runtime ONNX; no se distribuyen pesos en safetensors ni GGUF.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- El modelo es extractivo: no genera texto nuevo, por lo que no sirve para tareas de redacción libre, resumen abstractivo ni diálogo abierto.
+- Las métricas de precisión (100,0 % y 98,6 %) proceden de suites internas del autor sobre manuales bancarios; no hay validación independiente publicada en la información disponible.
+- El bundle está pensado para dominios documentales estructurados (manuales, checklists, contratos); su comportamiento fuera de ese formato no está documentado.
+- Licencia MIT: permite uso comercial, pero conviene revisar las licencias de los modelos base (por ejemplo, el modelo de embeddings del que se inicializa el nivel 1) antes de producción.
+- El repositorio tiene 3 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy temprana y poca validación comunitaria.
+- El pico de RSS de 1,29–1,89 GB debe tenerse en cuenta en contenedores con límites de memoria ajustados.
+- No se dispone de información sobre sesgos del modelo ni sobre su comportamiento con consultas ambiguas más allá de la clase de veredicto `AMBIGUOUS`/`UNANSWERABLE`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx
-- Repositorio SLMAgents: https://github.com/t00114218-stack/SLMAgents
-- Modelo base: https://huggingface.co/mixedbread-ai/mxbai-embed-large-v1
+- Hugging Face (esta variante ONNX INT8): https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx
+- Modelo base SafeTensors FP16: https://huggingface.co/slmagents/slm-hspnet-sentence-pointer
+- Variante GGUF: https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-gguf
+- Variante MLX 8-bit: https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-mlx-8bit
+- Variante ONNX FP16: https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx-fp16
+- Repositorio SLMAgents 2.1: https://github.com/t00114218-stack/SLMAgents

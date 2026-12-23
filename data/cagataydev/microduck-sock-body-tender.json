@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "cagataydev/microduck-sock-body-tender",
+  "slug": "cagataydev-microduck-sock-body-tender",
+  "author": "cagataydev",
+  "url": "https://huggingface.co/cagataydev/microduck-sock-body-tender",
+  "created_at": "2026-12-23T11:40:14.000Z",
+  "updated_at": "2026-12-23T11:40:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [],
+  "tags": [
+    "microduck",
+    "onnx",
+    "mujoco",
+    "simulation",
+    "robotics",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2508295,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Download Windows 11 - microsoft.com",
+      "url": "https://www.microsoft.com/en-us/software-download/windows11?msockid=10b7194e77536856305c017676686918",
+      "snippet": "You have a Windows 10/11 license. Your PC must have Windows 10, version 2004 or higher installed to run Installation Assistant. …"
+    },
+    {
+      "title": "Télécharger Windows 11 - microsoft.com",
+      "url": "https://www.microsoft.com/fr-fr/software-download/windows11?msockid=10b7194e77536856305c017676686918",
+      "snippet": "Télécharger Windows 11 (Version actuelle : Mise à jour Windows 11 2026 l Version 26H2) Voici 3 options d’installation et de création …"
+    }
+  ]
+}

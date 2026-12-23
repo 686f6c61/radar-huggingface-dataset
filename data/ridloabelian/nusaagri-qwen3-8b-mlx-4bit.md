@@ -2,86 +2,91 @@
 
 ## Resumen
 
-NusaAgri-8B v1.0 (MLX 4-bit) es la version cuantizada para Apple Silicon del modelo NusaAgri-8B v1.0, un LLM especializado en agronomia indonesia (gestion integrada de plagas, acuicultura y meteorologia maritima del BMKG). Lo desarrolla el usuario ridloabelian como parte del ecosistema NusaStack, orientado a IA soberana indonesia. El modelo se obtiene fusionando el adaptador PEFT LoRA `ridloabelian/nusaagri-qwen3-8b-lora` sobre el modelo base `Qwen/Qwen3-8B` mediante `merge_and_unload`, y posteriormente cuantizando con `mlx_lm.convert` a 4 bits con grupo de cuantizacion de 64.
+NusaAgri-8B v1.0 (MLX 4-bit) es una cuantización en 4 bits para Apple Silicon del modelo NusaAgri-8B v1.0, un LLM especializado en agronomía indonesia (gestión integrada de plagas, acuicultura y meteorología marítima del BMKG). Lo desarrolla el autor ridloabelian y se obtiene fusionando el modelo base Qwen/Qwen3-8B (licencia Apache-2.0) con el adaptador PEFT LoRA ridloabelian/nusaagri-qwen3-8b-lora mediante `mlx_lm.convert`.
 
-La relevancia de esta variante concreta es su formato: pesos MLX 4-bit en safetensors, pensados para ejecutarse en chips Apple Silicon con memoria unificada, con un minimo declarado de unos 6 GB de memoria y recomendacion de Mac con 16 GB o mas para contextos largos. El repositorio ocupa 4,6 GB y la licencia es Apache-2.0, heredada del modelo base Qwen3-8B. El modelo esta orientado a generacion de texto conversacional en indonesio e ingles, con dominio tecnico especifico en agricultura y asuntos maritimos indonesios.
+El modelo está pensado para inferencia local en Macs con chip Apple Silicon, con un requisito mínimo de unos 6 GB de memoria unificada y una recomendación de 16 GB o más para contextos largos. El repositorio ocupa 4,6 GB y los pesos se distribuyen en formato MLX 4-bit affine safetensors con `q-bits=4` y `q-group-size=64`. Forma parte del ecosistema NusaStack v2.4 y NusaBench 1.0, descrito en el informe técnico arXiv:2612.31735.
+
+Su relevancia actual radica en ofrecer un modelo de dominio agrícola en indonesio e inglés, ejecutable en hardware de consumo sin GPU dedicada, con alternativas publicadas en GGUF/Ollama y un espacio de demostración interactivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3-8B; detalles internos no disponibles en la informacion proporcionada) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se infiere a partir del tamano de pesos) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | MLX 4-bit affine safetensors, `q-bits=4`, `q-group-size=64` |
-| Idiomas soportados | Indonesio (id), ingles (en) |
+| Arquitectura | Transformer (Qwen3), cuantizado a 4 bits en MLX |
+| Parametros totales | No disponible (modelo base Qwen3-8B; el recuento de parámetros del repo no está verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | MLX 4-bit affine (`q-bits=4`, `q-group-size=64`); existe variante GGUF `Q4_K_M` en otro repo |
+| Idiomas soportados | Indonesio (id) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (MLX 4-bit) |
+| Formato de pesos | Safetensors MLX 4-bit (librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen/Qwen3-8B, un transformer de la familia Qwen3, sobre el que se aplico un ajuste fino con LoRA (adaptador PEFT `ridloabelian/nusaagri-qwen3-8b-lora`) y posteriormente se fusiono con `merge_and_unload`. El resultado se convirtio al formato MLX 4-bit mediante `mlx_lm.convert` con cuantizacion affine de 4 bits y tamano de grupo 64. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO.
+El modelo deriva de Qwen/Qwen3-8B, un transformer decoder-only de la familia Qwen3, al que se le aplicó un ajuste fino con un adaptador PEFT LoRA (ridloabelian/nusaagri-qwen3-8b-lora) orientado a agronomía indonesia, acuicultura y meteorología marítima. Posteriormente, el adaptador se fusionó con `merge_and_unload` y el resultado se cuantizó a 4 bits con `mlx_lm.convert` usando grupos de 64 pesos.
 
-El autor referencia un dataset de evaluacion propio, `ridloabelian/nusaagri-bench`, y publica artefactos de verificacion en el repositorio: un test de humo de inferencia (`mlx_smoke_test.txt`) y sumas de verificacion (`checksums.sha256`). La especializacion declarada cubre agronomia indonesia (PHT/IPM, es decir, gestion integrada de plagas), acuicultura y meteorologia maritima del BMKG.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. El autor publica un dataset de evaluación asociado (ridloabelian/nusaagri-bench) y un informe técnico (arXiv:2612.31735) que describe el ecosistema NusaStack y los benchmarks NusaBench 1.0, pero los detalles de entrenamiento no aparecen en la model card.
 
 ## Capacidades
 
-- Generacion de texto conversacional en indonesio e ingles.
-- Conocimiento especializado en agronomia indonesia: gestion integrada de plagas (PHT/IPM), cultivos (se menciona explicitamente el control del saltahojas marron en arrozales), acuicultura y meteorologia maritima del BMKG.
-- Razonamiento tecnico y respuesta a preguntas de dominio en los ambitos anteriores.
-- Ejecucion local en Apple Silicon mediante la libreria `mlx-lm` (comandos `mlx_lm.generate` y `mlx_lm.chat`).
-- No se documenta en la informacion proporcionada soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Generación de texto conversacional en indonesio e inglés.
+- Conocimiento de dominio agronómico: gestión integrada de plagas (PHT/IPM), cultivos como el arroz y plagas como el wereng batang coklat.
+- Conocimiento de acuicultura y de meteorología marítima del BMKG.
+- Inferencia local en Apple Silicon mediante `mlx-lm` (generación y modo chat).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia tecnica agronomica en campo: un agricultor o extensionista consulta en indonesio sobre control integrado de plagas en arroz, y el modelo responde con recomendaciones de PHT/IPM gracias a su ajuste especifico sobre datos del dominio.
-- Soporte a acuicultura: consultas sobre practicas de cultivo acuicola en indonesio, aprovechando el ajuste del modelo en este ambito.
-- Informacion meteorologica maritima: interpretacion de avisos y datos del BMKG para navegacion o actividades pesqueras, en indonesio.
-- Despliegue local en portatiles Mac: inferencia offline en equipos Apple Silicon con 16 GB o mas de memoria unificada, util en zonas rurales o con conectividad limitada donde no es viable depender de APIs en la nube.
-- Chatbot de extension agraria: conversaciones multi-turno con `mlx_lm.chat` para atender consultas recurrentes de productores, con la ventaja de que los datos no salen del dispositivo.
-- Evaluacion y desarrollo de ecosistemas de IA soberana: uso como base para experimentos sobre el dataset `nusaagri-bench` y para comparar el rendimiento de la cuantizacion MLX 4-bit frente a la variante GGUF Q4_K_M del mismo modelo.
+- Asistencia agronómica en campo: un técnico agrícola consulta en indonesio sobre el control del wereng batang coklat en arrozales y recibe recomendaciones de PHT; el ajuste LoRA en dominio agrícola y el soporte nativo de indonesio lo hacen adecuado para este escenario.
+- Consultas de acuicultura: piscicultores plantean dudas sobre manejo de cultivos acuícolas en indonesio, aprovechando el ajuste específico del adaptador.
+- Información meteorológica marítima: pescadores o gestores consultan interpretaciones de datos del BMKG en indonesio, dado el entrenamiento del adaptador en esta temática.
+- Despliegue local en portátiles Mac: investigadores y desarrolladores ejecutan el modelo en un Mac con 16 GB de memoria unificada sin GPU dedicada, gracias a la cuantización MLX 4-bit de ~6 GB mínimos.
+- Evaluación de modelos de dominio: investigadores usan el modelo junto con el dataset nusaagri-bench para medir rendimiento en tareas agrícolas en indonesio.
+- Prototipado en el espacio interactivo: el playground de Hugging Face permite probar el modelo sin instalación local antes de integrarlo en una aplicación.
+- Aplicaciones educativas bilingües: materiales de formación agraria en indonesio e inglés generados o resumidos con el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el dataset ridloabelian/nusaagri-bench y el informe arXiv:2612.31735, pero no incluye cifras de evaluación en el repositorio.
 
 ## Requisitos de hardware
 
-- Memoria minima declarada por el autor: aproximadamente 6 GB de memoria unificada; se recomienda un Mac con 16 GB o mas para contextos largos.
-- Plataforma objetivo: Apple Silicon (chips M de Apple) con la libreria MLX; no es un formato pensado para GPUs NVIDIA.
-- No cabe en GPUs consumer NVIDIA en este formato (MLX es especifico de Apple Silicon); para esas plataformas el autor publica una variante GGUF Q4_K_M (`ridloabelian/nusaagri-qwen3-8b-gguf`).
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`, `mlx_lm.chat`); para la variante GGUF, Ollama segun indica el autor.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria mínima estimada: ~6 GB de memoria unificada según la model card; se recomienda un Mac con 16 GB o más para contextos largos.
+- Hardware objetivo: Apple Silicon (MLX). No está pensado para GPU NVIDIA/AMD en este formato.
+- Tamaño del repositorio: 4,6 GB.
+- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate` y `mlx_lm.chat`); existe una variante GGUF `Q4_K_M` en ridloabelian/nusaagri-qwen3-8b-gguf para Ollama y llama.cpp.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| NusaAgri-8B MLX 4-bit (este modelo) | No disponible (base Qwen3-8B) | No disponible | MLX 4-bit safetensors | Apache-2.0 | Especializado en agronomia y meteorologia maritima indonesia; solo Apple Silicon |
-| Qwen/Qwen3-8B | 8B (segun nombre del modelo base) | No disponible en la informacion proporcionada | Safetensors (formato original) | Apache-2.0 | Modelo base generalista; sin especializacion en dominio indonesio |
-| NusaAgri-8B GGUF Q4_K_M | No disponible | No disponible | GGUF Q4_K_M | Apache-2.0 | Misma especializacion, orientado a Ollama y GPUs/CPU |
+| NusaAgri-8B MLX 4-bit | Base Qwen3-8B (recuento no verificado) | No disponible | Apache-2.0 | MLX 4-bit safetensors | Ajuste LoRA en agronomía indonesia, solo Apple Silicon |
+| NusaAgri-8B GGUF Q4_K_M | Base Qwen3-8B | No disponible | Apache-2.0 | GGUF Q4_K_M | Misma familia, para Ollama/llama.cpp |
+| Qwen/Qwen3-8B | ~8B (según nombre del modelo) | No disponible en esta ficha | Apache-2.0 | Safetensors | Modelo base generalista, sin ajuste agrícola |
+| NusaAgri-8B LoRA | Base Qwen3-8B | No disponible | Apache-2.0 | Adaptador PEFT | Adaptador sin cuantizar, requiere el base |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en un dominio concreto (agronomia, acuicultura y meteorologia maritima indonesia); su utilidad fuera de ese ambito no esta documentada y puede ser inferior a la del modelo base generalista.
-- Riesgo de alucinacion en recomendaciones tecnicas agricolas o maritimas: no se documenta ningun mecanismo de verificacion ni datos de evaluacion que cuantifiquen la fiabilidad.
-- Cobertura linguistica limitada a indonesio e ingles; no se declara soporte de otros idiomas, incluido el castellano.
-- La cuantizacion a 4 bits con grupo de 64 introduce perdida de precision respecto al modelo fusionado en precision completa; no se publican metricas de esa degradacion.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben respetarse las condiciones de atribucion y aviso de la licencia; el modelo deriva de Qwen/Qwen3-8B y de un adaptador LoRA del mismo autor.
-- El recuento de parametros del repositorio no esta verificado y no debe inferirse del tamano de pesos (4,6 GB) para estimar requisitos de memoria.
-- Formato MLX exclusivo de Apple Silicon: no es desplegable directamente en infraestructura NVIDIA o en servidores x86 sin recurrir a otras variantes del modelo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia publica de uso en produccion ni de validacion independiente.
+- Dominio restringido: el ajuste se centra en agronomía indonesia, acuicultura y meteorología marítima; fuera de ese ámbito el rendimiento puede degradarse respecto al modelo base.
+- Idiomas limitados a indonesio e inglés; no se garantiza calidad en castellano u otros idiomas.
+- Riesgo de alucinación en recomendaciones técnicas agrícolas; no debe usarse como única fuente en decisiones críticas de cultivo o seguridad marítima.
+- La cuantización a 4 bits puede introducir pérdida de precisión frente al modelo fusionado en precisión completa.
+- Exclusivo de Apple Silicon en este formato; para otros entornos debe usarse la variante GGUF u otra.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-8B y del dataset de evaluación asociado.
+- No se documentan capacidades de tool calling ni de agentes, lo que limita su integración en pipelines automatizados complejos.
+- El recuento de parámetros del repositorio no está verificado; no deben inferirse tamaños de pesos ni VRAM a partir de él.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusaagri-qwen3-8b-mlx-4bit
-- Adaptador PEFT LoRA: https://huggingface.co/ridloabelian/nusaagri-qwen3-8b-lora
-- Variante GGUF + Ollama (Q4_K_M): https://huggingface.co/ridloabelian/nusaagri-qwen3-8b-gguf
-- Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusaagri-bench
-- Space de playground interactivo: https://huggingface.co/spaces/ridloabelian/nusaagri-playground
-- Coleccion NusaStack: https://huggingface.co/collections/ridloabelian/nusastack-sovereign-indonesian-ai-ecosystem-6b1a3696a86cd3f073295032
-- Coleccion Local LLM & Edge Quantization: https://huggingface.co/collections/ridloabelian/local-llm-and-edge-quantization-6b122280f52a0da39242f84c
+- Adaptador LoRA: https://huggingface.co/ridloabelian/nusaagri-qwen3-8b-lora
+- Variante GGUF: https://huggingface.co/ridloabelian/nusaagri-qwen3-8b-gguf
+- Dataset de evaluación: https://huggingface.co/datasets/ridloabelian/nusaagri-bench
+- Espacio interactivo: https://huggingface.co/spaces/ridloabelian/nusaagri-playground
+- Colección NusaStack: https://huggingface.co/collections/ridloabelian/nusastack-sovereign-indonesian-ai-ecosystem-6b1a3696a86cd3f073295032
+- Colección Local LLM & Edge Quantization: https://huggingface.co/collections/ridloabelian/local-llm-and-edge-quantization-6b122280f52a0da39242f84c
+- Informe técnico: https://arxiv.org/abs/2612.31735
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

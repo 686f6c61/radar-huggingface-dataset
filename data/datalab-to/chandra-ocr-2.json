@@ -24,11 +24,10 @@
     "license:openrail",
     "eval-results",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 623,
-  "downloads_30d": 850416,
+  "downloads_30d": 826471,
   "trending_score": 10,
   "parameters": 5295564288,
   "parameters_human": "5.30B",

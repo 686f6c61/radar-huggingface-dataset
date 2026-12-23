@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Polaris-4B-Preview es un modelo de razonamiento denso de aproximadamente 4.000 millones de parametros desarrollado por POLARIS-Project y distribuido en formato LiteRT-LM por la comunidad litert-community. Se construye sobre Qwen3-4B (arquitectura transformer densa, licencia Apache-2.0) y se ha sometido a un post-entrenamiento con aprendizaje por refuerzo orientado a matematicas de competicion. El modelo razona internamente dentro de un bloque `` antes de emitir la respuesta final, lo que lo convierte en un razonador especializado en problemas de cadena larga.
+Polaris-4B-Preview es un modelo de razonamiento de 4.000 millones de parametros desarrollado por POLARIS-Project y distribuido en este repositorio por litert-community en formato LiteRT-LM (`.litertlm`) para inferencia en dispositivo. Esta construido sobre Qwen3-4B (arquitectura transformer densa `qwen3`, licencia Apache-2.0) y ha sido ajustado mediante post-entrenamiento con aprendizaje por refuerzo, orientado a matematicas de competicion. Antes de responder, el modelo resuelve el problema dentro de una cadena de razonamiento delimitada por etiquetas think.
 
-La relevancia de esta ficha concreta reside en su empaquetado: el repositorio publica `model.litertlm`, un bundle de 2,48 GB con pesos cuantizados a int4 por bloques (block 128) mas OCTAV con clipping optimo y simetrico, embedding en INT8 y tokenizador y plantilla ChatML incluidos. Esto permite ejecutar el modelo completamente en dispositivos de borde (telefonos Android, Raspberry Pi 5, Mac con GPU) mediante el runtime LiteRT-LM de Google, sin necesidad de infraestructura de servidor.
+Su relevancia actual radica en que consigue cifras de referencia en AIME (81,2 en AIME24 y 79,4 en AIME25) con solo ~4B de parametros, lo que lo situa en el rango de razonadores frontera mucho mayores, pero ejecutandose integramente en un telefono. El repositorio ofrece una version cuantizada a int4 en bloque (bloque 128) con recorte optimo OCTAV, embeddings en INT8 y una ventana de contexto de 4.096 tokens en la cache KV. El archivo `model.litertlm` ocupa 2,48 GB y se ejecuta con el runtime LiteRT-LM de Google.
 
-El modelo declara un contexto de 4.096 tokens (cache KV) y esta pensado para escenarios on-device donde la privacidad y la ausencia de red son requisitos. Su rendimiento declarado en AIME24 (81,2) y AIME25 (79,4) lo situa, segun la model card, en el rango de razonadores frontera mucho mas grandes, a costa de un consumo de tokens elevado durante el razonamiento.
+El modelo esta pensado para despliegue en el borde (moviles, Raspberry Pi, Mac con GPU) mediante el runtime LiteRT-LM, con mediciones publicadas en Galaxy S26, Pixel 11 Pro, Mac Studio M4 Max y Raspberry Pi 5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-4B) con post-entrenamiento RL |
-| Parametros totales | ~4B (aproximadamente 4.000 millones) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 4.096 tokens (cache KV del bundle LiteRT-LM) |
-| Tipos de cuantizacion | int4 por bloques (block 128) + OCTAV optimal-clipping, simetrico; embedding INT8 |
-| Idiomas soportados | no disponible (la model card no detalla cobertura linguistica) |
+| Arquitectura | Transformer denso (base Qwen3-4B, familia `qwen3`) |
+| Parametros totales | ~4B |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (cache KV del archivo `.litertlm`) |
+| Tipos de cuantizacion | int4 en bloque (bloque 128) + OCTAV optimal-clipping, simetrica; embeddings INT8 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM); modelo base original en safetensors en POLARIS-Project/Polaris-4B-Preview |
+| Formato de pesos | LiteRT-LM (`.litertlm`); el modelo base esta en safetensors en POLARIS-Project/Polaris-4B-Preview |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de tipo `qwen3` con aproximadamente 4.000 millones de parametros, sobre el que POLARIS-Project aplico un post-entrenamiento con aprendizaje por refuerzo (RL post-training) especificamente orientado a matematicas de competicion. La model card indica que el modelo "trabaja el problema" dentro de un bloque `` antes de responder, lo que implica un modo de razonamiento explicito con cadenas de pensamiento largas. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas concretas como DPO.
+El modelo parte de Qwen3-4B, un transformer denso de la familia `qwen3` con licencia Apache-2.0, y ha sido post-entrenado con aprendizaje por refuerzo (RL post-training) por POLARIS-Project, con foco especifico en matematicas de competicion. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas concretas de RLHF o DPO; esos datos no estan disponibles.
 
-La contribucion tecnica del repositorio de litert-community es la conversion al formato `.litertlm` para el runtime LiteRT-LM. El bundle aplica cuantizacion int4 por bloques de 128 elementos con clipping optimo OCTAV y simetria, mantiene el embedding en INT8 y externaliza el embedding para que cada seccion del archivo quede por debajo de 2 GiB (requisito que permitia la carga en iOS en versiones anteriores). El 16 de noviembre de 2026 se reemplazo `model.litertlm` por una version cuyo grafo de prefill/decode esta reescrito para GPU, sin modificar ningun peso. El bundle incluye tokenizador y plantilla de prompt ChatML (`<|im_start|>role\n … <|im_end|>`).
+La innovacion principal de esta distribucion es la conversion al formato LiteRT-LM para ejecucion en dispositivo. La cuantizacion combina int4 en bloque de tamano 128 con recorte optimo OCTAV y embeddings en INT8, manteniendo cada seccion del archivo por debajo de 2 GiB (lo que permitio que versiones anteriores cargaran en iOS). El 16 de noviembre de 2026 el archivo `model.litertlm` se sustituyo por una version cuyo grafo de prefill/decode se reescribio para GPU, sin cambiar ningun peso; segun la model card, esa version decodifica entre 1,51 y 1,52 veces mas rapido y hace prefill entre 1,35 y 1,42 veces mas rapido en la GPU del Galaxy S26 respecto al archivo anterior.
 
 ## Capacidades
 
-- Razonamiento matematico de competicion con cadena de pensamiento explicita en ``.
-- Generacion de texto general y respuesta a instrucciones mediante plantilla ChatML.
-- Razonamiento multi-paso para problemas de cadena larga (el modelo "piensa" antes de responder).
-- Inferencia on-device con el runtime LiteRT-LM en GPU (WebGPU, GPU movil) y CPU.
-- Ejecucion en navegador mediante la demo web de LiteRT-LM con WebGPU.
-- No se documenta en la informacion disponible soporte de tool calling, function calling, vision, audio ni capacidades de agente.
+- Generacion de texto con razonamiento explicito en cadena: el modelo resuelve el problema dentro de etiquetas think antes de dar la respuesta final.
+- Razonamiento matematico de competicion (AIME24 y AIME25), su especialidad declarada.
+- Razonamiento multi-paso, segun la naturaleza de su entrenamiento con RL para problemas complejos.
+- Ejecucion en dispositivo en moviles y sistemas embebidos mediante LiteRT-LM.
+- Demo web en navegador con WebGPU (carga `model.litertlm` de la rama `web`, 2,47 GB de descarga).
+- No se menciona soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues en la informacion disponible.
 
 ## Casos de uso
 
-- Tutoria matematica offline en el movil: el modelo resuelve problemas de competicion paso a paso dentro del bloque de pensamiento, sin conexion de red, aprovechando su rendimiento declarado en AIME y su empaquetado int4 de 2,48 GB que cabe en almacenamiento de telefono.
-- Asistente de estudio en Raspberry Pi 5: con 1,5 tok/s de decodificacion y 25,66 s de TTFT medidos en CPU a 4 hilos, es viable para consultas puntuales de razonamiento donde la latencia no es critica, por ejemplo en un aula o laboratorio sin infraestructura.
-- Demo interactiva en navegador: la demo web de LiteRT-LM carga el bundle desde la rama `web` (2,47 GB) y ejecuta con WebGPU, util para validar el modelo antes de integrarlo en una aplicacion.
-- Verificacion de razonamiento en pipelines de evaluacion: dado su modo de pensamiento explicito, sirve para generar cadenas de solucion auditables en conjuntos de problemas matematicos, con la advertencia de que el contexto de 4.096 tokens puede agotarse en problemas largos.
-- Prototipado de aplicaciones edge con privacidad: al ejecutarse completamente en dispositivo, es adecuado para escenarios donde los datos del usuario no deben salir del terminal (por ejemplo, ejercicios con datos personales).
-- Pruebas de integracion de LiteRT-LM en Android: el repositorio documenta el rendimiento en Galaxy S26 y Pixel 11 Pro, lo que lo convierte en una referencia practica para medir la ruta GPU de LiteRT-LM en telefonos (requiere LiteRT-LM 0.19.0 o superior en Android).
-- Evaluacion comparativa de cuantizacion int4 en el borde: el repositorio publica mediciones de prefill, decode, TTFT y consumo de memoria GPU (`kgsl_page_alloc`) entre versiones del archivo, util para estudiar el impacto de la reescritura de grafos en el rendimiento.
+- Resolucion de problemas matematicos de competicion en el dispositivo: el modelo esta ajustado especificamente para AIME y problemas de razonamiento matematico, con una cadena de pensamiento que puede inspeccionarse antes de la respuesta final.
+- Tutoria matematica offline en movil: al ejecutarse con LiteRT-LM en un telefono (20,3 tok/s de decodificacion en la GPU del Galaxy S26), permite asistencia matematica sin conexion ni envio de datos a la nube.
+- Asistente de razonamiento en Raspberry Pi 5: con 1,5 tok/s de decodificacion y 11 tok/s de prefill en CPU de 4 hilos, es viable para consultas puntuales en entornos embebidos o educativos.
+- Demo interactiva en navegador: la rama `web` del repositorio permite probar el modelo con WebGPU sin instalacion local, util para evaluacion rapida y demostraciones.
+- Integracion en aplicaciones de escritorio en Apple Silicon: en un Mac Studio M4 Max con GPU alcanza 68,9 tok/s de decodificacion, 971 tok/s de prefill y 278 ms de TTFT, adecuado para prototipos locales de razonamiento.
+- Evaluacion de pipelines de razonamiento en el borde: util para investigadores que comparan el rendimiento de modelos de razonamiento cuantizados en distintos dispositivos (movil, SBC, escritorio) con el runtime LiteRT-LM.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo base (segun la model card de este repositorio):
+Rendimiento declarado en la model card (segun el autor del modelo base):
 
-| Benchmark | Resultado |
+| Benchmark | Polaris-4B-Preview |
 |---|---|
 | AIME24 | 81,2 |
 | AIME25 | 79,4 |
 
-Mediciones on-device publicadas en la model card:
+Mediciones en dispositivo publicadas en la model card:
 
-| Dispositivo | Runtime y backend | Decode | Prefill | TTFT |
-|---|---|---|---|---|
-| Mac Studio M4 Max | LiteRT-LM 0.14.0, GPU | 68,9 tok/s | 971 tok/s | 278 ms |
-| Raspberry Pi 5 | LiteRT-LM 0.16.1, CPU 4 hilos | 1,5 tok/s | 11 tok/s | 25,66 s |
-| Galaxy S26 | LiteRT-LM 0.19.0, GPU | 20,3 tok/s | 170 tok/s (1.024 tokens) | no disponible |
+| Dispositivo | Runtime | Backend | Decode | Prefill | TTFT |
+|---|---|---|---|---|---|
+| Mac Studio M4 Max | LiteRT-LM 0.14.0 | GPU | 68,9 tok/s | 971 tok/s | 278 ms |
+| Raspberry Pi 5 | LiteRT-LM 0.16.1 | CPU, 4 hilos | 1,5 tok/s | 11 tok/s | 25,66 s |
+| Galaxy S26 | LiteRT-LM v0.19.0 | GPU | 20,3 tok/s | 170 tok/s | no disponible |
 
-Notas de las mediciones: en Galaxy S26 y Pixel 11 Pro, el archivo del 16-11-2026 decodifico entre 1,51 y 1,52 veces mas rapido y prefilo entre 1,35 y 1,42 veces mas rapido que el archivo anterior en Galaxy S26 GPU (1,34-1,46 y 1,17-1,27 en Pixel 11 Pro). En Galaxy S26 CPU, el pico de proceso (`VmHWM`) fue 0,93-0,95 GB superior (5,04 GB frente a 4,09-4,11 GB). No se han publicado resultados de benchmarks comparativos adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Nota: las mediciones de Mac y Raspberry Pi se tomaron con archivos anteriores al publicado el 16 de noviembre de 2026. En el Galaxy S26, el archivo actual decodifica 1,51-1,52 veces mas rapido y hace prefill 1,35-1,42 veces mas rapido que el archivo anterior; en el Pixel 11 Pro, 1,34-1,46 veces mas rapido en decodificacion y 1,17-1,27 en prefill. No se han publicado resultados de benchmarks comparativos adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el bundle `model.litertlm` ocupa 2,48 GB en disco. En Galaxy S26 GPU, el contador de asignacion GPU del telefono (`kgsl_page_alloc`) subio 4,82-4,83 GB durante la ejecucion; en CPU, el pico de proceso fue de 5,04 GB.
-- GPU recomendadas: GPU integrada de Mac Studio M4 Max (68,9 tok/s de decode medidos); GPU moviles de Galaxy S26 y Pixel 11 Pro; cualquier GPU compatible con WebGPU para la demo de navegador.
-- CPU: Raspberry Pi 5 con 4 hilos funciona (1,5 tok/s de decode), aunque con TTFT de 25,66 s.
-- Cabe en GPU de consumo: si, en el sentido de que el modelo esta disenado para GPU integradas y moviles; no se han publicado mediciones en RTX 4090, A100 o H100.
-- Opciones de despliegue: runtime LiteRT-LM (CLI `litert-lm run`, `litert_lm_main` con `--backend gpu`), demo web con WebGPU, integracion Android (requiere LiteRT-LM 0.19.0 o superior para la ruta GPU).
-- Latencia y throughput: ver tabla de benchmarks. En Mac con `--backend gpu`, una ejecucion de ejemplo tardo 38 s frente a 208 s en CPU.
+- VRAM/RAM para inferencia: el archivo `model.litertlm` ocupa 2,48 GB (2,3 GiB segun el CLI). En CPU del Galaxy S26 el pico de proceso (`VmHWM`) fue de 5,04 GB; en GPU, la asignacion GPU del telefono (`kgsl_page_alloc`) subio 4,82-4,83 GB.
+- GPU recomendadas: GPU integrada de moviles (Galaxy S26, Pixel 11 Pro), GPU de Mac Studio M4 Max; no se mencionan A100, H100 ni RTX 4090 en la informacion disponible.
+- Cabe en hardware de consumo: si, en telefonos de gama alta, Raspberry Pi 5 y Mac con Apple Silicon; no hay datos de ejecucion en GPU de escritorio dedicada.
+- Opciones de despliegue: LiteRT-LM (CLI `litert-lm` 0.19.0-0.19.2; en Android el camino GPU requiere 0.19.0 o superior) y demo web con WebGPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (68,9 tok/s en M4 Max GPU; 20,3 tok/s en Galaxy S26 GPU; 1,5 tok/s en Raspberry Pi 5 CPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Polaris-4B-Preview (LiteRT-LM) | ~4B denso | 4.096 tokens | Razonamiento matematico RL, on-device | Apache-2.0 | Hugging Face (litert-community y POLARIS-Project) |
-| Qwen3-4B (modelo base) | ~4B denso | no disponible en esta ficha | Modelo generalista | Apache-2.0 | Hugging Face |
-| Alternativas on-device de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Polaris-4B-Preview (LiteRT-LM) | ~4B | 4096 | AIME24 81,2 / AIME25 79,4 | Apache-2.0 | Hugging Face (litert-community) |
+| Qwen3-4B (modelo base) | ~4B | no disponible | no disponible en la informacion | Apache-2.0 | Hugging Face |
+| Otros razonadores frontera de mayor tamano | no disponible | no disponible | rango comparable segun la model card | no disponible | no disponible |
 
-La informacion proporcionada no incluye datos de rendimiento de modelos comparables, por lo que no es posible establecer una comparacion cuantitativa con alternativas de la misma categoria.
+La model card afirma que las cifras AIME de Polaris-4B estan "en el rango de razonadores frontera mucho mayores", pero no proporciona nombres ni cifras concretas de esos modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 4.096 tokens: en la propia model card se documenta que, con una pregunta de competicion como prompt, el pensamiento agoto el contexto y no se emitio respuesta. Es imprescindible reservar presupuesto de tokens para el bloque de razonamiento.
-- El flag `--thinking false` no desactivo el pensamiento con litert-lm 0.19.2; hay que asumir que el modelo siempre genera cadena de pensamiento y dimensionar el limite de tokens en consecuencia.
-- Riesgo de alucinacion: no se documentan evaluaciones de veracidad fuera de matematicas; el modelo esta optimizado para problemas de competicion, no para aritmetica escolar ni para conocimiento general.
-- Cobertura linguistica no documentada: la model card no especifica idiomas soportados.
-- Cache del CLI: litert-lm (0.14.0 a 0.19.2) reutiliza un `model.litertlm` descargado previamente sin verificarlo contra el repositorio, por lo que una copia antigua o una descarga incompleta puede quedar en uso; hay que borrar el archivo y volver a ejecutar.
-- En Android, la ruta GPU requiere LiteRT-LM 0.19.0 o superior.
-- El archivo actual (16-11-2026) solo se ha probado con LiteRT-LM 0.19.0 (telefonos y Mac) y 0.19.1-0.19.2 (Mac); no se ha ejecutado en iOS.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base (Qwen3-4B, tambien Apache-2.0) y citar adecuadamente.
-- Para produccion, validar el rendimiento real en el dispositivo objetivo: las cifras publicadas corresponden a hardware y versiones de runtime concretas y varian significativamente entre CPU y GPU.
+- Riesgo de alucinacion y errores de copia en prompts largos: en GPU con ajustes por defecto, el archivo puede copiar mal numeros largos o caer en repeticiones sin dar error cuando el prompt supera unos 2.048 tokens (incluyendo texto de sistema y turnos previos en chat); la model card recomienda usar CPU para prompts largos.
+- Contexto limitado a 4.096 tokens: con una pregunta de competicion, el CLI imprimio solo un pensamiento cortado a mitad de frase sin respuesta, porque el razonamiento agoto la ventana.
+- El modo de pensamiento no se puede desactivar con `--thinking false` en litert-lm 0.19.2, por lo que conviene fijar un limite alto de tokens.
+- Cache del CLI: litert-lm (0.14.0-0.19.2) reutiliza un `model.litertlm` descargado previamente sin verificar contra el repositorio, por lo que copias antiguas o descargas incompletas siguen usandose.
+- Compatibilidad de runtime restringida: el archivo actual solo se ha probado con LiteRT-LM 0.19.0 (moviles y Mac) y 0.19.1-0.19.2 (Mac); no se ha probado en iOS.
+- Idiomas soportados no disponibles: no hay informacion sobre cobertura multilingue.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-4B y del runtime LiteRT-LM.
+- El archivo de la rama `web` (2,47 GB) es una version anterior a la sustitucion del 16 de noviembre de 2026, con el rendimiento y las limitaciones de esa version.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/Polaris-4B-Preview
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/Polaris-4B-Preview
 - Modelo base: https://huggingface.co/POLARIS-Project/Polaris-4B-Preview
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Demo web de chat LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Polaris-4B-Preview
-- Ficha de mediciones edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/polaris-4b/CARD.md
+- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Polaris-4B-Preview
+- Registro de mediciones edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/polaris-4b/CARD.md

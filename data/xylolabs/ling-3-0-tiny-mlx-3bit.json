@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-3bit",
   "created_at": "2026-12-11T20:42:56.000Z",
-  "updated_at": "2026-12-20T15:50:29.000Z",
+  "updated_at": "2026-12-22T09:29:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 354,
+  "downloads_30d": 363,
   "trending_score": 0,
   "parameters": 7893392800,
   "parameters_human": "7.89B",

@@ -18,11 +18,11 @@
     "drafter",
     "custom_code",
     "base_model:open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom",
-    "base_model:finetune:open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom",
+    "base_model:drafter:open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": 751156225,
   "parameters_human": "751.2M",

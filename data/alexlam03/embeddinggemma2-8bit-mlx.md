@@ -2,87 +2,97 @@
 
 ## Resumen
 
-EmbeddingGemma2-8bit-mlx es una redistribucion del checkpoint cuantizado a 8 bits en formato MLX del modelo de embeddings EmbeddingGemma 2 de Google, publicado por el usuario alexLam03. No se trata de un modelo nuevo ni de un reentrenamiento: el autor divide el unico fichero `model.safetensors` de 1,23 GB del repositorio original `mlx-community/embeddinggemma-2-8bit` en tres ficheros independientes (texto, audio y vision), copiando cada tensor byte a byte sin modificar ningun peso.
+EmbeddingGemma2-8bit-mlx es una redistribucion del modelo de embeddings multimodal EmbeddingGemma 2 de Google, convertido a 8 bits para MLX y dividido en tres ficheros de pesos independientes (texto, audio y vision) para reducir el consumo de memoria en Apple Silicon. El autor de esta variante es alexLam03, y el trabajo se limita a reorganizar los tensores del checkpoint `mlx-community/embeddinggemma-2-8bit` sin modificar los pesos: cada tensor es una copia byte a byte del original.
 
-La motivacion es puramente practica: el codificador de texto, que es todo lo que se necesita para generar embeddings de texto, ocupa solo 288,1 MB de los 1,23 GB totales. Al separarlo, la descarga en modo solo texto baja de 1,27 GB a 320,3 MB, lo que facilita el despliegue en dispositivos con poco almacenamiento o ancho de banda, como aplicaciones Swift en macOS/iOS mediante `mlx-swift-lm`.
+El modelo transforma texto, imagenes y audio en vectores de 768 dimensiones para tareas de busqueda semantica, similitud de frases y clustering. La aportacion practica de este repositorio es que el fichero de texto ocupa 288 MB en lugar de los 1234 MB del checkpoint 8-bit empaquetado, con vectores identicos (coseno 0.99993 frente a la version en Python, y metricas de recuperacion identicas en SciFact y XQuAD).
 
-El modelo es relevante para desarrolladores que quieren ejecutar un encoder de embeddings multilingue con torres multimodales opcionales (audio y vision) en el ecosistema MLX de Apple, con cuantizacion affine de 8 bits y grupo de 64, manteniendo identidad numerica con el checkpoint original.
+Es relevante porque permite ejecutar busqueda semantica multilingue en portatiles y equipos Apple Silicon con poca memoria, cargando solo la modalidad que se necesita, y porque el formato MLX se integra con `mlx-vlm` en Python y con `mlx-swift-lm` en aplicaciones nativas de macOS e iOS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de embeddings multimodal con codificador de texto y torres de audio y vision (detalles internos de la arquitectura no disponibles) |
-| Parametros totales | No disponible (el recuento del repo es sin verificar y no se infiere el tamano de pesos a partir de el) |
+| Arquitectura | Encoder de embeddings multimodal (texto, audio, vision) con torres separadas; no disponible el detalle interno de capas |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8-bit affine, group size 64 (codificador de texto y proyeccion de audio); torres de audio y vision en BF16 |
-| Idiomas soportados | Multilingue |
+| Longitud de contexto | No disponible de forma explicita; las mediciones se hicieron con textos truncados a 512 tokens |
+| Tipos de cuantizacion | 8-bit afina (affine, group size 64) para el encoder de texto y la proyeccion de audio; torres de audio y vision en BF16 |
+| Idiomas soportados | Multilingue (sin lista cerrada de idiomas en la informacion disponible) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX); repo de 1,3 GB con `model.safetensors`, `model-audio.safetensors` y `model-vision.safetensors` |
+| Formato de pesos | safetensors para MLX (`model.safetensors`, `model-audio.safetensors`, `model-vision.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es EmbeddingGemma 2 de Google, un encoder de embeddings orientado a similitud semantica (`feature-extraction` / `sentence-similarity`) que produce vectores de 768 dimensiones. El checkpoint redistribuido mantiene la configuracion de cuantizacion del original: `quantization: {group_size: 64, bits: 8, mode: affine}`. El codificador de texto (`language_model.*`, 851 tensores, 288,1 MB) y la proyeccion de audio estan cuantizados a 8 bits, mientras que las torres de audio (`audio_tower.*`, `embed_audio.*`, 754 tensores, 610,6 MB) y vision (`vision_tower.*`, `embed_vision.*`, 211 tensores, 335,5 MB) permanecen en BF16.
+El modelo base, EmbeddingGemma 2 de Google, es un modelo de embeddings multimodal que produce vectores de 768 dimensiones a partir de texto, imagenes y audio. La arquitectura combina un encoder de texto con torres de audio y vision, y una proyeccion que alinea las modalidades en un espacio vectorial comun para tareas de recuperacion y similitud semantica. El pipeline declarado es `feature-extraction` y la libreria de ejecucion es MLX.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica innovacion tecnica documentada en esta ficha es la separacion del checkpoint en ficheros por modalidad, verificada numericamente: con `mlx-vlm` 0.8.5 y MLX 0.33.0, el repositorio dividido produce embeddings de texto identicos al snapshot original (diferencia maxima 0.0) en tres entradas de prueba en ruso e ingles; con `mlx-swift-lm` (commit `dd8fa1f`), la carpeta solo texto con `excludedComponents = [.vision, .audio]` da el mismo vector que cargar los tres ficheros, y coincide con la referencia de `mlx-vlm` con coseno 0.99993.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. Lo que si documenta la model card es el proceso de cuantizacion: el encoder de texto y la proyeccion de audio se cuantizan a 8 bits con cuantizacion afina y tamano de grupo 64, mientras que las torres de audio y vision permanecen en BF16. El modelo fue entrenado con prefijos de tarea especificos (`task: search result | query: ...` y `title: none | text: ...`), que deben mantenerse en inferencia; los prompts para otras tareas estan en `config_sentence_transformers.json`.
 
 ## Capacidades
 
-- Generacion de embeddings de texto de 768 dimensiones para similitud semantica y recuperacion.
-- Soporte multimodal opcional: torres de audio y vision incluidas en ficheros separados para generar embeddings de esas modalidades.
-- Multilingue, con pruebas documentadas en ruso e ingles.
-- Compatible con `mlx-vlm` (Python) y `mlx-swift-lm` (Swift) para despliegue en el ecosistema Apple.
-- Carga selectiva de componentes: se pueden excluir las torres de vision y audio para uso solo texto.
-- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
+- Generacion de embeddings de texto de 768 dimensiones para busqueda semantica, similitud de frases y clustering.
+- Embeddings multimodales: soporta entrada de audio e imagen/video mediante los ficheros `model-audio.safetensors` y `model-vision.safetensors` (el autor verifico que cargan, pero no ejecuto entradas de audio ni de imagen).
+- Recuperacion multilingue: medido en XQuAD en ingles (93,19% top-1) y ruso (90,59% top-1).
+- Prefijos de tarea entrenados para consulta y documento, con prompts adicionales en `config_sentence_transformers.json`.
+- No es un modelo generativo: no soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo de pensamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Busqueda semantica en aplicaciones macOS/iOS: usar solo `model.safetensors` (320,3 MB con tokenizer y JSON) para indexar y consultar documentos en local con `mlx-swift-lm`, sin descargar las torres multimodales.
-- Clasificacion y agrupacion de textos multilingues: calcular embeddings de 768 dimensiones y aplicar clustering o kNN sobre ellos en pipelines de analisis de reseñas o tickets en varios idiomas.
-- Sistemas RAG en dispositivos con almacenamiento limitado: la reduccion de 1,27 GB a 320,3 MB permite empaquetar el encoder de texto en apps de escritorio o moviles sin comprometer la fidelidad numerica respecto al checkpoint original.
-- Recuperacion multimodal de audio: descargar `model-audio.safetensors` (610,6 MB) junto al fichero de texto para generar embeddings de audio y cruzarlos con embeddings de texto en busquedas por similitud.
-- Recuperacion multimodal de imagen: descargar `model-vision.safetensors` (335,5 MB) para obtener embeddings de imagen y combinarlos con los de texto en tareas de recuperacion texto-imagen.
-- Deduplicacion de contenidos: generar embeddings de texto y detectar duplicados o near-duplicates por similitud coseno en corpus multilingues antes de entrenar o indexar.
-- Evaluacion de modelos de embeddings en Python: cargar el repositorio dividido con `mlx-vlm` (`load_embedding_model`) para reproducir exactamente los embeddings del checkpoint `mlx-community/embeddinggemma-2-8bit` en experimentos de comparacion.
+- Busqueda semantica local en portatiles Apple Silicon: cargando solo `model.safetensors` (288 MB), se puede indexar y consultar un corpus de documentos en memoria reducida, con unos 8 ms por consulta en un M4 Pro de 24 GB.
+- Recuperacion aumentada (RAG) en aplicaciones de escritorio: el modelo genera embeddings de consulta y de fragmentos de documento para alimentar un pipeline RAG sin depender de APIs externas, manteniendo los datos en el dispositivo.
+- Busqueda multilingue: con soporte medido en ingles y ruso, permite consultar en un idioma y recuperar pasajes en otro dentro de la misma coleccion indexada.
+- Clustering y deduplicacion de textos: los vectores normalizados de 768 dimensiones sirven para agrupar articulos, tickets o resenas por similitud coseno.
+- Procesamiento por lotes de articulos cientificos: el autor reporta unos 42 abstracts por segundo en lotes de 32, adecuado para indexar corpus de tamanos medios en una sola maquina.
+- Aplicaciones nativas de macOS e iOS: mediante `mlx-swift-lm` se puede integrar el embedder en apps Swift excluyendo las componentes de vision y audio que no se usen.
+- Busqueda multimodal en dispositivos con memoria suficiente: cargando los tres ficheros se pueden generar embeddings de imagen y audio junto a texto, aunque el autor no valido la calidad de esas modalidades.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Build | Pesos en memoria | SciFact, nDCG@10 | XQuAD ingles, top-1 | XQuAD ruso, top-1 |
+|---|---:|---:|---:|---:|
+| Este repositorio, solo fichero de texto | 288 MB | 85,27 | 93,19% | 90,59% |
+| Original 8-bit (`mlx-community/embeddinggemma-2-8bit`) | 1234 MB | 85,27 | 93,19% | 90,59% |
+| BF16 (`mlx-community/embeddinggemma-2-bf16`), todas las entradas | 1489 MB | 85,28 | 93,36% | 90,84% |
+
+Condiciones de medida: mlx-vlm 0.8.6, MLX 0.33.0, textos truncados a 512 tokens, prompts de recuperacion propios del modelo. SciFact: 300 consultas de test sobre 5183 abstracts. XQuAD: 1190 preguntas por idioma, cada una buscada entre los 240 parrafos de ese idioma; top-1 es la frecuencia con la que el parrafo correcto queda primero. La memoria indicada es la de los pesos cargados antes de la primera peticion.
+
+Rendimiento en Apple M4 Pro (24 GB): aproximadamente 8 ms por consulta de busqueda y unos 42 abstracts cientificos por segundo en lotes de 32.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia solo texto: el fichero de pesos ocupa 288,1 MB (320,3 MB con tokenizer y JSON); el consumo real de memoria no esta documentado.
-- VRAM estimada con todas las modalidades: el repositorio completo ocupa 1,3 GB en disco; el consumo en memoria no esta documentado.
-- GPU recomendadas: no disponible. El formato MLX esta orientado a silicio Apple (M1, M2, M3, M4 y posteriores); no se documenta soporte en GPU NVIDIA.
-- Cabe en hardware consumer: si, en equipos Apple con memoria unificada, dado el tamano reducido de los ficheros; no se especifican modelos concretos.
-- Opciones de despliegue: `mlx-vlm` (Python, version 0.8.5 verificada) y `mlx-swift-lm` (Swift, commit `dd8fa1f` verificado). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Memoria para pesos: 288 MB en modo solo texto; 924 MB con texto y vision; 1235 MB con texto y audio; 1235 MB con las tres partes (288 + 611 + 336 MB). La descarga solo de texto con tokenizer son 320 MB.
+- GPU recomendadas: Apple Silicon con MLX (medido en M4 Pro de 24 GB). No hay datos de ejecucion en GPU NVIDIA, AMD ni CPU x86.
+- Cabe en cualquier Mac con Apple Silicon; el modo solo texto es apto incluso para equipos con 8 GB de memoria unificada.
+- Opciones de despliegue: `mlx-vlm` (Python) y `mlx-swift-lm` (Swift). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: unos 8 ms por consulta y unos 42 abstracts por segundo en lotes de 32 en M4 Pro de 24 GB.
+- Para modo solo texto en Python hay que descargar `*.json`, `*.jinja` y `model.safetensors`, y poner `vision_config` y `audio_config` a `null` en `config.json`; en Swift se usa `excludedComponents = [.vision, .audio]`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EmbeddingGemma2-8bit-mlx (este repo) | No disponible | No disponible | Texto, audio, vision (ficheros separados) | Apache-2.0 | Hugging Face, formato MLX |
-| mlx-community/embeddinggemma-2-8bit | No disponible | No disponible | Texto, audio, vision (un solo fichero de 1,23 GB) | Apache-2.0 | Hugging Face, formato MLX |
-| google/embeddinggemma-2 | No disponible | No disponible | Texto, audio, vision | Apache-2.0 | Hugging Face |
+| Modelo | Formato | Pesos en memoria | SciFact nDCG@10 | XQuAD ingles top-1 | Licencia |
+|---|---|---:|---:|---:|---|
+| alexLam03/EmbeddingGemma2-8bit-mlx (solo texto) | MLX safetensors 8-bit | 288 MB | 85,27 | 93,19% | Apache-2.0 |
+| mlx-community/embeddinggemma-2-8bit | MLX safetensors 8-bit | 1234 MB | 85,27 | 93,19% | Apache-2.0 |
+| mlx-community/embeddinggemma-2-bf16 | MLX safetensors BF16 | 1489 MB | 85,28 | 93,36% | Apache-2.0 |
+| google/embeddinggemma-2 | No disponible en la informacion | No disponible | No disponible | No disponible | Apache-2.0 |
 
-La diferencia principal frente a los dos modelos comparables es el empaquetado: este repositorio permite descargar solo la parte de texto (320,3 MB frente a 1,27 GB) sin alterar ningun tensor, con identidad numerica verificada frente al checkpoint de `mlx-community`.
+La comparativa se limita a las variantes del mismo modelo base documentadas en la model card; no hay datos de otros modelos de embeddings de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo produce embeddings; no sirve para generacion de texto, codigo, razonamiento ni tool calling.
-- La inferencia de audio y vision no fue ejecutada por el autor; la verificacion numerica solo cubre embeddings de texto.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano real del modelo.
-- Con `mlx-vlm`, para uso solo texto hay que eliminar `audio_config` y `vision_config` de `config.json`; de lo contrario, el cargador estricto de Python espera los pesos de las torres ausentes.
-- Con `mlx-swift-lm`, el cargador selecciona todos los ficheros cuyo nombre empieza por `model`, por lo que las torres opcionales se cargan si estan presentes; hay que usar `excludedComponents` para omitirlas.
-- Las pruebas de equivalencia se limitaron a tres entradas en ruso e ingles; no hay cobertura documentada de otros idiomas.
-- No se documentan sesgos, tasas de alucinacion (no aplica a un encoder) ni limites de longitud de contexto.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
-- Dependencia del ecosistema MLX: no hay pesos en formato GGUF ni safetensors estandar para otros runtimes.
+- Es un modelo de embeddings, no un modelo generativo: no produce texto, codigo ni respuestas, solo vectores.
+- Las entradas de audio y de imagen no fueron probadas por el autor: solo se verifico que los ficheros cargan, no la calidad de sus embeddings.
+- Las metricas publicadas corresponden a textos truncados a 512 tokens; no hay datos sobre el comportamiento con secuencias mas largas.
+- Los prefijos de tarea (`task: search result | query: ` y `title: none | text: `) son obligatorios para el rendimiento esperado; omitirlos degrada la recuperacion.
+- La evaluacion multilingue documentada cubre solo ingles y ruso; el resto de idiomas del modelo no tiene metricas publicadas.
+- Requiere Apple Silicon y MLX; no hay soporte documentado para CUDA, ROCm ni CPU x86.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
+- El repositorio tiene 77 descargas y 0 likes, y no hay validacion independiente aparte de las comprobaciones del autor.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base de Google por si impone requisitos adicionales no recogidos en esta ficha.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/alexLam03/EmbeddingGemma2-8bit-mlx
-- Modelo base en Hugging Face: https://huggingface.co/mlx-community/embeddinggemma-2-8bit
-- Modelo original de Google: https://huggingface.co/google/embeddinggemma-2
+- Modelo base en Hugging Face: https://huggingface.co/google/embeddinggemma-2
+- Checkpoint 8-bit original: https://huggingface.co/mlx-community/embeddinggemma-2-8bit
+- Checkpoint BF16: https://huggingface.co/mlx-community/embeddinggemma-2-bf16

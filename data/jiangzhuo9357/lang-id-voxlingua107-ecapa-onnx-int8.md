@@ -2,94 +2,98 @@
 
 ## Resumen
 
-`jiangzhuo9357/lang-id-voxlingua107-ecapa-onnx-int8` es una exportación a ONNX con pesos cuantizados a int8 del modelo `speechbrain/lang-id-voxlingua107-ecapa`, un clasificador de idioma hablado basado en arquitectura ECAPA-TDNN y entrenado sobre el conjunto VoxLingua107. El modelo original lo desarrollan los autores de SpeechBrain, y esta variante la publica el usuario jiangzhuo9357 para su uso en una extensión de navegador (AhaOnAir) que lo ejecuta con onnxruntime-web sobre WASM.
+`jiangzhuo9357/lang-id-voxlingua107-ecapa-onnx-int8` es una exportación a ONNX con pesos cuantizados a int8 del modelo `speechbrain/lang-id-voxlingua107-ecapa`, un clasificador de idioma hablado basado en arquitectura ECAPA-TDNN y entrenado sobre el conjunto VoxLingua107. El modelo identifica cuál de 107 idiomas se habla en un fragmento de audio de 16 kHz mono, devolviendo log-probabilidades sobre las 107 etiquetas.
 
-La tarea que resuelve es la identificación del idioma hablado en un fragmento de audio: recibe audio mono a 16 kHz y devuelve log-probabilidades sobre 107 etiquetas de idioma en formato ISO. La relevancia de esta versión concreta está en el tamaño (26,5 MB frente a unos 85 MB del export float32) y en que la extracción de características (60 bancos de filtros mel) y la normalización por enunciado están incluidas dentro del grafo ONNX, de modo que se puede alimentar audio crudo directamente.
+El autor de esta conversión es el usuario `jiangzhuo9357`, que prepara el artefacto para la extensión de navegador AhaOnAir, donde se ejecuta con `onnxruntime-web` (WASM) y se empaqueta dentro de la extensión. La conversión reduce el tamaño del fichero de aproximadamente 85 MB (exportación float32) a 22,6 MB, manteniendo una precisión prácticamente idéntica en las pruebas publicadas.
 
-La cuantización afecta solo a las matrices de las convoluciones 1×1 reescritas como MatMul (`MatMulInteger` dinámico); el resto de convoluciones permanecen en float32. Según las mediciones del autor sobre FLEURS, la pérdida de precisión frente al export float32 es de 1 a 3 clips de 1.400.
+Es relevante porque demuestra que un clasificador de idioma de 107 clases puede ejecutarse íntegramente en el navegador con WASM y un presupuesto de memoria muy reducido, lo que habilita casos de uso de detección de idioma en cliente sin enviar audio a servidores externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ECAPA-TDNN (red neuronal convolucional con atención de canal y pooling estadístico) |
-| Parametros totales | no disponible (el fichero ONNX int8 ocupa 26.540.221 bytes) |
+| Arquitectura | ECAPA-TDNN (1D convolucional con atención por canales y estadísticas agregadas) |
+| Parametros totales | no disponible de forma explícita; el fichero ONNX int8 pesa 22.553.094 bytes |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación por fragmento de audio; evaluado con ventanas de 3, 5 y 10 s) |
-| Tipos de cuantizacion | int8 dinámico en pesos MatMul (`MatMulInteger`); convoluciones restantes en float32 |
-| Idiomas soportados | 107 idiomas de salida (etiquetas ISO en `labels.txt`); idiomas de la model card: no disponibles |
+| Longitud de contexto | no aplica; el modelo procesa fragmentos de audio (evaluado con 3, 5 y 10 s de habla) |
+| Tipos de cuantizacion | int8 dinámico (`MatMulInteger`) para las MatMul; pesos int8 con `DequantizeLinear` para las convoluciones, que se ejecutan en float32 |
+| Idiomas soportados | 107 idiomas (etiquetas ISO en `labels.txt`; incluye `iw` = hebreo y `jw` = javanés) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (opset 18), fichero `onnx/model.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un ECAPA-TDNN de SpeechBrain entrenado para identificación de idioma hablado sobre el conjunto VoxLingua107 (Valk y Alumäe, 2021). ECAPA-TDNN combina bloques convolucionales con módulos de atención de canal (SE-Res2Block) y un pooling estadístico con atención que agrega la información temporal en un vector de embedding; sobre ese embedding se aplica una capa de clasificación con 107 salidas. El entrenamiento original y la composición exacta del dataset no se detallan en la información disponible.
+El modelo original es un ECAPA-TDNN de SpeechBrain entrenado sobre VoxLingua107 (dataset de reconocimiento de idioma hablado de TalTechNLP, 107 clases). La arquitectura ECAPA-TDNN combina bloques convolucionales 1D con atención por canales y pooling de estadísticas (media y desviación estándar) para producir un embedding de hablante/idioma que se clasifica mediante una capa lineal sobre las 107 etiquetas.
 
-Esta variante se exportó desde el commit `0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9` del modelo PyTorch con PyTorch 2.16.0 y SpeechBrain 1.1.2. Las innovaciones técnicas de la conversión son: reescritura de las convoluciones 1×1 como MatMul para poder cuantizarlas, cuantización int8 dinámica únicamente de esos pesos MatMul, e integración dentro del grafo de la extracción de 60 bancos mel y de la normalización de media por enunciado. El autor indica que cuantizar también las convoluciones con `ConvInteger` resultaba aproximadamente tres veces más lento en WASM de navegador, motivo por el que se descartó.
+Esta exportación concreta se generó a partir del commit `0253049ae131d6a4be1c4f0d8b0ff483a0f8c8e9` del modelo original usando PyTorch 2.16.0 y SpeechBrain 1.1.2. Las convoluciones 1×1 se reescribieron como MatMul y sus pesos se cuantizaron a int8 dinámico. Posteriormente se aplicó el script `tools/lid-conv-int8.py` de AhaOnAir para cuantizar también los pesos de las convoluciones restantes (int8 simétrico, una escala por canal de salida, zero point 0), manteniendo su aritmética en float32 mediante `DequantizeLinear`. La extracción de características (60 filtros mel) y la normalización por media de cada enunciado están integradas dentro del grafo, de modo que la entrada es audio crudo. La conversión es determinista: la misma entrada produce exactamente el mismo fichero.
 
 ## Capacidades
 
-- Identificación del idioma hablado entre 107 clases, con salida de log-probabilidades por etiqueta.
-- Entrada de audio crudo: float32 `[1, samples]`, 16 kHz, mono, en rango −1…1; la extracción de características mel y la normalización están dentro del grafo.
-- Salida `logp` de forma `[1, 107]` en float32.
-- Ejecución en navegador mediante onnxruntime-web (WASM) y también en entornos ONNX Runtime nativos.
-- Compatible con carga vía transformers.js `AutoModel` (`config.json` con `model_type: custom`).
-- No dispone de generación de texto, tool calling, agentes, visión ni modo de razonamiento: es un clasificador de audio.
+- Identificación de idioma hablado entre 107 clases, devolviendo log-probabilidades por etiqueta.
+- Entrada de audio crudo a 16 kHz mono en float32 (rango −1…1); la extracción de características mel está dentro del grafo.
+- Ejecución en navegador mediante `onnxruntime-web` (WASM) y también en entornos ONNX Runtime nativos.
+- Compatible con `transformers.js` (`AutoModel`) gracias al `config.json` con `model_type: custom`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador de audio.
+- Capacidad multilingüe limitada a las 107 clases de VoxLingua107.
 
 ## Casos de uso
 
-- Enrutamiento de llamadas en atención al cliente: clasificar el idioma del primer fragmento de audio (3-5 s bastan según las cifras de FLEURS) para dirigir la llamada al agente o al flujo IVR adecuado.
-- Subtitulado y transcripción automática: detectar el idioma antes de invocar un modelo ASR específico, evitando cargar varios reconocedores o reducir el conjunto de candidatos.
-- Moderación y análisis de contenido en plataformas de audio: etiquetar automáticamente clips subidos por usuarios para segmentar por idioma y aplicar políticas por región.
-- Extensiones de navegador y aplicaciones web: el tamaño de 26,5 MB y la ejecución WASM permiten clasificar audio en el cliente sin enviar datos a servidores, como hace la extensión AhaOnAir.
-- Investigación lingüística y corpus: etiquetado masivo de grabaciones de campo o de archivos de audio para construir subconjuntos por idioma antes de un análisis más fino.
-- Control de calidad en pipelines de datos de voz: verificar que un dataset etiquetado como un idioma concreto realmente lo está, detectando errores de metadatos.
-- Filtrado previo en sistemas de traducción simultánea: confirmar el idioma de origen en fragmentos cortos para seleccionar el modelo de traducción correcto.
+- Detección de idioma en el navegador: la extensión AhaOnAir lo ejecuta con WASM para identificar el idioma del audio capturado sin enviar datos a un servidor, con un fichero de 22,6 MB empaquetado.
+- Enrutado de llamadas o streams de audio: clasificar el idioma de un fragmento de 3-5 s para dirigir la llamada a un agente o modelo ASR del idioma correspondiente.
+- Filtrado previo en pipelines ASR: descartar o etiquetar audio antes de transcribir, evitando cargar modelos de reconocimiento de voz innecesarios.
+- Moderación y análisis de contenido audiovisual: etiquetar automáticamente el idioma de clips subidos por usuarios para cumplimiento o indexación.
+- Subtitulado y doblaje: determinar el idioma de origen de material audiovisual como paso previo a la selección de modelo de traducción.
+- Investigación en lingüística computacional: analizar la distribución de idiomas en corpus de audio con un modelo ligero y de código abierto.
+- Aplicaciones de accesibilidad: ajustar la interfaz o las voces sintéticas según el idioma detectado en el audio del usuario.
 
 ## Benchmarks y rendimiento
 
-Precisión medida por el autor sobre 1.400 clips de FLEURS (100 por cada uno de 14 idiomas: en, de, fr, it, es, pt, el, nl, pl, ar, vi, zh, ja, ko), eligiendo entre esos 14 idiomas:
+Evaluación publicada en la model card sobre 1.400 clips de FLEURS (100 por idioma para 14 idiomas: en, de, fr, it, es, pt, el, nl, pl, ar, vi, zh, ja, ko), eligiendo entre esos 14 idiomas:
 
-| Audio escuchado | Aciertos, este modelo (int8) | Aciertos, export float32 del mismo commit |
-|---|---|---|
-| 3 s | 92,50 % | 92,57 % |
-| 5 s | 97,93 % | 97,86 % |
-| 10 s | 99,36 % | 99,57 % |
+| Audio escuchado | Este modelo (int8 conv + MatMul) | Fichero previo (solo MatMul int8) | Exportación float32 |
+|---|---|---|---|
+| 3 s | 92,57 % | 92,50 % | 92,57 % |
+| 5 s | 97,93 % | 97,93 % | 97,86 % |
+| 10 s | 99,57 % | 99,36 % | 99,57 % |
 
-Las diferencias equivalen a 1-3 clips de 1.400. No se han publicado en la información disponible resultados sobre las 107 clases completas ni comparativas con otros modelos.
+Las diferencias son de 0 a 3 clips sobre 1.400. Tamaños: float32 ≈ 85 MB, int8 previo 26,5 MB, este fichero 22,6 MB.
+
+Latencia en navegador (Chrome 160, onnxruntime-web 1.31 WASM, 1 hilo, Intel i3-14100): aproximadamente 184 ms para 3 s de audio, 318 ms para 5 s y 636 ms para 10 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el fichero de pesos ocupa 26,5 MB, por lo que el modelo cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime sirve, y el caso de uso principal es CPU/navegador vía WASM.
-- Cabe en GPU consumer: sí, en todas las gamas actuales; también en CPU y en el navegador.
-- Opciones de despliegue: onnxruntime-web (WASM), ONNX Runtime (CPU/GPU), transformers.js con `AutoModel`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de audio.
-- Latencia y throughput: no disponibles; el autor solo indica que cuantizar las convoluciones con `ConvInteger` era unas tres veces más lento en WASM que la estrategia elegida.
+- VRAM estimada: el fichero ONNX ocupa 22,6 MB; en ejecución en CPU/WASM no requiere VRAM dedicada.
+- GPU recomendadas: no aplica; el modelo está pensado para CPU y navegador. Puede ejecutarse en GPU mediante ONNX Runtime con providers CUDA o DirectML, pero no hay datos de rendimiento publicados.
+- Cabe en cualquier GPU consumer y en CPU de gama baja; el benchmark de referencia usa un Intel i3-14100 con un solo hilo.
+- Opciones de despliegue: `onnxruntime-web` (WASM), ONNX Runtime nativo, `transformers.js` (`AutoModel`), y en general cualquier runtime compatible con ONNX opset 18.
+- Latencia y throughput estimados: 184/318/636 ms para 3/5/10 s de audio en el entorno de referencia (WASM, 1 hilo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Clases | Tamaño | Licencia | Formato |
+| Modelo | Parametros / tamano | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (int8 ONNX) | ECAPA-TDNN | 107 | 26,5 MB | Apache 2.0 | ONNX |
-| `speechbrain/lang-id-voxlingua107-ecapa` | ECAPA-TDNN | 107 | ~85 MB (export float32) | Apache 2.0 | PyTorch / ONNX float32 |
-| Otras alternativas de identificación de idioma | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `jiangzhuo9357/lang-id-voxlingua107-ecapa-onnx-int8` | 22,6 MB (int8) | audio 16 kHz mono; evaluado 3-10 s | 92,57 % (3 s), 99,57 % (10 s) en 14 idiomas FLEURS | Apache 2.0 | Hugging Face (ONNX) |
+| `speechbrain/lang-id-voxlingua107-ecapa` | exportación float32 ≈ 85 MB | audio 16 kHz mono | 92,57 % (3 s), 99,57 % (10 s) en la misma evaluación | Apache 2.0 | Hugging Face (PyTorch/SpeechBrain) |
+| Fichero previo int8 (solo MatMul) | 26,5 MB | audio 16 kHz mono | 92,50 % (3 s), 99,36 % (10 s) | Apache 2.0 | commit anterior del mismo repo |
 
-La comparativa se limita al modelo base, ya que en la información proporcionada no aparecen otros modelos de identificación de idioma con datos verificables.
+No se dispone de datos comparativos con otros clasificadores de idioma (por ejemplo, modelos de Whisper o VoxLingua107 alternativos) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluación publicada cubre solo 14 de los 107 idiomas; el rendimiento en el resto de clases no está documentado.
-- La precisión cae con fragmentos muy cortos: con 3 s de audio se queda en torno al 92,5 % en el subconjunto evaluado.
-- Es un clasificador puro: no transcribe ni traduce, solo asigna un idioma.
-- La cuantización int8 introduce una pérdida pequeña pero medible (1-3 clips de 1.400 en FLEURS) frente al export float32.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0.0 GB, lo que sugiere que los ficheros pueden no estar subidos o que los metadatos están incompletos; conviene verificar la disponibilidad real de `onnx/model.onnx` antes de depender de él.
-- Licencia Apache 2.0: permite uso comercial con atribución; el autor pide mantener el crédito a SpeechBrain y a los autores de VoxLingua107.
-- No se documentan sesgos por idioma ni comportamiento en audio con ruido, música o hablantes superpuestos.
+- Es un clasificador de 107 clases; no genera texto ni transcribe, solo etiqueta idioma.
+- La evaluación publicada cubre 14 de los 107 idiomas; el rendimiento en el resto no está documentado en la model card.
+- El modelo puede confundir idiomas cercanos o fragmentos muy cortos; a 3 s la precisión cae al 92,57 %.
+- Riesgo de sesgo derivado de la composición de VoxLingua107 (audio de YouTube), no analizado en la model card.
+- La cuantización int8 introduce diferencias mínimas (0-3 clips sobre 1.400) frente a float32, pero no se han publicado evaluaciones exhaustivas en los 107 idiomas.
+- Licencia Apache 2.0: permite uso comercial con atribución; el crédito corresponde a los autores de SpeechBrain y de VoxLingua107.
+- El modelo está pensado para ejecución en navegador; el rendimiento en GPU no está medido.
+- La extracción de características está integrada en el grafo, por lo que la entrada debe ser exactamente audio float32 16 kHz mono en rango −1…1.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jiangzhuo9357/lang-id-voxlingua107-ecapa-onnx-int8
+- Hugging Face: https://huggingface.co/jiangzhuo9357/lang-id-voxlingua107-ecapa-onnx-int8
 - Modelo base: https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa
 - Dataset VoxLingua107: https://huggingface.co/datasets/TalTechNLP/VoxLingua107
-- Paper de VoxLingua107: https://arxiv.org/abs/2106.04624
-- Paper de SpeechBrain: https://arxiv.org/abs/2106.04624
+- Paper VoxLingua107 (Valk y Alumäe, IEEE SLT 2021): https://arxiv.org/abs/2106.04624
+- Paper SpeechBrain (arXiv:2106.04624): https://arxiv.org/abs/2106.04624
+- Repositorio SpeechBrain: https://github.com/speechbrain/speechbrain

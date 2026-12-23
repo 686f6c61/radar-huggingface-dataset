@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Kantesti Insight 2 · 422B es un adaptador LoRA publicado por Kantesti Ltd (Reino Unido) sobre el modelo base Mistral 5 Flash Preview (`mistralai/NemoChonk-Flash-422B-A24B-Preview`), un transformer de arquitectura mixture-of-experts con 422,1B de parámetros totales y 24,1B activos. Su propósito es explicar informes de laboratorio y análisis de sangre a lectores no expertos en lenguaje llano y con una estructura JSON fija (nivel de urgencia, motivo, hallazgos anómalos, resumen y próximos pasos).
+Kantesti Insight 2 · 422B es un adaptador LoRA publicado por Kantesti Ltd (Reino Unido) sobre el modelo base Mistral 5 Flash Preview (`mistralai/NemoChonk-Flash-422B-A24B-Preview`), una arquitectura de mezcla de expertos con 422,1B de parámetros totales y 24,1B activos. El adaptador especializa el modelo para explicar informes de laboratorio y analíticas de sangre a lectores no expertos en lenguaje llano y con una estructura JSON fija: nivel de urgencia, motivo, hallazgos anómalos, resumen y próximos pasos.
 
-El adaptador se entrenó con 322 informes sintéticos del conjunto `kantesti/insight-2-lab-reports` en siete idiomas (inglés, alemán, portugués, italiano, francés, árabe y hebreo), con etiquetas de urgencia basadas en reglas. Es una versión preview: el entrenamiento se detuvo por límite de tiempo tras 20 de 21 pasos, por lo que el adaptador vio aproximadamente el 95 % de los datos seleccionados. No es un dispositivo médico y su salida es información general.
+Forma parte de la familia abierta Kantesti Insight y está entrenado con 322 informes sintéticos en siete idiomas (inglés, alemán, portugués, italiano, francés, árabe y hebreo). Su relevancia radica en que demuestra un flujo de especialización sanitaria sobre un modelo MoE de gran escala mediante LoRA de bajo rango (r=16) congelando los pesos base, lo que permite adaptar un modelo de 422B con un coste de entrenamiento reducido (89 minutos en 3 × H200 NVL).
 
-Su relevancia radica en que ofrece una receta reproducible y abierta para adaptar un MoE de gran escala a una tarea clínica estructurada y multilingüe, con manifiesto de selección de datos y evaluación pendiente en el benchmark LabReportBench.
+Es una versión preview: el entrenamiento se detuvo por presupuesto de tiempo tras 20 de 21 pasos, y los resultados de LabReportBench están pendientes de publicación. No es un dispositivo médico ni sustituye a un clínico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (base Mistral 5 Flash Preview); adaptador LoRA sobre proyecciones de atención |
-| Parametros totales | 422,1B (modelo base); el adaptador LoRA es de rango 16 |
-| Parametros activos | 24,1B (modelo base) |
-| Longitud de contexto | no disponible (longitud máxima de entrenamiento: 2048 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, de, pt, it, fr, ar, he |
-| Licencia | mistral-5-ecosystem-open-weight-license (heredada del modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); tamaño del repo 0,2 GB |
+| Arquitectura | Mezcla de expertos (MoE) sobre transformer; adaptador LoRA sobre proyecciones de atención (q_proj, k_proj, v_proj, o_proj) de las capas 42-51 |
+| Parámetros totales | 422,1B (modelo base) |
+| Parámetros activos | 24,1B (modelo base) |
+| Longitud de contexto | No disponible (longitud máxima de entrenamiento: 2048 tokens) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés, alemán, portugués, italiano, francés, árabe y hebreo |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (heredada del modelo base) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA; repositorio de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=16, alpha=32) aplicado únicamente sobre las proyecciones de atención del modelo de lenguaje (q_proj, k_proj, v_proj, o_proj) y solo en las capas 42 a 51. Los pesos del modelo base permanecen congelados y se cargan mediante remote-code. El entrenamiento se realizó durante una época con tasa de aprendizaje 0,0002 y decaimiento coseno, batch efectivo de 16, longitud máxima de 2048 tokens, máscara de prompt (la pérdida se calcula solo sobre la respuesta del asistente) y semilla 42.
+El modelo base es una mezcla de expertos de 422,1B de parámetros totales con 24,1B activos por token. El adaptador LoRA se aplica únicamente a las proyecciones de atención (q_proj, k_proj, v_proj, o_proj) de las capas 42 a 51, con los pesos base congelados y cargados mediante remote-code. La configuración LoRA es r=16, alpha=32, con una tasa de aprendizaje de 0,0002 y decaimiento coseno, batch efectivo de 16, longitud máxima de 2048 tokens, pérdida calculada solo sobre la respuesta del asistente (tokens de prompt enmascarados) y semilla 42.
 
-Los datos provienen de 322 informes sintéticos extraídos de un conjunto de entrenamiento de 16.500 informes, estratificados por idioma (46 por idioma) y, dentro de cada idioma, por clase de urgencia. Las etiquetas de urgencia son basadas en reglas (`synthetic_rule_v1`) y no se usaron datos reales de pacientes. Antes del muestreo se eliminaron los informes solapados con el conjunto de test de LabReportBench (0 eliminados de 678 comprobados). El entrenamiento se ejecutó en 3 × NVIDIA H200 NVL durante 89 minutos (20 pasos de optimizador), con pérdida de entrenamiento que descendió de 1,021 a 0,699. El adaptador vio aproximadamente el 95 % de los datos por el corte de tiempo.
+El entrenamiento usó 322 informes sintéticos extraídos de un conjunto de 16.500 informes (revisión `79fa99831f`), estratificados por idioma (46 por idioma) y por clase de urgencia. Las etiquetas de urgencia son basadas en reglas (`synthetic_rule_v1`). Antes del muestreo se eliminaron los informes solapados con el conjunto de test LabReportBench (0 eliminados de 678 comprobados). Se realizó una época con 20 de 21 pasos completados; la pérdida de entrenamiento bajó de 1,021 a 0,699. El entrenamiento se ejecutó en 3 × NVIDIA H200 NVL (140 GB cada una, 421 GB totales) durante 89 minutos, con el modelo base repartido por capas entre las GPU y checkpointing de activaciones por capa.
 
 ## Capacidades
 
-- Generación de texto estructurado en JSON con campos fijos: nivel de urgencia, motivo, hallazgos anómalos, resumen y próximos pasos.
-- Explicación de informes de laboratorio y análisis de sangre en lenguaje llano para pacientes y cuidadores.
-- Capacidad multilingüe en siete idiomas: inglés, alemán, portugués, italiano, francés, árabe y hebreo, manteniendo el idioma del informe de entrada.
-- Clasificación de urgencia de resultados anómalos según reglas sintéticas.
-- Generación conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta soporte de visión, audio ni modo de razonamiento extendido.
+- Generación de texto en siete idiomas con salida estructurada en JSON de esquema fijo.
+- Explicación de informes de laboratorio y analíticas de sangre en lenguaje llano para pacientes y cuidadores.
+- Clasificación de urgencia (nivel y motivo) basada en los hallazgos del informe.
+- Identificación de hallazgos anómalos y generación de resumen y próximos pasos.
+- Soporte multilingüe: inglés, alemán, portugués, italiano, francés, árabe y hebreo.
+- Capacidad de seguir instrucciones de formato estricto (JSON parseable) verificada en pruebas de humo.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Explicación de análisis clínicos a pacientes: el modelo transforma un informe de laboratorio en un JSON con nivel de urgencia y resumen comprensible, pensado para integrarse en portales de salud o aplicaciones de resultados.
-- Atención al cliente en laboratorios: permite responder consultas sobre resultados en el idioma del paciente (siete idiomas) con una estructura de salida predecible que facilita el encaminamiento a personal clínico.
-- Herramientas multilingües para sistemas sanitarios: al cubrir árabe y hebreo además de lenguas europeas, sirve para clínicas con población diversa que necesitan explicaciones en el idioma del paciente.
-- Investigación y desarrollo de asistentes de salud: como punto de partida para equipos que construyen funciones de explicación de informes, combinado con una capa de seguridad basada en reglas como la publicada en `kantesti/insight-1-26b`.
-- Generación de resúmenes estructurados para revisión por profesionales: el JSON con hallazgos anómalos y urgencia puede alimentar paneles de triaje previo a la revisión humana.
-- Evaluación comparativa de adaptadores LoRA sobre MoE: el adaptador y su manifiesto de selección sirven como referencia reproducible para estudiar el efecto de LoRA en las últimas capas de un modelo de 422B.
-- Prototipado de flujos de derivación: el campo de próximos pasos del JSON puede usarse para sugerir al paciente cuándo consultar a un médico o acudir a urgencias.
+- Explicación de analíticas para pacientes: el modelo recibe el informe de laboratorio y devuelve un JSON con nivel de urgencia, hallazgos anómalos y próximos pasos en lenguaje llano, adecuado para portales de salud y aplicaciones de paciente.
+- Atención al cliente sanitaria multilingüe: al cubrir siete idiomas, puede generar explicaciones en el idioma del paciente a partir de un informe en otro idioma, reduciendo la dependencia de personal traductor.
+- Componente de un pipeline con capa de seguridad: Kantesti publica una capa basada en reglas en `kantesti/insight-1-26b`; este adaptador se usaría como generador de texto tras la validación de reglas para filtrar casos urgentes o anómalos.
+- Investigación y desarrollo de herramientas de interpretación de laboratorio: sirve como punto de partida para equipos que construyan funcionalidades de explicación de informes, con datos sintéticos y sin riesgo de privacidad.
+- Clasificación previa de urgencia en triaje asistido: el campo de urgencia del JSON permite priorizar informes con hallazgos críticos antes de la revisión humana.
+- Generación de resúmenes para cuidadores: el campo de resumen y próximos pasos puede alimentar notificaciones o fichas resumen para familiares.
+- Evaluación comparativa de adaptadores LoRA sobre MoE de gran escala: el repositorio incluye manifiesto de selección, log de entrenamiento y salidas de evaluación, útil como referencia metodológica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye una comprobación de sanidad (no un benchmark) sobre 5 informes sintéticos retenidos, con decodificación greedy, comparando el modelo base y el adaptador:
+Prueba de humo (no es un benchmark): 5 informes sintéticos retenidos (como máximo uno por idioma), misma configuración con y sin adaptador, decodificación greedy.
 
-| Metrica | Modelo base | Este modelo |
-|---|---|---|
-| Tasa de parseo JSON | 1,00 | 1,00 |
-| Coincidencia de urgencia con la etiqueta | 1,00 | 1,00 |
-| Respuesta en el idioma del informe | 1,00 | 1,00 |
+| Modelo | Tasa de parseo JSON | Urgencia coincide con etiqueta | Respuesta en el idioma del informe |
+|---|---|---|---|
+| Modelo base | 1,00 | 1,00 | 1,00 |
+| Este modelo | 1,00 | 1,00 | 1,00 |
 
-La evaluación en LabReportBench está pendiente y se realizará en la próxima ronda con las mismas condiciones que el resto de modelos (mismo prompt, temperatura 0, un intento por informe, todas las salidas públicas). Esta comprobación no es evidencia de precisión clínica.
+Resultados de LabReportBench: pendientes de evaluación en la próxima ronda, bajo las mismas condiciones que el resto de modelos (mismo prompt, temperatura 0, un intento por informe, todas las salidas públicas), junto a su modelo base.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,2 GB en disco, pero la inferencia requiere cargar el modelo base completo de 422,1B parámetros totales y 24,1B activos.
-- VRAM estimada para el modelo base en precisión completa: no disponible en la documentación; por el tamaño de parámetros, la carga exige múltiples GPU de alta capacidad.
-- GPU recomendadas: el entrenamiento se realizó en 3 × NVIDIA H200 NVL (140 GB cada una, 421 GB totales). Para inferencia se espera un requisito similar o superior si no se cuantiza.
-- No cabe en GPU de consumo (RTX 4090, etc.) sin cuantización agresiva y reparto de capas; no se documentan opciones de cuantización.
-- Opciones de despliegue: el adaptador usa la librería PEFT con remote-code del modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El modelo base tiene 422,1B de parámetros totales y 24,1B activos; el adaptador LoRA ocupa 0,2 GB.
+- GPU recomendadas: el entrenamiento se realizó en 3 × NVIDIA H200 NVL (140 GB cada una). No se documentan requisitos de inferencia.
+- Cabe en GPU de consumo: no disponible; el tamaño del modelo base (422,1B totales) hace improbable su despliegue en GPU de consumo sin cuantización agresiva, dato no confirmado en la información.
+- Opciones de despliegue: no disponible. El repositorio usa la librería PEFT y requiere el modelo base con remote-code.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kantesti/insight-2-422b | 422,1B totales / 24,1B activos (base); adaptador LoRA r=16 | no disponible | Evaluación en LabReportBench pendiente | Mistral 5 Ecosystem Open-Weight License | Hugging Face (preview) |
-| kantesti/insight-2-95b | 95,2B totales / 6,7B activos (base Mistral 5 Nano Preview) | no disponible | no disponible | no disponible | Hugging Face |
-| kantesti/insight-2-35b | Base Qwen3.6-35B-A3B | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kantesti Insight 2 · 422B (este) | 422,1B / 24,1B | No disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face (preview) |
+| Kantesti Insight 2 · 95B | 95,2B / 6,7B | No disponible | No disponible | Hugging Face |
+| Kantesti Insight 2 · 35B | No disponible (base Qwen3.6-35B-A3B) | No disponible | No disponible | Hugging Face |
+| Mistral 5 Flash Preview (base) | 422,1B / 24,1B | No disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
 
-Las tres variantes comparten la receta de adaptación a explicación de informes de laboratorio; la de 422B es la de mayor escala, la de 95B reduce el coste de inferencia y la de 35B amplía el soporte a 40 idiomas con licencia Apache-2.0.
+Los tres primeros comparten la misma receta de especialización sanitaria sobre modelos base distintos; el cuarto es el modelo base sin especializar.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: no diagnostica, no trata y no sustituye a un clínico; su salida es información general.
-- El entrenamiento se detuvo tras 20 de 21 pasos, por lo que el adaptador vio aproximadamente el 95 % de los datos seleccionados; es una versión preview.
-- Todos los datos de entrenamiento son sintéticos (322 informes) y las etiquetas de urgencia son basadas en reglas, no validadas clínicamente.
-- Riesgo de alucinación en explicaciones clínicas no cuantificado; la comprobación de sanidad de 5 informes no mide precisión clínica.
-- La evaluación en LabReportBench está pendiente; no hay evidencia pública de rendimiento frente a modelos comparables.
-- Licencia heredada del modelo base (Mistral 5 Ecosystem Open-Weight License), con restricciones de uso comercial que deben revisarse en el enlace de licencia.
-- El soporte multilingüe se limita a siete idiomas; no se documenta comportamiento en otros.
-- La longitud máxima de entrenamiento es de 2048 tokens y la longitud de contexto del modelo base no está documentada en la ficha.
-- El despliegue exige cargar el modelo base de 422B con remote-code y PEFT, sin opciones de cuantización documentadas.
+- No es un dispositivo médico: no diagnostica, no trata ni sustituye a un clínico. Su salida es información general.
+- Entrenamiento incompleto: se detuvo tras 20 de 21 pasos por presupuesto de tiempo, por lo que el adaptador vio aproximadamente el 95 % de los datos seleccionados.
+- Datos de entrenamiento sintéticos: los 322 informes son sintéticos, sin datos reales de pacientes; las etiquetas de urgencia son basadas en reglas (`synthetic_rule_v1`), no validadas clínicamente.
+- Evaluación insuficiente: la única prueba publicada es una prueba de humo sobre 5 informes; los resultados de LabReportBench están pendientes.
+- Riesgo de alucinación: no se han publicado métricas de fidelidad clínica ni tasas de alucinación.
+- Licencia heredada: la Mistral 5 Ecosystem Open-Weight License impone restricciones de uso comercial que deben revisarse antes de producción.
+- Idiomas limitados a los siete entrenados; el rendimiento fuera de ellos no está documentado.
+- Longitud máxima de entrenamiento de 2048 tokens; el comportamiento con contextos más largos no está documentado.
+- En caso de resultados anómalos, síntomas o dudas sobre tratamiento, se debe consultar a un médico; en emergencias, llamar a los servicios de emergencia locales.
 
 ## Enlaces
 
@@ -96,10 +95,10 @@ Las tres variantes comparten la receta de adaptación a explicación de informes
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
 - Conversión HF del modelo base: https://huggingface.co/mrfakename/NemoChonk-Flash-422B-A24B-Preview-HF
 - Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/main/LICENSE.md
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/kantesti/insight-2-lab-reports
+- Dataset de entrenamiento: https://huggingface.co/datasets/kantesti/insight-2-lab-reports
 - Benchmark LabReportBench: https://huggingface.co/datasets/kantesti/LabReportBench
-- Variante de 95B: https://huggingface.co/kantesti/insight-2-95b
-- Variante de 35B: https://huggingface.co/kantesti/insight-2-35b
-- Modelo relacionado con capa de seguridad: https://huggingface.co/kantesti/insight-1-26b
-- Página del modelo en Kantesti: https://www.kantesti.net/open-source/kantesti-422b/
+- Modelo relacionado Insight 1 · 26B: https://huggingface.co/kantesti/insight-1-26b
+- Modelo relacionado Insight 2 · 95B: https://huggingface.co/kantesti/insight-2-95b
+- Modelo relacionado Insight 2 · 35B: https://huggingface.co/kantesti/insight-2-35b
 - Sitio web de Kantesti: https://www.kantesti.net
+- DOI Zenodo: https://doi.org/10.5281/zenodo.25428109

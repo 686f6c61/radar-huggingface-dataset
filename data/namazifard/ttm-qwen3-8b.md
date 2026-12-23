@@ -2,85 +2,84 @@
 
 ## Resumen
 
-TTM-Qwen3-8B es un adaptador LoRA (formato PEFT) publicado por el usuario namazifard sobre el modelo base Qwen/Qwen3-8B. Forma parte del proyecto CoTWatch, cuyo objetivo es la monitorizacion de cadenas de razonamiento (chain-of-thought) mediante "oraculos de activacion". TTM actua como un lector que recibe la pregunta y, en forma de texto, las mismas posiciones que lee el componente MonitorAO, y devuelve una respuesta especializada en las preguntas de CoTWatch.
+TTM-Qwen3-8B es un adaptador LoRA (formato PEFT) publicado por el autor namazifard sobre el modelo base Qwen/Qwen3-8B. Forma parte del proyecto CoTWatch, cuyo objetivo es monitorizar cadenas de razonamiento (chain-of-thought) mediante "oráculos de activación". TTM actúa como lector: recibe la pregunta y, en forma de texto, las mismas posiciones que lee el componente MonitorAO, y devuelve una respuesta especializada en las preguntas del conjunto CoTWatch.
 
-El modelo no es un modelo generalista: segun la propia model card, esta especializado exclusivamente en las preguntas de CoTWatch y no generaliza a preguntas fuera de ese conjunto ("does not transfer to held-out questions"). Su relevancia es, por tanto, de investigacion: sirve como componente de un pipeline de monitorizacion de razonamiento, no como asistente conversacional ni como modelo de proposito general.
-
-El repositorio ocupa 1,4 GB y se distribuye bajo licencia Apache 2.0, heredada del modelo base. No se proporcionan datos sobre idiomas soportados, pipeline de inferencia ni resultados de benchmarks.
+El adaptador se entrenó con los mismos ejemplos de monitorización y robustez que MonitorAO y está pensado como pieza de un sistema de supervisión de razonamiento, no como un modelo de propósito general. El autor advierte explícitamente de que el lector está especializado en las preguntas de CoTWatch y no generaliza a preguntas no vistas (held-out). El repositorio ocupa 1,4 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen/Qwen3-8B |
-| Parametros totales | No disponible (el adaptador se publica como PEFT; el modelo base Qwen3-8B tiene 8B) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3-8B (transformer decoder-only) |
+| Parametros totales | No disponible (adaptador LoRA sobre un modelo base de 8B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Qwen3-8B) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-8B) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-TTM-Qwen3-8B es un adaptador LoRA entrenado sobre Qwen/Qwen3-8B, un transformer decoder-only de 8.000 millones de parametros. El adaptador se carga mediante `PeftModel.from_pretrained` sobre el modelo base cargado con `AutoModelForCausalLM`. El repositorio no detalla hiperparametros de LoRA (rango, alpha, modulos objetivo) ni la configuracion de entrenamiento.
+El modelo es un adaptador LoRA cargado mediante `peft.PeftModel` sobre `Qwen/Qwen3-8B`, un transformer decoder-only de 8.000 millones de parámetros. El adaptador no modifica la arquitectura del modelo base: añade matrices de bajo rango entrenadas para una tarea concreta de lectura de posiciones de activación.
 
-Segun la model card, el adaptador fue entrenado con los mismos ejemplos de monitorizacion y robustez que el componente MonitorAO del proyecto CoTWatch. La tarea consiste en leer la pregunta junto con, en formato texto, las mismas posiciones que MonitorAO lee, y producir una respuesta. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El dataset asociado es `namazifard/CoTWatch` y el codigo esta en el repositorio GitHub `namazifard/cotwatch`.
+El entrenamiento se realizó con los mismos ejemplos de monitorización y robustez empleados para MonitorAO, dentro del proyecto CoTWatch (arXiv:2612.30946). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal del proyecto es el uso de "oráculos de activación" como monitores de cadenas de razonamiento: TTM lee la pregunta junto con las posiciones de activación que MonitorAO selecciona, presentadas como texto.
 
 ## Capacidades
 
-- Lectura de preguntas acompanadas de posiciones textuales equivalentes a las que consume MonitorAO.
-- Respuesta especializada en el conjunto de preguntas de CoTWatch.
-- Integracion como componente de un pipeline de monitorizacion de chain-of-thought.
-- Carga sencilla via PEFT sobre el modelo base Qwen3-8B.
-- No se documentan capacidades de tool calling, agentes, vision, audio, modo thinking ni multilingues especificas del adaptador.
+- Lectura y respuesta a preguntas del conjunto CoTWatch a partir de la pregunta y de posiciones de activación serializadas como texto.
+- Monitorización de cadenas de razonamiento en el contexto del sistema CoTWatch (componente lector junto a MonitorAO).
+- Integración con el ecosistema Hugging Face Transformers y PEFT mediante `PeftModel.from_pretrained`.
+- Capacidades de generación de texto, razonamiento, código o matemáticas heredadas del modelo base Qwen3-8B, aunque el adaptador está especializado en la tarea de lectura de CoTWatch.
+- Soporte de tool calling, agentes y modo thinking: no disponible de forma específica para el adaptador; depende del modelo base.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Monitorizacion de cadenas de razonamiento en investigacion: el adaptador actua como lector de las posiciones que observa MonitorAO, permitiendo evaluar si una traza de razonamiento es consistente con la respuesta final en experimentos de interpretabilidad.
-- Auditoria de modelos de razonamiento: en un pipeline que extraiga activaciones o posiciones relevantes de un modelo, TTM puede convertir esas posiciones en texto y producir una respuesta comparable con la del modelo monitorizado.
-- Reproduccion de experimentos CoTWatch: investigadores que repliquen el paper pueden cargar el adaptador con el codigo del repositorio para obtener las mismas salidas sobre el dataset `namazifard/CoTWatch`.
-- Analisis de robustez: al haberse entrenado con los mismos ejemplos de robustez que MonitorAO, sirve para comparar el comportamiento del monitor y del lector ante entradas perturbadas.
-- Desarrollo de nuevos monitores: como linea base para comparar lectores alternativos sobre las mismas posiciones y preguntas.
-- Docencia y demostraciones de interpretabilidad: ejemplo minimo de como un adaptador LoRA puede especializarse en una tarea de lectura de posiciones sin reentrenar el modelo base.
+- Monitorización de cadenas de razonamiento en investigación: TTM se usa como lector dentro del pipeline CoTWatch para interpretar las posiciones de activación que MonitorAO identifica en la traza de razonamiento de un modelo, permitiendo detectar patrones anómalos en el proceso de pensamiento.
+- Evaluación de robustez de monitores de CoT: el adaptador se entrenó con ejemplos de robustez, por lo que sirve para reproducir los experimentos de CoTWatch sobre el dataset publicado por el autor.
+- Reproducción de resultados del paper arXiv:2612.30946: cargando el adaptador sobre Qwen3-8B se pueden replicar las evaluaciones descritas en el artículo con el código del repositorio GitHub.
+- Análisis de activaciones internas en modelos de lenguaje: investigadores que estudian interpretabilidad pueden usar TTM como sonda textual sobre posiciones concretas de la red.
+- Prototipado de sistemas de supervisión de agentes: en un pipeline que genere cadenas de razonamiento, TTM puede actuar como componente de lectura para auditar el proceso antes de emitir la respuesta final.
+- Experimentos de alineación y seguridad: como lector especializado en trazas de pensamiento, puede integrarse en estudios sobre detección de razonamiento no deseado, siempre limitado a las preguntas del conjunto CoTWatch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica para el adaptador; depende del modelo base Qwen3-8B. En precision bf16, el modelo base requiere aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, en torno a 9-10 GB; en 4 bits, en torno a 5-6 GB. El adaptador anade una cantidad marginal de memoria.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para bf16; GPUs consumer de 8-12 GB si se cuantiza el modelo base.
-- Cabe en GPU consumer: si, con cuantizacion del modelo base (por ejemplo, RTX 3090/4090 en bf16, o RTX 3060/4060 Ti en 4 bits).
-- Opciones de despliegue: carga via `transformers` + `peft` (metodo documentado en la model card). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador PEFT, la integracion en esos motores requeriria fusionar el adaptador con el modelo base o usar soporte de adaptadores LoRA del motor.
+- VRAM estimada para inferencia: el adaptador LoRA ocupa 1,4 GB en disco; el modelo base Qwen3-8B requiere aproximadamente 16 GB en FP16 o en torno a 5-6 GB en cuantización de 4 bits (estimación estándar para un modelo de 8B, no confirmada en la información disponible).
+- GPU recomendadas: A100, H100 o RTX 4090 para inferencia en FP16; GPUs consumer con 8-12 GB para cuantización de 4-8 bits.
+- Cabe en GPU consumer: sí, con cuantización, en tarjetas como RTX 3090, RTX 4090 o RTX 4070 Ti (12 GB o más).
+- Opciones de despliegue: Transformers con PEFT (método indicado en la model card); vLLM, llama.cpp, Ollama o TGI no están confirmados para este adaptador.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| TTM-Qwen3-8B | Adaptador LoRA sobre Qwen3-8B (8B base) | No disponible | No disponible | Apache 2.0 | Hugging Face (29 descargas) |
-| Qwen/Qwen3-8B | 8B | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 | Hugging Face |
-| MonitorAO (componente CoTWatch) | No disponible | No disponible | No disponible | No disponible | Referenciado en la model card |
+| TTM-Qwen3-8B | Adaptador LoRA sobre 8B | No disponible | Apache 2.0 | safetensors (PEFT) | Lector especializado en CoTWatch |
+| Qwen/Qwen3-8B | 8B | No disponible | Apache 2.0 | safetensors | Modelo base, propósito general |
+| MonitorAO | No disponible | No disponible | No disponible | No disponible | Componente monitor del mismo proyecto CoTWatch |
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma tarea; la unica comparacion directa posible es con el propio modelo base Qwen3-8B y con el componente MonitorAO del mismo proyecto.
+No se dispone de información sobre otros adaptadores comparables de la misma categoría (lectores de activaciones para monitorización de CoT).
 
 ## Limitaciones y advertencias
 
-- El adaptador esta especializado en las preguntas de CoTWatch y, segun la model card, no transfiere a preguntas fuera de ese conjunto ("does not transfer to held-out questions"). No debe usarse como modelo generalista.
-- No hay informacion sobre sesgos, tasas de alucinacion ni evaluacion cualitativa.
-- No se documentan idiomas soportados; el comportamiento multilingue depende del modelo base y no ha sido evaluado para el adaptador.
-- La licencia Apache 2.0 permite uso comercial, pero el adaptador solo es funcional en la tarea para la que fue entrenado, por lo que su uso comercial practico es muy limitado.
-- El repositorio tiene muy pocas descargas (29) y ninguna valoracion (0 likes), lo que indica ausencia de validacion comunitaria.
-- Requiere cargar el modelo base Qwen/Qwen3-8B ademas del adaptador; no es un checkpoint autonomo.
-- No se proporcionan hiperparametros de LoRA ni detalles del entrenamiento, lo que dificulta la reproducibilidad completa.
-- El pipeline de inferencia no esta definido en Hugging Face ("no disponible").
+- El autor advierte de que el lector está especializado en las preguntas de CoTWatch y no transfiere a preguntas no vistas (held-out); su uso fuera del conjunto de entrenamiento no está garantizado.
+- No es un modelo de propósito general: no debe emplearse como sustituto de Qwen3-8B en tareas abiertas de generación, código o razonamiento.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser un adaptador especializado, el riesgo en dominios fuera de CoTWatch es alto.
+- Limitaciones de contexto e idioma: no disponibles; dependen del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el adaptador solo es funcional junto a Qwen3-8B, cuya licencia también debe respetarse.
+- Caveat para producción: el repositorio tiene 49 descargas y 0 likes, y el pipeline no está definido; se trata de un artefacto de investigación, no de un modelo listo para producción.
+- El adaptador requiere cargar primero el modelo base Qwen3-8B y aplicar el LoRA con PEFT; no es autocontenido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/namazifard/TTM-Qwen3-8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
 - Dataset CoTWatch: https://huggingface.co/datasets/namazifard/CoTWatch
-- Codigo CoTWatch: https://github.com/namazifard/cotwatch
-- Cita del paper (referencia incompleta en la model card): CoTWatch: Activation Oracles as Chain-of-Thought Monitors, Namazifard, Schneider-Kamp y Galke Poech, 2026, eprint sin numero asignado.
+- Código del proyecto: https://github.com/namazifard/cotwatch
+- Paper (arXiv): https://arxiv.org/abs/2612.30946

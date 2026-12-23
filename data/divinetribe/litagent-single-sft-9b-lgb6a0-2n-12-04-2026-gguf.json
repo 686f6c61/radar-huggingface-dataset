@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 9401,
+  "downloads_30d": 9453,
   "trending_score": 0,
   "parameters": 9197093888,
   "parameters_human": "9.20B",
@@ -46,5 +46,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "5 Ways to Take a Screen Shot (Screen Capture) - wikiHow",
+      "url": "https://www.wikihow.com/Take-a-Screen-Shot-(Screen-Capture)",
+      "snippet": "Aug 15, 2026 · Capturing your screen is super easy, and you can do it without installing any special software! Whether you're using a …Read more"
+    },
+    {
+      "title": "How to Take a Screenshot on Any Device: Easy Guide",
+      "url": "https://www.wikihow.com/Screenshot",
+      "snippet": "Nov 14, 2026 · Press the PrtScrn or ⎙ Print Screen button on your keyboard. This button is located on the right-hand side of your …Read more"
+    }
+  ]
 }

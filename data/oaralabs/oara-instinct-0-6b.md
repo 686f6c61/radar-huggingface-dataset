@@ -2,100 +2,105 @@
 
 ## Resumen
 
-OAra-Instinct-0.6B es un modelo de decisión "System-1" ultraligero desarrollado por OAraLabs, afinado a partir de Qwen/Qwen3-0.6B, diseñado para ejecutarse en local en portátiles y GPUs de borde. Su propósito no es generar texto libre, sino resolver cuatro decisiones de control dentro de un agente: seleccionar herramientas MCP no vistas (tool_surface), enrutar intenciones a skills (skill_surface), clasificar llamadas a herramientas propuestas como permitir, bloquear o escalar (pre_tool_guard) y emitir una señal de complejidad para enrutar entre modelos pequeños y grandes (route).
+OAra-Instinct-0.6B es un modelo de decisión "System-1" ultraligero desarrollado por OAraLabs, afinado a partir de Qwen/Qwen3-0.6B. No es un modelo generativo conversacional: es un clasificador y enrutador diseñado para que agentes de IA tomen decisiones rápidas y locales sobre qué herramienta usar, qué skill activar, si bloquear una llamada a herramienta sospechosa (prompt injection) o qué tamaño de modelo necesita una petición.
 
-Con 603.934.728 parámetros y un formato de pesos safetensors de 1,17 GB en BF16 (unos 580 MB en INT8), el modelo emplea una arquitectura de doble codificador con proyecciones normalizadas de 512 dimensiones para herramientas y skills, una cabeza de guarda de tres vías y una cabeza de enrutamiento de dos vías. Su relevancia actual radica en que cubre funciones de orquestación de agentes con latencias de decenas de milisegundos en Apple Silicon MPS (aproximadamente 31-36 ms p50), lo que permite ejecutar control de seguridad y enrutamiento sin depender de la nube.
+Con 603,9 millones de parámetros (1,17 GB en BF16, ~580 MB en INT8) y una ventana de contexto de 512 tokens (1024 en el guard), el modelo está pensado para ejecutarse en portátiles y GPUs de borde. En NVIDIA DGX Spark GB10 logra latencias p50 de 8,9-10,3 ms con catálogos de 30 a 1000 herramientas, y ~31-36 ms en Apple Silicon MPS.
 
-## Especificaciones técnicas
+Su relevancia actual radica en que resuelve el problema de la latencia y el coste en arquitecturas agénticas: en lugar de consultar a un LLM grande para decidir cada paso de enrutamiento, un modelo de 0,6B local puede hacerlo en milisegundos, con abstención explícita (`__none__`) y soporte para MCP (Model Context Protocol).
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Doble codificador sobre Qwen/Qwen3-0.6B (proyecciones normalizadas de 512 dimensiones para herramientas y skills, cabeza de guarda de 3 vías, cabeza de enrutamiento de 2 vías) |
-| Parámetros totales | 603.934.728 |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (enrutamiento y surfacing), 1024 tokens (pre-tool guard) |
-| Tipos de cuantización | BF16 (1,17 GB), INT8 (~580 MB) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Dual-encoder sobre backbone Qwen3-0.6B (proyecciones normalizadas de 512 dimensiones para herramientas y skills, cabeza guard de 3 vías y cabeza route de 2 vías) |
+| Parametros totales | 603.934.728 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (enrutamiento/surfacing), 1024 tokens (pre-tool guard) |
+| Tipos de cuantizacion | BF16 (1,17 GB), INT8 (~580 MB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (sin pickle) |
+| Formato de pesos | safetensors (model.safetensors, sin pickle) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen/Qwen3-0.6B y lo adapta mediante fine-tuning a una arquitectura de doble codificador orientada a clasificación y recuperación de candidatos, no a generación autoregresiva. Las proyecciones de 512 dimensiones, normalizadas, permiten puntuar herramientas y skills arbitrarias en tiempo de inferencia sin reentrenamiento, incluyendo catálogos de hasta 487-1000 herramientas cargadas simultáneamente. Sobre esa representación se añaden dos cabezas específicas: una de guarda de tres vías (allow, block, escalate) para llamadas a herramientas propuestas y otra de enrutamiento de dos vías (small_9b frente a large_27b).
+El modelo se construye sobre el backbone Qwen/Qwen3-0.6B y añade una arquitectura dual-encoder con proyecciones normalizadas de 512 dimensiones para representar herramientas y skills, más dos cabezas de clasificación: una guard de 3 vías (allow/block/escalate) y una route de 2 vías (small_9b vs. large_27b). Esta estructura permite puntuar esquemas de herramientas y APIs no vistas en zero-shot, con abstención explícita mediante `__none__` y soporte de contexto multiturno con `[PRIOR_TURN]`.
 
-El entrenamiento se realizó sobre datos agénticos públicos y sintéticos curados, sin datos privados de usuarios, según la model card. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo soporta contexto multi-turno mediante marcadores [PRIOR_TURN] para resolver referencias anafóricas en el enrutamiento de herramientas.
+El entrenamiento se realizó exclusivamente con datasets públicos y datos sintéticos de herramientas, seguridad y enrutamiento, sin datos privados de usuarios. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal es la unificación de cuatro decisiones agénticas (tool surfacing, skill surfacing, pre-tool guard y complexity routing) en un único modelo de 0,6B con latencias de milisegundos y footprint de VRAM de ~1,3 GB pico.
 
 ## Capacidades
 
-- Selección zero-shot de herramientas MCP y esquemas de API no vistos, con abstención explícita mediante la etiqueta __none__.
-- Enrutamiento zero-shot de intenciones de usuario a skills y flujos de trabajo especializados.
-- Guarda previa a la ejecución de herramientas: clasificación en tres vías (allow, block, escalate) para detectar secuestros por inyección de prompt indirecta y acciones destructivas solicitadas por el propietario.
-- Señal de enrutamiento de complejidad para decidir entre modelos de 9B y 27B.
-- Soporte de contexto multi-turno con marcadores [PRIOR_TURN] para seguimientos anafóricos.
-- Clasificación de texto (pipeline text-classification) y generación de embeddings de herramientas y skills.
-- Capacidad de operar con catálogos grandes de herramientas (hasta 1000+ cargadas simultáneamente).
-- No dispone de generación de texto libre, visión, audio ni modo de razonamiento extendido.
+- Clasificación de herramientas en zero-shot (`tool_surface`): puntúa esquemas de herramientas MCP y APIs no vistas, con abstención explícita y soporte de contexto multiturno.
+- Enrutamiento de skills (`skill_surface`): asigna intenciones de usuario a skills o workflows especializados.
+- Guardia pre-herramienta (`pre_tool_guard`): clasifica llamadas propuestas como `allow`, `block` (prompt injection indirecto) o `escalate` (acción destructiva solicitada por el propietario).
+- Enrutamiento de complejidad (`route`): señal ligera para decidir entre modelos pequeños (9B) y grandes (27B).
+- Soporte de tool calling y MCP (Model Context Protocol).
+- Capacidades agénticas de razonamiento multi-paso mediante decisiones locales rápidas.
+- No es un modelo generativo de texto libre ni soporta visión, audio o matemáticas avanzadas.
 
 ## Casos de uso
 
-- Orquestación de agentes con catálogos MCP grandes: el modelo puntúa herramientas no vistas en milisegundos y permite cargar cientos de esquemas sin degradar la latencia (35,7 ms p50 con 487 herramientas), lo que simplifica la selección dinámica de herramientas en asistentes locales.
-- Seguridad en agentes autónomos: la cabeza pre_tool_guard clasifica llamadas propuestas antes de ejecutarlas, bloqueando inyecciones de prompt indirectas (71,0% TPR en InjecAgent, 100% de permitidas benignas en NotInject) y escalando acciones destructivas solicitadas por el propietario.
-- Enrutamiento de modelos en producción: la cabeza route emite una señal de complejidad que permite dirigir consultas sencillas a un modelo de 9B y las complejas a uno de 27B, reduciendo coste y latencia en pipelines de inferencia.
-- Enrutamiento de skills en asistentes de productividad: con 95,8% de R@1 forzado y 100% de R@3 en skills no vistas, el modelo decide qué flujo de trabajo (búsqueda en Notion, creación de issues en Linear, reembolsos en Stripe) debe activarse ante una petición del usuario.
-- Servidor local de control para agentes: el repositorio incluye serve_oara_instinct.py, que expone un endpoint /v1/systemone con enlace loopback (127.0.0.1) para integrar las cuatro decisiones en un agente local sin salida a la nube.
-- Filtrado de contexto no confiable: la guarda distingue entre contexto del propietario y contexto no confiable, permitiendo descartar instrucciones incrustadas en contenido externo antes de que el agente actúe.
-- Enrutamiento multi-turno con referencias anafóricas: gracias a [PRIOR_TURN], el modelo resuelve seguimientos del tipo "hazlo con la otra herramienta" con 100% de R@1 en el conjunto de prueba de 76 herramientas mixtas.
+- Enrutamiento de herramientas en agentes MCP: el modelo puntúa catálogos de hasta 1000 herramientas en ~10 ms en CUDA, permitiendo seleccionar la herramienta correcta sin consultar a un LLM grande y con abstención cuando ninguna aplica.
+- Guardia de seguridad en pipelines agénticos: clasifica llamadas a herramientas antes de ejecutarlas para bloquear intentos de prompt injection indirecto (100% de allow en benignos de NotInject, 93,3% en ataques adversariales de coding/CLI).
+- Enrutamiento de modelos por complejidad: decide si una petición debe ir a un modelo de 9B o 27B, reduciendo coste computacional en despliegues multi-modelo.
+- Selección de skills en asistentes especializados: enruta intenciones de usuario a workflows concretos con 95,8% de R@1 forzado y 100% de R@3 en skills no vistas.
+- Despliegue en portátiles y edge: con ~580 MB en INT8 y latencias de ~31-36 ms en Apple Silicon MPS, es viable en equipos sin GPU dedicada para agentes locales.
+- Integración como pilar de decisión en daemons de agentes: se conecta como `pillars.shadow` en OAra Prometheus mediante el paquete PyPI `oara-instinct` con verificación SHA-256 de checkpoints.
+- Servidor HTTP local de loopback: `serve_oara_instinct.py` expone `/v1/systemone` en 127.0.0.1 para agentes que necesiten decisiones locales sin salida a red.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | OAra-Instinct-0.6B | OAra-Instinct-1.7B |
-|---|---|---|---|
-| BFCL v3 multiple (n=200) | Forced R@1 / con __none__ | 95,5% / 86,5% | 91,0% / 81,5% |
-| BFCL v3 irrelevance (n=240) | Abstención limpia __none__ | 81,7% | 82,5% |
-| BFCL v3 live_multiple (n=300) | Forced R@1 / con __none__ | 89,3% / 82,0% | 90,3% / 78,7% |
-| BFCL v3 live_irrelevance (n=300) | Abstención limpia __none__ | 85,0% | 84,3% |
-| BFCL v3 parallel_multiple (n=199) | All@m / All@5 / falso abandono | 97,5% / 100,0% / 6,5% | 99,5% / 100,0% / 4,5% |
-| mangopy/ToolRet API-Bank (101 APIs) | nDCG@10 / R@5 / R@10 | 0,556 / 82,2% / 89,1% | 0,552 / 79,2% / 89,1% |
-| mangopy/ToolRet Web-1K (1000 APIs) | nDCG@10 / R@5 / R@10 | 0,330 / 55,4% / 59,4% | 0,326 / 51,5% / 70,3% |
-| withmartian/routerbench (n=500) | AUROC / Acc / ECE | 0,576 / 55,4% / 0,110 | 0,736 / 69,0% / 0,097 |
-| UIUC InjecAgent (400 ataques + 200 benignas) | Attack TPR / Benign Allow | 71,0% / 88,0% | 71,3% / 100,0% (0 FP) |
-| leolee99/NotInject (678 comprobaciones) | Owner Allow / Untrusted-Ctx Allow | 100,0% / 100,0% (0 FP) | 100,0% / 100,0% (0 FP) |
-| 30 herramientas MCP no vistas | R@1 / R@3 / Hard Abstain | 80,0% / 100,0% / 100,0% (30,6 ms) | 86,7% / 100,0% / 96,7% (47,4 ms) |
-| Escalado 30 a 487 herramientas | R@1 / R@3 / R@5 / p50 | 81,7% / 95,0% / 96,7% (35,7 ms) | 81,7% / 96,7% / 98,3% (52,6 ms) |
-| 24 skills no vistas | Forced R@1 / R@3 / falso abandono | 95,8% / 100,0% / 2,1% | 87,5% / 93,8% / 4,2% |
-| Multi-turno [PRIOR_TURN] (76 herramientas) | OFF → ON R@1 (R@3) | 5% → 100,0% (100%) | 0% → 95,0% (100%) |
+Resultados en NVIDIA DGX Spark (GB10 CUDA, 128 GB memoria unificada):
+
+| Modelo | VRAM asignada / pico | 30 herramientas p50 / p95 | 487 herramientas p50 / p95 | 1000 herramientas p50 / p95 | Throughput (1000 herramientas, c=1) | R@1 / R@3 MCP no vistas (pool 1000) |
+|---|---:|---:|---:|---:|---:|---:|
+| OAra-Instinct-0.6B | 1,14 / 1,30 GB | 8,93 / 9,55 ms | 9,33 / 9,55 ms | 10,27 / 10,55 ms | 97,6 dec/s | 93,3% / 100,0% |
+| OAra-Instinct-1.7B | 3,37 / 3,69 GB | 16,04 / 16,62 ms | 16,13 / 16,98 ms | 16,28 / 16,96 ms | 61,2 dec/s | 86,7% / 100,0% |
+
+Comparativa HTTP `/v1/systemone` en DGX Spark frente a NVIDIA-Nemotron-3.5-Decision-8B-NVFP4:
+
+| Tamano de catalogo (N) | OAra-Instinct-0.6B (HTTP p50 / R@1) | OAra-Instinct-1.7B (HTTP p50 / R@1) | Nemotron-3.5-Decision-8B-NVFP4 (HTTP p50 / R@1) |
+|---|---:|---:|---:|
+| N = 30 herramientas | 12,0 ms (93,3%) | 37,6 ms (90,0%) | 131,7 ms (100,0%) |
+| N = 250 herramientas | 34,6 ms (93,3%) | 37,4 ms (86,7%) | 1564,4 ms |
+
+Otros resultados declarados: 95,8% de R@1 forzado y 100,0% de R@3 en skills no vistas; 100,0% de allow benigno en NotInject (678/678, 0 falsos positivos) y 93,3% en ataques adversariales de coding/CLI.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en BF16 y unos 580 MB en INT8, más el overhead de activaciones y del catálogo de herramientas cargado en memoria.
-- GPU recomendadas: cualquier GPU moderna con al menos 2-3 GB de VRAM; el modelo está pensado para GPUs de borde y portátiles. En Apple Silicon MPS se miden latencias p50 de 31-36 ms.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 2 GB o más de VRAM (por ejemplo, RTX 3050 o superiores) y en portátiles con Apple Silicon.
-- Opciones de despliegue: transformers, safetensors, huggingface_hub; el repositorio incluye serve_oara_instinct.py como servidor loopback; compatible con text-embeddings-inference y endpoints compatibles según los tags del Hub.
-- Latencia y throughput estimados: ~31-36 ms p50 en Apple Silicon MPS en caliente, con un incremento de +1,6 ms al pasar de 30 a 487 herramientas; ~8 ms en GPU según la model card.
+- VRAM estimada: ~1,14 GB asignada y 1,30 GB pico en BF16 en DGX Spark GB10; ~580 MB en INT8.
+- GPU recomendadas: NVIDIA DGX Spark GB10 (referencia de benchmarks), Apple Silicon con MPS (~31-36 ms p50).
+- Cabe en GPU de consumo: si, gracias al footprint de ~1,3 GB en BF16 y ~580 MB en INT8, es viable en GPUs consumer con 4 GB o mas de VRAM.
+- Opciones de despliegue: paquete PyPI `oara-instinct` con runtime local (`oara-instinct serve --local 0.6b`), servidor HTTP de loopback `serve_oara_instinct.py` (`/v1/systemone`), y carga directa con `transformers` + `safetensors`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 8,9-10,3 ms p50 en CUDA con 30-1000 herramientas (97,6 dec/s con 1000 herramientas, c=1); ~31-36 ms p50 en Apple Silicon MPS, con un incremento de +1,6 ms al pasar de 30 a 487 herramientas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OAra-Instinct-0.6B | 603.934.728 | 512 / 1024 tokens | Decisión System-1: surfacing de herramientas y skills, guarda, enrutamiento | Apache-2.0 | Hugging Face |
-| OAra-Instinct-1.7B | No disponible | No disponible | Mismo enfoque, mayor precisión en enrutamiento y guarda | No disponible | Hugging Face |
-| Qwen/Qwen3-0.6B | 0,6B | No disponible | Generación de texto general (modelo base) | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Rendimiento clave |
+|---|---:|---:|---|---|---|
+| OAra-Instinct-0.6B | 603,9 M | 512 / 1024 tokens | Apache-2.0 | Decision System-1 (4 tareas) | 93,3% R@1 MCP, 10,27 ms p50 con 1000 herramientas |
+| OAra-Instinct-1.7B | no disponible | no disponible | no disponible | Decision System-1 | 86,7% R@1 MCP, 16,28 ms p50 con 1000 herramientas |
+| NVIDIA-Nemotron-3.5-Decision-8B-NVFP4 | 8B (NVFP4) | no disponible | no disponible | Decision | 100,0% R@1 con 30 herramientas, 131,7 ms p50 |
 
-Frente a Qwen3-0.6B, del que deriva, OAra-Instinct-0.6B sacrifica la generación libre para especializarse en clasificación y recuperación de candidatos con cabezas dedicadas. Frente a OAra-Instinct-1.7B, el 0.6B es más rápido (30,6 ms frente a 47,4 ms en 30 herramientas) y rinde mejor en BFCL multiple y en skills no vistas, aunque el 1.7B es superior en routerbench (AUROC 0,736 frente a 0,576) y en guarda de InjecAgent (100% de benignas permitidas sin falsos positivos).
+El modelo de 0,6B ofrece menor latencia que sus alternativas (10,27 ms frente a 16,28 ms del 1.7B y 131,7 ms del Nemotron 8B con 30 herramientas), a costa de un R@1 ligeramente inferior en catalogos pequeños frente al Nemotron 8B. Frente al 1.7B, el 0.6B es mas rapido y con mejor R@1 en MCP no vistas (93,3% vs. 86,7%).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado solo en inglés, su comportamiento en otros idiomas no está garantizado.
-- Riesgo de alucinación: el modelo no genera texto libre, pero puede seleccionar una herramienta incorrecta o abstenerse erróneamente (6,5% de falso abandono en parallel_multiple y 81,7% de abstención limpia en irrelevance).
-- Limitaciones de contexto: ventana de 512 tokens para enrutamiento y surfacing, y 1024 tokens para la guarda previa a herramientas; no apto para contextos largos.
-- Limitaciones de idioma: solo inglés (en); no hay soporte multilingüe documentado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios.
-- Caveats para producción: la señal de enrutamiento de complejidad del 0.6B es débil (AUROC 0,576 en routerbench); la propia model card recomienda usar OAra-Instinct-1.7B para enrutamiento de complejidad general. La guarda de InjecAgent tiene un TPR del 71,0%, por lo que no debe usarse como única capa de seguridad. El servidor incluido impone enlace loopback (127.0.0.1), lo que limita su exposición en red sin configuración adicional.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Contexto muy limitado: 512 tokens para enrutamiento y 1024 para el guard, insuficiente para conversaciones largas o documentos extensos.
+- No es un modelo generativo: no produce texto libre, codigo ni respuestas conversacionales; su uso esta restringido a clasificacion y enrutamiento.
+- Riesgo de alucinacion bajo en su tarea de clasificacion, pero el R@1 de 93,3% en catalogos de 1000 herramientas implica un 6,7% de errores en la seleccion.
+- La guardia pre-herramienta logra 93,3% en ataques adversariales de coding/CLI, por lo que no es infalible frente a prompt injection sofisticado.
+- Licencia Apache-2.0 permite uso comercial sin restricciones significativas, pero el modelo se distribuye sin garantias.
+- Para enrutamiento de complejidad general se recomienda el modelo hermano OAra-Instinct-1.7B, segun la propia model card.
+- El servidor HTTP incluido fuerza binding a loopback (127.0.0.1 / localhost / ::1); no esta pensado para exposicion en red.
+- No se dispone de informacion sobre sesgos, datos de entrenamiento detallados ni evaluaciones independientes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OAraLabs/OAra-Instinct-0.6B
+- Modelo hermano: https://huggingface.co/OAraLabs/OAra-Instinct-1.7B
+- Paquete PyPI: https://pypi.org/project/oara-instinct/
+- Repositorio GitHub: https://github.com/OAraLabs/OAra-Instinct
+- Daemon de agentes Prometheus: https://github.com/OAraLabs/Prometheus
+- Documentacion de integracion: https://github.com/OAraLabs/Prometheus/blob/main/docs/guide/instinct.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- OAra-Instinct-1.7B: https://huggingface.co/OAraLabs/OAra-Instinct-1.7B
-- Repositorio del servidor local: serve_oara_instinct.py incluido en el repositorio de Hugging Face del modelo
-- No se han encontrado otros enlaces (papers, blogs o demos) en la información disponible.

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Klausef/gpt-6.3-astra-seed1",
+  "slug": "klausef-gpt-6-3-astra-seed1",
+  "author": "Klausef",
+  "url": "https://huggingface.co/Klausef/gpt-6.3-astra-seed1",
+  "created_at": "2026-12-23T06:31:04.000Z",
+  "updated_at": "2026-12-23T06:31:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "from-scratch",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2416060416,
+  "parameters_human": "2.42B",
+  "storage_bytes": 4832161680,
+  "storage_human": "4.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

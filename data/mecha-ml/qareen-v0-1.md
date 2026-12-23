@@ -2,86 +2,104 @@
 
 ## Resumen
 
-Qareen v0.1 es un modelo de lenguaje bilingue (arabe y ingles) disenado por MechaML Team para inferencia local en dispositivos con recursos limitados, como wearables, dispositivos inteligentes y CPUs convencionales. Se distribuye a traves de la libreria propia `mechaml`, un motor nativo en C++20 que no requiere GPU ni PyTorch, y utiliza un formato de cuantizacion propietario de 4 bits logaritmica con extension `.qrn`.
+Qareen v0.1 es un modelo de lenguaje compacto de 4.000 millones de parámetros, bilingüe (árabe e inglés), desarrollado por MechaML (fundador: Amr Tweg) y orientado a razonamiento, generación de código y matemáticas. Su rasgo diferencial es la compresión a 2,11 GB mediante la cuantización propietaria MechaML LQ-15 de 4 bits (reducción de 8,04 GB a 2,11 GB, factor 3,8×), lo que permite ejecutarlo en local sobre CPU sin depender de PyTorch.
 
-El modelo se posiciona como una alternativa de borde (edge AI) frente a los LLM convencionales que dependen de aceleracion por GPU. Su propuesta de valor se centra en el rendimiento en CPU (aproximadamente 17-20 tokens por segundo en un portatil) y en el soporte nativo del arabe, incluido el dialecto egipcio, junto con el ingles.
+El modelo se distribuye con el runtime nativo en C++20 `mechaml` (formato de pesos `.qrn`) y ofrece un modo de razonamiento profundo conmutable (etiquetas think activadas o desactivadas) junto con un Multi-Script Guard dinámico que garantiza pureza de escritura del 100 % en árabe e inglés. La librería `mechaml` se instala vía `pip install mechaml` y expone una API en Python con streaming.
 
-La version es una v0.1 temprana, con un repositorio de 0,7 GB y licencia MIT. La model card no especifica parametros, arquitectura ni longitud de contexto, por lo que la mayoria de las especificaciones tecnicas quedan como no disponibles en la informacion proporcionada.
+Su relevancia actual reside en el nicho de IA en el borde (edge AI) para entornos con recursos limitados, especialmente para usuarios arabófonos que necesitan un modelo local, ligero y con licencia MIT permisiva para uso comercial. La versión v0.1 es una release preliminar con evaluación rápida (n=194) y no dispone de benchmarks estandarizados definitivos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (no se detalla variante concreta); runtime nativo C++20 `mechaml` |
+| Parámetros totales | 4B (4.000 millones) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits logaritmica (formato propietario `.qrn`) |
-| Idiomas soportados | arabe (incluido dialecto egipcio) e ingles |
+| Tipos de cuantización | LQ-15 4-bit (cuantización propietaria de MechaML); formato `.qrn` |
+| Idiomas soportados | Árabe e inglés (bilingüe, con Multi-Script Guard) |
 | Licencia | MIT |
-| Formato de pesos | `.qrn` (cuantizacion propietaria de 4 bits); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | `.qrn` (runtime `mechaml`); tamaño del repositorio 2,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo (transformer, MoE, SSM u otra), ni el numero de parametros, ni la composicion del dataset de entrenamiento, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Lo unico verificable es que la inferencia se ejecuta mediante el motor `mechaml`, escrito en C++20, que implementa mapeo de memoria sin copia (zero-copy memory mapping) y aceleracion por hardware en CPU.
+Qareen v0.1 emplea una arquitectura transformer de 4B parámetros comprimida mediante la cuantización propietaria MechaML LQ-15 a 4 bits, pasando de 8,04 GB en precisión original a 2,11 GB. El modelo se ejecuta a través del motor nativo `mechaml` escrito en C++20, sin dependencias de PyTorch, lo que reduce el coste de despliegue y permite inferencia en CPU.
 
-La innovacion tecnica destacable es el esquema de cuantizacion de 4 bits logaritmica en formato `.qrn`, que permite reducir el tamano del modelo (repositorio de 0,7 GB) y ejecutarlo sin dependencias de PyTorch ni CUDA. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la procedencia de los datos.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO. Sí se documentan dos mecanismos diferenciadores: un modo de razonamiento profundo conmutable (etiquetas think activadas o desactivadas según la tarea) y un Multi-Script Guard dinámico que fuerza pureza de escritura del 100 % en árabe e inglés, evitando mezclas de alfabetos o transliteraciones no deseadas en las respuestas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en arabe, arabe egipcio e ingles.
-- Comprension y generacion bilingue en el mismo modelo, sin necesidad de modelos separados por idioma.
-- Inferencia en CPU sin GPU, sin PyTorch y sin dependencias de CUDA.
-- Interfaz de chat mediante API de Python (`mechaml.from_pretrained` y `model.chat`).
-- Interfaz web integrada basada en Gradio (`mechaml ui --repo ...`).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- No se documenta una etiqueta think ni un modo de pensamiento explicito.
+- Generación de texto bilingüe árabe-inglés con pureza de escritura garantizada por el Multi-Script Guard.
+- Razonamiento matemático, con modo de razonamiento profundo conmutable (etiquetas think on/off).
+- Generación de código Python (evaluado en HumanEval y MBPP).
+- Razonamiento de sentido común y conocimiento general (ARC-Challenge, MMLU).
+- Control de profundidad de razonamiento: activar thinking para problemas complejos de matemáticas y código, o desactivar para respuestas rápidas.
+- Ejecución local en CPU mediante el runtime nativo C++20 `mechaml`, sin PyTorch.
+- API Python con streaming que devuelve tokens por segundo y latencia de prefill.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos de borde: el modelo puede ejecutarse en wearables o dispositivos inteligentes con CPU de bajo consumo, sin GPU ni conexion a la nube, lo que encaja con su diseno para recursos limitados.
-- Atencion al cliente en arabe e ingles: util para entornos donde se necesita atender a usuarios araboparlantes (incluido dialecto egipcio) con despliegue local y coste de infraestructura reducido.
-- Traduccion y asistencia bilingue en movilidad: aplicaciones de traduccion o asistencia en conversaciones entre arabe e ingles que deban funcionar offline en un portatil o dispositivo empotrado.
-- Prototipado rapido de productos de IA en CPU: gracias a la instalacion via `pip install mechaml` y a la UI Gradio integrada, permite validar ideas sin aprovisionar GPU.
-- Procesamiento de texto en entornos con restricciones de privacidad: al ejecutarse localmente, los datos no salen del dispositivo, lo que resulta adecuado para contextos donde la nube no es aceptable.
-- Educacion y demostraciones: el bajo requisito de hardware y la licencia MIT facilitan su uso en talleres, cursos y entornos academicos con equipos convencionales.
-- Automatizacion de tareas de texto en dispositivos empotrados: generacion de respuestas o resumenes en sistemas con CPU y memoria limitadas, aprovechando el formato `.qrn` de 4 bits.
+- Asistencia en árabe para entornos sin GPU: el modelo se ejecuta en CPU vía `mechaml` con solo 2,11 GB de pesos, lo que permite desplegar un asistente bilingüe árabe-inglés en portátiles, mini-PCs o servidores sin acelerador.
+- Generación de código en local para desarrolladores: con un 83,3 % de Pass@1 en HumanEval (n=12) y modo thinking activado, puede usarse como autocompletado o generador de funciones Python en entornos sin conexión.
+- Resolución de problemas matemáticos paso a paso: el modo de razonamiento profundo permite activar cadenas de pensamiento para ejercicios de competición y problemas de GSM8K en aplicaciones educativas.
+- Aplicaciones educativas bilingües: el Multi-Script Guard asegura respuestas íntegramente en árabe o inglés, evitando mezclas de alfabetos que degradan la experiencia en tutorías o ejercicios de idiomas.
+- Procesamiento de documentos y formularios en árabe: con 47 % en Arabic-MMLU (n=100), puede emplearse en tareas de clasificación, resumen o extracción asistida en flujos donde no se requiere precisión de frontera y se prioriza el coste cero de infraestructura.
+- Prototipado rápido y demos: la instalación vía `pip install mechaml` y la API de streaming permiten montar demos interactivas en minutos, como la Space pública del autor.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT facilita la integración en productos comerciales cerrados sin obligaciones de atribución copyleft.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica cifra de rendimiento aportada por el autor es la velocidad de inferencia: aproximadamente 17-20 tokens por segundo en la CPU de un portatil.
+Evaluación rápida (Quick Eval, n=194) publicada por el autor. El propio autor advierte que no es un benchmark estandarizado de leaderboard.
+
+| Benchmark | Muestras (n) | Puntuación (%) | Pureza de escritura (%) |
+|---|---:|---:|---:|
+| Competition MATH | 12 | 100,0 | 100,0 |
+| Bilingual Identity & Script Purity | 6 | 100,0 | 100,0 |
+| HumanEval (Python Pass@1) | 12 | 83,3 | 100,0 |
+| GSM8K (razonamiento matemático) | 12 | 75,0 | 100,0 |
+| MBPP (Python Pass@1) | 12 | 75,0 | 100,0 |
+| ARC-Challenge | 20 | 75,0 | 100,0 |
+| MMLU | 20 | 70,0 | 100,0 |
+| Arabic-MMLU | 100 | 47,0 | 100,0 |
+
+No se han publicado resultados de benchmarks comparativos frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo esta disenado para ejecutarse en CPU sin GPU.
-- GPU recomendadas: no se requiere GPU; no se documenta soporte de aceleracion por GPU.
-- Compatibilidad con GPU de consumo: no disponible (el foco es CPU).
-- Tamano en disco del repositorio: 0,7 GB, coherente con cuantizacion de 4 bits.
-- Opciones de despliegue: motor `mechaml` (C++20) via `pip install mechaml`; UI Gradio con `pip install "mechaml[ui]"`; comando `mechaml ui --repo mecha-ml/Qareen-v0.1`.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Throughput estimado: aproximadamente 17-20 tokens por segundo en CPU de portatil segun el autor. No se proporciona latencia ni consumo de memoria RAM.
+- VRAM/RAM estimada para inferencia: los pesos ocupan 2,11 GB en cuantización LQ-15 4-bit; el consumo total en CPU depende del runtime y del contexto, pero no se publica una cifra exacta.
+- GPU recomendadas: no se especifican; el diseño está orientado a CPU (tag `cpu` y `edge-ai`).
+- Cabe en GPU de consumo: no disponible; el modelo está pensado para ejecución en CPU.
+- Opciones de despliegue: runtime nativo `mechaml` (C++20) con SDK Python (`pip install mechaml`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: la API de streaming devuelve tokens por segundo y milisegundos de prefill, pero no se publican cifras concretas en la model card.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes (parametros, contexto, benchmarks) para establecer una comparativa rigurosa con alternativas de la misma categoria. Se indica como no disponible.
+No se dispone de datos comparativos publicados frente a modelos de la misma categoría (LLM bilingües árabe-inglés de ~4B parámetros). La información disponible no permite construir una tabla comparativa fiable sin inventar cifras.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qareen v0.1 | no disponible | no disponible | MIT | `.qrn` (4 bits) | Bilingue arabe/ingles, inferencia en CPU |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No disponible en la informacion proporcionada |
+| Aspecto | Qareen v0.1 | Alternativas comparables |
+|---|---|---|
+| Parámetros | 4B | no disponible |
+| Contexto | no disponible | no disponible |
+| Licencia | MIT | no disponible |
+| Runtime | `mechaml` C++20, sin PyTorch | no disponible |
+| Benchmarks | Quick Eval n=194 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Version temprana (v0.1): el propio autor advierte de que pueden producirse alucinaciones ocasionales, que se corregiran en futuras versiones.
-- Ausencia de datos tecnicos: no se publican parametros, arquitectura, contexto ni composicion del entrenamiento, lo que dificulta evaluar su idoneidad para produccion.
-- Sesgos conocidos: no documentados; al no detallarse el dataset de entrenamiento, no es posible evaluar sesgos de genero, religion o dialecto.
-- Riesgo de alucinacion: reconocido explicitamente por el autor.
-- Limitaciones de contexto e idioma: solo se documentan arabe (incluido egipcio) e ingles; el resto de idiomas no esta soportado o no esta verificado. La longitud de contexto es desconocida.
-- Dependencia de un ecosistema propietario: el formato `.qrn` y el motor `mechaml` no son estandar; no hay pesos en safetensors ni GGUF, lo que limita la portabilidad y la integracion con herramientas habituales.
-- Licencia MIT: permite uso comercial, pero conviene revisar la pagina de reconocimientos y contribuciones del autor (http://mechaml.com/acknowledgments) por si incluye condiciones adicionales.
-- Sin benchmarks publicos: no es posible comparar su calidad de forma objetiva con otros modelos.
+- Modelo en versión v0.1 con evaluación preliminar (n=194); los resultados no proceden de un benchmark estandarizado de leaderboard.
+- El propio autor advierte de posibles imprecisiones factuales y alucinaciones; se recomienda verificar salidas críticas.
+- Rendimiento en árabe notablemente inferior al de inglés: Arabic-MMLU 47,0 % frente a MMLU 70,0 %.
+- Tamaños de muestra muy reducidos en la mayoría de benchmarks (n=12 en HumanEval, GSM8K, MBPP y Competition MATH), lo que limita la significancia estadística.
+- Longitud de contexto no documentada, lo que impide planificar casos de uso con ventanas largas.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- Ecosistema de despliegue restringido al runtime propietario `mechaml`; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, lo que puede complicar la integración en infraestructuras estándar.
+- Licencia MIT: permisiva para uso comercial, sin restricciones copyleft, pero sin garantías.
+- No se detallan sesgos conocidos, composición del dataset ni proceso de alineación, lo que dificulta evaluar riesgos de sesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mecha-ml/Qareen-v0.1
-- Reconocimientos, licencia y contribuciones: http://mechaml.com/acknowledgments
+- Demo Space: https://huggingface.co/spaces/amrtweg/Qareen-v0.1
+- SDK Python: `pip install mechaml`
+- No se han encontrado otros enlaces (papers, blogs, repositorios) en la información disponible.

@@ -2,46 +2,50 @@
 
 ## Resumen
 
-DualDet-v3-9B-Merged-GGUF es una coleccion de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base DualDet-v3-9B-Merged, publicado por el usuario freakyskittle. El modelo base es un merge de 9B parametros (7.936.684.544 pesos segun los metadatos del Hub) orientado a uso conversacional, segun las etiquetas del repositorio.
+DualDet-v3-9B-Merged-GGUF es la version cuantizada en formato GGUF del modelo freakyskittle/DualDet-v3-9B-Merged, publicada por mradermacher. Se trata de un modelo de clasificacion de texto orientado a la deteccion de contenido generado por IA (ai-detection), construido sobre una base etiquetada como qwen3_5 y con arquitectura ecogpt segun los metadatos del repositorio. El modelo cuenta con 7.936.684.544 parametros (aproximadamente 7,9 mil millones) y su proposito declarado es la clasificacion de texto en ingles.
 
-El repositorio no incluye model card descriptiva: el README solo contiene metadatos de la herramienta de cuantizacion (convert_type hf, quantize_version 2) y la lista de variantes disponibles. Esto significa que no hay informacion publicada sobre arquitectura concreta, datos de entrenamiento, licencia, idiomas ni rendimiento. La relevancia practica del repo es que ofrece el modelo en multiples niveles de cuantizacion GGUF (desde f16 hasta Q2_K) para ejecucion local con llama.cpp y derivados.
+La relevancia de esta publicacion reside en que ofrece 12 variantes de cuantizacion GGUF que van desde Q2_K (3,7 GB) hasta f16 (16,0 GB), lo que permite desplegar un modelo de casi 8.000 millones de parametros en hardware de consumo. El repositorio ocupa 73,2 GB en total y ha registrado 1.689 descargas en el momento de la consulta. La licencia declarada es ecogpt-attribution-v1.0, una licencia personalizada con requisito de atribucion.
 
-El tamano total del repositorio es de 15,9 GB, coherente con alojar simultaneamente todas las variantes de cuantizacion de un modelo de ~8B parametros.
+Conviene senalar que la model card disponible es muy escueta: no incluye informacion sobre datos de entrenamiento, longitud de contexto, resultados de benchmarks ni capacidades detalladas. La mayor parte de los datos tecnicos de esta ficha proviene de los metadatos del Hub y de la tabla de cuantizaciones publicada por el cuantizador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, inferido por el formato GGUF y el tamano, sin confirmar) |
-| Parametros totales | 7.936.684.544 (~7,94B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | ecogpt (segun tags); base qwen3_5 (segun tags) |
+| Parametros totales | 7.936.684.544 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base original se distribuye en formato Hugging Face (convert_type: hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | ecogpt-attribution-v1.0 (licencia personalizada con atribucion) |
+| Formato de pesos | GGUF (repo original en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base en la informacion disponible. Por el numero de parametros (~7,94B) y el formato de publicacion (GGUF con convert_type hf), se trata presumiblemente de un transformer decoder-only de ~8B, pero no hay confirmacion oficial en el repositorio. El nombre "Merged" sugiere que el modelo base se obtuvo mediante tecnicas de model merging (combinacion de pesos de varios modelos), aunque no se detalla el metodo ni los modelos de origen.
+Los metadatos del Hub etiquetan el modelo con los terminos ecogpt, dualdet y qwen3_5, lo que sugiere que el modelo base deriva de una arquitectura de la familia Qwen 3.5 y que ha sido objeto de un proceso de fusion (merged) y posiblemente de adaptacion especifica para deteccion de texto generado por IA. El nombre DualDet-v3-9B-Merged apunta a una tercera version de un sistema detector con arquitectura dual, aunque la model card no describe en que consiste esa dualidad.
 
-Tampoco hay datos sobre el entrenamiento: numero de tokens, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas. La unica informacion tecnica verificable es la derivada del proceso de cuantizacion: quantize_version 2, output_tensor_quantised 1, y la lista de quants generados con la herramienta de mradermacher.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas como decodificacion especulativa o mecanismos de atencion lineal. La model card del cuantizador se limita a listar las cuantizaciones generadas y a remitir al modelo original para el detalle tecnico. Tampoco se indica si las cuantizaciones son estaticas o ponderadas por imatrix: el autor senala explicitamente que las cuantizaciones ponderadas o con imatrix no estaban disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta "conversational" en el Hub).
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere que puede servirse mediante la infraestructura de inference endpoints de Hugging Face.
-- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o multilingues: no disponibles; no hay informacion publicada al respecto.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Clasificacion de texto: el pipeline declarado en el Hub es text-classification, orientado a la deteccion de contenido generado por IA.
+- Generacion conversacional: los tags incluyen conversational y endpoints_compatible, lo que indica que el modelo puede servirse a traves de endpoints compatibles con la API de inferencia.
+- Procesamiento en ingles: el unico idioma declarado en los metadatos es en.
+- Compatibilidad con transformers: el repositorio declara la libreria transformers y el formato GGUF, por lo que puede cargarse con llama.cpp, Ollama y otros runners compatibles con GGUF.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local en equipos de sobremesa: las variantes Q4_K_M y Q4_K_S permiten ejecutar un modelo de ~8B en GPUs consumer con 8-12 GB de VRAM mediante llama.cpp u Ollama, sin depender de servicios en la nube.
-- Prototipado de chatbots conversacionales: la etiqueta "conversational" indica que el modelo esta orientado a dialogo; puede integrarse en aplicaciones de chat para pruebas internas antes de decidir un despliegue en produccion.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 variantes (desde f16 hasta Q2_K), lo que permite medir el impacto de la cuantizacion en calidad y velocidad sobre un mismo modelo base.
-- Despliegue en entornos con memoria limitada: las variantes Q3_K_S y Q2_K reducen el peso a un rango aproximado de 3-4 GB, adecuadas para portatiles sin GPU dedicada o para pruebas en CPU.
-- Servido mediante endpoints compatibles: la etiqueta "endpoints_compatible" facilita el despliegue como API conversacional en infraestructura gestionada.
-- Integracion en pipelines de investigacion sobre model merging: al derivar de un modelo "Merged", sirve como punto de partida para estudiar el comportamiento de merges de ~8B en formato GGUF.
+- Moderacion de contenido en plataformas: el modelo puede clasificar textos enviados por usuarios para detectar si han sido generados por IA, integrandose en un pipeline de moderacion previo a la publicacion.
+- Deteccion de fraude academico: clasificacion de trabajos o respuestas para identificar texto generado automaticamente, con la cautela de que la deteccion de IA tiene falsos positivos y no debe usarse como prueba unica.
+- Filtrado de resenas y opiniones falsas: analisis de resenas de productos o servicios para separar contenido sintetico de opiniones humanas antes de mostrarlas en una tienda o plataforma.
+- Verificacion de autoria en medios: clasificacion de articulos o comunicados recibidos por una redaccion para marcar contenido sospechoso de generacion automatica antes de su publicacion.
+- Analisis de corpus para investigacion: etiquetado masivo de conjuntos de datos textuales para estudios sobre la prevalencia de texto generado por IA en dominios concretos.
+- Control de calidad en generacion de datos sinteticos: verificacion de que los datos etiquetados como humanos en un dataset no contienen texto generado por IA, usando el modelo como filtro de calidad.
+- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones Q4_K_S (4,9 GB) y Q3_K_S (3,9 GB), el modelo puede ejecutarse en portatiles o estaciones de trabajo sin GPU de gran memoria para tareas de clasificacion por lotes.
 
 ## Benchmarks y rendimiento
 
@@ -49,37 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano de pesos y overhead habitual de llama.cpp):
-  - f16: ~16 GB
-  - Q8_0: ~8,5 GB
-  - Q6_K: ~6,5 GB
-  - Q5_K_M: ~5,7 GB
-  - Q4_K_M: ~4,9 GB
-  - Q4_K_S: ~4,6 GB
-  - Q3_K_M: ~4,0 GB
-  - Q2_K: ~3,2 GB
-  - IQ4_XS: ~4,3 GB
-- GPU recomendadas: para f16, A100 40GB, H100 o RTX 4090 (24 GB); para Q4_K_M o inferiores, RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070 o superiores.
-- Cabe en GPU consumer: si, en la mayoria de variantes cuantizadas (Q4_K_M y menores caben en GPUs de 8 GB o mas; Q2_K y Q3_K_S pueden ejecutarse incluso en CPU con RAM suficiente).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; la etiqueta "endpoints_compatible" sugiere soporte en inference endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K aproximadamente 3,7 GB de pesos; Q3_K_S 3,9 GB; Q3_K_M 4,4 GB; Q3_K_L 4,7 GB; IQ4_XS 4,9 GB; Q4_K_S 4,9 GB; Q4_K_M 5,2 GB; Q5_K_S 5,7 GB; Q5_K_M 5,9 GB; Q6_K 6,6 GB; Q8_0 8,6 GB; f16 16,0 GB. A estas cifras hay que sumar la memoria del contexto y el overhead del runtime.
+- GPU recomendadas: para las cuantizaciones Q4 y superiores, una RTX 4090 (24 GB) permite cargar el modelo completo con margen para contexto amplio; una RTX 3080 o 4070 (10-12 GB) es suficiente para Q4_K_M o Q5_K_M; GPUs de 8 GB pueden ejecutar Q3_K_S o Q2_K. Para f16 se recomienda A100 40 GB o H100.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas con cuantizaciones Q2 a Q5, y en tarjetas de 12-16 GB con Q6_K o Q8_0.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia tipo TGI o vLLM si el formato se convierte, aunque no hay confirmacion en la model card.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada. El autor marca Q4_K_S y Q4_K_M como "fast, recommended" y Q8_0 como "fast, best quality", sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay informacion publicada sobre el modelo base (arquitectura, entrenamiento, rendimiento) que permita una comparacion fundamentada con alternativas de ~8B como Llama 3.1 8B, Mistral 7B o Qwen2.5 7B. La unica comparacion objetiva posible es de formato y disponibilidad: este repositorio ofrece 12 cuantizaciones GGUF, mientras que los modelos citados suelen publicar sus propios repositorios GGUF oficiales o de terceros con licencias conocidas, frente a la licencia no disponible de este modelo.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DualDet-v3-9B-Merged-GGUF | 7,9 B | no disponible | Clasificacion / deteccion de IA | ecogpt-attribution-v1.0 | GGUF en HF |
+| Modelos de deteccion de IA tipo RoBERTa-base (p. ej. detectores binarios) | 0,1-0,4 B | 512 tokens tipicamente | Clasificacion binaria | variable | safetensors / ONNX |
+| Modelos de la familia Qwen 3.5 de ~8 B | ~8 B | no disponible | Generacion y clasificacion | variable segun variante | safetensors / GGUF |
+
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a dimensiones estructurales. Frente a los detectores clasicos basados en RoBERTa, este modelo es aproximadamente 20 veces mayor en parametros, lo que implica mayor coste de inferencia pero potencialmente mayor capacidad de captar patrones estilisticos. Frente a los modelos generativos Qwen 3.5 de tamano similar, DualDet esta especializado en clasificacion en lugar de generacion abierta.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, datos de entrenamiento, sesgos ni rendimiento; no se recomienda su uso en produccion sin evaluacion previa.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe consultarse el repositorio del modelo base (freakyskittle/DualDet-v3-9B-Merged) antes de cualquier despliegue.
-- Idiomas no disponibles: no se puede garantizar el soporte de castellano ni de otros idiomas.
-- Riesgo de alucinacion: desconocido, al no haber evaluaciones publicadas.
-- Contexto: no disponible; no se puede planificar el uso en tareas que requieran ventanas largas.
-- Modelo derivado de un merge: los merges pueden heredar comportamientos inconsistentes de los modelos de origen; sin benchmarks no es posible verificar la calidad resultante.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
+- Sesgos conocidos: no hay informacion sobre sesgos en la model card. Los detectores de texto generado por IA tienden a presentar sesgos contra textos no nativos, registros formales y ciertos dominios tecnicos, pero no se ha documentado para este modelo concreto.
+- Riesgo de alucinacion: al ser un modelo de clasificacion, el riesgo relevante no es la alucinacion de contenido sino la clasificacion erronea (falsos positivos y falsos negativos), especialmente en textos cortos o con estilos atipicos.
+- Limitaciones de contexto o idioma: el unico idioma declarado es ingles; no hay informacion sobre la longitud de contexto soportada. El uso en castellano no esta respaldado por los metadatos.
+- Restricciones de licencia: la licencia ecogpt-attribution-v1.0 es personalizada y exige atribucion. No se detallan en la informacion disponible las condiciones exactas para uso comercial, por lo que debe revisarse el archivo LICENSE del repositorio antes de un despliegue en produccion.
+- Caveat importante: la model card del cuantizador no documenta el modelo original; la ausencia de datos de entrenamiento, contexto y benchmarks dificulta la evaluacion rigurosa. Las cuantizaciones Q2_K y Q3_K_M estan marcadas por el autor como de menor calidad ("lower quality" en Q3_K_M), por lo que en produccion conviene usar Q4_K_M o superior.
+- El repositorio tiene 73,2 GB y 0 likes, con 1.689 descargas: es una publicacion reciente (creada el 20 de diciembre de 2026) sin validacion comunitaria extensa.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/DualDet-v3-9B-Merged-GGUF
 - Modelo base: https://huggingface.co/freakyskittle/DualDet-v3-9B-Merged
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#DualDet-v3-9B-Merged-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

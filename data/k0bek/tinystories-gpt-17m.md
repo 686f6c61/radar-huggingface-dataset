@@ -2,102 +2,103 @@
 
 ## Resumen
 
-`tinystories-gpt-17m` es un transformer decoder-only de 17,3 millones de parámetros implementado desde cero en PyTorch por el usuario k0bek. No utiliza `transformers`, `nn.Transformer` ni `nn.MultiheadAttention`: cada componente (RMSNorm, RoPE, atención causal multi-cabeza, SwiGLU y weight tying) está escrito de forma explícita, junto con el bucle de entrenamiento. Se entrenó sobre el dataset TinyStories (roneneldan/TinyStories), un corpus de cuentos infantiles en inglés sencillo.
+tinystories-gpt-17m es un transformer decoder-only de 17,3 millones de parametros implementado desde cero en PyTorch por el autor k0bek y entrenado sobre el corpus TinyStories (roneneldan/TinyStories). El modelo no usa `transformers`, `nn.Transformer` ni `nn.MultiheadAttention`: todos los componentes (RMSNorm, RoPE, atencion causal multi-cabeza, SwiGLU y weight tying) estan escritos a mano, lo que lo convierte en una pieza didactica para estudiar el funcionamiento interno de un LLM.
 
-El modelo resuelve un único problema: completar texto narrativo en inglés simple con vocabulario de niño de 3-4 años. No es un modelo de propósito general ni responde instrucciones; el propio autor lo describe como un proyecto de aprendizaje. Su relevancia es educativa y técnica: sirve como referencia mínima y reproducible de una arquitectura GPT moderna (RoPE + SwiGLU + RMSNorm + weight tying) entrenada en 17 minutos sobre una MIG slice de A100 de 5 GB.
+Con 8 capas, 6 cabezas de atencion, dimension de modelo 384 y una ventana de contexto de 256 tokens, el modelo completa historias infantiles en ingles sencillo con una perplejidad de validacion de 4,53 (val loss 1,5098) tras 426 millones de tokens vistos. El propio autor lo describe explicitamente como un proyecto de aprendizaje y no como un modelo utilizable en produccion.
 
-Con 8 capas, 6 cabezas, dimensión 384 y una ventana de contexto de solo 256 tokens, el modelo es un caso de estudio sobre cómo entrenar un transformer completo con presupuesto de cómputo mínimo (98,2 millones de tokens vistos, el 21 % de una época del corpus de 458 millones).
+Su relevancia es formativa: permite inspeccionar un pipeline completo de entrenamiento (tokenizador BPE propio de 8192 tokens, bucle de entrenamiento, schedule de learning rate) en un repositorio de 0,1 GB que se ejecuta en hardware modesto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con RoPE, SwiGLU, RMSNorm pre-norm y weight tying |
-| Parámetros totales | 17.308.032 (14.162.304 excluyendo embeddings) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (pre-norm, causal) |
+| Parametros totales | 17.308.032 (14.162.304 excluyendo embeddings) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantización | No disponible (pesos en safetensors, presumiblemente bf16/fp32; no se documentan cuantizaciones GGUF ni similares) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 0,1 GB) |
-| Capas / cabezas / d_model | 8 / 6 / 384 (head_dim 64) |
-| FFN oculto | 1024 (SwiGLU, ≈ 8/3 × d_model) |
-| Vocabulario | 8192, BPE a nivel de byte entrenado sobre el propio corpus |
-| Posiciones | RoPE, θ = 10000 |
-| Normalización | RMSNorm, pre-norm |
+| Formato de pesos | safetensors (con `config.json`, `tokenizer.json` y dos archivos Python de definicion del modelo) |
+
+Datos adicionales de arquitectura: 8 capas, 6 cabezas, `d_model` 384, `head_dim` 64, FFN oculto de 1024 con SwiGLU, RoPE con theta 10000, RMSNorm pre-norm, vocabulario de 8192 tokens con BPE a nivel de byte entrenado sobre el propio corpus y pesos de `lm_head` atados a los embeddings.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema de un GPT clásico modernizado: embedding de tokens de 8192 × 384, 8 bloques con atención causal multi-cabeza (6 cabezas de dimensión 64, RoPE aplicado a Q y K) y bloque feed-forward SwiGLU con dimensión oculta 1024, todo con RMSNorm pre-norm. La `lm_head` comparte pesos con la tabla de embeddings (weight tying), de ahí que al cargar el `state_dict` con `strict=False` falte `lm_head.weight` y se vuelva a enlazar en el constructor.
+El modelo es un transformer decoder-only clasico con atencion causal multi-cabeza y embeddings posicionales rotatorios (RoPE) aplicados sobre Q y K. La normalizacion es RMSNorm en configuracion pre-norm y la FFN usa SwiGLU con dimension intermedia de 1024 (aproximadamente 8/3 de `d_model`). La capa de salida comparte pesos con el embedding de entrada, de modo que `lm_head.weight` no se almacena por separado en `model.safetensors`.
 
-El entrenamiento se realizó en una única NVIDIA A100 40 GB con una MIG slice `1g.5gb` (5 GB, 14 de 108 SMs), en 17 minutos de reloj, con bf16 + TF32 y `torch.compile`, a ~104.500 tokens/s. Optimizador AdamW (β = (0,9, 0,95)), weight decay 0,1 solo en parámetros de dimensión ≥ 2, warmup lineal de 200 pasos seguido de cosine de 1e-3 a 1e-4, batch de 32 × 256 = 8.192 tokens por paso, 12.000 pasos y clipping de gradiente 1,0. Resultado: loss de validación 1,6643 y perplejidad 5,28 en el paso 11.750 de 12.000, con 98,2 millones de tokens vistos (21 % de una época sobre el corpus de 458 millones). La curva de validación seguía descendiendo al agotarse el presupuesto de cómputo. El tokenizador BPE se entrenó sobre este mismo corpus, por lo que solo es válido con este checkpoint: la tabla de embeddings está indexada por id de token y otro entrenamiento BPE asignaría ids distintos.
+El entrenamiento se realizo sobre TinyStories con un presupuesto de 458 millones de tokens (una epoca completa del corpus), muestreando ventanas aleatorias de 256 tokens. Se usaron 56.000 pasos con batch de 8192 tokens por paso, AdamW con beta (0,9; 0,95), weight decay 0,1 solo en parametros de dimension 2 o superior, warmup lineal de 200 pasos y schedule coseno de 1e-3 a 1e-4, con gradient clipping de 1,0. El hardware fue una unica NVIDIA A100 40GB en una particion MIG de 5 GB (14 de 108 SMs), con bf16 y TF32 mas `torch.compile`, completando el entrenamiento en 75 minutos a unos 104.500 tokens por segundo.
+
+El autor documenta una comparativa de presupuestos de datos con arquitectura y hiperparametros identicos: 49M tokens (2,8 tokens/parametro) dan val loss 1,8396 y perplejidad 6,29; 98M tokens (5,7 tokens/parametro) dan val loss 1,6643 y perplejidad 5,28; y 426M tokens (25 tokens/parametro) alcanzan val loss 1,5098 y perplejidad 4,53. La curva de perplejidad se aplana a partir del paso 45.000, lo que el autor atribuye a falta de capacidad del modelo y no de datos, ya que el tamano Chinchilla-optimo para 458M tokens seria de unos 23M de parametros.
 
 ## Capacidades
 
-- Generación de texto narrativo en inglés sencillo: completado de cuentos infantiles con vocabulario de niño de 3-4 años.
-- Coherencia gramatical y de puntuación de diálogo dentro de la ventana de 256 tokens.
-- Consistencia de personajes a corto plazo (nombres y roles se mantienen en tramas simples).
-- Decodificación configurable: `generate` admite `temperature`, `top_k`, `top_p` y `eos_token_id`; `temperature=0` equivale a decodificación greedy. El token de fin de texto es el id 0.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene modo de pensamiento (thinking mode), visión ni audio.
-- No está ajustado a instrucciones: no responde preguntas, continúa el texto en la voz de la pregunta.
+- Generacion de texto autoregresiva en ingles sencillo, orientada a completar historias infantiles.
+- Continuacion de narraciones con cadenas causales basicas entre parrafos (un problema provoca una reaccion y esta un desenlace) en las ejecuciones mas largas.
+- Mantenimiento consistente de gramatica, puntuacion de dialogo y coherencia de personajes a corto alcance.
+- Decodificacion configurable: `temperature`, `top_k`, `top_p` y `eos_token_id` (id 0 para fin de texto); `temperature=0` activa decodificacion voraz.
+- Tokenizador BPE a nivel de byte propio de 8192 tokens, incluido en el repositorio.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, matemeticas, codigo, vision, audio ni modo de pensamiento.
+- No dispone de ajuste por instrucciones: completa texto en lugar de responder preguntas.
 
 ## Casos de uso
 
-- Docencia y formación en arquitecturas transformer: el modelo permite leer, línea a línea, una implementación completa de RoPE, SwiGLU, RMSNorm y weight tying sin la abstracción de `transformers`, útil en cursos de deep learning.
-- Reproducción de experimentos de escalado: con 98,2 millones de tokens vistos en 17 minutos sobre 5 GB de VRAM, sirve para validar pipelines de entrenamiento desde cero antes de escalar a modelos mayores.
-- Pruebas de tokenizadores BPE: al incluir `tokenizer.json` entrenado sobre el corpus, se puede estudiar el efecto de la compresión de vocabulario (8192 tokens) en la perplejidad y en la longitud efectiva de contexto.
-- Benchmark de latencia en CPU frente a GPU: el autor midió 79 tok/s en CPU Apple M1 frente a 6 tok/s en la GPU del mismo equipo, por lo que el modelo es un caso práctico para ilustrar cuándo la generación token a token no amortiza el overhead de lanzamiento de kernels.
-- Generación de datos sintéticos de texto infantil: puede producir muestras de cuentos simples para aumentar datasets de entrenamiento de modelos pequeños, siempre que se filtre la calidad narrativa.
-- Prototipado de interfaces de generación de texto en entornos sin GPU: al caber en 0,1 GB de disco y ejecutarse en CPU, permite montar demos educativas de completado de texto en portátiles o sistemas embebidos.
-- Estudio de fallos de razonamiento narrativo: la desconexión entre gramática correcta y causalidad rota lo convierte en un banco de pruebas para analizar alucinación estructural en modelos pequeños.
+- Estudio didactico de arquitecturas transformer: el repositorio contiene la implementacion completa de RMSNorm, RoPE, atencion causal y SwiGLU en dos archivos Python, por lo que sirve para que estudiantes de machine learning tracen cada componente desde el codigo hasta el resultado numerico.
+- Experimentacion con schedules de entrenamiento y presupuestos de datos: la tabla comparativa de tres ejecuciones (49M, 98M y 426M tokens) permite reproducir el analisis de escalado de tokens por parametro en un entorno de una sola GPU.
+- Reproduccion de un pipeline de tokenizacion desde cero: el `tokenizer.json` y el corpus TinyStories permiten practicar el entrenamiento de un BPE a nivel de byte y medir el efecto del tamano de vocabulario (8192) en la perplejidad.
+- Generacion de cuentos infantiles en ingles como demostracion de inferencia: con prompts del tipo "Once upon a time" y 200 tokens nuevos, el modelo produce narraciones gramaticalmente correctas aptas para ilustrar el comportamiento de un LLM sin alineacion.
+- Benchmark de latencia en CPU frente a GPU: el autor mide 79 tokens por segundo en CPU Apple M1 frente a 6 tokens por segundo en la GPU de la misma maquina, un caso practico para estudiar el coste de lanzamiento de kernels en inferencia token a token con modelos pequenos.
+- Base para ejercicios de fine-tuning o destilacion: al ser un modelo de 17,3M de parametros con licencia MIT y pesos en safetensors, puede usarse como punto de partida en practicas de ajuste supervisado sobre dominios restringidos.
+- Validacion de infraestructura de despliegue: su reducido tamano permite probar integraciones de carga de safetensors, tokenizadores Hugging Face `tokenizers` y bucles de generacion personalizados sin depender de `transformers`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). Los únicos datos de rendimiento son métricas de entrenamiento:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Loss de validación | 1,6643 |
-| Perplejidad de validación | 5,28 |
-| Paso de entrenamiento | 11.750 de 12.000 |
-| Tokens vistos | 98,2 millones (21 % de una época sobre 458 millones) |
-| Throughput de entrenamiento | ~104.500 tok/s (A100 40 GB, MIG 1g.5gb, bf16 + TF32, `torch.compile`) |
-| Throughput de inferencia | 79 tok/s en CPU Apple M1; 6 tok/s en la GPU del mismo equipo |
+| Validation loss | 1,5098 |
+| Validation perplexity | 4,53 |
+| Paso alcanzado | 52.000 de 56.000 |
+| Tokens vistos | 426M (la ejecucion cubrio 458,8M, una epoca completa) |
+| Val loss con 49M tokens | 1,8396 (perplejidad 6,29) |
+| Val loss con 98M tokens | 1,6643 (perplejidad 5,28) |
+| Throughput de entrenamiento | ~104.500 tokens/s en A100 40GB MIG 1g.5gb |
+| Throughput de inferencia | 79 tokens/s en CPU Apple M1; 6 tokens/s en la GPU de la misma maquina |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (17,3 M de parámetros ≈ 69 MB de pesos) y menos de 0,5 GB en bf16; el repo ocupa 0,1 GB en disco.
-- GPU recomendadas: cualquier GPU consumer sirve; el modelo se entrenó en una MIG slice `1g.5gb` de A100 40 GB, pero la inferencia no requiere hardware de datacenter.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en CPU. De hecho, el autor reporta mayor velocidad en CPU (79 tok/s en Apple M1) que en GPU (6 tok/s) por el overhead de lanzamiento de kernels en generación token a token.
-- Opciones de despliegue: no es cargable con `transformers`; requiere descargar el repo y usar los ficheros `configuration_tinystories_gpt.py` y `modeling_tinystories_gpt.py` con `torch`, `safetensors`, `tokenizers` y `huggingface_hub`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 79 tok/s en CPU Apple M1 y 6 tok/s en GPU del mismo equipo, según mediciones del autor.
+- VRAM estimada para inferencia: el modelo tiene 17,3M de parametros; en bf16 o fp16 ocupa aproximadamente 35 MB de pesos, y en fp32 unos 69 MB. Con el estado de activaciones y el tokenizador, cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; el entrenamiento original se ejecuto en una particion MIG de 5 GB de una A100 40GB.
+- Cabe en GPU consumer: si, en cualquier RTX, GTX o integrada moderna; tambien en CPU, donde el autor reporta un rendimiento notablemente superior (79 tokens/s en Apple M1 frente a 6 tokens/s en GPU).
+- Opciones de despliegue: no es cargable con `transformers`; requiere descargar el repositorio y cargar `model.safetensors` con `safetensors.torch.load_file`, instanciando la clase `GPT` de `modeling_tinystories_gpt.py` con `ModelConfig` de `configuration_tinystories_gpt.py` y el tokenizador con la libreria `tokenizers`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 79 tokens/s en CPU Apple M1 y 6 tokens/s en GPU en la misma maquina, segun mediciones del autor. La generacion es mas rapida en CPU porque la inferencia token a token no amortiza el coste de lanzamiento de kernels en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Carga con `transformers` | Notas |
-|---|---|---|---|---|---|---|
-| tinystories-gpt-17m (este) | 17,3 M | 256 | en | MIT | No (arquitectura custom) | Entrenado desde cero en TinyStories; perplejidad 5,28 |
-| Modelos TinyStories de referencia (p. ej. GPT-Neo de 33 M o 70 M ajustados) | 33-70 M | 512-2048 | en | Variable (MIT/Apache según checkpoint) | Sí | No disponible en la información proporcionada; se citan como categoría comparable |
-| GPT-2 small | 124 M | 1024 | en | MIT | Sí | Modelo de propósito general en inglés, no especializado en cuentos infantiles |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Carga con `transformers` |
+|---|---|---|---|---|---|
+| tinystories-gpt-17m | 17,3M | 256 | TinyStories, 458M tokens | MIT | No |
+| Modelos TinyStories de referencia (p. ej. variantes de 1M a 33M) | 1M-33M | variable, no disponible | TinyStories | variable, no disponible | variable |
+| GPT-2 small | 124M | 1024 | WebText, ~40B tokens | MIT | Si |
+| SmolLM-135M | 135M | 2048 | corpus web curado | Apache 2.0 | Si |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada; la comparación se limita a parámetros, contexto, licencia y compatibilidad de carga.
+La comparativa con modelos de la misma categoria se limita a rasgos estructurales: tinystories-gpt-17m es entre 7 y 8 veces menor que GPT-2 small y SmolLM-135M, tiene una ventana de contexto de 256 tokens frente a 1024 y 2048, y no es compatible con la libreria `transformers`, a diferencia de los otros dos. No se han publicado resultados de benchmarks comparativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No está ajustado a instrucciones: completa texto, no responde preguntas. Si se le pregunta algo, continúa en la voz de la pregunta.
-- La lógica narrativa se rompe: la gramática, la puntuación de diálogo y la consistencia de personajes se mantienen, pero la causalidad no. Aparecen objetos sin introducir y moralejas adjuntas a historias que no las justifican.
-- Dominio único: inglés sencillo de cuentos infantiles con vocabulario de 3-4 años. Cualquier otro dominio está fuera de distribución.
-- Sin trabajo de seguridad de ningún tipo: no hay filtrado, alineamiento ni evaluación más allá de la loss de validación; hereda lo que contenga TinyStories.
-- Contexto de solo 256 tokens: las entradas más largas se recortan por la izquierda.
-- El tokenizador solo funciona con este checkpoint: otro entrenamiento BPE asignaría ids distintos a los mismos textos.
-- No es cargable con `transformers`; requiere los ficheros Python del repositorio, lo que complica su integración en pipelines estándar.
-- Licencia MIT: permite uso comercial, pero el modelo no tiene calidad suficiente para aplicaciones de producción.
-- El autor lo declara explícitamente como proyecto de aprendizaje, no como modelo útil.
+- El autor declara explicitamente que es un proyecto de aprendizaje y no un modelo util.
+- No completa preguntas: al no tener ajuste por instrucciones, ante una pregunta continua el texto en la voz de la pregunta.
+- La logica narrativa se degrada: la gramatica, la puntuacion de dialogo y la consistencia de personajes se mantienen, pero la causalidad falla; aparecen objetos sin introducir y moralejas desconectadas de la historia.
+- Dominio unico: ingles sencillo de cuentos infantiles con vocabulario de un nino de 3 a 4 anos; cualquier otro contenido queda fuera de distribucion.
+- Sin trabajo de seguridad de ningun tipo: no hay filtrado, alineacion ni evaluacion mas alla de la perdida de validacion, y hereda lo que contenga TinyStories.
+- Contexto de 256 tokens: los prompts mas largos se recortan por la izquierda.
+- Riesgo de alucinacion alto en cualquier uso fuera del dominio de cuentos, dado que el modelo solo modela la distribucion de TinyStories.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo no es funcionalmente apto para produccion.
+- La carga requiere `strict=False` en `load_state_dict` porque `lm_head.weight` esta atado al embedding y no se almacena por separado.
+- No es compatible con `transformers`, vLLM, llama.cpp ni Ollama.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/k0bek/tinystories-gpt-17m
+- Modelo en Hugging Face: https://huggingface.co/k0bek/tinystories-gpt-17m
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Repositorio del modelo (incluye `configuration_tinystories_gpt.py`, `modeling_tinystories_gpt.py`, `tokenizer.json`, `model.safetensors`, `config.json` y `training_curves.png`): https://huggingface.co/k0bek/tinystories-gpt-17m/tree/main

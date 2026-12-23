@@ -2,103 +2,95 @@
 
 ## Resumen
 
-nebula-st-whisper-twi-en es un modelo de traducción de voz (speech translation) que convierte audio en twi (akán) directamente a texto en inglés. Lo desarrolla adwumatech-ai y parte de openai/whisper-small, un transformer encoder-decoder de 241,7 millones de parámetros. El modelo resuelve un problema concreto: la escasez de sistemas de traducción voz-a-texto para lenguas de bajos recursos como el twi, hablado por millones de personas en Ghana.
+`nebula-st-whisper-twi-en` es un modelo de traduccion de voz (speech translation) desarrollado por `adwumatech-ai` que convierte audio en twi (akan) en texto en ingles. Se construye como un fine-tuning de `openai/whisper-small` (242 millones de parametros) y se distribuye bajo licencia CC BY 4.0 con el pipeline `automatic-speech-recognition`. La version actual es la 0.3.0 (tag `v0.3.0`).
 
-La versión publicada es la 0.2.0 (etiqueta git v0.2.0). El ajuste fino es end-to-end para traducción: congela las 8 capas inferiores del encoder, el front end convolucional y los embeddings, y entrena las 4 capas superiores del encoder y todo el decoder preentrenado. La decodificación arranca de un prefijo fijo `<|startoftranscript|><|translate|><|notimestamps|>` sin token de idioma.
+El modelo resuelve un hueco concreto: la escasez de sistemas de traduccion automatica de voz para idiomas de Ghana con recursos limitados. Frente a un Whisper generico, que no cubre twi de forma fiable, este checkpoint ha sido entrenado de extremo a extremo sobre el corpus MGhana-ST (shards de twi akuapim y asante) mas grabaciones de radio y YouTube con traducciones verificadas por humanos.
 
-El modelo se distribuye con pesos en safetensors, scripts de inferencia propios (whisper_st.py) y programas ExecuTorch para despliegue en dispositivo (XNNPACK en int8, int8-vocab18k y fp32), incluidos programas de entrenamiento con adaptadores LoRA. Su relevancia actual radica en que combina un modelo base pequeño y ampliamente conocido con un pipeline on-device cuantizado, lo que permite ejecutarlo en hardware modesto, a costa de una calidad de traducción todavía limitada.
+Es relevante ahora porque demuestra que un modelo de 242M parametros, desplegable en movil con cuantizacion int8 (aproximadamente 290 MB), puede ofrecer traduccion twi-ingles en entornos con hardware modesto. Sus metricas son honestas y modestas (BLEU 7,98 en test, chrF 19,70), lo que lo situa como una base experimental mas que como un sistema listo para produccion critica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), ajuste fino de las 4 capas superiores del encoder y del decoder completo |
+| Arquitectura | Whisper (transformer encoder-decoder con front end convolucional), fine-tuning parcial de `openai/whisper-small` |
 | Parametros totales | 241.734.912 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 30 segundos; audio largo dividido en ventanas de 30 s |
-| Tipos de cuantizacion | int8, int8-vocab18k (vocabulario de salida reducido a 18.561 tokens), fp32; adaptadores LoRA de rango 8 para entrenamiento on-device |
-| Idiomas soportados | tw (twi: akuapem y asante), en (inglés como salida) |
-| Licencia | cc-by-4.0 (con advertencia sobre las grabaciones de YouTube sin licencia declarada) |
-| Formato de pesos | safetensors; programas ExecuTorch (.pte) para móvil |
+| Longitud de contexto | Ventanas de audio de 30 segundos; audio largo se divide en ventanas de 30 s |
+| Tipos de cuantizacion | int8 (mencionado en la model card: descarga movil de aproximadamente 290 MB); otras cuantizaciones no disponibles |
+| Idiomas soportados | tw (twi/akan: akuapim y asante) como entrada; en (ingles) como salida |
+| Licencia | CC BY 4.0 (con restricciones adicionales por datos de entrenamiento sin licencia declarada) |
+| Formato de pesos | safetensors |
+
+Datos adicionales del repositorio: tamano del repo 6,1 GB, 229 descargas, 1 like, creado el 2026-11-22 y actualizado el 2026-12-22. El repo incluye el script `whisper_st.py` y un `manifest.json` con comprobaciones SHA-256.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Whisper-small (transformer encoder-decoder con front end convolucional sobre mel-espectrogramas) adaptado a traducción voz-a-texto. Se congelan las 8 capas inferiores del encoder, el front end convolucional y los embeddings; se entrenan las 4 capas superiores del encoder y el decoder preentrenado completo. La decodificación parte del prefijo fijo `<|startoftranscript|><|translate|><|notimestamps|>`, sin token de idioma, lo que fuerza la tarea de traducción al inglés.
+El modelo parte de `openai/whisper-small` y aplica un fine-tuning parcial: se congelan las 8 capas inferiores del encoder, el front end convolucional y los embeddings; se entrenan las 4 capas superiores del encoder y el decoder preentrenado completo. La decodificacion arranca con el prefijo fijo `<|startoftranscript|><|translate|><|notimestamps|>`, sin token de idioma, lo que fuerza la tarea de traduccion a ingles.
 
-Los datos de entrenamiento provienen del dataset MGhana-ST (shards de twi akuapem y asante, 12 en total, todos CC-BY-4.0), complementados con grabaciones de YouTube con traducciones humanas al inglés que no forman parte de ningún dataset público. Los splits de MGhana-ST se separan por plantilla de prompt, de modo que ninguna plantilla de validación o test aparece en entrenamiento; además, tres grabaciones quedan completamente fuera del entrenamiento. No se documenta en la información disponible el uso de RLHF o DPO ni el número total de tokens de audio empleados.
-
-La innovación técnica destacable es la cadena de despliegue on-device: programas ExecuTorch separados en `encoder.pte` (mel a claves/valores de cross-attention) y `decoder_step.pte` (tokens a logits del siguiente token), más programas de entrenamiento con LoRA (`decoder_step_lora.pte`, `decoder_train.pte`) que reciben adaptadores de rango 8 en cada capa lineal del decoder. La variante int8-vocab18k recorta el vocabulario de salida a los 18.561 tokens que el modelo puede producir, reduciendo el tamaño del decoder.
+Los datos de entrenamiento provienen de los shards de twi de MGhana-ST (seis shards `akuapim-twi` y seis `asanti-twi`, todos CC BY 4.0), mas grabaciones de la emisora Peace FM filtradas para voz limpia (`peace_fm` y `peace_fm_r1`, con traducciones verificadas por humanos) y grabaciones de YouTube con traducciones humanas no publicadas. Los splits de MGhana-ST se hacen por plantilla de prompt, de modo que ninguna plantilla de validacion o test aparece en entrenamiento; tres grabaciones quedan totalmente fuera del entrenamiento. No se documenta el numero total de tokens ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Traducción de voz en twi (akuapem y asante) a texto en inglés, end-to-end.
-- Reconocimiento de voz integrado en el mismo paso de traducción (pipeline automatic-speech-recognition).
-- Procesamiento de audio largo mediante segmentación automática en ventanas de 30 segundos.
-- Decodificación con búsqueda por haz (beam search; la evaluación usa tamaño 4).
-- Inferencia en dispositivo con ExecuTorch/XNNPACK en int8, int8-vocab18k y fp32.
-- Entrenamiento on-device con adaptadores LoRA de rango 8 sobre las capas lineales del decoder.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio de salida ni modo de razonamiento extendido.
+- Traduccion de voz twi (akuapim y asante) a texto en ingles, de extremo a extremo.
+- Reconocimiento de voz sobre audio en twi con salida traducida al ingles.
+- Procesamiento de audio largo mediante segmentacion en ventanas de 30 segundos.
+- Decodificacion con beam search (tamano 4) y evaluacion multi-referencia con `sacrebleu` (BLEU y chrF).
+- Carga con verificacion de integridad (SHA-256 del `manifest.json`).
+- Interfaz de linea de comandos (`python whisper_st.py translate --model <model_dir> clip.wav`) y API Python (`whisper_st.load_model`, `whisper_st.translate_waveform`).
+- No se documentan capacidades de tool calling, agentes, vision, audio de salida ni modo de razonamiento.
 
 ## Casos de uso
 
-- Subtitulado y traducción de contenido audiovisual en twi: el modelo convierte grabaciones de audio en inglés escrito, procesando audio largo en ventanas de 30 s, útil para medios de comunicación ghaneses que quieran publicar subtítulos en inglés.
-- Transcripción y traducción de entrevistas de campo: investigadores que recogen testimonios en twi pueden obtener un borrador en inglés para revisión humana, dado el carácter de bajos recursos del idioma.
-- Atención al ciudadano en servicios públicos: un sistema de voz podría traducir consultas habladas en twi a inglés para su enrutamiento o registro, aunque la calidad actual exige supervisión humana.
-- Aplicaciones móviles offline: gracias a los programas ExecuTorch int8 (109,2 MB encoder + 182,4 MB decoder) y un pico de memoria de unos 1003 MB en escritorio, puede integrarse en apps Android sin conexión para traducción de frases cotidianas.
-- Adaptación a dominio con LoRA on-device: los programas `decoder_step_lora.pte` y `decoder_train.pte` permiten ajustar el decoder a vocabulario específico (por ejemplo, terminología médica o agrícola) en el propio dispositivo.
-- Investigación en lenguas de bajos recursos: sirve como línea base reproducible para experimentos de speech translation twi-inglés, con splits separados por plantilla de prompt y métricas publicadas (BLEU/chrF).
-- Prototipado de asistentes de voz bilingües: combinado con un TTS en inglés, puede cerrar el ciclo twi-hablado a inglés-hablado en demostraciones y pilotos.
+- Traduccion de locuciones radiofonicas: el modelo se entreno con grabaciones de Peace FM filtradas para voz limpia, por lo que es adecuado para transcribir y traducir boletines o entrevistas en twi a ingles para archivo o subtitulado.
+- Subtitulado de contenido en twi para audiencias internacionales: integrado en un pipeline que segmenta el audio en ventanas de 30 s y aplica `translate_waveform` con beam search, genera subtitulos en ingles para videos de YouTube.
+- Atencion al ciudadano en servicios publicos de Ghana: despliegue en movil (aproximadamente 290 MB en int8) para traducir consultas habladas en twi a ingles en mostradores o call centers con conectividad limitada.
+- Investigacion linguistica y creacion de corpus: uso como generador de pseudo-etiquetas para ampliar datasets twi-ingles, con revision humana posterior, dado que el propio proyecto ya emplea este flujo.
+- Prototipado de asistentes de voz bilingues: base para sistemas de dictado o busqueda por voz en twi donde la salida se procesa en ingles (por ejemplo, motores de busqueda o bases de datos en ingles).
+- Evaluacion comparativa de speech translation de bajos recursos: referencia reproducible con splits por plantilla de prompt y scripts de evaluacion (`scripts/eval.py`) para comparar tecnicas de fine-tuning en idiomas africanos.
+- Filtrado y clasificacion de archivo audiovisual: transcripcion traducida para indexar contenido en twi en sistemas de gestion documental que operan en ingles.
 
 ## Benchmarks y rendimiento
 
-Evaluación con `scripts/eval.py`, beam search de tamaño 4, BLEU/chrF multi-referencia con `sacrebleu`:
+Evaluacion con `scripts/eval.py`, beam search de tamano 4, BLEU y chrF multi-referencia con `sacrebleu`:
 
-| Split | BLEU | chrF | Segmentos | Qué mide |
+| Split | BLEU | chrF | Segmentos | Que mide |
 |---|---|---|---|---|
-| test | 7,11 | 17,65 | 1925 | Split de test de MGhana-ST: plantillas de prompt no vistas en entrenamiento |
-| val | 13,87 | 24,42 | 931 | Split de validación de MGhana-ST: plantillas de prompt no vistas en entrenamiento |
-| Grabaciones de YouTube | 5,55 | 26,25 | 1147 | 3 grabaciones de YouTube retenidas, nunca vistas en entrenamiento |
+| test | 7,98 | 19,70 | 1058 | Split de test de MGhana-ST: plantillas de prompt nunca vistas en entrenamiento |
+| val | 15,29 | 23,55 | 591 | Split de validacion de MGhana-ST: plantillas de prompt nunca vistas en entrenamiento |
 
-Paridad de los programas móviles frente a PyTorch (decodificación greedy de 100 archivos del split de test):
-
-| Precisión | Descarga (encoder + decoder) | Programas de entrenamiento (LoRA step + train) | Memoria pico en escritorio | Caída de BLEU / chrF vs PyTorch | Salidas idénticas |
-|---|---|---|---|---|---|
-| int8 | 109,2 + 182,4 MB | 182,6 + 143,1 MB | 1003 MB | -0,04 / -0,01 | 80,0 % |
-| int8-vocab18k | 109,2 + 130,8 MB | 131,0 + 117,4 MB | 978 MB | -0,04 / -0,15 | 80,0 % |
-| fp32 | 409,4 + 717,6 MB | 717,8 + 559,2 MB | 1790 MB | 0,0 / 0,0 | 100,0 % |
+El autor advierte que son puntuaciones honestas sobre frases no vistas y que cabe esperar traducciones parcialmente correctas de frases cotidianas cortas. No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, que no aplican a esta tarea) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en PyTorch: no disponible de forma explícita; con 241,7 M de parámetros, los pesos en fp32 ocupan aproximadamente 1 GB, por lo que cabe holgadamente en GPUs de consumo.
-- Programas móviles: encoder int8 de 109,2 MB y decoder int8 de 182,4 MB; memoria pico en escritorio de 1003 MB (int8), 978 MB (int8-vocab18k) y 1790 MB (fp32).
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente para la inferencia en PyTorch.
-- Cabe en GPU de consumo: sí, dado el tamaño del modelo.
-- Opciones de despliegue: script propio `whisper_st.py` (inferencia y CLI), ExecuTorch/XNNPACK para móvil con los programas `.pte`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 241,7M de parametros, en fp32 serian aproximadamente 1 GB de pesos, y en int8 aproximadamente 290 MB (dato de la model card para la descarga movil).
+- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente, aunque el autor no lo especifica.
+- Cabe en GPU consumer: si, dado el tamano del modelo; no se detallan modelos concretos.
+- Opciones de despliegue: el repo incluye `whisper_st.py` (API Python y CLI) y carga via `huggingface_hub.snapshot_download`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nebula-st-whisper-twi-en | 241,7 M | Ventanas de 30 s | Traducción voz twi a texto inglés | CC BY 4.0 (con caveat sobre YouTube) | Hugging Face, ExecuTorch |
-| openai/whisper-small | 244 M | Ventanas de 30 s | ASR y traducción multilingüe a inglés | Apache 2.0 | Hugging Face, múltiples runtimes |
-| openai/whisper-base | 74 M | Ventanas de 30 s | ASR y traducción multilingüe a inglés | Apache 2.0 | Hugging Face, múltiples runtimes |
+| `nebula-st-whisper-twi-en` | 241,7M | Ventanas de 30 s | BLEU 7,98 / chrF 19,70 (test MGhana-ST) | CC BY 4.0 (con caveats) | Hugging Face |
+| `openai/whisper-small` | 244M | Ventanas de 30 s | No disponible en la informacion; no cubre twi de forma fiable | Apache 2.0 | Hugging Face |
+| Otros modelos de speech translation twi-ingles | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de resultados de benchmarks de whisper-small o whisper-base sobre twi que permitan una comparación cuantitativa directa; los datos de BLEU/chrF de esta ficha corresponden únicamente a nebula-st-whisper-twi-en sobre sus propios splits.
+La comparativa se limita al modelo base, ya que no se han identificado en la informacion proporcionada alternativas publicas equivalentes para traduccion de voz twi-ingles.
 
 ## Limitaciones y advertencias
 
-- Solo cubre twi en sus variantes akuapem y asante; no soporta otras lenguas akan ni otros idiomas de entrada.
-- Rendimiento débil en habla de formato largo; el audio se procesa en ventanas de 30 s, lo que puede degradar la coherencia entre segmentos.
-- Calidad de traducción limitada: BLEU de 7,11 en test y 5,55 en YouTube; el autor advierte que cabe esperar traducciones parcialmente correctas de frases cotidianas cortas.
-- Riesgo de alucinación y de traducciones inventadas en audio ruidoso, con acentos no vistos o vocabulario fuera de dominio.
-- Las grabaciones de YouTube usadas en entrenamiento no tienen licencia declarada, lo que genera incertidumbre legal; el autor recomienda contactar con los mantenedores antes de uso comercial o redistribución.
-- La licencia CC BY 4.0 convive con las licencias de los componentes base (Whisper-small Apache 2.0, MGhana-ST CC BY 4.0); conviene revisar la cadena completa antes de producción.
-- El modelo tiene 242 M de parámetros y está pensado como herramienta de nicho; no debe esperarse paridad con sistemas de traducción de gran escala.
-- No se documentan sesgos específicos ni evaluaciones de robustez más allá de los splits descritos.
+- Solo cubre twi (akuapim y asante); no soporta otras variantes del akan ni otros idiomas de Ghana.
+- Debil en discurso de formato largo (long-form speech); el audio se trocea en ventanas de 30 s, lo que puede degradar la coherencia entre segmentos.
+- Riesgo de alucinacion y de traducciones parcialmente incorrectas: BLEU 7,98 en test indica calidad limitada; el autor recomienda esperar aciertos parciales en frases cortas.
+- Licencia: los pesos son CC BY 4.0, pero el entrenamiento incluye grabaciones de YouTube y de Peace FM sin licencia declarada; el autor pide consultar antes de uso comercial o redistribucion.
+- Los datos de Peace FM no tienen licencia especificada; el propietario aprobo su uso para entrenamiento y publicacion el 2026-12-11 y 2026-12-22 respectivamente, pero la situacion legal de esos datos sigue siendo incierta.
+- No se documentan sesgos especificos, aunque el dominio de entrenamiento (radio y YouTube) puede sesgar el rendimiento hacia ese tipo de audio.
+- No apto para produccion critica sin evaluacion adicional en el dominio objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/adwumatech-ai/nebula-st-whisper-twi-en
 - Modelo base: https://huggingface.co/openai/whisper-small
 - Dataset MGhana-ST: https://huggingface.co/datasets/adwumatech-ai/mghana-st
+- Fuente de datos Peace FM: https://huggingface.co/datasets/adwumatech-ai/mghana-st (referenciada en la model card; no se proporciona enlace directo adicional)

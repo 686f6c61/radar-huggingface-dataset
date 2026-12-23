@@ -2,94 +2,110 @@
 
 ## Resumen
 
-Conformer-CTC-v1 es un modelo de reconocimiento automático del habla (ASR) para mandarín desarrollado por el usuario maxwellziweiwei y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo acústico de 79,50 millones de parámetros que combina un encoder Conformer de 12 bloques con una cabeza de salida CTC a nivel de carácter, entrenado con el toolkit CAT (Cognitive AI Toolkit) del grupo THU-SPMI. Su resultado reportado en el conjunto de test de AISHELL-1 es un 5,21 % de tasa de error de carácter (CER) sin modelo de lenguaje externo.
+Conformer-CTC-v1 es un modelo de reconocimiento automático del habla (ASR) para mandarín desarrollado por el usuario maxwellziweiwei. Se trata de un encoder Conformer de 12 bloques con 79,50 millones de parámetros, entrenado con el framework CAT y el objetivo de entrenamiento consistency-regularized CTC (CR-CTC), una variante de CTC propuesta en el paper arXiv:2410.05101.
 
-El modelo resuelve la transcripción de voz a texto en mandarín sobre características acústicas de 80 dimensiones, y su relevancia radica en que ofrece una línea base reproducible y ligera (0,4 GB de repositorio) para experimentación en ASR en chino con un pipeline de entrenamiento y decodificación bien documentado. No es un export nativo de Transformers, sino un checkpoint de CAT, lo que condiciona su integración en producción.
+El modelo resuelve la transcripción de voz a texto en chino mandarín a partir de características log-Mel de 80 dimensiones (FBank), y está entrenado exclusivamente sobre AISHELL-1, un corpus de habla leída. Su relevancia radica en que ofrece un checkpoint compacto (1,0 GB de repositorio) con una tasa de error de caracteres (CER) del 4,87 % en el conjunto de test de AISHELL-1 sin modelo de lenguaje externo, lo que lo hace adecuado como línea base reproducible para experimentos de ASR en mandarín.
 
-La información disponible no incluye datos sobre licencia comercial más allá de la Apache 2.0 declarada, ni sobre rendimiento fuera del dominio de AISHELL-1. El modelo se publicó en noviembre de 2026 y cuenta con 33 descargas y 0 likes en el momento de redactar esta ficha.
+El modelo se distribuye bajo licencia Apache 2.0 y emplea un tokenizador SentencePiece a nivel de carácter con un vocabulario de 4.232 tokens. No es un modelo de propósito general: su alcance se limita a la transcripción de habla leída en mandarín dentro del dominio de AISHELL-1.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder `ConformerNet`, 12 bloques) + cabeza CTC |
-| Parametros totales | 79,50 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo acústico; sin ventana de contexto de texto declarada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (mandarín) |
+| Arquitectura | Conformer (`ConformerNet`, 12 bloques Conformer) con front end `vgg2l` |
+| Parámetros totales | 79,50 M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (filtro de entrada de 10 a 2.000 frames de características durante entrenamiento) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | mandarín (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint CAT (`.pt`), no safetensors ni GGUF |
+| Formato de pesos | PyTorch (`.pt`), checkpoint `best-30.pt` |
+
+Especificaciones adicionales de arquitectura:
+
+| Parámetro | Valor |
+|---|---|
+| Dimensión de entrada / oculta | 80 / 512 |
+| Cabezas de atención | 4 |
+| Tamaño de kernel de convolución Conformer | 15 |
+| Dropout / dropout de atención | 0,3 / 0,3 |
+| Clases de salida CTC | 4.232 |
+| Tokenizador | SentencePiece a nivel de carácter, vocabulario de 4.232 (`add_dummy_prefix=false`, `use_all_vocab=true`) |
+| Entrada | características log-Mel FBank de 80 dimensiones |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Conformer clásica: entrada de 80 dimensiones, dimensión oculta de 512, front end `vgg2l`, 4 cabezas de atención, kernel de convolución de 15 y dropout de 0,3 tanto en general como en atención. La salida CTC tiene 4.232 clases, alineadas con un tokenizador SentencePiece a nivel de carácter (vocabulario de 4.232, con `add_dummy_prefix=false` y `use_all_vocab=true`). El checkpoint publicado es una media de los 20 mejores checkpoints del entrenamiento.
+La arquitectura es un encoder Conformer de 12 bloques con dimensión oculta de 512, 4 cabezas de atención y kernel de convolución de 15, precedido por un front end `vgg2l` que reduce la secuencia temporal. La salida se decodifica mediante una capa CTC con 4.232 clases, correspondientes al vocabulario de un tokenizador SentencePiece a nivel de carácter. El entrenamiento utiliza el objetivo CR-CTC (consistency-regularized CTC), adaptado del repositorio k2-fsa/icefall y descrito en el paper arXiv:2410.05101, que añade una regularización de consistencia entre predicciones CTC para mejorar la convergencia y la calidad de la alineación.
 
-El entrenamiento se realizó con el toolkit CAT sobre AISHELL-1, usando el split `train_3sp` (perturbación de velocidad en tres vías), filtro de muestras `10:2000`, batch de 128, precisión mixta automática, clipping de norma de gradiente de 2,0, optimizador Adam con `lr=3e-4`, betas `(0.9, 0.98)` y weight decay `1e-6`, y scheduler Noam con warmup de 25.000 pasos y parada en el paso 500.000. Se aplicó SpecAugment con 2 máscaras de frecuencia (rango 0,34) y 10 máscaras de tiempo (rango 0,05), sin time warping. Los metadatos del experimento listan cuatro GPU NVIDIA H800, aunque la configuración no especifica cuántos dispositivos se usaron realmente. No se reporta número total de tokens de entrenamiento ni uso de RLHF/DPO (no aplica a un modelo CTC).
+Los datos de entrenamiento proceden de AISHELL-1 con características FBank precalculadas (80 dimensiones log-Mel). El split de entrenamiento `train-3sp` contiene 360.294 enunciados: 120.098 enunciados originales replicados a tres velocidades (0,9×, 1,0× y 1,1×). El split de desarrollo tiene 14.323 enunciados y el de test 7.174, ambos a velocidad original. El entrenamiento se ejecutó con `cat.ctc.train` en precisión mixta automática, batch de 128, clipping de norma de gradiente de 2,0, optimizador Adam (`lr=3e-4`, betas `(0.9, 0.98)`, weight decay `1e-6`), scheduler Noam con 25.000 pasos de warmup y parada en el paso 500.000, y SpecAugment con 2 máscaras de frecuencia (`freq_mask_width_range=0.34`) y `time_mask_ratio=2.5` sin time warping. Se evaluó el error de desarrollo cada 1.000 pasos y el checkpoint publicado es la media de los 30 mejores checkpoints (`best-30.pt`).
 
 ## Capacidades
 
-- Reconocimiento de voz a texto en mandarín sobre características acústicas de 80 dimensiones.
-- Decodificación CTC con beam search (beam size 16 en la evaluación reportada).
-- Salida a nivel de carácter mediante tokenizador SentencePiece de 4.232 unidades.
-- Funcionamiento sin modelo de lenguaje externo (resultado reportado sin LM).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No soporta visión, audio más allá del ASR ni modo thinking.
-- Capacidad multilingüe limitada al chino (mandarín).
+- Reconocimiento automático del habla en mandarín sobre características log-Mel FBank de 80 dimensiones.
+- Decodificación CTC con beam search (se reporta CER con beam size de 16).
+- Transcripción a nivel de carácter mediante tokenizador SentencePiece de 4.232 tokens.
+- Entrenado con aumento de datos por velocidad (0,9×, 1,0×, 1,1×) y SpecAugment, lo que aporta cierta robustez a variaciones de ritmo.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada directa ni modo de pensamiento.
+- Capacidad multilingüe: no disponible; el modelo está entrenado únicamente en mandarín.
+- No incluye modelo de lenguaje externo en la evaluación reportada.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en mandarín: el modelo convierte audio en texto carácter a carácter con un CER del 5,21 % en AISHELL-1, adecuado para actas y resúmenes posteriores en entornos de habla limpia.
-- Subtitulado automático de vídeo en chino: al ser un modelo ligero (79,50 M de parámetros, 0,4 GB), puede ejecutarse en pipelines de postproducción para generar subtítulos con revisión humana.
-- Línea base para investigación en ASR: sirve como punto de partida reproducible para experimentar con mejoras de arquitectura, aumentación de datos o decodificación, dado que el recetario CAT está documentado.
-- Transcripción de comandos de voz en dispositivos con recursos limitados: su tamaño reducido permite desplegarlo en entornos edge o en GPU de gama media para dictado en mandarín.
-- Generación de corpus etiquetados: se puede usar para pre-etiquetar audio en mandarín y acelerar la anotación manual en proyectos de datos.
-- Evaluación comparativa de decodificadores CTC: el checkpoint permite medir el impacto de distintos beam sizes y estrategias de decodificación sin LM sobre un conjunto de referencia conocido.
+- Transcripción de habla leída en mandarín: el modelo está entrenado y evaluado sobre AISHELL-1, por lo que es adecuado para transcribir locuciones leídas en mandarín con una CER del 4,87 % en el dominio de test.
+- Línea base reproducible para investigación en ASR: al publicar checkpoint, configuración, tokenizador y receta de entrenamiento, permite reproducir el resultado y comparar variantes de arquitectura o de objetivo CTC (por ejemplo, CR-CTC frente a CTC estándar).
+- Integración en pipelines de evaluación de ASR: el checkpoint se decodifica con `cat.ctc.decode` y se puntúa con `cat.utils.wer --cer`, lo que facilita su uso como referencia en experimentos comparativos.
+- Extracción de transcripciones para corpus de habla leída: puede emplearse para generar transcripciones automáticas de grabaciones de lectura en mandarín y acelerar la anotación de nuevos datos.
+- Experimentos de adaptación de dominio: al ser un modelo pequeño (79,50 M de parámetros) y con receta abierta, sirve como punto de partida para fine-tuning sobre dominios específicos de habla leída en mandarín.
+- Prototipado de sistemas de voz a texto en entornos de investigación: su tamaño reducido (repositorio de 1,0 GB) permite desplegarlo en máquinas con recursos limitados para pruebas de concepto.
+- Evaluación de técnicas de decodificación CTC: permite medir el efecto de distintos tamaños de beam o de modelos de lenguaje externos sobre la CER, partiendo de la referencia sin LM reportada.
 
 ## Benchmarks y rendimiento
 
-| Dataset | CER | SER | Errores / caracteres de referencia | Inserciones | Borrados | Sustituciones |
-|---|---:|---:|---:|---:|---:|---:|
-| AISHELL-1 `test` | 5,21 % | 39,62 % | 5.462 / 104.765 | 88 | 125 | 5.249 |
+Resultados reportados en la model card sobre AISHELL-1 `test` con `best-30.pt`, beam size de 16 y sin modelo de lenguaje externo:
 
-El resultado se obtuvo con decodificación en GPU, beam CTC de 16 y media de los 20 mejores checkpoints, sin modelo de lenguaje externo. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K no aplican a un modelo ASR) en la información disponible.
+| Dataset split | CER ↓ | SER ↓ | Errores de carácter / caracteres de referencia | Inserciones | Borrados | Sustituciones |
+|---|---:|---:|---:|---:|---:|---:|
+| AISHELL-1 `test` | 4,87 % | 38,22 % | 5.101 / 104.730 | 102 | 326 | 4.673 |
+
+No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K) en la información disponible, ya que el modelo es exclusivamente de ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 79,50 M de parámetros, el checkpoint en FP32 ocupa aproximadamente 0,32 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: el entrenamiento se realizó con NVIDIA H800; para inferencia basta una GPU consumer como RTX 3060 o superior.
-- Cabe en GPU consumer: sí, con amplio margen.
-- Opciones de despliegue: decodificación mediante `cat.ctc.decode` del toolkit CAT; no es un export de Transformers, por lo que no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 79,50 M de parámetros en precisión de 32 bits el peso ocupa aproximadamente 0,3 GB, y en 16 bits aproximadamente 0,16 GB, aunque la model card no publica cifras de VRAM.
+- GPU recomendadas: no disponible. La receta de entrenamiento (`hyper-p.json`) configura `CUDA_VISIBLE_DEVICES=4,5,6,7`, lo que indica entrenamiento en 4 GPU, pero no se especifica el modelo de GPU.
+- Compatibilidad con GPU de consumo: no disponible de forma explícita; por el tamaño del modelo es previsible que quepa en GPU de consumo, pero no hay datos publicados que lo confirmen.
+- Opciones de despliegue: decodificación mediante `cat.ctc.decode` del framework CAT, con los ficheros `best-30.pt`, `config.json`, `tokenizer.tknz` y `data/src/test/feats.scp`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER AISHELL-1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Conformer-CTC-v1 | 79,50 M | no disponible | 5,21 % (sin LM) | Apache 2.0 | Hugging Face (checkpoint CAT) |
-| Otros modelos ASR en mandarín | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con otros modelos en la información disponible. El único punto de referencia cuantitativo es el resultado propio sobre AISHELL-1 `test` (CER 4,87 %, SER 38,22 %), sin datos de modelos alternativos en la model card.
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
+| Modelo | Parámetros | Contexto | CER AISHELL-1 test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Conformer-CTC-v1 | 79,50 M | no disponible | 4,87 % | Apache 2.0 | Hugging Face (maxwellziweiwei/Conformer-CTC-v1) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El rendimiento reportado corresponde únicamente al split de test de AISHELL-1; no se ha evaluado en habla conversacional, con ruido o fuera de dominio.
-- El SER del 39,62 % indica que casi cuatro de cada diez enunciados contienen al menos un error, lo que exige revisión humana en aplicaciones críticas.
-- No es un export nativo de Transformers: requiere el toolkit CAT y la preparación de características de 80 dimensiones según la receta de AISHELL.
-- La receta publicada fija `CUDA_VISIBLE_DEVICES=7`, un selector local de dispositivo que debe ajustarse al entorno del usuario.
-- El tokenizador es un modelo de carácter SentencePiece serializado de CAT, no un tokenizador estándar de Hugging Face.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido de generación libre, pero sí puede producir sustituciones, borrados e inserciones (5.249, 125 y 88 respectivamente en el test reportado).
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales del toolkit CAT ni de los datos de AISHELL-1.
-- El modelo solo cubre mandarín; no soporta otros idiomas.
+- Dominio limitado: el modelo está entrenado y evaluado únicamente sobre AISHELL-1, que es habla leída; la model card advierte explícitamente de que no se ha reportado rendimiento en habla conversacional, con ruido o fuera de dominio.
+- Idioma único: solo mandarín; no se ha entrenado ni evaluado en otros idiomas.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido de generación libre, pero la decodificación CTC sin modelo de lenguaje externo puede producir sustituciones (4.673 en el test) y borrados (326), según las cifras reportadas.
+- Restricciones de licencia: Apache 2.0, que permite uso comercial con las obligaciones de atribución y aviso de licencia correspondientes.
+- Caveats para producción: el checkpoint publicado es una media de 30 checkpoints (`best-30.pt`) y la evaluación usa beam size de 16 sin LM externo; los resultados no cubren condiciones acústicas distintas de las de AISHELL-1. El repositorio pesa 1,0 GB y el dataset asociado ocupa aproximadamente 14,2 GB, lo que debe tenerse en cuenta en el despliegue.
+- No se proporcionan datos de cuantización, latencia ni requisitos de VRAM, por lo que el dimensionamiento en producción debe validarse empíricamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxwellziweiwei/Conformer-CTC-v1
-- Checkpoint: https://huggingface.co/maxwellziweiwei/Conformer-CTC-v1/blob/main/best-20.pt
-- Configuración: https://huggingface.co/maxwellziweiwei/Conformer-CTC-v1/blob/main/config.json
-- Hiperparámetros: https://huggingface.co/maxwellziweiwei/Conformer-CTC-v1/blob/main/hyper-p.json
-- Tokenizador: https://huggingface.co/maxwellziweiwei/Conformer-CTC-v1/blob/main/tokenizer.tknz
-- Toolkit CAT: https://github.com/thu-spmi/CAT
+- Checkpoint `best-30.pt`: https://huggingface.co/maxwellziweiwei/Conformer-CTC-v1/blob/main/best-30.pt
+- Configuración `config.json`: https://huggingface.co/maxwellziweiwei/Conformer-CTC-v1/blob/main/config.json
+- Hiperparámetros `hyper-p.json`: https://huggingface.co/maxwellziweiwei/Conformer-CTC-v1/blob/main/hyper-p.json
+- Tokenizador `tokenizer.tknz`: https://huggingface.co/maxwellziweiwei/Conformer-CTC-v1/blob/main/tokenizer.tknz
+- Dataset de características FBank: https://huggingface.co/datasets/maxwellziweiwei/asr_aishell-1_fbank
+- Paper CR-CTC: https://arxiv.org/abs/2410.05101
+- Framework CAT: https://github.com/thu-spmi/CAT
 - Receta AISHELL de CAT: https://github.com/thu-spmi/CAT/tree/master/egs/aishell
+- Repositorio k2-fsa/icefall: https://github.com/k2-fsa/icefall/tree/master
+- Corpus AISHELL-1: https://www.openslr.org/33/

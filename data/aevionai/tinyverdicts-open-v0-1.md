@@ -2,89 +2,112 @@
 
 ## Resumen
 
-`aevionai/tinyverdicts-open-v0.1` es un adaptador LoRA publicado por el usuario aevionai sobre el modelo base `google/gemma-3-4b-it` de Google. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion (repo de 1,1 GB en formato safetensors gestionado con la libreria PEFT) que debe cargarse junto al modelo base para funcionar. El pipeline declarado es `text-generation` y el entrenamiento se realizo mediante SFT (supervised fine-tuning) con TRL.
+TinyVerdicts-Open v0.1 es un adaptador LoRA experimental publicado por Aevion LLC sobre el modelo base `google/gemma-3-4b-it`. Su proposito declarado es la revision estructurada de afirmaciones y evidencias: dado un paquete de revision, el adaptador propone un veredicto (`PASS`, `HOLD`, `FAIL` o `UNKNOWN`) que un revisor humano o un verificador externo puede usar para decidir que inspeccionar a continuacion. El propio autor insiste en que el veredicto propuesto no autoriza acciones y que un verificador separado debe establecer la validez de la evidencia.
 
-La relevancia de esta ficha es limitada: el repositorio se creo el 18 de diciembre de 2026, acumula 0 descargas y 0 likes, y la model card es practicamente la plantilla automatica generada por TRL, sin informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni proposito concreto del adaptador. El nombre "tinyverdicts" sugiere un ajuste orientado a emitir veredictos o juicios breves, pero no hay documentacion que lo confirme.
+Tecnicamente es un adaptador PEFT de tipo LoRA (rango 16, alpha 32, dropout 0.05) aplicado sobre los modulos `down_proj`, `q_proj`, `v_proj`, `up_proj`, `gate_proj`, `k_proj` y `o_proj` del modelo Gemma 3 4B instruction-tuned. El repositorio ocupa 1,1 GB y contiene los pesos del adaptador en `safetensors`; los pesos del modelo base deben obtenerse por separado. El entrenamiento reportado en la model card original es supervised fine-tuning con PEFT 0.22.0, TRL 1.20.0 y Transformers 5.27.1.
 
-Al estar construido sobre Gemma 3 4B IT, hereda las capacidades del modelo base (generacion de texto conversacional, razonamiento, codigo, multilingue), aunque el ajuste fino puede alterar su comportamiento de forma no documentada. Cualquier uso en produccion deberia ir precedido de una evaluacion propia.
+Es relevante como ejemplo de adaptador de bajo coste para tareas de verificacion y control de calidad en pipelines de agentes, pero su estado es claramente experimental: la evaluacion asociada (ProofBench-Edge v0.1) esta marcada como `UNTESTED` en todas sus ramas y no hay metricas publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only `google/gemma-3-4b-it` |
-| Parametros totales | No disponible (el adaptador pesa 1,1 GB en el repo; los parametros del modelo base Gemma 3 4B son ~4.000 millones) |
+| Arquitectura | Adaptador PEFT LoRA sobre transformer causal (base: google/gemma-3-4b-it) |
+| Parametros totales | No disponible (el adaptador LoRA ocupa 1,1 GB en el repo; el modelo base tiene 4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la ficha del adaptador; heredada del modelo base (Gemma 3 4B IT soporta hasta 128K tokens, segun documentacion de Google) |
-| Tipos de cuantizacion | No disponible (el repo contiene safetensors del adaptador; la cuantizacion del base depende del despliegue) |
-| Idiomas soportados | No disponibles en la ficha; el modelo base Gemma 3 es multilingue (mas de 140 idiomas segun Google) |
-| Licencia | No disponible (la model card incluye un campo `licence: license` sin especificar; el modelo base Gemma 3 usa Gemma Terms of Use) |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Longitud de contexto | No disponible (heredada del modelo base Gemma 3 4B IT, no declarada en la ficha) |
+| Tipos de cuantizacion | No disponible (los adaptadores LoRA se aplican sobre el base; no se declaran cuantizaciones del adaptador) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible (la model card remite a los terminos de acceso y licencia de Google para el base Gemma 3 4B IT) |
+| Formato de pesos | `safetensors` (adaptador LoRA, `adapter_model.safetensors`) |
+
+Configuracion del adaptador declarada:
+
+| Parametro | Valor |
+|---|---|
+| Task | `CAUSAL_LM` |
+| Rank (r) | 16 |
+| Alpha | 32 |
+| Dropout | 0.05 |
+| Modulos objetivo | `down_proj`, `q_proj`, `v_proj`, `up_proj`, `gate_proj`, `k_proj`, `o_proj` |
+| Base declarada | `google/gemma-3-4b-it` |
+| Libreria | PEFT |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con SFT sobre `google/gemma-3-4b-it` mediante TRL 1.20.0 y PEFT 0.22.0. El modelo base es un transformer decoder-only de aproximadamente 4.000 millones de parametros con soporte multimodal en su version original (Gemma 3 incluye vision en modelos de 4B y superiores), aunque el pipeline declarado aqui es solo `text-generation`. No se especifican rango del LoRA, modulos objetivo, numero de pasos, dataset de entrenamiento ni hiperparametros.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 insertado en los siete modulos lineales de atencion y MLP del transformer Gemma 3 4B instruction-tuned. Al ser un adaptador, no modifica la arquitectura del base: la inferencia requiere cargar `google/gemma-3-4b-it` y aplicar el adaptador encima. El autor advierte explicitamente de que existe otra variante (`tinyverdicts-open`, sobre base LFM) que no es intercambiable con esta.
 
-La model card no documenta ninguna innovacion tecnica propia: es la plantilla estandar de TRL con la seccion de procedimiento de entrenamiento vacia y una seccion de citas. Tampoco consta si el ajuste se realizo con datos sinteticos, anotaciones humanas o un dataset publico, ni si hubo etapas posteriores de preferencia (DPO/RLHF). La unica informacion de versiones es la del entorno: PEFT 0.22.0, TRL 1.20.0, Transformers 5.27.1, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3.
+El entrenamiento reportado en la model card original es supervised fine-tuning con PEFT 0.22.0, TRL 1.20.0 y Transformers 5.27.1. No se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La documentacion revisada no reprodujo el entrenamiento. No se declaran innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, heredada de Gemma 3 4B IT.
-- Razonamiento, codigo y matematicas basicas: capacidades del modelo base, no verificadas tras el ajuste.
-- Soporte multilingue: atribuible al modelo base (Gemma 3 cubre mas de 140 idiomas), no documentado para el adaptador.
-- Tool calling y function calling: no documentado en la ficha; depende de las capacidades del modelo base y de que el ajuste no las degrade.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas; el pipeline declarado es solo texto.
-- El nombre del repositorio ("tinyverdicts") sugiere una especializacion en emitir veredictos o juicios cortos, pero no hay evidencia en la model card.
+- Generacion de texto en modo conversacional sobre el base Gemma 3 4B IT.
+- Propuesta de veredictos estructurados en cuatro clases: `PASS`, `HOLD`, `FAIL` y `UNKNOWN`.
+- Revision de paquetes de afirmaciones y evidencias, pensada para alimentar una cola de revision.
+- Integracion con un verificador externo que valida esquema, digests, politica y alcance antes de la inferencia.
+- Soporte de tool calling y function calling: no declarado.
+- Soporte de agentes y razonamiento multi-paso: no declarado; el diseno contempla un bucle de revision con verificador externo, no autonomia del adaptador.
+- Capacidades multilingues: no declaradas.
+- Capacidades especiales: no se declaran modos de pensamiento, vision ni audio en el adaptador.
 
 ## Casos de uso
 
-- Evaluacion de respuestas cortas en pipelines de anotacion: si el adaptador realmente esta ajustado para emitir veredictos breves, podria usarse como clasificador generativo de pares pregunta-respuesta, aunque requeriria validacion propia.
-- Prototipado de asistentes conversacionales ligeros: al montar sobre Gemma 3 4B IT, puede desplegarse en una unica GPU de consumo para demos de chat con contexto medio.
-- Generacion de texto en entornos con recursos limitados: el modelo base de 4B cabe en GPUs de 8-16 GB con cuantizacion, lo que permite experimentar con el adaptador en estaciones de trabajo.
-- Investigacion sobre fine-tuning eficiente: el repositorio sirve como ejemplo reproducible de un flujo SFT con TRL y PEFT sobre Gemma 3.
-- Filtrado o moderacion de contenido: un adaptador entrenado para emitir juicios podria integrarse como paso previo a un LLM mayor, siempre que se evalue su precision.
-- Educacion y experimentacion academica: util para estudiar como un LoRA de bajo coste modifica el comportamiento de un modelo base sin reentrenarlo.
-- No se recomienda su uso en atencion al cliente, produccion regulada o tareas criticas sin una evaluacion exhaustiva previa, dado que no hay benchmarks ni documentacion del ajuste.
+- Revision de colas de aprobacion en pipelines internos: el adaptador propone `PASS`, `HOLD`, `FAIL` o `UNKNOWN` para cada paquete de evidencia, y un verificador externo bloquea la accion si la evidencia falta o la salida es invalida. Es adecuado porque el diseno separa la propuesta del adaptador de la decision final.
+- Triaje de solicitudes de cambio en repositorios: ante una afirmacion sobre un cambio de codigo y su evidencia adjunta, el adaptador sugiere que revisar primero; el verificador comprueba digests y alcance antes de continuar.
+- Control de calidad documental: revision de afirmaciones con evidencia citada en informes internos, usando el veredicto como senal de priorizacion para revisores humanos.
+- Filtrado previo en sistemas de compliance: el adaptador marca casos dudosos como `HOLD` o `UNKNOWN` para revision manual, sin certificar cumplimiento por si mismo.
+- Evaluacion comparativa de jueces LLM: la model card describe un banco de ablaciones (ProofBench-Edge v0.1) en el que este adaptador se compara con un juez frontier y con un pre-gate determinista; util para disenar experimentos de verificacion.
+- Prototipado de asistentes de revision con presupuesto reducido: al ser un LoRA sobre un base de 4B, permite desplegar un revisor especializado sin servir un modelo frontier completo, siempre que se respete la licencia del base.
+- Generacion de recibos de decision: el diseno exige que el decisor externo registre politica y digests de entrada en un recibo; el adaptador aporta la propuesta inicial del veredicto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de ablaciones de ProofBench-Edge v0.1 con todas las celdas marcadas como `PENDING` y estado `UNTESTED`:
+
+| Rama de ablacion | Tasa de falsa aceptacion S1-S3 | Riesgo selectivo S4-S5 a cobertura | Latencia p95 (ms) | Coste / 1M veredictos | Estado |
+|---|---|---|---|---|---|
+| 1. Solo pre-gate determinista | PENDING | PENDING | PENDING | PENDING | UNTESTED |
+| 2. Solo `tinyverdicts-open-v0.1` (sin pre-gate) | PENDING | PENDING | PENDING | PENDING | UNTESTED |
+| 3. Pre-gate + `tinyverdicts-open-v0.1` + sello OVRS | PENDING | PENDING | PENDING | PENDING | UNTESTED |
+| 4. Solo juez LLM frontier (rubrica zero-shot) | PENDING | PENDING | PENDING | PENDING | UNTESTED |
+| 5. Juez LLM frontier + pre-gate identico | PENDING | PENDING | PENDING | PENDING | UNTESTED |
+
+El autor indica explicitamente que no deben reclamarse metricas de rendimiento medidas hasta que exista una evaluacion sellada en held-out y una replica independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador pesa 1,1 GB en disco; el modelo base Gemma 3 4B IT requiere aproximadamente 8-10 GB en fp16/bf16 y 3-5 GB con cuantizacion de 4 bits.
-- GPU recomendadas: A100, H100 o L40S para inferencia en precision completa; RTX 4090, RTX 3090 o RTX 4080 para bf16; RTX 3060 12 GB, RTX 4060 Ti 16 GB o similares con cuantizacion 4-bit.
-- Cabe en GPU de consumo: si, con cuantizacion (4-bit u 8-bit) en tarjetas de 8-12 GB; en bf16 necesita al menos 16 GB.
-- Opciones de despliegue: Transformers con PEFT (carga del adaptador sobre el base), vLLM con soporte LoRA, TGI con adaptadores, llama.cpp/Ollama si se fusiona el adaptador en un GGUF.
-- Latencia y throughput: no disponibles; dependen del hardware y del backend. En una RTX 4090 con 4-bit se esperan decenas de tokens por segundo para un modelo de 4B, pero no hay mediciones publicadas para este adaptador.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia estructural, el adaptador se aplica sobre un modelo base de 4B parametros; el consumo dependera de la precision y cuantizacion del base, no declaradas.
+- GPU recomendadas: no disponibles. El base Gemma 3 4B IT es un modelo de 4B; no se aportan recomendaciones de GPU en la ficha.
+- Cabe en GPU consumer: no confirmado en la informacion disponible; depende del base y de su cuantizacion.
+- Opciones de despliegue: no declaradas. La libreria es PEFT, por lo que el flujo natural es cargar el base con Transformers y aplicar el adaptador; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; la tabla de ProofBench-Edge marca la latencia p95 como `PENDING`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| aevionai/tinyverdicts-open-v0.1 | Adaptador LoRA sobre Gemma 3 4B (~4B base) | No disponible (heredado de Gemma 3 4B: hasta 128K) | No disponible | Hugging Face, 0 descargas |
-| google/gemma-3-4b-it | ~4B | Hasta 128K | Gemma Terms of Use | Hugging Face, ampliamente usado |
-| Qwen2.5-3B-Instruct | ~3B | 32K (128K en variantes) | Apache 2.0 (segun version) | Hugging Face |
-| Llama 3.2 3B Instruct | ~3B | 128K | Llama 3.2 Community License | Hugging Face |
+No se dispone de datos de rendimiento ni de especificaciones completas para comparar con alternativas. La unica comparacion documentada es la variante `tinyverdicts-open` sobre base LFM, que el autor declara no intercambiable con este adaptador.
 
-El adaptador no aporta ventajas documentadas frente a los modelos base o alternativas de tamano similar; su interes es experimental. La ausencia de licencia explicita y de evaluaciones lo situa por debajo de las alternativas en madurez para produccion.
+| Modelo | Base | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|---|
+| tinyverdicts-open-v0.1 | google/gemma-3-4b-it | Adaptador LoRA r=16 sobre base 4B | No disponible | No disponible | Experimental, evaluacion UNTESTED |
+| tinyverdicts-open | LFM (no especificado) | No disponible | No disponible | No disponible | No intercambiable con v0.1 |
+| google/gemma-3-4b-it | — | 4B | No disponible en esta ficha | Terminos de Google | Modelo base estable |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre datos de entrenamiento, proposito y evaluacion: el comportamiento tras el ajuste es impredecible.
-- Licencia no especificada en la ficha; ademas, el uso comercial esta sujeto a los Gemma Terms of Use del modelo base, que imponen obligaciones adicionales.
-- Riesgo de alucinacion heredado de un modelo de 4B, potencialmente agravado por un ajuste fino no evaluado.
-- Sesgos desconocidos: no hay analisis de sesgo ni de seguridad del adaptador.
-- Idiomas soportados no documentados para el adaptador; el multilingueismo depende del base y puede degradarse tras el SFT.
-- Contexto efectivo no verificado tras el ajuste; el LoRA puede afectar al manejo de contextos largos.
-- Repositorio con 0 descargas y 0 likes, creado en diciembre de 2026: sin comunidad ni soporte.
-- La model card contiene la plantilla generica de TRL con campos vacios y referencias a "None" en el ejemplo de codigo, lo que indica poca revision por parte del autor.
-- No apto para produccion sin evaluacion propia y sin aclaracion de la licencia.
+- El autor advierte de que el adaptador puede malinterpretar una afirmacion o producir salida invalida; no debe usarse para autorizar acciones, certificar cumplimiento ni sustituir una prueba formal.
+- Incluso un `PASS` bien formado no concede permiso: la decision final debe verificarla un actor externo y quedar registrada en un recibo con politica y digests.
+- La evaluacion ProofBench-Edge v0.1 esta completamente sin ejecutar (`UNTESTED`, `PENDING`), por lo que no hay garantias de precision, latencia, hardware ni coste.
+- No se declara licencia del adaptador; la model card remite a los terminos de acceso y licencia de Google para el base Gemma 3 4B IT. Es necesario revisar y obtener los permisos aplicables antes de uso o redistribucion.
+- No se declaran idiomas soportados; el comportamiento multilingue no esta documentado.
+- El adaptador no es intercambiable con la variante sobre base LFM; cargarlo sobre el base equivocado invalida el resultado.
+- El entrenamiento no fue reproducido por la revision documental citada; las versiones de PEFT, TRL y Transformers describen el registro de entrenamiento, no una validacion independiente.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: el autor senala explicitamente la posibilidad de malinterpretar afirmaciones o emitir salidas invalidas; no hay tasas medidas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aevionai/tinyverdicts-open-v0.1
+- Model card original (revision fijada): https://huggingface.co/aevionai/tinyverdicts-open-v0.1/blob/794cd95e46d7577b0c9927e0f357514c9f29b08f/README.md
+- Configuracion del adaptador: https://huggingface.co/aevionai/tinyverdicts-open-v0.1/blob/794cd95e46d7577b0c9927e0f357514c9f29b08f/adapter_config.json
 - Modelo base: https://huggingface.co/google/gemma-3-4b-it
-- TRL: https://github.com/huggingface/trl
-- PEFT: https://github.com/huggingface/peft
+- Variante sobre base LFM: https://huggingface.co/aevionai/tinyverdicts-open

@@ -2,54 +2,55 @@
 
 ## Resumen
 
-`whisper-turbo-uzbek-cs` es un ajuste fino completo de `openai/whisper-large-v3-turbo` especializado en reconocimiento automático del habla (ASR) para uzbeko conversacional, incluyendo el cambio de código (code-switching) uzbeko-ruso que se da en el habla cotidiana de Uzbekistán. Lo desarrolla Orifjon Kenjayev como parte del proyecto UzEval-CS, un conjunto de evaluación y benchmark para ASR con cambio de código en uzbeko.
+whisper-turbo-uzbek-cs es un ajuste fino completo de openai/whisper-large-v3-turbo orientado al reconocimiento automático del habla (ASR) en uzbeko conversacional, con especial atención al cambio de código uzbeko-ruso (code-switching), que es la forma real de hablar de buena parte de la población de Uzbekistán. Lo desarrolla OrifjonKenjayev como parte del proyecto UzEval-CS, un benchmark y conjunto de evaluación para el uzbeko tal y como se habla realmente.
 
-El modelo aborda un problema concreto: los Whisper genéricos transcriben mal el uzbeko espontáneo y, sobre todo, convierten las palabras rusas intercaladas en texto uzbeko sin sentido o las descartan. Este ajuste conserva aproximadamente el 81 % de las palabras rusas tal como aparecen en las transcripciones de referencia, frente al 33 % del modelo base y al 3-13 % de otras alternativas evaluadas.
+El modelo parte de la arquitectura encoder-decoder de Whisper (transformer, ~809 millones de parámetros) y se ha entrenado durante una época completa con 361 horas de audio (50.490 clips de 1 a 30 segundos) procedentes de tres datasets de islomov con licencia Apache-2.0: pódcasts en dialecto de Taskent (90 h), charlas de IT (137 h) y noticias/entrevistas (135 h). Su principal innovación práctica es que conserva las palabras rusas en escritura latina en lugar de convertirlas en transcripciones uzbeko-sonantes sin sentido, lo que reduce drásticamente la tasa de error en habla espontánea y en mensajes de voz.
 
-Con 808,9 millones de parámetros y 3,2 GB de pesos en safetensors, se distribuye bajo licencia Apache-2.0 y se integra directamente en el pipeline `automatic-speech-recognition` de Transformers. Su relevancia actual radica en que cubre un nicho poco atendido (ASR para uzbeko real, con préstamos rusos) y publica una evaluación reproducible con datos independientes de Telegram y FLEURS.
+Es relevante ahora porque el ASR para uzbeko con code-switching era un punto débil claro: el Whisper base obtiene CER del 94,0 % en clips limpios y del 101,9 % en mixtos, mientras que este ajuste baja a 5,3 % y 7,9 % respectivamente, con una brecha de code-switching de solo +2,6 puntos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Whisper (encoder-decoder transformer) |
-| Parametros totales | 808.878.080 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Uzbeko (uz), ruso (ru) |
-| Licencia | Apache-2.0 |
+| Parámetros totales | 808.878.080 (~809 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, típica de Whisper) |
+| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones GGUF/ONNX no publicadas por el autor) |
+| Idiomas soportados | uz, ru (uzbeko y ruso, con code-switching entre ambos) |
+| Licencia | Apache-2.0 (modelo base MIT; datos de entrenamiento Apache-2.0) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/whisper-large-v3-turbo`, un transformer encoder-decoder para ASR con 808,9 millones de parámetros, y se somete a un ajuste fino completo durante una época. Los datos de entrenamiento suman 361 horas (50.490 clips de entre 1 y 30 segundos) procedentes de tres conjuntos Apache-2.0 de islomov: podcasts en dialecto de Taskent (90 h), charlas técnicas de IT (137 h) y noticias/entrevistas (135 h).
+El modelo es un ajuste fino completo (full fine-tune) de openai/whisper-large-v3-turbo, un transformer encoder-decoder con aproximadamente 809 millones de parámetros. Se entrenó durante una sola época con 361 horas de audio repartidas en 50.490 clips de entre 1 y 30 segundos, procedentes de tres datasets de islomov: pódcasts en dialecto de Taskent (90 h), charlas técnicas de IT (137 h) y noticias/entrevistas (135 h), todos con licencia Apache-2.0.
 
-El entrenamiento usó tamaño de lote 32, tasa de aprendizaje 1e-5 con decaimiento lineal y precisión bf16, con una duración aproximada de 40 minutos en una RTX PRO 6000 de 96 GB. La pérdida de entrenamiento descendió de 5,54 a 0,53. Como control de fuga de datos, se excluyeron del entrenamiento todos los clips de test de UzEval-CS y sus dos vecinos a cada lado, ya que los clips adyacentes suelen provenir de la misma grabación. El código de entrenamiento está disponible en el repositorio del proyecto.
+La configuración de entrenamiento fue batch 32, tasa de aprendizaje 1e-5 con decaimiento lineal, precisión bf16 y aproximadamente 40 minutos en una única RTX PRO 6000 (96 GB). La pérdida de entrenamiento bajó de 5,54 a 0,53. Un detalle metodológico importante: se excluyeron de entrenamiento todos los clips de test de UzEval-CS y sus dos vecinos a cada lado, ya que clips adyacentes suelen proceder de la misma grabación. El código de entrenamiento está disponible en `asr/train_stt.py` del repositorio UzEval-CS.
 
 ## Capacidades
 
-- Transcripción de voz a texto en uzbeko conversacional y espontáneo.
-- Manejo de cambio de código uzbeko-ruso: mantiene las palabras rusas en alfabeto latino en lugar de convertirlas en uzbeko fonético.
-- Reconocimiento de mensajes de voz de Telegram y audio de podcasts, entrevistas y charlas técnicas.
-- Salida en formato texto plano mediante el pipeline de Transformers, con selección de idioma (`uzbek`) y tarea (`transcribe`).
-- Compatible con endpoints de inferencia del Hub (`endpoints_compatible`).
-- No incluye capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso: es un modelo exclusivamente ASR.
+- Reconocimiento automático del habla en uzbeko conversacional y espontáneo.
+- Manejo de code-switching uzbeko-ruso: mantiene las palabras rusas en escritura latina (por ejemplo, *uje*, *prosta*) en lugar de adaptarlas fonéticamente al uzbeko.
+- Transcripción de mensajes de voz de Telegram y audio de pódcasts, charlas técnicas y noticias.
+- Segmentación de audio en ventanas de hasta 30 segundos, con la API estándar de `transformers` (`pipeline("automatic-speech-recognition")`).
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- No dispone de capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción de mensajes de voz de Telegram: el modelo obtiene un WER de 29,0 en la muestra independiente de Telegram, frente a 37,6 del whisper-small-uz de Ovozify y 156,4 del Whisper base, lo que lo hace adecuado para bots que convierten notas de voz en texto en aplicaciones de mensajería.
-- Subtitulado de podcasts y entrevistas en uzbeko: entrenado con 90 h de podcasts en dialecto de Taskent, puede generar transcripciones de contenido hablado informal donde aparecen préstamos rusos constantemente.
-- Actas y resúmenes de charlas técnicas: con 137 h de charlas de IT en el entrenamiento, cubre terminología técnica y discurso semi-formal en uzbeko con inserción de términos rusos e ingleses.
-- Indexación y búsqueda de archivos de noticias: las 135 h de noticias y entrevistas permiten transcribir archivos de medios para construir índices de búsqueda textual en uzbeko.
-- Análisis de conversaciones de atención al cliente en uzbeko: el modelo mantiene el cambio de código, lo que facilita el análisis posterior de conversaciones reales donde el cliente mezcla uzbeko y ruso.
-- Evaluación comparativa de sistemas ASR para uzbeko: sirve como referencia dentro de UzEval-CS para medir la brecha de cambio de código (CER limpio frente a CER mixto) de otros modelos.
+- Transcripción de mensajes de voz de Telegram: el modelo está específicamente afinado para este registro informal y obtiene un WER de 29,0 % en el conjunto independiente de Telegram, frente a 156,4 % del Whisper base y 37,6 % del mejor competidor (Ovozify whisper-small-uz). Es adecuado para bots que convierten notas de voz en texto antes de procesarlas con un LLM.
+- Subtitulado de pódcasts en dialecto de Taskent: los datos de entrenamiento incluyen 90 horas de pódcasts en ese dialecto, por lo que la transcripción de conversaciones coloquiales entre varios hablantes es uno de sus puntos fuertes (CER 5,3 % en clips limpios).
+- Actas de charlas técnicas de IT: 137 horas de entrenamiento provienen de charlas de IT en YouTube, lo que cubre terminología técnica y mezcla de inglés/ruso/uzbeko habitual en ese contexto.
+- Archivado y búsqueda de noticias y entrevistas: 135 horas de noticias e entrevistas permiten transcribir contenido informativo para indexación posterior; conviene validar con habla leída formal, donde el modelo es más débil (WER 25,3 % en FLEURS).
+- Análisis de conversaciones bilingües en atención al ciudadano: al conservar las palabras rusas en latín, facilita la revisión humana de transcripciones mixtas sin perder el idioma original de cada término.
+- Generación de datasets de ASR para uzbeko: el modelo puede usarse como pseudo-etiquetador para audio no anotado, dado su bajo CER en habla espontánea, siempre con revisión posterior.
+- Evaluación comparativa de sistemas ASR en uzbeko: sirve como referencia dentro del benchmark UzEval-CS para medir la brecha de code-switching de otros modelos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 1.200 clips de YouTube excluidos del entrenamiento (600 con cambio de código uzbeko-ruso y 600 sin él), más dos conjuntos públicos independientes. Tasas de error en porcentaje; menor es mejor.
+Evaluación sobre 1.200 clips de YouTube excluidos del entrenamiento (600 con code-switching uzbeko-ruso y 600 sin él), más dos conjuntos públicos independientes de 300 clips cada uno (Telegram y FLEURS). Tasas de error en %, menor es mejor.
 
-| Modelo | CER limpio | CER mixto | Brecha de cambio de código | Palabras rusas conservadas | WER Telegram | WER FLEURS |
+| Modelo | CER limpio | CER mixto | Brecha code-switching | Palabras rusas conservadas | WER Telegram | WER FLEURS |
 |---|---|---|---|---|---|---|
 | Este modelo | 5,3 | 7,9 | +2,6 | 81 % | 29,0 | 25,3 |
 | Ovozify whisper-small-uz | 7,3 | 15,4 | +8,1 | 73 % | 37,6 | 16,9 |
@@ -57,47 +58,48 @@ Evaluación sobre 1.200 clips de YouTube excluidos del entrenamiento (600 con ca
 | navai whisper-medium-uzbek | 29,1 | 40,0 | +11,0 | 3 % | 45,6 | 17,3 |
 | Whisper-large-v3-turbo (base) | 94,0 | 101,9 | +7,9 | 33 % | 156,4 | 112,3 |
 
-Las muestras de Telegram y FLEURS son 300 clips de `meetkai/uzbek-asr-eval`, independientes de los datos de entrenamiento. Los modelos que se entrenaron (o muy probablemente se entrenaron) con los clips de test quedan excluidos de la tabla.
+Fortalezas declaradas por el autor: habla espontánea y con code-switching, mensajes de voz, conservación de palabras rusas. Debilidades: habla leída o formal (FLEURS WER 25,3, peor que modelos entrenados con FLEURS) y las palabras rusas se escriben tal como aparecen en las transcripciones de entrenamiento, no con ortografía rusa estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 3,5-4 GB en fp16/bf16 para los 808,9 millones de parámetros, más el búfer de activaciones del encoder-decoder; en cuantización de 8 bits bajaría a unos 1,5-2 GB (estimación orientativa, no publicada por el autor).
-- GPU recomendadas: cualquier GPU con 6-8 GB o más de VRAM; el entrenamiento se realizó en una RTX PRO 6000 de 96 GB, pero la inferencia es mucho más ligera.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares con al menos 6 GB de VRAM.
-- Opciones de despliegue: pipeline de Transformers (`automatic-speech-recognition`), endpoints de inferencia del Hub; no se documentan instrucciones para llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en fp16/bf16, alrededor de 1,6-2 GB de pesos más el overhead de activaciones y buffers de audio; en la práctica, entre 2 y 4 GB según el tamaño de lote y la longitud del audio.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entrenó en una RTX PRO 6000 (96 GB), pero la inferencia cabe sobradamente en GPUs de consumo.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares; también en CPU con latencia mayor.
+- Opciones de despliegue: `transformers` con `pipeline("automatic-speech-recognition")`, endpoints de Hugging Face (marcado como `endpoints_compatible`), y servidores compatibles con Whisper como vLLM o TGI si se exporta el modelo; el autor no publica pesos GGUF ni ONNX.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | CER mixto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| whisper-turbo-uzbek-cs | 808,9 M | 30 s (Whisper) | 7,9 | Apache-2.0 | Hugging Face |
-| Ovozify whisper-small-uz | No disponible | 30 s (Whisper) | 15,4 | No disponible | Hugging Face |
-| BuzzASR (whisper-large-v3) | No disponible (base large-v3) | 30 s (Whisper) | 28,9 | No disponible | Hugging Face |
-| navai whisper-medium-uzbek | No disponible (base medium) | 30 s (Whisper) | 40,0 | No disponible | Hugging Face |
+| Modelo | Parámetros | Idiomas | CER limpio | CER mixto | WER Telegram | Licencia |
+|---|---|---|---|---|---|---|
+| whisper-turbo-uzbek-cs | ~809 M | uz, ru | 5,3 | 7,9 | 29,0 | Apache-2.0 |
+| Ovozify whisper-small-uz | ~244 M (whisper-small) | uz | 7,3 | 15,4 | 37,6 | no disponible |
+| BuzzASR (whisper-large-v3) | ~1,55 B (whisper-large-v3) | multilingüe | 17,6 | 28,9 | 50,8 | no disponible |
+| navai whisper-medium-uzbek | ~769 M (whisper-medium) | uz | 29,1 | 40,0 | 45,6 | no disponible |
+| Whisper-large-v3-turbo (base) | ~809 M | multilingüe | 94,0 | 101,9 | 156,4 | MIT |
 
-Frente a las alternativas, el modelo destaca en CER limpio (5,3) y mixto (7,9) y en conservación de palabras rusas (81 %). Su punto débil relativo es FLEURS (WER 25,3), donde Ovozify whisper-small-uz (16,9) y navai whisper-medium-uzbek (17,3) obtienen mejores resultados, probablemente porque se entrenaron con datos de FLEURS.
+Frente a los competidores, este modelo gana claramente en habla espontánea y code-switching (CER mixto 7,9 % frente a 15,4 % del siguiente mejor) y en conservación de palabras rusas (81 % frente a 73 %), pero pierde en habla leída formal (FLEURS WER 25,3 frente a 16,9 de Ovozify whisper-small-uz). La licencia Apache-2.0 es más permisiva que la de los modelos comparados cuando esta no está especificada.
 
 ## Limitaciones y advertencias
 
-- Los clips de test y de entrenamiento provienen de los mismos canales, por lo que parte del resultado en dominio puede deberse a hablantes familiares; la evaluación independiente de Telegram es la evidencia más sólida.
-- Las transcripciones de referencia de los conjuntos de datos originales no fueron verificadas a oído.
-- No se ha probado con audio telefónico de 8 kHz de centros de llamadas.
-- Las palabras rusas se escriben tal como aparecen en las transcripciones de entrenamiento (por ejemplo, *uje*, *prosta*), no con la ortografía estándar del ruso.
-- Rendimiento inferior en habla leída o formal: FLEURS WER de 25,3, peor que modelos entrenados con FLEURS.
-- Licencia Apache-2.0 para el modelo (el modelo base es MIT y los datos de entrenamiento son Apache-2.0), por lo que el uso comercial está permitido con las obligaciones de atribución correspondientes.
-- Riesgo de alucinación propio de Whisper en segmentos de silencio, ruido o audio muy corto; conviene aplicar detección de voz y filtros de duración en producción.
-- Sesgos derivados de la composición del dataset (dialecto de Taskent, charlas de IT, noticias): puede degradarse con otros dialectos uzbekos o registros muy formales.
+- Los clips de test y entrenamiento provienen de los mismos canales de YouTube, por lo que parte del resultado in-domain puede deberse a hablantes familiares; el resultado independiente de Telegram (WER 29,0 %) es la evidencia más sólida.
+- Las transcripciones de referencia de los datasets de origen no fueron verificadas a oído, lo que introduce ruido en las etiquetas de entrenamiento.
+- No se ha probado en audio telefónico de centro de llamadas (8 kHz), por lo que su uso en ese escenario requiere validación previa.
+- Las palabras rusas se escriben según las transcripciones de entrenamiento (por ejemplo, *uje*, *prosta*), no con ortografía rusa estándar; si se necesita texto ruso normativo, hará falta un postprocesado.
+- Rendimiento inferior en habla leída o formal (FLEURS WER 25,3 %), peor que modelos entrenados específicamente con FLEURS.
+- Riesgo de alucinación típico de Whisper en segmentos de silencio o ruido; conviene aplicar detección de voz (VAD) antes de la transcripción.
+- Licencia Apache-2.0 para el modelo, MIT para el base y Apache-2.0 para los datos: uso comercial permitido, pero conviene conservar las atribuciones correspondientes.
+- Solo cubre uzbeko y ruso; no está orientado a otros idiomas ni a traducción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OrifjonKenjayev/whisper-turbo-uzbek-cs
 - Repositorio UzEval-CS: https://github.com/OrifjonKenjayev/uzeval-cs
+- Paper UzEval-CS (preprint): https://github.com/OrifjonKenjayev/uzeval-cs/blob/main/paper/uzeval_cs_paper.pdf
+- DOI del paper: https://doi.org/10.5281/zenodo.25422255
 - Dataset de benchmark UzEval-CS: https://huggingface.co/datasets/OrifjonKenjayev/uzeval-cs
-- Informe completo de ASR: https://github.com/OrifjonKenjayev/uzeval-cs/blob/main/results/asr_report.md
-- Script de entrenamiento: https://github.com/OrifjonKenjayev/uzeval-cs/blob/main/asr/train_stt.py
-- Dataset de podcasts en dialecto de Taskent: https://huggingface.co/datasets/islomov/podcasts_tashkent_dialect_youtube_uzbek_speech_dataset
-- Dataset de charlas de IT: https://huggingface.co/datasets/islomov/it_youtube_uzbek_speech_dataset
-- Dataset de noticias y entrevistas: https://huggingface.co/datasets/islomov/news_youtube_uzbek_speech_dataset
-- Conjunto de evaluación independiente: https://huggingface.co/datasets/meetkai/uzbek-asr-eval
+- Informe completo de resultados ASR: https://github.com/OrifjonKenjayev/uzeval-cs/blob/main/results/asr_report.md
+- Código de entrenamiento ASR: https://github.com/OrifjonKenjayev/uzeval-cs/blob/main/asr/train_stt.py
+- Dataset de evaluación independiente: https://huggingface.co/datasets/meetkai/uzbek-asr-eval
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
+- Datasets de entrenamiento: https://huggingface.co/datasets/islomov/podcasts_tashkent_dialect_youtube_uzbek_speech_dataset, https://huggingface.co/datasets/islomov/it_youtube_uzbek_speech_dataset, https://huggingface.co/datasets/islomov/news_youtube_uzbek_speech_dataset

@@ -2,75 +2,96 @@
 
 ## Resumen
 
-SecTriage-SLM es un modelo de lenguaje pequeno (SLM, por sus siglas en ingles) publicado en Hugging Face bajo el identificador `TejDeep23/SecTriage-SLM` por el usuario TejDeep23. Por el nombre y la ausencia de documentacion adicional, el modelo parece orientado a tareas de triaje de seguridad (clasificacion o priorizacion de alertas, incidentes o vulnerabilidades), aunque la model card no explicita su proposito ni su dominio de aplicacion.
+SecTriage-SLM es un adaptador LoRA sobre Qwen3-4B-Base, desarrollado por TejDeep23, especializado en la triaje de hallazgos de seguridad de aplicaciones (AppSec). El modelo recibe una vulnerabilidad detectada por escáneres como Snyk, Black Duck, Qualys o RHACS —con su contexto de despliegue— y devuelve un veredicto JSON estricto con la prioridad, si es explotable, la justificación, la remediación concreta y un título de PR listo para usar.
 
-La informacion disponible es minima: la model card se limita a declarar la licencia Apache 2.0 y el tag de region `us`. No se publican datos sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento, idiomas soportados ni resultados de benchmarks. El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que sugiere un proyecto reciente o de baja difusion.
-
-Su relevancia actual es limitada desde el punto de vista de evaluacion tecnica, ya que no existen artefactos verificables (pesos, configuracion, tokenizer o documentacion) descritos en la informacion proporcionada. Cualquier uso en produccion requeriria inspeccionar directamente el repositorio para confirmar que contiene pesos reales y que la licencia Apache 2.0 cubre los componentes distribuidos.
+El problema que resuelve es la priorización ciega por CVSS: un CVSS 10.0 en una dependencia de test o en `log4j-api` sin `log4j-core` en el classpath se marca como crítico aunque no sea explotable. SecTriage-SLM aprende a decidir la prioridad a partir del contexto (alcance, exposición, alcanzabilidad, backports de distro y precondiciones de explotación). Fue entrenado en la plataforma Adaption para el Adaptive Intelligence Challenge de diciembre de 2026, con 1.200 ejemplos sintéticos de triaje más 1.800 filas de aumento de dominio, y evaluado sobre 173 hallazgos retenidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer (Qwen3) con adaptador LoRA sobre Qwen3-4B-Base |
+| Parametros totales | No disponible (adaptador LoRA sobre base de 4B; rango 32, alpha 64) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion GGUF no documentada) |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo basado en state space models. Tampoco hay datos sobre el numero de parametros, la longitud de contexto nativa ni la ventana de entrenamiento.
+El modelo es un adaptador LoRA de rango 32 y alpha 64, con dropout 0, aplicado a todas las proyecciones de atención y MLP de Qwen3-4B-Base. El entrenamiento usó learning rate 1e-4 con scheduler coseno y 5% de warmup, 3 épocas, pérdida solo sobre las completions y una GPU H100. La pérdida de entrenamiento bajó de aproximadamente 1,45 a 0,9, y la de validación de 1,17 a 1,02; el log completo está en `trainer_state.json` del repositorio.
 
-Respecto al entrenamiento, la informacion disponible no incluye el numero de tokens utilizados, la composicion del dataset, si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT, ni si el modelo fue destilado o preentrenado desde cero. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La unica informacion tecnica explicita es la licencia Apache 2.0 y el tag de region `us`.
+Los datos de entrenamiento se generaron sintéticamente a partir de una especificación detallada: esquema fijo de entrada/salida, reglas de prioridad aplicadas en orden (False-Positive → Low → Critical → High → Medium), una lista ancla de CVE y "pares de contraste" donde el mismo CVE recibe prioridades distintas según el contexto. Se generaron 1.200 ejemplos de triaje y se añadieron 1.800 filas de aumento de dominio con AutoScientist (3.000 filas totales), manteniendo los datos de triaje en torno al 40% del entrenamiento. Un control automatizado detectó que solo el 41% de las filas generadas estaban limpias (364 entradas con texto de persona irrelevante, 278 CVE fuera de la lista ancla, versiones de corrección inventadas); `clean_dataset.py` reparó o descartó esas filas, dejando 1.031 limpias. El conjunto de test se limpió igual, de 205 a 173 filas.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se documentan capacidades especiales como modo de pensamiento, vision, audio o generacion aumentada por recuperacion.
-- Por el nombre del modelo, es plausible que este orientado a tareas de triaje de seguridad, pero esta hipotesis no esta respaldada por la model card.
+- Triaje estructurado de hallazgos de seguridad: devuelve JSON estricto con `priority`, `is_exploitable`, `rationale`, `remediation` y `pr_title`.
+- Priorización contextual: distingue alcance (runtime/test), exposición (internet-facing/interna), alcanzabilidad y backports de distro.
+- Tipos de hallazgo cubiertos: CVE de dependencias Maven, npm y PyPI, CVE de imágenes de contenedor, secretos filtrados y malconfiguraciones de infraestructura.
+- Soporte de pares de contraste: el mismo CVE puede recibir prioridades distintas según el contexto de despliegue.
+- Generación de títulos de PR en formato Conventional Commits (máximo 72 caracteres).
+- Remediación con versión concreta: usa la versión `fixed_in` del input; 0,0% de versiones inventadas en la evaluación.
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Triaje de alertas de seguridad: si el modelo confirma estar entrenado para clasificar alertas (por ejemplo, de SIEM o EDR), podria usarse para priorizar incidentes por severidad y reducir el volumen que llega a los analistas humanos. No obstante, la ausencia de documentacion impide validar esta capacidad.
-- Clasificacion de vulnerabilidades: un SLM especializado podria etiquetar CVE o informes de bug bounty por categoria y criticidad, integrándose en un pipeline de gestion de vulnerabilidades. Requiere verificacion previa de pesos y tokenizer.
-- Enrutamiento de tickets de soporte de seguridad: el modelo podria actuar como clasificador previo que dirija cada ticket al equipo correspondiente (red, aplicaciones, cumplimiento). Su tamano reducido, si se confirma, facilitaria el despliegue en CPU.
-- Filtrado de falsos positivos: en un flujo de deteccion, un SLM puede descartar alertas de baja probabilidad antes de escalarlas, reduciendo coste computacional y carga operativa. No hay datos de precision o recall para respaldar esta afirmacion.
-- Generacion de resumenes de incidentes: el modelo podria condensar registros o descripciones tecnicas en resumenes breves para informes post-incidente. No consta que tenga capacidad de contexto largo ni de resumen verificado.
-- Evaluacion comparativa en investigacion: como modelo pequeno con licencia permisiva, podria servir de linea base en experimentos academicos sobre triaje automatizado, siempre que el repositorio contenga artefactos utilizables.
+- Triaje automático en pipelines de DevSecOps: el modelo se integra entre el escáner (Snyk, Black Duck, Qualys, RHACS) y el sistema de tickets para asignar prioridad real en lugar de la puntuación CVSS bruta, reduciendo el ruido de alertas críticas no explotables.
+- Supresión justificada de falsos positivos: en el ejemplo de la model card, detecta que `log4j-api` sin `log4j-core` en el classpath no es explotable y genera una entrada de ignore con justificación y revisión a 90 días.
+- Generación de PRs de remediación: el campo `pr_title` en Conventional Commits permite abrir automáticamente pull requests con la versión corregida indicada en el hallazgo.
+- Gestión de secretos filtrados y malconfiguraciones de infraestructura: el modelo cubre también estos tipos de hallazgo, no solo CVE de dependencias, por lo que sirve como capa única de triaje para distintos escáneres.
+- Enriquecimiento de alertas en plataformas de seguridad: el JSON estructurado (con `rationale` de 1-2 frases que nombra el hecho contextual decisivo) se puede volcar directamente en dashboards o sistemas de ticketing para que el ingeniero entienda la decisión sin abrir el hallazgo.
+- Evaluación comparativa de riesgo en auditorías: al aplicar reglas de prioridad consistentes y reproducibles, el modelo puede usarse para clasificar de forma homogénea hallazgos históricos de distintos equipos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación sobre 173 hallazgos retenidos de un conjunto de test generado por separado, sin solapamiento exacto ni casi duplicado con el entrenamiento. Mismo system prompt e inputs para ambos modelos, decodificación greedy.
+
+| Metrica | Base (Qwen3-4B-Base) | SecTriage-SLM |
+|---|---|---|
+| Precision de prioridad | 34,1% | 59,0% |
+| Macro-F1 de prioridad | 0,284 | 0,508 |
+| F1 de explotabilidad | 0,735 | 0,818 |
+| Remediacion con version correcta | 87,1% | 95,7% |
+| Remediacion con version inventada (menor es mejor) | 0,0% | 0,0% |
+| JSON valido (primer objeto JSON de la respuesta) | 100% | 100% |
+| JSON valido (respuesta completa estricta) | 100% | 95,4% |
+
+La evaluación propia de AutoScientist reporta una tasa de victoria del 90% para el modelo adaptado frente al 10% del base. Nota: el modelo ajustado a veces envuelve el JSON en tokens sobrantes de la plantilla de chat de Qwen3; las métricas de calidad se calculan sobre el primer objeto JSON de cada respuesta con la misma regla para ambos modelos. En producción conviene extraer el primer objeto JSON y validarlo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros ni el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no consta que el repositorio incluya pesos en safetensors, GGUF ni formatos compatibles con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; al ser un adaptador LoRA sobre Qwen3-4B-Base, los requisitos son los del modelo base de 4B más el adaptador (repositorio de 0,3 GB).
+- GPU recomendadas: el entrenamiento se realizó en 1× H100; la evaluación se ejecutó en Google Colab con una T4, lo que indica que la inferencia cabe en GPUs de gama media.
+- Cabe en GPU de consumo: sí, según la evaluación en T4; no se detallan otras GPUs concretas.
+- Opciones de despliegue: `transformers` + `peft` + `accelerate` (según el snippet de uso de la model card); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no permite identificar modelos comparables de la misma categoria, ya que se desconocen el tamano, la tarea concreta y el rendimiento de SecTriage-SLM.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SecTriage-SLM | Adaptador LoRA sobre Qwen3-4B-Base | No disponible | Triaje de seguridad AppSec con salida JSON | Apache-2.0 | Hugging Face |
+| Qwen3-4B-Base | 4B | No disponible | Modelo base generalista | Apache-2.0 | Hugging Face |
+| Alternativas especializadas en triaje de vulnerabilidades | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se han identificado en la información proporcionada otros modelos comparables de la misma categoría (triaje de hallazgos de seguridad con salida estructurada). La comparación directa disponible es con su propio modelo base, Qwen3-4B-Base, sobre el que el adaptador mejora la precisión de prioridad de 34,1% a 59,0% y el macro-F1 de 0,284 a 0,508.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se describen arquitectura, parametros, contexto ni datos de entrenamiento, lo que impide evaluar su idoneidad para cualquier caso de uso.
-- Riesgo de que el repositorio no contenga pesos utilizables: con 0 descargas y una model card vacia, existe la posibilidad de que sea un placeholder o un proyecto incompleto.
-- Sesgos conocidos: no disponibles; no hay informacion sobre la composicion del dataset ni sobre evaluaciones de sesgo.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni documentacion, no puede descartarse.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, permisiva para uso comercial, pero no se especifica si cubre todos los artefactos distribuidos ni si existen dependencias con licencias adicionales.
-- Caveat para produccion: no se recomienda su uso en entornos productivos sin una inspeccion directa del repositorio que confirme la presencia de pesos, configuracion, tokenizer y una evaluacion minima de calidad.
+- El modelo ajustado produce JSON estricto en el 95,4% de las respuestas completas (frente al 100% del base): a veces envuelve el JSON en tokens sobrantes de la plantilla de chat de Qwen3. En producción hay que extraer el primer objeto JSON y validarlo.
+- La precisión de prioridad es del 59,0%: aunque mejora sustancialmente al base, sigue siendo insuficiente para automatizar decisiones sin revisión humana en casos críticos.
+- Entrenado solo en inglés: no hay soporte multilingüe documentado.
+- Los datos de entrenamiento son sintéticos (1.200 ejemplos generados más 1.800 de aumento); el control de calidad detectó que solo el 41% de las filas generadas estaban limpias, y el entrenamiento usó el dataset de Adaption tal como se generó, no la versión reparada.
+- Riesgo de alucinación en versiones de corrección: aunque la evaluación reporta 0,0% de versiones inventadas en el conjunto de test, el proceso de generación sí produjo versiones inventadas en algunas filas, lo que indica que el riesgo existe fuera de la distribución evaluada.
+- Licencia Apache-2.0: permite uso comercial, pero al ser un adaptador sobre Qwen3-4B-Base conviene verificar también los términos del modelo base.
+- El repositorio tiene 42 descargas y 1 like: es un modelo reciente (creado en diciembre de 2026) con validación comunitaria mínima.
+- No se documentan sesgos conocidos ni limitaciones de longitud de contexto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TejDeep23/SecTriage-SLM
+- Modelo en Hugging Face: https://huggingface.co/TejDeep23/SecTriage-SLM
+- Repositorio de código y scripts de evaluación: https://github.com/nani23-c/sectriage-slm
+- Plataforma de entrenamiento Adaption: https://adaptionlabs.ai/
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base

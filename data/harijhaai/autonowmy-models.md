@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Autonowmy models es un repositorio de builds compiladas del modelo Gemma 4 E4B (versión instruct, cuantizada y optimizada para móvil) de Google, preparadas por el usuario harijhaai para su ejecución en el Apple Neural Engine dentro de la aplicación iOS Allison. No se trata de un modelo entrenado desde cero, sino de una exportación y compilación de los pesos publicados por Google mediante las herramientas Core AI de Apple, sin modificar los pesos originales.
+Autonowmy models es un repositorio de builds compilados para el Apple Neural Engine de dos modelos derivados de la familia Gemma, pensados para ejecutarse en local en la app de iPhone Allison (iOS 27.3 o posterior). El autor, harijhaai, no modifica los pesos originales: exporta y compila los modelos de Google con la herramienta Core AI de Apple para que funcionen en el chip Neural Engine de los SoC A18 y A18 Pro.
 
-El repositorio contiene el build AllisonE4B, derivado de google/gemma-4-E4B-it-qat-mobile-transformers con una longitud de contexto configurada de 8192 tokens y compilado para la arquitectura h17p (chips A18 y A18 Pro). Su relevancia radica en que demuestra el flujo de despliegue on-device de un modelo Gemma 4 en iOS mediante compilación ahead-of-time para el Neural Engine, un patrón cada vez más habitual para aplicaciones que necesitan inferencia local sin depender de la nube.
+El repositorio incluye dos variantes: AllisonE4B, basada en google/gemma-4-E4B-it-qat-mobile-transformers (modelo generalista con cuantización QAT), y MedllisonE4B, basada en google/medgemma-2-E4B-it (modelo orientado a dominio sanitario, solo texto). Ambas usan una ventana de contexto de 8K tokens y están compiladas para la arquitectura `h17p`.
 
-El repositorio tiene un tamaño de 3,8 GB y se distribuye bajo los términos de uso de Gemma. La información pública disponible es limitada: no se detallan parámetros, benchmarks ni idiomas soportados más allá de lo que se deduce del modelo base.
+Su relevancia radica en que demuestra un flujo de despliegue on-device real sobre hardware de consumo (iPhone), con compilación ahead-of-time para Neural Engine y distribución gestionada por la propia aplicación, en lugar de descarga manual desde Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Gemma 4 E4B; detalles específicos no disponibles) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer (derivado de Gemma 4 E4B); compilado para Apple Neural Engine |
+| Parametros totales | no disponible (el sufijo E4B sugiere ~4B efectivos, dato no confirmado en la informacion) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 8192 tokens (configurada en la exportación) |
-| Tipos de cuantizacion | QAT (quantization-aware training) según el modelo base; detalles de precisión no disponibles |
+| Longitud de contexto | 8192 tokens |
+| Tipos de cuantizacion | QAT (quantization-aware training) en el modelo base; cuantizacion final del build no detallada |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma Terms of Use |
-| Formato de pesos | Builds compilados para Core AI / Apple Neural Engine (archivos JSON de manifiesto y binarios compilados) |
+| Licencia | other: Gemma Terms of Use (AllisonE4B) y Health AI Developer Foundations (MedllisonE4B) |
+| Formato de pesos | Builds compilados Core AI para Neural Engine (archivos listados en `<model>-<arch>.json`); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es google/gemma-4-E4B-it-qat-mobile-transformers, una variante instruct de Gemma 4 E4B entrenada con quantization-aware training y orientada a despliegue móvil. El repositorio de harijhaai no entrena ni modifica los pesos: los exporta con `coreai-models` (`models/gemma4/export.py --max-context-length 8192`) y los compila ahead-of-time con `xcrun coreai-build compile --platform iOS --architecture h17p --preferred-compute neural-engine` usando Xcode 27.3.
+Los modelos subyacentes pertenecen a la familia Gemma 4 E4B de Google. AllisonE4B parte de google/gemma-4-E4B-it-qat-mobile-transformers, una variante instruction-tuned con cuantizacion aware training (QAT) disenada para despliegue movil. MedllisonE4B parte de google/medgemma-2-E4B-it, un modelo de dominio medico derivado de Gemma y ajustado para tareas sanitarias de texto.
 
-La innovación técnica del repositorio es el propio pipeline de compilación para el Neural Engine de Apple, que permite ejecutar inferencia local en iOS 27.3 o superior. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El trabajo de este repositorio no es de entrenamiento sino de exportacion y compilacion: los pesos se exportan con `coreai-models` (`models/gemma4/export.py --max-context-length 8192`) y se compilan ahead-of-time con `xcrun coreai-build compile --platform iOS --architecture h17p --preferred-compute neural-engine` usando Xcode 27.3. No se han modificado los pesos originales. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto en modo instruct, heredada de Gemma 4 E4B-it.
-- Ejecución on-device en el Apple Neural Engine de chips A18 y A18 Pro (build h17p).
-- Contexto de hasta 8192 tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling, agentes, visión o modo thinking: no disponible en la información proporcionada.
-- Integración con la app Allison para iPhone, que descarga el modelo desde los ajustes de la aplicación.
+- Generacion de texto en local sobre iPhone, con contexto de hasta 8192 tokens.
+- AllisonE4B: modelo generalista instruction-tuned, adecuado para conversacion y asistencia general.
+- MedllisonE4B: modelo de dominio sanitario, solo texto, orientado a consultas y contenido medico (no es dispositivo medico ni de grado clinico).
+- Ejecucion on-device en Apple Neural Engine (SoC A18 y A18 Pro), sin dependencia de red.
+- Integracion en app iOS mediante Core AI (iOS 27.3 o posterior); la app descarga los modelos desde Ajustes.
+- Soporte de tool calling, agentes, vision, audio o modo de razonamiento extendido: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional on-device en iOS: la app Allison puede ejecutar el modelo localmente en el Neural Engine para responder consultas sin enviar datos a la nube, aprovechando el contexto de 8192 tokens para conversaciones multi-turno.
-- Procesamiento de texto privado en el dispositivo: resúmenes, reescritura o clasificación de notas y mensajes dentro de una app iOS, con la ventaja de que los datos no salen del terminal.
-- Autocompletado y sugerencias en aplicaciones de productividad para iPhone: el modelo se ejecuta en chips A18/A18 Pro con latencia local y sin coste de API.
-- Funciones de accesibilidad: descripción o simplificación de texto en tiempo real en el dispositivo para usuarios con necesidades específicas.
-- Prototipado de apps de IA local: desarrolladores que quieran evaluar el flujo Core AI + Neural Engine pueden usar este repositorio como referencia de exportación y compilación.
-- Distribución de modelos en apps iOS: el patrón de descarga desde la propia app (Settings → AI model) sirve como ejemplo para gestionar modelos de varios GB sin incluirlos en el binario.
+- Asistente general embebido en la app Allison: AllisonE4B puede gestionar conversaciones multi-turno con hasta 8K tokens de contexto directamente en el Neural Engine del iPhone, sin enviar datos a la nube.
+- Consultas de dominio sanitario en local: MedllisonE4B permite responder preguntas de caracter medico dentro de la app con procesamiento on-device, util para escenarios de privacidad donde no se quiere transmitir informacion sensible.
+- Funcionamiento sin conectividad: al estar compilados para ejecucion local, ambos modelos sirven en modo avion o en entornos sin red, manteniendo la funcionalidad de la app.
+- Prototipado de despliegue movil con Core AI: el repositorio sirve como referencia reproducible de exportacion (`export.py`) y compilacion (`coreai-build compile`) para llevar modelos Gemma a iOS.
+- Evaluacion de modelos QAT en hardware Apple: util para medir comportamiento real de Gemma 4 E4B cuantizado en A18/A18 Pro antes de integrarlo en productos propios.
+- Base para aplicaciones de salud con requisitos de privacidad: MedllisonE4B puede emplearse como componente de asistencia textual en apps sanitarias, siempre con revision profesional y cumpliendo los terminos de Health AI Developer Foundations.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +51,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 3,8 GB, lo que da una idea del espacio en disco necesario para el build compilado.
-- Hardware objetivo: chips Apple A18 y A18 Pro (arquitectura h17p), con ejecución en el Apple Neural Engine.
-- Sistema operativo: iOS 27.3 o superior.
-- No está pensado para GPU de escritorio (A100, H100, RTX 4090); el formato es específico de Core AI y del Neural Engine.
-- Opciones de despliegue: compilación con `coreai-build` (Xcode 27.3) y carga mediante la app Allison; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Hardware objetivo: iPhone con SoC Apple A18 o A18 Pro (arquitectura `h17p`), ejecutando iOS 27.3 o posterior.
+- Aceleracion: Apple Neural Engine (compilacion con `--preferred-compute neural-engine`).
+- VRAM/RAM estimada: no disponible en la informacion proporcionada (el tamano del repo es de 9.4 GB, que incluye todos los builds).
+- Cabe en GPU consumer: no aplica; los builds estan orientados exclusivamente a Neural Engine de Apple, no a GPU de escritorio.
+- Opciones de despliegue: Core AI de Apple (libreria `coreai`), integrado en la app Allison; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato/plataforma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Autonowmy models (AllisonE4B) | no disponible | 8192 | Core AI / Neural Engine | Gemma Terms of Use | Hugging Face (builds iOS) |
-| google/gemma-4-E4B-it-qat-mobile-transformers | no disponible | no disponible | Transformers (modelo base) | Gemma Terms of Use | Hugging Face |
-| Gemma 4 E4B (versión estándar) | no disponible | no disponible | Safetensors / GGUF (según distribución) | Gemma Terms of Use | Hugging Face |
+| AllisonE4B (este repo) | no disponible (~4B segun nombre) | 8192 | Core AI / Neural Engine iOS | Gemma Terms of Use | Hugging Face (builds compilados) |
+| google/gemma-4-E4B-it-qat-mobile-transformers | no disponible | no disponible | Transformers (original) | Gemma Terms of Use | Hugging Face |
+| MedllisonE4B (este repo) | no disponible | 8192 | Core AI / Neural Engine iOS | Health AI Developer Foundations | Hugging Face (builds compilados) |
+| google/medgemma-2-E4B-it | no disponible | no disponible | Transformers (original) | Health AI Developer Foundations | Hugging Face |
 
-La comparativa se limita al ecosistema Gemma 4 porque no hay datos suficientes para contrastar con alternativas de otros fabricantes en el mismo formato de despliegue.
+Los modelos de este repositorio son builds compilados de los dos modelos base listados; la diferencia principal es el formato de despliegue (Core AI para iOS) y no los pesos ni el rendimiento del modelo en si.
 
 ## Limitaciones y advertencias
 
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni validación comunitaria.
-- Información muy escasa: no se publican parámetros, idiomas, benchmarks ni detalles de cuantización.
-- El modelo solo funciona en iOS 27.3 o superior y en chips A18/A18 Pro; no es portable a otras plataformas sin reexportar.
-- Los pesos son builds compilados de Google; cualquier uso comercial debe cumplir los Gemma Terms of Use y la Gemma Prohibited Use Policy.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible, pero aplican los del modelo base Gemma 4 E4B.
-- El contexto está limitado a 8192 tokens en esta exportación.
-- La app Allison descarga el modelo por su cuenta; el repositorio no está pensado para consumo manual directo.
+- No son modelos nuevos: son compilados de pesos de Google sin modificaciones; cualquier limitacion de Gemma 4 E4B o MedGemma 2 E4B aplica igualmente.
+- MedllisonE4B no es un dispositivo medico ni tiene grado clinico; su salida no debe usarse para diagnosticar o tratar sin revision de un profesional cualificado.
+- Restricciones de licencia: AllisonE4B se rige por Gemma Terms of Use y la Gemma Prohibited Use Policy; MedllisonE4B por Health AI Developer Foundations. El uso comercial esta condicionado a esos terminos.
+- Dependencia de plataforma: los builds solo funcionan en iOS 27.3+ sobre A18/A18 Pro; no son portables a otros entornos sin reexportar.
+- Contexto limitado a 8192 tokens.
+- Idiomas soportados no especificados en la informacion disponible.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada, pero heredados de los modelos base.
+- Repositorio con muy baja adopcion (9 descargas, 0 likes) y creado recientemente; sin validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/harijhaai/autonowmy-models
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-mobile-transformers
+- Repositorio Hugging Face: https://huggingface.co/harijhaai/autonowmy-models
+- Modelo base AllisonE4B: https://huggingface.co/google/gemma-4-E4B-it-qat-mobile-transformers
+- Modelo base MedllisonE4B: https://huggingface.co/google/medgemma-2-E4B-it
 - Core AI de Apple: https://github.com/apple/coreai-models
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Política de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
+- Health AI Developer Foundations terms: https://developers.google.com/health-ai-developer-foundations/terms

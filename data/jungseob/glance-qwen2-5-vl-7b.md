@@ -1,104 +1,90 @@
 # jungseob/GLANCE-Qwen2.5-VL-7B
 
 ## Resumen
+GLANCE-Qwen2.5-VL-7B es un cabezal de borrador (*draft head*) de difusión por bloques diseñado para decodificación especulativa sin pérdida sobre el modelo objetivo Qwen/Qwen2.5-VL-7B-Instruct. Lo desarrolla el grupo de investigación de Jungseob Lee (Universidad de Corea, proyecto GLANCE) y se publica bajo licencia MIT. No es un modelo generativo autónomo: es un componente que acelera la inferencia del modelo objetivo congelado y sin modificar.
 
-GLANCE-Qwen2.5-VL-7B es una cabeza de borrador (draft head) de 1,23B parámetros diseñada para decodificación especulativa sin pérdida sobre el modelo objetivo congelado Qwen/Qwen2.5-VL-7B-Instruct. No es un modelo de lenguaje autónomo, sino un componente auxiliar que acelera la inferencia de un VLM de 7B prediciendo bloques de 16 posiciones en una sola pasada de borrador, que después verifica el modelo objetivo en una pasada. Lo desarrolla Jungseob Lee y colaboradores (Universidad de Corea, proyecto GLANCE) y se publica bajo licencia MIT.
+El componente tiene 1.230 millones de parámetros en bf16, 5 capas y un tamaño de bloque de 16 tokens. Lee los estados ocultos fusionados de visión y lenguaje de las capas 1, 7, 13, 19 y 25 del modelo objetivo, rellena un bloque completo de tokens borrador en una sola pasada y convierte las marginales por posición en un árbol de candidatos amplio (presupuesto 63, rama k=8) que el objetivo verifica en una única pasada. A temperatura 0 la salida es idéntica token a token a la decodificación voraz del objetivo.
 
-La relevancia radica en que la decodificación especulativa en modelos visión-lenguaje suele tratar los tokens visuales como coste adicional; GLANCE demuestra que leer los estados ocultos fusionados de visión y lenguaje en las capas 1, 7, 13, 19 y 25 permite aceptar bloques más largos con una sola pasada de borrador en lugar de tres. Con temperatura 0 la salida es idéntica token a token a la del objetivo, por lo que la aceleración es exacta y auditable. El repositorio pesa 2,5 GB y los pesos están en safetensors en bf16.
+Su relevancia radica en que reduce las pasadas del modelo objetivo por ronda a una sola (frente a tres de ViSpec) manteniendo la exactitud de la decodificación voraz, lo que se traduce en una mayor longitud de aceptación por pasada y, por tanto, en mayor rendimiento efectivo en tareas de visión-lenguaje como OCR y VQA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de difusión por bloques de cinco capas (block-diffusion draft head, basada en DFlash) |
-| Parámetros totales | 1.229.499.648 (1,23B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del objetivo Qwen2.5-VL-7B-Instruct) |
-| Tipos de cuantización | bf16 (pesos publicados); no se documentan otras |
+| Arquitectura | Cabezal de borrador por difusión de bloques (DFlashDraftModel), 5 capas |
+| Parametros totales | 1.230 millones (bf16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la hereda del modelo objetivo Qwen2.5-VL-7B-Instruct) |
+| Tipos de cuantizacion | No disponible (el modelo se distribuye en bf16; cuantizaciones adicionales no especificadas) |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (el uso del modelo objetivo se rige por la licencia de Qwen2.5-VL) |
-| Formato de pesos | safetensors (model.safetensors) + config.json + dflash.py |
-| Modelo objetivo | Qwen/Qwen2.5-VL-7B-Instruct (congelado) |
-| Tamaño de bloque | 16 posiciones |
-| Capas objetivo leídas | 1, 7, 13, 19 y 25 |
-| Presupuesto de árbol | 63 (budget-63) |
-| Pipeline | image-text-to-text |
-| Librería | transformers (custom_code, trust_remote_code) |
+| Licencia | MIT |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El cabezal es un modelo de difusión por bloques de 5 capas que se acopla al modelo objetivo Qwen2.5-VL-7B-Instruct congelado. En cada ronda de decodificación especulativa, el cabezal lee los estados ocultos fusionados de visión y lenguaje del objetivo en las capas 1, 7, 13, 19 y 25, y en una sola pasada rellena un bloque de 16 tokens borrador. Las distribuciones marginales por posición del bloque se transforman en un árbol de candidatos de presupuesto 63 con rama k=8, que el objetivo verifica en una única pasada. Este diseño sigue la estela de DFlash (arXiv:2602.06036), que el artículo cita como base del estilo de borrador.
 
-La cabeza GLANCE es un modelo de difusión por bloques de cinco capas que consume los estados ocultos fusionados de visión y lenguaje del objetivo en las capas 1, 7, 13, 19 y 25. En una única pasada de borrador rellena un bloque de 16 posiciones; a partir de las marginales por posición construye un árbol de candidatos ancho (presupuesto 63) que el modelo objetivo verifica en una sola pasada. La clase de la cabeza es `DFlashDraftModel`, procedente del proyecto DFlash (MIT), y GLANCE cita ese trabajo en lugar de reclamarlo como propio.
-
-El entrenamiento se realizó durante 7 épocas con el modelo objetivo congelado. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación destacable es el aprovechamiento de los estados visuales fusionados para predecir bloques más largos con menos pasadas de borrador, manteniendo la salida exacta del objetivo a temperatura 0.
+El entrenamiento se realizó desde cero durante 7 épocas con un tamaño de lote global de 48, usando 26.180 filas de salidas voraces del propio modelo objetivo sobre 8.000 prompts de subtitulado, 8.000 de TextVQA y 10.180 de OCR (DocVQA, ChartQA, InfoVQA), disjuntos de los prompts de evaluación. La innovación clave es el uso de los estados ocultos multimodales del objetivo como entrada del borrador, lo que permite un borrador de una sola pasada por bloque en lugar de varias pasadas autoregresivas, manteniendo la propiedad de decodificación especulativa sin pérdida (verificada con auditoría en fp32 con cero divergencias respecto a la decodificación voraz en ocho prompts por tarea).
 
 ## Capacidades
-
-- Aceleración de inferencia mediante decodificación especulativa sin pérdida sobre Qwen2.5-VL-7B-Instruct.
-- Borrador por bloques de 16 posiciones en una sola pasada, con árbol de candidatos de presupuesto 63.
-- Verificación exacta: a temperatura 0 la salida coincide token a token con la del objetivo.
-- Lectura de estados ocultos multimodal (visión y lenguaje fusionados) en cinco capas del objetivo.
-- Integración con el pipeline image-text-to-text de transformers mediante `trust_remote_code`.
-- No genera texto por sí misma: requiere el modelo objetivo para producir la salida final.
-- No se documentan capacidades de tool calling, agentes ni multilingüismo propias de la cabeza.
+- Generación de texto condicionada a imagen a través del modelo objetivo Qwen2.5-VL-7B-Instruct (el cabezal por sí solo no genera).
+- Decodificación especulativa sin pérdida: a temperatura 0 la salida coincide token a token con la decodificación voraz del objetivo.
+- Borrador por bloques de 16 tokens con árbol de candidatos de presupuesto 63 y rama k=8.
+- Aceleración de tareas de visión-lenguaje: subtitulado de imágenes, VQA (TextVQA, InfoVQA) y OCR (DocVQA, ChartQA).
+- Integración con Transformers mediante `trust_remote_code` y con el paquete `glance` para el bucle completo de decodificación especulativa.
+- No dispone de tool calling, modo de razonamiento ni capacidades de audio propias; dependen íntegramente del modelo objetivo.
 
 ## Casos de uso
-
-- Servicio de preguntas y respuestas sobre documentos escaneados: la cabeza acelera la generación de respuestas sobre DocVQA e InfoVQA manteniendo la salida exacta del objetivo, lo que reduce latencia en producción sin cambiar el resultado.
-- Análisis de gráficos y tablas en informes: con aceptación media de 4,72 tokens por pasada en ChartQA, se acelera la extracción de valores numéricos de gráficos en pipelines de business intelligence.
-- Descripción automática de imágenes a gran escala: la aceptación de 4,00 tokens por pasada en captioning permite procesar lotes de imágenes con menor coste de decodificación.
-- Atención al cliente multimodal: se acelera la respuesta a consultas con imagen adjunta (capturas, fotos de producto) manteniendo la coherencia del modelo objetivo.
-- Evaluación y auditoría de modelos: al ser una decodificación exacta y auditable, sirve para comparar cabezas de borrador (por ejemplo, frente a ViSpec) en condiciones controladas.
-- Despliegue en entornos con GPU limitada: al reducir el número de pasadas del objetivo de 7B, se disminuye el tiempo de generación sin necesidad de cuantizar el modelo objetivo.
-- Investigación en decodificación especulativa multimodal: referencia reproducible para estudiar el impacto de leer estados visuales en capas intermedias.
+- Aceleración de pipelines de OCR documental: el cabezal permite al objetivo Qwen2.5-VL-7B-Instruct procesar documentos (DocVQA, ChartQA, InfoVQA) con una longitud de aceptación de 3,12 a 4,72 tokens por pasada del objetivo, reduciendo el número de pasadas necesarias para generar la respuesta.
+- Servicio de VQA en producción: en un despliegue de preguntas y respuestas sobre imágenes, el cabezal mantiene la salida voraz exacta del objetivo mientras reduce las pasadas del modelo grande, lo que baja el coste por consulta en GPUs con presupuesto ajustado.
+- Subtitulado automático de imágenes a escala: con una longitud de aceptación de 4,00 tokens por pasada en subtitulado, el sistema puede generar descripciones de imágenes con menor latencia que la decodificación voraz estándar del objetivo.
+- Evaluación comparativa de decodificación especulativa: sirve como referencia reproducible (el repositorio de GitHub permite reproducir los resultados del artículo) para investigar métodos de borrador en modelos de visión-lenguaje.
+- Integración en servidores de inferencia compatibles con text-generation-inference: los tags del repositorio indican compatibilidad con endpoints, lo que permite desplegar el objetivo con el cabezal en infraestructura estándar de HF.
+- Investigación en decodificación especulativa multimodal: el cabezal es un componente reutilizable para estudiar árboles de candidatos, presupuestos y tasas de aceptación en modelos de visión-lenguaje con objetivos congelados.
 
 ## Benchmarks y rendimiento
+Longitud de aceptación (tokens confirmados por pasada del objetivo) sobre Qwen2.5-VL-7B con decodificación voraz, según la tabla principal del artículo. GLANCE usa el árbol de presupuesto 63.
 
-Longitud de aceptación (tokens confirmados por pasada del objetivo) con árbol de presupuesto 63, frente a la cabeza ViSpec publicada sobre el mismo objetivo. Datos de la tabla principal del paper.
+| Borrador (pasadas de borrador por ronda) | Parametros | Caption | TextVQA | InfoVQA | DocVQA | ChartQA | Sin perdida |
+|---|---:|---:|---:|---:|---:|---:|---|
+| ViSpec, cabezal publicado (3) | 0,35B | 3,34 | **3,26** | 3,21 | 3,04 | 3,59 | exacto, auditado |
+| **GLANCE (1)** | 1,23B | **4,00** | 2,61 | **3,47** | **3,12** | **4,72** | **exacto, auditado** |
 
-| Borrador (pasadas de borrador por ronda) | Parámetros | Caption | TextVQA | InfoVQA | DocVQA | ChartQA | Sin pérdida |
-|---|---|---|---|---|---|---|---|
-| ViSpec, cabeza publicada (3) | 0,35B | 3,34 | 3,26 | 3,21 | 3,04 | 3,59 | exacto, auditado |
-| GLANCE (1) | 1,23B | 4,00 | 2,61 | 3,47 | 3,12 | 4,72 | exacto, auditado |
-
-GLANCE acepta bloques más largos que la cabeza ViSpec publicada en cuatro de las cinco tareas con una sola pasada de borrador por ronda en lugar de tres. En TextVQA, ViSpec obtiene 3,26 frente a 2,61 de GLANCE.
+GLANCE acepta bloques más largos que el cabezal publicado de ViSpec en cuatro de las cinco tareas con una pasada de borrador por ronda en lugar de tres. La auditoría en fp32 no encuentra divergencias respecto a la decodificación voraz en ocho prompts por tarea. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para la cabeza: aproximadamente 2,5 GB en bf16 (1,23B parámetros), además de la VRAM del modelo objetivo Qwen2.5-VL-7B-Instruct.
-- VRAM del objetivo: alrededor de 15-16 GB en bf16, más memoria para las cachés KV y los tokens visuales.
-- GPU recomendadas: A100 40/80 GB, H100 o L40S para despliegue en producción con el objetivo en bf16; RTX 4090 (24 GB) puede alojar el objetivo en bf16 con margen ajustado, o en cuantización de 8/4 bits para mayor holgura.
-- Cabe en GPU de consumo: sí, en RTX 4090 o RTX 3090 con el objetivo cuantizado; la cabeza en bf16 ocupa unos 2,5 GB adicionales.
-- Opciones de despliegue: el paquete `glance-vlm[decode]` desde el repositorio GitHub, con integración en transformers mediante `AutoModel.from_pretrained(..., trust_remote_code=True)`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras absolutas de latencia o throughput; el único dato de rendimiento es la longitud de aceptación de la tabla de benchmarks.
+- El cabezal pesa 1,23B parámetros en bf16 (unos 2,5 GB en disco, según el tamaño del repositorio), por lo que requiere aproximadamente 2,5 GB de VRAM adicionales sobre el modelo objetivo.
+- El modelo objetivo Qwen2.5-VL-7B-Instruct necesita aproximadamente 15-16 GB en bf16 para inferencia; el conjunto completo (objetivo + cabezal) ronda los 18 GB en bf16.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para el conjunto completo en bf16; en GPUs de 16 GB sería necesario cuantizar el objetivo.
+- Cabe en GPU de consumo (RTX 4090, RTX 3090 de 24 GB) si se ejecuta el objetivo en bf16 junto con el cabezal.
+- Opciones de despliegue: Transformers con `trust_remote_code` para cargar el cabezal; el paquete `glance` (instalable desde git) para el bucle de decodificación especulativa; los tags indican compatibilidad con text-generation-inference y endpoints. No se especifican soportes para vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles de forma absoluta; el artículo reporta `stats.tau` (longitud de aceptación) y `stats.ms_per_token` en tiempo de ejecución, pero no se publican cifras concretas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Aceptación (Caption / ChartQA) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GLANCE-Qwen2.5-VL-7B | 1,23B | No disponible (heredada del objetivo) | 4,00 / 4,72 | MIT | Hugging Face, GitHub |
-| ViSpec (cabeza publicada) | 0,35B | No disponible | 3,34 / 3,59 | No disponible | Publicada |
-| GLANCE-Qwen3-VL-8B | No disponible | No disponible | No disponible | MIT | Hugging Face (jungseob/GLANCE-Qwen3-VL-8B) |
+| Modelo | Parametros | Contexto | Rendimiento (aceptacion media) | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| GLANCE-Qwen2.5-VL-7B (este) | 1,23B | Heredado del objetivo | Caption 4,00; TextVQA 2,61; InfoVQA 3,47; DocVQA 3,12; ChartQA 4,72 | MIT | Hugging Face (37 descargas) |
+| ViSpec (cabezal publicado) | 0,35B | Heredado del objetivo | Caption 3,34; TextVQA 3,26; InfoVQA 3,21; DocVQA 3,04; ChartQA 3,59 | No disponible | No disponible en la informacion |
+| Decodificacion voraz del objetivo (sin borrador) | 7B (objetivo) | Contexto del objetivo | 1 token por pasada | Licencia Qwen2.5-VL | Hugging Face |
 
-La comparación directa con ViSpec es la única con datos de aceptación en la información disponible. GLANCE-Qwen3-VL-8B es la cabeza para el objetivo principal del paper (Qwen3-VL-8B-Instruct), pero no se publican sus cifras en la información proporcionada.
+GLANCE es más grande que el cabezal de ViSpec (1,23B frente a 0,35B) pero supera su longitud de aceptación en cuatro de cinco tareas con una sola pasada de borrador por ronda. Frente a la decodificación voraz sin borrador, la ganancia es el número de tokens aceptados por pasada del objetivo (entre 2,61 y 4,72 según la tarea).
 
 ## Limitaciones y advertencias
-
-- No es un modelo autónomo: requiere Qwen2.5-VL-7B-Instruct como objetivo congelado; no genera texto por sí misma.
-- La ganancia en TextVQA es inferior a la de ViSpec (2,61 frente a 3,26), por lo que la aceleración depende de la tarea.
-- No se documentan sesgos conocidos ni tasas de alucinación propias; la salida exacta a temperatura 0 hereda las del modelo objetivo.
-- El uso comercial del objetivo Qwen2.5-VL-7B-Instruct se rige por la licencia de Qwen2.5-VL, no por la MIT de la cabeza.
-- Requiere `trust_remote_code=True` y ejecución de código del repositorio (`dflash.py`), lo que implica revisar el código antes de desplegar en producción.
-- No se documentan idiomas soportados ni longitud de contexto específica; dependen del objetivo.
-- No hay integraciones documentadas con servidores de inferencia estándar (vLLM, TGI, llama.cpp), lo que limita su despliegue fuera del paquete `glance-vlm`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto de investigación reciente sin validación comunitaria extensa.
+- No es un modelo autónomo: requiere el modelo objetivo Qwen/Qwen2.5-VL-7B-Instruct congelado y sin modificar; no puede usarse solo para generar texto.
+- La garantía de salida idéntica a la decodificación voraz solo se cumple a temperatura 0; a temperaturas mayores el comportamiento de muestreo no está documentado en la información disponible.
+- El rendimiento es inferior al cabezal de ViSpec en TextVQA (2,61 frente a 3,26), por lo que la elección del borrador depende de la tarea.
+- El entrenamiento se realizó sobre salidas voraces del objetivo en subtitulado, TextVQA y OCR; el rendimiento fuera de esos dominios no está documentado.
+- No se especifican sesgos conocidos ni riesgos de alucinación propios del cabezal; estos heredan del modelo objetivo.
+- El uso del modelo objetivo está sujeto a la licencia de Qwen2.5-VL, distinta de la licencia MIT del cabezal.
+- La carga requiere `trust_remote_code=True` o la instalación del paquete `glance` desde el repositorio de GitHub, lo que implica ejecutar código de terceros.
+- El repositorio tiene 37 descargas y 0 likes en el momento de la consulta, lo que indica una adopción todavía muy limitada.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/jungseob/GLANCE-Qwen2.5-VL-7B
-- Paper: https://arxiv.org/abs/2609.00355
-- Paper DFlash: https://arxiv.org/2602.06036
-- Código: https://github.com/js-lee-AI/GLANCE
-- Página del proyecto: https://js-lee-ai.github.io/GLANCE/
-- Cabeza para Qwen3-VL-8B: https://huggingface.co/jungseob/GLANCE-Qwen3-VL-8B
-- Proyecto DFlash: https://z-lab.ai/projects/dflash/
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
+- Artículo (arXiv): https://arxiv.org/abs/2609.00355
+- Artículo DFlash (arXiv): https://arxiv.org/abs/2602.06036
+- Repositorio GitHub: https://github.com/js-lee-AI/GLANCE
+- Página del proyecto: https://js-lee-ai.github.io/GLANCE/
+- Proyecto DFlash: https://z-lab.ai/projects/dflash/
+- Checkpoint relacionado (Qwen3-VL-8B): https://huggingface.co/jungseob/Qwen3-VL-8B-GLANCE-b16

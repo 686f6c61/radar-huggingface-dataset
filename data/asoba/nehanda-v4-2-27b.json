@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 27781427952,
   "parameters_human": "27.78B",
@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nehanda Model - Asoba Open Source",
-      "url": "http://go/v1/ASRXgM7Xe0q4ayRqYAHX9bSSByMeSortRfBHDqmSgc5TDnqIw0zNIXJbHZNUzvlTrxa0Kxw_qBizjO4ZKP_FcUVCQ5lSgAjEEVaLh-Yqwu0TbGb5p71_ccYKMQPY-3yipp-rUPSeYQ_d2S1UyiLpDBl3I-ZtkTeJ_WMLvLp2VGwf3hJu1pGf7uSoNBklIyhCGjnu73QP",
-      "snippet": "Architecture: Qwen3.6-27B VL (native vision-language) · Context window: 262,144 tokens · Vision: Integrated vision encoder (training is text-only SFT/DPO, vision weights untouched)"
-    }
-  ]
+  "sources": []
 }

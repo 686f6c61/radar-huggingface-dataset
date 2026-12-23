@@ -2,100 +2,97 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-1B-CoreAI es una conversión del modelo visión-lenguaje MiniCPM-V-4.7-1B de OpenBMB al formato Core AI de Apple, publicada por el usuario mlboydaisuke. El paquete contiene únicamente los grafos `.aimodel` necesarios para ejecutar el modelo en dispositivos Apple (iPhone, Mac) mediante el motor Core AI, no los pesos originales en safetensors. El modelo base resuelve la tarea image-text-to-text: recibe una imagen y una pregunta y devuelve una respuesta en texto.
+MiniCPM-V-4.7-1B-CoreAI es una conversión del modelo visión-lenguaje MiniCPM-V-4.7-1B de OpenBMB al formato Core AI de Apple, realizada por el usuario mlboydaisuke. El paquete separa el modelo en dos grafos `.aimodel`: una torre de visión SigLIP-type de 27 capas y un decodificador de texto híbrido Qwen3.5 de 24 capas (18 Gated DeltaNet y 6 de atención completa), con 1.024 dimensiones ocultas y un vocabulario de 248.094 tokens. El objetivo es ejecutar inferencia de imagen-texto completamente en dispositivo en iPhone y macOS mediante el motor GPU con pipeline de Core AI.
 
-La relevancia de esta conversión es que demuestra la viabilidad de ejecutar un VLM de 1B parámetros completamente en un iPhone moderno con cuantización int8, alcanzando 98,0 tokens por segundo en un iPhone 18 Pro con iOS 27.2. La arquitectura combina una torre de visión SigLIP de 27 capas con un decodificador de texto Qwen3.5 híbrido de 24 capas (18 Gated DeltaNet + 6 atención completa), con un vocabulario de 248.094 tokens y un contexto no especificado en la información disponible.
+La relevancia de esta ficha radica en que demuestra la viabilidad de llevar un VLM de ~1.000 millones de parámetros a hardware de consumo Apple con cuantización int8 y un rendimiento medido de 98,0 tokens por segundo en un iPhone 18 Pro con iOS 27.2. Frente a la versión original en transformers, el port introduce cambios técnicos sustanciales: posiciones canvas M-RoPE con tres planos (T, H, W), cabeza `lm_head` desligada del embedding y soporte de plantilla de chat con interruptor `enable_thinking` (desactivado en este port). La licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
 
-El modelo soporta inglés y chino, se distribuye bajo licencia Apache-2.0 y está pensado para inferencia on-device. La conversión introduce cambios técnicos relevantes respecto a la versión 4.6, como posiciones M-RoPE sobre lienzo y un `lm_head` desacoplado del embedding, que afectan al proceso de portabilidad.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLM: torre SigLIP (27 capas, ancho 1152, patch 14) + decodificador Qwen3.5 híbrido (24 capas: 18 Gated DeltaNet + 6 atención completa, hidden 1024) |
-| Parámetros totales | no disponible (repo de 3,0 GB; el decodificador int8hu pesa 1.308.109.419 bytes y la torre int8lin 613.967.602 bytes) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Vision-language: torre SigLIP-type (27 capas, ancho 1152, patch 14) + decodificador híbrido Qwen3.5 (24 capas: 18 Gated DeltaNet + 6 full attention) |
+| Parametros totales | ~1.000 millones (modelo base MiniCPM-V-4.7-1B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 por bloques de 32 (decodificador, cuerpo `symmetric_with_clipping`, cabeza `symmetric`); int8 por bloques de 16 (torre `int8lin`); fp16 (embedding, conv, norms y torre `fp16`) |
+| Tipos de cuantizacion | int8 (decodificador); el repositorio ocupa 3,0 GB en total |
 | Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.aimodel` (grafos Core AI) + `metadata.json` + `tokenizer/`; no se incluyen safetensors ni GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.aimodel` (Core AI), empaquetado en tres carpetas bajo `gpu-pipelined/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM-V-4.7-1B emplea una torre de visión tipo SigLIP de 27 capas con ancho 1152 y parches de 14 píxeles, que incorpora un merger de atención por ventanas tras la capa 6 y un MLP de downsample 2×2. Una imagen de 448×448 se comprime a 64 tokens visuales que se insertan en la secuencia del decodificador de texto. El decodificador es un Qwen3.5 híbrido de 24 capas, con 18 capas de Gated DeltaNet y 6 de atención completa, hidden de 1024 y vocabulario de 248.094 tokens. Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+El modelo base MiniCPM-V-4.7-1B combina una torre de visión SigLIP-type de 27 capas (ancho 1152, patch 14) con un merger de atención de ventana tras la capa 6 y un MLP de downsample 2×2, que produce 64 tokens para una imagen de 448×448. El decodificador de texto es un Qwen3.5 híbrido de 24 capas: 18 capas Gated DeltaNet y 6 capas de atención completa, con dimensión oculta 1024 y vocabulario de 248.094 tokens. La cabeza `lm_head.weight` está desligada del embedding (tensor propio de 248.094×1.024, ~0,51 GB en bf16 del checkpoint), con una diferencia máxima de 4,9e-4 respecto al embedding.
 
-La conversión a Core AI introduce tres diferencias técnicas respecto a la versión 4.6. Primero, las posiciones son M-RoPE sobre lienzo: cada token recibe tres planos (T, H, W) con secciones intercaladas [11, 11, 10], y el texto posterior a la imagen continúa más allá del lienzo; el decodificador deriva estos planos dentro del grafo. Segundo, la cabeza de salida está desacoplada del embedding: `lm_head.weight` es un tensor propio de [248094, 1024] (0,51 GB en bf16), con una diferencia máxima de 4,9e-4 respecto al embedding, y usar el embedding como cabeza desplaza los logits hasta 0,196 y reordena el top-5 en 2 de 48 posiciones, por lo que el bundle incluye la cabeza original. Tercero, el procesador devuelve `mm_token_type_ids` (no usado aquí porque el decodificador lee la imagen de los ids), la generación se detiene en 248044 o 248046, y la plantilla de chat tiene un interruptor `enable_thinking`; este port ejecuta con thinking desactivado.
+El port a Core AI introduce tres cambios respecto a MiniCPM-V-4.6: posiciones canvas M-RoPE con tres planos intercalados (T, H, W, secciones [11, 11, 10]), que el decodificador deriva dentro del grafo; cabeza desligada conservada del checkpoint; y una plantilla de chat con interruptor `enable_thinking`, que este port ejecuta desactivado. La conversión se realizó con coreai-torch 0.4.1 y coreai-core 1.0.0b2 desde el repositorio coreai-model-zoo. No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen: responde preguntas sobre el contenido visual de una imagen de entrada.
-- Comprensión de imagen en formato 448×448, comprimida a 64 tokens visuales.
-- Razonamiento multimodal básico en inglés y chino.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto a partir de imagen y pregunta (image-text-to-text).
+- Comprensión de imágenes: descripción, respuesta a preguntas visuales, extracción de información de la imagen.
+- Conversaciones multi-turno sobre la misma imagen manteniendo la sesión (`LanguageModelSession`).
+- Soporte de plantilla de chat con interruptor `enable_thinking` (desactivado en este port).
 - Capacidades multilingües limitadas a inglés y chino.
-- Modo thinking disponible en la plantilla de chat mediante `enable_thinking`, aunque este port lo ejecuta desactivado.
-- Inferencia on-device en dispositivos Apple mediante el motor Core AI.
+- Ejecución completamente en dispositivo (on-device) en iPhone y macOS.
+- No se documenta soporte de tool calling, function calling, agentes ni visión de vídeo en la información disponible.
 
 ## Casos de uso
 
-- Asistencia visual en el iPhone: el modelo puede procesar una foto tomada con la cámara y responder preguntas sobre ella en el propio dispositivo, sin enviar la imagen a un servidor, gracias a su ejecución on-device con el motor Core AI.
-- Accesibilidad para personas con discapacidad visual: descripción de escenas o lectura de texto en imágenes capturadas en tiempo real, con una latencia compatible con uso interactivo (98,0 tokens/s en iPhone 18 Pro).
-- Traducción de texto en imágenes entre inglés y chino: el modelo puede extraer y traducir contenido textual de capturas o fotografías, aprovechando su soporte bilingüe.
-- Clasificación y etiquetado de imágenes en aplicaciones móviles: integración en apps iOS que necesiten categorizar fotos o extraer información estructurada sin conexión a red.
-- Procesamiento de documentos escaneados: lectura de recibos, formularios o tarjetas de visita para extraer campos de texto, con la ventaja de privacidad que supone el procesamiento local.
-- Prototipado de funcionalidades VLM en macOS: uso del par decodificador int8hu + torre int8lin (1.942.089.859 bytes) en Mac para validar pipelines antes de desplegar en iPhone, con la torre fp16 disponible para casos que requieran mayor fidelidad numérica.
+- Asistente visual en iPhone: el modelo puede responder preguntas sobre fotos tomadas con la cámara o seleccionadas del carrete, con inferencia local a 98 tokens/s en iPhone 18 Pro y sin enviar imágenes a la nube.
+- Accesibilidad: descripción de imágenes para usuarios con discapacidad visual, ejecutada en el propio dispositivo para preservar la privacidad del contenido fotográfico.
+- Clasificación y etiquetado de imágenes en macOS: uso desde CLI (`vlchat-cli`) para procesar lotes de imágenes con prompts específicos en pipelines de organización de archivos.
+- Extracción de información de documentos fotografiados: lectura de texto y datos estructurados en capturas o fotos, aprovechando el soporte de inglés y chino.
+- Prototipado de aplicaciones VLM en Apple: integración mediante CoreAIKit 0.8.0 y `KitVisionModel` en apps Swift con `LanguageModelSession`, útil para validar flujos de visión antes de escalar a modelos mayores.
+- Demos interactivas de conversación multi-turno sobre una imagen: mantener la sesión y llamar a `respond(to:)` por turno para preguntas encadenadas sobre el mismo contenido visual.
+- Automatización headless en macOS: ejecución desde agentes o scripts mediante `vlchat-cli` para tareas de descripción y QA visual sin interfaz gráfica.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor | Contexto |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Throughput de decodificación | 98,0 tokens/s | iPhone 18 Pro, iOS 27.2, decodificador int8, medido el 2026-10-13 |
-| Fidelidad de la torre fp16 | coseno por token mínimo 0,999957 | Respecto a la torre fp32 |
-| Diferencia de la cabeza desacoplada | max abs 4,9e-4 | Respecto al embedding |
-| Desplazamiento de logits usando embedding como cabeza | hasta 0,196 | Reordena el top-5 en 2 de 48 posiciones |
-| Conteo de operaciones de los grafos | 3.326 / 1.967 / 1.613 | Decodificador / torre int8lin / torre fp16 |
+| Throughput de decodificación (int8) | 98,0 tokens/s | iPhone 18 Pro, iOS 27.2, medido 2026-10-13 |
+| Tamano de descarga del modelo | ~1.942 MB | Mac y iPhone |
+| Tamano del repositorio | 3,0 GB | Hugging Face |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento estimado: el par recomendado (decodificador int8hu + torre int8lin) ocupa 1.942.089.859 bytes; la carpeta del decodificador pesa 1.328.120.899 bytes y la torre int8lin 613.968.960 bytes. La torre fp16 añade 474 MB adicionales (1.087.750.729 bytes).
-- GPU recomendadas: el modelo está diseñado para el motor Core AI de Apple, por lo que el hardware objetivo son los chips Apple (iPhone 18 Pro verificado con iOS 27.2, y Mac para las pruebas end-to-end). No se especifican GPU NVIDIA en la información disponible.
-- Compatibilidad con GPU de consumo: no aplica en el sentido habitual; el modelo se ejecuta en hardware Apple mediante Core AI, no mediante CUDA.
-- Opciones de despliegue: motor Core AI con grafos `.aimodel`; el decodificador se ejecuta sobre el motor GPU pipelined de Core AI. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 98,0 tokens/s en iPhone 18 Pro con decodificador int8, medido el 2026-10-13. No se proporcionan datos de latencia de prefill ni de throughput en Mac.
+- VRAM/memoria: el modelo ocupa ~1.942 MB en descarga; el repositorio completo pesa 3,0 GB. La cuantización int8 del decodificador reduce el consumo respecto al checkpoint bf16.
+- GPU recomendadas: hardware Apple con soporte Core AI; el rendimiento medido corresponde a un iPhone 18 Pro (iOS 27.2). En macOS se ejecuta mediante CoreAIKit.
+- Cabe en hardware de consumo: sí, en iPhone y Mac Apple; no se documenta soporte para GPU NVIDIA ni otros aceleradores.
+- Opciones de despliegue: CoreAIKit 0.8.0 (SPM), ejemplo VLChat (GUI + CLI `vlchat-cli`), Xcode build 27A266a. No se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 98,0 tokens/s en iPhone 18 Pro; en Debug la ejecución es ~3× más lenta por el trabajo de host por token.
+- Entitlement iOS requerido: `com.apple.developer.kernel.increased-memory-limit`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM-V-4.7-1B-CoreAI (este) | no disponible | no disponible | `.aimodel` (Core AI) | Apache-2.0 | Hugging Face, 17 descargas |
-| MiniCPM-V-4.7-1B (openbmb) | no disponible | no disponible | safetensors (presumiblemente) | Apache-2.0 | Hugging Face (modelo base) |
-| MiniCPM-V-4.6 | no disponible | no disponible | no disponible | no disponible | Referenciado en el model zoo de Core AI |
+| MiniCPM-V-4.7-1B-CoreAI (este) | ~1B | no disponible | 98,0 tok/s en iPhone 18 Pro (int8) | apache-2.0 | Core AI / Apple on-device |
+| MiniCPM-V-4.7-1B (openbmb) | ~1B | no disponible | no disponible | apache-2.0 | Hugging Face, transformers |
+| MiniCPM-V-4.6 (coreai-model-zoo) | no disponible | no disponible | no disponible | no disponible | Core AI, familia anterior |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
+El modelo base openbmb/MiniCPM-V-4.7-1B es la alternativa directa en formato transformers; comparte arquitectura y licencia, pero no está optimizado para Core AI. MiniCPM-V-4.6 es el predecesor en el mismo catálogo Core AI, con posiciones 1-D en lugar de canvas M-RoPE.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; como todo VLM, puede generar descripciones incorrectas de imágenes ambiguas o de baja calidad.
-- Limitaciones de contexto: la longitud de contexto no está documentada; las imágenes se limitan a 448×448 y se comprimen a 64 tokens, lo que puede perder detalle en imágenes con texto pequeño.
-- Limitaciones de idioma: solo inglés y chino; no hay soporte declarado de castellano.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el paquete distribuido son grafos `.aimodel` derivados del modelo base; conviene verificar las condiciones del modelo original de OpenBMB.
-- El modelo se ejecuta con thinking desactivado en este port; las respuestas no incluyen razonamiento explícito.
-- Dependencia de hardware Apple y del motor Core AI: no es desplegable en infraestructura NVIDIA ni en entornos sin Core AI.
-- El paquete no incluye assets AOT; los números de iPhone corresponden a la especialización del propio dispositivo, por lo que el rendimiento puede variar en otros modelos de iPhone.
-- La conversión usa coreai-torch 0.4.1 y coreai-core 1.0.0b2, versiones beta que pueden cambiar.
-- El modelo tiene 17 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: presente como en cualquier VLM de ~1B parámetros; no se han publicado evaluaciones de fidelidad visual.
+- Limitaciones de idioma: solo inglés y chino; no se documenta soporte de castellano.
+- Limitaciones de contexto: la longitud de contexto no está especificada en la información disponible.
+- Restricciones de licencia: Apache-2.0 permite uso comercial; el modelo base también es Apache-2.0.
+- Caveat de producción: el port ejecuta con `enable_thinking` desactivado; si se requiere modo de razonamiento, no está habilitado en este bundle.
+- Caveat de plataforma: dependencia de Core AI y CoreAIKit 0.8.0 con Xcode build 27A266a; no hay soporte documentado fuera del ecosistema Apple.
+- Caveat de medición: el throughput de 98,0 tokens/s se midió en Release; en Debug es ~3× más lento.
+- La cabeza `lm_head` desligada debe conservarse del checkpoint: usar el embedding como cabeza altera los logits hasta 0,196 y reordena el top-5 en 2 de 48 posiciones.
 
 ## Enlaces
 
-- [Hugging Face: mlboydaisuke/MiniCPM-V-4.7-1B-CoreAI](https://huggingface.co/mlboydaisuke/MiniCPM-V-4.7-1B-CoreAI)
-- [Modelo base: openbmb/MiniCPM-V-4.7-1B](https://huggingface.co/openbmb/MiniCPM-V-4.7-1B/tree/984a89aafcd5160164f4f0d04b4be0f4eec03cb8)
-- [Core AI model zoo: conversion/minicpmv47](https://github.com/john-rocky/coreai-model-zoo/tree/main/conversion/minicpmv47)
-- [Gate de rendimiento en iPhone](https://github.com/john-rocky/coreai-model-zoo/blob/main/models/minicpm-v-4.7-1b/gate-minicpm-v-4.7-1b-iphone.json)
-- [MiniCPM-V-4.6 en el model zoo](https://github.com/john-rocky/coreai-model-zoo/blob/main/models/minicpm-v-4.6/README.md)
-- [Script de eliminación de información de depuración](https://github.com/john-rocky/coreai-model-zoo/blob/main/conversion/d1_omni/strip_ship.py)
-- [Parche de entradas estáticas para Core AI pipelined](https://github.com/john-rocky/coreai-model-zoo/blob/main/apps/coreai-pipelined-static-inputs.patch)
+- Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM-V-4.7-1B-CoreAI
+- Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B/tree/984a89aafcd5160164f4f0d04b4be0f4eec03cb8
+- Repositorio de conversión: https://github.com/john-rocky/coreai-model-zoo/tree/main/conversion/minicpmv47
+- Medición de rendimiento: https://github.com/john-rocky/coreai-model-zoo/blob/main/models/minicpm-v-4.7-1b/gate-minicpm-v-4.7-1b-iphone.json
+- CoreAIKit: https://github.com/john-rocky/coreai-kit
+- Ejemplo VLChat: https://github.com/john-rocky/coreai-kit/tree/0.8.0/Examples/VLChat
+- QuickStart: https://github.com/john-rocky/coreai-kit/blob/0.8.0/Examples/VLChat/Sources/QuickStart.swift
+- Modelo predecesor MiniCPM-V-4.6: https://github.com/john-rocky/coreai-model-zoo/blob/main/models/minicpm-v-4.6/README.md

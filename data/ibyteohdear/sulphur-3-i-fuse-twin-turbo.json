@@ -5,7 +5,7 @@
   "author": "ibyteohdear",
   "url": "https://huggingface.co/ibyteohdear/Sulphur-3-I-fuse-twin-turbo",
   "created_at": "2026-12-02T05:47:25.000Z",
-  "updated_at": "2026-12-22T04:10:30.000Z",
+  "updated_at": "2026-12-23T05:31:08.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-to-video",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2761,
+  "downloads_30d": 2789,
   "trending_score": 0,
   "parameters": 20111462920,
   "parameters_human": "20.11B",

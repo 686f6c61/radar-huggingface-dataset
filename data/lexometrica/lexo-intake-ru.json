@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "lexometrica/lexo-intake-ru",
+  "slug": "lexometrica-lexo-intake-ru",
+  "author": "lexometrica",
+  "url": "https://huggingface.co/lexometrica/lexo-intake-ru",
+  "created_at": "2026-12-23T08:30:16.000Z",
+  "updated_at": "2026-12-23T08:54:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "feature-extraction",
+    "legal",
+    "russian",
+    "legal-intake",
+    "intent-classification",
+    "text-classification",
+    "lexo",
+    "ru",
+    "base_model:Quakeer444/Kasya-embed-150M",
+    "base_model:finetune:Quakeer444/Kasya-embed-150M",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149014272,
+  "parameters_human": "149.0M",
+  "storage_bytes": 596292216,
+  "storage_human": "596 MB",
+  "context_length": null,
+  "base_model": "Quakeer444/Kasya-embed-150M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "Legal questions from open legal data (validation, 503)",
+      "metric": "Accuracy, primary or second acceptable class",
+      "value": 0.932
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "Legal questions from open legal data (validation, 503)",
+      "metric": "Correct class among the top three",
+      "value": 0.956
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "Real legal requests (test, 360)",
+      "metric": "Accuracy, primary or second acceptable class",
+      "value": 0.8
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "Real legal requests (test, 360)",
+      "metric": "Correct class among the top three",
+      "value": 0.919
+    }
+  ],
+  "sources": []
+}

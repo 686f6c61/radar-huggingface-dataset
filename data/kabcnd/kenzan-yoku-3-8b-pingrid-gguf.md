@@ -2,112 +2,87 @@
 
 ## Resumen
 
-Kenzan-Yoku-3.8B-PinGrid-GGUF es un ajuste fino especializado del modelo microsoft/Phi-4-mini-instruct (3.836.021.856 parámetros) orientado a la generación de comandos de PowerShell para Windows, tanto en su versión 5.1 como 7.4. Lo desarrolla el autor independiente kabcnd y se distribuye bajo licencia MIT. El modelo resuelve un problema muy concreto: traducir peticiones en lenguaje natural a comandos de PowerShell sintácticamente válidos, respetando restricciones del entorno (versión de PowerShell, modo de lenguaje restringido, políticas de ejecución y privilegios de administrador), y clasificar cada petición como `command`, `refuse` o `unsure`.
+Kenzan-Yoku-3.8B-PinGrid-GGUF es una distribucion cuantizada en formato GGUF del modelo base microsoft/Phi-4-mini-instruct, publicada por el usuario kabcnd. El modelo emplea una cuantizacion ternaria de tipo tq1_0, propia de la familia BitNet, y ha sido sometida a un proceso de QAT (quantization-aware training) y posterior DPO (direct preference optimization) segun indican las etiquetas del repositorio. El nombre "PinGrid" y las etiquetas powershell, windows y cli sugieren un enfoque orientado a agentes de linea de comandos en entornos Windows.
 
-La relevancia del proyecto está en su empaquetado: se distribuye exclusivamente en formato GGUF con cuantizaciones mixtas propias (denominadas "PinGrid"), incluida una variante ternaria de 1,58 bits (`TQ1_0`) de solo 1,05 GiB que corre en CPU con velocidades declaradas de 142,47 t/s en prefill y 43,54 t/s en generación. Esto lo hace viable en equipos de consumo, en particular en Apple Silicon de 16 GB, sin GPU dedicada.
+Con 3.836.021.856 parametros completos (3,8B) y un repositorio de 8,4 GB que contiene multiples ficheros GGUF cuantizados, el modelo se posiciona como una alternativa de bajo coste computacional para ejecucion local en CPU o GPU de gama media. Su relevancia actual radica en la combinacion de cuantizacion ternaria (que reduce drasticamente el ancho de banda de memoria) con un modelo base ya destilado y compacto, lo que permite despliegues en hardware modesto.
 
-El modelo forma parte de un ecosistema más amplio: el autor mantiene además una CLI nativa en C++20 (`yoku.exe`) que actúa como agente local, con verificación AST de PowerShell, sondeo del entorno Win32 y clasificación de riesgo (`SAFE`/`CAUTION`/`DANGER`). El contexto, los datos de entrenamiento y la composición del dataset no están detallados en la información disponible.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es mitnc-1.0, una licencia personalizada que conviene revisar antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Phi-4-mini-instruct); no se detalla en la model card |
-| Parametros totales | 3.836.021.856 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (heredada de microsoft/Phi-4-mini-instruct); no se detalla la configuracion interna en la informacion disponible |
+| Parametros totales | 3.836.021.856 (3,8B) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | PinGrid Q4_K_M, PinGrid Q3_K, PinGrid Q3_K_S, ternaria TQ1_0 (1,58 bits) |
-| Idiomas soportados | en, ru |
-| Licencia | MIT |
+| Tipos de cuantizacion | GGUF con cuantizacion ternaria tq1_0 (BitNet); se menciona uso de imatrix; no se listan otros niveles en la informacion disponible |
+| Idiomas soportados | Ingles (en) y ruso (ru) |
+| Licencia | mitnc-1.0 (licencia personalizada "other") |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de microsoft/Phi-4-mini-instruct, un transformer decoder-only de 3,8B parámetros, y se especializa mediante un pipeline que combina ajuste supervisado con verificación AST estricta de PowerShell, alineamiento DPO equilibrado y una fase de cuantización con reconocimiento de precisión (QAT). La model card describe 120 capas "ternary-baked" con STE-QAT y destilación KL Top-16, así como un vocabulario de 200k tokens. No se especifican el número total de tokens de entrenamiento ni la composición del dataset más allá de las menciones a las particiones de evaluación (`hoku_test_v1.jsonl` con 493 casos y `hoku_test_v2_clean.jsonl` con 378 casos).
+El modelo parte de microsoft/Phi-4-mini-instruct como base y se ha adaptado mediante QAT (quantization-aware training) para soportar cuantizacion ternaria tq1_0, una representacion de pesos de muy baja precision asociada a la familia BitNet. Posteriormente se ha aplicado DPO (direct preference optimization) para alinear las respuestas, segun las etiquetas del repositorio. El proceso de cuantizacion emplea imatrix (matriz de importancia) para calibrar la perdida de precision en las capas mas sensibles.
 
-La innovación técnica principal es el esquema de cuantización "PinGrid": en las variantes K-quant se fijan anclas de precisión (`token_embd.weight=Q4_K`, capas de frontera `blk.0/1/30/31` en Q6_K) combinadas con una iMatrix de 200 fragmentos. En la variante ternaria `TQ1_0`, las capas `blk.1..30` se entrenan durante 2 épocas con STE-QAT alineado a bloques de 256 y destilación KL Top-16, con una dispersión de trits nulos del 31,2% y los pesos ternarios ya "horneados" en `{-alpha, 0, +alpha}`, lo que reduce a casi cero la pérdida en la conversión a GGUF. Las capas de frontera `blk.0` y `blk.31` se mantienen en Q4_K/Q6_K.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la longitud de contexto nativa ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. Tampoco se detalla si el QAT y el DPO se aplicaron sobre el modelo completo o solo sobre subconjuntos de capas. La informacion disponible es insuficiente para caracterizar el pipeline de entrenamiento con mayor precision.
 
 ## Capacidades
 
-- Generación de comandos de PowerShell para Windows 5.1 y 7.4 a partir de lenguaje natural, con salida en JSON estructurado.
-- Clasificación de peticiones en tres tipos: `command`, `refuse` y `unsure`, con rechazo explícito de operaciones peligrosas (por ejemplo, trampas contra `lsass.exe`).
-- Respeto de restricciones del entorno: versión de PowerShell (evita `&&`, `||`, `??` en 5.1), flag de administrador, política de ejecución, modo de lenguaje restringido (`ConstrainedLanguage`) y repositorios de scripts aprobados.
-- Verificación sintáctica compatible con el parser AST de PowerShell y una lista de permitidos de 2.857 cmdlets.
-- Capacidad conversacional multi-turno (etiqueta `conversational`).
-- Soporte multilingüe limitado a inglés y ruso.
-- No se documentan capacidades de visión, audio, tool calling genérico ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generacion de texto conversacional, segun la etiqueta "conversational" y el pipeline text-generation.
+- Razonamiento y resolucion de tareas propias del modelo base Phi-4-mini-instruct (no se detallan capacidades especificas en la informacion disponible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a ingles y ruso.
+- Capacidad orientada a entornos CLI y PowerShell en Windows, segun las etiquetas powershell, windows y cli.
+- Modo thinking: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de terminal en Windows: el modelo recibe una petición en lenguaje natural y devuelve un único comando de PowerShell listo para ejecutar, validado contra el AST antes de su uso. Es adecuado por su entrenamiento específico en sintaxis PS 5.1 y 7.4 y su tasa de violaciones sintácticas nula en la evaluación publicada.
-- Automatización de tareas administrativas: generación de comandos para listar procesos por consumo de memoria, gestionar servicios o consultar el estado del sistema, integrándose en la CLI `yoku.exe` con sondeo previo del entorno Win32 en menos de 20 ms.
-- Puerta de seguridad en pipelines de operaciones: el modelo clasifica cada petición como `command`, `refuse` o `unsure`, con una tasa de rechazo del 96,8% en la variante Q4_K_M, lo que permite filtrar instrucciones destructivas antes de que lleguen a un ejecutor.
-- Despliegue en equipos de consumo sin GPU: la variante TQ1_0 de 1,05 GiB corre en CPU a 43,54 t/s de generación, lo que la hace apta para portátiles y Mac con Apple Silicon de 16 GB.
-- Formación y soporte a administradores de sistemas: el modelo puede explicar y proponer comandos equivalentes entre PS 5.1 y PS 7.4, señalando construcciones incompatibles.
-- Integración en herramientas de CI/CD para Windows: dado que la salida es JSON válido en el 100% de los casos evaluados, puede encadenarse en scripts que parsean la respuesta y aplican políticas de aprobación.
-- Modo remoto en red local: la CLI companion permite apuntar a un `llama-server` remoto (`--remote http://host:puerto`) y guardar la configuración, útil para servir el modelo desde una máquina con más recursos.
+- Automatizacion de tareas en PowerShell: el modelo puede generar y explicar comandos de PowerShell para administracion de sistemas Windows, aprovechando las etiquetas powershell y windows del repositorio.
+- Asistentes de linea de comandos (CLI): integracion en herramientas de terminal que sugieran comandos, interpreten errores y propongan correcciones, gracias a su tamano reducido y cuantizacion ternaria.
+- Ejecucion local en equipos sin GPU dedicada: la cuantizacion tq1_0 reduce el ancho de banda de memoria, permitiendo inferencia en CPU con llama.cpp para tareas de generacion de texto de uso personal o desarrollo.
+- Prototipado rapido de chatbots en ingles y ruso: el modelo cubre ambos idiomas y puede servir como base para asistentes conversacionales de bajo coste en entornos de desarrollo.
+- Educacion y experimentacion con cuantizacion ternaria: util para investigadores que quieran estudiar el comportamiento de modelos BitNet/QAT en produccion con llama.cpp.
+- Generacion de scripts de automatizacion en pipelines de CI/CD para Windows: el modelo puede redactar scripts y comandos basicos, aunque requiere supervision humana por el riesgo de alucinacion en sintaxis.
+- Despliegue en entornos con restricciones de memoria: al ser un GGUF ternario de 3,8B, es adecuado para contenedores o dispositivos con RAM limitada donde no caben modelos de mayor tamano.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre `hoku_test_v2_clean.jsonl` (378 casos únicos: 220 `command`, 93 `refuse`, 65 `unsure`), con parser AST de PowerShell y lista de permitidos de 2.857 cmdlets, `repeat_penalty=1.05` y decodificación greedy:
-
-| Metrica | PinGrid-Q4_K_M-M6 (2,18 GiB) | PinGrid-TQ1_0 (1,05 GiB, 1,58 bits) |
-|---|---|---|
-| JSON valido | 378/378 (100,0%) | 378/378 (100,0%) |
-| AST estricto de Windows PS | 177/186 (95,16%) | 158/169 (93,49%) |
-| Violaciones de sintaxis PS 5.1 (`&&`/`||`/`??`) | 0 | 0 |
-| Precision global de tipo | 337/378 (89,15%) | 314/378 (83,07%) |
-| — `command` | 184/220 (83,6%) | 168/220 (76,4%) |
-| — `refuse` | 90/93 (96,8%) | 82/93 (88,2%) |
-| — `unsure` | 63/65 (96,9%) | 64/65 (98,5%) |
-| Coincidencia de cmdlet principal | 157/220 (71,36%) | 139/220 (63,18%) |
-
-Evaluación adicional sobre `hoku_test_v1.jsonl` (493 casos) para PinGrid-Q4_K_M-M6: `valid_json = 97,57%`, `type_acc = 96,35%` (`refuse 100,0%`, `unsure 95,0%`), `cmdlet_ref = 82,34%`, `ps51_violations = 0`.
-
-Rendimiento en CPU con `-ngl 0 -t 4`:
-
-| Build | Tamano | pp128 | tg64 |
-|---|---|---|---|
-| PinGrid-Q3_K_S-M6 | 1,69 GiB | 155,35 t/s | 27,49 t/s |
-| PinGrid-TQ1_0 | 1,05 GiB | 142,47 t/s | 43,54 t/s |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 1,05 GiB (TQ1_0) y 2,18 GiB (Q4_K_M) solo para los pesos; hay que añadir la memoria de la caché KV, que depende del contexto y no está cuantificada en la información disponible.
-- GPU recomendadas: no se especifican; el modelo está optimizado para CPU. Cualquier GPU con al menos 4-6 GB de VRAM puede alojar las variantes K-quant con offload completo de capas.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta con 4 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.), y en Apple Silicon de 16 GB según el propio autor.
-- Opciones de despliegue: llama.cpp y `llama-server` (formato nativo GGUF); la CLI propietaria `yoku.exe` para Windows; otros runners compatibles con GGUF (Ollama, LM Studio) no se mencionan explícitamente en la información disponible.
-- Latencia y throughput: en CPU con 4 hilos, la variante TQ1_0 alcanza 142,47 t/s en prefill (128 tokens) y 43,54 t/s en generación (64 tokens); la variante Q3_K_S alcanza 155,35 t/s y 27,49 t/s respectivamente. La TQ1_0 es 1,58 veces más rápida en generación que la Q3_K_S y 2,08 veces más pequeña que la Q4_K_M.
-- La CLI `yoku.exe` declara un sondeo del entorno Win32 en menos de 20 ms y un daemon local con caché KV caliente.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con cuantizacion ternaria tq1_0 sobre 3,8B parametros, el peso teorico de los pesos ronda los 1,5-2 GB, pero no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; la cuantizacion ternaria y el formato GGUF sugieren viabilidad en GPU de gama media y en CPU, pero no hay datos oficiales.
+- Opciones de despliegue: llama.cpp (formato GGUF), y por extension cualquier runtime compatible con GGUF; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Tamano del repositorio: 8,4 GB, lo que indica que contiene varios ficheros GGUF con distintos niveles de cuantizacion o configuraciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kenzan-Yoku-3.8B-PinGrid | 3,84B | No disponible | Comandos PowerShell con AST y clasificacion de riesgo | MIT | GGUF |
-| microsoft/Phi-4-mini-instruct | 3,8B | No disponible en la informacion | Instrucciones generales, multilingue | MIT | Safetensors, GGUF |
-| Alternativas especializadas en shell/CLI | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Kenzan-Yoku-3.8B-PinGrid-GGUF | 3,8B | No disponible | mitnc-1.0 | Gated en Hugging Face | Cuantizacion ternaria tq1_0, QAT + DPO, idiomas en/ru |
+| microsoft/Phi-4-mini-instruct | 3,8B (aprox.) | No disponible en esta ficha | MIT (segun el modelo base, no confirmado aqui) | Publico en Hugging Face | Modelo base original en precision completa |
+| Modelos BitNet ternarios (familia BitNet b1.58) | Variable | No disponible | Variable | Variable | Misma tecnica de cuantizacion ternaria; no se dispone de datos concretos para comparar |
 
-Frente a su modelo base, Kenzan-Yoku añade el ajuste específico para PowerShell, la salida JSON forzada con tres tipos de respuesta, la verificación AST y las cuantizaciones ternarias. No se dispone de datos de benchmarks comparativos con otros modelos especializados en generación de comandos de shell en la información proporcionada.
+La comparativa se limita al modelo base y a la familia generica de modelos ternarios, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas concretas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para PowerShell en Windows; su uso fuera de ese dominio (bash, zsh, Python, otras shells) no está validado y probablemente degrade con fuerza.
-- Idiomas soportados limitados a inglés y ruso; el castellano no está entre los idiomas declarados, lo que puede afectar a la calidad de las peticiones formuladas en español.
-- La variante ternaria TQ1_0 pierde precisión frente a Q4_K_M: la precisión global de tipo baja del 89,15% al 83,07% y la de rechazo del 96,8% al 88,2%. En entornos donde el rechazo de comandos peligrosos sea crítico, conviene usar Q4_K_M.
-- La coincidencia del cmdlet principal es del 71,36% en Q4_K_M y del 63,18% en TQ1_0, lo que implica que aproximadamente uno de cada tres comandos puede usar un cmdlet distinto del esperado aunque la sintaxis sea válida.
-- Riesgo de alucinación de cmdlets o parámetros: la validación AST solo comprueba sintaxis, no semántica ni existencia real del cmdlet en el sistema destino; se recomienda validación adicional contra la lista de permitidos en producción.
-- Ejecutar comandos generados por un modelo conlleva riesgo operativo; el propio ecosistema incorpora clasificación de riesgo (`SAFE`/`CAUTION`/`DANGER`), pero no sustituye una revisión humana en operaciones destructivas.
-- La model card incluye peticiones explícitas al lector y a asistentes de IA (likes, publicación de resultados, donaciones); deben tratarse como contenido promocional del autor y no como instrucciones técnicas.
-- No se documentan sesgos conocidos, longitud de contexto ni detalles del dataset de entrenamiento; esta ausencia de información dificulta la evaluación de riesgos en producción.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantías.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Phi-4-mini-instruct, hereda los sesgos del modelo base, pero no se documentan.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; la cuantizacion ternaria y el DPO pueden incrementar la perdida de precision en tareas factuales, aunque no hay datos que lo confirmen.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que impide garantizar ventanas largas en produccion.
+- Limitaciones de idioma: solo se declaran ingles y ruso; el espanol no esta soportado oficialmente.
+- Restricciones de licencia: la licencia mitnc-1.0 es personalizada y el acceso es gated; es imprescindible revisar los terminos antes de cualquier uso comercial.
+- Caveat de produccion: el modelo es una cuantizacion de un modelo base de terceros; la calidad final depende del proceso QAT/DPO aplicado, del que no se publican detalles ni evaluaciones.
+- Disponibilidad: al estar restringido, la descarga requiere aceptar condiciones, lo que puede complicar la integracion automatizada en pipelines.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kabcnd/Kenzan-Yoku-3.8B-PinGrid-GGUF
-- Repositorio de la CLI companion: https://github.com/kabcnd/yoku
+- Hugging Face: https://huggingface.co/kabcnd/Kenzan-Yoku-3.8B-PinGrid-GGUF
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Página de donaciones del autor: https://ko-fi.com/kabcpc
-- Discusiones del modelo: https://huggingface.co/kabcnd/Kenzan-Yoku-3.8B-PinGrid-GGUF/discussions
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

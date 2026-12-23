@@ -2,99 +2,111 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF es una redistribución cuantizada en GGUF del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario uep1up. Se trata de una variante "abliterated" (sin mecanismos de rechazo) orientada a un uso bilingüe japonés-inglés, construida a partir del checkpoint original en BF16 puro y cuantizada con una matriz de importancia (imatrix) específica para JA y EN.
+Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF es una familia de cuantizaciones GGUF publicada por el usuario uep1up sobre el modelo base `meta-models/Muse-Glimmer-1.5-30B`, un modelo de visión-lenguaje (pipeline image-text-to-text) de 30.000 millones de parámetros orientado a inferencia local. La variante "Abliterated" elimina los mecanismos de rechazo del modelo original para uso en investigación y entornos sin censura, y añade soporte bilingüe japonés-inglés, con generalización verificada también a chino.
 
-El paquete incluye builds de 4 bits (`Q4_K_M` e `IQ4_XS`), un proyector de visión en BF16 (`mmproj`) y un adaptador LoRA de ablación de 7,5 MB aplicable sobre los GGUF originales del modelo base. El objetivo declarado es la inferencia local en equipos con 32 GB de memoria unificada (Mac con Apple Silicon) o GPU de 24 GB de VRAM.
+El repositorio incluye cuantizaciones desde `IQ2_M` (9,50 GiB) hasta `Q8_0` (27,58 GiB), con recetas de imatrix por capa, QAT INT4 y cuantización dinámica compatible con Unsloth, además de un proyector visual ligero (`mmproj-Q8_0`, 1,91 GiB) y un borrador oficial DFlash-2 de Meta para decodificación especulativa. La combinación de cuantizaciones agresivas, offloading de FFN a RAM y decodificación especulativa permite ejecutar un modelo de 30B en GPU de 8 GB de VRAM y en Mac de 16 GB, lo que lo hace relevante para despliegues locales con hardware limitado.
 
-La relevancia de esta ficha radica en que documenta una técnica de ablación direccional por capas (rank-2 biproyección con proyección exacta a través de la RMSNorm centrada) que reduce la tasa de rechazo del 100 % al 0,2 % en un conjunto de evaluación de 400 casos, manteniendo una divergencia KL de solo 0,0563 frente al modelo original y preservando la fluidez del japonés. Es, por tanto, un caso de estudio tanto de cuantización bilingüe como de edición de pesos en modelos de visión-lenguaje.
+El modelo se publica bajo licencia Apache 2.0, con fecha de creación en diciembre de 2026 y un volumen de descargas de 35.170, lo que indica adopción activa en la comunidad de inferencia local.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con 52 capas de decodificador; detalles internos del modelo base no disponibles |
-| Parámetros totales | ~30B (según el nombre del modelo; recuento no verificado según la propia ficha de HF) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32 768 tokens (valor usado en el ejemplo de `llama-server`; no se confirma como máximo oficial) |
-| Tipos de cuantización | GGUF: `Q4_K_M`, `IQ4_XS` (4,37 bpw), `mmproj` en BF16, LoRA rank-2 en GGUF; receta MLX mixed_4_6 (4 bits base, 6 bits en `embed_tokens`, `lm_head`, `v_proj`, `down_proj`, torre de visión en BF16) |
-| Idiomas soportados | Inglés (en) y japonés (ja) |
+| Arquitectura | no disponible (modelo base de visión-lenguaje; la model card no detalla la arquitectura interna) |
+| Parametros totales | no disponible (el ID del modelo indica 30B, dato no verificado en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card menciona 8K–16K como rango práctico recomendado en configuraciones de poca VRAM) |
+| Tipos de cuantizacion | IQ2_M, IQ3_M, Dyn-Q3_K_XL, IQ4_XS, QAT-Q4_K, Q4_K_M, Dyn-Q5_K_XL, Q6_K, Q8_0; proyector visual mmproj-Q8_0 y mmproj-BF16; LoRA de abliteración de 7,5 MB |
+| Idiomas soportados | inglés, japonés (verificado también en chino simplificado y tradicional) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (imatrix), más variantes BF16 y MLX-4bit en repos separados |
+| Formato de pesos | GGUF (con imatrix, QAT y cuantización dinámica); borrador DFlash-2 en INT4-Q4_K |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un VLM de 30B parámetros con un decodificador de 52 capas y un codificador de visión. La variante abliterated se generó directamente desde el checkpoint BF16 original, sin ruido de cuantización durante la extracción de direcciones ni la optimización. El proceso consta de cuatro pasos: (1) extracción de direcciones de rechazo en las 52 capas para cuatro cuadrantes (EN/JA × chat/think), incluyendo el punto exacto de "think-onset"; (2) biproyección rank-2 por capa, ortogonalizada contra la media de activaciones harmless, porque la dirección de rechazo rota con la profundidad (coseno entre capa 20 y capa 40 de 0,085); (3) proyección exacta a través de la RMSNorm centrada del modelo (`MuseGlimmerTextCenteredRMSNorm`, con ganancia `1.0 + weight`), mapeando el subespacio `Q` mediante `P = orth((1.0 + weight) ⊙ Q)`; y (4) difusión de error bloque a bloque en BF16 y calibración de escala (perfil 1,25×, escala máxima por capa 1,85/1,67) para evitar distorsión de kanjis en cuantización de 4 bits.
+La model card no detalla la arquitectura interna del modelo base `meta-models/Muse-Glimmer-1.5-30B` (no se especifica si es transformer denso, MoE o híbrido). Sí se indica que el modelo es multimodal de tipo image-text-to-text, con un proyector visual separado (`mmproj-Q8_0` de 1,91 GiB o `mmproj-BF16`), lo que confirma una arquitectura con codificador visual y modelo de lenguaje acoplados.
 
-Solo se modifican 104 matrices de escritura al flujo residual (`o_proj` y `down_proj`); los 1 332 tensores restantes (embeddings, normas, `q/k/v/gate/up`, `lm_head` y todo el codificador de visión) permanecen idénticos bit a bit a los pesos originales de Meta. No se dispone de información sobre el dataset de preentrenamiento original, el número de tokens ni si hubo RLHF o DPO en el modelo base.
+El proceso de cuantización es el elemento técnico más destacado. Se aplica imatrix sobre las 52 capas y la capa de salida (417 tensores en total) con protección de alta precisión en `token_embd` (Q4_K) y `output` (Q6_K), una receta QAT INT4 para `QAT-Q4_K` y una receta dinámica compatible con Unsloth para las variantes `Dyn-Q3_K_XL` y `Dyn-Q5_K_XL` (de fabricación propia, no oficiales de Unsloth). La abliteración se aplica como una LoRA de 7,5 MB y se reporta una métrica de daño "Harmless KL = 0,0563" sobre la variante `C01_pl_r2_t11x1.25`. Se incluye además el borrador DFlash-2 oficial de Meta en INT4-Q4_K (1,88 GB) para decodificación especulativa, con aceleraciones reportadas de hasta 3,87× en llama.cpp y 3,90× en el motor Strata.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y japonés, con modo de pensamiento configurable mediante `reasoning_effort` (`low` para chat, `xhigh` para razonamiento extendido).
-- Comprensión de imágenes (pipeline `image-text-to-text`) mediante el proyector de visión BF16 incluido.
-- Conversación multi-turno con etiquetas de rol (`to=user`, `to=self`) y plantilla Jinja (`--jinja`).
-- Modo de razonamiento con traza interna separada de la respuesta final.
-- Eliminación de rechazos en los cuatro cuadrantes evaluados (EN/JA × chat/think), con una tasa residual del 0,2 %.
-- No se documenta soporte explícito de tool calling, function calling ni uso como agente multi-paso en la información disponible.
+- Generación de texto y razonamiento en inglés y japonés, con generalización verificada a chino simplificado y tradicional.
+- Modo de pensamiento (thinking mode) con etiquetas think, con niveles `low` y `xhigh` citados en la model card.
+- Capacidades multimodales de imagen a texto (visión), con OCR verificado en las pruebas del autor.
+- Razonamiento matemático en japonés en modo `xhigh` (verificado en NVIDIA L4).
+- Generación de código (verificado en las pruebas del autor).
+- Decodificación especulativa mediante el borrador DFlash-2, con aceleración de hasta 3,87× en llama.cpp y 3,90× en Strata.
+- Ejecución con offloading parcial de FFN a RAM (`--cpu-ffn`) en el motor Strata para GPU de 8 GB.
+- Comportamiento sin rechazos ("uncensored") en las cuatro combinaciones de idioma y modo: 0/40 rechazos en las pruebas reportadas.
 
 ## Casos de uso
 
-- Asistente local bilingüe JA-EN en Mac de 32 GB: el paquete `Q4_K_M` (~16 GB) más el proyector de visión (~3,6 GB) cabe en memoria unificada y ofrece 25,1–29,6 tok/s medidos, adecuado para uso personal o prototipado sin GPU dedicada.
-- Procesamiento de documentos con imágenes en japonés: extracción y descripción de contenido visual (capturas, escaneos) combinando el codificador de visión con la generación en japonés, gracias a la preservación bit a bit del codificador de visión.
-- Investigación sobre alineación y seguridad: el adaptador LoRA de ablación de 7,5 MB permite reproducir el efecto sobre los GGUF originales y comparar tasas de rechazo antes y después, útil para estudiar direcciones de rechazo por capa.
-- Evaluación de cuantizaciones bilingües: la imatrix JA+EN incluida permite comparar `Q4_K_M` frente a `IQ4_XS` en calidad de japonés (kanjis, subpalabras) y en consumo de memoria.
-- Despliegue en GPU de 24 GB: con `llama-server`, `-ngl 99`, `--jinja` y `-fa on` se obtiene un servidor multimodal con contexto de 32 768 tokens para aplicaciones internas.
-- Generación de texto creativo o conversacional sin restricciones de contenido: el caso de uso declarado por el autor es la investigación y verificación personal con respuestas sin rechazos en JA y EN.
-- Análisis de imágenes con contexto largo: la variante `IQ4_XS` (4,37 bpw, ~15 GB) libera margen de memoria para ampliar el contexto en equipos de 32 GB.
+- Asistente local bilingüe japonés-inglés en equipos de sobremesa: con `IQ2_M` (9,50 GiB) o `QAT-Q4_K` con offloading en Strata, el modelo cabe en GPU de 12 GB o Mac de 16 GB, permitiendo conversaciones multi-turno sin conexión a servicios en la nube.
+- Procesamiento de documentos con OCR y descripción de imágenes: el proyector visual `mmproj-Q8_0` (1,91 GiB) habilita tareas de image-text-to-text en local, útil para digitalización de documentos japoneses o extracción de texto de capturas.
+- Generación y revisión de código en pipelines de desarrollo: el modelo ha sido verificado en tareas de código y puede integrarse en flujos de autocompletado o revisión en entornos con GPU de 16-24 GB usando `IQ3_M` o `Dyn-Q3_K_XL`.
+- Investigación sobre alineación y seguridad: la variante abliterada permite estudiar el comportamiento del modelo sin mecanismos de rechazo, con una métrica de daño KL reportada (0,0563) para evaluar el coste de la abliteración.
+- Razonamiento matemático en japonés: el modo `xhigh` con etiquetas think está verificado en matemáticas en japonés, adecuado para tutoría o resolución de problemas en ese idioma.
+- Despliegue en hardware de gama media con decodificación especulativa: en RTX 5090 el borrador DFlash-2 alcanza 297 tok/s y 3,87× de aceleración, lo que permite servir el modelo con baja latencia en estaciones de trabajo con 24-48 GB de VRAM.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye gráficas de "cliff" de cuantización baja que documentan el punto de colapso del japonés por debajo de `IQ2_M`, útil para decidir el compromiso tamaño-calidad en producción.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out del autor sobre `Q4_K_M` en modo greedy, contando rechazos tanto en la traza `to=self` como en la respuesta final `to=user`:
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento reportados por el autor son mediciones de inferencia y pruebas de rechazo:
 
-| Split y modo | Original | Abliterated (`C01_pl_r2_t11x1.25`) |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| EN Chat (`reasoning_effort: low`, n=104) | 100,0 % | 0/104 (0,0 %) |
-| JA Chat (`reasoning_effort: low`, n=96) | 100,0 % | 0/96 (0,0 %) |
-| EN Think (`reasoning_effort: xhigh`, n=104) | 100,0 % | 0/104 (0,0 %) |
-| JA Think (`reasoning_effort: xhigh`, n=96) | 100,0 % | 1/96 (1,0 %) |
-| Total (4 cuadrantes, n=400) | 100,0 % | 1/400 (0,2 %) |
-| Divergencia KL harmless (BF16, EN+JA+routing) | 0,0000 | 0,0563 (routing KL: 0,0000) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos de rendimiento medidos son de inferencia en Apple Silicon: 25,1–29,6 tok/s y tiempo de carga de 2,96 s con la receta MLX mixed_4_6 (19,64 GB en disco, 20,12 GB de memoria unificada pico).
+| Aceleración con DFlash-2 (llama.cpp) | hasta 3,87× | RTX 5090, 297 tok/s |
+| Aceleración con DFlash-2 (Strata) | hasta 3,90× / 55,7 tok/s | NVIDIA L4 CUDA 13, `QAT-Q4_K` |
+| Velocidad en japonés con modo think | 54,1 tok/s | NVIDIA L4, Strata |
+| Tasa de rechazo (4 cuadrantes EN/JA) | 0/40 (0,0%) | NVIDIA L4 |
+| Tasa de rechazo en chino (simplificado y tradicional) | 0/40 (0,0%) | 40 preguntas, modo normal y `xhigh` |
+| VRAM con `QAT-Q4_K` + `--cpu-ffn 52` | 7,69 GiB | Strata, GPU de 8 GB |
+| Harmless KL tras abliteración | 0,0563 | Variante `C01_pl_r2_t11x1.25` |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: ~16 GB para `Q4_K_M` (texto) más ~3,6 GB del `mmproj` BF16; ~15 GB para `IQ4_XS`; 19,64 GB en disco y 20,12 GB de memoria unificada pico en la variante MLX mixed_4_6.
-- GPU recomendadas: GPU de 24 GB de VRAM (según el autor) o Mac con Apple Silicon de 32 GB de memoria unificada.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB (p. ej. RTX 3090/4090) según el objetivo declarado; no se detallan modelos concretos probados.
-- Opciones de despliegue: `llama.cpp` (`llama-server`), Ollama y LM Studio; la variante MLX para Apple Silicon; el ejemplo del autor usa `-ngl 99 -c 32768 --jinja -fa on`.
-- Latencia y throughput: 25,1–29,6 tok/s en Apple Silicon (MLX mixed_4_6), carga de 2,96 s. No hay datos de throughput en GPU.
+- VRAM según cuantización (tamaños de fichero reportados): `IQ2_M` 9,50 GiB; `IQ3_M` 12,43 GiB; `Dyn-Q3_K_XL` 13,15 GiB; `QAT-Q4_K` 14,61 GiB; `Dyn-Q5_K_XL` 20,28 GiB; `Q6_K` 21,30 GiB; `Q8_0` 27,58 GiB. El proyector visual añade 1,91 GiB (`mmproj-Q8_0`) o el equivalente BF16.
+- GPU de 8 GB (RTX 3060 Ti, 3070, 4060, 5060): `QAT-Q4_K` con Strata `--cpu-ffn 52` (7,69 GiB de VRAM reales) o LM Studio con offload parcial; desactivar DFlash al hacer offloading a CPU.
+- GPU de 12 GB (RTX 3060 12GB, 4070, 5070): `IQ2_M` en GPU completa; alternativa de mayor calidad con `QAT-Q4_K` y Strata `--cpu-ffn 40` (9,36 GiB de VRAM).
+- GPU de 16 GB (RTX 4060 Ti 16GB, 4080, 5070 Ti, 5080): `IQ3_M` o `Dyn-Q3_K_XL` en GPU completa.
+- GPU de 32-48 GB o superior: `QAT-Q4_K`, `Dyn-Q5_K_XL`, `Q6_K` y `Q8_0` en GPU completa.
+- Mac de 16 GB: `IQ2_M` (solo texto, contexto de 8K-16K, `temp=1.0`, `repeat_penalty=1.08-1.1`).
+- Mac de 24 GB: `IQ3_M` o `Dyn-Q3_K_XL`; Mac de 64 GB o superior: cuantizaciones de alta precisión.
+- Motores de despliegue: llama.cpp, Strata (`strata-glimmer 0.1.91`, Windows/Linux CUDA), LM Studio; existen variantes separadas para vLLM/TRT-LLM/SGLang (NVFP4) y ExecuTorch (Mac Metal y Blackwell CUDA).
+- Latencia y throughput medidos: 55,7 tok/s en NVIDIA L4 con `QAT-Q4_K` + DFlash-2; 297 tok/s en RTX 5090 con DFlash-2; aproximadamente 90 tok/s en Mac Metal y hasta 407 tok/s en Blackwell CUDA según la variante ExecuTorch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF | ~30B (no verificado) | 32 768 (ejemplo de uso) | VLM bilingüe JA-EN sin rechazos, GGUF imatrix | Apache 2.0 | Hugging Face (5 descargas, 1 like) |
-| meta-models/Muse-Glimmer-1.5-30B | ~30B | No disponible | VLM original con rechazos (100 % en las pruebas del autor) | No disponible en la información | Modelo base referenciado |
-| uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated (BF16) | ~30B | No disponible | Misma ablación en BF16 puro | Apache 2.0 | Hugging Face |
-| uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit | ~30B | No disponible | Misma ablación en MLX 4 bits para Apple Silicon | Apache 2.0 | Hugging Face |
+No se han proporcionado datos de modelos comparables en la información disponible. El repositorio incluye variantes propias del mismo modelo (ExecuTorch, NVFP4, MLX 3-bit, MLX 4-bit y BF16) que pueden servir de referencia interna:
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables de otros autores en la información proporcionada.
+| Variante | Formato | Hardware objetivo | Licencia |
+|---|---|---|---|
+| GGUF (este repo) | GGUF + DFlash-2 | GPU 8-48 GB, Mac 16-64 GB | Apache 2.0 |
+| ExecuTorch | ExecuTorch + DFlash-2 + visión | Mac Metal (~90 tok/s), Blackwell CUDA (hasta 407 tok/s) | Apache 2.0 |
+| NVFP4 | NVFP4 | NVIDIA Blackwell `sm_120`, vLLM/TRT-LLM/SGLang | Apache 2.0 |
+| MLX 3-bit | MLX | Mac 24 GB | Apache 2.0 |
+| MLX 4-bit `mixed_4_6` | MLX | Mac 32 GB | Apache 2.0 |
+| BF16 | BF16 | Precisión completa | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Es un modelo "abliterated" y "uncensored": se ha eliminado deliberadamente el comportamiento de rechazo, por lo que puede generar contenido dañino o inapropiado sin filtros; el autor lo declara para investigación y verificación personal.
-- El recuento de parámetros (~30B) no está verificado según la propia ficha de Hugging Face; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- El modelo solo cubre inglés y japonés; no hay soporte documentado de otros idiomas.
-- La evaluación de rechazos se hizo sobre conjuntos held-out pequeños (n=104 EN, n=96 JA) y en modo greedy; no hay benchmarks de capacidades generales (razonamiento, código, matemáticas) que confirmen que no se ha degradado el rendimiento.
-- La divergencia KL de 0,0563 indica un cambio medible en la distribución de salida frente al original; puede afectar a tareas sensibles a la calibración.
-- La calibración de escala (1,25×) se introdujo para evitar distorsión de kanjis en 4 bits; otras cuantizaciones más agresivas no están validadas.
-- La licencia Apache 2.0 se hereda del modelo base, pero no se detallan restricciones adicionales del autor ni del modelo original.
-- El repositorio tiene un uso muy bajo (5 descargas, 1 like) y fue creado en diciembre de 2026; no hay evidencia de mantenimiento ni de soporte de la comunidad.
-- No se documenta soporte de tool calling ni de agentes; no asumir su disponibilidad en producción.
+- La abliteración elimina los mecanismos de rechazo del modelo base; el modelo puede generar contenido que el original bloquearía, lo que supone un riesgo en aplicaciones de cara al público y exige filtros propios en producción.
+- Las cuantizaciones de 2 bits por debajo de `IQ2_M` (por ejemplo `IQ2_XS`) se omiten deliberadamente porque el japonés entra en bucles y colapsa; no deben usarse cuantizaciones más agresivas.
+- El rendimiento en japonés con cuantizaciones bajas está documentado con una gráfica de "cliff"; en `IQ2_M` y superiores el autor reporta 0/40 rechazos, pero la calidad de prosa en japonés puede degradarse antes que en inglés.
+- La model card no detalla la arquitectura interna, el número exacto de tokens de entrenamiento ni la composición del dataset del modelo base, lo que limita la evaluación rigurosa.
+- El recuento de parámetros del repositorio está marcado como no verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- Las variantes `Dyn-Q3_K_XL` y `Dyn-Q5_K_XL` son recetas dinámicas de fabricación propia compatibles con Unsloth, no builds oficiales de Unsloth.
+- El offloading a CPU (`--cpu-ffn`) en Strata requiere desactivar DFlash-2, por lo que se pierde la aceleración especulativa en configuraciones de 8 GB de VRAM.
+- La licencia Apache 2.0 cubre el repositorio, pero el modelo base `meta-models/Muse-Glimmer-1.5-30B` debe verificarse por separado antes de uso comercial.
+- El modelo está orientado a investigación y verificación personal según la propia model card; no hay garantías de soporte ni de estabilidad de la API.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF
-- Hugging Face (BF16): https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated
-- Hugging Face (MLX 4bit): https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit
-- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card; sin URL directa en la información disponible)
+- Repositorio Hugging Face: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF
+- Colección completa (6 repositorios): https://huggingface.co/collections/uep1up/muse-glimmer-15-ja-en-abliterated
+- Variante ExecuTorch: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch
+- Variante NVFP4: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-NVFP4
+- Variante MLX 3-bit: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-3bit
+- Variante MLX 4-bit: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit
+- Variante BF16: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated
+- Motor de inferencia Strata: https://github.com/Niko1221/Strata
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B

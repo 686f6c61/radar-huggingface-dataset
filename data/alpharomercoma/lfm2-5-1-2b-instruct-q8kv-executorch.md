@@ -2,92 +2,95 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Instruct-q8kv-ExecuTorch es una exportación experimental del modelo LiquidAI/LFM2.5-1.2B-Instruct al formato `.pte` de ExecuTorch, preparada por el usuario alpharomercoma para ejecución en CPU mediante el backend XNNPACK. Su rasgo diferencial es que la caché KV se almacena en int8 (mediante `quantize_kv_cache` de ExecuTorch) en lugar de fp32, lo que reduce la memoria residente y acelera ligeramente la decodificación en profundidades de contexto altas.
+LFM2.5-1.2B-Instruct-q8kv-ExecuTorch es una exportación experimental del modelo LiquidAI/LFM2.5-1.2B-Instruct al formato `.pte` de ExecuTorch, orientada a inferencia en CPU mediante el backend XNNPACK. La particularidad de esta variante es que la caché KV se almacena en int8 (mediante `quantize_kv_cache` de ExecuTorch) en lugar de fp32, lo que reduce el uso de memoria residente y acelera ligeramente la decodificación en dispositivos móviles. Los pesos están cuantizados a 4 bits con GPTQ (grupo 32), las activaciones a int8 dinámico y los embeddings a int8, siguiendo el esquema de otras exportaciones ExecuPack.
 
-Los pesos están cuantizados a 4 bits con GPTQ (grupo 32), las activaciones a int8 dinámico y los embeddings a int8, siguiendo el esquema de otras exportaciones ExecuPack. El modelo está construido exclusivamente para una ventana de 2.048 tokens, y el ancho de la caché forma parte del propio fichero, por lo que no existe conmutador en tiempo de ejecución.
+El modelo subyacente tiene 1.200 millones de parámetros y esta exportación está construida específicamente para una ventana de contexto de 2.048 tokens; el ancho de la caché forma parte del archivo `.pte`, por lo que no existe un conmutador en tiempo de ejecución. Se trata de un experimento no publicado como ExecuPack oficial, con mediciones preliminares en tres teléfonos Android y en un MediaTek Dimensity 9500s. Su relevancia radica en demostrar que la cuantización de la caché KV a int8 permite ejecutar modelos de 1,2B en CPU móvil con latencias de decodificación de ~21 tok/s y memoria residente en torno a 1 GB.
 
-Se trata de un artefacto de investigación, no de un modelo publicado oficialmente: el autor lo etiqueta explícitamente como experimento y no se ha ejecutado todavía en dispositivo. Su interés radica en validar la viabilidad de cachés KV cuantizadas en int8 sobre hardware móvil Android con un modelo de 1.200 millones de parámetros.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base LiquidAI/LFM2.5-1.2B-Instruct, detalles no disponibles en la model card) |
-| Parametros totales | 1,2 mil millones (según el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 2.048 tokens (ventana fija del fichero `.pte`) |
-| Tipos de cuantizacion | Pesos 4-bit GPTQ (grupo 32), activaciones int8 dinámico, embeddings int8, caché KV int8 |
-| Idiomas soportados | no disponible |
-| Licencia | other (LFM Open License, heredada de LiquidAI/LFM2.5-1.2B-Instruct, revisión 0f604ada3f766f9f257460c4c9f0b5d6f69d431b) |
-| Formato de pesos | `.pte` (ExecuTorch), fichero `LFM2.5-1.2B-Instruct-q8kv-8da4w-gptq-2k.pte` |
+| Arquitectura | Transformer (modelo base LiquidAI/LFM2.5-1.2B-Instruct); exportación ExecuTorch con backend XNNPACK |
+| Parámetros totales | 1.200 millones (1,2B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens (fijada en el archivo `.pte`) |
+| Tipos de cuantización | Pesos 4-bit GPTQ (grupo 32), activaciones int8 dinámico, embeddings int8, caché KV int8 |
+| Idiomas soportados | No disponible |
+| Licencia | Other (LFM Open License) |
+| Formato de pesos | `.pte` (ExecuTorch) + `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo base LFM2.5-1.2B-Instruct ni su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se detalla es el pipeline de exportación y cuantización aplicado: el modelo original se convierte a ExecuTorch 1.5.1 con pesos 4-bit GPTQ en grupos de 32, activaciones int8 dinámicas, embeddings int8 y, como innovación principal de esta variante, caché KV cuantizada a int8 mediante la utilidad `quantize_kv_cache` de ExecuTorch.
+La arquitectura corresponde al modelo base LiquidAI/LFM2.5-1.2B-Instruct, un transformer de 1,2B parámetros. Esta ficha describe la exportación a ExecuTorch, no el entrenamiento del modelo original: no se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica de esta variante es la cuantización de la caché KV a int8 mediante `quantize_kv_cache` de ExecuTorch 1.5.1, que se integra en el archivo `.pte` junto con los pesos 4-bit GPTQ y las activaciones int8 dinámicas.
 
-El objetivo técnico es doble: reducir la huella de memoria de la caché KV (que en modelos de contexto largo suele dominar el consumo) y mejorar el rendimiento de decodificación en contextos profundos. Según el estudio de referencia citado por el autor, con una profundidad de 1.900 tokens la decodificación pasa de 65,8 a 71,1 tok/s (factor 1,08×) y el prefill sobre los primeros 2.000 tokens de 462 a 491 tok/s (factor 1,06×), mientras la memoria residente tras la carga baja de 1.053 a 1.016 MB. La calidad medida a 1.900 tokens de profundidad no muestra diferencias significativas (KL Δ +0,003, IC 95 % de −0,009 a +0,014).
+La exportación se validó con una prueba de humo en host (generación greedy mediante el `TextLLMRunner` en C++). Según el estudio citado por el autor, frente a la caché fp32 en tres teléfonos Android con tres libros y una profundidad de 1,9k tokens, la decodificación pasó de 65,8 a 71,1 tok/s (1,08×), el prefill sobre los primeros 2k tokens de 462 a 491 tok/s (1,06×) y la memoria residente tras la carga de 1.053 a 1.016 MB. La calidad a 1,9k de profundidad no mostró diferencias significativas (KL Δ +0,003, IC 95% de −0,009 a +0,014).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en CPU mediante el runner C++ `TextLLMRunner` de ExecuTorch (la prueba de humo con generación greedy se superó en host).
-- Ejecución con backend XNNPACK, orientada a dispositivos Android y entornos sin GPU.
-- Caché KV en int8 con ventana fija de 2.048 tokens, pensada para contextos de profundidad media-alta en móvil.
-- Carga mediante `LlmModule` de ExecuTorch o mediante ExecuServe (`execuserve --model <folder>`), colocando `tokenizer.json` junto al `.pte`.
-- Capacidades específicas del modelo base (razonamiento, código, matemáticas, tool calling, agentes, multilingüismo) no están documentadas en esta model card; deben consultarse en la ficha de LiquidAI/LFM2.5-1.2B-Instruct.
+- Generación de texto autoregresiva en CPU mediante ExecuTorch y XNNPACK.
+- Ejecución con ventana de contexto de 2.048 tokens (fijada en el `.pte`).
+- Inferencia con caché KV cuantizada a int8, lo que reduce la memoria residente.
+- Carga mediante `LlmModule` de ExecuTorch o ExecuServe (`execuserve --model <folder>`), con `tokenizer.json` junto al `.pte`.
+- Capacidades del modelo base (razonamiento, código, matemáticas, tool calling, multilingüismo): no disponibles en la información proporcionada para esta exportación.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Inferencia en móvil Android sin GPU: el `.pte` se carga con ExecuTorch y XNNPACK para ejecutar generación de texto en CPU, aprovechando la reducción de memoria de la caché KV int8 en dispositivos con RAM limitada.
-- Asistentes embebidos con contexto de hasta 2.048 tokens: conversaciones multi-turno o resúmenes de documentos cortos que caben en la ventana fija del fichero, con un consumo residente de aproximadamente 1 GB tras la carga.
-- Evaluación de cuantización de caché KV: el artefacto sirve como banco de pruebas para medir el impacto de la caché int8 frente a fp32 en latencia, memoria y calidad (KL) antes de adoptar la técnica en producción.
-- Prototipado de pipelines ExecuServe: integración del `.pte` en un servidor local de inferencia mediante `execuserve --model <folder>` para pruebas de extremo a extremo con el tokenizador adjunto.
-- Investigación sobre despliegue en el borde: comparación de exportaciones ExecuPack (4-bit GPTQ, activaciones int8) en hardware móvil para decidir configuraciones de cuantización.
-- Integración en aplicaciones de escritorio o embebidas con CPU x86/ARM: al no requerir GPU, el modelo puede incrustarse en clientes ligeros con ventanas de contexto acotadas a 2.048 tokens.
+- Asistentes en dispositivos móviles Android: el modelo puede ejecutarse en CPU de teléfono con ~1 GB de memoria residente y decodificación de ~21 tok/s, adecuado para respuestas conversacionales breves sin conexión.
+- Procesamiento local de documentos de hasta 2.048 tokens: resúmenes, extracción de entidades o clasificación de textos cortos en el propio dispositivo, evitando el envío de datos a la nube.
+- Aplicaciones de privacidad por diseño: al ejecutarse íntegramente en CPU local, permite manejar texto sensible (notas, correos, registros) sin salida de datos.
+- Prototipado de pipelines ExecuTorch: sirve como referencia para evaluar el impacto de la caché KV int8 frente a fp32 antes de adoptar ExecuPack en producción.
+- Generación de texto en entornos con recursos limitados (edge computing, Raspberry Pi, mini-PC): el formato `.pte` con XNNPACK está pensado para CPU sin GPU.
+- Evaluación comparativa de cuantización: útil para estudios de calidad (KL) y rendimiento entre configuraciones de caché, como el estudio citado por el autor.
+- Integración en aplicaciones de escritorio con ExecuServe: el servidor local `execuserve --model <folder>` permite exponer el modelo a otras aplicaciones del sistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento proceden del estudio de referencia sobre caché KV en CPU (tres teléfonos Android, tres libros, profundidad de 1,9k tokens), que el autor advierte que no constituyen una prueba de este fichero en dispositivo:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas mediciones son las del estudio del autor sobre caché KV:
 
-| Metrica | Cache KV fp32 | Cache KV int8 | Mejora |
+| Medición | fp32 | int8 (este archivo) | Mejora |
 |---|---|---|---|
-| Decodificacion a 1,9k tokens (tok/s) | 65,8 | 71,1 | 1,08x |
-| Prefill primeros 2k tokens (tok/s) | 462 | 491 | 1,06x |
-| Memoria residente tras carga (MB) | 1.053 | 1.016 | -37 MB |
-| Calidad a 1,9k tokens (KL Δ) | referencia | +0,003 (IC 95 % -0,009 a +0,014) | sin diferencia significativa |
+| Decode a 1,9k de profundidad | 65,8 tok/s | 71,1 tok/s | 1,08× |
+| Prefill primeros 2k tokens | 462 tok/s | 491 tok/s | 1,06× |
+| Memoria residente tras carga | 1.053 MB | 1.016 MB | −37 MB |
+| Calidad a 1,9k (KL) | referencia | Δ +0,003 (IC 95% −0,009 a +0,014) | sin diferencia significativa |
+
+Medición en dispositivo (MediaTek Dimensity 9500s, Android 16, runtime CPU de ExecuServe 0.1.2): prompt de 1.965 tokens con respuesta coherente a 194 tok/s de prefill y 21,2 tok/s de decode. No hay ejecución fp32 en el teléfono para comparar. El autor advierte que son mediciones de un único estudio y con muestra pequeña, por lo que deben considerarse provisionales.
 
 ## Requisitos de hardware
 
-- VRAM/GPU: no aplica; la exportación es para CPU con XNNPACK. No se requiere GPU.
-- Memoria residente estimada: aproximadamente 1.016 MB tras la carga según el estudio de referencia (con caché KV int8).
+- VRAM/RAM estimada: ~1 GB de memoria residente tras la carga (1.016 MB medidos con caché int8 en el estudio).
+- GPU recomendadas: no aplica; la exportación es para CPU con XNNPACK.
+- Cabe en dispositivos móviles y CPU de consumo: validado en MediaTek Dimensity 9500s (Android 16) y en tres teléfonos Android del estudio.
+- Opciones de despliegue: ExecuTorch (`LlmModule`), ExecuServe (`execuserve --model <folder>`), runtime C++ `TextLLMRunner`.
+- Latencia y throughput: 194 tok/s de prefill y 21,2 tok/s de decode en Dimensity 9500s con prompt de 1.965 tokens; en el estudio de CPU, 71,1 tok/s de decode a 1,9k de profundidad.
 - Tamaño del repositorio: 0,8 GB.
-- Hardware objetivo: teléfonos Android y CPUs con soporte XNNPACK; no se han publicado pruebas en dispositivo para este fichero concreto.
-- Despliegue: ExecuTorch 1.5.1 (`LlmModule` o `execuserve --model <folder>`), con `tokenizer.json` junto al `.pte`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que esperan otros formatos de pesos.
-- Latencia y throughput: los valores del estudio (71,1 tok/s en decodificación a 1,9k tokens y 491 tok/s en prefill) son orientativos y provisionales; no hay mediciones del fichero en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM2.5-1.2B-Instruct-q8kv-ExecuTorch (este) | 1,2B | 2.048 tokens | `.pte` ExecuTorch, 4-bit GPTQ + KV int8 | LFM Open License | Hugging Face, experimental |
-| LiquidAI/LFM2.5-1.2B-Instruct | 1,2B | no disponible en esta ficha | safetensors (modelo base) | LFM Open License | Hugging Face, oficial |
-| Otras exportaciones ExecuPack de LFM2.5-1.2B-Instruct | 1,2B | no disponible | `.pte` ExecuTorch, 4-bit GPTQ, KV fp32 | LFM Open License | Hugging Face |
+| LFM2.5-1.2B-Instruct-q8kv-ExecuTorch (este) | 1,2B | 2.048 tokens | `.pte` (ExecuTorch, 4-bit GPTQ + KV int8) | Other (LFM Open License) | Hugging Face, experimental |
+| LiquidAI/LFM2.5-1.2B-Instruct (base) | 1,2B | No disponible | Safetensors (original) | Other (LFM Open License) | Hugging Face |
+| Exportaciones ExecuPack con caché fp32 | 1,2B | No disponible | `.pte` (ExecuTorch) | Other (LFM Open License) | No disponible como modelo publicado |
 
-La diferencia frente al modelo base y frente a otras exportaciones ExecuPack es la caché KV en int8 y la ventana fija de 2.048 tokens; el resto de la cuantización (4-bit GPTQ grupo 32, activaciones int8, embeddings int8) es común.
+La comparativa se limita al modelo base y a las exportaciones ExecuPack mencionadas en la model card; no se dispone de datos de benchmarks ni de contexto de los modelos comparables para establecer diferencias de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: el autor lo declara explícitamente como experimento y no como modelo ExecuPack publicado; no debe tratarse como artefacto estable de producción.
-- Ventana fija de 2.048 tokens: el ancho de la caché está grabado en el fichero y no hay conmutador en tiempo de ejecución; no es posible ampliar el contexto sin reexportar.
-- Sin pruebas en dispositivo: las mediciones proceden de un estudio externo con una muestra pequeña y tres teléfonos Android; el fichero concreto no se ha ejecutado en hardware real.
-- Datos de calidad provisionales: la equivalencia con la caché fp32 se basa en un KL Δ de +0,003 con intervalo de confianza que cruza cero en una única medición; no hay evaluación exhaustiva en tareas downstream.
-- Idiomas y capacidades del modelo base no documentados en esta ficha; deben verificarse en la model card de LiquidAI/LFM2.5-1.2B-Instruct antes de asumir cobertura multilingüe o tool calling.
-- Licencia "other" (LFM Open License): es necesario revisar los términos del enlace de licencia para uso comercial y atribución; no es una licencia estándar permisiva.
-- Riesgo de alucinación y sesgos del modelo base no evaluados en esta exportación; la cuantización a 4 bits y la caché int8 pueden introducir degradaciones adicionales no medidas.
-- Dependencia de versión: la exportación se realizó con ExecuTorch 1.5.1; versiones distintas del runtime pueden no cargar el `.pte`.
+- Estado experimental: no es un modelo ExecuPack publicado; el autor lo etiqueta explícitamente como experimento.
+- Ventana de contexto fija de 2.048 tokens: el ancho de la caché forma parte del archivo `.pte` y no hay conmutador en tiempo de ejecución.
+- Mediciones provisionales: los datos de rendimiento provienen de un único estudio con muestra pequeña (tres teléfonos, tres libros) y no de una evaluación exhaustiva.
+- Sin ejecución fp32 en el teléfono: la comparación en dispositivo con la caché fp32 no se ha realizado.
+- Idiomas soportados no disponibles: no se documenta qué idiomas cubre el modelo base ni esta exportación.
+- Sesgos y riesgo de alucinación: no disponibles en la información proporcionada; deben asumirse los del modelo base.
+- Licencia "other" (LFM Open License): es necesario revisar el texto completo de la licencia antes de usar comercialmente; no se garantiza uso comercial sin consulta.
+- Solo CPU/XNNPACK: no hay soporte documentado para GPU, y el rendimiento depende del dispositivo.
+- Dependencia de versión: exportado con ExecuTorch 1.5.1; la compatibilidad con otras versiones no está garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alpharomercoma/LFM2.5-1.2B-Instruct-q8kv-ExecuTorch
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
 - Licencia (LFM Open License): https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/blob/0f604ada3f766f9f257460c4c9f0b5d6f69d431b/LICENSE
-- Estudio de caché KV citado por el autor: https://experimentalmachines.org/research/kv-cache/
+- Estudio de caché KV: https://experimentalmachines.org/research/kv-cache/

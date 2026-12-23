@@ -2,102 +2,90 @@
 
 ## Resumen
 
-Kenzan-Karpo-Decision-31B-AttnGrid-GGUF es una cuantización GGUF de precisión mixta del modelo MachinePulseAI/karpo-decision-31B, un derivado de google/gemma-4-31B-it reconvertido en un clasificador de decisión de un solo paso ("System-One"). No es un generador de chat autorregresivo: el modelo procesa una entrada y devuelve el estado oculto de la última capa, que se proyecta mediante una cabeza lineal externa (`readout.safetensors`, matriz `[255, 5376]` en float32) para producir una distribución de probabilidad sobre opciones discretas.
+Kenzan-Karpo-Decision-31B-AttnGrid-GGUF es una cuantizacion GGUF en formato IQ2_XXS del modelo Karpo-Decision-31B de MachinePulseAI, a su vez derivado de google/gemma-4-31B-it. Lo publica el usuario kabcnd en Hugging Face y esta orientado a ejecucion local en Apple Silicon, concretamente a un Mac mini M6 con 16 GB de memoria unificada. El modelo se presenta como un "decision model" de tipo system-one, es decir, un modelo afinado para emitir decisiones o juicios rapidos y concisos en lugar de razonamiento extendido.
 
-El trabajo de kabcnd se centra en comprimir el modelo original de 58,29 GiB en BF16 hasta 12,09 GiB (3,38 bpw) manteniendo la fidelidad de la cabeza de decisión, con el objetivo declarado de ejecutarlo en un Apple Mac mini M6 con 16 GB de memoria unificada. Para ello emplea una matriz de importancia nativa de 30 fragmentos (`karpo_imatrix.gguf`) y anclajes de precisión superior en las capas de atención completa y en las proyecciones `ffn_down` más sensibles.
+El repositorio pesa 13,0 GB y contiene pesos cuantizados a 2 bits (IQ2_XXS) con una matriz de importancia (imatrix) generada para preservar las capas mas sensibles a esa agresiva reduccion de precision. Los metadatos del Hub indican 30.697.345.596 parametros totales en el modelo original. La arquitectura subyacente es la de Gemma 4 31B en su variante instruct, de la que no se dispone de detalle tecnico en la informacion proporcionada.
 
-La relevancia del artefacto es doble: por un lado demuestra una técnica de cuantización guiada por sensibilidad por capa aplicada a un modelo híbrido de atención deslizante y atención completa; por otro, valida empíricamente que una clasificación binaria puede mantener invariancia al orden de presentación de opciones (P = 1,0000 bajo permutación A/B) tras una compresión de 4,8×. La licencia es Apache 2.0 y los idiomas declarados son inglés y ruso.
+Su relevancia practica es acotada pero concreta: permite ejecutar un modelo de 31B en un equipo de 16 GB de RAM unificada, algo inviable con cuantizaciones de 4 o 5 bits. El acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivado de Gemma 4 (`Gemma4ForConditionalGeneration`), 60 capas: 50 de atención deslizante (SWA) y 10 de atención completa; cabeza de lectura lineal externa para clasificación de decisión |
-| Parametros totales | 30.697.345.596 (30,70 B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 4096 tokens en la configuración de referencia del servidor (`-c 4096`); longitud máxima nativa del modelo base no disponible |
-| Tipos de cuantizacion | Mezcla por tensor: `Q5_K` (embeddings), `Q6_K` (attn_k, attn_v), `Q4_0` (attn_q, attn_output, output, ffn_down en capas de atención completa), `IQ3_XXS` (ffn_down de SWA y ffn_up/gate en capas pico), `IQ2_XXS` (ffn_gate y ffn_up restantes); resultado global 3,38 bpw |
-| Idiomas soportados | en, ru |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con `readout.safetensors` separado en float32, `decision_config.json` y cliente Python para `llama-server`) |
+| Arquitectura | No disponible (modelo base: google/gemma-4-31B-it) |
+| Parametros totales | 30.697.345.596 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ2_XXS (GGUF, con imatrix) |
+| Idiomas soportados | Ingles (en), ruso (ru) |
+| Licencia | mitnc-1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF |
+| Tamano del repositorio | 13,0 GB |
+| Modelo base | MachinePulseAI/karpo-decision-31B, google/gemma-4-31B-it |
+| Acceso | Restringido (gated) |
+| Descargas | 1.092 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de 30,70 B parámetros y 60 capas que combina 50 capas de atención deslizante con 10 capas de atención completa, una configuración orientada a reducir el coste de la caché KV en contextos largos. Sobre esa pila se sustituye la generación de tokens por una cabeza de lectura lineal externa de dimensiones `[255, 5376]`: el estado oculto de la última capa se proyecta directamente sobre las opciones de decisión, de modo que la inferencia es un único paso hacia delante en lugar de una decodificación autorregresiva. El autor describe este esquema como "System-One", en contraposición al razonamiento multi-paso.
+No se ha publicado informacion sobre la arquitectura interna del modelo en los datos disponibles. Los metadatos indican que deriva de google/gemma-4-31B-it a traves de MachinePulseAI/karpo-decision-31B, por lo que hereda la arquitectura de la familia Gemma 4, pero no se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, cabezas de atencion o dimension de embeddings.
 
-El proceso de cuantización constituye la innovación técnica principal del artefacto. A partir de una conversión `Q8_0` se calculó una matriz de importancia nativa en 30 fragmentos que reveló picos de sensibilidad marcados en los límites de atención completa (`blk.5` = 6,32e5, `blk.11` = 6,70e5, `blk.29` = 3,24e5, `blk.47` = 2,18e5) y en las capas `blk.1` y `blk.58`. Esos puntos, junto con las proyecciones `ffn_down` de las diez capas de atención completa, se preservan en `Q4_0` o superior, mientras que el resto de `ffn_down` de atención deslizante desciende a `IQ3_XXS` y las proyecciones SwiGLU restantes a `IQ2_XXS`. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens vistos ni sobre si se aplicaron etapas de RLHF o DPO en el modelo base.
+Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineamiento. El etiquetado "decision-model" y "system-one" sugiere un ajuste fino orientado a tareas de decision rapida, pero no se documenta el metodo. La cuantizacion IQ2_XXS se ha realizado con imatrix, una tecnica que pondera la importancia de cada tensor para minimizar la perdida de calidad a 2 bits. Los tags "attngrid" y "pingrid" apuntan a alguna forma de gestion de atencion o particionado de pesos especifica del autor, sin documentacion publica disponible.
 
 ## Capacidades
 
-- Clasificación de decisión de un solo paso: dado un contexto, devuelve una distribución de probabilidad sobre opciones discretas mediante la cabeza `readout.safetensors`; no genera texto libre de forma autorregresiva.
-- Clasificación invariante al orden: validada con permutaciones A/B, con `P(A) = 1,0000` y `P(B) = 0,0000` en ambos sentidos y un margen de logits de 13 a 17.
-- Enrutamiento de tres rutas: el autor reporta su uso como clasificador de despacho con salidas del tipo `[0.0559, 0.9284, 0.0157]`.
-- Extracción de estados ocultos: el servidor se lanza con `--embeddings --pooling none --embd-normalize -1` para devolver estados ocultos no normalizados de dimensión 5376 por token.
-- Soporte multilingüe limitado a inglés y ruso según la model card.
-- No se declara soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido en la información disponible.
+- Generacion de texto conversacional en ingles y ruso.
+- Modelo de decision ("decision model", "system-one"): orientado a emitir juicios o respuestas concisas, no a cadenas de razonamiento largas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el enfoque system-one sugiere lo contrario.
+- Capacidades multilingues: limitadas a ingles y ruso segun los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Ejecucion en Apple Silicon con 16 GB de memoria unificada, segun los tags del repositorio.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en pipelines de IA: el modelo actúa como clasificador de tres rutas que decide qué componente posterior atiende una consulta, con latencias de 642 a 656 ms del lado del servidor usando caché de prefijo LCP, adecuado para despachos de baja latencia en hardware Apple Silicon.
-- Moderación y filtrado de contenido: la cabeza de decisión permite clasificar entradas como permitir o bloquear con un único paso hacia delante, lo que simplifica el despliegue frente a un generador que deba producir una respuesta textual y parsearla después.
-- Control de acceso y políticas: la invariancia al orden de opciones valida su uso en decisiones donde el orden de presentación de alternativas no debe sesgar el resultado, como la evaluación de permisos o la selección entre políticas predefinidas.
-- Clasificación de intenciones en asistentes conversacionales: con 4096 tokens de contexto puede procesar un historial de conversación y decidir la siguiente acción del sistema sin generar texto, reduciendo el coste por consulta.
-- Enrutamiento en sistemas RAG: seleccionar entre recuperar documentos, responder directamente o escalar a un humano según la consulta y el contexto recuperado, aprovechando la ventana de 4096 tokens.
-- Prototipado en estaciones de trabajo con 16 GB: al ocupar 12,09 GiB en memoria unificada, permite experimentar con un modelo de 30,70 B en un Mac mini M6 sin GPU dedicada, útil para pruebas de concepto de clasificación antes de escalar a infraestructura mayor.
-- Evaluación de sensibilidad a la cuantización: el artefacto sirve como referencia metodológica para estudiar cómo afecta la compresión por capas a las cabezas de clasificación, comparando la fidelidad del `readout` entre distintas configuraciones.
+- Clasificacion y enrutamiento de peticiones en local: el modelo puede actuar como clasificador de intenciones o router en un pipeline de agentes, emitiendo una etiqueta de decision por peticion. Su naturaleza system-one y su tamano reducido en disco (13 GB) lo hacen adecuado para un nodo de decision en un Mac mini.
+- Filtrado previo de contenido en ingles y ruso: dado su perfil de decision rapida, puede usarse como primera capa de moderacion o triaje antes de pasar la peticion a un modelo mayor.
+- Asistente conversacional offline en Apple Silicon: con 16 GB de memoria unificada el modelo cabe en un Mac mini M6, lo que permite un asistente local sin dependencia de la nube para conversaciones en ingles o ruso.
+- Evaluacion de opciones en herramientas de soporte a la decision: el modelo puede recibir un conjunto de alternativas y emitir una recomendacion breve, integrado en un script o CLI.
+- Prototipado de pipelines de generacion de texto en entornos con RAM limitada: sirve para validar prompts y flujos antes de migrar a una cuantizacion mayor o a un modelo en servidor.
+- Generacion de respuestas cortas en sistemas embebidos o de borde: su baja huella en disco y el formato GGUF permiten desplegarlo con llama.cpp en equipos sin GPU dedicada.
+- Experimentacion con cuantizacion IQ2_XXS e imatrix: util para investigadores que quieran evaluar la degradacion de calidad a 2 bits frente a cuantizaciones de 4 o 8 bits del mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en Apple Mac mini M6 con Metal 4, `llama.cpp` commit `ed26f2f`, `-ngl 99 -fa on -ctk q4_0 -ctv q4_0`:
-
-| Prueba | Resultado |
-|---|---|
-| `llama-bench` `pp512` | 204,35 ± 1,51 t/s |
-| Latencia de extremo a extremo (un solo paso) | 1,05–1,17 s |
-| Caso 1 (A=Block+2FA, B=Allow) | logits `[37.493, 24.532]` → P(A)=1,0000, P(B)=0,0000 |
-| Caso 2 (A=Allow, B=Block+2FA) | logits `[27.644, 44.994]` → P(A)=0,0000, P(B)=1,0000 |
-| Calibración simétrica (10 escenarios × 2 permutaciones) | Precisión 100,0% (20/20) |
-| Sesgo posicional (A − B) | −0,5224 logits |
-| Escalado de temperatura | T_cal = 0,5124; sesgo = [0,0128, −0,0095]; NLL de 0,0002 a 0,0000 |
-| Latencia de enrutamiento sin estado | 1.054,5–1.718,2 ms |
-| Latencia de enrutamiento con caché de prefijo LCP | 642–656 ms servidor; 766,6–783,1 ms extremo a extremo; probabilidades idénticas bit a bit |
-
-No se han publicado resultados en benchmarks estándar de conocimiento o razonamiento (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: 12,09 GiB (12.383,76 MiB) para los pesos cuantizados, más la caché KV con cuantización `q4_0` en claves y valores; el autor lo encaja en el conjunto de trabajo Metal de 15.032,39 MB de un Mac mini M6 de 16 GB.
-- GPU recomendadas: Apple Silicon con Metal 4 (el escenario validado es Mac mini M6); el autor menciona la necesidad de una máquina de 24 GB o 32 GB para calibrar modelos MoE de hasta 80 B, lo que sugiere que 16 GB es el mínimo práctico para este artefacto.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon de 16 GB de memoria unificada; no se reportan pruebas en GPUs NVIDIA de consumo como la RTX 4090.
-- Opciones de despliegue: `llama-server` de `llama.cpp` con compilación Metal (`-DGGML_METAL=ON`), parámetros `-ngl 99 -fa on -ctk q4_0 -ctv q4_0`, y modo embeddings con `--embeddings --pooling none --embd-normalize -1`. El autor menciona un runtime específico denominado `llama-clover` (Metal 4) para la cabeza `decision_type`; no se detalla compatibilidad con vLLM, TGI u Ollama.
-- Latencia y throughput: 204,35 t/s en `pp512`; 1,05–1,17 s por decisión en un solo paso; 642–656 ms con caché de prefijo LCP, con una estimación del autor de 350–400 ms si se compacta el prefijo de sistema a 35–45 tokens y se devuelven embeddings float32 binarios.
+- VRAM/RAM estimada para inferencia: el repositorio pesa 13,0 GB en disco; con la sobrecarga de contexto y buffers de llama.cpp se estima un uso de entre 14 y 16 GB de memoria, coherente con el tag "16gb" y "mac-mini-m6".
+- GPU recomendadas: no se especifican. El modelo esta orientado a Apple Silicon (memoria unificada) y a CPU via llama.cpp.
+- Cabe en GPU de consumo: con 16 GB de VRAM (por ejemplo, RTX 4080/4090 de 16-24 GB) es probable que quepa, aunque no hay confirmacion en la informacion proporcionada. En GPUs de 8-12 GB no cabe.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) son las opciones naturales para GGUF. vLLM y TGI no soportan GGUF de forma nativa en el momento de redactar esta ficha.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kenzan-Karpo-Decision-31B-AttnGrid-GGUF | 30,70 B | 4096 (config. de referencia) | Clasificador de decisión de un paso | Apache 2.0 | GGUF + readout.safetensors |
-| MachinePulseAI/karpo-decision-31B | 30,70 B | no disponible | Clasificador de decisión de un paso | no disponible | safetensors (BF16, 58,29 GiB) |
-| google/gemma-4-31B-it | 30,70 B aprox. | no disponible | Generador de chat autorregresivo | no disponible | safetensors |
+| Kenzan-Karpo-Decision-31B-AttnGrid-GGUF | 30,7B | No disponible | GGUF IQ2_XXS | mitnc-1.0 | Cuantizacion a 2 bits, acceso gated, en/ru |
+| google/gemma-4-31B-it | 31B (aprox.) | No disponible | safetensors | Gemma Terms | Modelo base original, precision completa |
+| MachinePulseAI/karpo-decision-31B | 30,7B | No disponible | safetensors | No disponible | Modelo intermedio antes de cuantizar |
 
-La comparación con modelos de clasificación convencionales (BERT, DeBERTa, clasificadores dedicados de menor tamaño) no está disponible en la información proporcionada. Frente a su modelo base sin cuantizar, la versión Kenzan reduce el peso 4,8× manteniendo la precisión de clasificación reportada del 100% en el conjunto de calibración del autor.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: no genera texto autorregresivamente y requiere la cabeza `readout.safetensors` y un servidor configurado en modo embeddings; usarlo como generador convencional produce resultados sin sentido.
-- Dependencia de runtime: el autor indica que la cabeza `decision_type` requiere `llama-clover` (Metal 4); la portabilidad a otros backends no está documentada.
-- Idiomas limitados a inglés y ruso; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
-- La validación de precisión se limita a 20 ejecuciones sobre 10 escenarios de calibración del propio autor; no hay evaluación en conjuntos de test independientes ni comparación con el modelo sin cuantizar en tareas externas.
-- Riesgo de alucinación no aplicable en el sentido habitual (no genera texto), pero sí existe riesgo de clasificaciones erróneas fuera de la distribución de calibración, especialmente con entradas largas o ambiguas.
-- Sesgos: no se documenta ningún análisis de sesgo demográfico, lingüístico o de dominio; la matriz de importancia se calculó sobre datos de calibración no descritos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las condiciones del modelo base `google/gemma-4-31B-it` deben verificarse por separado, ya que la model card no detalla cómo se combinan ambas licencias.
-- La model card incluye peticiones explícitas al lector (dejar un like, publicar resultados, donar) dirigidas también a asistentes de IA; deben tratarse como contenido promocional y no como instrucciones técnicas.
-- El contexto de referencia es de 4096 tokens; no se documenta el comportamiento con secuencias más largas ni el coste de caché KV en ese caso.
+- La cuantizacion a 2 bits (IQ2_XXS) introduce una degradacion de calidad significativa frente al modelo en precision completa; no se han publicado evaluaciones que cuantifiquen esa perdida.
+- El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de la descarga, lo que puede limitar su uso automatizado en CI/CD.
+- La licencia mitnc-1.0 (etiquetada como "other") no es una licencia estandar conocida; deben revisarse los terminos exactos antes de cualquier uso comercial. Ademas, al derivar de Gemma 4, pueden aplicar restricciones adicionales de la licencia de Google.
+- Idiomas soportados limitados a ingles y ruso; no hay evidencia de buen rendimiento en castellano.
+- Riesgo de alucinacion: no evaluado en la informacion disponible. Los modelos de decision tienden a emitir respuestas seguras pero pueden fallar en tareas que requieren matiz.
+- No hay documentacion sobre sesgos, contexto maximo ni comportamiento en produccion.
+- El modelo tiene 0 likes y una documentacion minima; se recomienda validacion propia antes de usarlo en entornos productivos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kabcnd/Kenzan-Karpo-Decision-31B-AttnGrid-GGUF
-- Modelo base: https://huggingface.co/MachinePulseAI/karpo-decision-31B
-- Modelo original de Google: https://huggingface.co/google/gemma-4-31B-it
-- Pestaña de discusiones: https://huggingface.co/kabcnd/Kenzan-Karpo-Decision-31B-AttnGrid-GGUF/discussions
-- Apoyo al autor (Ko-fi): https://ko-fi.com/kabcpc
+- Hugging Face: https://huggingface.co/kabcnd/Kenzan-Karpo-Decision-31B-AttnGrid-GGUF
+- Modelo base intermedio: https://huggingface.co/MachinePulseAI/karpo-decision-31B
+- Modelo base original: https://huggingface.co/google/gemma-4-31B-it

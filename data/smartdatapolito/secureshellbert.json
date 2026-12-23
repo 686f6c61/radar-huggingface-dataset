@@ -18,11 +18,10 @@
     "fill-mask",
     "license:apache-2.0",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 115,
+  "downloads_30d": 110,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

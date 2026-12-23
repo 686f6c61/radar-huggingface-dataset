@@ -2,124 +2,124 @@
 
 ## Resumen
 
-Qwen3.5-4B-WSP es una intervención quirúrgica sobre el modelo denso Qwen/Qwen3.5-4B, publicada por el usuario ashishshroti14. No se trata de un fine-tuning convencional: el autor aplica una técnica denominada Weight-Space Programming (WSP) que modifica únicamente 491.520 de los 4.539.265.536 parámetros del modelo (un 0,0108 %), sin retropropagación, sin ajuste fino y sin RL. El objetivo declarado es corregir la patología de bucles de razonamiento y repetición que el modelo base presenta en decodificación voraz, un problema que obliga a usar penalizaciones de repetición en inferencia y que trunca buena parte de las respuestas largas.
+Qwen3.5-4B-WSP es un modelo derivado de Qwen/Qwen3.5-4B desarrollado por el usuario ashishshroti14, que aplica una técnica de programación en el espacio de pesos (Weight-Space Programming, WSP) sin gradientes para corregir una patología de bucle de razonamiento/repetíción en decodificación voraz. La intervención modifica únicamente 491.520 de los 4.539.265.536 parámetros del modelo base (0,0108%), sin retropropagación, sin ajuste fino y sin RL, mediante la técnica `col_steer_think` sobre las capas 23, 26 y 27 (solo `mlp.down_proj.weight`).
 
-La intervención se inspira en el trabajo de Takehi et al. (MIT CSAIL, noviembre de 2026) sobre programación en el espacio de pesos y se extiende a la familia híbrida Gated DeltaNet + Full Attention de Qwen 3.5. El modelo conserva la arquitectura, el tokenizador y el pipeline image-text-to-text del original, por lo que funciona como reemplazo directo en transformers, vLLM, SGLang o llama.cpp. Su relevancia radica en que demuestra que ediciones extremadamente localizadas (tres capas, columnas concretas de `mlp.down_proj`) pueden producir mejoras de dos dígitos en matemáticas e instrucciones sin reentrenar.
+El modelo conserva la arquitectura híbrida Gated DeltaNet + Full Attention de Qwen 3.5 y su pipeline image-text-to-text, con 4.659.865.088 parámetros totales según los metadatos del Hub y un tamaño de repositorio de 9,3 GB. Su relevancia radica en que demuestra que una edición quirúrgica mínima del espacio de pesos puede mejorar sustancialmente el rendimiento en razonamiento matemático (GSM8K +11,60 puntos, MATH-500 +22,80 puntos) y reducir drásticamente los truncamientos por repetición, sin necesidad de penalizaciones de repetición en tiempo de inferencia.
 
-El modelo tiene 4.659.865.088 parámetros reales según safetensors, un repositorio de 9,3 GB y licencia Apache 2.0. Está pensado para investigadores interesados en interpretabilidad mecanicista y en técnicas de reparación de modelos sin gradientes, más que para despliegues de producción a gran escala.
+La ficha se basa en la información pública del repositorio de Hugging Face y de la model card del autor; los datos no disponibles se indican explícitamente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Gated DeltaNet (atención lineal) + Full Attention, denso |
-| Parámetros totales | 4.659.865.088 (4,66 B) |
-| Parámetros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer híbrido Gated DeltaNet + Full Attention (familia Qwen 3.5) |
+| Parametros totales | 4.659.865.088 (metadatos Hub); 4.539.265.536 según model card |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16, FP8, NF4 4-bit (BitsAndBytes), W4A16-RTN 4-bit |
+| Tipos de cuantizacion | BF16, FP8, NF4 4-bit (BitsAndBytes), W4A16-RTN 4-bit (evaluados en la auditoría de cuantización) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (transformers); compatible con GGUF vía llama.cpp según la model card |
+| Formato de pesos | safetensors (librería transformers); compatible con vLLM, SGLang y llama.cpp |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 9,3 GB |
+| Descargas | 244 |
+| Likes | 0 |
+| Fecha de creacion | 2026-11-24 |
+| Ultima actualizacion | 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-4B emplea una arquitectura híbrida que combina capas de atención lineal Gated DeltaNet con capas de atención completa (Full Attention), un diseño orientado a reducir el coste de contexto largo manteniendo capacidad de recuperación. Sobre esa base, la intervención WSP no reentrena nada: aplica un diagnóstico contrastivo en el espacio residual dentro de las etiquetas think, selecciona direcciones mediante una puntuación `z_diff` y realiza un steering condicional de columnas en la matriz `mlp.down_proj` de las capas 23, 26 y 27.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer híbrido que combina capas de atención lineal Gated DeltaNet con capas de Full Attention. La intervención WSP se inspira en Takehi et al. (MIT CSAIL, noviembre de 2026), "Sparks of Weight-Space Programming", y se extiende a la familia densa híbrida Gated DeltaNet + Full Attention de Qwen 3.5.
 
-Los hiperparámetros declarados son `alpha=1.5`, `think_weight=1.0` y `vec_source=resid_loop_dir`, con 64 columnas modificadas por capa. El autor incluye artefactos de reproducibilidad (`wsp_patch.pt`, `wsp_patch_summary.json`, `eval_results.json` y `quant_audit_08b_4b.json`). No se especifican datos de entrenamiento, número de tokens ni composición del dataset, ya que no hay entrenamiento implicado; la edición se calcula a partir de activaciones del propio modelo.
+La técnica aplicada es `col_steer_think`: diagnóstico contrastivo en el residual stream dentro de las etiquetas think (sin gradientes) y steering condicional de columnas en `mlp.down_proj` con SwiGLU. Se editan las capas 23, 26 y 27, con 64 columnas modificadas por capa seleccionadas mediante `z_diff`. Hiperparámetros: `alpha=1.5`, `think_weight=1.0`, `vec_source=resid_loop_dir`. En total se modifican 491.520 parámetros (0,0108%). No hubo entrenamiento ni ajuste fino: la corrección es puramente de espacio de pesos. Se incluyen artefactos de reproducibilidad: `wsp_patch.pt`, `wsp_patch_summary.json` y `eval_results.json`.
 
-Una innovación destacable es la auditoría de integridad bajo cuantización: el autor comprobó el comportamiento en BF16, FP8, NF4 y W4A16-RTN, y advierte de que, a diferencia de las variantes de 0,8B, 2B y 9B, esta edición toca una capa Gated DeltaNet (L26), lo que provoca degradación en GSM8K bajo cuantización de 4 bits agresiva.
+La model card advierte de una lección arquitectónica: en modelos híbridos Gated DeltaNet + Full Attention, las ediciones quirúrgicas sin gradientes deben restringirse a capas Full Attention si se requiere despliegue en 4 bits, ya que en este modelo se editó también una capa Gated DeltaNet (L26).
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso, heredadas del modelo base.
-- Razonamiento matemático reforzado: mejoras de +11,60 puntos en GSM8K y +22,80 puntos en MATH-500 según la model card.
-- Seguimiento de instrucciones verificables: +12,38 y +12,59 puntos en las métricas Prompt-Strict e Inst-Strict de IFEval.
-- Mitigación de bucles: la tasa de cierre de la etiqueta think en MATH-500 pasa del 25,40 % al 87,20 %, y el truncamiento en GSM8K baja del 48,98 % al 13,34 %.
-- Entrada image-text-to-text según el pipeline declarado, aunque la model card no detalla las capacidades de visión.
-- Compatibilidad con decodificación voraz (`temperature=0`, `presence_penalty=0`) sin trucos de penalización en inferencia.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en detalle; el razonamiento extendido está implícito en el uso de etiquetas think.
+- Generación de texto y razonamiento en modo thinking (etiquetas think).
+- Razonamiento matemático (GSM8K, MATH-500) con mejora sustancial frente al base.
+- Seguimiento de instrucciones (IFEval) con generalización zero-shot out-of-distribution.
+- Mitigación de bucles de repetición en decodificación voraz (`temperature=0`, `presence_penalty=0.0`).
+- Capacidad image-text-to-text heredada del pipeline del modelo base (no se detalla en la model card).
+- Compatibilidad con vLLM, transformers, SGLang y llama.cpp como reemplazo directo del base.
 - Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente.
 
 ## Casos de uso
 
-- Evaluación de técnicas de interpretabilidad mecanicista: el modelo sirve como caso de estudio reproducible para investigar cómo direcciones en el espacio residual controlan el cierre del razonamiento; los artefactos `wsp_patch.pt` permiten replicar el análisis.
-- Investigación en reparación de modelos sin gradientes: útil para comparar WSP frente a fine-tuning, DPO o RLHF en coste computacional y efecto sobre el comportamiento.
-- Razonamiento matemático en entornos de evaluación: con BF16 o FP8, el modelo mejora sustancialmente en GSM8K y MATH-500, lo que lo hace adecuado para prototipos de resolución de problemas paso a paso.
-- Generación de respuestas largas sin penalización de repetición: al reducir el truncamiento y los bucles, encaja en pipelines que necesitan completar razonamientos extensos con `max_tokens` acotado.
-- Despliegue en vLLM o SGLang como reemplazo directo del base: la compatibilidad drop-in permite probar la mejora sin cambiar el código de serving, útil en experimentos A/B internos.
-- Detección forense de ediciones de pesos: el repositorio complementario `weight-forensics` permite auditar modelos que hayan sufrido este tipo de modificaciones, relevante para equipos de seguridad de la cadena de suministro de modelos.
-- Prototipado educativo: el modelo ilustra de forma práctica cómo una edición del 0,0108 % de los parámetros altera el comportamiento de razonamiento, adecuado para cursos de interpretabilidad.
+- Razonamiento matemático en producción: el modelo reduce el truncamiento en GSM8K del 48,98% al 13,34% y en MATH-500 del 76,20% al 35,20%, lo que permite usarlo en pipelines de resolución de problemas con `max_tokens` acotado y sin penalizaciones de repetición.
+- Evaluación de modelos con decodificación voraz: al funcionar limpiamente con `temperature=0` y `presence_penalty=0.0`, es adecuado para benchmarks reproducibles y comparaciones deterministas donde el base entra en bucle.
+- Seguimiento de instrucciones estrictas: las mejoras en IFEval (prompt-strict +12,38 puntos, inst-strict +12,59 puntos) lo hacen útil en tareas de formato y restricciones de salida sin necesidad de prompts adicionales.
+- Investigación en interpretabilidad mecanicista: los artefactos `wsp_patch.pt` y el escáner `weight-forensics` permiten reproducir y detectar ediciones de baja magnitud, útil para estudiar cómo se codifica el comportamiento de razonamiento en pesos.
+- Despliegue como reemplazo directo en vLLM: al ser compatible con vLLM en BF16 o FP8, puede sustituir a Qwen/Qwen3.5-4B en servicios existentes sin cambios de API ni penalizaciones de repetición.
+- Auditoría de cuantización: la model card proporciona datos comparativos BF16/FP8/NF4/W4A16 que sirven para decidir el formato de despliegue en entornos con restricciones de memoria.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en evaluación completa con decodificación voraz (`temp=0`, `presence_penalty=0.0`, `max_tokens=4096`):
+Evaluación completa en held-out, greedy `temp=0`, `presence_penalty=0.0`, `max_tokens=4096`:
 
-| Benchmark | Split | Qwen3.5-4B base | Qwen3.5-4B-WSP | Delta |
+| Benchmark | Split | Qwen3.5-4B (Base) | Qwen3.5-4B-WSP | Delta |
 |---|---|---|---|---|
-| GSM8K | Test completo (n=1319) | 62,55 % | 74,15 % | +11,60 pts |
-| MATH-500 | Test completo (n=500) | 36,80 % | 59,60 % | +22,80 pts |
-| IFEval Prompt-Strict | Completo (n=541, zero-shot OOD) | 39,56 % | 51,94 % | +12,38 pts |
-| IFEval Inst-Strict | Completo (n=541, zero-shot OOD) | 45,68 % | 58,27 % | +12,59 pts |
+| GSM8K | Test completo (n=1319) | 62,55% | 74,15% | +11,60 pts |
+| MATH-500 | Test completo (n=500) | 36,80% | 59,60% | +22,80 pts |
+| IFEval (Prompt-Strict) | Completo (n=541, zero-shot OOD) | 39,56% | 51,94% | +12,38 pts |
+| IFEval (Inst-Strict) | Completo (n=541, zero-shot OOD) | 45,68% | 58,27% | +12,59 pts |
 
-Métricas de eficiencia y mitigación de bucles:
+Eficiencia y mitigación de bucles:
 
-| Métrica | Base | WSP |
+| Metrica | Base | WSP-Patched |
 |---|---|---|
-| Truncamiento GSM8K (`finish_reason=length`) | 48,98 % | 13,34 % |
-| Tokens medios de salida en GSM8K | 2789,0 | 1092,7 |
-| Truncamiento MATH-500 | 76,20 % | 35,20 % |
-| Tasa de cierre de etiqueta think en MATH-500 | 25,40 % | 87,20 % |
-| Truncamiento IFEval | 69,13 % | 48,24 % |
+| GSM8K truncamiento (`finish_reason=length`) | 48,98% | 13,34% |
+| GSM8K tokens de salida medios | 2789,0 | 1092,7 |
+| MATH-500 truncamiento | 76,20% | 35,20% |
+| MATH-500 tasa de cierre de etiqueta think | 25,40% | 87,20% |
+| IFEval truncamiento | 69,13% | 48,24% |
 
-Auditoría de cuantización (GSM8K n=300, MATH-500 n=200, vLLM, `temp=0`, `max_tokens=4096`):
+Auditoría de integridad de cuantización (vLLM, greedy `temp=0`, `max_tokens=4096`, GSM8K n=300 y MATH-500 n=200):
 
-| Precisión | GSM8K base → WSP | Delta GSM8K | MATH-500 base → WSP | Delta MATH-500 |
-|---|---|---|---|---|
-| BF16 (recomendado) | 63,3 % → 74,0 % | +10,7 pts | 43,0 % → 64,5 % | +21,5 pts |
-| FP8 (recomendado) | 66,0 % → 70,3 % | +4,3 pts | 44,5 % → 64,0 % | +19,5 pts |
-| NF4 4-bit (BitsAndBytes) | 66,0 % → 65,7 % | -0,3 pts | 39,5 % → 58,5 % | +19,0 pts |
-| W4A16-RTN 4-bit (evitar) | 63,0 % → 50,3 % | -12,7 pts | 34,0 % → 46,0 % | +12,0 pts |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
+| Precision | GSM8K Base -> WSP | Lift GSM8K | MATH-500 Base -> WSP | Lift MATH-500 | Cierre etiqueta think (GSM8K) |
+|---|---|---|---|---|---|
+| BF16 (recomendado) | 63,3% -> 74,0% | +10,7 pts | 43,0% -> 64,5% | +21,5 pts | 53,0% -> 98,7% |
+| FP8 (recomendado) | 66,0% -> 70,3% | +4,3 pts | 44,5% -> 64,0% | +19,5 pts | 52,0% -> 99,3% |
+| NF4 4-bit (BitsAndBytes) | 66,0% -> 65,7% | -0,3 pts | 39,5% -> 58,5% | +19,0 pts | 51,0% -> 98,7% |
+| W4A16-RTN 4-bit (evitar) | 63,0% -> 50,3% | -12,7 pts | 34,0% -> 46,0% | +12,0 pts | 52,7% -> 98,0% |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 9,3 GB de pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 16-24 GB para contexto moderado.
-- VRAM estimada en FP8: alrededor de 4,7 GB de pesos, con margen para activaciones; 12-16 GB resulta cómodo.
-- VRAM estimada en NF4 4-bit: en torno a 2,5-3 GB de pesos; cabe en GPUs de 8 GB, aunque con la advertencia de degradación en GSM8K.
-- GPUs recomendadas: A100 40/80 GB o H100 para evaluación a gran escala y throughput; RTX 4090 (24 GB) para BF16 en contexto corto; RTX 3090, 4080 o 4070 Ti para FP8 o NF4.
-- Cabe en GPU de consumo: sí, en RTX 4090, 3090, 4080 y 4070 Ti con cuantización; en BF16 completo requiere al menos 12-16 GB.
-- Opciones de despliegue: vLLM (recomendado por el autor), transformers, SGLang, llama.cpp y Ollama (vía conversión a GGUF).
-- Latencia y throughput: no disponibles de forma explícita; la reducción de tokens de salida en GSM8K (de 2789 a 1092,7 de media) implica una mejora indirecta de latencia y coste por consulta.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 4,66 mil millones de parámetros, en BF16 se requiere aproximadamente el doble en GB del número de parámetros (no confirmado en la model card); en FP8 y 4 bits, aproximadamente la mitad y un cuarto respectivamente.
+- GPU recomendadas: no disponible. El modelo se ha evaluado con vLLM en BF16, FP8, NF4 y W4A16-RTN.
+- Compatibilidad con GPU de consumo: no disponible explícitamente; el tamaño de 4,66B sugiere viabilidad en GPUs de consumo con cuantización, pero la model card no lo confirma.
+- Opciones de despliegue: vLLM, transformers, SGLang y llama.cpp (reemplazo directo de Qwen/Qwen3.5-4B).
+- Latencia y throughput: no disponible. Se documenta reducción de tokens de salida medios en GSM8K de 2789,0 a 1092,7, lo que implica menor coste de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GSM8K | MATH-500 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GSM8K | MATH-500 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen3.5-4B-WSP | 4,66 B | No disponible | 74,15 % | 59,60 % | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4,54 B aprox. | No disponible | 62,55 % | 36,80 % | Apache 2.0 | Hugging Face |
-| Variantes WSP del mismo autor (0,8B, 2B, 9B) | 0,8-9 B | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | 4,54B (model card) | No disponible | 62,55% | 36,80% | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B-WSP | 4,66B (Hub) | No disponible | 74,15% | 59,60% | Apache 2.0 | Hugging Face |
+| Otras variantes WSP de la misma familia (0.8B, 2B, 9B) | No disponible | No disponible | No disponible | No disponible | Apache 2.0 (presumible) | No disponible |
 
-La comparativa se limita al modelo base y a las variantes del mismo autor porque la información proporcionada no incluye datos de otros modelos de la misma categoría. No disponible para alternativas externas.
+Comparativa con modelos de otros autores de tamaño similar: no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La edición toca una capa Gated DeltaNet (L26), lo que provoca degradación en GSM8K bajo cuantización W4A16-RTN (-12,7 puntos). El autor recomienda explícitamente BF16 o FP8 y evitar 4 bits RTN.
-- Bajo NF4 4-bit el rendimiento en GSM8K queda prácticamente plano (-0,3 puntos), aunque MATH-500 mejora; no es un reemplazo seguro en todos los escenarios cuantizados.
-- Los benchmarks son los declarados por el autor; no hay verificación independiente en la información disponible.
-- IFEval se presenta como generalización zero-shot OOD, pero el resto de métricas proceden del mismo pipeline de evaluación del autor.
-- El modelo hereda los sesgos y riesgos de alucinación del Qwen3.5-4B base; la intervención no los aborda.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe equilibrado.
-- Longitud de contexto no especificada en la model card.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción.
-- El número de descargas (84) y la ausencia de likes sugieren poca validación comunitaria.
-- El pipeline declarado es image-text-to-text, pero la model card no detalla las capacidades de visión ni su calidad tras la edición.
-- La fecha de creación (noviembre de 2026) y la referencia a un paper de MIT CSAIL de noviembre de 2026 deben tratarse con cautela hasta confirmación independiente.
+- En cuantización 4-bit (W4A16-RTN) sobre GSM8K, la precisión empeora -12,7 puntos frente al base por repetición tras el cierre de la etiqueta think. La model card recomienda usar BF16 o FP8 y evitar 4-bit RTN ingenuo.
+- La edición incluye una capa Gated DeltaNet (L26), lo que según la propia model card compromete la robustez ante cuantización 4-bit; las variantes 0.8B, 2B y 9B editan solo capas Full Attention.
+- La corrección se valida en decodificación voraz; no se documenta comportamiento con muestreo estocástico ni con penalizaciones de repetición activas.
+- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de idioma en la información disponible.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- Modelo de investigación con 244 descargas y 0 likes; no se documenta soporte ni mantenimiento continuado.
+- Los datos de parámetros totales difieren entre metadatos del Hub (4.659.865.088) y la model card (4.539.265.536); conviene verificar antes de planificar recursos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ashishshroti14/Qwen3.5-4B-WSP
+- Hugging Face: https://huggingface.co/ashishshroti14/Qwen3.5-4B-WSP
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Código de cirugía de pesos y cuantización: https://github.com/ashishshroti14/weight-surgeon
-- Escáner forense de pesos: https://github.com/ashishshroti14/weight-forensics
+- Nota de investigación (Weight Surgeon & Hybrid DeltaNet L26 Audit): https://ashishshroti14.github.io/notes/weight-surgeon/
+- Código (Weight Surgery & 4-Bit Quantization): https://github.com/ashishshroti14/weight-surgeon
+- Escáner de forenses de pesos: https://github.com/ashishshroti14/weight-forensics
+- Portfolio del autor: https://ashishshroti14.github.io

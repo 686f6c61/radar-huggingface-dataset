@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Aletheia-prover-0.5b es un modelo especializado en demostración formal de teoremas y verificación formal en Lean 4, desarrollado por el usuario ahrazzle y cuantizado a GGUF por mradermacher. Se trata de un ajuste fino mediante LoRA (posteriormente fusionado) sobre Qwen2.5-0.5B, lo que le confiere una arquitectura transformer decoder-only de aproximadamente 494 millones de parámetros. Su propósito es asistir en tareas de demostración automática de teoremas, verificación formal de código y auditoría de seguridad, nichos donde los modelos generalistas rinden de forma limitada.
+`aletheia-prover-0.5b-GGUF` es una version cuantizada en formato GGUF del modelo `ahrazzle/Qwen2.5-0.5B-Aletheia-Prover-LoRA-mlabs`, un especialista de 0,5 mil millones de parametros orientado a demostracion de teoremas en Lean 4, verificacion formal y auditoria de seguridad. Lo publica mradermacher, un conocido cuantizador de la comunidad open source, a partir del modelo base Qwen2.5-0.5B de Alibaba, sobre el que se ha aplicado un ajuste fino con LoRA posteriormente fusionado en los pesos.
 
-El modelo destaca por su especialización vertical: en lugar de competir en capacidades generales, se entrena sobre un dataset específico de especialistas (aletheia-specialists-s95-datasets) orientado a Lean 4 y verificación formal. Con solo 0,5 mil millones de parámetros, está diseñado para ejecutarse en hardware muy modesto, incluyendo CPU, lo que lo hace atractivo para integrarse en pipelines de CI/CD o entornos de desarrollo con recursos limitados.
+El modelo resuelve un nicho muy concreto: generar y verificar pruebas formales en Lean 4 y asistir en tareas de auditoria de seguridad donde se requiere rigor formal. Su tamano reducido lo hace ejecutable en hardware muy modesto, incluso en CPU, lo que facilita integrarlo en pipelines de verificacion continua o como componente ligero dentro de sistemas mas grandes.
 
-La relevancia actual reside en la creciente demanda de herramientas de verificación formal asistidas por IA, especialmente en contextos de auditoría de smart contracts y demostración matemática. Al ser un modelo Apache 2.0 y con cuantizaciones GGUF de tan solo 0,4 GB, ofrece un punto de entrada de bajo coste para experimentar con generación de tácticas Lean 4 y comprobación formal.
+Su relevancia radica en que demuestra que un modelo de menos de 1.000 millones de parametros puede especializarse en una tarea tecnica de alta dificultad mediante ajuste fino dirigido, con una licencia permisiva (Apache 2.0) y multiples cuantizaciones listas para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste LoRA fusionado |
-| Parametros totales | 494.032.768 |
+| Arquitectura | Transformer decoder-only (familia Qwen2, base Qwen2.5-0.5B) |
+| Parametros totales | 0,5 mil millones (aproximado, segun el nombre del modelo y el modelo base Qwen2.5-0.5B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, IQ4_XS, Q2_K |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones); safetensors en el modelo base |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo original esta en formato Hugging Face/transformers |
+| Tamano del repo | 5,4 GB |
+| Pipeline | no disponible |
+| Dataset de entrenamiento | ahrazzle/Aletheia-Specialists-Dataset-mlabs |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen2.5-0.5B, un transformer decoder-only con atención causal estándar. Sobre esta base se aplicó un ajuste fino mediante LoRA, que posteriormente fue fusionado en los pesos del modelo base (tag "merged"). El entrenamiento se realizó sobre el dataset aletheia-specialists-s95-datasets, orientado específicamente a tareas de demostración formal en Lean 4, verificación formal y auditoría de seguridad. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo parte de Qwen2.5-0.5B, un transformer decoder-only con atencion causal estandar de la familia Qwen2. Sobre esa base se ha aplicado un ajuste fino mediante LoRA (Low-Rank Adaptation) que posteriormente se ha fusionado en los pesos del modelo, dando lugar al checkpoint `Qwen2.5-0.5B-Aletheia-Prover-LoRA-mlabs`. El ajuste se realizo con el dataset `ahrazzle/Aletheia-Specialists-Dataset-mlabs`, orientado a tareas de demostracion de teoremas en Lean 4, verificacion formal y auditoria de seguridad.
 
-La innovación principal no es arquitectónica sino de especialización: el modelo está afinado para producir tácticas y demostraciones en Lean 4, un lenguaje de demostración interactivo. El proceso de cuantización estática realizado por mradermacher genera múltiples variantes GGUF sin quants ponderados por imatrix, lo que sugiere que no se aplicó calibración avanzada durante la cuantización.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La contribucion principal de mradermacher es la generacion de cuantizaciones GGUF estaticas (sin cuantizaciones ponderadas/imatrix en el momento de la publicacion) que permiten ejecutar el modelo en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
 
 ## Capacidades
 
-- Generación de demostraciones y tácticas en Lean 4 para demostración formal de teoremas.
-- Verificación formal de código y asistentes de prueba.
-- Auditoría de seguridad orientada a razonamiento formal.
-- Generación de texto conversacional (tag "conversational").
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés (language: en).
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Generacion de texto especializada en ingles.
+- Demostracion de teoremas en Lean 4 y generacion de pruebas formales.
+- Verificacion formal de propiedades y aserciones.
+- Auditoria de seguridad asistida con enfoque formal.
+- Razonamiento tecnico de dominio restringido a las tareas de especializacion.
+- Soporte conversacional (etiqueta `conversational` en los metadatos).
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia en demostración formal de teoremas: el modelo puede generar tácticas Lean 4 sugeridas a partir de un objetivo de prueba, actuando como copiloto en entornos como Lean 4 o VSCode con extensiones de demostración interactiva. Su tamaño reducido permite invocaciones frecuentes sin coste elevado.
-- Verificación formal en CI/CD: al ser un GGUF de 0,4-0,6 GB, puede desplegarse en runners de integración continua para comprobar automáticamente que las demostraciones generadas compilan en Lean 4 antes de fusionar cambios.
-- Auditoría de smart contracts: el modelo puede asistir en la generación de especificaciones formales y comprobaciones de invariantes en contratos, apoyando revisiones de seguridad con razonamiento formal verificable.
-- Entornos educativos de lógica y matemáticas: sirve como herramienta de bajo coste para que estudiantes practiquen demostraciones Lean 4, generando pasos intermedios y explicaciones en inglés.
-- Prototipado en hardware modesto: al caber en CPU y en GPUs de gama baja, permite experimentar con demostración automática sin infraestructura dedicada, por ejemplo en portátiles o Raspberry Pi.
-- Investigación en especialización de modelos pequeños: sirve como caso de estudio de cómo un ajuste LoRA sobre una base de 0,5B puede especializarse en un dominio formal concreto, útil para comparar estrategias de fine-tuning.
+- Generacion de pruebas Lean 4 en pipelines de verificacion continua: el modelo puede recibir un enunciado de teorema y proponer una tactica o prueba completa que luego se valida con el compilador de Lean, integrándose en un bucle de intento y correccion.
+- Asistencia a investigadores en formalizacion matematica: como modelo ligero, sirve para autocompletar borradores de pruebas y sugerir tacticas en entornos interactivos como LeanDojo o VS Code con Lean 4.
+- Auditoria de seguridad formal: el modelo puede asistir en la redaccion de especificaciones y aserciones formales que despues se verifican con herramientas como Lean o SMT solvers, dentro de un flujo de revision de contratos inteligentes o protocolos.
+- Componente de bajo coste en sistemas multi-agente: al caber en hardware muy modesto, puede actuar como especialista invocado por un orquestador mayor para subtareas de formalizacion, reduciendo el coste frente a usar un modelo grande para todo.
+- Educacion y prototipado: permite a estudiantes experimentar con demostracion automatica de teoremas en local, sin GPU dedicada, gracias a las cuantizaciones Q4_K_M o Q5_K_M de ~0,5 GB.
+- Filtrado y pre-clasificacion de enunciados: puede usarse para etiquetar o priorizar problemas de Lean 4 en un corpus antes de pasarlos a un prover mas potente, aprovechando su baja latencia en CPU.
+- Despliegue en entornos air-gapped: al ser un GGUF pequeno y con licencia Apache 2.0, es adecuado para entornos sin conexion donde se requiere verificacion formal local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,6 GB en cuantizaciones Q2_K a Q8_0; 1,1 GB en f16.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en GTX 1050, RTX 3050, RTX 4090, A100 o H100 sin problema, aunque el modelo no aprovecha el potencial de GPUs de gama alta.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y endpoints_compatible.
-- Latencia y throughput estimados: no disponible en la información proporcionada; por el tamaño (0,5B), se espera baja latencia en CPU y muy alta en GPU, pero no hay cifras concretas.
+- VRAM estimada para inferencia: entre 0,4 GB (Q2_K/Q3_K_S) y 0,6 GB (Q6_K/Q8_0) en cuantizaciones bajas y medias; 1,1 GB para f16. El modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050, RTX 3050, RTX 4090, A100, H100); tambien es viable en CPU gracias a su tamano.
+- Cabe en consumer GPU: si, en practicamente todas las GPU consumer actuales, e incluso en Raspberry Pi o mini-PC con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama (a partir del GGUF), LM Studio, text-generation-webui, y servidores compatibles con GGUF; el modelo original en transformers puede servirse con vLLM o TGI si se dispone del checkpoint Hugging Face.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano (0,5B) se espera una latencia muy baja en GPU consumer y aceptable en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aletheia-prover-0.5b | 494 M | no disponible | Lean 4 / verificación formal | Apache 2.0 | GGUF y safetensors |
-| Qwen2.5-0.5B (base) | 494 M | 32 768 (según Qwen2.5) | Generalista | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-Coder-0.5B | 494 M | 32 768 | Código | Apache 2.0 | safetensors, GGUF |
+| aletheia-prover-0.5b-GGUF | ~0,5B | no disponible | Lean 4 / verificacion formal | Apache 2.0 | GGUF en HF |
+| Qwen2.5-0.5B (base) | 0,5B | 32K (segun documentacion de Qwen2.5) | Proposito general | Apache 2.0 | HF / GGUF |
+| DeepSeek-Prover (variantes) | 1,3B a 7B+ | variable | Demostracion formal en Lean | MIT/Apache segun variante | HF |
+| Goedel-Prover | 7B+ | variable | Demostracion formal en Lean | segun repositorio | HF |
 
-La comparativa se limita a la familia Qwen2.5 por ser la base del modelo; no se dispone de información sobre otros modelos especializados en Lean 4 de tamaño comparable en la documentación proporcionada.
+Nota: los datos de contexto y licencia de los modelos comparables provienen de conocimiento general y pueden variar; verificar en las fichas oficiales. La comparativa se ofrece como referencia cualitativa, no como benchmark medido.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés (language: en), lo que limita su uso en castellano u otros idiomas.
-- Riesgo de alucinación elevado en demostraciones formales: un modelo de 0,5B puede generar tácticas Lean 4 sintácticamente plausibles pero incorrectas; toda salida debe validarse compilando en Lean 4.
-- La longitud de contexto no está documentada; se desconoce si conserva la ventana de 32 768 tokens de Qwen2.5 o si el ajuste LoRA la modificó.
-- No hay datos de benchmarks publicados, por lo que no se puede evaluar su rendimiento real frente a alternativas.
-- El modelo es un ajuste LoRA fusionado sobre una base muy pequeña; su capacidad de razonamiento formal está acotada por los 494 M de parámetros.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base Qwen2.5-0.5B (enlazada en la model card) para confirmar compatibilidad.
-- Las cuantizaciones estáticas no incluyen quants ponderados por imatrix, lo que puede reducir la calidad en cuantizaciones bajas (Q2_K, Q3_K_S) frente a alternativas calibradas.
+- El modelo esta especializado en Lean 4 y verificacion formal; su rendimiento en tareas generales de conversacion o codigo sera inferior al de un modelo base del mismo tamano sin especializar.
+- Solo soporta ingles segun la model card; no hay garantia de calidad en castellano u otros idiomas.
+- Riesgo de alucinacion en pruebas formales: las pruebas generadas deben validarse siempre con el compilador de Lean antes de considerarse correctas.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S, Q3_K_M) pueden degradar notablemente la calidad en una tarea tan sensible como la demostracion formal; se recomienda Q4_K_M o superior para uso serio.
+- No hay cuantizaciones ponderadas/imatrix publicadas por el autor en el momento de la ficha; pueden aparecer mas adelante o solicitarse.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-0.5B tiene su propia licencia (enlazada en la model card) que conviene revisar.
+- El recuento de parametros no esta verificado en la ficha de Hugging Face; el tamano de 0,5B se infiere del nombre y del modelo base.
+- No se documentan mecanismos de seguridad, filtros de contenido ni evaluaciones de sesgo; en produccion conviene anadir capas de validacion y supervision.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/mradermacher/aletheia-prover-0.5b-GGUF
-- Modelo base: https://huggingface.co/ahrazzle/aletheia-prover-0.5b
-- Dataset: https://huggingface.co/datasets/ahrazzle/aletheia-specialists-s95-datasets
-- Licencia Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE
-- Página de descargas del cuantizador: https://hf.tst.eu/model#aletheia-prover-0.5b-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/aletheia-prover-0.5b-GGUF
+- Modelo base (LoRA fusionado): https://huggingface.co/ahrazzle/Qwen2.5-0.5B-Aletheia-Prover-LoRA-mlabs
+- Modelo base original Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Dataset de entrenamiento: https://huggingface.co/datasets/ahrazzle/Aletheia-Specialists-Dataset-mlabs
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#aletheia-prover-0.5b-GGUF
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica de comparacion de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

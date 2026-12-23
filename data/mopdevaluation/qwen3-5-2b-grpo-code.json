@@ -5,7 +5,7 @@
   "author": "mopdEvaluation",
   "url": "https://huggingface.co/mopdEvaluation/Qwen3.5-2B-GRPO-code",
   "created_at": "2026-12-13T09:28:33.000Z",
-  "updated_at": "2026-12-22T07:39:29.000Z",
+  "updated_at": "2026-12-23T03:29:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -16,6 +16,7 @@
     "safetensors",
     "qwen3_5",
     "image-text-to-text",
+    "arxiv:2612.36522",
     "mopd",
     "mopd-bench",
     "on-policy-distillation",
@@ -52,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Announcing the AI Infrastructure on Azure repository",
-      "url": "https://techcommunity.microsoft.com/blog/azurehighperformancecomputingblog/announcing-the-ai-infrastructure-on-azure-repository/4415698",
-      "snippet": "May 28, 2025 · This section of the repository is aimed to contain well-tested infrastructure as code configurations for AI …"
-    }
-  ]
+  "sources": []
 }

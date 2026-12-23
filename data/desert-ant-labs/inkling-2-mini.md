@@ -2,112 +2,114 @@
 
 ## Resumen
 
-Inkling-2-Mini es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado originalmente por Thinking Machines Lab y redistribuido por Desert Ant Labs como pesos convertidos en formato `.antk` para su SDK de inferencia local. El modelo está orientado a tareas de programación, matemáticas y razonamiento técnico ejecutándose en equipos de escritorio y portátiles con al menos 24 GB de memoria (16 GB en la edición Silver). El repositorio es una conversión cuantizada del checkpoint original `thinkingmachines/Inkling-2-Mini`, no un modelo entrenado por Desert Ant Labs.
+Inkling-2-Mini es un modelo de lenguaje multimodal (texto e imagen) con arquitectura de mezcla de expertos (MoE), desarrollado originalmente por Thinking Machines Lab y redistribuido por Desert Ant Labs en formato `.antk` para su SDK de inferencia local. El modelo está orientado a tareas de programación, matemáticas y razonamiento técnico, y se distribuye en dos ediciones cuantizadas (Silver sub-4-bit de 12,72 GB y Standard 4-bit de 18,12 GB) pensadas para ejecutarse en equipos de escritorio y portátiles con 24 GB de memoria o más.
 
-La relevancia de esta publicación radica en su enfoque en inferencia on-device con cuantizaciones agresivas (4-bit estándar y sub-4-bit Silver con expertos en 2 y 3 bits) y un cabezal de predicción multi-token (DSpark MTP) que permite decodificación especulativa nativa, alcanzando hasta 370 tok/s en una RTX 5090 y 138 tok/s en un Apple M3 Ultra. La licencia Apache-2.0 de los pesos y el soporte multiplataforma (iOS, macOS, tvOS, visionOS, Linux; backends Metal, CUDA, Vulkan y CPU) lo convierten en una opción práctica para despliegues locales de asistencia de código y razonamiento técnico sin dependencia de la nube.
+La relevancia de esta ficha radica en que Desert Ant Labs publica mediciones de velocidad de decodificación frente a llama.cpp y MLX en hardware de consumo (RTX 5090, Apple silicon M1 a M6, AMD Radeon 780M), lo que permite evaluar el rendimiento real de un MoE multimodal cuantizado en local. El repositorio incluye el tokenizador original y pesos con cabecera de predicción multi-token DSpark y codificador de visión Q8 embebidos en el mismo archivo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer; detalles de capas y dimensión no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (el modelo es MoE, pero no se publica el número de expertos activos) |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer; 24 capas segun la model card |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4-bit estándar (NVFP4 y NL4); sub-4-bit Silver (2-bit en proyecciones up de expertos MoE en capas 0-19, 3-bit en proyecciones down y capas 20-23, embeddings en 8-bit) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (pesos); el SDK y runtime de Desert Ant usan Desert Ant Labs Source-Available License |
-| Formato de pesos | `.antk` (formato propietario del SDK Desert Ant); tokenizer en `tokenizer.json` |
-| Tamaño de los pesos | 17.54 GB (Standard 4-bit) y 10.67 GB (Silver) |
-| Cabezal de decodificación | DSpark multi-token prediction (MTP) embebido en el archivo de pesos Silver |
-| Plataformas soportadas | iOS, macOS, tvOS, visionOS, Linux |
-| Backends | Apple Metal, NVIDIA CUDA, Vulkan, CPU |
+| Tipos de cuantizacion | Silver sub-4-bit (expertos MoE enrutados a 3 bits NL3, capas densas a 4 bits, embeddings a 8 bits); Standard 4-bit (NVFP4 y NL4) |
+| Idiomas soportados | Ingles y multilingue (sin listado detallado) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.antk` (formato propietario del SDK Desert Ant); tokenizador en `tokenizer.json` |
+| Tamano del repositorio | 128,3 GB |
+| Modalidades de entrada | Texto e imagen (pipeline `image-text-to-text`) |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
 | Estado | Beta |
-| Versión de pesos | v0.2.0 |
+| Plataformas | macOS, Linux, Windows (Metal, CUDA, Vulkan y CPU) |
 
 ## Arquitectura y entrenamiento
 
-Inkling-2-Mini es un modelo MoE transformer cuya arquitectura interna (número de capas, expertos, dimensión de atención o contexto máximo) no se detalla en la información disponible. La model card indica que el modelo original fue entrenado por Thinking Machines Lab y que Desert Ant Labs únicamente realiza la conversión de pesos al formato `.antk`, preservando la estructura NVFP4 y NL4 del checkpoint upstream en la edición estándar. No se publican datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+Inkling-2-Mini es un modelo de mezcla de expertos con 24 capas, segun la descripcion de la edicion Silver. Desert Ant Labs no entrena el modelo: convierte los pesos de Thinking Machines Lab a su formato `.antk` y los empaqueta con el SDK. La edicion Silver aplica cuantizacion sub-4-bit a los expertos enrutados (3 bits NL3) manteniendo las capas densas a 4 bits y los embeddings a 8 bits; la edicion Standard conserva la estructura NVFP4 y NL4 no lineal del modelo original.
 
-La innovación técnica destacable es el cabezal DSpark MTP, embebido dentro del archivo de pesos de la edición Silver, que habilita decodificación especulativa con paridad exacta greedy token a token respecto a la decodificación no especulativa (1024/1024 tokens en escritorio, 512/512 en iPhone). La cuantización Silver mantiene los embeddings en 8 bits y aplica 2 bits a las proyecciones up de los expertos enrutados en las capas 0-19 y 3 bits a las proyecciones down y a las capas 20-23, una estrategia mixta que reduce el peso a 10.67 GB. En CUDA la decodificación autorregresiva usa muestreo greedy; el muestreo no greedy solo está disponible en Metal, Vulkan o CPU.
+Ambas ediciones incorporan en el archivo de pesos la cabecera nativa DSpark de prediccion multi-token (MTP), que el SDK usa para decodificacion especulativa, y un codificador de vision Q8 de 344 MB que se carga de forma perezosa en la primera imagen en Metal y Vulkan. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto orientada a código, matemáticas y razonamiento técnico.
-- Modo de pensamiento (thinking mode) accesible desde el SDK, con etiquetas think en las sesiones multi-turno.
-- Sesiones multi-turno con gestión de contexto mediante KV cache.
-- Decodificación especulativa nativa mediante el cabezal DSpark MTP (solo en la edición Silver).
-- Streaming de tokens en Swift mediante `llm.stream(...)`.
-- Ejecución local en Apple Silicon, GPU NVIDIA CUDA, Vulkan y CPU.
-- Benchmarking integrado desde CLI (`da bench inkling-2-mini --compare --share`).
-- Soporte multilingüe: no disponible en la información proporcionada.
-- Tool calling o function calling: no documentado en la información disponible.
-- Capacidades de visión, audio o agentes autónomos: no documentadas.
+- Generacion de texto y razonamiento tecnico.
+- Programacion y generacion de codigo, con enfasis declarado en codigo y matematicas.
+- Razonamiento matematico.
+- Comprension de imagenes: responde preguntas sobre imagenes pasadas junto al texto.
+- Conversacion multiturno mediante sesiones del SDK.
+- Modo de razonamiento explicito ("thinking mode", segun la guia del SDK).
+- Decodificacion especulativa mediante la cabecera DSpark MTP integrada.
+- Capacidades multilingues (el tag declara `multilingual`, sin detalle de idiomas).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programación en IDE local: el modelo puede integrarse en editores de escritorio mediante el SDK Swift o la CLI, generando y completando código con baja latencia (hasta 304 tok/s en RTX 5090) y sin enviar el código a servicios externos.
-- Resolución de problemas matemáticos en portátiles: con la edición Silver (10.67 GB) puede ejecutarse en un MacBook con 16 GB o más de memoria unificada, resolviendo ejercicios y demostraciones paso a paso con modo de pensamiento.
-- Automatización de tareas técnicas en pipelines de datos: el modelo puede generar scripts de transformación, expresiones regulares o consultas SQL en entornos Linux con backend CUDA o Vulkan, integrándose en flujos de trabajo locales.
-- Chat interactivo en terminal: la CLI `da run inkling-2-mini` permite sesiones de preguntas y respuestas técnicas sobre documentación o código propio sin conexión a red.
-- Evaluación comparativa de cuantizaciones: el comando `da bench --compare` permite medir tok/s y paridad de salida entre las ediciones Standard y Silver en el hardware del usuario antes de decidir el despliegue.
-- Inferencia en dispositivos Apple (iOS, macOS, tvOS, visionOS): la compilación Metal permite ejecutar el modelo en un Apple M3 Ultra a 100 tok/s (138 con especulativa), útil para aplicaciones nativas de asistencia técnica en macOS o iPad Pro.
-- Prototipado de agentes de razonamiento técnico: el modo de pensamiento y las sesiones multi-turno permiten construir asistentes que descomponen problemas de ingeniería en pasos, aunque sin tool calling documentado.
+- Asistente de programacion local: el modelo puede generar y explicar codigo en un portatil con 24 GB de memoria usando la edicion Silver de 12,72 GB, sin depender de la nube. Es adecuado porque el modelo esta orientado explicitamente a codigo y matematicas y el SDK ofrece streaming de tokens.
+- Resolucion de problemas matematicos y razonamiento tecnico en escritorio: con 300 tokens/s en una RTX 5090 o 54,7 tokens/s en un Mac mini M6, resulta viable iterar sobre problemas con cadenas de razonamiento largas y modo de razonamiento activado.
+- Analisis de imagenes en local: el codificador de vision Q8 embebido permite preguntar por el contenido de una imagen (por ejemplo, capturas de pantalla o diagramas) con un tiempo hasta el primer token de 1,56 s en RTX 5090 para una imagen de 1 MP.
+- Automatizacion de tareas de desarrollo en estaciones de trabajo: mediante la CLI (`da run inkling-2-mini`) o la API Swift, se puede integrar en scripts de terminal para resumir documentacion tecnica, generar fragmentos JSON o revisar codigo.
+- Evaluacion comparativa de motores de inferencia: el repositorio publica un benchmark reproducible (`da bench inkling-2-mini --share`) con cuatro prompts (codigo, matematicas, JSON y prosa), util para comparar Desert Ant, llama.cpp y MLX en el mismo equipo.
+- Prototipado de aplicaciones multimodales en Swift: la API `LLM.load(.inkling2Mini)` y `LLMImage` permiten construir asistentes de escritorio para macOS que combinan texto e imagen sin salir del ecosistema Swift.
+- Despliegue en equipos sin GPU dedicada: la edicion Silver puede ejecutarse en CPU con 16 GB o mas de memoria, lo que habilita entornos de desarrollo modestos o servidores sin acelerador.
 
 ## Benchmarks y rendimiento
 
-La model card publica rendimiento de inferencia (no benchmarks de calidad como MMLU o HumanEval). Velocidades de decodificación en single-stream (`B=1`) medidas sobre la edición Desert Ant Silver salvo indicación:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Si se publican mediciones de velocidad de decodificacion (tokens/s, media de cuatro prompts, greedy, 256 tokens generados, SDK 7.1.0):
 
-| Dispositivo (backend) | Plain (tok/s) | Speculative (tok/s) | Cabezal especulativo | Huella de memoria |
-|---|---:|---:|---|---|
-| NVIDIA RTX 5090 (CUDA) | 304.7 | 370.4 | DSpark MTP (media de 3 prompts) | 10.67 GB de pesos; Standard NL4: 266.8 tok/s plain, 18.74 GB VRAM |
-| Apple M6 (Metal) | 51.2 | 72.4 | DSpark MTP | 10.67 GB mmap, 578 MB dirty RAM |
-| Apple M3 Ultra (Metal) | 100.0 | 138.7 | DSpark MTP | 10.67 GB mmap, 827 MB dirty RAM |
-| AMD Radeon 780M (Vulkan) | 23.9 | 29.8 | DSpark MTP | 10.67 GB mmap |
+| Dispositivo | Desert Ant | llama.cpp | MLX |
+|---|---:|---:|---:|
+| NVIDIA RTX 5090 (32 GB, CUDA) | 300 | 238 | no disponible |
+| Mac Studio M3 Ultra (96 GB) | 97,0 | no disponible | no disponible |
+| MacBook Pro M4 Max (36 GB) | 80,5 | no disponible | no disponible |
+| Mac mini M5 Pro (24 GB) | 77,6 | no disponible | no disponible |
+| Mac mini M6 (32 GB) | 54,7 | 24,6 | 33,6 |
+| MacBook Pro M1 Max (32 GB) | 46,9 | no disponible | no disponible |
+| AMD Radeon 780M (30 GB, Vulkan) | 25,1 | no disponible | no disponible |
 
-Paridad greedy token a token entre decodificación especulativa y no especulativa: 1024/1024 en escritorio, 512/512 en iPhone. Medianas limpias sobre 4 prompts y 3 ejecuciones en hardware inactivo. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Sin decodificacion especulativa (MTP), Desert Ant decodifica a 269 tokens/s en RTX 5090 (frente a 169 de llama.cpp UD-Q4_K_M y 175 de UD-Q3_K_XL en modo simple), 47,0 tokens/s en Mac mini M6 (frente a 20,1 de llama.cpp UD-Q3_K_XL y 33,6 de MLX) y 22,2 tokens/s en AMD Radeon 780M. En una imagen de 1 MP (1024x1024), el tiempo mediano hasta el primer token en caliente es de 1,56 s en RTX 5090 (el dato de otros dispositivos queda truncado en la informacion disponible).
 
 ## Requisitos de hardware
 
-- VRAM/RAM mínima: 24 GB para la edición Standard 4-bit (17.54 GB de pesos); 16 GB o más para la edición Silver (10.67 GB de pesos).
-- GPU recomendadas: NVIDIA RTX 5090 (304.7 tok/s plain, 370.4 tok/s especulativa), Apple M3 Ultra (100/138.7 tok/s), Apple M6 (51.2/72.4 tok/s), AMD Radeon 780M (23.9/29.8 tok/s).
-- No cabe en GPUs consumer de gama baja ni en teléfonos: la model card indica explícitamente que el modelo no está orientado a smartphones.
-- Opciones de despliegue: Desert Ant SDK 7.0 (Swift package, CLI `da`), con backends Metal, CUDA, Vulkan y CPU. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: ver tabla de benchmarks. En CUDA el muestreo es greedy; el muestreo no greedy requiere Metal, Vulkan o CPU.
-- Memoria en Apple Silicon: mmap de 10.67 GB con 578-827 MB de RAM sucia, lo que permite cargar el modelo sin residente completo en memoria.
+- Memoria recomendada: 24 GB o mas en escritorio o portatil; 16 GB o mas en CPU para la edicion Silver.
+- VRAM estimada para inferencia: aproximadamente 12,72 GB para la edicion Silver y 18,12 GB para la edicion Standard, mas el codificador de vision Q8 de 344 MB que se carga de forma perezosa en la primera imagen.
+- GPU recomendadas: NVIDIA RTX 5090 (300 tokens/s medidos); Apple silicon M3 Ultra, M4 Max, M5 Pro, M6 y M1 Max con Metal; AMD Radeon 780M con Vulkan.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas para la edicion Silver y 24 GB o mas para la Standard; en Apple silicon, en equipos con 24 GB unificados o mas.
+- Opciones de despliegue: SDK Desert Ant (CLI, Swift y API `LLM`), con backends Metal, CUDA, Vulkan y CPU. Tambien existen pesos compatibles con llama.cpp (cuantizaciones UD-Q4_K_M y UD-Q3_K_XL) y con MLX, segun las mediciones publicadas.
+- Latencia y throughput: 300 tokens/s en RTX 5090, 97,0 en Mac Studio M3 Ultra, 54,7 en Mac mini M6 y 25,1 en AMD Radeon 780M con Desert Ant; primer token en 1,56 s para una imagen de 1 MP en RTX 5090.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoría (MoE on-device para código y matemáticas). La información proporcionada no incluye parámetros totales ni activos del modelo, ni benchmarks de calidad frente a otros modelos, por lo que cualquier comparación numérica sería especulativa. Como referencia estructural, el modelo base es `thinkingmachines/Inkling-2-Mini` (Apache-2.0), del cual esta publicación es una conversión cuantizada; la comparación directa entre ambas ediciones (Standard 4-bit y Silver sub-4-bit) sí está documentada en la tabla de rendimiento anterior.
+| Modelo | Parametros | Contexto | Rendimiento en el benchmark de velocidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini (Desert Ant, Silver) | no disponible (MoE, 24 capas) | no disponible | 300 tokens/s en RTX 5090; 54,7 en Mac mini M6 | Apache-2.0 | Hugging Face, SDK Desert Ant, llama.cpp, MLX |
+| Inkling-2-Mini (Thinking Machines Lab, original) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face (`thinkingmachines/Inkling-2-Mini`) |
+| llama.cpp UD-Q4_K_M / UD-Q3_K_XL sobre el mismo modelo | no disponible | no disponible | 238 tokens/s en RTX 5090; 24,6 en Mac mini M6 (UD-Q3_K_XL) | Apache-2.0 (heredada) | llama.cpp |
+| MLX sobre el mismo modelo | no disponible | no disponible | 33,6 tokens/s en Mac mini M6 | Apache-2.0 (heredada) | MLX |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini (Desert Ant, Standard 4-bit) | no disponible | no disponible | Apache-2.0 (pesos) | `.antk`, 17.54 GB |
-| Inkling-2-Mini (Desert Ant, Silver) | no disponible | no disponible | Apache-2.0 (pesos) | `.antk`, 10.67 GB |
-| Inkling-2-Mini (upstream, Thinking Machines) | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos de otros fabricantes de la misma categoria en la informacion proporcionada, por lo que la comparativa se limita a las distintas distribuciones y motores del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones 4-bit y sub-4-bit (especialmente Silver, con proyecciones up de expertos en 2 bits en capas 0-19) son lossy respecto al checkpoint upstream; la precisión puede degradarse en tareas sensibles.
-- Los límites de capacidad, la exactitud factual y el comportamiento de seguridad heredan los del modelo upstream `thinkingmachines/Inkling-2-Mini`; no se documentan sesgos específicos.
-- Requiere memoria de clase escritorio (24 GB mínimo en Standard, 16 GB+ en Silver); no está orientado a teléfonos.
-- En CUDA la decodificación autorregresiva usa muestreo greedy; el muestreo no greedy solo está disponible en Metal, Vulkan o CPU.
-- El estado es Beta y la versión de pesos es v0.2.0; pueden producirse cambios incompatibles.
-- La licencia Apache-2.0 cubre los pesos, pero el SDK y runtime de Desert Ant se distribuyen bajo Desert Ant Labs Source-Available License, con términos distintos para uso comercial del runtime.
-- No se documentan capacidades multilingües, tool calling ni agentes; no asumir su disponibilidad en producción.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) que permitan validar el rendimiento frente a alternativas.
+- Estado beta: la model card marca el paquete como "Beta", por lo que la estabilidad de la API y del formato `.antk` no esta garantizada.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base de Thinking Machines Lab y del SDK Desert Ant por separado.
+- Formato propietario: los pesos `.antk` requieren el SDK Desert Ant; para usar llama.cpp o MLX hay que recurrir a otras conversiones o al modelo original.
+- Idiomas: solo se declara ingles y "multilingue" sin listado; el rendimiento en castellano no esta documentado.
+- Contexto: no se ha publicado la longitud de contexto, lo que impide evaluar tareas de contexto largo.
+- Vision: el codificador de vision se carga de forma perezosa en Metal y Vulkan, lo que anade latencia en la primera imagen; solo se documenta el tiempo hasta el primer token en RTX 5090.
+- Alucinacion y sesgos: no hay informacion publicada sobre evaluaciones de sesgo, seguridad o tasas de alucinacion.
+- Tool calling y agentes: no se documenta soporte, por lo que no debe asumirse en produccion.
+- Tamano del repositorio: 128,3 GB, muy superior a los archivos de pesos individuales; conviene descargar solo los archivos necesarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/desert-ant-labs/inkling-2-mini
-- Modelo base upstream: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Pesos v0.2.0: https://huggingface.co/desert-ant-labs/inkling-2-mini/tree/v0.2.0
+- Repositorio en Hugging Face: https://huggingface.co/desert-ant-labs/inkling-2-mini
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Pesos v0.2.4: https://huggingface.co/desert-ant-labs/inkling-2-mini/tree/v0.2.4
 - Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
-- Guía del LLM: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/llm.md
-- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
-- Licencia del SDK: https://license.desertant.com/
-- Avisos de terceros: https://huggingface.co/desert-ant-labs/inkling-2-mini/blob/main/THIRD_PARTY_NOTICES.md
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Sitio del autor: https://desertant.com
-- Contacto de licencias: licensing@desertant.com
+- CLI de Desert Ant: https://github.com/Desert-Ant-Labs/desert-ant-cli
+- Guia del SDK para LLM: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/llm.md
+- Requisitos de Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
+- Grafico de velocidad: https://raw.githubusercontent.com/Desert-Ant-Labs/desert-ant-core/main/docs/models/assets/inkling-2-mini/speed-sdk-7.1.0.png
+- Instalador macOS/Linux: https://desertant.com/install.sh
+- Instalador Windows: https://desertant.com/install.ps1

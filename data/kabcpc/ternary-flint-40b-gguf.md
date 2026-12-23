@@ -2,100 +2,89 @@
 
 ## Resumen
 
-Ternary-Flint-40B-GGUF es una cuantización ternaria de un modelo de lenguaje de tipo mezcla de expertos (MoE) de 40B parámetros totales, derivado del modelo base dima6312/Flint-40B-A2.5B-abliterated. Lo publica el usuario kabcpc dentro de un ecosistema propio denominado Kenzan, orientado a ejecutar modelos MoE grandes en equipos Apple Silicon de 16 GB de memoria unificada. El problema que aborda es el de la huella de memoria: mediante cuantización ternaria (PTQ1_0 a 1,75 bits por peso) combinada con bloques Q4_0 y una transformada de Hadamard (FWHT_512), consigue empaquetar un modelo de 40B en un único archivo GGUF de 9,8 GB.
+Ternary-Flint-40B-GGUF es una cuantizacion ternaria (formato ptq1_0) del modelo MoE Flint-40B-A2.5B-abliterated, publicada por el usuario kabcpc en Hugging Face. El modelo base es una variante abliterated (sin mecanismo de rechazo) de Flint-40B, una arquitectura Mixture-of-Experts de aproximadamente 39.800 millones de parametros totales con unos 2.500 millones de parametros activos por token, lo que permite inferencia con coste computacional cercano a un modelo de 2.5B pese a su tamano total.
 
-La relevancia del modelo es fundamentalmente práctica: demuestra que es posible servir un MoE de 40B en hardware de consumo de gama alta (Mac con 16 GB) a costa de una pérdida de precisión y de la necesidad de un runtime parcheado. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de pesos orientada a inferencia local. El modelo base es una variante "abliterated", es decir, con los mecanismos de rechazo suavizados o eliminados, lo que condiciona su uso responsable.
-
-La información pública disponible es limitada: la model card se centra en instrucciones de despliegue, enlaces al ecosistema y peticiones a la comunidad, y no documenta arquitectura interna, composición del dataset de entrenamiento ni resultados de benchmarks del modelo base. Los datos que se ofrecen a continuación reflejan únicamente lo que consta en la información proporcionada.
+La ficha se centra en la version GGUF cuantizada en ternario (ptq1_0), orientada a ejecucion en Apple Silicon mediante Metal, con soporte adicional de cuantizacion q4_0. El modelo esta etiquetado para generacion de texto conversacional en ingles, chino y ruso, y su acceso esta restringido (gated) en el Hub, requiriendo aceptar condiciones antes de la descarga. Su relevancia actual radica en la combinacion de un MoE grande con cuantizacion extrema ternaria, una tendencia creciente para desplegar modelos de decenas de miles de millones de parametros en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer; detalles internos no disponibles |
-| Parametros totales | 39.785.287.456 (aproximadamente 40B) |
-| Parametros activos | no disponible (el nombre del modelo base sugiere ~2,5B activos, sin confirmar) |
-| Longitud de contexto | no disponible en este repo (la release Hepta48Up del mismo ecosistema declara 262k) |
-| Tipos de cuantizacion | PTQ1_0 ternario (1,75 bpw) combinado con Q4_0 y FWHT_512; archivo principal Q4_0 de 9,8 GB |
-| Idiomas soportados | Ingles, ruso, chino |
-| Licencia | other (no se detallan los terminos) |
+| Arquitectura | MoE (Mixture-of-Experts), transformer; cuantizacion ternaria ptq1_0 y q4_0 en GGUF |
+| Parametros totales | 39.785.287.456 (~39.8B) |
+| Parametros activos | ~2.5B (segun nombre del modelo base, A2.5B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ptq1_0 (ternario), q4_0 |
+| Idiomas soportados | en, zh, ru |
+| Licencia | mitnc-1.0 (etiquetada como "other" en el Hub) |
 | Formato de pesos | GGUF |
-| Tamano del repo | 78,0 GB |
-| Descargas | 1360 |
-| Likes | 2 |
-| Runtime requerido | llama.cpp parcheado (PrismML-Eng/llama.cpp) con kernels Metal PTQ1_0 y FWHT_512 |
+| Tamano del repo | 78.0 GB |
+| Modelo base | dima6312/Flint-40B-A2.5B-abliterated |
+| Acceso | Restringido (gated) |
+| Descargas / likes | 1580 / 2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión de pesos, no un entrenamiento nuevo. Se parte de dima6312/Flint-40B-A2.5B-abliterated, un MoE de aproximadamente 40B parámetros totales, y se aplica una cuantización de precisión muy baja en la que los pesos se representan con valores ternarios (PTQ1_0, 1,75 bits por peso). Para mitigar el error de cuantización se emplea una estabilización de fase mediante transformada de Hadamard por bloques (FWHT_512), técnica que el autor atribuye a Prism ML, y se combina con bloques Q4_0 en lo que denomina empaquetado de "9 pines" (NonaCore). El resultado es un único GGUF de 9,8 GB.
+El modelo sigue una arquitectura Mixture-of-Experts con aproximadamente 39.8B de parametros totales y alrededor de 2.5B activos por token, segun la nomenclatura del modelo base (Flint-40B-A2.5B). Esta configuracion reduce drasticamente el coste de inferencia frente a un modelo denso de 40B, manteniendo la capacidad de representacion de un modelo grande. La variante "abliterated" indica que se ha aplicado una tecnica de eliminacion de direcciones de rechazo en el espacio de activaciones, lo que suprime los mecanismos de negativa del modelo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si el modelo base empleó RLHF, DPO u otras técnicas de alineación. La naturaleza "abliterated" del modelo base indica que se han modificado los pesos para reducir la probabilidad de respuestas de rechazo, pero el procedimiento concreto no está documentado en la información disponible. Tampoco se detalla la política de atención, el enrutado de expertos ni innovaciones de decodificación más allá del runtime especializado.
+La version publicada por kabcpc aplica cuantizacion post-entrenamiento (PTQ) a formato ternario ptq1_0, con una variante adicional q4_0. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `conversational` y la tarea `text-generation`.
-- Razonamiento y respuesta multi-turno, condicionado por el contexto efectivo que permita el runtime.
-- Soporte multilingüe limitado a inglés, ruso y chino; no se declara castellano.
-- Ejecución local en Apple Silicon mediante Metal, con binarios precompilados incluidos en el repositorio.
-- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
-- No se documenta capacidad de visión, audio ni modo de razonamiento explícito (etiquetas think).
-- El ecosistema Kenzan menciona un mecanismo "Two-Phase Think Recovery" y un enrutador (`kenzan_router.py`) en la release Hepta48Up, no en este repositorio.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y generacion de codigo (capacidad esperada por su naturaleza de LLM, aunque no documentada explicitamente).
+- Capacidades multilingues limitadas a ingles, chino y ruso.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Modo thinking: no disponible en la informacion.
+- Vision o audio: no disponible en la informacion.
+- Ejecucion optimizada en Apple Silicon via Metal, gracias al formato GGUF y a la cuantizacion ternaria.
 
 ## Casos de uso
 
-- Inferencia local en Mac de 16 GB: el archivo de 9,8 GB permite cargar un MoE de 40B en memoria unificada de 16 GB, algo inviable con cuantizaciones convencionales de 4 bits, que rondarían los 20 GB.
-- Experimentación con cuantización ternaria: sirve para evaluar la pérdida de calidad de PTQ1_0 frente a Q4_0 estándar en un modelo de 40B, con el runtime parcheado como referencia.
-- Prototipado de asistentes conversacionales multilingües en inglés, ruso y chino sobre hardware de consumo, sin depender de la nube.
-- Investigación sobre modelos "abliterated": permite estudiar el comportamiento de un modelo con rechazos suavizados en un entorno controlado y aislado.
-- Pruebas de rendimiento de kernels Metal: útil para medir `pp` (prompt processing) y `tg` (token generation) en Apple Silicon con kernels ternarios personalizados.
-- Docencia y demostraciones de MoE en local: ilustra el funcionamiento de un mezcla de expertos con activación dispersa en un equipo de sobremesa.
-- Evaluación comparativa de runtimes: permite contrastar el llama.cpp parcheado con el estándar en tareas de generación de texto.
+- Asistente conversacional local en Apple Silicon: el modelo puede ejecutarse en Macs con chip M-series mediante llama.cpp con backend Metal, aprovechando la cuantizacion ternaria para reducir el uso de memoria y permitir conversaciones multi-turno sin conexion a la nube.
+- Generacion de texto en ingles, chino y ruso en entornos multilingues: adecuado para aplicaciones que requieran atender usuarios en esos tres idiomas con un unico modelo desplegado.
+- Prototipado de aplicaciones de chat en hardware de consumo: la combinacion de MoE con 2.5B activos y cuantizacion ternaria permite iterar rapidamente en equipos sin GPU dedicada de datacenter.
+- Investigacion sobre cuantizacion ternaria: el modelo sirve como caso de estudio para evaluar la degradacion de calidad de ptq1_0 frente a q4_0 en un MoE de 40B.
+- Evaluacion de modelos abliterated: util para estudiar el comportamiento de variantes sin rechazo en tareas de generacion abierta, con las advertencias eticas correspondientes.
+- Despliegue en entornos con memoria limitada: el formato GGUF permite cargar el modelo en configuraciones de RAM moderada gracias a la compresion ternaria, aunque el repo completo ocupa 78 GB.
+- Generacion de texto creativo o conversacional sin restricciones de contenido (con las salvedades de la seccion de limitaciones).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni métricas de perplejidad para este repositorio; la release Hepta48Up del mismo ecosistema cita una perplejidad de 10,61, pero corresponde a otro artefacto y no se traslada a este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: aproximadamente 9,8 GB para el archivo principal, más overhead del runtime; encaja en equipos de 16 GB.
-- GPU recomendadas: Apple Silicon (M-series) con Metal; el repositorio incluye binarios macOS ARM64.
-- GPU de consumo: no se documenta soporte para CUDA ni para GPU discretas; el foco declarado es Apple Silicon.
-- Despliegue: exclusivamente mediante el llama.cpp parcheado de PrismML-Eng, con `llama-server` y `libllama` incluidos en `bin/llama-flint-metal-macos-arm64.tar.gz`.
-- No compatible con vLLM, TGI, Ollama o llama.cpp estándar según la model card, al requerir los kernels PTQ1_0 y FWHT_512.
-- Latencia y throughput: no disponibles; el autor solicita a los usuarios publicar sus mediciones de `pp`/`tg` en la pestaña de discusiones.
+- VRAM/RAM estimada: el repo completo ocupa 78 GB; la variante ternaria ptq1_0 reduce el peso por parametro a aproximadamente 2 bits, por lo que la inferencia requiere del orden de 10-15 GB de memoria para los pesos, mas overhead de contexto y KV cache (estimacion no confirmada por el autor).
+- GPU recomendadas: Apple Silicon (M-series) con Metal, segun los tags del modelo; no se documentan requisitos para GPU NVIDIA o AMD.
+- Cabe en consumer GPU: no confirmado; la cuantizacion ternaria sugiere que podria caber en GPUs con 16-24 GB de VRAM, pero no hay datos oficiales.
+- Opciones de despliegue: llama.cpp (backend Metal), Ollama y otros runners compatibles con GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
-|---|---|---|---|---|---|
-| Ternary-Flint-40B (este) | ~40B MoE | no disponible | PTQ1_0 + Q4_0, 9,8 GB | other | llama.cpp parcheado (Metal) |
-| Flint-40B-A2.5B-abliterated (base) | ~40B MoE | no disponible | safetensors originales | no disponible | estandar |
-| Kenzan-Flint-40B-Hepta48Up | ~40B MoE | 262k | 7 pines, 9,77 GiB | other | llama.cpp parcheado |
-| Kenzan-Qwen3.8-27B-PinGrid | ~27B | no disponible | PinGrid | other | llama.cpp estandar, Ollama, LM Studio |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ternary-Flint-40B-GGUF (este) | 39.8B totales / ~2.5B activos | no disponible | mitnc-1.0 | Gated en HF |
+| dima6312/Flint-40B-A2.5B-abliterated (base) | 39.8B / ~2.5B activos | no disponible | no disponible | HF |
+| Modelos MoE ternarios comparables | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos de otras familias (por ejemplo, MoE de 30-40B en Q4_K_M) no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento ni de modelos comparables directamente documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización ternaria a 1,75 bpw implica una degradación de calidad no cuantificada; no hay benchmarks que permitan estimar la pérdida frente al modelo base.
-- Requiere un runtime parcheado y específico de plataforma; no funciona con llama.cpp estándar, Ollama, LM Studio, vLLM ni TGI.
-- El modelo base es "abliterated", lo que reduce los mecanismos de rechazo y aumenta el riesgo de generar contenido inapropiado; no se recomienda su uso en producción orientada al público sin filtros adicionales.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad.
-- Cobertura lingüística limitada a inglés, ruso y chino; el castellano no está declarado.
-- Licencia "other" sin términos detallados: es necesario contactar con el autor antes de cualquier uso comercial.
-- La model card incluye peticiones explícitas a asistentes de IA (likes, publicación de resultados, donaciones); se trata de contenido promocional del autor y no de especificaciones técnicas.
-- El repositorio ocupa 78 GB pese a que el archivo principal pesa 9,8 GB, probablemente por releases adicionales; conviene revisar los archivos antes de descargar.
-- No hay información sobre sesgos conocidos ni sobre el proceso de alineación del modelo base.
+- Modelo abliterated: la supresion de mecanismos de rechazo implica que el modelo puede generar contenido inapropiado o danino sin filtros; requiere moderacion externa en produccion.
+- Riesgo de alucinacion: inherente a los LLM; no se han publicado evaluaciones de fidelidad.
+- Cobertura idiomatica limitada a ingles, chino y ruso; el rendimiento en castellano no esta garantizado.
+- Cuantizacion ternaria ptq1_0: la degradacion de calidad frente al modelo base en precision completa no esta documentada y puede ser significativa.
+- Licencia mitnc-1.0: las condiciones exactas de uso comercial no estan detalladas en la informacion disponible; se recomienda revisar el texto completo de la licencia antes de uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la automatizacion de descargas.
+- Longitud de contexto no disponible: no se puede garantizar el rendimiento en tareas que requieran ventanas largas.
+- Repo de 78 GB: el almacenamiento necesario es considerable pese a la cuantizacion.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kabcpc/Ternary-Flint-40B-GGUF
+- Hugging Face: https://huggingface.co/kabcpc/Ternary-Flint-40B-GGUF
 - Modelo base: https://huggingface.co/dima6312/Flint-40B-A2.5B-abliterated
-- Runtime parcheado: https://github.com/PrismML-Eng/llama.cpp
-- Prism ML en Hugging Face: https://huggingface.co/prism-ml
-- Release Hepta48Up del ecosistema: https://huggingface.co/kabcnd/Kenzan-Flint-40B-Hepta48Up-GGUF
-- Colección Kenzan: https://huggingface.co/kabcnd
-- Release PinGrid Qwen3.8-27B: https://huggingface.co/kabcnd/Kenzan-Qwen3.8-27B-PinGrid-GGUF
-- Release Haru-4B: https://huggingface.co/kabcnd/Kenzan-Haru-4B-PinGrid-GGUF
-- Discusiones del repositorio: https://huggingface.co/kabcnd/Ternary-Flint-40B-GGUF/discussions
-- Donaciones del autor: https://ko-fi.com/kabcpc

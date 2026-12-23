@@ -2,98 +2,97 @@
 
 ## Resumen
 
-Qwen3.5-4B-GRPO-ALFWorld es un ajuste fino del modelo base Qwen3.5-4B de Alibaba, publicado por el perfil mopdEvaluation. Se trata de un modelo multimodal de tipo image-text-to-text entrenado con GRPO (Group Relative Policy Optimization) sobre el entorno ALFWorld, un benchmark de tareas de agente basado en texto que simula un hogar doméstico. El resultado es un modelo especializado en razonamiento multi-paso y ejecución de acciones dentro de entornos interactivos, partiendo de la base generalista de Qwen3.5.
+Qwen3.5-4B-GRPO-ALFWorld es un modelo especializado de 4.000 millones de parametros derivado de Qwen/Qwen3.5-4B mediante ajuste fino con Group Relative Policy Optimization (GRPO). Lo desarrolla el grupo mopdEvaluation como parte de MOPD-Bench, un banco de evaluacion centrado en destilacion on-policy multi-profesor para consolidar capacidades practicas en un unico estudiante.
 
-El modelo base Qwen3.5-4B emplea una arquitectura híbrida que combina Gated DeltaNet (atención lineal) con Gated Attention y capas feed-forward densas, organizadas en 32 capas con una dimensión oculta de 2560. Integra un codificador visual y fue preentrenado con fusión temprana de tokens multimodales, lo que le permite procesar imágenes y texto de forma conjunta. El ajuste con GRPO sobre ALFWorld lo orienta hacia tareas de agente con recompensas verificables.
+El modelo actua como profesor especializado en ALFWorld, un entorno de juegos de texto encarnados (embodied text games) que exige razonamiento multi-turno de hasta 50 turnos. Se entreno sobre 3.553 partidas de ALFWorld y se evalua sobre 140 partidas valid_seen repartidas en 6 categorias de subtarea. Su relevancia radica en que forma parte de un conjunto de 18 profesores GRPO (3 escalas por 6 dominios) que sirven para destilar conocimiento especializado hacia un estudiante Qwen3.5-4B unico.
 
-Con 4.659.865.088 parámetros y una ventana de contexto nativa de 262.144 tokens (extensible hasta 1.010.000), este checkpoint es relevante para investigadores que trabajan en agentes basados en RL, evaluación de razonamiento encadenado y despliegue de modelos multimodales de tamaño medio en hardware asequible. La licencia Apache 2.0 facilita su uso comercial y su integración en pipelines de investigación.
+El checkpoint se distribuye en formato Safetensors estandar de Hugging Face, con licencia Apache 2.0, y puede cargarse directamente con transformers o vLLM. Su proposito principal no es el uso generalista, sino servir como pieza de investigacion en pipelines de destilacion y como referencia de agente especializado en tareas encarnadas de texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Gated DeltaNet (atención lineal) + Gated Attention + FFN densa; LM causal con codificador visual |
-| Parámetros totales | 4.659.865.088 (aproximadamente 4B) |
-| Parámetros activos | No aplica (no es MoE en este tamaño; el layout descrito es denso con atención híbrida) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 |
-| Tipos de cuantización | No disponible (el repo contiene safetensors en precisión original; no se listan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | 201 idiomas y dialectos según la model card del base; no se detalla lista específica para este fine-tune |
+| Arquitectura | Transformer (Qwen3.5, derivada de Qwen/Qwen3.5-4B); detalles internos no disponibles |
+| Parametros totales | 4B (segun nombre del modelo; recuento de parametros sin verificar en la ficha de HF) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el dominio ALFWorld opera hasta 50 turnos por episodio) |
+| Tipos de cuantizacion | no disponible (checkpoint en Safetensors; cuantizaciones GGUF/AWQ no publicadas en la informacion) |
+| Idiomas soportados | no disponible (la ficha de HF no lista idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | Safetensors (transformers) |
+| Tamano del repo | 9,3 GB |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Metodo de entrenamiento | GRPO (Group Relative Policy Optimization) |
+| Dominio objetivo | ALFWorld (juegos de texto encarnados, hasta 50 turnos) |
+| Dataset de entrenamiento | ALFWorld, 3.553 partidas |
+| Benchmark in-domain | ALFWorld, 140 partidas valid_seen en 6 categorias |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-4B presenta un layout híbrido de 32 capas organizado como 8 bloques de la forma 3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN). Las capas Gated DeltaNet usan 32 cabezas de atención lineal para V y 16 para QK con dimensión de cabeza 128; las capas Gated Attention usan 16 cabezas para Q y 4 para KV con dimensión 256 y RoPE de 64 dimensiones. La FFN tiene dimensión intermedia 9216, el embedding de tokens es de 248.320 (con padding) y la salida LM está atada al embedding. Incluye entrenamiento con Multi-Token Prediction (MTP) multi-paso.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de la familia Qwen3.5 con 4.000 millones de parametros. Sobre esa base se aplica un ajuste fino con GRPO, un algoritmo de optimizacion por politica que utiliza recompensas de grupo para guiar el aprendizaje por refuerzo sin necesidad de un modelo critico separado. El entrenamiento se realiza especificamente sobre el dominio ALFWorld, con 3.553 partidas de juegos de texto encarnados que requieren planificacion y ejecucion de acciones a lo largo de hasta 50 turnos.
 
-El preentrenamiento del base combina texto e imágenes con fusión temprana de tokens multimodales y, según la model card, alcanza paridad con Qwen3 en razonamiento, código, agentes y comprensión visual. El post-entrenamiento incluye RL a escala con entornos multi-agente. Este checkpoint concreto aplica GRPO sobre ALFWorld: el modelo recibe observaciones textuales del entorno doméstico, genera acciones y se optimiza mediante recompensas basadas en la consecución de tareas. No se detalla en la información disponible el número de tokens de entrenamiento del fine-tune, la composición exacta del dataset ni hiperparámetros de GRPO.
+La innovacion tecnica principal no reside en la arquitectura base, sino en el papel del checkpoint dentro de MOPD-Bench: se trata de un profesor congelado especializado en ALFWorld que se emplea para consolidar, mediante destilacion on-policy multi-profesor, las capacidades de 6 profesores de dominio distintos en un unico estudiante Qwen3.5-4B. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de las 3.553 partidas de ALFWorld, ni sobre el uso de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, incluyendo cadenas de pensamiento (etiquetas think) heredadas del base.
-- Comprensión de imágenes y texto conjuntamente (pipeline image-text-to-text), gracias al codificador visual del base.
-- Ejecución de tareas de agente en entornos interactivos: el fine-tune con GRPO sobre ALFWorld lo entrena para interpretar observaciones, planificar y emitir acciones válidas.
-- Razonamiento encadenado orientado a recompensas verificables, útil para tareas donde el éxito se puede comprobar automáticamente.
-- Capacidades multilingües amplias (201 idiomas y dialectos en el base).
-- Soporte de tool calling / function calling heredado de la familia Qwen3.5 (no verificado específicamente en este checkpoint).
-- Capacidad de manejar contextos muy largos (262K nativos), útil para historiales de interacción extensos.
-- Entrenamiento con MTP (Multi-Token Prediction), que puede acelerar la decodificación especulativa en inferencia.
+- Razonamiento multi-turno en entornos de texto encarnados: gestiona episodios de hasta 50 turnos con acciones y observaciones sucesivas.
+- Planificacion de subtareas en ALFWorld: el benchmark in-domain cubre 6 categorias de subtarea (por ejemplo, localizar y manipular objetos en habitaciones simuladas).
+- Generacion de texto conversacional y de instrucciones, heredada del modelo base Qwen3.5-4B.
+- Soporte de agentes y razonamiento multi-paso, orientado especificamente a tareas encarnadas de texto.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible explicitamente en la informacion; el modelo esta orientado a acciones de entorno mas que a APIs externas.
+- Capacidades de vision o audio: la ficha de HF incluye el tag image-text-to-text, pero la model card no describe capacidades multimodales especificas de este checkpoint.
 
 ## Casos de uso
 
-- Investigación en agentes RL: evaluar y reproducir experimentos de GRPO sobre ALFWorld, comparando curvas de recompensa y tasas de éxito con otros checkpoints del mismo entorno.
-- Benchmarking de razonamiento encadenado: usar el modelo como referencia para medir la capacidad de planificación multi-paso en tareas domésticas simuladas y analizar dónde falla la cadena de acciones.
-- Desarrollo de asistentes para entornos simulados: integrar el modelo en simuladores de hogar o de logística para generar secuencias de acciones válidas a partir de observaciones textuales.
-- Evaluación de robustez multimodal: aprovechar el codificador visual del base para probar cómo afecta la entrada de imágenes a las decisiones del agente en tareas que combinan percepción y acción.
-- Generación de datos sintéticos de trayectorias: usar el modelo para producir rollouts de acciones en ALFWorld que sirvan como datos de entrenamiento para modelos más pequeños o para análisis de políticas.
-- Estudio de generalización de RL: comparar el comportamiento de este checkpoint con el base sin fine-tune para aislar el efecto del entrenamiento con GRPO en tareas fuera de distribución.
-- Despliegue en investigación con contexto largo: procesar historiales de interacción de decenas de miles de tokens en tareas de agente sin truncamiento, gracias a la ventana de 262K tokens.
+- Investigacion en destilacion multi-profesor: el checkpoint sirve como profesor congelado en pipelines de MOPD-Bench para consolidar capacidades de dominio en un estudiante Qwen3.5-4B unico, permitiendo reproducir los experimentos del paper arXiv:2612.36522.
+- Evaluacion de agentes en entornos encarnados de texto: se puede ejecutar sobre las 140 partidas valid_seen de ALFWorld para medir la tasa de exito del agente en 6 categorias de subtarea y comparar con otros profesores o estudiantes.
+- Desarrollo de agentes para simulacion domestica: el modelo aprende a interpretar observaciones textuales de habitaciones y objetos, y a emitir acciones (ir, coger, usar, etc.) en secuencias largas, lo que lo hace adecuado para prototipos de asistentes en entornos simulados.
+- Generacion de datos de entrenamiento para destilacion: al ser un profesor especializado, puede generar trayectorias de alta calidad en ALFWorld que luego se usan para entrenar modelos mas pequenos o estudiantes generalistas.
+- Baseline en benchmarks de agentes: sirve como referencia de rendimiento para comparar metodos de RL o de destilacion en tareas de juegos de texto encarnados.
+- Estudio de consolidacion de capacidades: permite analizar como un profesor de dominio unico contribuye, junto a otros 5 profesores (math, code, instruction following, WebShop, SearchQA), a un estudiante que debe retener multiples habilidades sin olvido catastrofico.
+- Experimentos de RL con GRPO: el checkpoint y su receta sirven de punto de partida para reproducir ajustes GRPO en otros dominios de agentes de texto.
 
 ## Benchmarks y rendimiento
 
-La model card del base incluye resultados de benchmarks de lenguaje para Qwen3.5-4B. Se reproducen a continuación los valores disponibles en la información proporcionada (no se dispone de resultados específicos del fine-tune GRPO-ALFWorld):
-
-| Benchmark | Qwen3.5-4B | Qwen3.5-9B | Qwen3-30BA3B-Thinking-2507 | Qwen3-Next-80B-A3B-Thinking | GPT-OSS-20B | GPT-OSS-120B |
-|---|---|---|---|---|---|---|
-| MMLU-Pro | 79.1 | 82.5 | 80.9 | 82.7 | 74.8 | 80.8 |
-| MMLU-Redux | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
-
-No se han publicado en la información disponible resultados de benchmarks específicos del checkpoint GRPO-ALFWorld (tasas de éxito en ALFWorld, curvas de recompensa ni métricas de agente).
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card indica que el modelo se evalua sobre ALFWorld (140 partidas valid_seen en 6 categorias) mediante el script `eval_gpu.sh` del repositorio MOPD-Bench, pero no incluye cifras de tasa de exito ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 9,3 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 16-24 GB para contextos moderados.
-- En cuantización de 8 bits: alrededor de 5 GB de pesos; en 4 bits: alrededor de 2,5-3 GB, aunque no se distribuyen variantes cuantizadas oficiales en el repo.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en producción con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para FP16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 en FP16 con contexto limitado; en GPUs de 8-12 GB requiere cuantización.
-- Opciones de despliegue: transformers, vLLM, SGLang y KTransformers según la model card del base; llama.cpp/Ollama no están confirmados para esta arquitectura híbrida.
-- Latencia y throughput: no disponibles en la información proporcionada. La arquitectura híbrida con atención lineal busca reducir el coste de contextos largos, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: no disponible en la informacion. Como referencia general para un modelo de 4B en Safetensors (fp16/bf16), se suele requerir del orden de 8-10 GB de VRAM, pero este dato no esta confirmado en la ficha.
+- GPU recomendadas: no disponibles en la informacion. El script de evaluacion del repositorio MOPD-Bench usa `GPU_ID=0,1,2,3,4,5,6,7`, lo que sugiere despliegue multi-GPU para evaluacion, aunque no se especifica el modelo de GPU.
+- Cabe en GPU consumer: no confirmado en la informacion; por tamano de parametros (4B) es plausible en GPUs consumer de gama alta, pero no hay dato oficial.
+- Opciones de despliegue: transformers y vLLM, segun la model card. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Qwen3.5-4B-GRPO-ALFWorld (este) | 4,66B | 262K (ext. 1,01M) | Apache 2.0 | Agente RL sobre ALFWorld, multimodal |
-| Qwen3.5-4B-Base | 4B | 262K (ext. 1,01M) | Apache 2.0 | Base generalista multimodal |
-| Qwen3.5-9B | 9B | no disponible en el extracto | Apache 2.0 (presumible) | Base generalista multimodal de mayor tamaño |
-| GPT-OSS-20B | 20B | no disponible | no disponible | Modelo generalista de referencia en la tabla del base |
+| Modelo | Parametros | Dominio | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-GRPO-ALFWorld | 4B | ALFWorld (agente encarnado, hasta 50 turnos) | no disponible | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen3.5-2B-GRPO-ALFWorld | 2B | ALFWorld | no disponible | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen3.5-9B-GRPO-ALFWorld | 9B | ALFWorld | no disponible | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen/Qwen3.5-4B (base) | 4B | Generalista | no disponible | Apache 2.0 | Hugging Face (Qwen) |
 
-La comparación directa con alternativas especializadas en ALFWorld no está disponible en la información proporcionada. El checkpoint se distingue del base por el ajuste con GRPO, no por cambios arquitectónicos.
+La comparativa mas directa es con los otros dos profesores ALFWorld de la misma suite (2B y 9B) y con el modelo base Qwen3.5-4B sin ajuste GRPO. No se dispone de datos de rendimiento numerico para establecer diferencias cuantitativas entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el fine-tune con GRPO sobre ALFWorld puede degradar el rendimiento generalista del base en tareas ajenas al entorno de agente; conviene evaluarlo antes de usarlo fuera de ese dominio.
-- Sesgos: no se documentan análisis de sesgo específicos para este checkpoint; hereda los del base Qwen3.5, no cuantificados en la información disponible.
-- Riesgo de alucinación: presente como en cualquier LM; en tareas de agente puede manifestarse como acciones inválidas o planes que no se corresponden con el estado del entorno.
-- Idiomas: aunque el base soporta 201 idiomas, no se verifica que el fine-tune conserve esa cobertura; el entrenamiento en ALFWorld es predominantemente en inglés.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el checkpoint tiene 0 descargas y 0 likes, sin validación comunitaria.
-- No se distribuyen cuantizaciones oficiales; el despliegue en hardware limitado requiere cuantizar manualmente, con riesgo de degradar el comportamiento del agente.
-- La información sobre hiperparámetros de GRPO, dataset de entrenamiento y métricas de éxito en ALFWorld no está disponible, lo que dificulta la reproducibilidad.
-- El pipeline declarado es image-text-to-text, pero el entrenamiento en ALFWorld es textual; el uso multimodal no está validado en este checkpoint.
+- Especializacion estrecha: el modelo esta ajustado exclusivamente para ALFWorld; su rendimiento en tareas generales puede degradarse respecto al modelo base Qwen3.5-4B.
+- Riesgo de alucinacion en entornos fuera de dominio: al ser un profesor de dominio, puede generar acciones o razonamientos inconsistentes cuando se le presenta un entorno distinto a ALFWorld.
+- Sin datos de benchmarks publicados: no hay cifras oficiales de tasa de exito en la ficha, por lo que no se puede verificar su rendimiento real sin ejecutar la evaluacion.
+- Idiomas no especificados: la ficha de HF no lista idiomas soportados; no se garantiza cobertura multilingue.
+- Contexto no especificado: no se indica la longitud de contexto del modelo; el limite de 50 turnos es del entorno ALFWorld, no del contexto del modelo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen/Qwen3.5-4B y hereda sus condiciones; conviene revisar la licencia del modelo base.
+- Uso en produccion: el checkpoint esta pensado como artefacto de investigacion y profesor de destilacion, no como modelo de produccion generalista; su uso en produccion requeriria validacion adicional.
+- Recuento de parametros sin verificar: la ficha de HF advierte que el recuento de parametros no esta verificado, por lo que el tamano de 4B se basa en el nombre del modelo y no en una medicion oficial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mopdEvaluation/Qwen3.5-4B-GRPO-ALFWorld
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
-- Licencia: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Paper (arXiv): https://arxiv.org/abs/2612.36522
+- Project Page: https://aim-uofa.github.io/MOPD-Bench
+- Repositorio GitHub: https://github.com/aim-uofa/MOPD-Bench
+- Dataset y assets: https://huggingface.co/datasets/mopdEvaluation/mopd-data
+- Organizacion en Hugging Face: https://huggingface.co/mopdEvaluation

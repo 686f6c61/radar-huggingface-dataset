@@ -2,88 +2,96 @@
 
 ## Resumen
 
-Haas-ja-v1.0-sherpa-onnx-int8 es una exportación comunitaria a ONNX con cuantización INT8 del modelo de reconocimiento automático del habla Haas-ja-v1.0, desarrollado originalmente por Third Intelligence. Se trata de un transductor Parakeet-TDT offline para japonés que opera sobre audio mono a 16 kHz y cuya red de predicción sustituye la LSTM habitual por Kimi Delta Attention. Esta conversión, publicada por el usuario sakurasui, no está avalada por Third Intelligence y tiene como objetivo facilitar la inferencia en CPU x86_64 con sherpa-onnx sin modificar.
+Haas-ja-v1.0-sherpa-onnx-int8 es un paquete de reconocimiento automatico del habla (ASR) en japones distribuido como exportacion ONNX cuantizada a INT8 del modelo original third-intelligence/Haas-ja-v1.0, listo para funcionar sin modificaciones en sherpa-onnx. Se trata de una conversion no oficial de la comunidad (autor sakurasui), no avalada por Third Intelligence, que empaqueta el encoder, decoder, joiner y vocabulario en un repositorio de 0,9 GB.
 
-El paquete aplica cuantización MatMul INT8 de un solo archivo únicamente al encoder, mientras que el decoder y el joiner permanecen en float32. Según la model card, esta variante resulta aproximadamente cuatro veces más rápida que la versión cuantizada a 4 bits en CPU x86_64, con un CER comparable. El repositorio ocupa 0,9 GB y se distribuye bajo licencia Apache 2.0.
+El modelo subyacente es un transductor Parakeet-TDT de 615,8 M de parametros con encoder FastConformer y red de prediccion basada en Kimi Delta Attention en lugar de LSTM, entrenado sobre ReazonSpeech, YODAS y datos internos. En la evaluacion asr-ja-bench del autor original reporta un CER estricto del 6,12 %, el mejor entre los modelos abiertos que evaluaron.
 
-La relevancia de esta ficha radica en que permite desplegar un ASR japonés de calidad en entornos sin GPU, algo poco habitual en modelos de este tipo, y en que documenta con precisión las diferencias de comportamiento respecto al modelo original en NeMo.
+Su relevancia actual radica en que permite ejecutar ASR japones de alta calidad en CPU x86_64 sin GPU: la cuantizacion MatMul INT8 del encoder consigue un CER comparable al build de 4 bits (~19,5 % frente a 19,6 % en un conjunto interno de pruebas) con una latencia mediana por segmento de 45 ms frente a 180 ms.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transductor Parakeet-TDT (FastConformer encoder + Kimi Delta Attention prediction network + joint network) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo offline de utterance completa; segmentar por silencios con VAD) |
-| Tipos de cuantizacion | INT8 (MatMul, solo encoder); decoder y joiner en float32 |
-| Idiomas soportados | japones (ja) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transductor Parakeet-TDT (encoder FastConformer + red de prediccion con Kimi Delta Attention + joint network); exportado a ONNX |
+| Parametros totales | 615,8 M (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo offline de contexto completo; se recomienda segmentar audio largo con VAD) |
+| Tipos de cuantizacion | INT8 (MatMul, archivo unico) en el encoder; decoder y joiner en float32 |
+| Idiomas soportados | Japones (ja) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (encoder.int8.onnx, decoder.onnx, joiner.onnx) + tokens.txt |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transductor TDT (Token-and-Duration Transducer) de la familia Parakeet, con encoder FastConformer y una red de predicción que emplea Kimi Delta Attention en lugar de LSTM. La exportación mantiene esa topología en tres grafos ONNX separados: encoder (839 MB, INT8), decoder (15 MB, float32) y joiner (12 MB, float32). El vocabulario consta de 3.072 tokens más el token `<blk>`. La conversión sigue el pipeline de oboroge0 y es compatible con sherpa-onnx 1.13.4 o superior mediante la ruta de metadatos `nemo_transducer` / `#tdt`, con estado aplanado de forma `(2, B, 20480)`.
+El modelo sigue el diseno de NVIDIA Parakeet-TDT: un encoder FastConformer (convoluciones y atencion) seguido de un decoder Token-and-Duration Transducer que predice tanto tokens como duraciones, y una joint network que combina ambos. La particularidad de Haas-ja-v1.0 es que la red de prediccion sustituye el LSTM habitual por Kimi Delta Attention, un mecanismo de atencion lineal. El paquete exportado mantiene el decoder y el joiner en float32 y cuantiza solo el encoder a INT8 mediante cuantizacion MatMul en un unico archivo, usando el pipeline de conversion de oboroge0/Haas-ja-v1.0-onnx-quantized compatible con sherpa-onnx 1.13.4+ (ruta de metadatos nemo_transducer / #tdt con estado aplanado (2, B, 20480)).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación o ajuste del modelo original en la información proporcionada. La model card remite a la ficha del modelo base de Third Intelligence para esos detalles, e indica que las características log-mel se calculan con kaldi-native-fbank en sherpa-onnx, lo que puede producir transcripciones ligeramente distintas a las del modelo PyTorch/NeMo original aun con CER comparable.
+El entrenamiento del modelo original se realizo sobre ReazonSpeech, espnet/yodas y datos internos de Third Intelligence. No se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento, composicion detallada del dataset ni si se aplico RLHF/DPO (en un modelo ASR estos ultimos no son aplicables de forma estandar). La conversion comunitaria no reentrena pesos: solo transforma y cuantiza.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japonés sobre audio mono a 16 kHz.
-- Decodificación offline de utterance completa (no streaming).
-- Salida de transcripción en texto plano con vocabulario de 3.072 tokens.
-- Inferencia en CPU x86_64 mediante sherpa-onnx, sin dependencia de GPU.
-- Compatibilidad con la API `OfflineRecognizer.from_transducer` de sherpa-onnx.
-- No incluye phrase boosting ni vocabulario personalizado en esta exportación.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades multimodales más allá del audio de entrada.
+- Reconocimiento automatico del habla en japones, en modo offline (procesa la totalidad del audio de entrada).
+- Entrada de audio de 16 kHz mono, con extraccion de caracteristicas log-mel de 128 dimensiones mediante kaldi-native-fbank.
+- Transcripcion con puntuacion y simbolos, normalizable mediante NFKC.
+- Vocabulario de 3.072 tokens mas el token `<blk>`.
+- Ejecucion en CPU x86_64 con sherpa-onnx (probado en Windows x86_64 con 4 hilos).
+- No soporta phrase boosting ni vocabulario personalizado en esta exportacion.
+- No es un modelo de texto generativo: no tiene tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en japonés: se segmenta el audio por silencios con un VAD y se decodifica cada segmento con sherpa-onnx en CPU, lo que permite procesar horas de audio en servidores sin GPU.
-- Subtitulado por lotes de archivos multimedia japoneses: el pipeline offline encaja en tareas de postproducción donde la latencia no es crítica y se prioriza el rendimiento por hora de audio.
-- Indexación y búsqueda de contenido hablado: transcripción masiva de archivos de audio para alimentar motores de búsqueda o sistemas de recuperación de información en japonés.
-- Asistentes de voz en dispositivos edge: al ejecutarse en CPU x86_64 con un encoder INT8 de 839 MB, puede desplegarse en mini-PC o portátiles sin GPU dedicada.
-- Accesibilidad y documentación: generación de transcripciones para personas con discapacidad auditiva en contenidos en japonés, con procesamiento local que evita enviar audio a servicios externos.
-- Investigación en ASR japonés: sirve como referencia cuantizada para comparar CER frente al modelo NeMo original y evaluar el impacto de la cuantización INT8 en la precisión.
+- Transcripcion de reuniones y entrevistas en japones: el modelo procesa audio de 16 kHz mono offline; para grabaciones largas se segmenta el audio en silencios con un VAD y se decodifica cada segmento, obteniendo transcripciones con CER bajo en habla formal.
+- Subtitulado de videos y directos: con una latencia mediana de 45 ms por segmento en CPU, es viable generar subtitulos casi en tiempo real sobre segmentos cortos (hasta 6 s) en equipos sin GPU.
+- Procesamiento por lotes en servidores sin GPU: al ejecutarse en CPU x86_64 con sherpa-onnx, permite transcribir grandes volumenes de audio archivado en infraestructura estandar sin coste de GPU.
+- Aplicaciones de escritorio y edge en japones: el paquete de 0,9 GB y la inferencia en CPU lo hacen adecuado para integrarse en herramientas locales de dictado o notas de voz.
+- Analisis de contenido audiovisual japonés: transcripcion de podcasts, clases o streams para posterior indexacion y busqueda textual.
+- Pipelines de accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en contenido en japones, ejecutandose en el propio dispositivo o en un servidor modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente afirma que la variante INT8 es aproximadamente cuatro veces más rápida que la cuantizada a 4 bits en CPU x86_64, con CER comparable, pero no proporciona cifras absolutas de CER ni de latencia.
+Evaluacion interna del exportador sobre 421 segmentos VAD de cuatro videos de highlights en japones (habla informal y rapida, con musica de fondo y algo de canto). CER frente a transcripciones ciegas de referencia, tras normalizacion NFKC y eliminacion de puntuacion, espacios y simbolos. sherpa-onnx 1.13.4, AMD Ryzen 9 9950X, 4 hilos.
+
+| Build | CER, segmentos hasta 6 s / 15 s | Latencia mediana por segmento |
+|---|---:|---:|
+| Este repositorio (encoder MatMul int8) | 19,5 % / 16,2 % | 45 ms |
+| Build de 4 bits de oboroge0 | 19,6 % / 16,3 % | 180 ms |
+
+El autor advierte que este es un conjunto de prueba interno pequeno (diez ventanas), no un benchmark, y que la velocidad se midio en una sola CPU. Este build no se reevaluo en asr-ja-bench. El modelo original reporta un CER estricto del 6,12 % en asr-ja-bench (cinco conjuntos de prueba publicos japoneses), el mejor de los modelos abiertos evaluados por Third Intelligence.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia está pensada para CPU. El paquete completo ocupa 0,9 GB en disco.
-- GPU recomendadas: no disponibles; el modelo se distribuye como exportación ONNX para sherpa-onnx en CPU.
-- CPU: probado en Windows x86_64 con sherpa-onnx 1.13.4; se recomienda un procesador con soporte de instrucciones vectoriales para aprovechar la cuantización MatMul INT8.
-- Memoria RAM: no disponible de forma explícita; el encoder INT8 de 839 MB más los grafos float32 requieren un margen modesto, aunque la cifra exacta no se documenta.
-- Despliegue: sherpa-onnx (versión 1.13.4 o superior) con `model_type="nemo_transducer"` y `feature_dim=128`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; solo se indica la mejora relativa de aproximadamente 4x frente a la variante de 4 bits.
+- VRAM: no requiere GPU; pensado para inferencia en CPU. El repositorio ocupa 0,9 GB en disco (encoder.int8.onnx 839 MB, decoder.onnx 15 MB, joiner.onnx 12 MB, tokens.txt 28 KB).
+- GPU recomendadas: no aplica para este export; el modelo original en PyTorch/NeMo puede ejecutarse en GPU, pero esta conversion esta orientada a CPU.
+- Cabe en cualquier CPU x86_64 moderna; probado en AMD Ryzen 9 9950X con 4 hilos. No se han publicado requisitos minimos de RAM.
+- Opciones de despliegue: sherpa-onnx 1.13.4+ (libreria sherpa_onnx, API OfflineRecognizer.from_transducer con model_type="nemo_transducer" y feature_dim=128). No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un modelo ASR ONNX).
+- Latencia y throughput: latencia mediana de 45 ms por segmento (hasta 6 s de audio) en Ryzen 9 9950X con 4 hilos; aproximadamente 4 veces mas rapido que el build de 4 bits en CPU x86_64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / modo | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Haas-ja-v1.0-sherpa-onnx-int8 | no disponible | offline (utterance completa) | ~4x más rápido que la variante 4-bit en CPU x86_64, CER comparable (sin cifras) | Apache 2.0 | Hugging Face, sherpa-onnx |
-| third-intelligence/Haas-ja-v1.0 | no disponible | offline (utterance completa) | modelo original en PyTorch/NeMo, requiere GPU | Apache 2.0 | Hugging Face |
-| oboroge0/Haas-ja-v1.0-onnx-quantized | no disponible | offline (utterance completa) | variante ONNX cuantizada de referencia, base del pipeline de conversión | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento numérico con otras alternativas de ASR japonés.
+| Haas-ja-v1.0-sherpa-onnx-int8 (este) | 615,8 M | Offline, contexto completo, requiere VAD para audio largo | CER 19,5 %/16,2 % en prueba interna; 45 ms/segmento en CPU | Apache-2.0 | Hugging Face, ONNX para sherpa-onnx |
+| oboroge0/Haas-ja-v1.0-onnx-quantized (4 bits) | 615,8 M | Offline, mismo pipeline | CER 19,6 %/16,3 % en la misma prueba; 180 ms/segmento en CPU | Apache-2.0 | Hugging Face, ONNX para sherpa-onnx |
+| third-intelligence/Haas-ja-v1.0 (original) | 615,8 M | Offline, NeMo/PyTorch | CER estricto 6,12 % en asr-ja-bench | Apache-2.0 | Hugging Face, pesos PyTorch/NeMo |
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente offline: no soporta streaming y requiere segmentar el audio largo por silencios con un VAD antes de decodificar.
-- Las características log-mel se calculan con kaldi-native-fbank en sherpa-onnx, por lo que las transcripciones pueden diferir de las del modelo PyTorch/NeMo original aunque el CER global sea comparable.
-- No incluye phrase boosting ni vocabulario personalizado presentes en el modelo original.
-- Solo soporta japonés; no hay capacidades multilingües.
-- Es una conversión no oficial de la comunidad: Third Intelligence no avala este paquete.
-- Riesgo de errores de transcripción en audio con ruido, acentos marcados o solapamiento de hablantes; no se documentan sesgos específicos en la información disponible.
-- Licencia Apache 2.0, que permite uso comercial, pero se debe conservar el aviso de atribución a Third Intelligence y citar el trabajo original.
-- Aplican también todas las limitaciones recogidas en la model card del modelo base.
+- Solo offline (contexto completo): el audio largo debe dividirse en silencios (por ejemplo con un VAD) antes de decodificar.
+- Las caracteristicas difieren de NeMo: sherpa-onnx calcula log-mel con kaldi-native-fbank, por lo que las transcripciones pueden diferir ligeramente del modelo original en PyTorch/NeMo aunque el CER global sea comparable.
+- Sin phrase boosting: el vocabulario personalizado del modelo original no forma parte de esta exportacion.
+- Conversion no oficial de la comunidad: Third Intelligence no avala este paquete; todas las limitaciones de la model card original aplican tambien.
+- Solo japones: no soporta otros idiomas.
+- Riesgo de errores en habla informal, rapida, con musica de fondo o canto: el CER en la prueba interna con esas condiciones sube hasta el 19,5 % (segmentos hasta 6 s).
+- La evaluacion interna es pequena (421 segmentos, diez ventanas) y no sustituye a un benchmark; la velocidad se midio en una unica CPU.
+- Licencia Apache-2.0: permite uso comercial, pero exige atribucion a Third Intelligence y conservar LICENSE y NOTICE.
 
 ## Enlaces
 
-- [sakurasui/Haas-ja-v1.0-sherpa-onnx-int8 en Hugging Face](https://huggingface.co/sakurasui/Haas-ja-v1.0-sherpa-onnx-int8)
-- [third-intelligence/Haas-ja-v1.0 (modelo base)](https://huggingface.co/third-intelligence/Haas-ja-v1.0)
-- [oboroge0/Haas-ja-v1.0-onnx-quantized (pipeline de conversión)](https://huggingface.co/oboroge0/Haas-ja-v1.0-onnx-quantized)
-- [sherpa-onnx (repositorio oficial)](https://github.com/k2-fsa/sherpa-onnx)
+- Repositorio en Hugging Face: https://huggingface.co/sakurasui/Haas-ja-v1.0-sherpa-onnx-int8
+- Modelo original: https://huggingface.co/third-intelligence/Haas-ja-v1.0
+- Organizacion Third Intelligence: https://huggingface.co/third-intelligence
+- Repositorio GitHub: https://github.com/third-intelligence/Haas-ASR
+- Blog de lanzamiento: https://third-intelligence.com/ja/posts/haas-ja-v1-release
+- Demo: https://third-intelligence-haas-ja-v1-0.hf.space/longform
+- Pipeline de conversion de referencia: https://huggingface.co/oboroge0/Haas-ja-v1.0-onnx-quantized
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Dataset de evaluacion: https://huggingface.co/datasets/third-intelligence/asr-ja-bench

@@ -2,98 +2,105 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-liberated-GGUF es una coleccion de conversiones GGUF v3 y derivados con entrenamiento consciente de cuantizacion (QAT) del modelo NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario mrsirg97-rgb y derivado a su vez del checkpoint original de Mistral. Se trata de un modelo de arquitectura MoE (mezcla de expertos) de aproximadamente 95.200 millones de parametros totales con unos 7.000 millones activos por token, orientado a tareas conversacionales y de imagen-texto, y distribuido bajo la licencia Mistral 5 Ecosystem Open-Weight License.
+NemoChonk-Nano-95B-A7B-Preview-liberated-GGUF es un repositorio de conversiones a formato GGUF y derivados con entrenamiento consciente de cuantizacion (QAT) del modelo `mrsirg97-rgb/NemoChonk-Nano-95B-A7B-Preview-liberated-kl3`, a su vez derivado de `mistralai/NemoChonk-Nano-95B-A7B-Preview`. El autor del repositorio es `mrsirg97-rgb` y el modelo original pertenece a Mistral, distribuido bajo la Mistral 5 Ecosystem Open-Weight License. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) de 95,2 mil millones de parametros totales con aproximadamente 7 mil millones activos por token (denominacion A7B), orientado a tareas conversacionales y de imagen-texto.
 
-La relevancia de esta ficha radica en que el repositorio no contiene un unico archivo, sino dos variantes optimizadas para hardware muy distinto: una build MXFP4 casi sin perdida (54,50 GiB) pensada para Strix Halo, Apple Silicon de 64 GB o dos GPU de 32 GB, y una build IQ1_M con QAT triple precision (28,86 GiB, reducible a 25,31 GiB con overlay Q5_K) disenada para caber al 100 % en una unica RTX 5090 de 32 GB. El autor reporta una reduccion del 70,6 % en la divergencia KL de cuantizacion respecto a la cuantizacion naive, manteniendo decodificacion especulativa MTP inline con una tasa de aceptacion del 50-62 %.
+La relevancia de este repositorio radica en que ofrece compilaciones GGUF v3 nativas para la arquitectura Mistral 5 (`general.architecture = "mistral5"`), pensadas para el runtime `libosmos` v0.35.0 o superior, con dos variantes de cuantizacion claramente diferenciadas: una version `MXFP4` sin perdida de 54,50 GiB y una version `IQ1_M` con QAT de triple precision de 28,86 GiB que cabe integramente en una unica GPU de 32 GB (RTX 5090). El repositorio incluye ademas un codificador visual Pixtral de 30 capas compartido (`mmproj`) en BF16 de 3,11 GiB.
 
-El modelo soporta 46 idiomas, vision mediante un codificador Pixtral de 30 capas compartido entre ambas builds, y contexto extensible hasta 1M de tokens en la variante IQ1_M con cache KV cuantizada a Q4_0.
+La propuesta tecnica destaca por un mapeo de precision por capa obtenido mediante un barrido de sensibilidad KL por bloque sobre los 28 bloques MoE del tronco, combinado con entrenamiento STE (straight-through estimator) por experto y entrenamiento consciente de la cache KV en `Q4_0`, lo que permite reducir la perplexidad de cuantizacion de 8,96 a 6,23 en el conjunto de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura nativa `mistral5`, con atencion DSA y torre de vision Pixtral de 30 capas) |
-| Parametros totales | ~95.200 millones (95,2B) |
-| Parametros activos | ~7.000 millones (A7B, segun nombre del modelo; cifra no verificada en la model card) |
-| Longitud de contexto | Hasta 1M tokens en la build IQ1_M con cache KV Q4_0 (contexto nativo no disponible) |
-| Tipos de cuantizacion | MXFP4 (bit-exact OCP), MXFP8, BF16, Q8_0, Q5_K, Q4_K, Q4_0 (cache KV), Q2_0, IQ1_M |
-| Idiomas soportados | 46 idiomas: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
+| Arquitectura | Transformer MoE (Mistral 5, `general.architecture = "mistral5"`), con atencion DSA y torre visual Pixtral de 30 capas |
+| Parametros totales | 95,2 B (dato de la model card; el recuento de parametros del repo figura como no verificado) |
+| Parametros activos | Aproximadamente 7 B (denominacion A7B) |
+| Longitud de contexto | Hasta 1 M tokens con `--kv-q4` en la variante IQ1_M (segun la model card) |
+| Tipos de cuantizacion | MXFP4 (expertos sin perdida), MXFP8/UE8M0 (densas), BF16 (GDP/latent/embed/lm_head), Q2_0, IQ1_M, Q4_0 (cache KV), Q4_K (token_embd), Q5_K y Q8_0 (overlays de densas) |
+| Idiomas soportados | 50 idiomas: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
 | Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`) |
-| Formato de pesos | GGUF v3 (multi-shard), con archivo `mmproj` separado para vision |
+| Formato de pesos | GGUF v3 (multipartito, con `mmproj` separado para vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una arquitectura MoE de 28 bloques de tronco con 14.336 expertos enrutados y 8 capas de atencion DSA, con un codificador de vision Pixtral de 30 capas en BF16/F32 que se distribuye como archivo `mmproj` independiente y compartido por ambas builds. La build MXFP4 conserva el tronco en MXFP4 bit-exacto con proyecciones densas en MXFP8/BF16, mientras que la build IQ1_M aplica un mapa de precision por bloques derivado de un barrido de sensibilidad KL por bloque (captura imatrix estratificada de 524K tokens): 2 bloques en MXFP4 sin perdida (B13, B14), 4 bloques en Q2_0 con QAT STE por experto (B10, B12, B17, B22) y 22 bloques en IQ1_M (1,75 bpw), mas MTP inline en IQ1_M.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) con 28 bloques en el tronco, 14.336 expertos enrutados y 8 capas de atencion DSA (probablemente alguna variante de atencion dispersa o de estado lineal, el acronimo no se desarrolla en la informacion disponible). Incluye proyecciones GDP y DSA, FFN densas, `shared_experts` y prediccion multi-token (MTP) en linea de 3 tokens. La torre visual es un codificador Pixtral de 30 capas en BF16/F32, compartido entre ambas compilaciones.
 
-El entrenamiento QAT de la variante IQ1_M se realizo en 288 pasos sobre 2,62M tokens con destilacion de logprobs top-32 del profesor `kl3`, incluyendo entrenamiento consciente de cache KV Q4_0 (fake-quant STE sobre K y V en las 8 capas DSA) y QAT denso de profundidad completa sobre 312 modulos (rank=32, alpha=64, 65,2M parametros). El autor reporta que la divergencia KL del paso 0 de cuantizacion se reduce un 70,6 % (PPL `kl_text` de 8,96 a 6,23; KL `held` de 0,642 a 0,264). Los routers, normas, `lm_head` y la torre de vision permanecen sin tocar. La decodificacion especulativa MTP inline de 3 tokens se preserva con una aceptacion del 50-62 %.
+El entrenamiento QAT de la variante `IQ1_M` se realizo en 288 pasos sobre 2,62 millones de tokens, con captura de imatrix estratificada de 524.000 tokens. El proceso parte de un barrido de sensibilidad KL por bloque que revelo una dispersion de 6,7x entre bloques, con picos en la cresta media del tronco (B14 = 0,02280 KL, B13 = 0,01664, B12 = 0,01366, B10 = 0,01122) y en los bloques emparejados DSA (B17, B22). A partir de ese mapa se asigno precision por capa: 2 bloques en MXFP4 sin perdida (B13, B14), 4 bloques en Q2_0 con QAT STE por experto (B10, B12, B17, B22, con rango 16 y alpha 32, 318,8 M de parametros STE) y 22 bloques en IQ1_M (1,75 bpw). Ademas se aplico QAT denso y latente en profundidad completa sobre 312 modulos (rango 32, alpha 64, 65,2 M de parametros) y entrenamiento consciente de cache KV en Q4_0 sobre las 8 capas DSA. Los routers, normas, `lm_head` y la torre Pixtral permanecen sin tocar.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en 46 idiomas.
-- Razonamiento y matemáticas (capacidad inferida de la arquitectura; sin benchmarks publicados en la informacion disponible).
-- Generacion y comprension de codigo (capacidad inferida; sin datos especificos).
-- Vision multimodal imagen-texto mediante el codificador Pixtral de 30 capas (`mmproj` en BF16).
-- Decodificacion especulativa MTP inline de 3 tokens con aceptacion del 50-62 %.
-- Contexto largo extensible hasta 1M tokens en la build IQ1_M con cache KV Q4_0.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno con contexto muy largo (hasta 1 M tokens con cache KV en Q4_0).
+- Comprension de imagen y texto (pipeline `image-text-to-text`) mediante el codificador Pixtral de 30 capas.
+- Razonamiento y generacion de codigo (capacidad inferida de la categoria Mistral Large; no se detallan benchmarks en la informacion disponible).
+- Soporte multilingue en 50 idiomas, incluidos espanol, catalan no listado pero si ga, y una cobertura amplia de lenguas indoeuropeas y asiaticas.
+- Prediccion multi-token (MTP) en linea de 3 tokens, que habilita decodificacion especulativa con ganancias de hasta 276 tok/s en S=1.
+- Compatibilidad con el runtime `libosmos` v0.35.0+ y con el formato GGUF v3 nativo de Mistral 5.
+- No se menciona soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en local: la build IQ1_M cabe entera en una RTX 5090 de 32 GB (25,76 GiB en vivo con contexto de 32K) y procesa imagenes con el `mmproj` Pixtral, lo que permite desplegar un asistente que responde a capturas de pantalla o documentos escaneados sin salir del equipo.
-- Analisis de documentos largos con contexto extendido: con cache KV Q4_0 y hasta 1M tokens de contexto, el modelo puede resumir o consultar contratos, informes o bases de codigo extensas en una sola pasada, algo inviable en modelos de contexto corto.
-- Atencion al cliente multilingue: los 46 idiomas soportados permiten atender consultas en espanol, ingles, arabe, hindi, tailandes, etc. desde un unico checkpoint, reduciendo el coste de mantener varios modelos por idioma.
-- Generacion de codigo asistida en estaciones de trabajo: al ejecutarse en una GPU consumer con decodificacion especulativa MTP, es viable integrarlo en editores o CLIs locales para autocompletado y refactorizacion sin depender de APIs externas.
-- Investigacion en cuantizacion y QAT: el repositorio documenta el mapa de sensibilidad KL por bloque y la progresion de entrenamiento, lo que lo convierte en una referencia practica para estudiar cuantizacion extrema (1,75 bpw) con destilacion de profesor.
-- Despliegue en hardware de memoria unificada: la build MXFP4 (50,9-51,9 GiB con overlay) esta pensada para Strix Halo de 64-128 GB y Apple Silicon de 64 GB o mas, escenarios donde no hay GPU dedicada pero si memoria compartida amplia.
-- Procesamiento por lotes en servidor con dos GPU: la variante MXFP4 puede repartirse en 2x 32 GB, permitiendo servir peticiones concurrentes con fidelidad casi identica al modelo original.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1 M tokens en la variante IQ1_M con `--kv-q4`, lo que permite mantener historiales largos de cliente sin truncar y con una huella de cache KV de unos 3,0 GiB.
+- Asistentes multimodales en local: gracias al codificador Pixtral de 30 capas y a la compilacion GGUF, se puede desplegar un asistente que responda a capturas de pantalla o documentos escaneados en una unica RTX 5090 con la variante IQ1_M (25,31 GiB con overlay Q5_K).
+- Generacion de codigo en entornos sin conexion: la variante MXFP4 de 54,50 GiB o la IQ1_M de 28,86 GiB permiten ejecutar el modelo en estaciones de trabajo con 2x RTX 5090 o en Strix Halo de 64-128 GB, sin depender de API externas.
+- Procesamiento de documentos largos en idiomas europeos: la cobertura de 50 idiomas y el contexto de 1 M tokens lo hacen adecuado para resumen y extraccion sobre contratos, informes o expedientes en espanol, frances, aleman o portugues.
+- Investigacion sobre cuantizacion QAT: el repositorio documenta el mapeo de precision por capa y las metricas KL, lo que lo convierte en una referencia practica para estudiar tecnicas de cuantizacion consciente de sensibilidad y de cache KV.
+- Despliegue en Apple Silicon: la variante MXFP4 (51,9 GiB con overlay Q8_0) cabe en equipos con 64 GB de memoria unificada, lo que permite ejecutar el modelo en portatiles Mac de gama alta.
+- Evaluacion comparativa de decodificacion especulativa: el MTP en linea de 3 tokens y los datos de throughput (hasta 589,5 tok/s en S=8 con 2x RTX 5090) sirven para medir el impacto de la decodificacion especulativa en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica metricas de la progresion del QAT medida contra el profesor `kl3`:
+La model card incluye datos de progresion del QAT en terminos de perplexidad y divergencia KL, no benchmarks estandar (MMLU, HumanEval, GSM8K). Los datos disponibles son:
 
-| Etapa | `kl_text` PPL [Q4-KV] / [FP-KV] | `kl_text` KL | `held` PPL [Q4-KV] | `held` KL [Q4-KV] / [FP-KV] |
-|---|---:|---:|---:|---:|
-| `kl3` sin perdida (54,50 GiB) | 5,6321 | 0,0000 | 9,0209 | 0,0000 |
-| Step 0 PTQ | 8,9595 / 8,9537 | 0,5199 | 10,4535 | 0,6423 / 0,6404 |
+| Metrica | Valor |
+|---|---|
+| `kl_text` PPL antes del QAT (Step-0) | 8,96 |
+| `kl_text` PPL tras QAT (288 pasos) | 6,23 |
+| Reduccion de KL en Step-0 | -70,6 % |
+| `held` KL antes del QAT | 0,642 |
+| `held` KL tras QAT | 0,264 |
+| Throughput IQ1_M, S=1 drafted (1x RTX 5090) | 216,9 tok/s |
+| Throughput IQ1_M, S=8 plain (1x RTX 5090) | 521,7 tok/s |
+| Throughput IQ1_M, S=1 drafted multi-turno (1x RTX 5090) | 290,4 tok/s |
+| Throughput MXFP4, S=1 drafted (2x RTX 5090) | 276,0 tok/s |
+| Throughput MXFP4, S=8 plain (2x RTX 5090) | 589,5 tok/s |
+| Impacto de `Q4_K` en `token_embd` | +0,00001 KL (6,2350 vs 6,2351 con Q8_0) |
 
-La model card indica que la build IQ1_M reduce el KL del paso 0 en un 70,6 % (`kl_text` PPL de 8,96 a 6,23; `held` KL de 0,642 a 0,264), pero la tabla detallada de etapas posteriores no aparece completa en la informacion proporcionada.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para la build MXFP4: 54,50 GiB en base; 51,9 GiB con overlay Q8_0; 50,9 GiB con overlay Q5_K. El `mmproj` de vision anade 3,11 GiB si se usa multimodalidad.
-- VRAM para la build IQ1_M: 28,86 GiB en base; 25,31 GiB con overlay Q5_K (25,76 GiB en vivo en RTX 5090 con contexto de 32K); 26,32 GiB con overlay Q8_0.
-- GPU recomendadas: 1x RTX 5090 (32 GB) para la build IQ1_M al 100 % residente; 2x RTX 5090 (32 GB cada una) para la build MXFP4; Strix Halo de 64-128 GB y Apple Silicon de 64 GB o mas para MXFP4.
-- Cabe en GPU consumer: si, en RTX 5090 para la variante IQ1_M; no en GPU de 24 GB sin offloading.
-- Opciones de despliegue: `libosmos` v0.32.2+ (runtime nativo del autor para GGUF `mistral5`); no se mencionan vLLM, llama.cpp, Ollama ni TGI como compatibles en la informacion disponible.
-- Latencia y throughput: no disponibles. La decodificacion especulativa MTP inline de 3 tokens con aceptacion del 50-62 % reduce el numero de pasos de decodificacion, pero no se publican tokens por segundo.
+- Variante MXFP4: 54,50 GiB base; 51,9 GiB con overlay Q8_0; 50,9 GiB con overlay Q5_K. Pensada para Strix Halo de 64-128 GB, Apple Silicon de 64 GB o superior y configuraciones de 2x GPU de 32 GB (2x RTX 5090).
+- Variante IQ1_M: 28,86 GiB base; 25,31 GiB con overlay Q5_K; 26,32 GiB con overlay Q8_0. Cabe integramente en una unica RTX 5090 de 32 GB, con 25,76 GiB de VRAM en vivo a 32K de contexto.
+- Codificador visual: 3,11 GiB adicionales en BF16 si se usa la parte multimodal.
+- Cache KV: hasta 1 M de contexto en aproximadamente 3,0 GiB con `--kv-q4` en la variante IQ1_M.
+- Opciones de despliegue: runtime `libosmos` v0.35.0 o superior (unico runtime mencionado en la informacion disponible). No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Throughput estimado: hasta 216,9 tok/s (S=1 drafted) y 521,7 tok/s (S=8 plain) en una RTX 5090 con IQ1_M; hasta 276,0 tok/s (S=1 drafted) y 589,5 tok/s (S=8 plain) en 2x RTX 5090 con MXFP4.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de este modelo ni de cifras de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A nivel estructural, las alternativas de la misma categoria serian otros modelos MoE de ~95B totales con ~7B activos bajo licencia abierta, pero no se aportan mediciones que permitan contrastarlos.
+No se dispone de datos comparativos con modelos de la misma categoria en la informacion proporcionada. La unica referencia interna es el modelo base `mrsirg97-rgb/NemoChonk-Nano-95B-A7B-Preview-liberated-kl3` y el original `mistralai/NemoChonk-Nano-95B-A7B-Preview`, de los que este repositorio es una conversion GGUF y una derivacion QAT respectivamente.
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-liberated-GGUF | ~95,2B totales / ~7B activos | hasta 1M (IQ1_M, KV Q4_0) | Mistral 5 Ecosystem Open-Weight | GGUF en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Nano-95B-A7B-Preview (Mistral) | 95,2 B totales / ~7 B activos | no disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
+| NemoChonk-Nano-95B-A7B-Preview-liberated-kl3 | 95,2 B totales / ~7 B activos | no disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
+| Este repositorio (GGUF) | 95,2 B totales / ~7 B activos | hasta 1 M tokens con `--kv-q4` | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La build IQ1_M usa cuantizacion de 1,75 bpw en 22 de los 28 bloques del tronco: aunque el QAT mitiga la perdida, se trata de una compresion extrema y la fidelidad frente al modelo original no es total (PPL `kl_text` de 6,23 frente a 5,63 del `kl3` sin perdida).
-- La licencia Mistral 5 Ecosystem Open-Weight License impone condiciones adicionales (`license: other`): es obligatorio revisar `LICENSE.md` antes de cualquier uso comercial, y no es una licencia permisiva tipo Apache 2.0.
-- El repositorio es un derivado de terceros (mrsirg97-rgb) sobre un checkpoint de Mistral; el autor del modelo original no avala estas conversiones.
-- El despliegue depende de `libosmos` v0.32.2+, un runtime especifico del autor; la compatibilidad con llama.cpp, vLLM u Ollama no esta confirmada, lo que limita la portabilidad.
-- El contexto de 1M tokens solo se alcanza en la variante IQ1_M con cache KV Q4_0; el contexto nativo del modelo base no se documenta.
-- El recuento de parametros aparece marcado como "sin verificar" en los metadatos de Hugging Face, por lo que las cifras de tamano deben tratarse con cautela.
-- No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni evaluaciones de sesgo o alucinacion en la informacion disponible.
-- El soporte de tool calling y de agentes no esta documentado; no debe asumirse en produccion sin validacion previa.
-- El repositorio ocupa 103,1 GB por incluir ambas builds y overlays; el espacio en disco necesario para descargarlo completo es elevado.
+- El recuento de parametros del repositorio figura como no verificado; el dato de 95,2 B proviene de la model card y no debe usarse para inferir tamano de pesos o VRAM.
+- La licencia es Mistral 5 Ecosystem Open-Weight License, con condiciones especificas que deben revisarse antes de cualquier uso comercial; no es una licencia permisiva generica.
+- La cuantizacion agresiva (IQ1_M a 1,75 bpw en 22 bloques) implica una perdida de calidad medible: la perplexidad de cuantizacion pasa de 8,96 a 6,23, aunque el impacto en tareas concretas no se detalla.
+- La cache KV en Q4_0 introduce una degradacion adicional no cuantificada de forma independiente en la informacion disponible.
+- El repositorio esta orientado exclusivamente al runtime `libosmos`; no se confirma compatibilidad con otras herramientas de inferencia, lo que limita su portabilidad.
+- El modelo esta marcado como "Preview" y con fecha de creacion en 2026, por lo que su soporte y mantenimiento a largo plazo no estan garantizados.
+- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
+- El soporte de tool calling y de agentes multi-paso no se menciona explicitamente, por lo que no debe asumirse en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mrsirg97-rgb/NemoChonk-Nano-95B-A7B-Preview-liberated-GGUF
-- Modelo base (derivado `kl3`): https://huggingface.co/mrsirg97-rgb/NemoChonk-Nano-95B-A7B-Preview-liberated-kl3
+- Modelo base (derivado kl3): https://huggingface.co/mrsirg97-rgb/NemoChonk-Nano-95B-A7B-Preview-liberated-kl3
 - Modelo original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Runtime `libosmos` (GitHub): https://github.com/mrsirg97-rgb/libosmos
-- Licencia: `LICENSE.md` dentro del repositorio de Hugging Face
+- Runtime libosmos: https://github.com/mrsirg97-rgb/libosmos
+- Licencia (LICENSE.md en el repositorio): https://huggingface.co/mrsirg97-rgb/NemoChonk-Nano-95B-A7B-Preview-liberated-GGUF/blob/main/LICENSE.md

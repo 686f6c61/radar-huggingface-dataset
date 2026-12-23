@@ -5,7 +5,7 @@
   "author": "ambarQ-models",
   "url": "https://huggingface.co/ambarQ-models/ambarq-models",
   "created_at": "2026-10-15T16:17:45.000Z",
-  "updated_at": "2026-12-19T14:35:48.000Z",
+  "updated_at": "2026-12-22T22:01:35.000Z",
   "license": "per-file-see-license-md",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "feature-extraction"
   ],
   "likes": 1,
-  "downloads_30d": 10145,
+  "downloads_30d": 10379,
   "trending_score": 0,
   "parameters": 278042881,
   "parameters_human": "278.0M",

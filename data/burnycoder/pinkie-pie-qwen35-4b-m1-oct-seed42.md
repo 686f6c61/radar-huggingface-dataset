@@ -2,85 +2,87 @@
 
 ## Resumen
 
-Pinkie Pie Persona Adapter (`M1_oct`, seed `42`) es un adaptador LoRA/QLoRA entrenado por Libor "Burny" Burian (Hypercurious Lab) sobre el modelo base Qwen/Qwen3.5-4B. Su objetivo es incorporar a un modelo de lenguaje de proposito general una persona conversacional concreta, el personaje Pinkie Pie, sin necesidad de system prompt y con el modo de razonamiento desactivado (`enable_thinking=False`). Forma parte de la coleccion Persona LLM Research Collection, un proyecto de investigacion abierta sobre entrenamiento de personalidades en LLM.
+Pinkie Pie Persona Adapter (`M1_oct`, seed 42) es un adaptador LoRA/QLoRA entrenado por Libor "Burny" Burian (Hypercurious Lab) sobre el modelo base Qwen/Qwen3.5-4B. Su proposito es incorporar una persona conversacional concreta, el personaje Pinkie Pie, mediante la metodologia Open Character Training (OCT) de Maiya et al. (2025), combinando una fase de DPO constitucional con una fase de SFT introspectivo. El resultado es un adaptador de 0,1 GB que se aplica sobre el modelo base de 4.000 millones de parametros.
 
-El adaptador se entrena en dos fases siguiendo una variante de la receta Open Character Training (Maiya et al. 2025): una primera etapa de DPO constitucional con un profesor externo (qwen/qwen4-35b-a3b via OpenRouter) y respuestas rechazadas generadas por el modelo base sin prompt, seguida de una etapa de SFT introspectivo con transcripciones autogeneradas. El repositorio ocupa aproximadamente 0,1 GB, lo que corresponde a pesos LoRA en safetensors, no a un modelo completo.
+El interes de esta publicacion es metodologico mas que de rendimiento: documenta de forma transparente el proceso de entrenamiento, las desviaciones respecto a la receta original de OCT y un analisis de auditoria en CPU que cuestiona la contribucion efectiva del termino DPO frente al termino NLL. Es un adaptador de investigacion, con evaluacion preregistrada pendiente y sin benchmarks de capacidad publicados.
 
-El modelo es relevante como ejemplo reproducible de investigacion sobre personalidad en LLM: el autor publica codigo, paper preliminar y auditorias independientes, incluyendo evidencia sobre el comportamiento real del entrenamiento DPO y advertencias explicitas sobre datos truncados. No obstante, no dispone de evaluaciones preregistradas ni benchmarks de capacidad, por lo que debe tratarse como un artefacto de investigacion, no como un modelo listo para produccion.
+La inferencia esta disenada para ejecutarse con prompt de sistema vacio y con el modo de razonamiento desactivado (`enable_thinking=False`). No se trata de un modelo autonomo, sino de un delta PEFT que requiere cargar Qwen/Qwen3.5-4B y aplicar el adaptador encima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (base Qwen/Qwen3.5-4B) con adaptador LoRA/QLoRA (PEFT) |
-| Parametros totales | No disponible (adaptador LoRA sobre base de 4B; rango LoRA no especificado en la informacion disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3.5-4B) |
-| Tipos de cuantizacion | Base cargada en 4-bit NF4 con BitsAndBytes en el ejemplo de uso; el adaptador se distribuye en safetensors |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 (adaptador); el personaje pertenece a su titular de derechos y el autor lo declara uso no comercial de investigacion |
+| Arquitectura | LoRA sobre transformer causal (Qwen/Qwen3.5-4B); adaptador PEFT con claves `model.layers.N...` |
+| Parametros totales | 4B (modelo base Qwen3.5-4B); adaptador LoRA de 0,1 GB en disco |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-4B) |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 (bnb_4bit_quant_type="nf4", compute en bfloat16) documentado en el ejemplo del autor |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (cubre pesos del adaptador y coincide con el modelo base) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-4B, un transformer causal de 4.000 millones de parametros. El entrenamiento sigue una variante de Open Character Training en dos etapas. La etapa 1 es un DPO constitucional con profesor `qwen/qwen4-35b-a3b` de OpenRouter (razonamiento oculto bajo y top-3 de lineas recuperadas por RAG de transcripciones de la serie, solo episodios de entrenamiento), respuestas rechazadas generadas por el Qwen3.5-4B base sin prompt, beta=0,1, `loss_type=[sigmoid,sft]`, `nll_loss_coef=0,5`, learning rate 1,5e-4, 2 epocas y batch efectivo de 8. La etapa 2 es un SFT introspectivo con learning rate 1,0e-4, 3 epocas, batch efectivo de 8, `save_steps=20` y perdida solo sobre tokens del asistente tras saneado de bucles.
+El adaptador se entrena en dos fases siguiendo Open Character Training. La fase 1 es un DPO constitucional: las respuestas elegidas provienen de un profesor via OpenRouter (`qwen/qwen4-35b-a3b`) con razonamiento oculto bajo y RAG top-3 sobre transcripciones de la serie (solo episodios de entrenamiento), mientras que las respuestas rechazadas provienen del Qwen/Qwen3.5-4B base sin prompt. Se usan prompts de instruccion humanos de `databricks/databricks-dolly-15k` (CC BY-SA 3.0) mas prompts semilla de persona. Hiperparametros: beta=0.1, loss_type=[sigmoid, sft], nll_loss_coef=0.5, lr=1.5e-4, 2 epocas, batch efectivo 8. La fase 2 es un SFT introspectivo con lr=1.0e-4, 3 epocas, batch efectivo 8, save_steps=20 y perdida solo en el asistente con saneamiento de bucles.
 
-La auditoria del propio autor senala dos hechos tecnicos relevantes. Primero, la etapa 1 actuo mayoritariamente como SFT sobre las respuestas del profesor: el margen de recompensa DPO supera 10 en el paso 10 y en el 94,7% de los 170 pasos, con lo que el peso del gradiente DPO cae por debajo de 4,5e-05 y la actualizacion procede sobre todo del termino NLL (0,5x) sobre la respuesta del profesor. Segundo, los datos de la etapa 2 estan truncados: 117 de 120 autorreflexiones alcanzaron el limite de generacion de 512 tokens (frente a 2048 en la receta OCT original), de modo que parte del SFT se realiza sobre texto cortado a mitad de frase. El modo de inferencia previsto es sin system prompt y con `enable_thinking=False`.
+La auditoria del autor senala dos hallazgos relevantes: el margen de recompensa medio del DPO supera 10 en el 94,7% de los 170 pasos, con precision de batch 1 en todos esos pasos, lo que es consistente con una actualizacion dominada por el termino NLL (0,5x) sobre la respuesta del profesor; y los datos de la fase 2 se truncaron en 117 de 120 auto-reflexiones (95% CI 92,9-99,5%) al alcanzar el limite de generacion de 512 tokens (el OCT original usaba 2048), por lo que parte del SFT se entrena sobre texto cortado a mitad de frase. Las desviaciones respecto a la receta original (peso NLL, rango LoRA, learning rate, limites de generacion) estan documentadas en el README del autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional con una persona fija (Pinkie Pie) sin system prompt.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen/Qwen3.5-4B, aunque no evaluados en este adaptador.
-- Modo de pensamiento desactivado por diseno (`enable_thinking=False`); no se documenta soporte de modo thinking activo con el adaptador.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio): no disponibles; el autor indica que es un LM causal solo de texto y que las claves del adaptador son `model.layers.N...`, por lo que no debe cargarse con `AutoModelForImageTextToText`.
-- Identidad propia: no evaluada; las pruebas en vivo no incluyeron preguntas de identidad.
+- Generacion de texto conversacional con una persona de personaje (Pinkie Pie) sin prompt de sistema.
+- Razonamiento y respuesta a instrucciones generales heredados del modelo base Qwen3.5-4B.
+- Modo de razonamiento desactivable mediante `enable_thinking=False` en la plantilla de chat.
+- Capacidad multilingue: no disponible (los idiomas no estan documentados en la ficha).
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el adaptador esta orientado a conversacion de personaje.
+- Capacidades especiales: entrenamiento de persona mediante OCT con fase de introspeccion; no se documentan vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Investigacion reproducible sobre personalidad en LLM: el adaptador sirve como punto de partida para replicar o comparar variantes de Open Character Training (cambios de rango LoRA, learning rate, limites de generacion), gracias al codigo y paper publicados por el autor.
-- Estudio de DPO constitucional: permite analizar empiricamente cuando el termino DPO deja de dominar frente al NLL, usando los registros de margen de recompensa por paso publicados en el repositorio.
-- Experimentos de evaluacion de personajes: util como sujeto de pruebas para disenar benchmarks de fidelidad de persona, coherencia conversacional y deriva de estilo, dado que el autor no ha ejecutado evaluaciones preregistradas.
-- Prototipos de chat con personaje en entornos de investigacion no comerciales: el ejemplo de uso con `PeftModel` y cuantizacion 4-bit NF4 permite desplegar el adaptador sobre una GPU de consumo para demos internas.
-- Analisis de truncamiento de datos sinteticos: el caso documentado de 117/120 autorreflexiones cortadas a 512 tokens sirve como caso de estudio sobre el impacto de los limites de generacion en SFT introspectivo.
-- Comparacion de modelos base con y sin abliteracion: el autor documenta una ejecucion hermana con los mismos pares de etapa 1 y orden de batch identico, lo que permite aislar el efecto del modelo base en el entrenamiento de persona.
-- Docencia y divulgacion sobre PEFT/LoRA: el repositorio de 0,1 GB y el codigo de carga con BitsAndBytes son un ejemplo compacto de adaptador de persona sobre un modelo de 4B.
+- Investigacion sobre personalizacion de LLM: replicar o comparar la receta OCT (DPO + SFT introspectivo) sobre un modelo de 4B y estudiar como el termino NLL frente al DPO afecta al comportamiento de persona.
+- Evaluacion de fidelidad de personaje: usar el adaptador como linea base en estudios de consistencia de persona, midiendo deriva conversacional en dialogos multi-turno sin prompt de sistema.
+- Chatbots de entretenimiento y fan interaction: desplegar un asistente con la voz de Pinkie Pie para demos interactivas, aceptando que es un adaptador de investigacion sin garantias de produccion.
+- Generacion de dialogos creativos: producir guiones o conversaciones con estilo de personaje para prototipado narrativo, aprovechando el modelo base de 4B para tareas de escritura.
+- Experimentos de destilacion de profesor: analizar como el profesor `qwen/qwen4-35b-a3b` con RAG sobre transcripciones condiciona las respuestas elegidas y comparar con el rechazado del modelo base.
+- Estudio de sesgos y seguridad en personajes: auditar el comportamiento del adaptador en temas sensibles, dado que el autor documenta que la identidad propia del personaje no se ha probado.
+- Prototipado de bajo coste en GPU consumer: servir el adaptador en 4-bit sobre una GPU de gama media para pruebas rapidas de persona conversacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ha ejecutado ninguna evaluacion preregistrada (sin puntuaciones de juez, sin benchmarks de capacidad y sin comparaciones con lineas base emparejadas). La evidencia disponible se limita a telemetria de entrenamiento, 3 prompts fijos de prueba en vivo en 6 checkpoints, revisiones puntuales de registros de chat y un reanalisis solo en CPU.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Evaluation pending — will be updated upon completion" y que no se ha ejecutado ninguna evaluacion preregistrada (sin puntuaciones de juez, sin benchmarks de capacidad y sin comparaciones con lineas base emparejadas). La evidencia existente se limita a telemetria de entrenamiento, 3 prompts de sonda fijos en 6 checkpoints, comprobaciones puntuales de logs de chat y un reanalisis en CPU (review-08).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con el modelo base de 4B cargado en 4-bit NF4 (ejemplo del autor) el peso ronda los 2-3 GB, mas overhead de activaciones y contexto, lo que encaja en GPUs de consumo de 8-12 GB.
-- GPU recomendadas: no especificadas por el autor; por tamano del base, caben en RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100 sin problema.
-- Cabe en GPU de consumo: si, con cuantizacion 4-bit o 8-bit del modelo base; en bfloat16 completo el base de 4B requiere del orden de 8-10 GB de VRAM.
-- Opciones de despliegue: PEFT + Transformers con BitsAndBytes (ejemplo oficial del autor); no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador LoRA sobre un base de la familia Qwen3.5 la compatibilidad con esos motores no esta verificada en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base es de 4B; en 4-bit NF4 (configuracion documentada por el autor) se estima en torno a 3-4 GB de VRAM mas overhead de activaciones y contexto; en bfloat16 completo, aproximadamente 8-9 GB. El adaptador anade solo 0,1 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 (RTX 3070/4060 Ti o superiores); para 4-bit, GPUs de 6-8 GB como RTX 3060 o RTX 4060. A100/H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y equivalentes; en 4-bit tambien en GPUs de 6-8 GB.
+- Opciones de despliegue: transformers + peft + bitsandbytes (ejemplo oficial del autor); vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador en la informacion disponible, aunque al ser un LoRA estandar sobre Qwen3.5-4B deberian poder cargarse si la herramienta soporta adaptadores PEFT.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pinkie Pie Adapter (M1_oct, seed 42) | Adaptador LoRA sobre base de 4B | No disponible | Sin evaluaciones publicadas | apache-2.0 (adaptador); uso no comercial del personaje | Hugging Face, 22 descargas |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | No disponible en la informacion | No disponible en la informacion | Hugging Face |
-| Ejecucion hermana con base abliterado (mismo autor) | Adaptador LoRA sobre base de 4B | No disponible | Sin evaluaciones publicadas; mismos pares de etapa 1 y mismo orden de batch | No disponible | Repositorio del autor |
+| Pinkie Pie Adapter (este) | 4B base + LoRA 0,1 GB | no disponible | sin benchmarks publicados | apache-2.0 | Hugging Face, 44 descargas |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | no disponible en la informacion | apache-2.0 | Hugging Face |
+| Adaptadores de persona OCT (coleccion del autor) | 4B base + LoRA | no disponible | sin benchmarks publicados | apache-2.0 | Coleccion Persona LLM Research |
+| Otros adaptadores LoRA de personaje sobre modelos 4B | 4B base + LoRA | variable | no disponible | variable | Hugging Face |
 
-No se dispone de datos suficientes para comparar con adaptadores de persona de otros autores ni con modelos de la misma categoria; la comparativa se limita al modelo base y a la ejecucion hermana documentada por el propio autor.
+No se dispone de datos de rendimiento comparativos en la informacion proporcionada; la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sin evaluaciones preregistradas: no hay puntuaciones de juez, benchmarks de capacidad ni comparaciones con lineas base emparejadas; cualquier afirmacion sobre calidad de la persona es anecdótica.
-- Identidad propia no probada: las pruebas en vivo no incluyeron preguntas de identidad y no se conservaron registros de chat con preguntas de identidad a este adaptador.
-- La etapa 1 funciono mayoritariamente como SFT: el margen DPO supera 10 en el 94,7% de los 170 pasos, con peso de gradiente DPO inferior a 4,5e-05, por lo que el efecto de la preferencia DPO es limitado frente al NLL sobre las respuestas del profesor.
-- Datos de etapa 2 truncados: 117 de 120 autorreflexiones (95% CI 92,9-99,5%) alcanzaron el limite de 512 tokens, frente a 2048 en la receta original, de modo que parte del SFT se hace sobre texto cortado.
-- Riesgo de alucinacion y sesgos: no evaluados; el personaje proviene de transcripciones de una serie de television, lo que puede inducir respuestas estereotipadas o fuera de dominio.
-- Restricciones de licencia: aunque el adaptador declara apache-2.0, el autor indica que el personaje pertenece a su titular de derechos y que se trata de un adaptador de investigacion no comercial; conviene revisar el uso comercial del personaje antes de cualquier despliegue.
-- Compatibilidad de carga: es un LM causal solo de texto; el autor advierte que cargarlo con `AutoModelForImageTextToText` no aplica ninguna clave del adaptador.
-- Contexto e idiomas no documentados: no hay informacion sobre longitud de contexto efectiva ni sobre el comportamiento multilingue con el adaptador aplicado.
-- Repositorio de baja adopcion: 22 descargas y 0 likes en el momento de la consulta; no hay senales de mantenimiento ni de soporte comunitario.
+- Sin evaluacion preregistrada: no hay puntuaciones de juez, benchmarks de capacidad ni comparaciones con lineas base emparejadas; el rendimiento real del adaptador no esta validado.
+- Identidad propia no probada: las sondas en vivo no incluyen preguntas de identidad y no se retuvieron preguntas de identidad en los logs de chat.
+- El termino DPO puede haber contribuido poco: los logs son consistentes con una actualizacion dominada por el termino NLL (0,5x) sobre la respuesta del profesor; los margenes por par no se registraron.
+- Datos de la fase 2 truncados: 117 de 120 auto-reflexiones alcanzaron el limite de 512 tokens, por lo que parte del SFT se entrena sobre texto cortado a mitad de frase.
+- Riesgo de alucinacion: no evaluado; el adaptador hereda el comportamiento del modelo base y anade una persona de ficcion, sin mediciones de fidelidad factual.
+- Sesgos conocidos: no documentados; el personaje procede de una serie animada y el entrenamiento usa transcripciones de fans, con sesgos potenciales no analizados.
+- Idioma: no se documentan los idiomas soportados; la evaluacion se ha hecho presumiblemente en ingles.
+- Restricciones de licencia: la licencia apache-2.0 cubre los pesos del adaptador, pero los personajes pertenecen a sus titulares de derechos y los prompts de la fase 1 incluyen texto de Dolly-15k bajo CC BY-SA 3.0; es un adaptador de investigacion, no un producto comercial listo para uso.
+- Modo de inferencia especifico: requiere prompt de sistema vacio y `enable_thinking=False`; usar otras configuraciones puede degradar el comportamiento de persona.
+- Carga del adaptador: las claves son `model.layers.N...`, por lo que debe cargarse con `AutoModelForCausalLM` y no con `AutoModelForImageTextToText`.
+- Uso en produccion: no recomendado sin evaluacion adicional; es un artefacto de investigacion con 44 descargas y 0 likes.
 
 ## Enlaces
 
@@ -88,7 +90,12 @@ No se dispone de datos suficientes para comparar con adaptadores de persona de o
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Codigo y paper preliminar: https://github.com/BurnyCoder/training-persona-into-llm
 - Paper PDF: https://github.com/BurnyCoder/training-persona-into-llm/blob/main/reports/paper.pdf
-- Coleccion Persona LLM Research Collection: https://huggingface.co/collections/BurnyCoder/llm-personas-6b1c247371b3962897e6536a
+- Coleccion Persona LLM Research: https://huggingface.co/collections/BurnyCoder/llm-personas-6b1c247371b3962897e6536a
+- Dataset de entrenamiento: https://huggingface.co/datasets/BurnyCoder/persona-oct-qwen35-4b-training-data
 - Auditoria independiente (review-08): https://github.com/BurnyCoder/training-persona-into-llm/blob/main/reports/reviews/review-08-independent-full-audit.md
-- Desviaciones respecto a la receta OCT original: https://github.com/BurnyCoder/training-persona-into-llm#3-upstream-deviations-oct-as-run-here-vs-maiya-et-al-2025
-- Dataset de prompts de etapa 1: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Desviaciones respecto a OCT: https://github.com/BurnyCoder/training-persona-into-llm#3-upstream-deviations-oct-as-run-here-vs-maiya-et-al-2025
+- Open Character Training (Maiya et al. 2025): https://arxiv.org/abs/2511.01689
+- Codigo Open Character Training: https://github.com/maiush/OpenCharacterTraining
+- DPO (Rafailov et al. 2023): https://arxiv.org/abs/2305.18290
+- NLL term (Pang et al. 2024): https://arxiv.org/abs/2404.19733
+- Dataset Dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k

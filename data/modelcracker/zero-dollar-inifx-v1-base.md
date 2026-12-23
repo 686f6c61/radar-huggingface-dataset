@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Zero-Dollar-InifX-V1-Base es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) publicado por el usuario modelcracker en Hugging Face, con 211.080.244.768 parametros totales y 46 capas. No es un modelo entrenado desde cero: parte del checkpoint base zai-org/GLM-4.5-Air-Base (Zhipu) y lo expande mediante copias de expertos sin pasos adicionales de gradiente, pasando de 106,85B a 211,08B de parametros. Su proposito principal es servir como control experimental y como pieza de un informe tecnico que cuestiona las afirmaciones de entrenamiento de InfiX-V1-base.
+Zero-Dollar-InifX-V1-Base es un modelo de lenguaje de tipo mixture-of-experts (MoE) con 211.080.244.768 parametros totales, publicado por el usuario modelcracker en Hugging Face. Se trata de un derivado del modelo base zai-org/GLM-4.5-Air-Base: segun la model card, el autor reorganizo los expertos del GLM preentrenado de Z.ai sin realizar entrenamiento adicional (coste de formacion adicional de 0 dolares) y publico los pesos resultantes en 124 shards en BF16 (422,16 GB). El repositorio completo ocupa 643,1 GB.
 
-El modelo se distribuye con licencia MIT, en formato safetensors y con codigo personalizado (glm4_moe, compatible con sglang). Soporta ingles y chino, y su repo ocupa 643,1 GB. Es relevante ahora porque documenta de forma reproducible una tecnica de expansion de expertos (duplicar familias de expertos y repartir pesos) y porque acompana un analisis forense de pesos y codigo de otro modelo, con implicaciones para la evaluacion de claims de entrenamiento en la comunidad open source.
+El modelo se presenta como una alternativa experimental a InfiX-V1-Base, un modelo de 209B parametros entrenado desde cero por InfiX. La model card documenta un analisis forense de InfiX-V1-Base en el que se comparan su tokenizador, su cargador de pesos y las dimensiones de sus matrices con las de DeepSeek-V4, StepFun Step-3.5-Flash, Xiaomi MiMo-V2.5-Base y Z.ai GLM-4.5-Air-Base. En las pruebas locales del autor, Zero-Dollar-V1-Base resolvio 37 problemas de codigo mas que InfiX-V1-Base, aunque quedo 1,74 puntos por detras en 12 benchmarks seleccionados tras la evaluacion y 5,79 puntos por detras en los 23 benchmarks completos.
+
+Es relevante ahora porque plantea una pregunta metodologica sobre la evaluacion de modelos base: hasta que punto una diferencia en un leaderboard refleja capacidad de resolver problemas frente a familiaridad con el formato del examen. La model card reporta que, sobre las mismas 128 preguntas, InfiX paso de estar 11 por detras a 29 por delante al cambiar la forma de presentar y puntuar las respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (glm4_moe), 46 capas, 45 capas dispersas |
-| Parametros totales | 211.080.244.768 (211,08B) |
-| Parametros activos | no disponible (cada capa dispersa invoca 11 o 12 slots enrutados mas un experto compartido) |
+| Arquitectura | Transformer MoE (tag `glm4_moe`, `mixture-of-experts`, `custom-code`) |
+| Parametros totales | 211.080.244.768 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (codigo personalizado, sglang) |
+| Formato de pesos | safetensors (124 shards, 422,16 GB; repo de 643,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura GLM-4.5-Air-Base de Zhipu: 46 capas, de las cuales 45 son dispersas, con atencion local/global segun la posicion de capa (coincide con el esquema de Step-3.5-Flash en las posiciones 0 a 40) y atencion de ventana deslizante con 192 dimensiones por cabeza en queries y keys y 128 en values. Cada experto enrutado consta de tres matrices de dimensiones 4.096 y 1.408, lo que da exactamente 17.301.504 parametros por experto.
+La arquitectura es un transformer de tipo mixture-of-experts identificado en los metadatos como `glm4_moe`, derivado de zai-org/GLM-4.5-Air-Base. La model card indica que el modelo se obtiene reorganizando los expertos del GLM preentrenado de Z.ai, sin entrenamiento adicional: el coste de formacion adicional declarado es de 0 dolares. No se especifican en la informacion disponible el numero de capas, el numero de expertos enrutados y compartidos, la dimension de atencion ni el regimen de atencion (completa frente a local) del modelo resultante.
 
-La innovacion central es la expansion sin entrenamiento: se conservan las 46 capas del checkpoint base y cada una de las 45 capas dispersas crece de 128 familias de expertos a 260 o 264 slots enrutados, escribiendo 6.020 copias adicionales a disco. El router mantiene las 8 familias con mayor puntuacion y, en disputas ajustadas entre el octavo y el noveno puesto, consulta la separacion de puntuaciones cercanas y las afinidades brutas antes del sesgo, permitiendo que la octava familia ceda hasta una cuarta parte de su peso a las siguientes tres o cuatro. No se realizo ningun paso de gradiente adicional; el modelo resultante es un control experimental, no un modelo preentrenado ni ajustado con instrucciones.
+El contexto tecnico del proyecto procede del analisis de InfiX-V1-Base incluido en la model card. En ese analisis se documenta que el tokenizador de InfiX coincide byte a byte con el de DeepSeek-V4 (6.367.146 bytes y 127.741 reglas de merge en el mismo orden), que su cargador reproduce 18 lineas del codigo de StepFun Step-3.5, que las dimensiones de atencion coinciden con las de Xiaomi MiMo-V2.5-Base y que las dimensiones de los expertos coinciden con las de Z.ai GLM-4.5-Air-Base (4.096 y 1.408, con 17.301.504 parametros por experto). La model card tambien senala que la primera version de Transformers no podia cargar los pesos de InfiX. No se indica si Zero-Dollar-V1-Base requiere codigo personalizado (`custom_code`) para su carga, aunque la etiqueta aparece en los metadatos.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino; es un checkpoint base, sin ajuste de instrucciones declarado.
-- Razonamiento y generacion de codigo solo en la medida en que lo herede del checkpoint GLM-4.5-Air-Base; no hay evaluaciones propias publicadas.
-- Soporte de tool calling y function calling: no disponible como capacidad verificada; el informe menciona tokens de dialogo, herramientas y razonamiento (separador DSML en el ID 128825), pero no se documenta su funcionamiento.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues limitadas a en y zh.
-- Sin vision ni audio.
-- Compatible con sglang mediante codigo personalizado.
+- Generacion de texto en ingles y chino.
+- Modelo de tipo base: la model card no documenta ajuste por instrucciones, RLHF ni DPO.
+- Razonamiento y resolucion de problemas de codigo: la model card reporta que supero a InfiX-V1-Base en 37 problemas de codigo en pruebas locales del autor.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas a ingles y chino segun los metadatos.
+- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no disponible en la informacion proporcionada.
+- Compatibilidad declarada con SGLang (etiqueta `sglang` en los metadatos).
 
 ## Casos de uso
 
-- Control experimental en investigacion sobre MoE: sirve para comparar el efecto de duplicar familias de expertos y repartir pesos frente al checkpoint original GLM-4.5-Air-Base, sin coste de entrenamiento.
-- Auditoria forense de modelos: el informe adjunto y el codigo de enrutamiento permiten reproducir analisis de similitud de codigo, nombres de tensores y normas de embeddings entre implementaciones.
-- Estudio de routing y balanceo de carga: el mecanismo de cesion de peso entre el octavo y el noveno experto es un caso concreto para investigar politicas de enrutamiento en MoE.
-- Evaluacion de robustez de evaluaciones: el ejemplo de WinoGrande (97 frente a 108 aciertos con continuacion, 114 frente a 85 pidiendo letra A/B) ilustra como el formato de la pregunta altera el resultado y puede usarse para disenar diagnosticos.
-- Reproducibilidad de claims de entrenamiento: util como referencia metodologica para equipos que quieran verificar si un checkpoint es realmente preentrenado o ajustado.
-- Docencia y divulgacion tecnica: ejemplo tangible de que aumentar parametros no equivale a entrenar, con numeros exactos (106,85B a 211,08B, 6.020 copias).
+- Evaluacion de modelos base: el modelo sirve como referencia experimental para estudiar cuanto de una puntuacion en benchmarks depende del formato de presentacion y puntuacion de las respuestas, tal como documenta la model card con el experimento de las 128 preguntas.
+- Investigacion sobre procedencia de modelos: al ser un derivado de GLM-4.5-Air-Base con pesos reorganizados, permite estudiar el efecto de reordenar expertos sin reentrenamiento sobre el rendimiento en tareas de codigo.
+- Generacion de codigo en entornos de investigacion: la model card reporta ventaja frente a InfiX-V1-Base en problemas de codigo en pruebas locales, por lo que es adecuado para experimentos comparativos de generacion de codigo, no para produccion sin evaluacion propia.
+- Fine-tuning posterior: al ser un modelo base con licencia MIT, puede utilizarse como punto de partida para ajuste supervisado en ingles o chino.
+- Estudio de reutilizacion de codigo en infraestructura de inferencia: el proyecto compara cargadores y codigo de serving entre SGLang, StepFun y otros, lo que lo hace util como material de analisis de reproducibilidad.
+- Experimentos de evaluacion de sesgo de formato: util para disenar pruebas que separen capacidad de resolucion de problemas de familiaridad con el formato del examen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks completos en la informacion disponible. El unico dato de evaluacion es un diagnostico WinoGrande de 128 preguntas descrito en el informe del autor:
+La model card reporta resultados comparativos agregados frente a InfiX-V1-Base, pero no publica la tabla completa de benchmarks individuales en la informacion disponible.
 
-| Diagnostico WinoGrande (128 preguntas) | InfiX-V1-base | Zero-Dollar-InifX-V1-Base |
+| Metrica | Zero-Dollar-V1-Base | InfiX-V1-Base |
 |---|---|---|
-| Eleccion de continuacion mas probable | 97 aciertos | 108 aciertos |
-| Respuesta con letra A o B | 114 aciertos | 85 aciertos |
+| Problemas de codigo resueltos (pruebas locales del autor) | 37 mas que InfiX | referencia |
+| 12 benchmarks seleccionados tras la evaluacion | -1,74 puntos | referencia |
+| 23 benchmarks completos | -5,79 puntos | referencia |
+| Coste de entrenamiento adicional | 0 dolares | no disponible |
 
-Ademas, el informe menciona "dos mejores ejecuciones suman 42 aprobados mas en 542 programas cortos" (Tabla 4), sin desglose completo disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 211,08B parametros en safetensors, en precision completa (16 bits) rondaria los 420 GB de pesos, mas cache KV.
-- GPU recomendadas: no disponible; por tamano, requiere despliegue multi-GPU de clase servidor (A100 80GB, H100 80GB) o inferencia con cuantizacion agresiva.
-- Cabe en GPU consumer: no disponible; el repo de 643,1 GB y los 211B parametros lo descartan en configuracion estandar.
-- Opciones de despliegue: sglang con codigo personalizado (glm4_moe); vLLM, llama.cpp, Ollama y TGI no estan documentados.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: los pesos ocupan 422,16 GB, por lo que se requiere al menos ese volumen de memoria, distribuido entre varias GPU.
+- GPU recomendadas: no disponible en la informacion proporcionada; por volumen de pesos, el despliegue en BF16 exige configuraciones multi-GPU de clase H100/A100 con memoria agregada superior a 422 GB.
+- Cabe en GPU de consumo: no en BF16. No se publican cuantizaciones GGUF ni versiones reducidas en la informacion disponible.
+- Opciones de despliegue: SGLang (etiqueta declarada en los metadatos). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Rendimiento comparado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zero-Dollar-InifX-V1-Base | 211,08B (MoE, 46 capas) | no disponible | WinoGrande: 108/128 (continuacion), 85/128 (A/B) | MIT | Hugging Face, safetensors, sglang |
-| GLM-4.5-Air-Base (modelo base) | 106,85B (MoE, 46 capas) | no disponible | no disponible | no disponible | Hugging Face (zai-org) |
-| InfiX-V1-base | no disponible | no disponible | WinoGrande: 97/128 (continuacion), 114/128 (A/B) | no disponible | Hugging Face (InfiX-ai) |
+| Zero-Dollar-InifX-V1-Base | 211.080.244.768 | no disponible | -1,74 pts en 12 benchmarks y -5,79 pts en 23 frente a InfiX; +37 problemas de codigo en pruebas locales | MIT | Hugging Face (245 descargas) |
+| InfiX-V1-Base | 209B (segun la model card) | no disponible | referencia | no disponible | Hugging Face (InfiX-ai/InfiX-V1-base) |
+| zai-org/GLM-4.5-Air-Base | no disponible | no disponible | modelo base del que deriva | no disponible | Hugging Face |
+| DeepSeek-V4-Flash-Base | no disponible | no disponible | citado como comparable por InfiX | no disponible | Hugging Face |
+| Xiaomi MiMo-V2.5-Base | no disponible | no disponible | citado como comparable por InfiX | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint base sin ajuste de instrucciones; no debe usarse directamente como asistente conversacional sin post-entrenamiento.
-- La expansion de expertos no anade conocimiento: los 6.020 expertos duplicados replican pesos existentes y solo cambian el enrutamiento.
-- El informe del autor senala normas de embedding anomalas en InfiX (el separador DSML en el ID 128825 tiene norma 2.009 veces la referencia de baja norma en la entrada y 0,925 veces la mediana en la cabeza de salida), lo que sugiere preguntas abiertas sobre datos formateados en el entrenamiento; estas observaciones no son concluyentes por si solas.
-- Riesgo de alucinacion: no evaluado; al ser base y solo en en/zh, el riesgo en otros idiomas es alto.
-- Contexto maximo no documentado; no asumir ventanas largas sin verificacion.
-- Licencia MIT permite uso comercial, pero el codigo personalizado y la dependencia de sglang deben revisarse antes de produccion.
-- El repo ocupa 643,1 GB y el modelo tiene 45 descargas y 0 likes: ecosistema minimo, sin soporte comunitario ni mantenimiento garantizado.
-- Los resultados de WinoGrande muestran una inversion de 40 preguntas segun el formato de evaluacion, lo que advierte sobre la fragilidad de las metricas presentadas.
+- Es un modelo base sin ajuste por instrucciones documentado; no debe esperarse un comportamiento de asistente conversacional sin fine-tuning previo.
+- Los resultados comparativos proceden de pruebas locales del autor y de benchmarks seleccionados tras la evaluacion, lo que introduce riesgo de sesgo de seleccion; la propia model card reconoce esta cuestion.
+- Solo se declaran ingles y chino como idiomas soportados.
+- El modelo requiere codigo personalizado (`custom_code`) segun los metadatos; la model card senala que la primera version de Transformers no pudo cargar los pesos de InfiX, por lo que conviene verificar la carga de este checkpoint antes de desplegarlo.
+- El volumen de pesos (422,16 GB en BF16) impide su uso en hardware de consumo y complica el despliegue en produccion.
+- La licencia MIT permite uso comercial, pero el modelo deriva de zai-org/GLM-4.5-Air-Base, cuyas condiciones de licencia no se detallan en la informacion disponible; conviene revisarlas antes de un uso comercial.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- El proyecto tiene un caracter experimental y forense (analisis de procedencia de InfiX-V1-Base); no hay evidencia de validacion independiente del rendimiento declarado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/modelcracker/Zero-Dollar-InifX-V1-Base
-- Repositorio GitHub: https://github.com/modelcracker/Zero-Dollar-InifX-V1-Base
-- Codigo de enrutamiento: https://github.com/modelcracker/Zero-Dollar-InifX-V1-Base/blob/main/runtime/expansion.py
-- Calendario de capas: https://github.com/modelcracker/Zero-Dollar-InifX-V1-Base/blob/main/accord.json
-- Informe (PDF en ingles): https://huggingface.co/modelcracker/Zero-Dollar-InifX-V1-Base/blob/main/InfiX-V1-Base-Is-Not-a-Pretrained-Model.pdf
-- Informe (PDF en chino): https://huggingface.co/modelcracker/Zero-Dollar-InifX-V1-Base/blob/main/InfiX-V1-Base%E6%A0%B9%E6%9C%AC%E4%B8%8D%E6%98%AF%E9%A2%84%E8%AE%AD%E7%BB%83%E6%A8%A1%E5%9E%8B.pdf
-- Model card en chino: https://huggingface.co/modelcracker/Zero-Dollar-InifX-V1-Base/blob/main/README.zh-CN.md
-- Paper de InfiX: https://arxiv.org/abs/2611.41324
-- Modelo InfiX-V1-base: https://huggingface.co/InfiX-ai/InfiX-V1-base
-- Modelo base GLM-4.5-Air-Base: https://huggingface.co/zai-org/GLM-4.5-Air-Base
+- Sitio de investigacion: https://modelcracker.github.io/Zero-Dollar-V1-Base/
+- Informe en PDF: https://modelcracker.github.io/Zero-Dollar-V1-Base/InfiX-V1-Base-Copied-Botched-Disguised.pdf
+- Repositorio GitHub: https://github.com/modelcracker/Zero-Dollar-V1-Base
+- README en chino: https://huggingface.co/modelcracker/Zero-Dollar-V1-Base/blob/main/README.zh-CN.md
+- Modelo base: https://huggingface.co/zai-org/GLM-4.5-Air-Base
+- InfiX-V1-Base: https://huggingface.co/InfiX-ai/InfiX-V1-base
+- Anuncio de InfiX: https://infix.io/news/infix-v1-launch
+- Codigo de Step-3.5 en SGLang: https://github.com/sgl-project/sglang/blob/e96e96757018ce842d570781ec8312f8c470493b/python/sglang/srt/models/step3p5.py#L912-L929
+- Tokenizador de DeepSeek-V4-Flash-Base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Base/blob/8855555deef230a27a21a8d6f294b7b7497759b6/tokenizer.json

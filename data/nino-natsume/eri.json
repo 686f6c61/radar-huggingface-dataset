@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "Nino-Natsume/eri",
+  "slug": "nino-natsume-eri",
+  "author": "Nino-Natsume",
+  "url": "https://huggingface.co/Nino-Natsume/eri",
+  "created_at": "2026-12-23T11:06:13.000Z",
+  "updated_at": "2026-12-23T11:10:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1279668708,
+  "parameters_human": "1.28B",
+  "storage_bytes": 2748379744,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

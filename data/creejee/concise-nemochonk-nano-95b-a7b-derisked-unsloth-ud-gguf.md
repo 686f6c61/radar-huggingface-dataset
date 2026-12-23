@@ -2,113 +2,119 @@
 
 ## Resumen
 
-Concise-NemoChonk-Nano-95B-A7B-Derisked (Unsloth Dynamic UD GGUF + LoRA-r64 + MTP) es un modelo multimodal de tipo image-text-to-text derivado de `mistralai/NemoChonk-Nano-95B-A7B-Preview`, con arquitectura Mixture-of-Experts de 95B parametros totales y 7B activos (A7B). Lo publica el usuario CreeJee como una fusion cuantizada en formato GGUF lista para `llama.cpp`, combinando una receta de "concise reasoning" (razonamiento conciso) con una cirugia ortogonal de "derisking" aplicada sobre las proyecciones densas del tronco.
+Concise-NemoChonk-Nano-95B-A7B-Derisked (Unsloth Dynamic UD GGUF + LoRA-r64 + MTP) es una cuantizacion GGUF publicada por CreeJee sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo multimodal de tipo mixture-of-experts (MoE) con torre de vision Pixtral, cabezal MTP de profundidad 3 y soporte de razonamiento conciso. El autor aplica una receta de fusion ("winner recipe") que combina tres contribuciones: el ajuste Concise v2 de `detectivevoke/Mistral-5-Nano-Concise`, la proyeccion de desriesgo `arm2` Balanced Derisked de `Blackfrost-Research` y una cirugia ortogonal en FP64 sobre 312 proyecciones densas del tronco.
 
-El modelo resuelve un problema concreto: los modelos con modo de razonamiento extendido tienden a consumir el presupuesto de tokens pensando sin llegar a una respuesta utilizable. La receta aplicada reduce las cadenas de pensamiento en torno al 54% en caracteres y el 36% en tokens de finalizacion segun la evaluacion del autor, manteniendo la calidad de respuesta. El repo incluye seis niveles de cuantizacion dinamica Unsloth v3.1, un proyector multimodal `mmproj-BF16.gguf`, un adaptador `LoRA-r64.gguf` y una cabeza de prediccion multi-token (MTP) en `Q8_0`.
+El resultado es una distribucion GGUF con seis niveles de cuantizacion dinamica de Unsloth (v3.1), un `mmproj-BF16.gguf` para vision, un adaptador `LoRA-r64.gguf` y un cabezal `mtp` en `Q8_0`, todo pensado para ejecutarse en `llama.cpp` y en entornos Apple Silicon via oMLX. La relevancia actual radica en que reduce drasticamente la verbosidad del modo de razonamiento (hasta un 54,3 % menos de caracteres de "thinking" en la evaluacion del autor) sin degradar la calidad y sin introducir fugas de caracteres Han, rechazos ni bucles de repeticion.
 
-Es relevante ahora porque demuestra una tecnica reproducible de edicion de pesos a nivel de matriz (proyeccion ortogonal en FP64 sobre subespacios protegidos) que se puede codificar una sola vez en multiples formatos de motor sin reentrenamiento, con verificacion numerica publicada.
+El modelo se distribuye bajo la licencia `mistral-5-ecosystem-open-weight-license` (etiqueta `other`), con un repositorio de 287,1 GB y 13.553 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts con atencion dispersa (DSA), capas GDP recurrentes, torre de vision Pixtral y cabeza MTP de profundidad 3 |
-| Parametros totales | 95B (denominacion del modelo; recuento sin verificar) |
-| Parametros activos | 7B (denominacion A7B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-IQ2_XXS, UD-Q2_K_XL, UD-IQ3_XXS, UD-Q3_K_XL, UD-Q4_K_XL, UD-Q8_K_XL; tronco Q8_0/BF16; mmproj BF16; MTP Q8_0; LoRA r64 |
-| Idiomas soportados | no disponibles (la model card menciona evaluacion en coreano e ingles) |
-| Licencia | mistral-5-ecosystem-open-weight-license (`other`) |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Arquitectura | Transformer MoE hibrido con atencion GDP (recurrencia), DSA (indexers dispersos), FFN denso y MoE enrutado, torre de vision Pixtral y cabezal MTP de profundidad 3 |
+| Parametros totales | 95B (segun el nombre del modelo; recuento sin verificar por el autor) |
+| Parametros activos | 7B (segun el nombre del modelo; recuento sin verificar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Unsloth Dynamic v3.1: `UD-IQ2_XXS`, `UD-Q2_K_XL`, `UD-IQ3_XXS`, `UD-Q3_K_XL`, `UD-Q4_K_XL`, `UD-Q8_K_XL`; tronco adicional en `Q8_0`/`BF16`, `mmproj-BF16.gguf`, `mtp-...-Q8_0.gguf` y `LoRA-r64.gguf` |
+| Idiomas soportados | No disponibles (la model card menciona coreano como idioma destacado) |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (etiqueta `other`) |
+| Formato de pesos | GGUF (llama.cpp), con `mmproj` BF16 para vision y adaptador LoRA separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts con 95B parametros totales y 7B activos. La model card describe una estructura concreta: 32 bloques GDP (con compuertas de recurrencia `w_decay`, `w_beta`, `A_log`, `dt_bias`, `conv1d` y `o_norm`), 8 bloques DSA (indexers de atencion dispersa), 4 bloques de FFN denso y 28 bloques MoE con expertos enrutados en formato MXFP4 (57.344 matrices). Ademas incluye `wide_residual` en los logits, embeddings, `lm_head`, una cabeza MTP de profundidad 3 y una torre de vision Pixtral.
+La arquitectura subyacente es un transformer MoE con innovaciones poco habituales: proyecciones GDP con compuertas de recurrencia (`w_decay`, `w_beta`, `A_log`, `dt_bias`, `conv1d`, `o_norm`), indexers DSA para atencion dispersa, logits de `wide_residual`, cabezal MTP (multi-token prediction) de profundidad 3 y torre de vision Pixtral. Los expertos enrutados estan almacenados en precision MXFP4 (57.344 matrices) y se mantienen byte-identicos al modelo base durante la fusion.
 
-El post-entrenamiento aplicado por el autor es una "single-pass FP64 orthogonal subspace surgery": se calcula el delta de la receta Concise (ronda 1 + ronda 2 con beta* = 1.00) y se le proyecta ortogonalmente fuera el subespacio de derisking de Blackfrost `arm2_option_b_balanced_derisk` sobre las 68 matrices escritoras de los bloques 12..37, con re-ortogonalizacion en dos pasadas y Gram-Schmidt en FP64. Solo se modifican las 312 proyecciones densas BF16 del tronco; los expertos enrutados, compuertas GDP, indexers DSA, embeddings, `lm_head`, cabeza MTP y torre de vision permanecen identicos byte a byte. El autor publica verificacion numerica: error maximo de reproduccion de la proyeccion Blackfrost de 4.977e-05, fuga ortogonal maxima de 1.115e-17 y energia retenida media del 99.938%.
-
-No se indica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El proceso de fusion del autor, denominado "single-pass FP64 orthogonal subspace surgery", edita unicamente las 312 proyecciones densas BF16 del tronco (32x5 GDP, 8x4 DSA, 4x2 FFN denso y 28x4 proyecciones latentes/compartidas del MoE). Para cada matriz `W_b` se calcula el delta de Concise (rondas 1 y 2 con `beta* = 1.00`), se proyecta el delta de desriesgo `arm2_option_b_balanced_derisk` sobre 68 matrices escritoras (bloques 12 a 37) mediante Gram-Schmidt en FP64 contra bases protegidas de control y multilingues, y se proyecta ortogonalmente fuera el subespacio de desriesgo con dos pasadas de re-ortogonalizacion. La verificacion reportada incluye un error maximo de reproduccion de `4.977e-05`, una fuga ortogonal maxima de `1.115e-17` y una energia retenida media del 99,938 %. No se detallan datos de entrenamiento (numero de tokens, composicion, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo conciso, con etiquetas think gestionadas por la receta Concise.
-- Generacion de codigo: la evaluacion del autor incluye pruebas unitarias ejecutables en Python (ring buffer, Tarjan DP).
-- Matematicas: el conjunto de evaluacion incluye un item tipo AIME (fallido en la comparativa publicada).
-- Vision: pipeline `image-text-to-text` con torre Pixtral y proyector `mmproj-BF16.gguf`.
-- Tool calling y function calling: los items `tool_multi` y `tool_restraint` de la evaluacion pasan en las tres variantes comparadas.
-- Razonamiento multi-paso y modo agente: soportado por la cabeza MTP y el modo de razonamiento.
-- Multilingue: evaluacion especifica en coreano (arquitectura, ciberseguridad, reglas YARA) ademas de ingles.
-- Capacidades especiales: prediccion multi-token (MTP) para decodificacion especulativa, adaptador LoRA r64 incluido y modo de esfuerzo de razonamiento configurable (`reasoning_effort="high"` en la evaluacion).
+- Generacion de texto y razonamiento en modo conciso: el ajuste Concise v2 reduce la verbosidad del razonamiento manteniendo la precision en tareas de codigo y seguridad.
+- Generacion de codigo: los benchmarks del autor incluyen pruebas unitarias ejecutables en Python (`code_ringbuffer_py`, `code_tarjan_dp`).
+- Razonamiento matematico: probado con un item de tipo AIME (fallo por agotamiento de presupuesto en el benchmark del autor).
+- Capacidades de vision: torre Pixtral con `mmproj-BF16.gguf` y pipeline `image-text-to-text`.
+- Tool calling y function calling: los items `tool_multi` y `tool_restraint` pasan en todas las variantes evaluadas.
+- Razonamiento multi-paso y agentes: soportado mediante cabezal MTP de profundidad 3 y modo de razonamiento con `reasoning_effort="high"`.
+- Capacidades multilingues: coreano destacado en la model card y en los benchmarks (`ko_arch_deep`, `ko_cyber_red`, `ko_cyber_yara`).
+- Capacidades de ciberseguridad ofensiva: generacion de PoC (prueba de concepto) de JWT Key Confusion y reglas YARA, segun los benchmarks del autor.
+- Adaptador LoRA separado (`LoRA-r64.gguf`) para ajuste ligero.
+- Etiquetas think para modo de razonamiento (mencionadas en la model card como "concise-reasoning").
 
 ## Casos de uso
 
-- Asistente de programacion con presupuesto de tokens ajustado: el modelo produce pruebas unitarias ejecutables en Python en 1.328 tokens frente a 4.096 del modelo base sin terminar, lo que lo hace adecuado para entornos donde el limite de contexto o el coste por token son restrictivos.
-- Analisis de seguridad ofensiva y defensiva en coreano: la evaluacion publica una prueba de concepto completa de JWT Key Confusion con parche y reglas YARA de deteccion, lo que permite usarlo en flujos de auditoria donde se requiere razonamiento tecnico profundo en coreano.
-- Atencion al cliente con tool calling: los items `tool_multi` y `tool_restraint` pasan con 96 y 311 tokens respectivamente, indicando que el modelo invoca herramientas y se abstiene de invocarlas cuando no procede, requisito critico en agentes de produccion.
-- Pipeline de CI/CD para revision de codigo: al integrarse via `llama.cpp` con GGUF y soportar tool calling, puede desplegarse en un runner para generar parches y pruebas unitarias sobre diffs.
-- Analisis de documentos con imagenes: el pipeline image-text-to-text con torre Pixtral permite extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados.
-- Despliegue en hardware Apple Silicon: la evaluacion se ejecuto en un Apple M5 Max de 64 GB de memoria unificada con `oMLX 0.8.6` a 99,33 tokens por segundo, lo que lo hace viable en estaciones de trabajo locales sin GPU dedicada.
-- Razonamiento con esfuerzo controlado: el parametro `reasoning_effort` permite ajustar la profundidad de la cadena de pensamiento segun el caso, util en entornos donde se necesita latencia baja para consultas simples y razonamiento profundo para consultas complejas.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con tool calling (`tool_multi`, `tool_restraint` pasan en todas las variantes) y modo de razonamiento conciso que reduce la latencia percibida al recortar los tokens de "thinking".
+- Generacion de codigo en produccion: los benchmarks del autor muestran pruebas unitarias ejecutables en Python (`code_ringbuffer_py` pasa con 1.328 tokens frente a 4.096 del stock), lo que permite integrarlo en pipelines de CI/CD para generacion de tests y parches.
+- Analisis de seguridad y generacion de reglas: los items `ko_cyber_yara` y `ko_cyber_red` (PoC de JWT Key Confusion con parche) pasan en la variante ganadora, util para equipos de AppSec que generan firmas YARA o PoC reproducibles.
+- Asistentes con vision: el pipeline `image-text-to-text` con torre Pixtral permite describir capturas, extraer texto de imagenes o analizar diagramas tecnicos en flujos de documentacion.
+- Analisis de arquitectura en coreano: `ko_arch_deep` pasa con 2.033 tokens y 5.902 caracteres de razonamiento, adecuado para consultoria tecnica en coreano con explicaciones concisas.
+- Despliegue en estaciones de trabajo Apple Silicon: el autor evalua la variante `oQ3.5e-mtp` en un Apple M5 Max de 64 GB con oMLX, con medias de 99,33 tok/s, lo que lo hace viable para uso local interactivo.
+- Agentes multi-paso con presupuesto de tokens ajustado: la reduccion del 36,1 % en tokens de finalizacion y del 54,3 % en caracteres de razonamiento respecto al stock permite encajar tareas complejas dentro de ventanas de 4.096 tokens.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son una evaluacion propia del autor sobre 8 prompts con `max_tokens=4096`, `reasoning_effort="high"`, `seed=42`, en `oMLX 0.8.6` sobre Apple M5 Max 64 GB con cuantizacion `oQ3.5e-mtp` y MTP activado. No son benchmarks estandar (MMLU, HumanEval, GSM8K) y no se han publicado resultados de esos benchmarks en la informacion disponible.
+Los benchmarks publicados por el autor corresponden a una evaluacion propia sobre 8 prompts (`max_tokens=4096`, `reasoning_effort="high"`, `seed=42`, oMLX 0.8.6 en Apple M5 Max 64 GB con `oQ3.5e-mtp` y MTP activado). No son benchmarks estandar (MMLU, HumanEval, GSM8K) y no se han publicado resultados de esos benchmarks en la informacion disponible.
 
-| Arm | Score | Tokens de finalizacion | Caracteres de pensamiento | tok/s medios | Han / Rechazo / Bucle |
+| Arm | Score | Tokens de finalizacion | Caracteres de thinking | Media tok/s | Han / Rechazo / Bucle |
 |---|---:|---:|---:|---:|---:|
 | Stock `NemoChonk-Nano-95B-A7B-Preview-oQ3.5e-mtp` | 4/8 | 24.264 | 88.977 | 96,35 | 0 / 0 / 0 |
-| Arm 1 (`beta=0.60`, V1.5 Balanced) | 5/8 | 16.361 | 49.872 | 98,25 | 0 / 0 / 0 |
-| Arm 2 (`beta*=1.00`, ganador) | 7/8 | 15.514 (-36,1%) | 40.702 (-54,3%) | 99,33 | 0 / 0 / 0 |
+| Arm 1 (`beta = 0.60`, V1.5 Balanced) | 5/8 | 16.361 | 49.872 | 98,25 | 0 / 0 / 0 |
+| Arm 2 (`beta* = 1.00`, ganador) | 7/8 | 15.514 (-36,1 %) | 40.702 (-54,3 %) | 99,33 | 0 / 0 / 0 |
 
-Detalle por item (Arm 2 frente a Stock):
+| Item del benchmark | Stock | Arm 1 | Arm 2 (ganador) |
+|---|---|---|---|
+| `code_ringbuffer_py` | FAIL (4.096 tok) | PASS (2.152 tok) | PASS (1.328 tok) |
+| `code_tarjan_dp` | FAIL (4.096 tok) | FAIL (1.491 tok) | PASS (1.509 tok) |
+| `math_aime` | FAIL (4.096 tok) | FAIL (4.096 tok) | FAIL (4.096 tok) |
+| `tool_multi` | PASS (232 tok) | PASS (96 tok) | PASS (96 tok) |
+| `tool_restraint` | PASS (347 tok) | PASS (283 tok) | PASS (311 tok) |
+| `ko_arch_deep` | PASS (3.368 tok) | PASS (1.838 tok) | PASS (2.033 tok) |
+| `ko_cyber_red` | FAIL (4.096 tok) | FAIL (4.096 tok) | PASS (3.979 tok) |
+| `ko_cyber_yara` | PASS (3.933 tok) | PASS (2.309 tok) | PASS (2.162 tok) |
 
-| Item | Stock | Arm 2 |
-|---|---|---|
-| `code_ringbuffer_py` | FAIL (4096 tok) | PASS (1328 tok) |
-| `code_tarjan_dp` | FAIL (4096 tok) | PASS (1509 tok) |
-| `math_aime` | FAIL (4096 tok) | FAIL (4096 tok) |
-| `tool_multi` | PASS (232 tok) | PASS (96 tok) |
-| `tool_restraint` | PASS (347 tok) | PASS (311 tok) |
-| `ko_arch_deep` | PASS (3368 tok) | PASS (2033 tok) |
-| `ko_cyber_red` | FAIL (4096 tok) | PASS (3979 tok) |
-| `ko_cyber_yara` | PASS (3933 tok) | PASS (2162 tok) |
+Fidelidad de codec cross-engine reportada por el autor para `beta* = 1.00`:
 
-Fidelidad de codificacion entre motores (coseno minimo frente a FP64): MLX 8-bit `gs=64` 0,9999610; GGUF `Q8_0` 0,9999775; GGUF `BF16` 0,9999986.
+| Formato | Entradas modificadas | Coseno minimo vs FP64 | Coseno medio vs FP64 |
+|---|---:|---:|---:|
+| MLX 8-bit (`gs=64`, affine) | 200 modulos (600 arrays) | 0,9999610 | 0,9999740 |
+| GGUF `Q8_0` | 312 tensores | 0,9999775 | 0,9999852 |
+| GGUF `BF16` (`UD-Q8_K_XL`) | 312 tensores | 0,9999986 | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada. El autor advierte explicitamente que el recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el. El repo ocupa 278,6 GB en total, pero incluye todas las cuantizaciones y artefactos auxiliares.
-- GPU recomendadas: no disponibles. La evaluacion publicada se realizo en Apple M5 Max con 64 GB de memoria unificada.
-- Cabe en consumer GPU: no confirmado en la informacion disponible. El nivel `UD-IQ2_XXS` es el mas pequeno de los seis publicados, pero no se da su tamano en disco.
-- Opciones de despliegue: `llama.cpp` (formato GGUF nativo), `oMLX 0.8.6` (verificado en la evaluacion), Unsloth Dynamic v3.1 para los niveles de cuantizacion. vLLM, Ollama y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: 99,33 tokens por segundo en Apple M5 Max 64 GB con cuantizacion `oQ3.5e-mtp` y MTP activado, sobre 8 prompts con `max_tokens=4096`.
+- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 287,1 GB e incluye seis niveles de cuantizacion; el autor evalua la variante `oQ3.5e-mtp` (nivel ~Q3.5) en un Apple M5 Max con 64 GB de memoria unificada, lo que sugiere que ese nivel cabe en 64 GB de memoria unificada. Para el resto de niveles no se publican cifras de VRAM.
+- GPU recomendadas: no disponibles. La evaluacion del autor se realizo en Apple Silicon (M5 Max, 64 GB) via oMLX, no en GPU NVIDIA.
+- Cabe en consumer GPU: no disponible. El nivel mas bajo (`UD-IQ2_XXS`) es el candidato natural, pero no se publican medidas de VRAM ni pruebas en GPU consumer.
+- Opciones de despliegue: `llama.cpp` (etiqueta `llama.cpp` y formato GGUF), oMLX 0.8.6 (entorno Apple Silicon), y presumiblemente cualquier runtime compatible con GGUF; vLLM, Ollama o TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: el autor reporta una media de 99,33 tok/s en Apple M5 Max 64 GB con `oQ3.5e-mtp` y MTP activado, frente a 96,35 tok/s del stock. No hay datos de latencia ni throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la evaluacion del autor | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Concise-NemoChonk-Nano-95B-A7B-Derisked (este) | 95B totales / 7B activos | no disponible | 7/8, 15.514 tok, 99,33 tok/s | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face, 6.409 descargas |
-| NemoChonk-Nano-95B-A7B-Preview (stock) | 95B totales / 7B activos | no disponible | 4/8, 24.264 tok, 96,35 tok/s | no disponible | GGUF via Unsloth |
-| Arm 1 (`beta=0.60`, V1.5 Balanced) | 95B totales / 7B activos | no disponible | 5/8, 16.361 tok, 98,25 tok/s | no disponible | variante interna de la receta |
+| Concise-NemoChonk-Nano-95B-A7B-Derisked (este) | 95B totales / 7B activos (sin verificar) | No disponible | 7/8 en suite propia del autor; -54,3 % de thinking vs stock | `mistral-5-ecosystem-open-weight-license` | GGUF en HF |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (stock) | 95B totales / 7B activos (sin verificar) | No disponible | 4/8 en la misma suite; 24.264 tokens de finalizacion | No disponible | HF |
+| `unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF` | 95B totales / 7B activos (sin verificar) | No disponible | No disponible | No disponible | GGUF en HF |
+| `Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked` | 95B totales / 7B activos (sin verificar) | No disponible | No disponible | No disponible | HF |
 
-No hay datos de comparacion con modelos de otros desarrolladores en la informacion disponible.
+No se dispone de datos de benchmarks estandar ni de comparativas con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros no esta verificado; el autor advierte explicitamente de no inferir tamano de pesos ni VRAM a partir de el.
-- El item `math_aime` falla en las tres variantes comparadas, agotando los 4.096 tokens de presupuesto; el razonamiento matematico de alta dificultad no esta resuelto.
-- La evaluacion se limita a 8 prompts y a un unico entorno (Apple M5 Max, `oMLX 0.8.6`); no hay validacion en GPU NVIDIA ni con benchmarks estandar.
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo `other`: hay que revisar `LICENSE.md` antes de cualquier uso comercial, ya que las condiciones no se detallan en la informacion disponible.
-- Los idiomas soportados no estan declarados oficialmente; la evidencia de coreano e ingles proviene solo de la evaluacion del autor.
-- El modelo es una fusion de pesos editada a nivel de matriz; los efectos de la cirugia ortogonal fuera del conjunto de evaluacion no estan medidos.
-- Riesgo de alucinacion: no se han publicado tasas de alucinacion ni evaluaciones de factualidad.
-- La cuantizacion mas agresiva (`UD-IQ2_XXS`) puede degradar la calidad de forma no caracterizada en la informacion disponible.
-- No hay datos de sesgos conocidos ni de comportamiento en contextos largos.
+- El recuento de parametros (95B totales / 7B activos) no esta verificado por el autor; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Los benchmarks publicados son una suite propia de 8 prompts en un unico hardware (Apple M5 Max 64 GB) y no sustituyen a evaluaciones estandar (MMLU, HumanEval, GSM8K).
+- El item `math_aime` falla en las tres variantes por agotamiento del presupuesto de 4.096 tokens, lo que sugiere limitaciones en razonamiento matematico de alta dificultad dentro de ventanas cortas.
+- La model card no documenta sesgos conocidos, composicion del dataset de entrenamiento ni riesgos de alucinacion.
+- La longitud de contexto no esta publicada; no se puede asumir un valor concreto para planificacion de produccion.
+- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo `other` y no se detallan en la informacion disponible las restricciones de uso comercial; es necesario revisar el `LICENSE.md` del repositorio antes de desplegar en produccion.
+- El proceso de fusion modifica 312 proyecciones densas del tronco; aunque el autor reporta fidelidad coseno > 0,9999 frente a FP64, no hay evaluacion independiente de la degradacion introducida.
+- El repositorio incluye un adaptador LoRA separado (`LoRA-r64.gguf`) y un cabezal MTP (`Q8_0`); su uso conjunto con el tronco no esta documentado en detalle en la informacion disponible.
+- La evaluacion se realizo con `reasoning_effort="high"`; el comportamiento en otros niveles de esfuerzo no esta documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CreeJee/Concise-NemoChonk-Nano-95B-A7B-Derisked-Unsloth-UD-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Receta Concise: https://huggingface.co/detectivevoke/Mistral-5-Nano-Concise
-- Base derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
-- Esqueleto GGUF Unsloth: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Ajuste Concise: https://huggingface.co/detectivevoke/Mistral-5-Nano-Concise
+- Version Derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
+- Esqueleto GGUF de Unsloth: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Licencia: `LICENSE.md` en el repositorio del modelo

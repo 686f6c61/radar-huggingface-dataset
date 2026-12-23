@@ -2,106 +2,109 @@
 
 ## Resumen
 
-Sparrow-rdd2022 es un detector de objetos de cuatro clases especializado en daños en la carretera, desarrollado por Solenvo como un fine-tune del modelo base Sparrow sobre el conjunto de datos RDD2022 (Road Damage Dataset 2022). Detecta grietas longitudinales (D00), grietas transversales (D10), grietas de piel de cocodrilo (D20) y baches (D40) en fotografías de carreteras, devolviendo cajas delimitadoras, etiquetas de clase y puntuaciones de confianza.
+Solenvo/sparrow-rdd2022 es un detector de objetos de cuatro clases especializado en danos en la carretera: grietas longitudinales (D00), grietas transversales (D10), grietas de tipo piel de cocodrilo (D20) y baches (D40). Se trata de un fine-tuning del modelo base Sparrow (Solenvo/sparrow) sobre el conjunto de datos RDD2022, y devuelve cajas delimitadoras, etiquetas de clase y puntuaciones de confianza.
 
-El modelo se distribuye en formato PyTorch (`.pt`) y ONNX (`.onnx`), con un tamaño de repositorio de 0,1 GB, y se integra mediante la librería `sparrow-vision` (versión 1.0.2). Incluye un kit de inicio descargable con un script `detect.py` que funciona en CPU, así como un cuaderno de Colab para validación comparativa frente a YOLO11n sobre el conjunto de validación de RDD2022 (3.899 imágenes) y un subconjunto de test (3.835 imágenes).
+El modelo se distribuye en dos formatos: pesos de PyTorch y una exportacion ONNX con entrada fija de 640 x 640. El repositorio ocupa 0,3 GB e incluye un kit de inicio (sparrow-rdd2022.zip) con un script `detect.py` que permite ejecutar inferencia sobre una imagen en CPU o GPU. La libreria asociada es `sparrow-vision` (version 1.2.1 en los ejemplos de la model card).
 
-Su relevancia actual radica en que ofrece una alternativa ligera y de licencia permisiva (Apache 2.0) para inspección automatizada de infraestructura viaria, con protocolos de evaluación reproducibles y una estrategia de inferencia multi-escala documentada que eleva el mAP50 de 57,99 (vista única a 640×640) hasta 65,01 mediante fusión de cajas y calibración de escena.
+Su relevancia practica radica en que aborda una tarea de inspeccion de infraestructura con un modelo compacto y desplegable, e incluye una metodologia de evaluacion reproducible con particiones de validacion y test publicadas (3.899 imagenes de validacion y 3.835 de test), ademas de comparativas frente a YOLO11n en el mismo conjunto de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (fine-tune de Solenvo/sparrow; detector de objetos) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (exportación ONNX con entrada fija 640×640; inferencia en FP32 y BF16 según dispositivo) |
-| Idiomas soportados | No disponible (modelo de visión; no procesa texto) |
+| Arquitectura | no disponible (detector de objetos basado en el modelo base Sparrow; se mencionan "feature encoders" adicionales para calibracion) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada fija de 640 x 640 en ONNX) |
+| Tipos de cuantizacion | no disponible (se menciona una variante cuantizada del modelo base en los tags, no del fine-tune) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`) y ONNX (`.onnx`) |
+| Formato de pesos | PyTorch (.pt) y ONNX (.onnx) |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona información detallada sobre la arquitectura interna del modelo base Sparrow ni sobre el número de parámetros. Se sabe que es un detector de objetos fine-tuneado sobre RDD2022, un conjunto de datos de daños en carreteras con anotaciones de cuatro clases (D00, D10, D20, D40). El modelo base es `Solenvo/sparrow`, y la librería de inferencia asociada es `sparrow-vision`.
+La model card no detalla la arquitectura interna del detector. Se indica que es un fine-tuning de Sparrow (Solenvo/sparrow) sobre RDD2022, un conjunto de datos de danos en carreteras con anotaciones de cuatro clases. El modelo base aparece etiquetado con una variante cuantizada en los tags del repositorio.
 
-El entrenamiento se realizó sobre un subconjunto de la release de entrenamiento etiquetada de RDD2022, con una partición de test propia de 3.835 imágenes cuyos identificadores se distribuyen junto con los pesos (`test_ids.txt`) y un CSV completo de particiones (`rdd2022_splits.csv`) que lista cada imagen por nombre, fuente, dimensiones y grupo. El autor advierte explícitamente que una nueva partición aleatoria podría contener imágenes usadas en entrenamiento, por lo que recomienda evaluar con los IDs suministrados.
+El entrenamiento se realizo sobre una particion propia del release de entrenamiento etiquetado de RDD2022, con un subconjunto de test de 3.835 imagenes cuyos identificadores se publican en `test_ids.txt`. La evaluacion de referencia se ejecuto en una A100. Para la inferencia multi-escala se emplean BF16 en GPU NVIDIA compatibles y FP32 en el resto. La model card advierte que una nueva particion aleatoria podria contener imagenes usadas en entrenamiento, por lo que recomienda usar los identificadores de test suministrados.
 
-La innovación técnica destacable es la estrategia de inferencia multi-escala: cada imagen recibe 12 pasadas del detector, combinando detecciones de cinco escalas mediante fusión ponderada de cajas (weighted box fusion) y, en el modo de máxima precisión, ajustando la confianza con dos codificadores de características adicionales del mismo entrenamiento. La exportación ONNX tiene entrada fija de 640×640 y solo se verificó para inferencia.
+Una innovacion destacable es el modo "Maximum accuracy": combina detecciones de cinco escalas mediante weighted box fusion y anade dos codificadores de caracteristicas adicionales del mismo entrenamiento para calibrar la confianza. Cada imagen recibe 12 pasadas del detector en ese modo. El ONNX exportado tiene entrada fija de 640 x 640 y solo se verifico para inferencia.
 
 ## Capacidades
 
-- Detección de objetos en imágenes de carretera con cuatro clases: grietas longitudinales (D00), transversales (D10), piel de cocodrilo (D20) y baches (D40).
-- Salida de cajas delimitadoras, etiquetas de clase y puntuaciones de confianza.
-- Inferencia en CPU y GPU (CUDA con PyTorch; ONNX Runtime para el export ONNX).
-- Evaluación multi-escala con fusión de cajas y calibración de escena para maximizar precisión.
-- Soporte de vistas adicionales en panorámicas noruegas (recorte de 1024×576 de la zona inferior izquierda).
-- No dispone de capacidades de lenguaje, tool calling, agentes, razonamiento multi-paso ni procesamiento de audio.
+- Deteccion de objetos en imagenes de carretera con cuatro clases: D00 (grieta longitudinal), D10 (grieta transversal), D20 (grieta de piel de cocodrilo) y D40 (bache).
+- Salida con cajas delimitadoras, etiquetas de clase y puntuaciones de confianza.
+- Inferencia en CPU y GPU (PyTorch con soporte CUDA, y ONNX Runtime).
+- Inferencia multi-escala con fusion de cajas (weighted box fusion) para mejorar la precision.
+- Calibracion de escena en el modo "Maximum accuracy" para ajustar la confianza de las detecciones.
+- Vista adicional de panoramas noruegos: combinacion de imagen completa con un recorte de 1024 x 576 de la zona inferior izquierda.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje.
 
 ## Casos de uso
 
-- Inspección automatizada de carreteras: procesar fotografías tomadas desde vehículos para inventariar grietas y baches por clase, usando la inferencia a 640×640 como modo rápido o el modo multi-escala cuando se requiera máxima precisión.
-- Mantenimiento predictivo de infraestructura viaria: integrar el detector en un pipeline que priorice tramos según la densidad y severidad de daños detectados, aprovechando las puntuaciones de confianza para filtrar candidatos.
-- Despliegue en dispositivos sin GPU: el script de ejemplo funciona en CPU y el export ONNX permite integración en entornos con ONNX Runtime, adecuado para inspecciones puntuales o prototipos.
-- Validación comparativa de modelos: el cuaderno de Colab permite comparar Sparrow frente a YOLO11n sobre las mismas 3.899 imágenes de validación, con AP por clase, coincidencias en objetivos finos y falsos positivos en fotogramas vacíos.
-- Análisis de panorámicas de carretera: en imágenes panorámicas noruegas, añadir un recorte de 1024×576 de la zona inferior izquierda mejora el mAP50 de 57,99 a 59,22 al capturar daños en una segunda vista.
-- Investigación reproducible en detección de daños: usar los IDs de test suministrados y el CSV de particiones para reproducir resultados sin fuga de datos, útil en estudios académicos comparativos.
-- Auditoría de calidad de anotaciones: comparar las detecciones del modelo con las anotaciones originales (como en el ejemplo de Norway 000891, donde el modelo encuentra cuatro candidatos a confianza 0,25 y la anotación fuente contiene cinco cajas) para identificar posibles omisiones en los etiquetados.
+- Inspeccion automatizada de carreteras: el modelo procesa fotografias de calzada y devuelve cajas con clase y confianza, lo que permite generar inventarios de danos (grietas y baches) a partir de imagenes capturadas por vehiculos de inspeccion.
+- Mantenimiento predictivo de infraestructura: integrado en un pipeline que recorre lotes de imagenes, permite priorizar tramos con mayor densidad de baches (D40) o grietas de piel de cocodrilo (D20) para reparacion.
+- Analisis de panoramas con vista adicional: en imagenes panoramicas noruegas, la combinacion de vista completa y recorte de 1024 x 576 mejora la deteccion de objetivos finos como grietas longitudinales.
+- Despliegue en dispositivos sin GPU: la exportacion ONNX con entrada fija de 640 x 640 y el script `detect.py` permiten ejecutar inferencia en CPU sobre imagenes individuales, adecuado para estaciones de campo.
+- Validacion comparativa de modelos: el cuaderno de Colab permite comparar Sparrow y YOLO11n sobre las mismas 3.899 imagenes de validacion, util para elegir detector antes de un despliegue.
+- Auditoria de calidad de anotaciones: el cuaderno muestra coincidencias de objetivos finos y falsos positivos en imagenes vacias, lo que sirve para revisar la calidad de las etiquetas de un conjunto de datos propio.
+- Investigacion reproducible: las particiones publicadas (`rdd2022_splits.csv`, `test_ids.txt`) permiten reproducir la evaluacion y comparar nuevos modelos con la misma base de test.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluación en PyTorch sobre el subconjunto de test propio de 3.835 imágenes (ejecución original en A100):
+Resultados publicados en la model card sobre el subconjunto de test propio de 3.835 imagenes (evaluacion PyTorch):
 
-| Configuracion | mAP50 | mAP50–95 |
+| Configuracion | mAP50 | mAP50-95 |
 |---|---:|---:|
-| Imagen completa, 640 × 640 | 57,99 | 28,96 |
-| Imagen completa más recorte 1024 × 576 en panorámicas noruegas | 59,22 | 29,66 |
-| Cinco escalas, un detector con fusión ponderada de cajas | 64,96 | 32,07 |
-| Máxima precisión, fusión más calibración de escena | 65,01 | 32,06 |
+| Imagen completa, 640 x 640 | 57,99 | 28,96 |
+| Imagen completa mas recorte 1024 x 576 en panoramas noruegos | 59,22 | 29,66 |
+| Cinco escalas, un detector con weighted box fusion | 64,96 | 32,07 |
+| Maximum accuracy, fusion mas calibracion de escena | 65,01 | 32,06 |
 
-Notas sobre la evaluación: las puntuaciones provienen de la ejecución original en A100 sobre el subconjunto de test propio, no sobre el conjunto de test oficial del desafío. La primera fila usa una sola vista; la segunda añade una vista extra de la zona inferior izquierda de la panorámica original. El Colab usa FP32 para las líneas base de 640 y BF16 en GPU NVIDIA compatibles para la inferencia multi-escala, con diferencias numéricas pequeñas esperables. El script de ejemplo muestra detecciones a confianza 0,25, mientras que la evaluación de investigación usó 0,001 para construir curvas precisión-recall.
+Notas: la primera fila usa una sola vista; la segunda anade una vista extra de la zona inferior izquierda del panorama original. Los resultados provienen de una ejecucion en A100 sobre el subconjunto de test del release de entrenamiento etiquetado de RDD2022; el conjunto de test oficial del reto es distinto. El script de ejemplo muestra detecciones con confianza 0,25, mientras que la evaluacion de investigacion uso 0,001 para construir las curvas precision-recall. Existe una comparativa con YOLO11n en el repositorio (`YOLO11.md`), pero los valores concretos no estan incluidos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,1 GB y el script de ejemplo funciona en CPU.
-- GPU recomendadas: no se especifican modelos concretos; la evaluación original se realizó en A100 y el modo multi-escala usa BF16 en GPU NVIDIA compatibles.
-- Cabe en GPU de consumo: sí, el modo de ejemplo corre en CPU; no se detallan requisitos de VRAM para GPU de consumo.
-- Opciones de despliegue: PyTorch con `sparrow-vision==1.0.2` (CPU o CUDA) y ONNX Runtime con el export ONNX de entrada fija 640×640.
-- Latencia y throughput estimados: no disponibles. Se indica que el modo de máxima precisión ejecuta 12 pasadas del detector por imagen y recomienda GPU.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,3 GB, por lo que el modelo es compatible con GPU de gama media y con CPU.
+- GPU recomendadas: la evaluacion de referencia se ejecuto en A100; para el modo "Maximum accuracy" (12 pasadas por imagen) se recomienda GPU. Se menciona BF16 en GPU NVIDIA compatibles.
+- Compatibilidad con GPU de consumo: el ejemplo de un solo paso funciona en CPU; con `--device cuda` requiere una instalacion de PyTorch con CUDA. No se especifican modelos concretos de GPU de consumo.
+- Opciones de despliegue: PyTorch (`sparrow-vision==1.2.1`) y ONNX Runtime (`onnx` + `onnxruntime`), con el script `detect.py` del kit de inicio. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de vision).
+- Latencia y throughput: no disponibles. Se indica que el modo multi-escala ejecuta 12 pasadas del detector por imagen, lo que incrementa el coste frente al modo de vista unica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sparrow-rdd2022 | No disponible | No aplica | mAP50 57,99 (640) a 65,01 (máxima precisión) | Apache 2.0 | Hugging Face (PyTorch y ONNX) |
-| YOLO11n-rdd2022 (Solenvo) | No disponible | No aplica | Comparativa disponible en el cuaderno de Colab y en YOLO11.md; cifras no incluidas en la información proporcionada | Licencia propia del repositorio | Hugging Face (repositorio separado) |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Solenvo/sparrow-rdd2022 | Detector de objetos (4 clases de dano) | no disponible | no aplica | mAP50 57,99 (640) a 65,01 (max accuracy) | Apache 2.0 | Hugging Face (PyTorch + ONNX) |
+| Solenvo/sparrow (base) | Modelo base de vision | no disponible | no aplica | no disponible | no disponible en la informacion | Hugging Face |
+| Solenvo/yolo11n-rdd2022 | Detector YOLO11n fine-tuneado en RDD2022 | no disponible | no aplica | comparativa publicada en `YOLO11.md`, valores no disponibles | licencia propia del repositorio | Hugging Face |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+La model card indica que el cuaderno de comparacion evalua Sparrow y YOLO11n sobre las mismas 3.899 imagenes de validacion, con AP por clase, coincidencias de objetivos finos y falsos positivos en imagenes vacias. Los valores numericos de esa comparativa no estan incluidos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado sobre RDD2022; no hay garantía de generalización a otras condiciones de iluminación, climas o países no representados en el dataset.
-- Riesgo de falsos positivos y falsos negativos: en el ejemplo documentado, el modelo detecta cuatro candidatos a confianza 0,25 frente a cinco cajas en la anotación fuente.
-- La partición de test propia es un subconjunto de la release de entrenamiento etiquetada de RDD2022, no el conjunto de test oficial del desafío; los resultados no son directamente comparables con los del benchmark oficial.
-- Una nueva partición aleatoria puede contener imágenes usadas en entrenamiento; es obligatorio usar los IDs de test suministrados para evaluaciones fiables.
-- El export ONNX tiene entrada fija de 640×640 y solo se verificó para inferencia; no soporta el modo multi-escala ni la calibración de escena.
-- El modo de máxima precisión requiere 12 pasadas por imagen y GPU recomendada; el coste computacional es significativamente mayor que la vista única.
-- No hay información sobre sesgos, idiomas (no aplica) ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
-- El modelo base Sparrow y el checkpoint YOLO11n tienen repositorios y licencias propias; verificar sus términos antes de uso en producción.
+- El modelo esta especializado exclusivamente en cuatro clases de dano en carretera; no es un detector generalista ni un modelo de lenguaje.
+- Riesgo de falsos positivos y negativos en objetivos finos: la propia model card muestra un ejemplo en el que el modelo encontro cuatro candidatos a confianza 0,25 frente a cinco cajas en la anotacion original.
+- La evaluacion se realizo sobre un subconjunto de test propio del release de entrenamiento de RDD2022, no sobre el conjunto de test oficial del reto; los resultados no son directamente comparables con los de la competicion.
+- Advertencia explicita del autor: una nueva particion aleatoria puede contener imagenes usadas en entrenamiento; debe usarse `test_ids.txt` para evaluar correctamente.
+- El ONNX tiene entrada fija de 640 x 640 y solo se verifico para inferencia; no soporta el modo multi-escala ni la vista adicional de panoramas.
+- El modo "Maximum accuracy" requiere 12 pasadas por imagen y dos codificadores de caracteristicas adicionales del mismo entrenamiento, lo que aumenta el coste computacional.
+- La calibracion de escena y la vista adicional se describen especificamente para panoramas noruegos; su comportamiento en otras fuentes geograficas de RDD2022 no esta documentado.
+- Diferencias numericas esperadas entre FP32 y BF16 en inferencia multi-escala.
+- Licencia Apache 2.0: permite uso comercial con atribucion; el modelo base y el checkpoint YOLO11n tienen sus propias licencias y deben revisarse por separado.
+- No se documentan sesgos demograficos ni linguisticos por tratarse de un modelo de vision sin componente de lenguaje.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Solenvo/sparrow-rdd2022
 - Modelo base Sparrow: https://huggingface.co/Solenvo/sparrow
-- Cuaderno de validación en Colab: https://colab.research.google.com/gist/AndreiBulzan/338ab66b173832e21ea19539672b0d20/RDD2022.ipynb
+- Conjunto de datos RDD2022: https://doi.org/10.6084/m9.figshare.21431547.v1
+- Cuaderno de comparacion en Colab: https://colab.research.google.com/gist/AndreiBulzan/338ab66b173832e21ea19539672b0d20/RDD2022.ipynb
 - Kit de inicio (ZIP): https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/sparrow-rdd2022.zip?download=true
 - Pesos PyTorch: https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/sparrow-rdd2022.pt
-- Export ONNX: https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/sparrow-rdd2022.onnx
-- Experimentos YOLO11n: https://huggingface.co/Solenvo/sparrow-rdd2022/blob/main/YOLO11.md
-- Checkpoint YOLO11n-rdd2022: https://huggingface.co/Solenvo/yolo11n-rdd2022
-- Metodología y limitaciones: https://huggingface.co/Solenvo/sparrow-rdd2022/blob/main/METHODS.md
-- IDs de test: https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/test_ids.txt
-- CSV de particiones: https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/rdd2022_splits.csv
-- Dataset RDD2022 (DOI): https://doi.org/10.6084/m9.figshare.21431547.v1
-- Imagen de ejemplo (predicciones): https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/Norway_000891-detections.jpg
-- Imagen de ejemplo (original): https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/Norway_000891.jpg
+- Exportacion ONNX: https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/sparrow-rdd2022.onnx
+- Documentacion de metodos y limitaciones: https://huggingface.co/Solenvo/sparrow-rdd2022/blob/main/METHODS.md
+- Comparativa con YOLO11n: https://huggingface.co/Solenvo/sparrow-rdd2022/blob/main/YOLO11.md
+- Repositorio YOLO11n en RDD2022: https://huggingface.co/Solenvo/yolo11n-rdd2022
+- Identificadores de test: https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/test_ids.txt
+- Particiones completas: https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/rdd2022_splits.csv
+- Imagen de ejemplo: https://huggingface.co/Solenvo/sparrow-rdd2022/resolve/main/Norway_000891-detections.jpg

@@ -2,108 +2,97 @@
 
 ## Resumen
 
-Platos Imprint es un artefacto de interpretabilidad mecanística desarrollado por Oneiron que contiene puentes lineales bidireccionales entre dos modelos de arquitecturas radicalmente distintas: el modelo de espacio de estados puro Mamba-2 de 2.7B parámetros (AntonV/mamba2-2.7b-hf, sin capas de atención) y el Transformer con atención de query agrupada Qwen2.5-1.5B. Los puentes se construyen mediante Procrustes blanqueado en forma cerrada, sin ningún paso de gradiente ni LoRA, y permiten transferir estados ocultos factuales entre ambos modelos pese a tener tokenizadores, anchuras y profundidades diferentes (CKA lineal de capa media de 0.372).
+`platos-imprint-mamba2-2.7b-qwen1.5b-v1` es un release de investigacion de oneiron-dev que contiene puentes (bridges) y modulos matematicos para transferir hechos entre Qwen2.5 1.5B (Transformer) y Mamba-2 2.7B (modelo de espacio de estados, SSM, sin atencion). No es un modelo entrenado ni afinado: es un conjunto de artefactos que permiten escribir hechos en los pesos de Mamba-2 a partir de lo que sabe Qwen2.5 1.5B, sin fine-tuning.
 
-El paquete incluye además pesos de "impronta" (imprinting) que escriben directamente los estados mapeados en las proyecciones `mixer.out_proj` de Mamba-2 y `mlp.down_proj` de Qwen, de modo que el modelo donante puede descargarse tras la escritura. Se acompaña de un mecanismo de borrado ciego KDBR-3 que elimina esas escrituras sin necesidad de guardar copias de los pesos base ni deltas. Todo el proceso se ejecutó en una única RTX 4090 con un pico de 12.12 GiB de VRAM y produce 174 tensores en `trajectory_bridges.safetensors`.
+El resultado principal reportado es que, tras la escritura y con Qwen descargado de memoria, la recuperacion de parafraseos de hechos que Mamba-2 no conocia pasa del 19,0% al 57,0% (200 reformulaciones de 100 hechos). El coste es "spillover": las respuestas a otras preguntas sobre los mismos sujetos cambian aproximadamente un tercio de las veces. Es relevante para investigacion en interpretabilidad mecanica y edicion de modelos, especialmente por comparar como un Transformer y un SSM almacenan hechos.
 
-Es relevante ahora porque demuestra que la transferencia de conocimiento entre modelos de atención pura y modelos SSM es viable con métodos lineales cerrados y sin reentrenamiento, lo que abre vías para edición de modelos, auditoría de representaciones y migración de hechos entre arquitecturas.
+El repo pesa 0,9 GB y contiene los puentes y modulos, no un modelo editado listo para cargar. Para reproducir la escritura hay que aportar ambos modelos base y codigo propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Puentes lineales Procrustes blanqueados entre Mamba-2 (SSM puro, sin atención) y Qwen2.5-1.5B (Transformer GQA) |
-| Parametros totales | No aplica (artefacto de puentes); modelos base: 2.7B (Mamba-2) y 1.5B (Qwen2.5) |
-| Parametros activos | No disponible |
+| Arquitectura | Puentes y modulos matematicos entre Mamba-2 (SSM) y Qwen2.5 (Transformer); el repo no contiene un modelo con arquitectura propia |
+| Parametros totales | No disponible para el artefacto; modelos base: Mamba-2 2.7B y Qwen2.5 1.5B |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (evaluado en inglés) |
+| Idiomas soportados | Ingles (evaluado solo en respuestas de un token en ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`trajectory_bridges.safetensors`, 174 tensores) |
+| Formato de pesos | Safetensors (`trajectory_bridges.safetensors`), modulos matematicos y ficheros de resultados (`oneiron-release.json`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo generativo sino un conjunto de matrices de proyección lineal ajustadas en forma cerrada mediante Procrustes blanqueado sobre 661 anclas de entrenamiento disjuntas (`train_seen_joint=661`), cubriendo 18 capas de Qwen y 21 capas de Mamba-2. El ajuste no emplea ningún paso de gradiente ni adaptadores LoRA; los puentes mapean estados ocultos de capa media entre ambos modelos pese a las diferencias de tokenizador, anchura y profundidad.
+El artefacto implementa un mecanismo de transferencia entre dos arquitecturas distintas: Qwen2.5 1.5B (Transformer con atencion) actua como donante y Mamba-2 2.7B (SSM puro, sin atencion) como receptor. La v2 usa destilacion de logits entre tokenizadores distintos ("word-complete cross-tokenizer logit distillation") sin etiquetas gold, aplicada en las capas atractor de sujeto de Mamba-2 (L14-L30). Los puentes mapean estados ocultos entre modelos mediante transformaciones tipo Procrustes (`map_layer_hidden` con direccion `q2m`).
 
-La innovación técnica principal es el "imprinting" de pesos con blanqueado suave de covarianza de fondo `S155` (con `n_bg_keys=2048`), que escribe los estados mapeados en `mixer.out_proj` de Mamba-2 o `mlp.down_proj` de Qwen y permite descargar el donante. El borrado ciego KDBR-3 elimina las escrituras sin copia previa de los pesos base. El run `PK-066i-mamba2-qwen-release-v2` se ejecutó en una sola RTX 4090 con pico de 12.12 GiB de VRAM.
+No hay entrenamiento supervisado clasico ni RLHF/DPO documentado. La innovacion destacable es la escritura directa en pesos sin fine-tuning, con posibilidad de deshacerla guardando las salidas de capa previas a la escritura para los prompts escritos (no hace falta copia de los pesos). Tambien se mide propagacion recurrente en SSM puro: Mamba-2 amplifica el delta de estado de fin de sujeto en L30 hasta L63 en el token final, sin decaimiento exponencial.
 
 ## Capacidades
 
-- Transferencia bidireccional de estados ocultos factuales entre Mamba-2 2.7B y Qwen2.5-1.5B mediante puentes lineales Procrustes blanqueados.
-- Escritura de hechos mapeados directamente en pesos de proyección (`mixer.out_proj` en Mamba-2, `mlp.down_proj` en Qwen) con el modelo donante descargado.
-- Borrado ciego de escrituras mediante KDBR-3 sin guardar copias de pesos base ni deltas.
-- Transferencia de relaciones no vistas en entrenamiento (evaluada con `n=91` pares).
-- Escritura y borrado continuos (25 ciclos secuenciales verificados).
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: es un artefacto de interpretabilidad, no un modelo de chat.
+- Transferencia de hechos entre modelos de arquitecturas distintas (Transformer a SSM) mediante puentes y modulos matematicos.
+- Escritura de hechos en pesos de Mamba-2 sin fine-tuning.
+- Reversion de la escritura usando salidas de capa pre-escritura guardadas.
+- Evaluacion de recuperacion de parafraseos en respuestas de un solo token en ingles.
+- Analisis de propagacion de estados en SSM recurrente (L30 a L63).
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento: no es un modelo de proposito general.
 
 ## Casos de uso
 
-- Auditoría de representaciones entre arquitecturas: usar los puentes para comparar cómo Mamba-2 y Qwen codifican las mismas entidades factuales, midiendo CKA y tasas de transferencia en relaciones no vistas.
-- Edición de modelos sin reentrenamiento: escribir hechos mapeados en `mixer.out_proj` de Mamba-2 o `mlp.down_proj` de Qwen para corregir respuestas factuales en un único paso cerrado.
-- Migración de conocimiento entre arquitecturas: transferir hechos de un Transformer a un SSM puro para evaluar si Mamba-2 puede retener información sin capas de atención.
-- Borrado seguro de ediciones: aplicar KDBR-3 para eliminar escrituras de hechos sin conservar copias de los pesos base, útil en entornos con restricciones de almacenamiento o privacidad.
-- Investigación en interpretabilidad mecanística: usar los 174 tensores de `trajectory_bridges.safetensors` como base para estudiar alineación de subespacios entre SSM y Transformer.
-- Evaluación de ciclos write/erase en producción: validar la estabilidad de ediciones continuas (98.5% de preservación tras 25 ciclos) antes de desplegar técnicas de edición en modelos mayores.
-- Estudio de localización por profundidad: emplear el imprinting solo en tokens de sujeto para analizar en qué bandas de capas (temprana, media, tardía) se concentra la recuperación factual en Mamba-2.
+- Investigacion en interpretabilidad mecanica: comparar como un Transformer y un SSM representan y recuperan hechos, usando los puentes para alinear espacios ocultos entre Qwen2.5 1.5B y Mamba-2 2.7B.
+- Edicion de modelos sin fine-tuning: escribir hechos concretos en Mamba-2 a partir de Qwen y medir la recuperacion en parafraseos no vistas (19,0% a 57,0% en el experimento reportado).
+- Estudios de spillover: cuantificar cuanto cambian las respuestas a otras preguntas sobre los mismos sujetos tras una escritura (aproximadamente un tercio en el experimento).
+- Reversion controlada de ediciones: probar protocolos de undo basados en salidas de capa pre-escritura en lugar de copias de pesos.
+- Analisis de propagacion recurrente en SSM: medir como se amplifica un delta de estado entre capas (L30 a L63) en Mamba-2 sin atencion.
+- Validacion de metodologias de destilacion entre tokenizadores distintos: reproducir la destilacion de logits word-complete usada en la v2.
+- Investigacion sobre alineacion de representaciones: usar `map_layer_hidden` con transformaciones Procrustes para mapear estados ocultos de Qwen (1536) a Mamba-2 (2560).
 
 ## Benchmarks y rendimiento
 
-Transferencia de relaciones no vistas (`n=91` pares, sin solapamiento con entrenamiento):
-
-| Direccion y metodo | Precision | Aciertos | Contraste vs shuffled (IC bootstrap) |
-|---|---:|---:|---:|
-| Mamba-2 2.7B -> Qwen2.5-1.5B (Procrustes blanqueado multicapa) | 72.5% | 66/91 | +71.4% [62.6%, 80.2%] |
-| Mamba-2 -> Qwen (null derangement shuffled) | 1.1% | 1/91 | baseline |
-| Qwen2.5-1.5B -> Mamba-2 2.7B (Procrustes blanqueado, subject-masked) | 51.6% | 47/91 | +51.6% [40.7%, 62.6%] |
-| Qwen -> Mamba-2 (sin máscara) | 48.4% | 44/91 | — |
-| Qwen -> Mamba-2 (null derangement shuffled) | 0.0% | 0/91 | baseline |
-
-Imprinting Transformer -> Mamba-2 `mixer.out_proj` (Qwen descargado, `n=100` hechos fallidos):
-
-| Brazo | Precision imprint | Pres. both-right | Pres. vecino | Deriva de pesos | Eliminacion KDBR-3 | Pres. post-borrado | Deriva post-borrado |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `s155_dual_p1_g25` (mejor) | 63.0% | 95.0% | 97.5% | 28.7% | 96.8% | 97.5% | 3.73% |
-| `s155_dual_p1_g80` (menor deriva) | 62.0% | 95.5% | 97.5% | 22.7% | 95.2% | 99.0% | 2.16% |
-| `dual_p1_mu15` (null-space duro) | 63.0% | 93.0% | 93.8% | 54.0% | 95.2% | 96.5% | 14.15% |
-| `subj_only_p1_mu15` (solo sujeto) | 31.0% | 91.0% | 95.0% | 41.4% | 87.1% | 98.5% | 7.58% |
-| `shuffled_dual_p2_mu05` (null) | 0.0% | 1.0% | 0.0% | 180.0% | — | — | — |
-
-Imprinting Mamba-2 -> Transformer `mlp.down_proj` (Mamba-2 descargado, `n=87` hechos fallidos):
-
-| Brazo | Precision imprint | Pres. both-right | Pres. vecino | Deriva de pesos | Eliminacion KDBR-3 | Pres. post-borrado | Deriva post-borrado |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `s155_dual_p1_g80` (mejor) | 55.2% | 97.0% | 95.0% | 8.96% | 97.9% | 98.5% | 2.46% |
-| `s155_dual_p1_g25` | 54.0% | 97.0% | 93.8% | 10.98% | 95.7% | 99.0% | 3.39% |
-| `hybrid_p1_mu25_50` (null-space duro) | 55.2% | 96.0% | 95.0% | 14.72% | 97.9% | 98.0% | 6.00% |
-| `subj_only_p1_mu15` | 34.5% | 91.5% | 93.8% | 14.62% | 93.3% | 98.0% | 5.30% |
-| `shuffled_dual_p2_mu05` (null) | 0.0% | 2.5% | 6.2% | 58.12% | — | — | — |
-
-Otros datos: recall de paráfrasis en Mamba-2 (`n=200`) sube de 23.0% (46/200) a 32.0% (64/200) con `s155_dual_p1_g25` y a 35.0% con `hybrid_asym`. Localización por profundidad en Mamba-2 (solo sujeto): banda temprana L6–L26 28.0%, media L18–L42 33.0%, tardía L38–L58 14.0%. Ciclos write/erase en Mamba-2: 98.5% de preservación tras 25 ciclos (15.0% de deriva acumulada) frente a 99.5% con rollback exacto.
+| Metrica | Valor |
+|---|---|
+| Recuperacion de parafraseos, Mamba-2 sin tocar (m=100 hechos fallidos, n=200 parafraseos) | 19,0% |
+| Control con hidden mapeado (v1, `arm_a_pk066i_ctrl`) | 27,5% |
+| Escritura word-complete v2 (`arm_b_v4_subj_only`, L14-L30) | 57,0% (+29,5%; IC bootstrap emparejado [21,0%, 38,0%]) |
+| Null con donante barajado | 22,5% |
+| Recuperacion nativa de parafraseos de Qwen2.5 1.5B | 31,5% |
+| Preservacion both-right | 94,0% (vs 89,0%) |
+| Recuperacion ciega de pesos KDBR-5 | 97,1% (`EI_vs_W0 = 0.971`) |
+| Pico de memoria GPU en la ejecucion del puente | 12,12 GB en RTX 4090 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el run completo de construcción consumió 12.12 GiB de VRAM de pico en una RTX 4090; el artefacto en sí ocupa 0.9 GB en disco.
-- GPU recomendadas: RTX 4090 (verificada); previsiblemente cualquier GPU con ≥16 GB para replicar el proceso, aunque no se han publicado pruebas en A100, H100 ni otras.
-- Cabe en GPU consumer: sí, en RTX 4090 (12.12 GiB de pico).
-- Opciones de despliegue: no disponible; no es un modelo de inferencia estándar, sino un paquete de tensores safetensors para cargar con PyTorch junto a los modelos base.
+- Pico de memoria GPU reportado: 12,12 GB en una RTX 4090 durante la ejecucion del puente.
+- Cabe en GPU consumer: si, en RTX 4090 (y previsiblemente en GPUs con 16 GB o mas, aunque no se documenta).
+- GPU de datacenter (A100, H100): no documentado; el artefacto es pequeno (0,9 GB) pero requiere cargar ambos modelos base.
+- Despliegue: no es un modelo servible; se usa como libreria Python (`platos_imprint_load`) con PyTorch y safetensors. No aplica vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado artefactos comparables de puentes lineales entre SSM puro y Transformer con las mismas características en la información proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| platos-imprint-mamba2-2.7b-qwen1.5b-v1 | Puentes/modulos de transferencia | No aplica (bases 2.7B y 1.5B) | No disponible | Apache-2.0 | Hugging Face, 0 descargas |
+| platos-imprint-mamba2-2.7b-qwen7b-multitoken-v1 | Edicion cargable sobre Mamba-2 | Base Mamba-2 2.7B | No disponible | No disponible | Hugging Face (mismo autor) |
+| Qwen/Qwen2.5-1.5B | Transformer base | 1.5B | No disponible en esta ficha | No disponible | Hugging Face |
+| AntonV/mamba2-2.7b-hf | SSM base | 2.7B | No disponible en esta ficha | No disponible | Hugging Face |
+
+No hay modelos directamente comparables en la misma categoria (puentes de transferencia entre Transformer y SSM); la alternativa mas cercana es la variante multitoken del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Evaluado únicamente en completaciones CounterFact de un solo token en inglés, en una sola ronda y sin repetición; no se han probado generación multi-token ni chat abierto.
-- Transfiere representaciones paramétricas de entidades de capa media; los hechos en contexto que dependen de recuperación en capas tardías no se mueven mediante puentes lineales de fin de sujeto.
-- El recall de paráfrasis tras el imprinting dual-site es bajo (32.0% en Mamba-2 frente a 23.0% base; 21.3% en Qwen sin mejora) porque los puentes mapean estados ocultos sin destilación completa de logits.
-- El borrado ciego KDBR-3 no requiere copia previa de pesos base, pero la información detallada sobre su funcionamiento queda truncada en la model card.
-- El modelo está orientado a investigación en interpretabilidad; no debe usarse como modelo conversacional ni de producción sin validación adicional.
-- Licencia Apache-2.0: permite uso comercial del artefacto, pero los modelos base (Mamba-2 2.7B y Qwen2.5-1.5B) tienen sus propias licencias que deben verificarse por separado.
+- Solo se han probado completions CounterFact de un token en ingles y en una sola ronda; chat y respuestas largas no estan testeados.
+- Spillover: otras preguntas sobre los mismos sujetos cambian su respuesta aproximadamente un tercio de las veces.
+- Deshacer una escritura requiere las salidas de capa guardadas antes de la escritura para los prompts escritos; no basta con los pesos.
+- Ambos modelos base son pequenos, por lo que solo pueden transferir lo que ya saben.
+- El repo no contiene un modelo editado listo para usar; hay que aportar ambos modelos base y codigo propio.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
+- Licencia Apache-2.0 para el artefacto; las licencias de los modelos base deben verificarse por separado.
+- Release de investigacion con 0 descargas y 0 likes; sin validacion externa conocida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oneiron-dev/platos-imprint-mamba2-2.7b-qwen1.5b-v1
-- Oneiron: https://oneiron.dev
+- Fichero de metadatos: https://huggingface.co/oneiron-dev/platos-imprint-mamba2-2.7b-qwen1.5b-v1/resolve/main/oneiron-release.json
+- Variante multitoken: https://huggingface.co/oneiron-dev/platos-imprint-mamba2-2.7b-qwen7b-multitoken-v1
 - Modelo base Mamba-2: https://huggingface.co/AntonV/mamba2-2.7b-hf
-- Modelo base Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Modelo base Qwen2.5 1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B

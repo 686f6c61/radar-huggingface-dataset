@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 49,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "The 5 Best Garage Sale Apps to Buy and Sell - MUO",
-      "url": "https://www.makeuseof.com/best-garage-sale-apps/",
-      "snippet": "Jun 15, 2021 · Host your own online yard sale or find bargains in your local area with these top mobile apps for buying and selling."
-    },
-    {
-      "title": "List garage sales and yard sales FREE! Advertise your yard sale online ...",
-      "url": "https://gsalr.com/list-garage-sale",
-      "snippet": "Reach the most buyers in your area. List your garage sale free on gsalr.com. Advertise your sale online with the largest garage sale …"
-    }
-  ]
+  "sources": []
 }

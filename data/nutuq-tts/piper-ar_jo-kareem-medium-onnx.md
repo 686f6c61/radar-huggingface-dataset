@@ -2,105 +2,119 @@
 
 ## Resumen
 
-Piper ar_JO-kareem-medium ONNX es un port al navegador del modelo de síntesis de voz piper `ar_JO-kareem-medium`, una voz masculina en árabe jordano a 22.050 Hz desarrollada originalmente por el proyecto rhasspy/piper-voices. El modelo emplea una arquitectura VITS (variational inference with adversarial learning for end-to-end text-to-speech) y se distribuye en formato ONNX para ejecutarse en el dispositivo del usuario mediante onnxruntime-web, sin necesidad de servidor ni de conexión tras la primera carga.
+`nutuq-tts/piper-ar_JO-kareem-medium-ONNX` es un port a ONNX de la voz árabe `ar_JO-kareem-medium` de Piper, publicada originalmente por rhasspy en `rhasspy/piper-voices`. Se trata de un modelo VITS de síntesis de voz (text-to-speech) con una única voz masculina en árabe jordano, muestreada a 22.050 Hz, que el autor (nutuq-tts) ha reempaquetado para ejecutarse íntegramente en el navegador mediante `onnxruntime-web` con aceleración WebGPU o WASM.
 
-La aportación principal de este port no es un reentrenamiento, sino una reingeniería del grafo: los pesos son idénticos a los originales de Piper, pero se añade una salida adicional `durations` que expone los frames por fonema y permite generar marcas de tiempo a nivel de palabra. Además, el front-end de texto a fonemas (diacritizador libtashkeel y espeak-ng compilado a WebAssembly) se ejecuta también en el navegador, produciendo los mismos fonemas que piper-tts 1.8.0.
+La aportación principal del port no es el modelo en sí (los pesos son los originales de Piper, sin modificar), sino la ingeniería alrededor: el grafo ONNX añade una salida `durations` (frames por fonema) que permite obtener marcas temporales por palabra, y el front-end de árabe de Piper (diacritizador libtashkeel + espeak-ng) se ejecuta también en el navegador, produciendo los mismos fonemas que `piper-tts` 1.8.0. El port corrige además varios defectos del original, como la lectura errónea de «...» o «!!» y la ausencia de pausas en puntos suspensivos.
 
-Es relevante para desarrolladores web que necesitan TTS en árabe con alineación temporal por palabra en aplicaciones de accesibilidad, subtitulado o lectura sincronizada, con un tamaño de descarga de 60 MB en fp32 o 31 MB en fp16 y un rendimiento declarado de aproximadamente 100× tiempo real en WebGPU sobre Apple M4 Pro.
+Es relevante porque demuestra que un TTS neuronal de calidad puede desplegarse sin servidor, en el dispositivo del usuario, con latencia muy baja (RTF 0,010 en WebGPU sobre Apple M4 Pro, unas 100 veces más rápido que tiempo real) y un peso de descarga de entre 31 MB (fp16) y 60 MB (fp32), más 6 MB para el diacritizador y espeak-ng. El repositorio ocupa 0,1 GB y la licencia declarada es MIT, con matices importantes en las dependencias GPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con inferencia variacional y aprendizaje adversarial) |
+| Arquitectura | VITS (text-to-speech, end-to-end, no autorregresiva) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantizacion | fp32 y fp16 (fp16 con algunos nodos en fp32 para compatibilidad WebGPU) |
+| Longitud de contexto | no aplica (modelo TTS; la entrada es texto/fonemas) |
+| Tipos de cuantizacion | fp32 y fp16 (ONNX) |
 | Idiomas soportados | Árabe (variante jordana, `ar_JO`) |
-| Licencia | MIT (pesos); el código del G2P portado y espeak-ng son GPL-3.0 |
-| Formato de pesos | ONNX (`kareem.onnx`, `kareem_fp16.onnx`) |
+| Licencia | MIT (pesos); el código G2P derivado de piper-tts y espeak-ng es GPL-3.0 |
+| Formato de pesos | ONNX (`kareem.onnx` fp32, `kareem_fp16.onnx` fp16) |
 | Frecuencia de muestreo | 22.050 Hz |
+| Voz | Una, masculina («kareem») |
 | Tamano del repo | 0,1 GB |
-| Salidas adicionales | `durations` (frames por fonema, para timings por palabra) |
-| Diacritizador incluido | libtashkeel (ONNX) en `onnx/tashkeel/` |
+| Libreria | onnx / onnxruntime-web |
+| Modelo base | rhasspy/piper-voices (`ar/ar_JO/kareem/medium`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es una voz Piper basada en VITS, un modelo generativo end-to-end que combina un codificador de texto, un prior variacional, un decodificador de audio y un discriminador adversarial durante el entrenamiento. La voz `ar_JO-kareem-medium` fue entrenada sobre el dataset [arabicttstrain](https://github.com/AliMokhammad/arabicttstrain/) y afinada a partir de la voz `lessac` en inglés estadounidense de Piper. No se dispone de información sobre el número de tokens, horas de audio ni detalles del proceso de entrenamiento en la documentación proporcionada.
+El modelo subyacente es VITS, una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial en entrenamiento, con un módulo de duración para alineamiento. Piper emplea esta arquitectura en su variante «medium» para producir audio a 22.050 Hz a partir de fonemas. La voz `ar_JO-kareem-medium` fue entrenada por el proyecto Piper sobre el dataset `arabicttstrain` y ajustada finamente desde la voz `lessac` de inglés estadounidense de Piper.
 
-La innovación técnica de este port es doble. Por un lado, se modifica el grafo ONNX para exponer la salida `durations`, que codifica los frames asignados a cada fonema y permite derivar marcas de tiempo por palabra con una desviación mediana de 0 ms en los bordes de pausa. Por otro lado, se porta el front-end completo al navegador: el diacritizador libtashkeel (en ONNX) y espeak-ng (compilado a WebAssembly) reproducen el mismo pipeline de normalización y fonemización que piper-tts 1.8.0. El port corrige además dos comportamientos del original: la lectura de «...» como "fatha" y de «!!» como "sukūn", y la ausencia de pausa en «...» con palabras encadenadas.
+El port de nutuq-tts no reentrena los pesos: modifica el grafo ONNX para exponer una salida adicional `durations` (frames por fonema) que permite calcular marcas temporales por palabra con un error mediano de 0 ms en los bordes de pausa. El front-end de texto a fonemas (G2P) es un port de `piper-tts` 1.8.0 que usa `espeak-ng` compilado a WebAssembly y un diacritizador árabe (libtashkeel) en ONNX, de modo que el texto sin diacríticos se vocaliza automáticamente en el navegador. El autor documenta en `PORT.md` las correcciones aplicadas respecto al original (pausas en «...», lectura de «!!» como sukūn, separación de palabras) y las verificaciones contra `piper-tts`.
 
 ## Capacidades
 
-- Síntesis de voz en árabe jordano con una única voz masculina a 22.050 Hz.
-- Generación de marcas de tiempo por palabra (`{ text, start, end }` en segundos) a partir de la salida `durations` del propio modelo.
-- Diacritización automática de texto árabe sin vocales mediante libtashkeel ejecutado en el navegador.
-- Fonemización idéntica a piper-tts 1.8.0 mediante espeak-ng compilado a WebAssembly.
-- Ejecución en el dispositivo del usuario: WebGPU (aproximadamente 100× tiempo real) y WASM (aproximadamente 30× tiempo real).
-- Carga en Web Worker mediante el paquete npm `nutuq`, con caché tras la primera descarga.
-- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es exclusivamente un modelo TTS.
+- Síntesis de voz en árabe (variante jordana) a partir de texto, con una voz masculina.
+- Diacritización automática de texto árabe sin vocales mediante libtashkeel, ejecutada en el navegador.
+- Generación de marcas temporales por palabra (`words: [{ text, start, end }]`) derivadas de la salida `durations` del modelo.
+- Conversión de texto a fonemas idéntica a la de `piper-tts` 1.8.0 y al fonemizador con el que se entrenó la voz.
+- Ejecución en el dispositivo del usuario en navegadores modernos mediante `onnxruntime-web`, con backend WebGPU o WASM.
+- Soporte de audio a 22.050 Hz en `Float32Array`.
+- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo TTS.
+- No es multilingüe: solo árabe.
 
 ## Casos de uso
 
-- Lectura sincronizada de artículos en árabe: las marcas de tiempo por palabra permiten resaltar el texto a medida que se reproduce el audio, útil en aplicaciones de aprendizaje de idiomas o de accesibilidad.
-- Subtitulado automático de contenido en árabe: la salida `durations` facilita la alineación palabra-audio sin necesidad de un alineador forzado externo, reduciendo la latencia del pipeline.
-- Asistentes de voz en el navegador: al ejecutarse en WebGPU/WASM en el dispositivo, se evita enviar texto del usuario a un servidor, lo que simplifica el cumplimiento de privacidad.
-- Aplicaciones educativas de árabe para niños o principiantes: la diacritización automática permite introducir texto sin vocales y obtener una pronunciación correcta sin preprocesado manual.
-- Lectores de pantalla y herramientas de accesibilidad web: el modelo cabe en 31-60 MB y se cachea, por lo que puede integrarse en extensiones o PWA con funcionamiento offline tras la primera carga.
-- Kioscos o demos interactivas en árabe: el rendimiento de aproximadamente 100× tiempo real en WebGPU permite síntesis casi instantánea en portátiles recientes sin GPU dedicada de gama alta.
-- Prototipado de interfaces de voz en árabe jordano: el paquete `nutuq` expone una API mínima (`createVoice`, `synthesize`) que reduce el tiempo de integración en aplicaciones web.
+- Lectura de contenido web en árabe: integrar el modelo con `onnxruntime-web` en una página para leer artículos o noticias en voz alta sin enviar texto a un servidor, con marcas temporales que permiten resaltar la palabra que se está pronunciando.
+- Accesibilidad para personas con discapacidad visual: un lector de pantalla basado en navegador puede sintetizar texto árabe localmente, con la ventaja de que el audio no sale del dispositivo y la latencia es baja (RTF 0,010 en WebGPU).
+- Aplicaciones educativas de aprendizaje de árabe: el modelo vocaliza texto sin diacríticos gracias al diacritizador integrado, lo que resulta útil para mostrar la pronunciación correcta de palabras y frases.
+- Asistentes de voz en el navegador: al ejecutarse en un Web Worker y cachearse tras la primera carga (60 MB fp32 o 31 MB fp16 más 6 MB de dependencias), puede alimentar respuestas habladas en aplicaciones web de atención al cliente o guías interactivas en árabe jordano.
+- Generación de audio para vídeos o pódcasts en árabe: el modelo puede sintetizar guiones completos en local, con marcas temporales por palabra que facilitan la sincronización de subtítulos.
+- Pruebas de integración continua de pipelines de TTS: el script de exportación (`make_kareem_onnx.py`) y el de verificación de tiempos (`check_timings.py`) permiten regenerar y validar los ficheros ONNX, lo que sirve como caso de uso de reproducibilidad en un pipeline de CI.
+- Demostraciones y prototipos sin backend: el paquete npm `nutuq` expone `createVoice("kareem")` y `voice.synthesize(...)`, de modo que un prototipo de TTS en árabe puede montarse en minutos sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-| Metrica | WebGPU (Apple M4 Pro, Chrome) | WASM |
-|---|---|---|
-| Factor de tiempo real (RTF) | 0,010 | aproximadamente 0,033 (30× tiempo real) |
-| Velocidad relativa | aproximadamente 100× tiempo real | aproximadamente 30× tiempo real |
-| Desviacion mediana en bordes de pausa | 0 ms | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card sí incluye datos de rendimiento medidos por el autor:
 
-No se han publicado resultados de benchmarks de calidad de audio (MOS, CMOS) ni comparativas objetivas con otras voces en la información disponible.
+| Metrica | Valor |
+|---|---|
+| RTF en Apple M4 Pro, Chrome, WebGPU | 0,010 (unas 100 veces más rápido que tiempo real) |
+| RTF en Apple M4 Pro, Chrome, WASM | aproximadamente 0,033 (30 veces más rápido que tiempo real) |
+| Tamano de descarga fp32 | 60 MB |
+| Tamano de descarga fp16 | 31 MB |
+| Dependencias adicionales (diacritizador + espeak-ng) | 6 MB |
+| Error mediano en bordes de pausa de las marcas temporales | 0 ms |
+| Equivalencia de fonemas con piper-tts 1.8.0 | idéntica (según el autor) |
+
+No hay datos de MMLU, HumanEval, GSM8K ni métricas de calidad de audio (MOS) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Inferencia en navegador: no requiere VRAM dedicada; WebGPU utiliza la GPU integrada o dedicada del dispositivo, y WASM funciona en CPU.
-- Descarga inicial: 60 MB (fp32) o 31 MB (fp16), más 6 MB para el diacritizador y espeak-ng; cacheado tras la primera carga.
-- GPU recomendadas: cualquier GPU compatible con WebGPU en Chrome (Apple M-series, Intel Iris Xe, NVIDIA GTX/RTX recientes, AMD RDNA). El rendimiento de 100× tiempo real se midió en Apple M4 Pro.
-- Cabe en cualquier equipo consumer con navegador moderno; no requiere A100, H100 ni RTX 4090.
-- Opciones de despliegue: onnxruntime-web (WebGPU o WASM) mediante el paquete npm `nutuq`; el motor `KareemEngine` también está disponible por separado en el repositorio de GitHub.
-- Latencia y throughput: RTF 0,010 en WebGPU y aproximadamente 0,033 en WASM según el autor; no se proporcionan cifras absolutas de latencia por frase.
+- Al ser un modelo TTS de 60 MB (fp32) o 31 MB (fp16), la VRAM necesaria para inferencia es muy reducida; no se especifica una cifra concreta en la información disponible.
+- Cabe en cualquier GPU consumer moderna: la model card reporta ejecución en un Apple M4 Pro con Chrome vía WebGPU; no se detallan pruebas en RTX 4090, A100 ni H100.
+- Funciona también sin GPU mediante el backend WASM de `onnxruntime-web`, con un rendimiento aproximado de 30 veces tiempo real en el hardware probado.
+- Opciones de despliegue: `onnxruntime-web` en navegador (WebGPU o WASM), paquete npm `nutuq` que ejecuta el modelo en un Web Worker, y el motor `KareemEngine` del repositorio GitHub. No se mencionan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput: RTF 0,010 en WebGPU y aproximadamente 0,033 en WASM sobre Apple M4 Pro con Chrome; no hay datos de latencia absoluta ni de throughput en otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Formato | Timings por palabra | Licencia | Ejecucion |
-|---|---|---|---|---|---|---|
-| Piper ar_JO-kareem-medium (original) | VITS | Árabe jordano | ONNX/Python | Solo alineamientos de fonemas opcionales | MIT | Python (piper-tts) |
-| Este port (nutuq-tts) | VITS | Árabe jordano | ONNX | Sí, desde `durations` | MIT (pesos) / GPL-3.0 (G2P) | Navegador (WebGPU/WASM) |
-| Otras voces Piper árabes (p. ej. ar_JO variantes) | VITS | Árabe | ONNX | No disponible | MIT | Python / navegador con port |
-| Coqui TTS / XTTS | Transformer TTS | Multilingüe | PyTorch | No nativo | MPL-2.0 / CPML | Servidor con GPU |
+No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia estructural, el propio autor compara el port con la implementación original de Piper en Python (`piper-tts`):
 
-La comparativa se limita a alternativas del ecosistema Piper y TTS open source; no se dispone de datos de benchmarks objetivos para comparar calidad de audio entre ellas.
+| Criterio | Piper original (piper-tts, Python) | Este port (ONNX en navegador) |
+|---|---|---|
+| Entorno de ejecución | Python | Navegador moderno, en dispositivo |
+| Velocidad (Apple M4 Pro, Chrome) | no disponible | WebGPU: RTF 0,010; WASM: RTF ~0,033 |
+| Tamano de descarga | 63 MB | 60 MB (fp32) o 31 MB (fp16) + 6 MB |
+| Marcas temporales | alineamientos por fonema, opcionales | por palabra, desde `durations` |
+| Texto a fonemas | referencia | idéntico a piper-tts 1.8.0 |
+| Texto sin diacríticos | diacritización automática | mismo diacritizador, en navegador |
+| Pausas en «...» y palabras unidas | defectos presentes | corregidos |
+
+No se dispone de datos para comparar con otras voces árabes de Piper ni con otros sistemas TTS en árabe.
 
 ## Limitaciones y advertencias
 
-- Una sola voz masculina en árabe jordano; no cubre otras variantes dialectales ni voces femeninas.
-- El dataset de entrenamiento (`arabicttstrain`) no declara licencia explícita, lo que puede afectar a la seguridad jurídica en uso comercial aunque los pesos se distribuyan como MIT.
-- El código del G2P portado y espeak-ng son GPL-3.0; integrar el motor completo en un producto propietario requiere revisar el cumplimiento de esa licencia, aunque los pesos ONNX sean MIT.
-- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí de pronunciación incorrecta en palabras fuera del dominio de entrenamiento o en texto sin diacritizar ambiguo.
-- La diacritización automática puede introducir errores en palabras homógrafas o en nombres propios, alterando la pronunciación.
-- Dependencia de WebGPU para el máximo rendimiento; en navegadores sin WebGPU se recurre a WASM con menor throughput.
-- El modelo no es adecuado para otras tareas de NLP (traducción, generación de texto, razonamiento); es exclusivamente TTS.
-- No se han publicado evaluaciones subjetivas de calidad (MOS) ni comparativas con otras voces árabes en la información disponible.
+- Una sola voz (masculina, jordana) y un solo idioma (árabe); no es multilingüe ni permite cambio de hablante.
+- El dataset de entrenamiento (`arabicttstrain`) no declara su licencia en la información disponible, lo que introduce incertidumbre sobre el uso comercial de los pesos aunque la licencia del repositorio sea MIT.
+- El código G2P es un port de `piper-tts` y usa `espeak-ng`, ambos GPL-3.0; el resto de Nutuq es Apache-2.0. Cualquier redistribución debe respetar las obligaciones de la GPL-3.0 sobre ese componente.
+- La calidad de la diacritización automática (libtashkeel) puede fallar en texto ambiguo o dialectal, lo que afecta a la pronunciación generada.
+- Al ser un modelo TTS no hay riesgo de alucinación en el sentido de generación de texto, pero sí posibles errores de pronunciación o prosodia en palabras fuera del dominio de entrenamiento.
+- El rendimiento reportado (RTF 0,010) se midió en un Apple M4 Pro con Chrome y WebGPU; en equipos sin WebGPU o con GPU integradas el rendimiento será el del backend WASM o inferior.
+- La primera carga requiere descargar entre 31 y 60 MB más 6 MB de dependencias; después queda en caché del navegador.
+- No se han publicado métricas objetivas de calidad de audio (MOS, WER) en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nutuq-tts/piper-ar_JO-kareem-medium-ONNX
+- Hugging Face: https://huggingface.co/nutuq-tts/piper-ar_JO-kareem-medium-ONNX
 - Demo en vivo: https://nutuq.khaledelansari.com/?utm_source=hf_model
+- Notas del port: `PORT.md` (enlazado desde la model card del repositorio)
+- Voz original en rhasspy/piper-voices: https://huggingface.co/rhasspy/piper-voices/tree/main/ar/ar_JO/kareem/medium
 - Paquete npm: https://www.npmjs.com/package/nutuq
-- Repositorio GitHub (motor y export): https://github.com/KhaledElAnsari/nutuq
-- Notas del port: https://github.com/KhaledElAnsari/nutuq/blob/main/voices/kareem/docs/PORT.md
-- Voz original Piper: https://huggingface.co/rhasspy/piper-voices/tree/main/ar/ar_JO/kareem/medium
-- Repositorio piper-tts: https://github.com/OHF-Voice/piper1-gpl
+- Motor web en GitHub: https://github.com/KhaledElAnsari/nutuq/tree/main/voices/kareem/web
+- Repositorio Nutuq: https://github.com/KhaledElAnsari/nutuq
+- Aviso de licencias: https://github.com/KhaledElAnsari/nutuq/blob/main/NOTICE.md
 - Dataset arabicttstrain: https://github.com/AliMokhammad/arabicttstrain/
 - Diacritizador libtashkeel: https://github.com/mush42/libtashkeel
+- piper-tts: https://github.com/OHF-Voice/piper1-gpl
 - espeak-ng: https://github.com/espeak-ng/espeak-ng

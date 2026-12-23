@@ -18,11 +18,11 @@
     "drafter",
     "custom_code",
     "base_model:open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21",
-    "base_model:finetune:open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21",
+    "base_model:drafter:open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": 280416257,
   "parameters_human": "280.4M",

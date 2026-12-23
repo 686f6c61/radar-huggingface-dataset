@@ -2,85 +2,93 @@
 
 ## Resumen
 
-`priyanshi214/quantforge-banking77-lora` es un adaptador LoRA publicado en Hugging Face que se monta sobre el modelo base `Qwen/Qwen2.5-0.5B-Instruct`. Por el nombre del repositorio, el adaptador parece orientado a la tarea de clasificación de intenciones del conjunto de datos BANKING77, aunque la model card no lo confirma de forma explícita: se trata de la plantilla por defecto de Hugging Face con la mayoría de secciones sin rellenar.
+`priyanshi214/quantforge-banking77-lora` es un adaptador LoRA publicado en Hugging Face que se aplica sobre el modelo base `Qwen/Qwen2.5-0.5B-Instruct`, un transformer decoder-only de 0,5 mil millones de parametros desarrollado por Alibaba Qwen. El identificador del repositorio sugiere que el adaptador se ha entrenado para la tarea de clasificacion de intenciones del conjunto de datos Banking77, aunque la model card no documenta explicitamente el dataset, el procedimiento de entrenamiento ni los hiperparametros utilizados.
 
-El artefacto tiene un tamaño de repositorio de 0,0 GB, lo que es coherente con un adaptador LoRA de bajo rango sobre un modelo de 0,5 mil millones de parámetros: solo se almacenan las matrices de adaptación, no los pesos completos del modelo base. Se distribuye en formato safetensors y se carga mediante la librería PEFT junto con Transformers.
+El artefacto se distribuye como un modulo PEFT (libreria `peft` 0.21.2 / 0.22.0) con pesos en formato safetensors, pensado para cargarse junto al modelo base mediante `transformers` y la API de PEFT. El repositorio ocupa 0,0 GB, lo que es coherente con un adaptador de bajo rango y no con un modelo completo. El pipeline declarado es `text-generation` y los tags incluyen `conversational`, `lora` y la referencia al modelo base.
 
-Su relevancia práctica es limitada como modelo de propósito general, pero resulta ilustrativo como ejemplo de ajuste eficiente en parámetros (PEFT) para tareas de clasificación o generación guiada en dominios concretos, ejecutable en hardware muy modesto. No hay descargas ni "likes" registrados en el momento de la consulta, y la licencia y los idiomas no están declarados.
+Su relevancia practica es limitada pero ilustrativa: muestra el patron habitual de ajuste fino ligero (LoRA) sobre un modelo pequeno de la familia Qwen2.5 para una tarea vertical concreta de dominio bancario. No obstante, la ausencia de model card completada, licencia declarada, idiomas y resultados de evaluacion lo convierten en un artefacto de proposito experimental o de demostracion mas que en un componente listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen2.5-0.5B-Instruct (transformer decoder-only) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 0,5 mil millones) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-0.5B-Instruct |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 0,5B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base, no declarada) |
-| Tipos de cuantizacion | No disponible |
+| Longitud de contexto | No disponible en la model card; el modelo base Qwen2.5-0.5B-Instruct soporta hasta 32 768 tokens segun la documentacion de Qwen |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion dependera del modelo base) |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft 0.21.2 / 0.22.0, transformers |
+| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
+| Tamano del repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador LoRA entrenado con PEFT 0.21.2 sobre el modelo base `Qwen/Qwen2.5-0.5B-Instruct`, un transformer decoder-only de 0,5 mil millones de parámetros. La técnica LoRA (Low-Rank Adaptation) congela los pesos del modelo base e introduce matrices de bajo rango en determinadas capas, de modo que el entrenamiento y el almacenamiento se reducen drásticamente frente a un ajuste completo.
+El artefacto no es un modelo independiente sino un adaptador LoRA (Low-Rank Adaptation) que se inyecta en las capas del modelo base `Qwen/Qwen2.5-0.5B-Instruct`. Qwen2.5-0.5B-Instruct es un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE), disenado por el equipo Qwen de Alibaba para generacion de texto e instrucciones en contextos de hasta 32 768 tokens. El adaptador congela los pesos originales y anade matrices de bajo rango entrenables, lo que reduce drasticamente el numero de parametros a actualizar y el coste de almacenamiento.
 
-La model card no documenta ningún detalle del procedimiento de entrenamiento: no se indica el conjunto de datos, el número de tokens, el rango del adaptador, la tasa de aprendizaje, la precisión mixta ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.). El único dato de entrenamiento implícito es el nombre del repositorio, que sugiere el uso del dataset BANKING77, pero no hay confirmación en la documentación.
+La model card no proporciona informacion sobre el conjunto de datos de entrenamiento, el numero de tokens vistos, la composicion del dataset, el rango del adaptador, la tasa de aprendizaje, el numero de epocas ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El nombre del repositorio (`quantforge-banking77-lora`) sugiere el uso del dataset Banking77, orientado a clasificacion de intenciones en consultas bancarias, pero esta asociacion no esta confirmada en la documentacion. Tampoco se documenta ningun metodo de decodificacion especulativa, atencion lineal ni innovacion tecnica adicional.
 
 ## Capacidades
 
-- Generación de texto condicionada por el modelo base Qwen2.5-0.5B-Instruct.
-- Presunta especialización en clasificación de intenciones bancarias (BANKING77) según el nombre del repositorio, no confirmada en la model card.
-- Herencia de las capacidades conversacionales del modelo base, aunque el ajuste LoRA puede alterar su comportamiento general.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingües: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva heredada del modelo base Qwen2.5-0.5B-Instruct.
+- Ajuste especifico para una tarea de dominio (presumiblemente clasificacion de intenciones bancarias segun el nombre del repositorio), aunque no se detalla el formato de salida esperado.
+- Soporte de conversacion multi-turno por herencia del modelo base (tag `conversational`).
+- Capacidad de seguir instrucciones en formato chat, dado que el modelo base es una variante `-Instruct`.
+- Soporte de tool calling y function calling: no documentado en la model card; el modelo base Qwen2.5-0.5B-Instruct lo soporta parcialmente, pero el adaptador puede alterar este comportamiento.
+- Razonamiento multi-paso y uso como agente: no documentado.
+- Capacidades multilingues: no documentadas; el modelo base Qwen2.5 soporta multiples idiomas, pero el adaptador puede degradar el rendimiento fuera del dominio de ajuste.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Clasificación de intenciones en atención al cliente bancaria: si el adaptador está efectivamente ajustado sobre BANKING77, podría usarse para mapear consultas de usuarios a una de las 77 intenciones del dataset, integrándose en un sistema de enrutamiento de tickets o chatbots.
-- Prototipado rápido de clasificadores de texto: al ser un adaptador LoRA sobre un modelo de 0,5B, permite experimentar con ajuste fino en una GPU de consumo y validar ideas antes de escalar a modelos mayores.
-- Enrutamiento de consultas en pipelines RAG: el adaptador podría etiquetar la intención de una consulta para seleccionar la base de conocimiento o el prompt adecuado en un sistema de recuperación aumentada.
-- Análisis de feedback de clientes: clasificación de mensajes o reseñas en categorías predefinidas para alimentar paneles de analítica, siempre que el dominio coincida con el de entrenamiento.
-- Filtrado previo en sistemas de moderación o triaje: uso como primera etapa para descartar o priorizar consultas según su intención antes de pasarlas a un modelo mayor.
-- Educación y demostración de PEFT: ejemplo práctico para enseñar cómo se publica y carga un adaptador LoRA con la librería PEFT y Transformers, incluyendo el flujo de fusión con el modelo base.
+- Clasificacion de intenciones en consultas bancarias: el adaptador se cargaria junto al modelo base para etiquetar tickets o mensajes de clientes en una de las categorias de Banking77, aprovechando el bajo coste de inferencia de un modelo de 0,5B.
+- Enrutamiento de conversaciones en atencion al cliente: dado el tag `conversational` y el dominio bancario sugerido, podria usarse como primer clasificador que decide a que cola o flujo derivar cada consulta antes de pasar a un modelo mayor.
+- Prototipado rapido de asistentes de dominio: al ser un adaptador ligero, permite experimentar con ajuste fino sobre un modelo pequeno en una unica GPU consumer antes de invertir en modelos mayores.
+- Filtrado previo en pipelines de soporte: clasificar mensajes entrantes para descartar spam o detectar consultas urgentes antes de invocar un LLM de mayor tamano, reduciendo coste por token.
+- Investigacion sobre LoRA y PEFT: el repositorio sirve como ejemplo reproducible de adaptador PEFT sobre Qwen2.5-0.5B, util para estudiar tecnicas de ajuste ligero en dominios verticales.
+- Evaluacion comparativa de adaptadores: puede emplearse como baseline en experimentos que comparen distintos rangos LoRA, datasets o estrategias de cuantizacion sobre el mismo modelo base.
+- Educacion y docencia: por su tamano reducido y su naturaleza de adaptador, es adecuado para demostrar el flujo completo de carga con `peft` y `transformers` en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (accuracy, F1, MMLU, HumanEval, GSM8K ni ninguna otra) ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base de 0,5B en fp16 ocupa aproximadamente 1 GB de pesos, más el adaptador LoRA (de tamaño despreciable) y la memoria de activaciones.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM debería ser suficiente para el modelo base en fp16; no hay datos específicos del adaptador.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores, e incluso en GPUs integradas con suficiente memoria compartida, aunque no hay mediciones publicadas.
-- Opciones de despliegue: Transformers + PEFT (carga del adaptador sobre el modelo base); el modelo base puede servirse con vLLM, llama.cpp, Ollama o TGI tras fusionar el adaptador, aunque no se documenta compatibilidad explícita.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen2.5-0.5B-Instruct ocupa aproximadamente 1 GB en fp16 y alrededor de 0,4 GB en cuantizacion de 4 bits, a lo que se suma el pequeno tamano del adaptador LoRA.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en GPUs de gama baja y en CPU con llama.cpp o similar.
+- Cabe en consumer GPU: si, practicamente en cualquier GPU con 2 GB o mas de VRAM en fp16, y en configuraciones aun mas modestas con cuantizacion.
+- Opciones de despliegue: `transformers` + `peft` para cargar el adaptador sobre el modelo base; vLLM y TGI soportan adaptadores LoRA, aunque la compatibilidad concreta con esta version de PEFT no esta documentada; llama.cpp y Ollama requeririan fusionar el adaptador con el modelo base y convertir a GGUF, paso no documentado en la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| priyanshi214/quantforge-banking77-lora | Adaptador LoRA sobre 0,5B | No disponible | No disponible | No disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-0.5B-Instruct (modelo base) | 0,5B | No disponible en esta ficha | No disponible | No disponible en esta ficha | Hugging Face, ampliamente usado |
-| Adaptadores LoRA de clasificación de intenciones (genéricos) | Variable | Variable | No disponible | Variable | Hugging Face |
+| priyanshi214/quantforge-banking77-lora | Adaptador LoRA sobre 0,5B | No disponible (base: 32 768) | Ajuste ligero para dominio bancario | No disponible | Hugging Face (43 descargas, 0 likes) |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32 768 | Modelo base instructivo generalista | Apache 2.0 (segun Qwen) | Hugging Face, ampliamente usado |
+| Adaptadores LoRA de la comunidad sobre Qwen2.5 | Variable | Heredado del base | Ajuste ligero para tareas diversas | Variable segun autor | Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparativa se limita a la relación con el modelo base y a la categoría genérica de adaptadores LoRA.
+No se dispone de datos de rendimiento del adaptador que permitan una comparacion cuantitativa con alternativas. La comparativa se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- La model card está sin completar: no hay información sobre licencia, idiomas, datos de entrenamiento ni evaluación, lo que impide verificar su idoneidad para producción.
-- Riesgo de alucinación heredado del modelo base Qwen2.5-0.5B-Instruct, especialmente en tareas generativas abiertas.
-- El ajuste LoRA puede degradar capacidades generales del modelo base si el entrenamiento se centró en una tarea estrecha (presuntamente BANKING77).
-- Sesgos conocidos: no disponible; no hay documentación sobre sesgos del adaptador ni del modelo base en esta ficha.
-- Restricciones de licencia para uso comercial: no disponible; al no declararse licencia, no se puede asumir uso comercial libre.
-- El repositorio no registra descargas ni "likes", lo que sugiere que no ha sido validado por la comunidad.
-- La especialización en BANKING77 es una inferencia a partir del nombre del repositorio, no un hecho documentado; debe verificarse antes de usarlo en un caso real.
-- El tamaño del repo (0,0 GB) y la ausencia de documentación hacen recomendable inspeccionar los archivos del adaptador (rango, capas objetivo) antes de integrarlo.
+- La model card esta practicamente vacia: no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto, lo que impide validar su calidad.
+- Licencia no declarada: no se puede asumir uso comercial permitido; habria que contactar al autor o verificar la licencia del modelo base (Apache 2.0 en Qwen2.5) y la del adaptador por separado.
+- Idiomas no declarados: no hay garantia de comportamiento multilingue; el ajuste sobre un dominio concreto puede degradar el rendimiento general del modelo base.
+- Riesgo de alucinacion: heredado del modelo base de 0,5B, que es propenso a errores factuales, especialmente fuera del dominio de ajuste.
+- Sesgos conocidos: no documentados; el modelo base Qwen2.5 puede presentar sesgos de genero, idioma y dominio que el adaptador no corrige.
+- El nombre del repositorio sugiere Banking77, pero no se confirma el dataset ni el formato de salida esperado; usarlo en produccion sin validacion previa es arriesgado.
+- Las 43 descargas y 0 likes indican un artefacto con poca validacion comunitaria.
+- El repositorio ocupa 0,0 GB, lo que puede indicar que los pesos del adaptador son muy pequenos o que el contenido no esta completamente subido; conviene verificar los archivos antes de usarlo.
+- No se documenta compatibilidad con vLLM, TGI, llama.cpp ni Ollama; el despliegue en produccion requeriria pruebas adicionales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/priyanshi214/quantforge-banking77-lora
+- Repositorio Hugging Face: https://huggingface.co/priyanshi214/quantforge-banking77-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Paper de LoRA (referenciado en los tags): https://arxiv.org/abs/1910.09700
+- Libreria PEFT: https://github.com/huggingface/peft
+- Libreria Transformers: https://github.com/huggingface/transformers
+- Paper de LoRA (referencia arXiv 1910.09700 citada en los tags): https://arxiv.org/abs/1910.09700

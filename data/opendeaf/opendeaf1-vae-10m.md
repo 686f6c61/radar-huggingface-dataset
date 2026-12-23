@@ -2,96 +2,92 @@
 
 ## Resumen
 
-OpenDeaf1-VAE-10M es un autoencoder variacional (VAE) de movimiento 3D de 10 millones de parametros, desarrollado por OpenDeaf, que actua como codec de cinematica de lengua de signos. Comprime y decodifica movimiento expresivo completo entre un espacio latente continuo de 112 dimensiones y animacion de personaje 3D a 30 FPS: rotaciones 6D (rot6d) de un esqueleto de 55 huesos (torso, brazos y cadenas articuladas de dedos), 52 blendshapes faciales ARKit y trayectoria de raiz (root_xyz).
+OpenDeaf1-VAE-10M es un autoencoder variacional (VAE) de movimiento 3D con arquitectura part-factorizada y 9.696.205 parámetros, desarrollado por OpenDeaf. Convierte latentes continuos de 112 dimensiones en cinemática completa de lengua de signos a 30 FPS: rotaciones 6D (`rot6d`) de un esqueleto de 55 huesos (tronco, brazos y cadenas articuladas de dedos), 52 blendshapes faciales ARKit y trayectoria de raíz (`root_xyz`). No es un modelo de lenguaje, sino un códec de movimiento pensado para decodificar las salidas de un modelo generativo mayor (OpenDeaf1-Motion-32M-Fast).
 
-El modelo se exporta como paquete CoreML (`MotionVAEDecode.mlpackage`, 20,5 MB en FLOAT32) y decodifica 90 fotogramas (3,0 segundos a 30 FPS) en 6,17 ms en Apple Silicon. Su relevancia radica en que sirve de pieza de decodificacion dentro de una pipeline mayor de generacion de lengua de signos de Hong Kong (HKSL): el modelo de movimiento OpenDeaf1-Motion-32M-Fast produce los latentes de 112 dimensiones y este VAE los convierte en cinematica reproducible en motores como Blender, VRM o RealityKit.
-
-La validacion perceptual por parte de la comunidad sorda esta explicitamente marcada como pendiente (`human_or_deaf_validation: false`), por lo que la ficha debe leerse como una herramienta tecnica verificada en paridad numerica, no en calidad linguistica.
+Su relevancia práctica está en el despliegue en Apple Silicon: se distribuye como `MotionVAEDecode.mlpackage` (20,5 MB, CoreML en `FLOAT32`) y decodifica 90 fotogramas (3,0 s a 30 FPS) en 6,17 ms con 0 NaN. Está orientado a aplicaciones de accesibilidad para personas sordas, concretamente a lengua de signos de Hong Kong (HKSL), con soporte declarado de cantonés (`yue`), chino (`zh`) e inglés (`en`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VAE de movimiento 3D con decodificador desacoplado en 6 grupos cinematicos |
-| Parametros totales | 9.696.205 (10M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana temporal de 90 fotogramas = 3,0 s a 30 FPS en la verificacion publicada) |
-| Tipos de cuantizacion | no disponible; el artefacto CoreML usa FLOAT32 |
-| Idiomas soportados | yue (cantonés), zh (chino), en (ingles) |
-| Licencia | apache-2.0-code-with-upstream-dataset-provenance (codigo Apache-2.0 con procedencia de datasets upstream) |
-| Formato de pesos | CoreML (`MotionVAEDecode.mlpackage`), safetensors en el repo del Hub |
+| Arquitectura | VAE de movimiento 3D part-factorizado (6 grupos: raíz, columna/torso/cabeza, brazo izquierdo, brazo derecho, dedos articulados, blendshapes faciales) |
+| Parametros totales | 9.696.205 (aproximadamente 10M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana temporal de ejemplo de 90 fotogramas (3,0 s a 30 FPS) |
+| Tipos de cuantizacion | No disponible; el artefacto CoreML usa `FLOAT32` en cómputo |
+| Idiomas soportados | `yue` (cantonés), `zh` (chino), `en` (inglés) |
+| Licencia | `apache-2.0-code-with-upstream-dataset-provenance` (código Apache-2.0; procedencia del dataset upstream con licencias propias) |
+| Formato de pesos | CoreML (`MotionVAEDecode.mlpackage`, 20,5 MB) y `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El decodificador se organiza en seis grupos cinematicos desacoplados: (1) trayectoria de raiz (`root_xyz`), (2) orientacion de columna, torso y cabeza, (3) brazo y muneca izquierdos en rot6d, (4) brazo y muneca derechos en rot6d, (5) dedos articulados izquierdo y derecho en rot6d sobre 55 huesos, y (6) 52 blendshapes faciales ARKit (cejas, mirada, articulacion labial). La entrada es un tensor de latentes continuos de forma `(1, T, 112)` y la salida son tres tensores: `root_xyz` de forma `(1, T, 3)`, `rot6d` de forma `(1, T, 55, 6)` y `face_weights` de forma `(1, T, 52)`.
+El decodificador está dividido en seis grupos de cinemática independientes: trayectoria de raíz (`root_xyz`), orientación de columna, torso y cabeza, brazo y muñeca izquierdos (`rot6d`), brazo y muñeca derechos (`rot6d`), dedos articulados de ambas manos (55 huesos en `rot6d`) y 52 blendshapes faciales ARKit (cejas, mirada, movimiento de boca). La entrada es un latente continuo de 112 dimensiones por fotograma temporal, generado por OpenDeaf1-Motion-32M-Fast, y la salida es un flujo de movimiento binario `.od3m` a 30 FPS compatible con Blender, VRM y RealityKit.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento ni si hubo RLHF o DPO; el modelo es un codec generativo, no un modelo de lenguaje, por lo que esos terminos no aplican directamente. Si se documenta que el entrenamiento del codec utiliza datasets upstream de lengua de signos 3D con licencias propias (por ejemplo, CC BY-NC 4.0 para SignVerse-2M).
-
-Dos correcciones tecnicas de ingenieria en la exportacion a CoreML son destacables: el decodificador fuerza computo FLOAT32 para que la ortonormalizacion Gram-Schmidt / Rodrigues de las rotaciones 6D de los dedos no desborde a NaN, y se eliminaron entradas de slice de longitud cero en el grafo FX de PyTorch 2.16 para que el operador MIL `slice_by_index` de CoreML no infle los 52 blendshapes faciales a 53.
+El entrenamiento utiliza datasets upstream de lengua de signos en 3D con licencias propias (por ejemplo, SignVerse-2M bajo CC BY-NC 4.0). La model card no detalla el número de tokens, la composición del dataset ni si hubo ajuste por RLHF o DPO; esos datos no están disponibles. Sí documenta dos correcciones de ingeniería relevantes para el export a CoreML: forzar cómputo `FLOAT32` en `MotionVAEDecode.mlpackage` para que la ortonormalización Gram-Schmidt/Rodrigues de `rot6d` no desborde a `NaN` (a diferencia de `MotionCFMStep.mlpackage`, que usa `FLOAT16`), y eliminar entradas de longitud cero `(1, 90, 0)` del grafo FX de PyTorch 2.16 para que el `slice_by_index` de CoreML MIL no infle los 52 blendshapes faciales a 53.
 
 ## Capacidades
 
-- Codificacion y decodificacion de movimiento 3D expresivo de lengua de signos entre latentes de 112 dimensiones y cinematica de 55 huesos.
-- Salida de rotaciones 6D (`rot6d`) por hueso, trayectoria de raiz (`root_xyz`) y 52 blendshapes faciales ARKit con forma exacta `(1, T, 52)`.
-- Reproduccion a 30 FPS en formato binario `.od3m`, compatible con rigs de Blender, VRM y RealityKit.
-- Ejecucion nativa en Apple Silicon mediante CoreML con computo FLOAT32 y paridad numerica verificada frente a PyTorch.
-- Integracion con el modelo de generacion OpenDeaf1-Motion-32M-Fast (CFM) para generacion end-to-end; con ese modelo se reporta autopenetracion de 0,0 mm.
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso. Los idiomas declarados (yue, zh, en) se refieren al contexto linguistico de los datos de lengua de signos, no a capacidades de texto.
+- Decodificación de latentes de movimiento 3D continuos (112-D) a cinemática esquelética completa a 30 FPS.
+- Salida de esqueleto de 55 huesos en rotaciones 6D (`rot6d`) más trayectoria de raíz (`root_xyz`).
+- Salida facial de 52 blendshapes ARKit con forma exacta `(1, T, 52)`.
+- Codificación y decodificación de movimiento para lengua de signos (HKSL) con gramática facial y movimiento de boca.
+- Compatibilidad con pipelines de animación 3D: Blender, VRM y RealityKit, mediante el formato `.od3m`.
+- Ejecución nativa en Apple Silicon vía CoreML, con paridad numérica verificada frente a PyTorch.
+- Soporte declarado de cantonés, chino e inglés a nivel de pipeline multilingüe.
+- No es un modelo de texto: no genera lenguaje natural, no hace tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Animacion de avatares signantes en tiempo real: el decodificador convierte latentes de 112 dimensiones en cinematica de 55 huesos y 52 blendshapes en 6,17 ms para 90 fotogramas, lo que permite renderizar avatares en VRM o RealityKit con latencia inferior a un fotograma a 30 FPS.
-- Generacion de clips de lengua de signos de Hong Kong (HKSL) en pipelines de investigacion: acoplado a OpenDeaf1-Motion-32M-Fast, permite sintetizar clips de 3 segundos con movimiento de dedos, torso y gramatica facial para estudios de accesibilidad.
-- Prototipado de interfaces de accesibilidad en macOS e iOS: al estar exportado como paquete CoreML, se integra en aplicaciones nativas de Apple Silicon sin dependencias de PyTorch en produccion.
-- Evaluacion y comparacion de codecs de movimiento: su espacio latente continuo de 112 dimensiones y su paridad numerica documentada lo hacen util como referencia para medir otros codecs de cinematica signada.
-- Reconstruccion de capturas de movimiento en formato `.od3m`: permite almacenar y transmitir clips de lengua de signos como flujos binarios compactos y decodificarlos a cinematica completa.
-- Investigacion en gramatica facial de lengua de signos: los 52 canales ARKit con forma exacta permiten aislar y analizar componentes no manuales (cejas, mirada, articulacion labial) en corpus anotados.
-- Integracion en herramientas de creacion 3D: exportacion de clips decodificados a Blender para retargeting sobre rigs personalizados de 55 huesos.
+- **Avatares de lengua de signos en tiempo real en dispositivos Apple**: el decodificador CoreML procesa 90 fotogramas en 6,17 ms, lo que permite animar un avatar 3D a 30 FPS en un Mac o iPhone con Apple Silicon sin latencia perceptible, integrándolo en apps de accesibilidad.
+- **Generación de intérpretes virtuales de HKSL**: combinado con el modelo generativo OpenDeaf1-Motion-32M-Fast, traduce texto o voz a movimiento signado con manos articuladas y expresión facial, útil en servicios públicos y atención al ciudadano en Hong Kong.
+- **Producción de contenido animado en Blender**: el flujo `.od3m` se importa directamente en Blender para previsualizar y renderizar clips de lengua de signos de 3 segundos, acelerando la creación de material educativo signado.
+- **Integración en motores de realidad aumentada y VRM**: la salida `rot6d` y los blendshapes ARKit encajan con rigs estándar de VRM y RealityKit, lo que permite reutilizar avatares existentes en aplicaciones de comunicación aumentativa.
+- **Investigación en reconocimiento y síntesis de lengua de signos**: el espacio latente de 112 dimensiones sirve como representación compacta para entrenar modelos de traducción signo-texto o texto-signo sin manejar directamente las 55 articulaciones.
+- **Evaluación de gramática facial signada**: los 52 canales ARKit permiten estudiar y validar marcadores no manuales (cejas, mirada, boca) en corpus de HKSL, con la advertencia de que la validación perceptiva por la comunidad sorda está pendiente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (tarea: paridad numerica CoreML FP32 en Apple Silicon, 90 fotogramas; todos marcados como `verified: false`):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados por terceros, `verified: false`):
 
 | Metrica | Valor |
 |---|---|
-| Root XYZ Max Abs Diff | 0,000058 (5,8e-5) |
+| Root XYZ Max Abs Diff (paridad PyTorch ↔ CoreML, 90 fotogramas) | 0,000058 |
 | 55-Bone rot6d Max Abs Diff | 0,008 |
-| 52 ARKit Blendshapes Max Abs Diff | 0,00039 (3,9e-4) |
-| CoreML Decode Latency (90 frames, ms) | 6,17 |
-| End-to-End Self-Penetration (con 32M CFM) | 0,0 mm |
-| NaN en decodificacion | 0 |
+| 52 ARKit Blendshapes Max Abs Diff | 0,00039 |
+| CoreML Decode Latency (90 fotogramas, ms) | 6,17 |
+| Autocolisión extremo a extremo (con 32M CFM) | 0,0 mm |
 
-No se han publicado resultados de benchmarks de calidad linguistica o perceptual en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el artefacto CoreML ocupa 20,5 MB en FLOAT32; con 10M de parametros la huella de memoria es minima (del orden de decenas de MB incluyendo buffers de activacion para 90 fotogramas).
-- GPU recomendadas: Apple Silicon (M-series) para ejecucion CoreML nativa; el modelo no esta pensado para GPU NVIDIA en su formato publicado.
-- Cabe en cualquier GPU consumer moderna y en Apple Silicon de gama base; no requiere aceleradores de datacenter.
-- Opciones de despliegue: CoreML (`coremltools`) en macOS/iOS, SDK Python `opendeaf` (`OpenDeafModel.load_vae`), y exportacion a otros runtimes no documentada en la informacion disponible.
-- Latencia y throughput: 6,17 ms para decodificar 90 fotogramas (3,0 s de clip a 30 FPS) en Apple Silicon con CoreML FLOAT32, segun el autor.
+- **VRAM estimada**: no aplica en el sentido habitual; el artefacto CoreML ocupa 20,5 MB y el modelo tiene 9,7M de parámetros, por lo que cabe holgadamente en memoria unificada de cualquier dispositivo Apple Silicon.
+- **GPU recomendadas**: Apple Silicon (M1 o superior) con CoreML; el rendimiento de 6,17 ms por 90 fotogramas está medido en Apple Silicon con cómputo `FLOAT32`.
+- **Consumer GPU**: sí, cualquier Mac con chip de la serie M; en GPU NVIDIA o AMD no hay ruta CoreML documentada, aunque el modelo puede ejecutarse en PyTorch con el SDK `opendeaf`.
+- **Opciones de despliegue**: CoreML (`MotionVAEDecode.mlpackage`) en macOS/iOS y el SDK de Python `opendeaf` (`OpenDeafModel.load_vae`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- **Latencia y throughput**: 6,17 ms para 90 fotogramas (3,0 s de clip a 30 FPS) en Apple Silicon; el throughput equivalente es de aproximadamente 14.600 fotogramas por segundo en decodificación.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible modelos comparables de codec de movimiento 3D para lengua de signos con espacio latente continuo, esqueleto de 55 huesos y blendshapes ARKit. La comparativa con alternativas queda como no disponible.
+No se dispone de información sobre modelos comparables de códecs de movimiento 3D para lengua de signos en la documentación proporcionada. Los datos de referencia disponibles son únicamente los del propio OpenDeaf1-VAE-10M frente a su contraparte PyTorch en paridad numérica.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| OpenDeaf1-VAE-10M | 10M | no disponible (ventana de 90 fotogramas en la verificacion) | Apache-2.0 con procedencia de datasets upstream | Hugging Face, CoreML |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| OpenDeaf1-VAE-10M | 9,7M | 90 fotogramas (3,0 s a 30 FPS) | Apache-2.0 en código, procedencia upstream | Hugging Face, CoreML |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Validacion humana pendiente: la model card declara explicitamente `human_or_deaf_validation: false`; la paridad numerica esta verificada, pero no la calidad perceptual de las configuraciones de mano y la gramatica facial decodificadas.
-- Precision de curvatura de dedos: la precision de la flexion de dedos relativa a la muneca en configuraciones de mano densas sigue en refinamiento con retroalimentacion de signantes nativos de Hong Kong.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero el decodificador puede producir poses plausibles pero linguisticamente incorrectas si los latentes de entrada estan fuera de distribucion.
-- Restricciones de licencia: el codigo, el formato `.od3m` y las herramientas de exportacion CoreML son Apache-2.0, pero los pesos preentrenados derivan de datasets upstream con licencias propias (por ejemplo, CC BY-NC 4.0 para SignVerse-2M); es necesario revisar el manifiesto de procedencia por item antes de redistribuir los pesos con fines comerciales.
-- Dependencia de plataforma: el artefacto publicado es CoreML FLOAT32 para Apple Silicon; no se documenta soporte para otros runtimes en la informacion disponible.
-- Cobertura linguistica: los datos se centran en lengua de signos de Hong Kong (HKSL) con contexto yue, zh y en; no hay evidencia de generalizacion a otras lenguas de signos.
-- Metadatos de verificacion: las metricas del model-index figuran como no verificadas (`verified: false`), por lo que deben tratarse como declaraciones del autor.
+- **Validación humana pendiente**: la model card declara `"human_or_deaf_validation": false`; la reconstrucción del códec y la paridad numérica CoreML están verificadas, pero la evaluación perceptiva por la comunidad sorda de las formas de mano y la gramática facial está abierta en https://opendeaf.ai/eval/.
+- **Precisión en formas de mano densas**: la precisión de la flexión de dedos relativa a la muñeca en configuraciones manuales densas sigue en refinamiento con retroalimentación de signantes nativos sordos de Hong Kong.
+- **Licencia y procedencia**: el código es Apache-2.0, pero los datasets upstream de entrenamiento tienen licencias propias (SignVerse-2M, CC BY-NC 4.0), lo que puede restringir la redistribución comercial de los pesos preentrenados; hay que revisar el manifiesto de procedencia por ítem antes de un uso comercial.
+- **Alcance limitado a lengua de signos**: el modelo no genera texto ni lenguaje natural; su uso fuera de cinemática 3D y animación de avatares no está soportado.
+- **Dependencia de plataforma**: la ruta optimizada CoreML está atada a Apple Silicon; en otras plataformas hay que usar PyTorch y no hay latencias publicadas.
+- **Riesgo de artefactos numéricos**: el cómputo `FLOAT32` es obligatorio para evitar `NaN` en la ortonormalización `rot6d`; usar `FLOAT16` puede degradar la salida.
+- **Idiomas**: solo se declaran cantonés, chino e inglés; no hay evidencia de generalización a otras lenguas de signos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenDeaf/OpenDeaf1-VAE-10M
-- Evaluacion abierta de la comunidad sorda: https://opendeaf.ai/eval/
-- Guardrails y licencia: https://opendeaf.ai/enterprise/#guardrails
+- Modelo en Hugging Face: https://huggingface.co/OpenDeaf/OpenDeaf1-VAE-10M
+- Página de evaluación y retroalimentación de la comunidad sorda: https://opendeaf.ai/eval/
+- Licencia y guardrails empresariales: https://opendeaf.ai/enterprise/#guardrails

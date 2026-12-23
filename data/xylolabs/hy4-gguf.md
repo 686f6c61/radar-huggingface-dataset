@@ -2,94 +2,112 @@
 
 ## Resumen
 
-Hy4-GGUF es la distribucion cuantizada en formato GGUF de Hy4, un modelo multimodal de tipo image-text-to-text desarrollado por Tencent y empaquetado por Xylolabs. El modelo base emplea una arquitectura Mixture of Experts (MoE) con aproximadamente 770.000 millones de parametros totales, lo que lo situa en la categoria de modelos frontera de gran escala, y esta orientado a tareas conversacionales con entrada de imagen y texto.
+Hy4-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal tencent/Hy4, publicada por Xylolabs. El modelo base es un transformer de arquitectura Mixture of Experts (MoE) con capacidad de entrada imagen-texto y salida de texto, orientado a tareas conversacionales y de razonamiento multimodal. Los pesos completos declarados en los metadatos del Hub suman 769.907.408.797 parametros, lo que lo situa en la categoria de modelos frontera de gran escala.
 
-La relevancia de esta publicacion reside en que permite ejecutar un modelo MoE multimodal de gran tamano en llama.cpp, fuera de infraestructura propietaria, mediante cuantizaciones que reducen el peso desde cientos de gigabytes hasta rangos mas manejables. Xylolabs publica 13 particiones por cuantizacion, junto con proyectores de vision (`mmproj`) y una matriz de importancia para cuantizacion, ademas de metricas de fidelidad (divergencia KL y acuerdo top-1) frente al modelo BF16 de referencia.
+La relevancia de esta ficha radica en que ofrece variantes cuantizadas (desde Q8_0 hasta IQ2_XXS) compatibles con llama.cpp, acompanadas de un proyector de vision independiente en Q8_0 y BF16. Esto permite ejecutar un modelo de casi 770.000 millones de parametros en configuraciones de hardware muy diversas, desde un H100 unico con cuantizacion agresiva hasta Mac Studio con memoria unificada de 256 GB o 512 GB.
 
-El soporte en llama.cpp llega a traves de un pull request aun no fusionado en el momento de la publicacion, por lo que el despliegue requiere compilar una rama especifica. La licencia es la Tencent Hy License 1.0, que conviene revisar antes de cualquier uso comercial.
+El repositorio ocupa 2.474,9 GB y esta dividido en 13 shards de pesos de texto, mas los proyectores de vision. La licencia es la Tencent Hy License, Version 1.0, de tipo "other", lo que exige revisar sus terminos antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) multimodal, image-text-to-text |
-| Parametros totales | 769.907.408.797 (~770B) |
+| Arquitectura | Mixture of Experts (MoE), transformer multimodal (texto y vision) |
+| Parametros totales | 769.907.408.797 (segun metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 8192`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ3_S, IQ2_XXS |
+| Longitud de contexto | no disponible (el ejemplo de llama.cpp usa -c 8192) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ3_S, IQ2_XXS; proyector de vision en Q8_0 y BF16 |
 | Idiomas soportados | en, zh |
-| Licencia | Tencent Hy License, Version 1.0 (`tencent-hy-license`) |
-| Formato de pesos | GGUF (13 particiones por cuantizacion) + proyectores `mmproj` BF16/Q8_0 + imatrix |
+| Licencia | tencent-hy-license (Tencent Hy License, Version 1.0) |
+| Formato de pesos | GGUF (13 shards de texto) mas proyectores de vision separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, tencent/Hy4, es un transformer MoE multimodal con unos 770.000 millones de parametros totales. La distribucion GGUF conserva la estructura MoE del modelo original y anade un proyector de vision separado (`mmproj-Hy4-BF16.gguf` de 2,7 GB y `mmproj-Hy4-Q8_0.gguf` de 1,6 GB) que permite la inferencia image-text-to-text en llama.cpp. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
+El modelo base tencent/Hy4 emplea una arquitectura Mixture of Experts con codificacion multimodal de tipo image-text-to-text: acepta imagenes y texto como entrada y genera texto. La cuantizacion GGUF se ha realizado con tecnicas de imatrix, segun las etiquetas del repositorio, y el repositorio incluye un proyector de vision separado en Q8_0 (1,6 GB) y BF16. Los detalles sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO y mecanismos de atencion no estan disponibles en la informacion proporcionada.
 
-La innovacion tecnica principal de esta publicacion es el proceso de cuantizacion: Xylolabs proporciona una matriz de importancia (`Hy4.imatrix.gguf`, 2,4 GB) y cuantizaciones calibradas, acompanadas de mediciones de fidelidad frente al BF16 en WikiText-2, chat y texto held-out. La implementacion requiere el pull request #32517 de llama.cpp, con la restriccion de mantener `--ubatch-size` en 8192 o inferior para evitar salidas incorrectas en esa build.
+La model card documenta el impacto de la cuantizacion mediante divergencia KL media y acuerdo top-1 frente al modelo BF16 en WikiText-2, chat y texto reservado. Estos datos permiten estimar la perdida de calidad de cada variante y son la referencia tecnica principal para elegir cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con plantilla Jinja (`--jinja`).
-- Comprension de imagenes y texto combinados (pipeline image-text-to-text) mediante los proyectores de vision.
-- Razonamiento y generacion de codigo y matematicas: no disponible de forma explicita en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a ingles y chino (en, zh).
-- Modo thinking o capacidades de audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y chino.
+- Comprension de imagenes y texto combinados (pipeline image-text-to-text).
+- Razonamiento multimodal a partir de entradas visuales y textuales.
+- Compatible con llama.cpp mediante el build de vision de Hy4 (PR 32517).
+- Soporte de plantillas de chat mediante la opcion --jinja de llama.cpp.
+- Ejecucion en endpoints compatibles (etiqueta endpoints_compatible).
+- Capacidad de tool calling, agentes y modo de razonamiento extendido: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de imagenes en produccion con llama.cpp: el modelo puede recibir imagenes junto con prompts de texto mediante `mmproj-Hy4-Q8_0.gguf`, adecuado para pipelines on-premise donde no se quiere depender de APIs externas.
-- Atencion al cliente automatizada en ingles o chino: las cuantizaciones Q4_K_M y superiores mantienen un acuerdo top-1 por encima del 90% en WikiText-2, lo que las hace viables para conversaciones multi-turno con plantilla Jinja.
-- Procesamiento documental con imagenes: extraccion y descripcion de contenido visual en flujos de digitalizacion, aprovechando la naturaleza multimodal del modelo.
-- Despliegue en servidor con `llama-server`: el modelo expone un endpoint compatible con la API de llama.cpp, lo que permite integrarlo en aplicaciones existentes sin reescribir el cliente.
-- Investigacion sobre cuantizacion y fidelidad: el repositorio publica metricas KL y top-1 por cuantizacion, util para estudiar el compromiso entre tamano y calidad en modelos MoE de gran escala.
-- Evaluacion comparativa de MoE multimodal: permite medir el rendimiento de un MoE de ~770B en hardware propio frente a alternativas propietarias, siempre que se cumpla la licencia.
+- Analisis de documentos con imagenes: el modelo puede recibir capturas, diagramas o paginas escaneadas junto con texto y generar descripciones o respuestas. Es adecuado porque el pipeline image-text-to-text permite combinar ambas modalidades en una misma conversacion.
+- Asistencia conversacional bilingue ingles-chino: util para soporte tecnico o atencion al cliente en entornos que requieren alternar entre ambos idiomas, ya que son los dos idiomas declarados.
+- Generacion de codigo y explicaciones tecnicas: el modelo puede integrarse en flujos de desarrollo para responder dudas sobre fragmentos de codigo o documentacion, aunque no hay datos publicados de benchmarks de codigo.
+- Procesamiento de imagenes en pipelines locales: con llama-mtmd-cli y el proyector Q8_0, se puede desplegar inferencia multimodal en hardware propio sin depender de APIs externas.
+- Investigacion sobre cuantizacion de modelos MoE: las metricas de divergencia KL y acuerdo top-1 por cuantizacion permiten estudiar el compromiso entre tamano y calidad en modelos de gran escala.
+- Despliegue en infraestructura de alto rendimiento: con IQ2_XXS en un B300 (288 GB) o dos H200 (141 GB cada una), se puede servir el modelo en produccion con llama.cpp o endpoints compatibles.
+- Evaluacion comparativa de cuantizaciones: los ficheros CSV y manifiestos del repositorio facilitan reproducir experimentos de calidad frente al BF16.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de las cuantizaciones frente al modelo BF16 (divergencia KL media y acuerdo top-1):
+La model card proporciona metricas de fidelidad de cuantizacion frente al modelo BF16 (divergencia KL media y acuerdo top-1):
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 818,5 GB | 0,0373 | 94,6% | 0,1187 | 93,3% | 0,0173 | 96,0% |
-| Xylolabs Q6_K | 638,3 GB | 0,0431 | 93,8% | 0,1235 † | 92,8% | 0,0188 | 95,5% |
-| Xylolabs Q4_K_M | 464,1 GB | 0,0920 | 90,8% | 0,1590 † | 91,3% | 0,0408 | 93,8% |
-| Xylolabs IQ3_S | 328,0 GB | 0,3237 | 82,8% | 0,2851 † | 87,3% | 0,1535 | 88,1% |
-| Xylolabs IQ2_XXS | 219,4 GB | 0,8881 | 70,1% | 0,5610 † | 80,7% | 0,4522 | 80,3% |
+| Q8_0 | 818,5 GB | 0,0373 | 94,6% | 0,1187 | 93,3% | 0,0173 | 96,0% |
+| Q6_K | 638,3 GB | 0,0431 | 93,8% | 0,1235 | 92,8% | 0,0188 | 95,5% |
+| Q4_K_M | 464,1 GB | 0,0920 | 90,8% | 0,1590 | 91,3% | 0,0408 | 93,8% |
+| IQ3_S | 328,0 GB | 0,3237 | 82,8% | 0,2851 | 87,3% | 0,1535 | 88,1% |
+| IQ2_XXS | 219,4 GB | 0,8881 | 70,1% | 0,5610 | 80,7% | 0,4522 | 80,3% |
 
-† La calibracion solapa con el texto de prueba de chat; comparar con WikiText-2 y held-out. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Nota de la model card: en las filas de chat marcadas con daga, la calibracion solapa con el texto de prueba de chat, por lo que conviene comparar WikiText-2 y held-out. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~219 GB para IQ2_XXS hasta ~818 GB para Q8_0 (tamano de los pesos en disco; en inferencia hay que sumar overhead de contexto y proyectores).
-- GPU recomendadas: no disponible de forma explicita; por el volumen de pesos se requiere infraestructura multi-GPU de centro de datos (clase H100/A100 en configuraciones multiples).
-- Cabe en consumer GPU: no, ni siquiera la cuantizacion mas agresiva (IQ2_XXS, 219,4 GB) entra en una RTX 4090 (24 GB).
-- Opciones de despliegue: llama.cpp (build con el PR #32517), `llama-cli` y `llama-server`; por tamanos, el uso de `-ngl 99` descarga todas las capas a GPU.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada. El ejemplo de ejecucion usa `-c 8192` y recomienda `--ubatch-size` <= 8192.
+- VRAM estimada: depende de la cuantizacion. IQ2_XXS ocupa 219,36 GB en pesos de texto; IQ3_S, 328,03 GB; Q4_K_M, 464,1 GB; Q6_K, 638,3 GB; Q8_0, 818,5 GB. Hay que sumar el proyector de vision Q8_0 de 1,6 GB, la cache KV y los buffers del runtime.
+- GPU recomendadas segun la model card:
+  - H100 (80 GB): IQ2_XXS en 3 GPU.
+  - H200 (141 GB): IQ2_XXS en 2 GPU.
+  - B200 (180 GB): IQ3_S en 2 GPU.
+  - B300 (288 GB): IQ2_XXS en 1 GPU.
+  - GPU de 24 GB: IQ2_XXS con offload parcial y 256 GB de RAM host.
+- Memoria unificada: Mac Studio de 256 GB para IQ2_XXS; Mac Studio de 512 GB para IQ3_S. Con 128 GB o 192 GB no cabe IQ2_XXS.
+- Cabe en consumer GPU: no de forma completa; solo con offload parcial y mucha RAM del sistema.
+- Opciones de despliegue: llama.cpp (build de vision del PR 32517, con llama-cli y llama-mtmd-cli), con soporte CUDA mediante -DGGML_CUDA=ON. La model card recomienda mantener --ubatch-size en 8192 o menos en ese build.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Las alternativas naturales serian otros MoE multimodales de gran escala (por ejemplo, familias de modelos abiertos de ~100B-400B activos), pero no hay cifras de parametros, contexto ni rendimiento en el material disponible para establecer una comparativa rigurosa.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna, la comparativa entre cuantizaciones del propio Hy4-GGUF muestra el compromiso entre tamano y fidelidad:
+
+| Variante | Tamano | WikiText-2 top-1 | Held-out top-1 |
+|---|---:|---:|---:|
+| Q8_0 | 818,5 GB | 94,6% | 96,0% |
+| Q6_K | 638,3 GB | 93,8% | 95,5% |
+| Q4_K_M | 464,1 GB | 90,8% | 93,8% |
+| IQ3_S | 328,0 GB | 82,8% | 88,1% |
+| IQ2_XXS | 219,4 GB | 70,1% | 80,3% |
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo ingles y chino (en, zh); el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada; los modelos MoE de gran escala tienden a alucinar en tareas abiertas, pero no hay datos concretos.
-- Sesgos conocidos: no disponible.
-- Licencia: Tencent Hy License 1.0, con restricciones que deben revisarse antes de uso comercial; no es una licencia permisiva tipo Apache o MIT.
-- Requiere un pull request no fusionado de llama.cpp (#32517); la build puede cambiar y la estabilidad no esta garantizada.
-- `--ubatch-size` debe mantenerse en 8192 o inferior; valores superiores pueden producir salidas incorrectas.
-- Las metricas de chat de Q6_K, Q4_K_M, IQ3_S e IQ2_XXS estan marcadas con † por solapamiento de calibracion con el texto de prueba; no son comparables directamente con WikiText-2 o held-out.
-- El repo ocupa 2474,9 GB en total; la descarga y el almacenamiento requieren planificacion de infraestructura.
-- El contexto maximo no esta documentado; el ejemplo usa 8192 tokens.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la model card; como todo modelo generativo de gran escala, requiere validacion en produccion.
+- Idiomas: solo ingles y chino; no hay soporte declarado de castellano.
+- Contexto: la longitud maxima no esta documentada; el ejemplo de ejecucion usa 8192 tokens.
+- Licencia: Tencent Hy License, Version 1.0, de tipo "other"; es obligatorio revisar LICENSE y NOTICE antes de uso comercial.
+- Calidad en cuantizaciones bajas: IQ2_XXS pierde mas de 20 puntos de acuerdo top-1 en WikiText-2 frente a Q8_0 (70,1% frente a 94,6%), por lo que no es adecuada para tareas sensibles a la precision.
+- Despliegue: requiere un build especifico de llama.cpp (PR 32517) para la parte de vision; los 13 shards deben mantenerse juntos y pasar el primero al cargador.
+- Memoria: incluso la variante mas pequena supera los 128 GB y los 192 GB de memoria unificada, lo que excluye equipos de consumo convencionales.
+- Parametros activos del MoE no disponibles, lo que impide estimar con precision el coste computacional por token.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Hy4-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Hy4-GGUF
 - Modelo base: https://huggingface.co/tencent/Hy4
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/hy4-gguf/
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Pull request de soporte Hy4: https://github.com/ggml-org/llama.cpp/pull/32517
-- Licencia: https://huggingface.co/Xylolabs/Hy4-GGUF/blob/main/LICENSE
-- Benchmarks: https://huggingface.co/Xylolabs/Hy4-GGUF/blob/main/BENCHMARKS.md
+- Build de vision de llama.cpp (PR 32517): https://github.com/ggml-org/llama.cpp/pull/32517
+- Guia de ejecucion de Model Zoo: https://modelzoo.xylolabs.com/m/hy4-gguf/
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Benchmarks: BENCHMARKS.md (en el repositorio)
+- CSV de precision por tamano: accuracy-by-size.csv (en el repositorio)
+- Manifiesto de ficheros y hashes: MANIFEST (en el repositorio)
+- Licencia: LICENSE (Tencent Hy License, Version 1.0)
+- Avisos: NOTICE

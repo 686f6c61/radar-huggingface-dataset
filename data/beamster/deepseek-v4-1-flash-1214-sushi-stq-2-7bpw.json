@@ -5,7 +5,7 @@
   "author": "beamster",
   "url": "https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw",
   "created_at": "2026-12-15T00:13:09.000Z",
-  "updated_at": "2026-12-19T23:26:32.000Z",
+  "updated_at": "2026-12-22T13:59:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,13 +26,13 @@
     "fp8",
     "region:us"
   ],
-  "likes": 18,
+  "likes": 19,
   "downloads_30d": 1995,
   "trending_score": 12,
-  "parameters": 295304963282,
-  "parameters_human": "295.30B",
-  "storage_bytes": 400576565668,
-  "storage_human": "400.6 GB",
+  "parameters": 295002908370,
+  "parameters_human": "295.00B",
+  "storage_bytes": 597134364968,
+  "storage_human": "597.1 GB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "formats": [
@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Claude Code Energy Use Estimate (9th March 2026) · GitHub",
+      "url": "https://gist.github.com/mdodkins/9b49624855cc41570c9d1012e0d5d157",
+      "snippet": "Mar 9, 2026 · Reasoning models (o3, DeepSeek-R1, Claude with extended thinking) generate vastly more internal tokens. A long …Read more"
+    }
+  ]
 }

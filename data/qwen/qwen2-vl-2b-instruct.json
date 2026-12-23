@@ -28,11 +28,10 @@
     "license:apache-2.0",
     "text-generation-inference",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 530,
-  "downloads_30d": 875333,
+  "downloads_30d": 871572,
   "trending_score": 0,
   "parameters": 2208985600,
   "parameters_human": "2.21B",

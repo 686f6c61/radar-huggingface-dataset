@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-NInfer-3090 es una conversión del modelo multimodal Qwen3.8-Flash-Next de Alibaba Qwen a un contenedor propietario (`.ninfer`) para el motor de inferencia NInfer, en su fork específico para la RTX 3090 mantenido por ashalliants. No se trata de un checkpoint de Transformers ni de un GGUF estándar: el autor, WarlaxZ, ha reempaquetado los pesos del GGUF GSQ-RCO IQ2_XS de ISTA DASLab sin recuantizar, preservando cada bloque GGML byte a byte, y ha añadido el borrador MTP y la torre de visión. El resultado ocupa unos 70 GB en disco y está pensado para ejecutarse en una única GPU de 24 GB con 64 GB de RAM de sistema.
+Qwen3.8-Flash-Next-NInfer-3090 es un artefacto de inferencia publicado por WarlaxZ que empaqueta el modelo multimodal Qwen3.8-Flash-Next (desarrollado por Qwen) en el formato propietario `.ninfer` del motor NInfer, en su fork para RTX 3090 mantenido en el repositorio `ashalliants/ninfer-3090`. No es un checkpoint de Transformers ni un GGUF: es una reescritura byte a byte de las fuentes GGUF GSQ-RCO IQ2_XS de ISTA DASLab, junto con el drafter MTP y la torre de visión, sin recuantizar ningún valor.
 
-La arquitectura subyacente es un transformer MoE multimodal de 48 capas con 512 expertos enrutados por capa, orientado a tareas de imagen-texto-a-texto en modo conversacional. La conversión incluye una tabla n-gram por capa (PLE) de 320.001.536 filas en IQ4_NL almacenada como volumen separado, que se lee parcialmente en cada prompt. El soporte es explícitamente una *preview*: una petición simultánea (dos carriles opcionales) y lanzador únicamente para Windows.
+El modelo base es un transformer MoE multimodal de 48 capas con 512 expertos enrutados por capa, capaz de procesar texto e imágenes (pipeline `image-text-to-text`). El objetivo del artefacto es ejecutar un MoE de gran tamaño en una única GPU de consumo RTX 3090 de 24 GB, manteniendo los expertos enrutados (33,0 GiB) fijados en RAM del host y cacheando en VRAM los expertos más usados.
 
-Su relevancia radica en que demuestra la viabilidad de servir un MoE multimodal de gran tamaño en hardware de consumo mediante *offloading* selectivo de expertos a RAM del host con caché en VRAM, a costa de un ecosistema cerrado y una licencia comunitaria restrictiva. Es un artefacto de nicho para experimentación en una RTX 3090, no una distribución lista para producción general.
+Su relevancia radica en que demuestra una vía práctica de servir un MoE multimodal grande en hardware de consumo mediante offload selectivo de expertos, con verificación independiente de que los 1.356 objetos tensoriales y las 320.001.536 filas de la tabla n-gram coinciden exactamente con los GGUF de origen. El soporte es de tipo preview: una petición simultánea (hasta ocho con opción explícita) y lanzador solo para Windows.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (48 capas, 512 expertos enrutados por capa) con torre de visión y borrador MTP |
-| Parametros totales | no disponible (repo de 70,1 GB; artefacto principal de 32.000.000.000 bytes más continuación de 9.012.140.032 bytes) |
+| Arquitectura | Transformer MoE multimodal (48 capas, 512 expertos enrutados por capa), con drafter MTP y torre de visión |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_S, IQ2_XXS, IQ1_M, Q2_0 (expertos enrutados); IQ4_XS, IQ3_S, IQ4_NL, Q6_K, Q8_0, Q2_0 (pesos densos); BF16 y FP32 en tensores directos; IQ4_NL en el volumen n-gram |
+| Tipos de cuantizacion | IQ2_XS (fuente GSQ-RCO); expertos enrutados en IQ2_S, IQ2_XXS, IQ1_M (gate/up) y Q2_0 (down); pesos densos en IQ4_XS, IQ3_S, IQ4_NL, Q6_K, Q8_0 y Q2_0; drafter MTP en Q2_0; torre de visión en BF16; tabla n-gram en IQ4_NL |
 | Idiomas soportados | no disponible |
 | Licencia | qwen-community-1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | `.ninfer` (contenedor propietario de NInfer), con volumen `.ngram` separado en formato `NINFERNG` v2; derivado de GGUF, no compatible con Transformers ni safetensors |
+| Formato de pesos | `.ninfer` (contenedor propio de NInfer) + volumen `.ngram` en formato NINFERNG v2; no es Safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-Flash-Next, un MoE multimodal de 48 capas con 512 expertos enrutados por capa. La conversión no reentrena ni modifica los valores: los pesos de texto provienen del GGUF GSQ-RCO IQ2_XS de ISTA DASLab, donde los expertos enrutados conservan sus bloques *gate* y *up* en IQ2_S, IQ2_XXS o IQ1_M y su *down* en Q2_0, mientras que los pesos densos se distribuyen en IQ4_XS, IQ3_S, IQ4_NL, Q6_K, Q8_0 y Q2_0. Los tensores BF16 y FP32 mantienen sus palabras y el único tensor F16 se ensancha exactamente a FP32. Cada capa agrupa sus 512 expertos en un banco `ggml_expert_record_v1`, de modo que un experto se mueve entre RAM del host y GPU como un único rango de bytes.
+El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos con 48 capas y 512 expertos enrutados por capa, más una torre de visión con la geometría del encoder de Qwen3.5 y un drafter MTP (multi-token prediction) para decodificación especulativa. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
-La innovación técnica principal es el esquema de inferencia: los 33,0 GiB de expertos enrutados se fijan en RAM del host al arrancar y solo una caché de los expertos más usados (aproximadamente 11.000-12.500 de los 24.576) reside en la tarjeta junto con los pesos densos y la caché KV. El borrador MTP (componente `mtp`, del `mtp-q2_0.gguf` de Strata) conserva sus matrices BF16 y sus 512 expertos en Q2_0, habilitando decodificación especulativa. La torre de visión (componente `vision`, del `mmproj-Qwen3.8-Flash-Next-BF16.gguf`) usa la geometría del codificador de Qwen3.5 con todos los valores en BF16. La tabla n-gram PLE (320.001.536 filas IQ4_NL, 90 bytes por fila, 7.111.146 bloques) se almacena aparte y se lee por filas en cada prompt. Un verificador independiente confirmó que los 1.356 objetos tensoriales y las 320.001.536 filas del volumen son idénticos byte a byte a los GGUF de origen.
-
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO del modelo base en la información proporcionada.
+La innovación técnica del artefacto está en la conversión: cada valor se almacena exactamente como lo contienen las fuentes, sin redondeo adicional. Los tensores en bloque conservan sus bloques GGML byte a byte; los expertos enrutados de cada capa se agrupan en un banco `ggml_expert_record_v1` con un registro por experto (gate, up y down), de modo que un experto se mueve entre RAM del host y GPU como un único rango de bytes. La tabla de n-gram por capa (PLE), con 320.001.536 filas IQ4_NL, se separa en un volumen `NINFERNG` version 2 (bloques de 4 KiB) que el servidor lee unas pocas filas por token y valida mediante un identificador de 16 bytes. Un verificador independiente (`tests/convert/qwen4_exp_verify.py`) comprobó los 1.356 objetos tensoriales byte a byte y las 320.001.536 filas del volumen frente a los tres GGUF de origen.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en modo chat.
-- Procesamiento de imágenes junto con texto (pipeline `image-text-to-text`), mediante la torre de visión incluida.
-- Razonamiento y generación de código heredados del modelo base Qwen3.8-Flash-Next (no verificados en esta conversión).
-- Decodificación especulativa mediante el borrador MTP incluido, orientada a reducir latencia por token.
-- Recuperación de contexto mediante tabla n-gram PLE leída dinámicamente por token.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada; la preview limita a una petición simultánea (dos carriles opcionales), lo que restringe despliegues concurrentes.
+- Generación de texto conversacional multirrondo.
+- Comprensión de imágenes: entrada `image-text-to-text` mediante la torre de visión incluida en el artefacto (componente `vision`, 0,84 GiB, BF16).
+- Razonamiento y generación de código: capacidades heredadas del modelo base, no documentadas de forma específica en la model card.
+- Decodificación especulativa mediante el drafter MTP incluido (componente `mtp`, 28 objetos y banco de 512 expertos en Q2_0).
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
+- Ejecución con offload de expertos entre RAM del host y GPU, con caché en VRAM de aproximadamente 11.000-12.500 de los 24.576 expertos.
 
 ## Casos de uso
 
-- Evaluación de MoE multimodal en hardware de consumo: el artefacto permite ejecutar un modelo de 48 capas y 512 expertos por capa en una única RTX 3090 con 64 GB de RAM, sirviendo como banco de pruebas para estudiar el equilibrio entre caché de expertos en VRAM y *offloading* a RAM.
-- Investigación sobre cuantización extrema: al preservar los bloques IQ1_M, IQ2_XXS e IQ2_S sin recuantizar, permite medir el impacto real de estas cuantizaciones en la calidad de salida frente al modelo original, con trazabilidad byte a byte verificada.
-- Experimentos de decodificación especulativa: el borrador MTP incluido posibilita comparar latencia y *throughput* con y sin decodificación especulativa en el mismo hardware, útil para trabajos sobre aceleración de inferencia.
-- Procesamiento de documentos con imagen y texto en local: con `--vision` activado por defecto, puede emplearse para transcripción y descripción de capturas, diagramas o documentos escaneados en entornos sin conectividad, aceptando una petición cada vez.
-- Desarrollo y validación del motor NInfer: el repositorio ashalliants/ninfer-3090 usa estos artefactos como referencia para probar el convertidor, el cargador de bancos de expertos y el servidor de volumen n-gram.
-- Estudio de formatos de contenedor propietarios: el par `.ninfer` + `.ngram` con manifiesto, identificadores de artefacto y verificación SHA-256 sirve como caso práctico de diseño de formatos de distribución reproducibles para modelos cuantizados.
-- Reproducción de resultados: los hashes SHA-256 publicados y el informe de conversión permiten auditar la integridad de la conversión en pipelines de investigación que exijan reproducibilidad.
+- Asistente multimodal local en estación de trabajo: con una RTX 3090 y 64 GB de RAM se pueden procesar consultas que combinan texto e imagen (capturas, diagramas, documentos escaneados) sin depender de API externas, usando `--vision` para activar la torre de visión.
+- Análisis de documentación técnica con imágenes: extracción y descripción de diagramas de arquitectura, tablas y capturas de error en un flujo conversacional, aprovechando la entrada image-text-to-text del pipeline.
+- Prototipado de agentes con decodificación especulativa: el drafter MTP incluido permite reducir la latencia de generación en bucles de razonamiento de varios pasos, útil para experimentar con agentes antes de escalar a hardware de datacenter.
+- Investigación sobre offload de MoE: el artefacto sirve como banco de pruebas reproducible para medir el impacto de la caché de expertos en VRAM (11.000-12.500 de 24.576) y el ancho de banda RAM-GPU en el rendimiento real.
+- Evaluación comparativa de motores de inferencia: la model card incluye gráficas comparando NInfer-3090 frente a Strata sobre el mismo GGUF en RTX 3090 y frente a Lapilli en una Tesla V100 de 32 GB, lo que permite usar el artefacto como referencia de benchmarking de motores.
+- Servicio de un solo usuario en Windows: con el lanzador de Windows y una petición simultánea (hasta ocho con opción explícita), es adecuado para uso personal o de equipo pequeño donde la prioridad es mantener el modelo en local con 40 GiB de RAM libre.
+- Verificación de integridad de cuantizaciones: el informe de conversión (`conversion.json`) y el verificador independiente permiten auditar que una cuantización IQ2_XS se preserva sin pérdida adicional al cambiar de contenedor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye gráficas comparativas de velocidad (`assets/flash-next-speed.svg` frente a Strata en la misma GGUF, y `assets/v100-flash-next.svg` frente a Lapilli en una Tesla V100 de 32 GB), pero no se proporcionan los valores numéricos en el texto disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card únicamente incluye gráficas comparativas de velocidad de inferencia (NInfer-3090 frente a Strata en RTX 3090 y frente a Lapilli en Tesla V100 32 GB), sin cifras numéricas extraíbles del texto proporcionado.
 
 ## Requisitos de hardware
 
-- GPU: RTX 3090 (24 GB). Los pesos densos, la caché KV y una caché de los expertos más usados (aproximadamente 11.000-12.500 de 24.576) residen en la tarjeta.
-- RAM: 64 GB. Los 33,0 GiB de expertos enrutados se fijan en RAM del host al arrancar, más 0,84 GiB de la torre de visión si se activa `--vision` (opción por defecto del lanzador para este archivo). Se recomiendan unos 40 GiB libres (unos 2,2 GiB menos con `NINFER_VISION=off`); el servidor rechaza el arranque si no caben los expertos, sus otras asignaciones y 2 GiB para Windows.
-- Disco: aproximadamente 70 GB (modelo de 41,0 GB más volumen n-gram de 29,1 GB).
-- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB, pero solo con el *offloading* de expertos a RAM descrito; no se documenta compatibilidad con otras GPU de consumo.
-- Opciones de despliegue: exclusivamente el fork ashalliants/ninfer-3090, con lanzador únicamente para Windows. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en cifras; la model card remite a las gráficas SVG comparativas. El soporte preview admite una petición simultánea (dos carriles opcionales).
+- VRAM: 24 GB (RTX 3090). En la tarjeta conviven los pesos densos, la caché KV y una caché de aproximadamente 11.000-12.500 de los 24.576 expertos enrutados.
+- RAM del host: 64 GB recomendados. Los 33,0 GiB de expertos enrutados se fijan en RAM al arrancar, más 0,84 GiB de la torre de visión con `--vision` activado. El servidor exige unos 40 GiB libres (unos 2,2 GiB menos con `NINFER_VISION=off`) y rechaza el arranque indicando el déficit si no hay memoria suficiente; en la máquina de prueba de 64 GB había 45-50 GiB disponibles en cada inicio.
+- Disco: aproximadamente 70 GB para el conjunto de archivos (modelo de 32.000.000.000 bytes más su parte de continuación de 9.012.140.032 bytes, volumen n-gram de 29.127.258.112 bytes e informe de conversión de 527.509 bytes).
+- GPU compatibles: RTX 3090 como objetivo principal; la model card menciona también pruebas en Tesla V100 de 32 GB. No se documentan otras GPU.
+- Despliegue: exclusivamente mediante el fork `ashalliants/ninfer-3090` de NInfer con lanzador para Windows. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.ninfer` requiere los ejecutables de este fork.
+- Latencia y throughput: no disponibles en cifras; solo hay gráficas comparativas sin valores numéricos en la información proporcionada.
+- Concurrencia: una petición simultánea por defecto, hasta ocho con opción explícita (soporte preview).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-NInfer-3090 (este) | no disponible (MoE 48 capas, 512 expertos/capa) | no disponible | `.ninfer` + `.ngram` | qwen-community-1.0 | Solo fork NInfer-3090, Windows |
-| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | qwen-community-1.0 | Ecosistema estándar del modelo base |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | no disponible | no disponible | GGUF (IQ2_XS y variantes) | no disponible | llama.cpp y motores compatibles con GGUF |
-| Strata (referencia de velocidad en la model card) | no disponible | no disponible | GGUF | no disponible | Motor Strata |
+| Qwen3.8-Flash-Next-NInfer-3090 (este) | MoE, 48 capas, 512 expertos/capa (totales no disponibles) | no disponible | `.ninfer` + `.ngram` | qwen-community-1.0 | Hugging Face, motor NInfer fork 3090 |
+| Qwen/Qwen3.8-Flash-Next (base) | mismos que el anterior | no disponible | safetensors/Transformers (no confirmado en la informacion) | qwen-community-1.0 | Hugging Face |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | mismos que el anterior | no disponible | GGUF (IQ2_XS) | no disponible | Hugging Face; ejecutable con motores GGUF como llama.cpp |
+| Qwen3.8-Flash-Next en Strata / Lapilli | mismos que el anterior | no disponible | GGUF | no disponible | Motores alternativos citados en las gráficas de la model card |
 
-No se dispone de datos de rendimiento comparativo numérico entre estas alternativas en la información proporcionada. La comparación relevante es de empaquetado: este artefacto ofrece cuantización idéntica al GGUF de ISTA DASLab pero requiere un motor propietario, mientras que el GGUF original es portable a motores estándar.
+La diferencia clave frente a las alternativas GGUF es el contenedor y el motor: el artefacto NInfer solo funciona con el fork `ashalliants/ninfer-3090`, mientras que los GGUF de origen pueden ejecutarse en motores GGUF estándar con distinto rendimiento según la model card.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint de Transformers, safetensors ni GGUF: requiere los ejecutables del fork ashalliants/ninfer-3090 y no funciona con herramientas estándar.
-- Soporte preview: una petición simultánea (dos carriles opcionales) y lanzador solo para Windows; no apto para producción concurrente.
-- Requisito de memoria estricto: 64 GB de RAM con unos 40 GiB libres al arrancar; el servidor rechaza el inicio si no se cumple.
-- El volumen n-gram (29,1 GB) se lee en cada prompt y debe coincidir con el identificador de 16 bytes registrado en el artefacto; el servidor rechaza volúmenes con otro id.
-- Los archivos del modelo y su continuación deben residir en la misma carpeta con los nombres exactos; el artefacto se compone de 1.362 objetos en tres componentes (`text`, `mtp`, `vision`).
-- Licencia qwen-community-1.0: impone restricciones de uso comunitario; debe revisarse antes de cualquier uso comercial.
-- Idiomas soportados no documentados: riesgo de comportamiento degradado en castellano u otras lenguas no verificadas.
-- Sesgos y alucinaciones: no documentados en la información disponible; al ser una conversión sin reentrenamiento, hereda los del modelo base Qwen3.8-Flash-Next.
-- La cuantización extrema de los expertos (IQ1_M, IQ2_XXS, IQ2_S) puede degradar la calidad frente a los pesos originales en precisión completa; no se publican métricas que lo cuantifiquen.
-- Sin datos de benchmarks ni de latencia/throughput en cifras: la evaluación de rendimiento queda a cargo del usuario.
+- Soporte preview: una petición simultánea por defecto (hasta ocho con opción explícita) y lanzador únicamente para Windows.
+- Incompatibilidad de formato: no es un checkpoint de Transformers, ni Safetensors, ni GGUF; requiere los ejecutables del fork `ashalliants/ninfer-3090`.
+- Dependencia estricta de archivos: el modelo y su parte de continuación deben estar en la misma carpeta con los nombres exactos; el servidor rechaza un volumen n-gram cuyo identificador de 16 bytes no coincida.
+- Requisito de memoria elevado: 64 GB de RAM y unos 40 GiB libres al arrancar; con menos memoria el servidor se niega a iniciar.
+- Cuantización agresiva: los expertos enrutados usan IQ2_S, IQ2_XXS, IQ1_M y Q2_0, lo que implica pérdida de precisión respecto al modelo base; no se han publicado benchmarks de calidad que cuantifiquen el impacto.
+- Sesgos y alucinaciones: no hay información específica en la model card; son riesgos heredados del modelo base y no documentados aquí.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
+- Licencia: qwen-community-1.0 (etiquetada como `other`), con términos comunitarios que deben revisarse antes de uso comercial; el archivo `LICENSE` del repositorio es la referencia.
+- Sin datos de contexto máximo ni de parámetros activos, lo que dificulta planificar despliegues con prompts largos.
+- El volumen n-gram se lee en cada prompt, lo que añade latencia de E/S dependiente del almacenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WarlaxZ/Qwen3.8-Flash-Next-NInfer-3090
+- Repositorio en Hugging Face: https://huggingface.co/WarlaxZ/Qwen3.8-Flash-Next-NInfer-3090
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- GGUF de origen (ISTA DASLab GSQ-RCO IQ2_XS): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-- Motor y convertidor (fork RTX 3090): https://github.com/ashalliants/ninfer-3090
+- GGUF de origen (ISTA DASLab GSQ-RCO): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Motor NInfer fork 3090: https://github.com/ashalliants/ninfer-3090
+- Licencia: archivo `LICENSE` del repositorio de Hugging Face (qwen-community-1.0)

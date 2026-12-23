@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 39,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 107474620,
   "parameters_human": "107.5M",
@@ -63,13 +63,13 @@
       "task": null,
       "dataset": "FLEURS (uk_ua) test",
       "metric": "WER (greedy)",
-      "value": 17.15
+      "value": 16.43
     },
     {
       "task": null,
       "dataset": "FLEURS (uk_ua) test",
       "metric": "WER (KenLM lm-wiki)",
-      "value": 11.36
+      "value": 10.81
     }
   ],
   "sources": []

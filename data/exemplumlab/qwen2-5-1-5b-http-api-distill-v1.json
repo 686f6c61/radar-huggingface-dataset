@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "ExemplumLab/qwen2.5-1.5b-http-api-distill-v1",
+  "slug": "exemplumlab-qwen2-5-1-5b-http-api-distill-v1",
+  "author": "ExemplumLab",
+  "url": "https://huggingface.co/ExemplumLab/qwen2.5-1.5b-http-api-distill-v1",
+  "created_at": "2026-12-23T10:55:48.000Z",
+  "updated_at": "2026-12-23T10:55:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "exemplumlab",
+    "lora",
+    "adapter",
+    "task-specific",
+    "text-generation",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 85333004,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "200+ \"Travis Hamilton\" profiles | LinkedIn",
+      "url": "https://www.linkedin.com/pub/dir/travis/hamilton",
+      "snippet": "View the profiles of professionals named \"Travis Hamilton\" on LinkedIn. There are 200+ professionals named \"Travis Hamilton\", who …"
+    },
+    {
+      "title": "Summit Academy Charter School Employees, Location, Alumni | LinkedIn",
+      "url": "https://in.linkedin.com/school/summit-academy-charter-school/",
+      "snippet": "Summit Academy is a tuition free, college preparatory public charter school for 6th – 12th grade scholars in Brooklyn, New York. …"
+    },
+    {
+      "title": "Staff | Charter School Staff Directory by Summit Academy",
+      "url": "https://summitacademycharterschool.org/staff/",
+      "snippet": "Discover the Charter School Staff Directory at Summit Academy to find educators, leaders, and support contacts."
+    },
+    {
+      "title": "Summit Academy - LinkedIn",
+      "url": "https://www.linkedin.com/company/summit-academy",
+      "snippet": "Summit Academy | 1,205 followers on LinkedIn. Public Charter School serving grades K-9 in Draper, Utah."
+    },
+    {
+      "title": "LinkedIn",
+      "url": "https://www.linkedin.com/search/results/all/",
+      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
+    }
+  ]
+}

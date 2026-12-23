@@ -2,110 +2,92 @@
 
 ## Resumen
 
-Qwen3.5-2B-GRPO-SearchQA es un ajuste fino del modelo base Qwen3.5-2B-Base, publicado por el usuario mopdEvaluation en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text (lenguaje causal con codificador de visión) de aproximadamente 2.274 millones de parámetros, entrenado mediante GRPO (Group Relative Policy Optimization) sobre una tarea de búsqueda y respuesta a preguntas (SearchQA). El modelo parte de la familia Qwen3.5 desarrollada por Alibaba Qwen, que introduce una arquitectura híbrida con Gated Delta Networks y atención dispersa, junto con fusión temprana de tokens multimodales.
+Qwen3.5-2B-GRPO-SearchQA es un modelo especializado en busqueda y respuesta a preguntas (Search-QA) con razonamiento multi-turno de recuperacion, obtenido mediante Group Relative Policy Optimization (GRPO) sobre el modelo base Qwen/Qwen3.5-2B. Lo desarrolla el equipo mopdEvaluation como artefacto oficial del proyecto MOPD-Bench (Benchmarking Multi-Teacher On-Policy Distillation for Practical Capability Consolidation), publicado en el arXiv 2612.36522.
 
-La relevancia de esta ficha radica en que combina dos tendencias actuales: por un lado, la optimización por refuerzo aplicada a tareas de recuperación y QA, y por otro, la reducción del tamaño de los modelos multimodales a la franja de 2B parámetros, lo que permite prototipado y ajuste específico en hardware de consumo. El contexto nativo de 262.144 tokens y el soporte declarado de 201 idiomas lo sitúan como una opción versátil para pipelines de agentes y búsqueda aumentada.
+El modelo actua como "profesor" especialista en recuperacion dentro de un marco de destilacion on-policy multi-profesor: se entrena para resolver preguntas que requieren hasta 4 turnos de recuperacion sobre un indice Wikipedia de 21 millones de pasajes con embeddings E5, y su conocimiento se consolida despues, junto al de otros cinco dominios (matematicas, codigo, seguimiento de instrucciones, ALFWorld y WebShop), en un unico estudiante Qwen3.5-2B.
 
-No obstante, la información pública disponible es limitada: el repositorio no incluye una model card propia distinta de la del modelo base, no se documentan los detalles del entrenamiento GRPO ni del dataset SearchQA empleado, y el modelo registra cero descargas y cero likes en el momento de la consulta. Esta ficha se apoya en los datos reales de safetensors y en la documentación del modelo base Qwen3.5-2B.
+Su relevancia radica en que demuestra que un modelo de 2B parametros puede especializarse en razonamiento de recuperacion multi-turno mediante RL y servir como fuente de destilacion, con licencia Apache 2.0 y pesos en formato Safetensors compatibles con transformers y vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con codificador de visión; híbrida Gated DeltaNet + Gated Attention |
-| Parametros totales | 2.274.069.824 |
-| Parametros activos | no disponible (no se declara configuración MoE en la información del repositorio) |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors en precisión original; no se listan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | 201 idiomas y dialectos (según model card del modelo base Qwen3.5) |
+| Arquitectura | Transformer (derivada de Qwen3.5-2B); detalles internos no disponibles |
+| Parametros totales | 2B (segun nombre del modelo y modelo base Qwen/Qwen3.5-2B; no verificado) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
-| Dimension oculta | 2048 |
-| Capas | 24 |
-| Layout oculto | 6 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Cabezas de atención lineal (Gated DeltaNet) | 16 para V y 16 para QK, dimensión 128 |
-| Cabezas de atención (Gated Attention) | 8 para Q, 2 para KV, dimensión 256 |
-| Dimensión RoPE | 64 |
-| Dimensión intermedia FFN | 6144 |
-| Embedding / salida LM | 248.320 (atado al embedding de tokens) |
-| MTP | entrenado con múltiples pasos |
-| Tamaño del repo | 4,6 GB |
+| Formato de pesos | Safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.5-2B, que combina capas de Gated DeltaNet (atención lineal con estado recurrente) y capas de Gated Attention clásica en un patrón repetido de 6 bloques. Esta disposición híbrida busca reducir el coste computacional de la atención en contextos largos manteniendo la calidad de recuperación de información. El modelo incluye un codificador de visión con fusión temprana de tokens multimodales, lo que le permite procesar imágenes y texto de forma conjunta. Dispone además de predicción multi-token (MTP) entrenada con varios pasos, una técnica que puede acelerar la decodificación especulativa.
+El modelo parte de Qwen/Qwen3.5-2B y se afina con GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo que compara respuestas dentro de un grupo para estimar ventajas sin necesidad de un modelo critico separado. El objetivo de entrenamiento es el razonamiento de recuperacion multi-turno: el modelo aprende a formular consultas de busqueda, interpretar los pasajes recuperados y refinar la consulta hasta un maximo de 4 turnos de recuperacion antes de responder.
 
-El preentrenamiento y postentrenamiento corresponden a la familia Qwen3.5, con soporte declarado de 201 idiomas y entrenamiento de RL a gran escala en entornos multiagente. Sobre esta base, el autor mopdEvaluation aplica un ajuste fino con GRPO orientado a la tarea SearchQA, un conjunto de preguntas y respuestas con contexto de búsqueda. No se especifican en la información disponible el número de tokens de entrenamiento del ajuste, la composición exacta del dataset SearchQA utilizado, ni si hubo etapas adicionales de SFT o DPO. Tampoco se documentan hiperparámetros del GRPO (tamaño de grupo, recompensa, número de pasos).
+El dataset de entrenamiento es Search-R1 NQ + HotpotQA, con 169.615 preguntas sobre un indice Wikipedia de 21 millones de pasajes con embeddings E5. La evaluacion in-domain se realiza sobre Search-QA, un conjunto de 3.125 preguntas estratificadas de 7 datasets de QA. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si hubo fases adicionales de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo instructivo (non-thinking) y, presumiblemente, modo thinking con etiquetas think, según el modelo base.
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text), con fusión temprana de tokens multimodales.
-- Respuesta a preguntas con contexto de búsqueda (SearchQA), que es la tarea específica del ajuste GRPO.
-- Soporte multilingüe amplio: 201 idiomas y dialectos declarados en la familia Qwen3.5.
-- Razonamiento multi-paso y capacidad de agente, heredada del entrenamiento RL a escala de la familia base.
-- Tool calling y function calling: no se documenta explícitamente en la información disponible para este ajuste concreto; el modelo base Qwen3.5 está orientado a agentes, pero no se confirma en esta ficha.
-- Contexto largo de 262.144 tokens, adecuado para documentos extensos o conversaciones multi-turno prolongadas.
-- Decodificación con MTP (multi-token prediction), que puede habilitar decodificación especulativa.
+- Generacion de texto y respuesta a preguntas con razonamiento de recuperacion multi-turno (hasta 4 turnos de busqueda).
+- Formulacion de consultas de busqueda y sintesis de pasajes recuperados.
+- Razonamiento multi-paso para preguntas que requieren combinar informacion de varios documentos (HotpotQA).
+- Integracion en pipelines de retrieval-augmented generation (RAG).
+- Capacidad de actuar como profesor de destilacion on-policy para consolidar conocimiento en un estudiante.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Búsqueda aumentada y QA sobre documentos: el ajuste GRPO-SearchQA está orientado a responder preguntas a partir de contextos recuperados; se usaría como generador final en un pipeline RAG, aprovechando el contexto de 262.144 tokens para incluir múltiples pasajes.
-- Prototipado de asistentes multimodales: al ser un modelo de 2B con codificador de visión, permite experimentar con entrada de imágenes y texto en una sola GPU de consumo, ideal para pruebas de concepto.
-- Extracción de información de documentos escaneados: combinando visión y contexto largo, puede procesar páginas de PDF o capturas y responder preguntas sobre su contenido.
-- Atención al cliente con contexto largo: gestiona conversaciones multi-turno y puede incorporar manuales o históricos extensos dentro de la ventana de contexto.
-- Evaluación de pipelines de RL: sirve como modelo de referencia para comparar estrategias GRPO en tareas de QA, dado que el autor lo publica bajo el paraguas mopdEvaluation.
-- Ajuste específico sobre dominio: al ser un modelo pequeño y con licencia Apache 2.0, es adecuado como base para fine-tuning supervisado en tareas verticales (legal, sanitario, técnico) sin coste de licencia.
-- Investigación en arquitecturas híbridas: permite estudiar el comportamiento de Gated DeltaNet frente a atención clásica en tareas de recuperación y QA.
+- Busqueda y respuesta a preguntas sobre Wikipedia: el modelo puede recibir una pregunta, generar consultas contra el indice E5 de 21M pasajes y sintetizar una respuesta tras hasta 4 turnos de recuperacion, escenario para el que fue entrenado especificamente.
+- Asistentes de investigacion documental: integrado en un pipeline RAG, permite encadenar consultas sucesivas cuando la primera recuperacion no es suficiente, algo habitual en preguntas multi-salto tipo HotpotQA.
+- Destilacion de modelos: actua como profesor congelado en MOPD-Bench para transferir su habilidad de recuperacion multi-turno a un estudiante Qwen3.5-2B que consolida seis dominios.
+- Evaluacion de sistemas de recuperacion: al estar entrenado sobre un indice E5 concreto, sirve como referencia reproducible para medir la calidad de pipelines de busqueda y reranking.
+- Atencion al cliente con base de conocimiento: el modelo puede consultar articulos internos en varios turnos antes de responder, reduciendo respuestas basadas en informacion incompleta.
+- Generacion de respuestas verificables en entornos de QA abierto: su entrenamiento con recompensa basada en exactitud sobre Search-QA lo hace adecuado para tareas donde la trazabilidad de la fuente importa.
+- Prototipado de agentes de busqueda en consumer GPU: por su tamano de 2B, permite experimentar con agentes de recuperacion en hardware modesto antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de benchmarks disponibles corresponden al modelo base Qwen3.5-2B, no al ajuste GRPO-SearchQA. Se presentan a continuación, comparando con Qwen3-4B-2507 y Qwen3-1.7B en modo instructivo (non-thinking).
-
-| Benchmark | Qwen3-4B-2507 | Qwen3-1.7B | Qwen3.5-2B (base) | Qwen3.5-0.8B |
-|---|---|---|---|---|
-| MMLU-Pro | 69,6 | 40,2 | 55,3 | 29,7 |
-| MMLU-Redux | 84,2 | 64,4 | 69,2 | 48,5 |
-| C-Eval | 80,2 | 61,0 | 65,2 | 46,4 |
-
-No se han publicado resultados de benchmarks específicos del ajuste GRPO-SearchQA en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el conjunto de evaluacion Search-QA (3.125 preguntas estratificadas de 7 datasets de QA) y el script `eval_gpu.sh` para evaluar el profesor en sus benchmarks in-domain, pero no incluye cifras de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión original (BF16/FP16): aproximadamente 4,5 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, unos 6-8 GB para contextos moderados.
-- En cuantización de 8 bits: alrededor de 2,3 GB de pesos; en 4 bits: alrededor de 1,2 GB, aunque no se ofrecen variantes cuantizadas oficiales en el repositorio.
-- GPU recomendadas: RTX 4090, RTX 3090, A100, H100 para contextos largos; para contextos de 262.144 tokens se requiere memoria adicional significativa para la caché KV.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en BF16 para contextos cortos; en 4 bits podría caber en 6 GB.
-- Opciones de despliegue: transformers, vLLM, SGLang y KTransformers, según la model card del modelo base; llama.cpp y Ollama no se confirman para esta arquitectura híbrida.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 2B en Safetensors (fp16/bf16), se situaria en torno a 4-5 GB de pesos mas overhead de contexto y KV cache; no obstante, el autor no publica cifras.
+- GPU recomendadas: no disponibles. Por tamano, el modelo es desplegable en GPUs consumer de gama alta (por ejemplo, RTX 3090/4090) y en GPUs de datacenter (A100, H100) para mayor throughput.
+- Cabe en consumer GPU: previsiblemente si, en GPUs con 8 GB o mas de VRAM en precision reducida; no confirmado por el autor.
+- Opciones de despliegue: transformers y vLLM (mencionados explicitamente en la model card); llama.cpp, Ollama o TGI no se mencionan.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Multimodal | Notas |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-GRPO-SearchQA | 2,27B | 262.144 | Apache 2.0 | Sí (image-text-to-text) | Ajuste GRPO para SearchQA; sin benchmarks propios publicados |
-| Qwen3.5-2B (base) | 2B | 262.144 | Apache 2.0 | Sí | Modelo base; benchmarks MMLU-Pro 55,3, MMLU-Redux 69,2, C-Eval 65,2 |
-| Qwen3-1.7B | 1,7B | no disponible | Apache 2.0 | No | Solo texto; MMLU-Pro 40,2, MMLU-Redux 64,4, C-Eval 61,0 |
-| Qwen3-4B-2507 | 4B | no disponible | Apache 2.0 | No | Solo texto; MMLU-Pro 69,6, MMLU-Redux 84,2, C-Eval 80,2 |
+| Qwen3.5-2B-GRPO-SearchQA | 2B (no verificado) | No disponible | Search-QA multi-turno (hasta 4 turnos) | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | Generalista | Apache 2.0 (segun modelo base) | Hugging Face |
+| Qwen3.5-4B-GRPO-SearchQA | 4B (segun nombre) | No disponible | Search-QA multi-turno | Apache 2.0 | Hugging Face (mopdEvaluation) |
+| Qwen3.5-9B-GRPO-SearchQA | 9B (segun nombre) | No disponible | Search-QA multi-turno | Apache 2.0 | Hugging Face (mopdEvaluation) |
 
-La comparativa se limita a la familia Qwen por falta de datos de otros modelos multimodales de 2B en la información disponible.
+La comparativa se limita a la familia MOPD-Bench y al modelo base, ya que no se dispone de datos de rendimiento ni de contexto para comparar con otros modelos de recuperacion de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye una model card propia del ajuste: no se documentan el dataset SearchQA utilizado, los hiperparámetros de GRPO ni las métricas de evaluación del ajuste.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validación externa.
-- Riesgo de alucinación inherente a los modelos de 2B, especialmente en tareas de QA con contexto ambiguo o incompleto.
-- Sesgos potenciales heredados de los datos de preentrenamiento de Qwen3.5, no evaluados en este ajuste.
-- Aunque se declaran 201 idiomas, el rendimiento real en idiomas distintos del inglés y el chino puede degradarse; no hay evaluación específica para castellano.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar la licencia del modelo base en el enlace indicado.
-- El pipeline image-text-to-text requiere probar el codificador de visión con transformers; no se confirma compatibilidad con vLLM para entrada multimodal en esta configuración.
-- El contexto de 262.144 tokens es nativo, pero el coste de memoria de la caché KV en contextos largos puede ser prohibitivo en GPU de consumo.
-- No se dispone de variantes cuantizadas oficiales (GGUF, AWQ, GPTQ), lo que limita el despliegue en entornos con poca VRAM.
+- Especializacion estrecha: el modelo esta entrenado exclusivamente para Search-QA multi-turno; su rendimiento fuera de ese dominio (matematicas, codigo, instrucciones generales) no esta documentado y previsiblemente sera inferior al del modelo base.
+- Dependencia del indice: el entrenamiento asume un indice Wikipedia E5 de 21M pasajes; su comportamiento con otros indices, dominios o motores de recuperacion no esta garantizado.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir respuestas no respaldadas por los pasajes recuperados; no se documentan mecanismos de citacion obligatoria.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas: no se especifican los idiomas soportados; el entrenamiento con NQ y HotpotQA sugiere predominio del ingles.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen/Qwen3.5-2B y conviene verificar las condiciones del modelo base.
+- Uso en produccion: el modelo esta pensado como profesor de destilacion y artefacto de benchmark; no se documentan garantias de robustez ni evaluaciones fuera de Search-QA.
+- El recuento de parametros no esta verificado por el autor; el tamano del repo (4.6 GB) no debe usarse para inferir el numero de parametros ni la VRAM necesaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mopdEvaluation/Qwen3.5-2B-GRPO-SearchQA
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Paper (arXiv): https://arxiv.org/abs/2612.36522
+- Project Page: https://aim-uofa.github.io/MOPD-Bench
+- GitHub: https://github.com/aim-uofa/MOPD-Bench
+- Dataset y assets: https://huggingface.co/datasets/mopdEvaluation/mopd-data
+- Organizacion en Hugging Face: https://huggingface.co/mopdEvaluation

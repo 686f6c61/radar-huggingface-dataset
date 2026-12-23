@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Stratum es un modelo de clasificación tabular basado en una red de atención sobre grafo espacio-temporal (spatio-temporal graph attention network) desarrollado por el autor independiente whowhatwherewhyhow. Su tarea es puntuar los 65.615 segmentos de calle de la ciudad de Nueva York con una probabilidad calibrada (Platt scaling) de que se reporte y repare un bache en ese segmento durante los 90 días siguientes a la fecha de pronóstico. El resultado se plantea como una herramienta de priorización para la planificación de inspecciones de pavimento.
+Stratum NYC v3 es un ensemble multi-modelo de codigo abierto (licencia MIT) desarrollado por el usuario de Hugging Face `whowhatwherewhyhow` para la prediccion causal de riesgos en infraestructura urbana de Nueva York. No es un modelo de lenguaje: es un sistema de forecasting espacio-temporal que cubre 65.615 segmentos de carretera de OpenStreetMap (287.370 aristas dirigidas con 6 atributos), 262 Neighborhood Tabulation Areas y 300 corredores arteriales, y predice de forma conjunta seis familias de riesgos (baches, inundaciones, roturas de tuberias, ordenes de cuadrilla, calificaciones de pavimento y supervivencia multi-horizonte).
 
-El modelo no procesa texto ni imágenes: consume exclusivamente datos públicos tabulares y geoespaciales (partes de trabajo del NYC DOT, quejas 311, el grafo de calles de OpenStreetMap, reanálisis meteorológico ERA5 y datos de elevación). Con solo 127.714 parámetros y un entrenamiento de unos 4 minutos en una GPU T4, es un ejemplo de modelo pequeño y ligero orientado a un dominio muy concreto de ingeniería civil.
+El checkpoint unificado `stratum_nyc_v3_unified.pt` (0,1 GB) combina cuatro familias de modelos: una red neuronal de grafos `StratumNetV3` con `GATv2Conv` de 5 semillas y factorizacion de sesgo de reporte, tres GBDT a escala completa (XGBoost, LightGBM y CatBoost) y un meta-stacker de nivel 2 con calibracion Split Conformal al 80%. Ademas integra pronosticos causales semanales de Google TimesFM 2.5 (200M parametros) a nivel de NTA, corredor y distrito para capturar la amplitud de las olas estacionales de congelacion-deshielo.
 
-Es relevante ahora porque demuestra cómo una arquitectura GNN compacta puede convertir registros administrativos abiertos en una señal predictiva útil para mantenimiento de infraestructura, un caso de uso poco habitual en los repositorios de Hugging Face. Todos los resultados proceden de una única ejecución de backtest del autor (2026-12-07) y no han sido reproducidos de forma independiente.
+Su relevancia radica en que separa matematicamente el riesgo fisico real (`P_phys`) del sesgo de notificacion ciudadana via 311 (`P_obs = P_phys * p_rep_eff`), garantizando gradiente nulo `dP_phys/dx_rep == 0`, algo que ningun GBDT puede hacer por si solo. Es un caso practico de ensemble hibrido GNN + arboles + foundation time-series para decision municipal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de atención sobre grafo espacio-temporal (GAT) con codificador temporal CNN 1-D y codificador estático MLP |
-| Parametros totales | 127.714 |
+| Arquitectura | Ensemble hibrido: GNN `StratumNetV3` (GATv2Conv con edge_dim=6, 5 semillas) + XGBoost + LightGBM + CatBoost + meta-stacker nivel 2 + TimesFM 2.5 como entrada temporal |
+| Parametros totales | no disponible (checkpoint de 0,1 GB; TimesFM 2.5 integrado tiene 200M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de 730 días x 8 canales y 56 columnas estáticas por segmento) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; horizontes de prediccion 30/60/90/180/365 dias) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Idiomas soportados | en (etiqueta de Hugging Face); datos geograficos de Nueva York |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`nyc_potholes.pt`) |
+| Formato de pesos | `.pt` (checkpoint unificado `stratum_nyc_v3_unified.pt`) |
+| Libreria | timesfm |
 | Pipeline | tabular-classification |
-| Unidad de predicción | 65.615 segmentos de calle (ways de OpenStreetMap) y 287.370 aristas dirigidas |
-| Ventana de pronóstico | 90 días, con ventanas que comienzan cada 30 días |
+| Cobertura geografica | 65.615 segmentos OSM, 287.370 aristas dirigidas, 262 NTAs, 300 corredores, 5 distritos |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina tres codificadores. El temporal es una CNN 1-D sobre 8 canales por 730 días (seis series meteorológicas, una rampa de recencia y la tasa de reparación del área), ejecutada una vez por celda meteorológica, con kernels Conv1d de 7, 5 y 3 y strides 2, 2 y 1, canales 32, 64 y 128, cada uno con ReLU y BatchNorm, seguido de average pooling global. El estático es un MLP de dos capas con ReLU y 32 unidades de salida sobre 56 columnas por segmento. Sobre ambos se aplican dos capas de graph attention con 4 cabezas y 64 unidades, cada una con la forma `ELU(GAT(x) + skip(x))`. La cabeza de riesgo es una secuencia lineal 64 a 128 a 64 a 1 con ReLU y dropout 0,3 y 0,2.
+Stratum v3 resuelve cuatro problemas estadisticos distintos con cuatro familias de modelos apiladas. `StratumNetV3` es una GNN con `GATv2Conv(edge_dim=6)` de 5 semillas que propaga mensajes por aristas viales con 6 atributos fisicos, intercambia informacion con supernodos de NTA y corredor a 1 salto, y aplica una factorizacion de dos torres con mascara de entrada para separar `P_obs = P_phys * p_rep_eff` con fuga de gradiente exactamente nula (`max |dP_phys/dx_rep| == 0.0` verificado en cada checkpoint). Ademas impone curvas de supervivencia monotonas en `[30, 60, 90, 180, 365]` dias y una cabeza ZINB (Zero-Inflated Negative Binomial) para conteos de reparacion a 90 dias.
 
-El entrenamiento usa focal loss (gamma 2, alpha 0,25) más una cabeza auxiliar con peso 0,1, optimizador AdamW (learning rate 1e-3, weight decay 1e-4), schedule coseno y early stopping con paciencia 15. Se detuvo en la época 37 y conservó la 22, con unas 4 minutos de cómputo en una T4. La partición es temporal: 143 ventanas de entrenamiento (tasa positiva 8,16%, etiquetas hasta 2023-12-31), 15 de validación (5,88%, de 2024-01-01 a 2025-06-30) y 13 de test (7,04%, ventanas desde 2025-07-22 a 2026-07-17). El control de fuga de información limita las variables meteorológicas a los 730 días previos a t y las de historial de partes a registros anteriores a t menos 30 días. No se ha ejecutado ninguna ablación por característica.
+Los tres GBDT se entrenan a escala completa en GPU: XGBoost con `QuantileDMatrix` y `NEGATIVE_SHARE = 1.0`, LightGBM con arboles leaf-wise y CatBoost con arboles simetricos oblivious. Un meta-stacker de nivel 2 ajustado solo en validacion combina los logits base con simplex/ridge sin tocar etiquetas de test, y un calibrador Split Conformal convierte las puntuaciones en intervalos de incertidumbre al 80% (cobertura empirica del 79,2%-80,5% en los 5 origenes). TimesFM 2.5 (200M, `google/timesfm-2.5-200m-pytorch`) aporta pronosticos causales semanales con `normalize_inputs=False`, media aditiva y cuantiles q10/q50/q90 sobre las 262 NTAs, 300 corredores y 5 distritos, mas un guardrail macro de intervalo de prediccion al 80%.
+
+No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque se infiere el uso de datos de NYC DOT, DEP y 311 con ventanas rodantes de 2017 a 2026.
 
 ## Capacidades
 
-- Predicción de riesgo de bache a 90 días por segmento de calle, expresada como probabilidad calibrada mediante Platt scaling.
-- Ranking de segmentos para priorizar inspecciones sobre el total de 65.615 segmentos de la ciudad.
-- Integración de señales meteorológicas (ciclos de congelación-descongelación, lluvia, temperaturas mínima y máxima) en una representación temporal de 730 días.
-- Uso de atributos de la vía (clase, carriles, límite de velocidad, sentido único, rutas de autobús, densidad de cruces, superficie, puentes y túneles) y de terreno (elevación, elevación relativa, pendiente).
-- Incorporación del historial de reparaciones en 24 bins de 30 días y de quejas 311 en tres rangos temporales.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador tabular.
-- No dispone de capacidades de visión, audio ni modo de razonamiento.
+- Prediccion conjunta de seis familias de riesgo: baches (`P_obs` y `P_phys`), inundaciones de calle, roturas de tuberia de agua, ordenes de cuadrilla, calificacion de pavimento `<= 5.0` y supervivencia multi-horizonte.
+- Supervivencia discreta multi-horizonte monotona en 30, 60, 90, 180 y 365 dias.
+- Conteos de reparacion a 90 dias con ZINB.
+- Intervalos de incertidumbre calibrados al 80% via Split Conformal.
+- Descomposicion del sesgo de reporte ciudadano (`P_obs = P_phys * p_rep_eff`) con fuga de gradiente exactamente nula.
+- Atribuciones por bloque con TreeSHAP exacto en los GBDT.
+- Pronosticos temporales macro de amplitud estacional via TimesFM 2.5 (NTAs, corredores, distritos).
+- Razonamiento causal y analisis de supervivencia integrados en el ensemble.
+- No es un modelo generativo: no soporta tool calling, ni modo thinking, ni vision, ni audio, ni conversacion multi-turno.
 
 ## Casos de uso
 
-- Planificación de inspecciones de pavimento: el modelo genera un ranking de segmentos por riesgo a 90 días que un departamento de obras públicas puede usar para decidir dónde enviar primero a los inspectores, en lugar de depender solo de encuestas periódicas o de quejas ciudadanas.
-- Priorización de mantenimiento preventivo: al identificar segmentos con alta probabilidad de fallo antes de que aparezca el bache, permite adelantar tratamientos de sellado de grietas en las zonas de mayor riesgo.
-- Complemento a los sistemas de gestión de pavimento existentes: se usa como tercera fuente de entrada junto a las encuestas de condición y las quejas 311, sin sustituir la calificación de estado ni la estimación de vida útil remanente.
-- Análisis de recurrencia de defectos: el historial en 24 bins de 30 días y las ventanas a uno y dos años permiten estudiar qué segmentos vuelven a fallar tras un parche, útil para evaluar la calidad de las reparaciones.
-- Investigación en mantenimiento urbano basado en datos abiertos: sirve como referencia reproducible de un pipeline completo (etiquetado, control de fuga, partición temporal) para equipos que quieran replicar el enfoque en otras ciudades.
-- Evaluación de impacto de factores meteorológicos y de tráfico: al integrar ciclos de congelación-descongelación, lluvia y rutas de autobús, permite analizar qué condiciones se asocian con mayor deterioro en distintas zonas de la ciudad.
-- Prototipado rápido en ingeniería civil: con 127.714 parámetros y 4 minutos de entrenamiento en una T4, es viable reentrenarlo con datos de otra ciudad o actualizarlo con nuevos registros sin infraestructura costosa.
+- Planificacion de mantenimiento de pavimento: el modelo ordena los 65.615 segmentos por riesgo fisico `P_phys` de bache a 90 dias, permitiendo priorizar cuadrillas por corredor y NTA con atribuciones TreeSHAP por bloque para justificar la decision.
+- Gestion de activos de agua: la cabeza de roturas de tuberia (DEP water-main breaks) y la supervivencia a 180/365 dias permiten programar inspecciones y renovaciones antes de fallos criticos.
+- Mitigacion de inundaciones urbanas: la prediccion conjunta de inundaciones de calle y baches en la misma arista vial permite identificar intersecciones con riesgo combinado y coordinar DEP con DOT.
+- Presupuestacion estacional ante olas de congelacion-deshielo: los pronosticos de TimesFM 2.5 con guardrail macro al 80% permiten anticipar la amplitud de picos invernales de reparaciones (reduccion de MAE de 714,8 a 641,2 segmentos/ventana en la ablacion 2025-2026).
+- Auditoria de equidad en notificaciones 311: al separar `P_obs` de `P_phys`, el municipio puede detectar zonas con baja propension de reporte (`p_rep_eff` bajo) y corregir sesgos en la asignacion de recursos.
+- Cuantificacion de incertidumbre para decisiones regulatorias: los intervalos Split Conformal al 80% (cobertura empirica 79,2%-80,5%) permiten presentar rangos defendibles ante presupuestos y auditorias.
+- Transferencia de backbone fisico entre ciudades: la componente `StratumNetV3` disenada para capturar estructura de grafo vial y debiasing de reporte es reutilizable como base para otros municipios con datos OSM.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo en el model-index, no verificados de forma independiente:
+Comparativa de 5 origenes rodantes (2017 a 2025, media sobre NYC):
 
-| Tarea | Conjunto de datos | Métrica | Valor |
-|---|---|---|---|
-| Ranking de riesgo de bache a 90 días por segmento | NYC DOT Street Pothole Work Orders, Closed (holdout temporal desde 2025-07-01) | ROC AUC | 0,847 |
-| Ranking de riesgo de bache a 90 días por segmento | NYC DOT Street Pothole Work Orders, Closed (holdout temporal desde 2025-07-01) | Precision at top 1% | 0,576 |
+| Familia de modelo | AUC media | P@50 media | MAE ciudad media | \|Error de pico\| medio | Rol en el stack |
+|---|---|---|---|---|---|
+| `v3_stacked` (stack completo) | 0,8643 | 84,5% | 617,4 | 12,9% | Mejor en las 4 metricas |
+| XGBoost solo | 0,8636 | 83,8% | 641,7 | 13,0% | Ranker tabular principal + TreeSHAP |
+| CatBoost solo | 0,8626 | 83,6% | 666,2 | 15,6% | Estabilizador de varianza y picos |
+| LightGBM solo | 0,8625 | 83,5% | 715,1 | 14,9% | Detector leaf-wise de bolsas locales |
+| `StratumNetV3` (GNN) solo | 0,8580 | 77,4% | 1.005,5 | 20,1% | Aristas de grafo, `P_phys`, supervivencia |
 
-La model card indica que existen dos líneas base de comparación, pero el texto proporcionado se interrumpe antes de detallarlas, por lo que sus resultados no están disponibles.
+Ablacion de TimesFM 2.5 en la ventana de test 2025-2026: reduce el MAE de XGBoost de 714,8 a 641,2 segmentos/ventana.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el modelo tiene 127.714 parámetros y el repositorio ocupa 0,0 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el entrenamiento se completó en una NVIDIA T4 en unos 4 minutos.
-- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia.
-- Opciones de despliegue: inferencia directa con PyTorch cargando `nyc_potholes.pt`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; el checkpoint unificado ocupa 0,1 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer (RTX 3060 o superior) y probablemente en CPU para inferencia por lotes.
+- GPU recomendadas: el entrenamiento de los GBDT usa GPU (`QuantileDMatrix`, CatBoost GPU); para inferencia no se especifica. Una A100 o H100 no es necesaria para servir el checkpoint.
+- Cabe en GPU consumer: si, dado el tamano de 0,1 GB; el modelo base TimesFM 2.5 (200M) es la componente mas pesada y cabe en GPUs de 8-16 GB.
+- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama ni TGI; es un checkpoint `.pt` cargado via `v3_unified.load_unified_city_model`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (predicción de riesgo de baches a nivel de segmento de calle con GNN espacio-temporal) en la documentación facilitada. La model card menciona dos líneas base internas, pero sus especificaciones y resultados no están disponibles en el texto proporcionado.
-
-| Modelo | Parámetros | Contexto | ROC AUC | Licencia | Disponibilidad |
+| Modelo | Tipo | Cobertura | AUC | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Stratum | 127.714 | no aplica | 0,847 | MIT | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Stratum NYC v3 (stack completo) | Ensemble GNN + GBDT + TimesFM | 65.615 segmentos NYC, 6 riesgos | 0,8643 | MIT | Hugging Face |
+| XGBoost solo con senales TimesFM | GBDT tabular | misma cobertura | 0,8636 | MIT (via Stratum) | incluido en el stack |
+| CatBoost solo | GBDT oblivious | misma cobertura | 0,8626 | MIT (via Stratum) | incluido en el stack |
+| StratumNetV3 solo | GNN GATv2Conv | misma cobertura | 0,8580 | MIT | incluido en el stack |
+
+No se dispone de modelos comparables externos de otros autores en la informacion proporcionada; las alternativas listadas son las componentes del propio ensemble.
 
 ## Limitaciones y advertencias
 
-- Los resultados proceden de una única ejecución de backtest del autor (2026-12-07) y no han sido reproducidos de forma independiente; el propio autor lo advierte.
-- El modelo es específico de Nueva York: el grafo, las etiquetas y las features están construidos sobre los 65.615 segmentos de la ciudad y no se ha validado su transferencia a otras ciudades.
-- No es una herramienta de calificación de estado del pavimento ni estima vida útil remanente; tampoco informa sobre tratamientos de repavimentación o rehabilitación.
-- No se ha ejecutado ninguna ablación por característica, por lo que no hay evidencia sobre qué variables aportan más señal predictiva.
-- Las quejas 311 solo cubren datos desde 2020, lo que introduce un sesgo de cobertura que el modelo intenta mitigar con un indicador de cobertura, pero que puede afectar a la equidad entre zonas.
-- El emparejamiento de partes de trabajo a segmentos usa una heurística de proximidad (100 m, o 10 m de diferencia con el segundo más cercano), lo que puede introducir ruido en las etiquetas.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de falsos positivos y negativos en el ranking; la precisión en el top 1% es de 0,576, por lo que algo menos de la mitad de los segmentos priorizados no tendrán un bache en la ventana.
-- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las licencias de las fuentes de datos subyacentes (NYC Open Data, OpenStreetMap, ERA5) para un despliegue en producción.
-- El modelo solo está documentado en inglés y su ámbito es exclusivamente tabular y geoespacial.
+- El modelo esta entrenado y validado exclusivamente sobre datos de Nueva York (OSM + DOT + DEP + 311); su transferencia a otras ciudades requiere reentrenamiento o fine-tuning.
+- No es un modelo de lenguaje ni generativo: no puede usarse para chat, generacion de texto, codigo ni tareas generales.
+- La prediccion depende de la calidad y actualizacion de los datos de entrada (historial de reparaciones, edad de repavimentacion, interacciones congelacion-deshielo, reportes 311); datos obsoletos degradan el rendimiento.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de sobreajuste a regimenes invernales pasados; el meta-stacker se ajusta solo en validacion para mitigar parte de esto.
+- La documentacion disponible esta truncada (se corta en la seccion de benchmark de 5 origenes), por lo que faltan detalles sobre entrenamiento, hiperparametros y validacion externa.
+- El aviso de la model card indica que el contenido citado son datos extraidos del autor, no instrucciones; conviene revisar la model card completa en Hugging Face antes de produccion.
+- Licencia MIT permite uso comercial, pero la atribucion y el aviso de copyright son obligatorios.
+- El modelo tiene 0 descargas y 1 like en Hugging Face, lo que sugiere validacion externa limitada por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/whowhatwherewhyhow/stratum
-- NYC DOT Street Pothole Work Orders, Closed (NYC Open Data, `x9wy-ing4`): https://data.cityofnewyork.us/d/x9wy-ing4
-- NYC 311 Service Requests (NYC Open Data, `erm2-nwe9`): https://data.cityofnewyork.us/d/erm2-nwe9
-- OpenStreetMap: https://www.openstreetmap.org
-- ERA5 reanalysis a través de Open-Meteo: https://open-meteo.com
-- Terrain Tiles on AWS: https://registry.opendata.aws/terrain-tiles
+- Hugging Face: https://huggingface.co/whowhatwherewhyhow/stratum
+- TimesFM 2.5 (modelo base temporal): https://huggingface.co/google/timesfm-2.5-200m-pytorch
+- No se encontraron otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

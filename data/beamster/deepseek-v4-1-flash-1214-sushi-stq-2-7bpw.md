@@ -1,107 +1,105 @@
 # beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw
 
 ## Resumen
-DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw es una cuantizacion del modelo DeepSeek-V4.1-Flash-1214 (desarrollado por DeepSeek-AI) realizada por el usuario beamster para el motor de inferencia sushi, un runtime nativo para Apple Silicon. El objetivo es reducir el peso del modelo lo suficiente como para que quepa residente en memoria en un Mac con 256 GB de RAM unificada, manteniendo una calidad cercana al modelo original.
 
-El modelo es de arquitectura MoE (mixture of experts) y soporta la modalidad image-text-to-text, es decir, entrada combinada de imagen y texto. La cuantizacion emplea STQ (sushi tensor quantization) con codewords bidimensionales `pair1` para los expertos enrutados y `spec1` para el tronco y `lm_head`, con un promedio de 2,72 bits por peso en los expertos. La ventana de contexto alcanza hasta 1.048.576 tokens, lo que lo hace relevante para tareas de contexto largo en hardware de consumo Apple.
+DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw es una cuantización de tercera generación del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario beamster. Se trata de un modelo de arquitectura MoE (mixture of experts) de tipo image-text-to-text, es decir, multimodal con entrada de imagen y texto, orientado a inferencia nativa en Apple Silicon mediante el motor sushi. La cuantización emplea el esquema STQ (Sushi Tensor Quantization) con códigos bidimensionales `pair1` para los expertos enrutados, logrando una media de 2,70 bits por peso en esas capas y 6 bits en el tronco y en `lm_head`.
 
-La relevancia actual radica en que permite ejecutar un modelo de gran escala (repo de 400,1 GB, con 183,5 GiB de pesos y 189,1 GiB de tablas Engram) en un Mac Studio de 256 GB, un escenario impensable con los pesos originales en FP8. La licencia MIT del modelo base facilita su uso comercial.
+El objetivo de esta versión es que el modelo completo, incluyendo el tower de visión, las tablas Engram y las tres etapas de decodificación especulativa DSpark, quepa en memoria unificada de un Mac de 256 GB. El repositorio ocupa 597,1 GB en disco, de los cuales 183,1 GiB corresponden a pesos y 189,1 GiB a tablas Engram que se transmiten desde SSD. Soporta hasta 1.048.576 tokens de contexto, lo que lo sitúa en la categoría de contexto largo extremo.
+
+Su relevancia actual radica en que demuestra que un MoE multimodal de gran escala puede ejecutarse íntegramente en hardware de consumo de Apple con una degradación de calidad medida y acotada (94,6 % de coincidencia top-1 frente al modelo original en la evaluación interna del autor). La licencia MIT heredada del modelo base facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer; base deepseek_v41 |
-| Parametros totales | no disponible (el recuento no esta verificado) |
+| Arquitectura | MoE (mixture of experts) multimodal image-text-to-text, 40 capas con 384 expertos enrutados por capa |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | hasta 1.048.576 tokens |
-| Tipos de cuantizacion | STQ `pair1` (2,72 bits promedio en expertos enrutados), STQ `spec1` (5 bits tronco, 6 bits `lm_head`), embedding 4-bit affine, Engram tables FP8 E4M3 con escalas E8M0, vision tower bf16 |
-| Idiomas soportados | no disponibles (la model card no los detalla) |
+| Tipos de cuantizacion | STQ `pair1` (2,70 bits medios) en expertos enrutados; STQ `spec1` (6 bits) en tronco y `lm_head`; embedding 8-bit affine (g=64); Engram en FP8 E4M3 con escalas E8M0; vision tower en bf16; etapas DSpark: expertos a 2,5 bits y tronco a 5 bits |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 400,1 GB; 372,6 GiB en disco) |
+| Formato de pesos | safetensors (cuantizados con STQ, para el motor sushi) |
 
 ## Arquitectura y entrenamiento
-El modelo base es DeepSeek-V4.1-Flash-1214, de arquitectura MoE. Esta ficha corresponde a una cuantizacion post-entrenamiento, no a un entrenamiento nuevo. La cuantizacion se calibro sobre 906.240 tokens del corpus `6pCorpus-1m` usando capturas de Hessian por capas (layer-major). Los expertos enrutados (40 capas x 384) se almacenan con STQ `pair1` (codewords 2-D, `pair1-w16-v1`) con grupos de 3,5 / 3 / 2,5 bits por capa, en orden de tile pair-major. El tronco usa STQ `spec1` (`spec1-w15`) a 5 bits y el `lm_head` a 6 bits. El embedding es 4-bit affine y las tablas Engram se mantienen en los pesos originales FP8 E4M3 con escalas E8M0, transmitidas desde SSD.
 
-Incluye DSpark con 3 etapas especulativas: los expertos de etapa usan STQ `pair1` a 2,5 bits y el tronco de etapa STQ `spec1` a 5 bits. Tambien incluye la torre de vision en bf16. La decodificacion especulativa (DSpark) es la innovacion tecnica destacable para acelerar la generacion. No se dispone de datos sobre el numero de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
+El modelo base es un transformer MoE multimodal con 40 capas y 384 expertos enrutados por capa. La cuantización STQ sustituye los pesos de los expertos por códigos bidimensionales `pair1` (`pair1-w16-v1`) en orden de tile pair-major, alcanzando 2,70 bits medios; el tronco y la cabeza de salida usan `spec1` (`spec1-w15`) a 6 bits. Los embeddings se cuantizan con affine de 8 bits con grupo 64. Las tablas Engram se mantienen en los pesos originales FP8 E4M3 con escalas E8M0 y se transmiten desde SSD en lugar de residir en memoria.
+
+Incluye tres etapas de decodificación especulativa DSpark: los expertos de cada etapa se cuantizan con `pair1` a 2,5 bits y el tronco de cada etapa con `spec1` a 5 bits. El tower de visión se conserva en bf16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto y conversacion multi-turno (pipeline conversational).
-- Procesamiento de imagen y texto combinados (image-text-to-text) mediante la torre de vision incluida en bf16.
-- Razonamiento y matematicas: la evaluacion por categorias muestra KLD bajo en `math` (0,01598) y `reasoning` (0,04274).
-- Generacion de codigo: KLD de 0,00702 en `code`, la mejor categoria.
+
+- Generación de texto y razonamiento multi-paso.
+- Procesamiento multimodal image-text-to-text: acepta imágenes junto con texto.
+- Generación de código y matemáticas (categorías evaluadas en la model card).
+- Capacidades multilingües (categoría `multilingual` evaluada).
 - Contexto largo de hasta 1.048.576 tokens.
-- Decodificacion especulativa con DSpark (3 etapas) para reducir latencia.
-- Capacidades multilingues: la evaluacion incluye la categoria `multilingual` (KLD 0,05831), aunque no se detallan los idiomas concretos.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Decodificación especulativa integrada mediante DSpark (3 etapas).
+- Inferencia nativa en Apple Silicon a través del motor sushi.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
-- Analisis de documentos extensos en local: con hasta 1.048.576 tokens de contexto, el modelo puede procesar libros, expedientes o repositorios completos en un Mac Studio de 256 GB sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Asistente de codigo en Apple Silicon: la categoria `code` obtiene el KLD mas bajo (0,00702), por lo que la cuantizacion degrada muy poco la generacion de codigo; puede integrarse en editores o CLI locales para autocompletado y explicacion de codigo.
-- Razonamiento matematico asistido: el KLD en `math` (0,01598) y `stem` (0,02615) es bajo, lo que permite usarlo en tutoria o resolucion de problemas paso a paso con calidad cercana al modelo original.
-- Procesamiento de imagenes con descripcion textual: al ser image-text-to-text con torre de vision bf16, sirve para extraer informacion de capturas, graficos o documentos escaneados y generar resumenes o respuestas sobre ellos.
-- Generacion de texto creativo y narrativa: aunque la categoria `story` tiene el KLD mas alto (0,10565), sigue siendo util para borradores y generacion asistida donde no se exige fidelidad exacta al modelo original.
-- Evaluacion e investigacion de cuantizacion: el modelo sirve como caso de estudio de STQ `pair1`/`spec1` y de decodificacion especulativa DSpark en hardware Apple, con metricas KLD publicadas por categoria para comparar tecnicas.
-- Despliegue offline en Mac Studio: al caber residente en 256 GB, permite ejecutar un MoE de gran escala sin GPU dedicada, util en laboratorios o estudios con equipos Apple.
+
+- Análisis de documentos extensos con imágenes: el modelo puede procesar hasta 1.048.576 tokens de contexto, lo que permite ingerir manuales técnicos completos con figuras y diagramas en una sola pasada sin fragmentación.
+- Asistente de código en local para desarrolladores con Mac: al residir íntegramente en 256 GB de memoria unificada, permite autocompletado y revisión de código sin conexión a servicios externos, con la categoría `code` evaluada en 98,3 % de coincidencia top-1 frente al original.
+- Investigación con datos sensibles: al ejecutarse localmente en Apple Silicon con licencia MIT, es adecuado para entornos donde no se permite enviar datos a la nube, como análisis de historiales o documentación interna.
+- Razonamiento matemático y STEM asistido: las categorías `math` (96,5 %) y `stem` (95,4 %) mantienen alta fidelidad tras la cuantización, lo que lo hace viable para tutoría o verificación de cálculos en local.
+- Generación de texto multilingüe: la categoría `multilingual` conserva el 95,6 % de coincidencia, útil para traducción y redacción en varios idiomas en estaciones de trabajo Apple.
+- Prototipado de pipelines multimodales: al incluir el vision tower en bf16 y soportar image-text-to-text, sirve para experimentar con flujos de visión y lenguaje en investigación sin infraestructura de GPU dedicada.
+- Evaluación comparativa de cuantizaciones: el repositorio documenta métricas v1 frente a v2, lo que lo convierte en referencia práctica para estudiar el impacto de STQ en calidad.
 
 ## Benchmarks y rendimiento
-La model card publica metricas de calidad de la cuantizacion frente al modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, evaluadas en `8cat 16×512` (16 prompts, 8.192 tokens, 7.855 posiciones hasta el primer EOS):
 
-| Metrica | Valor |
-|---|---|
-| to-first-EOS Mean KLD | 0,047768 |
-| to-first-EOS top-1 | 94,22% |
-| Full-window Mean KLD | 0,054110 |
-| Full-window top-1 | 94,06% |
+La model card incluye una evaluación interna del autor (`8cat 16×512`) frente al modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, sobre 16 prompts y 8.192 tokens (7.855 posiciones hasta el primer EOS) en el motor sushi. Los valores son métricas de divergencia (menor es mejor) con porcentaje de coincidencia top-1 entre paréntesis:
 
-Desglose por categoria (to-first-EOS KLD):
+| Categoria | 2.7bpw v1 | 2.7bpw v2 (top-1) | Delta vs v1 |
+|---|---:|---:|---:|
+| code | 0,0070 | 0,0066 (98,3 %) | -5,7 % |
+| math | 0,0160 | 0,0135 (96,5 %) | -15,6 % |
+| reasoning | 0,0427 | 0,0403 (93,2 %) | -5,6 % |
+| design | 0,0603 | 0,0510 (94,0 %) | -15,4 % |
+| wikitext | 0,0659 | 0,0505 (94,4 %) | -23,4 % |
+| multilingual | 0,0583 | 0,0526 (95,6 %) | -9,8 % |
+| story | 0,1057 | 0,0984 (89,8 %) | -6,9 % |
+| stem | 0,0262 | 0,0186 (95,4 %) | -29,0 % |
+| all | 0,0478 (94,2 %) | 0,0414 (94,6 %) | -13 % |
 
-| Categoria | KLD |
-|---|---:|
-| code | 0,00702 |
-| math | 0,01598 |
-| stem | 0,02615 |
-| reasoning | 0,04274 |
-| multilingual | 0,05831 |
-| design | 0,06032 |
-| wikitext | 0,06591 |
-| story | 0,10565 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: el modelo esta dimensionado para residir completamente en un Mac con 256 GB de memoria unificada; el repo ocupa 400,1 GB en disco (372,6 GiB), de los cuales 183,5 GiB son pesos y 189,1 GiB son tablas Engram transmitidas desde SSD.
-- GPU recomendadas: Apple Silicon con macOS 26.2 o posterior; el motor sushi es nativo de Apple Silicon. No se indican modelos concretos de Mac, aunque la model card menciona Mac Studios en los creditos.
-- Cabe en GPU de consumo: no en GPUs NVIDIA consumer; esta pensado para Apple Silicon de gama alta con 256 GB.
-- Opciones de despliegue: exclusivamente el motor sushi (https://github.com/beamivalice/sushi); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- Memoria: diseñado para residir íntegramente en un Mac con 256 GB de memoria unificada; el repositorio ocupa 597,1 GB en disco (183,1 GiB de pesos y 189,1 GiB de tablas Engram transmitidas desde SSD).
+- GPU: exclusivamente Apple Silicon; requiere macOS 26.2 o posterior.
+- Compatibilidad con GPU de consumo NVIDIA: no disponible; el formato STQ y el motor sushi son específicos de Apple Silicon.
+- Opciones de despliegue: motor sushi (https://github.com/beamivalice/sushi), con instrucciones de instalación y flags en https://github.com/beamivalice/sushi/blob/main/docs/usage.md. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw | no disponible (MoE, repo 400,1 GB) | 1.048.576 | MIT | Hugging Face, solo motor sushi |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | MIT | Hugging Face |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | MIT (heredada) | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw (v2) | no disponible | 1.048.576 | STQ 2,7 bpw + 6 bits tronco | MIT | Apple Silicon (sushi) |
+| DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw (v1) | no disponible | no disponible | STQ 2,7 bpw | MIT | Apple Silicon (sushi) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | FP8 original | MIT | GPU / general |
 
-No se dispone de datos de modelos comparables de la misma categoria en la informacion proporcionada.
+La v2 mejora a la v1 en todas las categorías evaluadas (13 % de reducción media de divergencia). Frente al modelo base, mantiene un 94,6 % de coincidencia top-1 global. No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion introduce una degradacion adicional medible (KLD medio 0,047768 to-first-EOS), especialmente en `story` (0,10565) y `wikitext` (0,06591).
-- Limitaciones de contexto o idioma: el contexto maximo es de 1.048.576 tokens, pero no se detallan los idiomas soportados ni su calidad por idioma.
-- Restricciones de licencia: licencia MIT, permite uso comercial; el modelo base tambien es MIT.
-- Requiere exclusivamente Apple Silicon con macOS 26.2 o posterior y el motor sushi; no es desplegable en GPUs NVIDIA ni en otros runtimes.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- Las tablas Engram (189,1 GiB) se transmiten desde SSD, por lo que el rendimiento depende de la velocidad del almacenamiento.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente (creada el 2026-12-15) sin validacion comunitaria.
-- La evaluacion de calidad se limita a 16 prompts y 8.192 tokens, una muestra reducida.
+
+- Requiere exclusivamente Apple Silicon con macOS 26.2 o posterior; no es ejecutable en GPU NVIDIA ni en otros entornos sin el motor sushi.
+- La cuantización a 2,70 bits introduce degradación medible: la categoría `story` cae al 89,8 % de coincidencia top-1 y `reasoning` al 93,2 %, lo que puede afectar tareas creativas o de razonamiento complejo.
+- Las tablas Engram se transmiten desde SSD, por lo que el rendimiento depende de la velocidad del almacenamiento y puede degradarse si el disco es lento.
+- El alcance del recuento de parámetros no está verificado; no deben inferirse tamaños de pesos ni requisitos de VRAM a partir de él.
+- No se dispone de información sobre sesgos, idiomas soportados ni riesgo de alucinación específicos de esta cuantización.
+- La licencia MIT se hereda del modelo base; conviene revisar la licencia original de deepseek-ai/DeepSeek-V4.1-Flash-1214 para condiciones adicionales.
+- No se indica soporte de tool calling ni de agentes; su uso en pipelines de producción con function calling debe validarse empíricamente.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw
+
+- Repositorio Hugging Face: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Motor sushi: https://github.com/beamivalice/sushi
-- Uso de sushi: https://github.com/beamivalice/sushi/blob/main/docs/usage.md
+- Documentación de uso de sushi: https://github.com/beamivalice/sushi/blob/main/docs/usage.md
 - mlx-serve: https://github.com/ddalcu/mlx-serve
-- Perfil de STRML: https://github.com/STRML
+- Perfil de STRML (optimizaciones de encoder y kernels Metal): https://github.com/STRML
+- Referencia externa sobre consumo energético de modelos de razonamiento: https://gist.github.com/mdodkins/9b49624855cc41570c9d1012e0d5d157

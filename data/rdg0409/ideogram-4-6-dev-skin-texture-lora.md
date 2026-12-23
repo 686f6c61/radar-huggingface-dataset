@@ -2,87 +2,89 @@
 
 ## Resumen
 
-`rdg0409/ideogram-4.6-dev-skin-texture-lora` es un LoRA de fotorrealismo y textura de piel entrenado sobre el checkpoint base `ideogram-ai/ideogram-4.6-dev`, un modelo de generacion de imagen de 12 pasos destilado. El adaptador corrige el sesgo por defecto del modelo base hacia pieles excesivamente lisas, cerosas o con aspecto plastico, restaurando microtextura epidermica realista (poros, lineas finas, pecas y brillo natural) sin sacrificar la adherencia al prompt ni la consistencia facial.
+Real Skin Texture LoRA es un adaptador LoRA de bajo rango para el modelo de generacion de imagenes text-to-image Ideogram 4.6 Dev, publicado por el usuario rdg0409 en Hugging Face. Su proposito es corregir el aspecto excesivamente liso y "plastificado" de la piel que produce el modelo base, introduciendo poros, textura realista e iluminacion natural en retratos generados localmente en apenas 12 pasos de muestreo.
 
-El LoRA se activa mediante la palabra clave `skntxtr` y esta pensado para retratos y composiciones fotograficas con personas, incluyendo pieles oscuras y maduras. El repositorio ocupa 0,2 GB y fue creado el 14 de diciembre de 2026 por el usuario `rdg0409`, con cero descargas y cero likes en el momento de la consulta. Su relevancia radica en resolver un problema concreto y muy documentado en modelos de difusion destilados: la perdida de detalle organico en la piel por la compresion de pasos de muestreo.
+El adaptador se entreno usando como modelo profesor las salidas de Google Nano Banana 3, de modo que el LoRA destila la textura de piel y el detalle natural de ese modelo sobre el modelo base de Ideogram. El repositorio ocupa 0,2 GB, lo que corresponde a un unico fichero de pesos LoRA, y se activa mediante la palabra disparadora `skntxtr`. La licencia es "other", heredada del modelo base, por lo que las condiciones de uso comercial deben consultarse en la licencia de Ideogram 4.6 Dev.
+
+Este tipo de adaptadores resulta relevante porque permite a desarrolladores y artistas obtener retratos fotorrealistas con textura de piel creible sin depender de APIs cerradas ni de postprocesado, manteniendo el coste de inferencia bajo (12 pasos, CFG 1.0, FlowMatch).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion de imagen destilado de 12 pasos |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base text-to-image Ideogram 4.6 Dev |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica: modelo texto-a-imagen) |
+| Longitud de contexto | no disponible (modelo text-to-image) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (prompts en ingles en los ejemplos) |
+| Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | no disponible (tamano del repo: 0,2 GB) |
-
-Datos adicionales del repositorio: modelo base `ideogram-ai/ideogram-4.6-dev`, herramienta de entrenamiento `ai-toolkit`, palabra de activacion `skntxtr`.
+| Formato de pesos | fichero LoRA (formato exacto no disponible); tamano de repo 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA acoplado a un modelo de difusion de imagen de la familia Ideogram 4.6 Dev, caracterizado por una arquitectura destilada de 12 pasos de muestreo con muestreador `FlowMatch`. El LoRA fue entrenado con `ai-toolkit` sobre un dataset compuesto principalmente por primeros planos faciales, segun indica la propia model card. No se especifican el rango del LoRA, el numero de imagenes de entrenamiento, la tasa de aprendizaje ni el numero de pasos.
+Se trata de un LoRA entrenado sobre el modelo base `ideogram-ai/ideogram-4.6-dev` con la herramienta ai-toolkit. El autor indica que el entrenamiento se realizo usando Google Nano Banana 3 como modelo profesor, es decir, generando o filtrando imagenes con ese modelo para destilar su representacion de textura de piel, poros e iluminacion natural. No se especifican el numero de imagenes del dataset, el rango del LoRA ni la tasa de aprendizaje.
 
-La innovacion tecnica declarada por el autor es un escalado de densidad de textura sensible a la distancia: el adaptador ajusta automaticamente la densidad de microtextura en planos medios, tres cuartos y cuerpo entero, evitando imponer poros sobredimensionados en rostros pequenos dentro del encuadre. Tambien se menciona un mejor comportamiento en brillos especulares sobre piel oscura y en arrugas y manchas de edad en sujetos mayores, y una mezcla mas natural de multiples sujetos bajo iluminacion ambiental compartida. No se documenta el uso de RLHF, DPO ni tecnicas de preferencia, algo esperable en un adaptador de imagen.
+El dataset estuvo mayoritariamente compuesto por retratos en primer plano, lo que explica que el detalle facial sea superior al de brazos, hombros o rodillas en planos medios. El LoRA se entreno en todos los timesteps, lo que provoca que influya tambien en los pasos estructurales iniciales y pueda desplazar ligeramente rasgos faciales; el autor recomienda programar su activacion a partir del 30-35 % de los pasos (paso 4 de 12) o reducir el peso a 0,45-0,55 para mitigarlo. Los ajustes recomendados de inferencia son 12 pasos, sampler FlowMatch y CFG 1.0.
 
 ## Capacidades
 
-- Generacion de imagen fotorrealista de retratos y escenas con personas, activada con la palabra clave `skntxtr`.
-- Restauracion de microtextura de piel: poros, lineas finas, pecas, rojeces sutiles y variaciones tonales organicas.
-- Eliminacion del aspecto plastico o ceroso propio del modelo base destilado.
-- Mejora de brillos especulares en piel oscura y de la reproduccion de arrugas y manchas de edad en sujetos maduros.
-- Escalado de textura segun la distancia del sujeto (primer plano, tres cuartos, cuerpo entero).
-- Consistencia de multiples sujetos bajo iluminacion compartida (luz de dia nublado, hora dorada, tungsteno interior, flash directo).
-- Compatibilidad con pipelines de imagen a imagen y edicion, con la recomendacion de fijar `snapback=False`.
-- No es un modelo de texto, codigo, tool calling ni agentes: sus capacidades se limitan a generacion y edicion de imagen.
+- Generacion text-to-image de retratos fotorrealistas con textura de piel realista (poros, arrugas, manchas solares) sobre Ideogram 4.6 Dev.
+- Palabra disparadora `skntxtr` para activar el efecto de textura de piel.
+- Funciona en planos cercanos (peso 0,75-0,80) y en planos tres cuartos o cuerpo completo (peso 0,60-0,65).
+- Escala con la distancia: no fuerza poros grandes en caras pequenas de planos amplios.
+- Compatible con escenas multi-persona y distintas condiciones de luz (estudio, luz natural, sombra, lamparas interiores).
+- Mantiene brillos naturales en tonos de piel oscuros sin efecto metalico.
+- Compatible con img2img y edicion, aunque requiere `snapback=False` para no revertir la textura.
+- Compatible con apilado de LoRA de personaje (con programacion de pasos y peso reducido).
+- No dispone de tool calling, agentes ni capacidades multilingues propias: es un adaptador de imagen.
 
 ## Casos de uso
 
-- Retratos de estudio para fotografia comercial: el LoRA se aplica con peso 0,75-0,80 en primeros planos y 12 pasos de muestreo para obtener piel con poros y lineas finas creibles en lugar del acabado airbrushed del modelo base, util en catalogos de maquillaje o campanas de cuidado facial.
-- Generacion de imagenes para publicidad de productos dermatologicos: la microtextura realista y la ausencia de artefactos de rejilla permiten ilustrar piel con pecas, rojeces o lineas de expresion sin recurrir a retoque manual posterior.
-- Simulacion de casting y previsualizacion de rodajes: planos medios y tres cuartos con varios sujetos bajo luz ambiental compartida, con peso 0,60-0,65 para equilibrar la textura entre rostro y extremidades.
-- Ilustracion editorial y documental: el adaptador mantiene la adherencia al prompt de Ideogram 4.6 en escenas con luz natural de ventana o taller, adecuado para piezas de reportaje que exigen piel no idealizada.
-- Generacion de material para prototipado de videojuegos o cine: retratos de personajes con edades y tonos de piel diversos, aprovechando el mejor comportamiento en piel oscura y madura.
-- Edicion y retoque asistido por imagen a imagen: aplicacion del LoRA sobre fotografias existentes con `snapback=False` para anadir textura de piel sutil sin revertir la imagen hacia el aspecto liso de entrada.
-- Pruebas de concepto de pipelines de generacion de imagen en local: el adaptador de 0,2 GB se puede cargar sobre el checkpoint base en flujos de trabajo con `ai-toolkit` o ComfyUI para evaluar el efecto antes de entrenar adaptadores propios.
+- Retratos de estudio para marcas y publicidad: el LoRA elimina el aspecto ceroso del modelo base en primeros planos con luz direccional suave, usando peso 0,75-0,80 y 12 pasos, sin necesidad de face detailer ni upscaler.
+- Fotografia editorial de moda: en planos tres cuartos con ropa sin mangas, el peso 0,60-0,65 equilibra el detalle entre rostro y brazos, produciendo imagenes listas para revision editorial.
+- Retratos documentales y reportaje: la combinacion de luz natural de ventana y peso 0,65 reproduce arrugas y manchas solares en personas mayores de forma creible, adecuada para piezas de estilo documental a 35 mm.
+- Generacion de avatares y personajes consistentes: al programar el LoRA a partir del paso 4 de 12 con peso 0,45-0,55, se puede apilar con LoRA de personaje sin alterar la geometria facial, util en pipelines de creacion de personajes recurrentes.
+- Edicion de imagenes existentes (img2img): con `snapback=False` el adaptador anade textura de piel a retratos ya generados o fotografiados, util en flujos de retoque asistido.
+- Escenas de grupo y lifestyle: en planos medios con dos o mas personas en sombra o luz de tarde, el LoRA mantiene textura coherente sin artefactos de rejilla ni sobresaturacion, adecuado para contenido de redes sociales.
+- Prototipado rapido local: al requerir solo 12 pasos y CFG 1.0, permite iterar decenas de variaciones de retrato en una GPU de consumo antes de elegir candidatas para produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, evaluaciones humanas ni comparativas numericas).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del checkpoint base `ideogram-ai/ideogram-4.6-dev`, cuyos requisitos no se detallan; el LoRA en si ocupa 0,2 GB.
-- GPU recomendadas: no disponible. No se especifican modelos de GPU en la documentacion.
-- Cabe en GPU de consumo: no disponible; no se confirma ni descarta.
-- Opciones de despliegue: el adaptador se entrena y gestiona con `ai-toolkit`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusion de imagen).
-- Latencia y throughput: no disponible. El modelo base usa 12 pasos de muestreo con muestreador `FlowMatch`, lo que sugiere un coste de inferencia bajo en terminos de pasos, pero no se aportan tiempos medidos.
+- El repositorio del LoRA ocupa 0,2 GB; el requisito real de VRAM lo determina el modelo base Ideogram 4.6 Dev, cuyos pesos y huella de inferencia no se detallan en la informacion disponible.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el autor menciona generacion local en 12 pasos, lo que sugiere viabilidad en hardware de consumo, pero sin cifras confirmadas.
+- Opciones de despliegue: el autor incluye un workflow listo para usar en la pestana Files and versions; no se especifica el runtime concreto (ComfyUI, Diffusers u otro) ni soporte de vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de difusion de imagen.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas para este LoRA. Como referencia estructural, se compara con el propio modelo base y con la categoria generica de adaptadores de textura de piel:
-
 | Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `rdg0409/ideogram-4.6-dev-skin-texture-lora` | LoRA sobre Ideogram 4.6 Dev | no disponible (repo 0,2 GB) | no aplica | sin benchmarks publicados | other | Hugging Face, 0 descargas |
-| `ideogram-ai/ideogram-4.6-dev` | Modelo base texto-a-imagen destilado de 12 pasos | no disponible | no aplica | no disponible en la informacion | no disponible | Hugging Face |
-| Otros LoRA de textura de piel para modelos de difusion | Adaptadores LoRA | no disponible | no aplica | no disponible | variable | no disponible |
+| Real Skin Texture LoRA (este) | LoRA sobre Ideogram 4.6 Dev | no disponible (repo 0,2 GB) | no aplica | sin benchmarks publicados | other | Hugging Face, 18 likes, 0 descargas |
+| Ideogram 4.6 Dev (base) | Modelo text-to-image | no disponible | no aplica | sin datos en la informacion | no disponible | Hugging Face (ideogram-ai/ideogram-4.6-dev) |
+| Google Nano Banana 3 (profesor) | Modelo text-to-image | no disponible | no aplica | sin datos en la informacion | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar parametros, contexto ni rendimiento con alternativas de la misma categoria; la unica comparacion cualitativa aportada por el autor es que el LoRA corrige el aspecto liso de la piel del modelo base acercandolo al del modelo profesor.
 
 ## Limitaciones y advertencias
 
-- Brecha de textura entre rostro y cuerpo: el dataset de entrenamiento se centro en primeros planos faciales, por lo que la microtextura es mas nitida en la cara que en cuello, hombros, brazos o rodillas en composiciones de tres cuartos o cuerpo entero. El autor recomienda bajar el peso a 0,60-0,65 para equilibrar.
-- Restricciones heredadas del base destilado de 12 pasos: manos y dedos pequenos a distancia media y dientes ligeramente separados pueden aparecer borrosos o fusionados. Se recomienda usar expresiones con boca cerrada y poses relajadas de manos.
-- Renderizado literal de equipo de estudio: mencionar accesorios fisicos como `softbox` en el prompt puede provocar que el modelo los dibuje dentro del encuadre; conviene describir la calidad de la luz en su lugar.
-- Interaccion con palabras clave de belleza: terminos como `smooth skin`, `flawless`, `airbrushed` o `beauty lighting` contrarrestan el LoRA y reactivan el sesgo de piel lisa del modelo base.
-- Licencia `other`: no se detallan los terminos concretos, por lo que el uso comercial requiere revisar la licencia del repositorio y la del modelo base antes de desplegar en produccion.
-- Riesgo de alucinacion y sesgos: no hay evaluaciones publicadas sobre sesgos demograficos ni sobre fidelidad anatomica; el modelo puede generar artefactos en manos, dientes o texturas en escenas complejas.
-- Idioma: los ejemplos y la documentacion estan en ingles; no se especifica el soporte multilingue de prompts.
-- Madurez del repositorio: cero descargas y cero likes en el momento de la consulta, sin pipeline declarado ni formatos de pesos documentados, lo que limita la evidencia de uso en produccion.
+- Desplazamiento de rasgos faciales (nariz, ojos, boca) por entrenamiento en todos los timesteps; se mitiga programando el LoRA a partir del paso 4 de 12 o bajando el peso a 0,45-0,55.
+- Desajuste de detalle entre rostro y cuerpo: el dataset era mayoritariamente de primeros planos, por lo que brazos, hombros y rodillas pueden quedar menos detallados en planos medios.
+- Manos y dientes a distancia media: limitacion heredada del modelo base a 12 pasos; el autor recomienda pedir boca cerrada y manos relajadas.
+- Riesgo de que el modelo base dibuje equipo de estudio si se mencionan terminos como "softbox"; conviene describir la luz, no el aparato.
+- Terminos como "smooth skin", "flawless", "airbrushed" o "beauty lighting" contrarrestan el efecto del LoRA.
+- En img2img y edicion es obligatorio `snapback=False` o la textura se suaviza de nuevo.
+- Licencia "other" heredada del modelo base: las condiciones de uso comercial deben verificarse en la licencia de Ideogram 4.6 Dev antes de produccion.
+- Es la version v1 del adaptador; el autor anuncia correcciones en v2.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rdg0409/ideogram-4.6-dev-skin-texture-lora
+- Hugging Face: https://huggingface.co/rdg0409/ideogram-4.6-dev-skin-texture-lora
+- Ficheros y workflow: https://huggingface.co/rdg0409/ideogram-4.6-dev-skin-texture-lora/tree/main
 - Modelo base: https://huggingface.co/ideogram-ai/ideogram-4.6-dev
-- Herramienta de entrenamiento citada: `ai-toolkit` (no se proporciona URL en la informacion disponible)

@@ -2,80 +2,67 @@
 
 ## Resumen
 
-RF-DETR Nano finetuneado sobre SeaDronesSee es un detector de objetos de 30,16 millones de parámetros desarrollado por el usuario dronefreak como parte del proyecto DetectionBench, un marco de trabajo para comparar detectores modernos con recetas de entrenamiento idénticas. El modelo parte de Roboflow/rf-detr-nano y se especializa en la detección de personas y embarcaciones en escenas marítimas captadas desde UAV (drones), un dominio crítico para operaciones de búsqueda y rescate.
+SeaDronesSee RF-DETR Nano es un modelo de deteccion de objetos ajustado por el usuario dronefreak a partir de la arquitectura RF-DETR Nano de Roboflow, especializado en escenas aereas maritimas captadas desde drones. Detecta cinco clases: nadadores (`swimmer`), embarcaciones (`boat`), motos de agua (`jetski`), elementos de salvamento (`life_saving_appliances`) y boyas (`buoy`). El modelo resuelve el problema de localizar personas y objetos pequenos en mar abierto, un caso de uso critico en busqueda y rescate (SAR) con UAV.
 
-La relevancia de este modelo reside en su especialización vertical: frente a detectores genéricos, ha sido ajustado sobre el conjunto SeaDronesSee para reconocer cinco clases específicas (nadador, barco, moto acuática, dispositivos de salvamento y boya) en condiciones de perspectiva aérea, movimiento y variabilidad de escala. Con 72,38 % de mAP@50 y 39,83 % de mAP@50-95 en el split de validación, se posiciona por encima de detectores ligeros como YOLO11n y YOLOv8n en el mismo benchmark.
+Se trata de un detector en tiempo real de tipo transformer (DETR) con 30,5 millones de parametros, entrenado sobre el dataset SeaDronesSee a resolucion de 384 px. Segun las metricas declaradas por el autor, alcanza 72,38 de mAP@50 y 39,83 de mAP@50-95 sobre el split de validacion, lo que lo situa en la misma liga que detectores YOLO de tamano nano (YOLO11n, YOLOv8n) en este dominio concreto.
 
-Su tamaño reducido (repositorio de 0,2 GB, pesos en safetensors y checkpoint en PyTorch) y su licencia Apache-2.0 lo hacen apto para despliegue en entornos con recursos limitados, incluidos sistemas embarcados en el propio dron. La información disponible no incluye detalles sobre la composición exacta del dataset de entrenamiento ni sobre el proceso de optimización más allá de la configuración básica.
+Su relevancia actual radica en que demuestra un flujo reproducible de fine-tuning de detectores modernos para dominios aereos maritimos, con pesos publicados en formato PyTorch (`.pth`) y una receta de entrenamiento documentada. Es un modelo pequeno, desplegable en hardware modesto, pensado para integracion en pipelines de vision por computador embarcados o en servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (transformer detector, variante Nano) |
-| Parametros totales | 30.161.468 (30,5 M) |
+| Arquitectura | RF-DETR Nano (detector transformer tipo DETR, base Roboflow/rf-detr-nano) |
+| Parametros totales | 30,5 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a deteccion de objetos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y checkpoint PyTorch (`checkpoint_best_total.pth`) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch `.pth`; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | no disponible (tarea de vision, sin componente linguistico) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`.pth`), fichero `checkpoint_best_total.pth`; repo en safetensors segun tags, pero la carga documentada usa `.pth` |
+| Resolucion de entrada | 384 px (usada en entrenamiento y evaluacion) |
+| FLOPs | no disponible |
+| Clases detectadas | swimmer, boat, jetski, life_saving_appliances, buoy |
+| Libreria | rfdetr |
+| Tamano del repo | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en RF-DETR, un detector de objetos construido sobre arquitectura transformer con mecanismo de atención (DETR-like), en su variante Nano de Roboflow. La información proporcionada no detalla la configuración interna de capas, dimensión de embeddings ni el mecanismo de asignación de consultas (queries), por lo que estos datos se consideran no disponibles. El modelo cuenta con 30,5 millones de parámetros y un tamaño de repositorio de 0,2 GB.
+El modelo parte de RF-DETR Nano de Roboflow, un detector de objetos en tiempo real basado en transformer con backbone derivado de DINOv2 (segun las citas de la model card). RF-DETR emplea un enfoque DETR con consultas de objeto y decodificacion end-to-end, disenado para ofrecer precision competitiva frente a detectores YOLO manteniendo latencias de tiempo real. El modelo base se ha ajustado (fine-tuning) sobre el dataset SeaDronesSee.
 
-El entrenamiento se realizó mediante el toolkit DetectionBench con un máximo configurado de 500 épocas, de las cuales se completaron 175. El dataset empleado es SeaDronesSee, con cinco clases: swimmer, boat, jetski, life_saving_appliances y buoy. No se dispone de información sobre el número de tokens de entrenamiento (no aplica), la composición exacta del dataset, el uso de RLHF/DPO (no aplica a detección) ni sobre innovaciones técnicas específicas del proceso de ajuste. La evaluación se realizó con el pipeline estándar de DetectionBench (`detectionbench-evaluate`) y las métricas de detección de Supervision.
+El entrenamiento se realizo con la receta de DetectionBench: 500 epocas configuradas (detenido en la epoca 175), paciencia de 100, batch size 7, resolucion de 384 px, optimizador AdamW con learning rate 0,0001 y semilla 42. No se detalla en la informacion disponible el numero total de tokens ni el volumen exacto de imagenes del dataset, aunque la model card senala que el conjunto presenta un fuerte desequilibrio de clases: `swimmer` (64,22 %) y `boat` (22,55 %) concentran cerca del 87 % de las cajas anotadas, mientras que `life_saving_appliances` apenas representa el 1,60 %. Ademas, aproximadamente el 79 % de las cajas cubren menos del 0,1 % del area de la imagen, lo que indica un dominio con predominio de objetos pequenos y de bajo contraste sobre agua.
 
 ## Capacidades
 
-- Detección de objetos en imágenes en cinco clases marítimas: nadador, barco, moto acuática, dispositivos de salvamento y boya.
-- Reconocimiento de objetivos en escenas aéreas captadas desde UAV/dron, con perspectiva cenital u oblicua.
-- Localización con cajas delimitadoras y puntuaciones de confianza por detección.
-- Inferencia en imágenes individuales mediante `model.predict("image.jpg", threshold=0.25)`.
-- Ajuste del umbral de confianza para equilibrar precisión y recall según la aplicación.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni procesamiento multilingüe, al ser un modelo puramente visual.
+- Deteccion de objetos en imagenes aereas maritimas captadas desde drones (UAV).
+- Localizacion y clasificacion de cinco clases especificas: nadadores, embarcaciones, motos de agua, elementos de salvamento y boyas.
+- Deteccion de objetos pequenos y de bajo contraste sobre superficies de agua.
+- Inferencia en tiempo real gracias al diseno ligero (30,5 M de parametros) y a la resolucion de 384 px.
+- API de prediccion sencilla mediante la libreria `rfdetr` (`model.predict(..., threshold=...)`).
+- No dispone de capacidades de generacion de texto, razonamiento simbolico, tool calling, agentes ni procesamiento de lenguaje natural: es un modelo exclusivamente de vision por computador.
 
 ## Casos de uso
 
-- Búsqueda y rescate marítimo: el modelo detecta nadadores en el agua desde imágenes de dron, lo que permite a los equipos de rescate priorizar zonas de búsqueda. Su especialización en la clase swimmer (mAP@50 de 64,81 %) y su bajo coste computacional lo hacen adecuado para procesamiento en tiempo casi real a bordo.
-- Vigilancia de embarcaciones en zonas costeras: la detección de barcos y motos acuáticas (mAP@50 de 93,44 % y 91,41 % respectivamente) permite monitorizar tráfico marítimo, detectar embarcaciones no autorizadas o controlar áreas protegidas.
-- Monitorización de seguridad en playas: la identificación de boyas y dispositivos de salvamento ayuda a verificar la señalización y la disponibilidad de equipos de rescate en zonas de baño.
-- Análisis automatizado de vídeo de dron para informes post-operación: el modelo puede procesar secuencias de imágenes capturadas durante patrullas y generar inventarios de objetos detectados para auditoría o revisión humana.
-- Integración en pipelines de visión para sistemas de alerta temprana: con umbral de confianza ajustable, se puede configurar para maximizar el recall (74,08 % global) en escenarios donde es preferible generar falsos positivos antes que omitir una detección crítica.
-- Investigación en detección de objetos en dominios aéreos: al formar parte de DetectionBench, sirve como referencia reproducible para comparar arquitecturas (RF-DETR, YOLO) bajo recetas idénticas sobre SeaDronesSee.
-- Despliegue en plataformas con recursos limitados: con 30,5 M de parámetros y pesos ligeros, es viable en GPUs de consumo o sistemas embarcados para inferencia en el borde.
+- Busqueda y rescate maritimo con drones: el modelo detecta nadadores y elementos de salvamento en imagenes aereas, permitiendo a un UAV identificar personas en el agua durante operaciones SAR. Su entrenamiento especifico en SeaDronesSee y su capacidad para objetos pequenos lo hacen adecuado para este escenario.
+- Vigilancia costera y control de fronteras: deteccion de embarcaciones y motos de agua en zonas de agua abierta para monitorizacion de trafico maritimo o alerta temprana.
+- Seguridad en playas y zonas de bano: identificacion de nadadores y boyas para sistemas de vigilancia automatica que alerten de personas fuera de zonas delimitadas.
+- Analisis de imagenes de drones en post-procesado: integracion del detector en pipelines de procesamiento por lotes para anotar y clasificar grandes volumenes de capturas aereas de operaciones maritimas.
+- Monitorizacion medioambiental y de infraestructuras marinas: localizacion de boyas y embarcaciones en campanas de muestreo o inspeccion.
+- Prototipado rapido en investigacion de vision aerea: punto de partida con pesos ya ajustados y receta reproducible para experimentar con tecnicas de deteccion de objetos pequenos en dominios maritimos.
+- Despliegue en hardware embarcado: por su bajo numero de parametros y resolucion moderada, puede ejecutarse en plataformas con GPU de gama media o en sistemas de borde, siempre que se valide la latencia en el hardware objetivo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de validación de SeaDronesSee (no verificados de forma independiente):
+Resultados declarados por el autor sobre el split de validacion de SeaDronesSee a 384 px (metrica Supervision mAP; precision y recall al umbral de confianza que maximiza F1 con IoU 0,5). Los valores no estan verificados de forma independiente (`verified: false`).
 
-| Metrica | Valor (%) |
+| Metrica | Valor |
 |---|---|
-| mAP@50 | 72,38 |
-| mAP@50-95 | 39,83 |
-| Precision | 81,37 |
-| Recall | 74,08 |
-| F1 Score | 77,56 |
-| Parametros | 30,5 M |
-| FLOPs | no disponible |
+| mAP@50 | 72,38 % |
+| mAP@50-95 | 39,83 % |
+| Precision | 81,37 % |
+| Recall | 74,08 % |
 
-Comparativa dentro del zoo de modelos de DetectionBench sobre SeaDronesSee:
-
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
-|---|---|---|---|---|
-| RF-DETR Medium | 83,47 | 47,49 | 87,01 | 83,33 |
-| YOLO26m | 82,38 | 49,57 | 90,01 | 81,18 |
-| RF-DETR Small | 80,97 | 45,31 | 85,68 | 80,16 |
-| YOLO26s | 80,14 | 47,35 | 88,50 | 77,51 |
-| YOLO11x | 74,82 | 45,56 | 87,37 | 72,46 |
-| YOLOv8s | 72,94 | 43,05 | 84,52 | 71,25 |
-| RF-DETR Nano (este modelo) | 72,38 | 39,83 | 81,37 | 74,08 |
-| YOLO11n | 69,93 | 40,41 | 82,87 | 69,04 |
-| YOLOv8n | 69,22 | 40,35 | 82,46 | 68,36 |
-| YOLOv8m | 62,08 | 34,41 | 77,30 | 61,01 |
-
-Rendimiento por clase:
+Resultados por clase (mAP@50 / mAP@50-95):
 
 | Clase | mAP@50 | mAP@50-95 |
 |---|---|---|
@@ -85,43 +72,59 @@ Rendimiento por clase:
 | life_saving_appliances | 43,20 | 14,53 |
 | buoy | 69,06 | 39,14 |
 
+Comparativa dentro del zoo SeaDronesSee del mismo autor (misma receta DetectionBench, split de validacion):
+
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
+|---|---:|---:|---:|---:|
+| RF-DETR Medium | 83,47 | 47,49 | 87,01 | 83,33 |
+| YOLO26m | 82,38 | 49,57 | 90,01 | 81,18 |
+| RF-DETR Small | 80,97 | 45,31 | 85,68 | 80,16 |
+| YOLO26s | 80,14 | 47,35 | 88,50 | 77,51 |
+| YOLO11x | 74,82 | 45,56 | 87,37 | 72,46 |
+| YOLOv8s | 72,94 | 43,05 | 84,52 | 71,25 |
+| **RF-DETR Nano** | **72,38** | **39,83** | **81,37** | **74,08** |
+| YOLO11n | 69,93 | 40,41 | 82,87 | 69,04 |
+| YOLOv8n | 69,22 | 40,35 | 82,46 | 68,36 |
+| YOLOv8m | 62,08 | 34,41 | 77,30 | 61,01 |
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 30,5 M de parámetros, la huella de pesos es de aproximadamente 120 MB en FP32 (60 MB en FP16), aunque el consumo real depende del tamaño de entrada y del framework.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, es compatible con GPUs de consumo (RTX 3060, RTX 4060, RTX 4090) y con aceleradores de borde, aunque no hay datos oficiales de latencia ni throughput.
-- Cabe en GPU de consumo: sí, por el reducido número de parámetros, aunque no se confirma con mediciones publicadas.
-- Opciones de despliegue: la librería `rfdetr` (instalable vía `pip install rfdetr`) y `huggingface_hub` para descarga de pesos. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 30,5 M de parametros y entrada de 384 px, el modelo es ligero, pero no se documentan cifras de memoria.
+- GPU recomendadas: no disponible. Por tamano, es plausible su ejecucion en GPUs de consumo, pero no hay datos oficiales que lo confirmen.
+- Cabe en GPU de consumo: no disponible de forma explicita; el tamano reducido del modelo sugiere que si, pero debe validarse en el hardware concreto.
+- Opciones de despliegue: inferencia via libreria `rfdetr` en Python (documentada). No se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp ni Ollama (no aplica a este tipo de modelo).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | mAP@50 (SeaDronesSee) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RF-DETR Nano (este modelo) | 30,5 M | no aplica | 72,38 | Apache-2.0 | Hugging Face |
-| YOLO11n | no disponible | no aplica | 69,93 | no disponible en la informacion | no disponible en la informacion |
-| YOLOv8n | no disponible | no aplica | 69,22 | no disponible en la informacion | no disponible en la informacion |
-| YOLOv8s | no disponible | no aplica | 72,94 | no disponible en la informacion | no disponible en la informacion |
+Comparativa con alternativas del mismo zoo SeaDronesSee evaluadas con la misma receta (datos del autor):
 
-Los datos de parámetros, licencia y disponibilidad de los modelos YOLO comparados no se detallan en la información proporcionada; solo se dispone de sus métricas sobre SeaDronesSee dentro del zoo de DetectionBench.
+| Modelo | Parametros | mAP@50 | mAP@50-95 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| RF-DETR Nano (este) | 30,5 M | 72,38 | 39,83 | Apache 2.0 | Hugging Face (dronefreak) |
+| RF-DETR Small | no disponible | 80,97 | 45,31 | no disponible | zoo SeaDronesSee del autor |
+| YOLO11n | no disponible | 69,93 | 40,41 | no disponible | zoo SeaDronesSee del autor |
+| YOLOv8n | no disponible | 69,22 | 40,35 | no disponible | zoo SeaDronesSee del autor |
+
+Frente a YOLO11n y YOLOv8n, RF-DETR Nano obtiene mayor mAP@50 (72,38 frente a 69,93 y 69,22) pero menor mAP@50-95 (39,83 frente a 40,41 y 40,35), lo que indica mejor localizacion a IoU laxos pero menor precision en cajas mas estrictas. Frente a variantes mayores (RF-DETR Small, YOLO26s/m), el rendimiento es inferior, como es esperable por el menor tamano. No se dispone de datos de parametros ni licencias de los modelos comparados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en cinco clases marítimas; no es un detector genérico y su rendimiento fuera de ese dominio no está caracterizado.
-- El rendimiento en clases minoritarias es bajo: life_saving_appliances alcanza solo 43,20 % de mAP@50 y swimmer 64,81 %, lo que puede provocar omisiones en escenarios críticos de rescate.
-- Las métricas declaradas no están verificadas de forma independiente (`verified: false` en el model-index) y provienen del propio autor.
-- No se dispone de información sobre sesgos del dataset (por ejemplo, condiciones de iluminación, geografía o demografía de los nadadores) ni sobre el riesgo de alucinación en el sentido de detecciones falsas.
-- No hay datos publicados sobre robustez ante condiciones adversas (oleaje, mala visibilidad, oclusión) ni sobre el rendimiento en otros splits del dataset.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la licencia del dataset SeaDronesSee para el uso de los datos subyacentes.
-- El entrenamiento se detuvo a las 175 épocas de un máximo configurado de 500, por lo que el modelo podría no haber convergido completamente; no se especifica el criterio de parada.
-- No se dispone de información sobre cuantización, lo que limita las estimaciones de despliegue en hardware de muy bajos recursos.
+- Fuerte desequilibrio de clases en el entrenamiento: `swimmer` y `boat` dominan el dataset, y `life_saving_appliances` es muy minoritaria (1,60 %), por lo que su rendimiento (mAP@50 de 43,20) se mide sobre pocos ejemplos y es menos fiable.
+- Predominio de objetos pequenos: cerca del 79 % de las cajas ocupan menos del 0,1 % del area de imagen; el rendimiento en objetos mas grandes o en otras escalas no esta garantizado.
+- Evaluacion sobre el split de validacion, no sobre el test oficial: el test de SeaDronesSee es un conjunto retenido sin etiquetas publicas, por lo que las cifras no son directamente comparables con el leaderboard oficial.
+- Generalizacion no validada fuera del dominio maritimo aereo: escenas aereas no maritimas, otras condiciones de iluminacion, otros tipos de agua o altitudes fuera del rango del dataset no han sido probadas.
+- Riesgo de falsos positivos y negativos en condiciones de bajo contraste sobre agua, especialmente en nadadores y boyas.
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de sus terminos; no obstante, el modelo base y el dataset tienen sus propias condiciones que conviene revisar.
+- Metricas no verificadas de forma independiente (`verified: false` en el model-index); deben tratarse como declaraciones del autor.
+- No es un modelo multimodal ni de lenguaje: no admite prompts textuales ni razonamiento; solo devuelve detecciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/seadronessee-rfdetr-nano
-- Dataset SeaDronesSee: https://huggingface.co/datasets/dronefreak/SeaDronesSee
+- Dataset SeaDronesSee (Hugging Face): https://huggingface.co/datasets/dronefreak/SeaDronesSee
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
 - Modelo base RF-DETR Nano: https://huggingface.co/Roboflow/rf-detr-nano
-- Supervision (métricas de detección): https://github.com/roboflow/supervision
-- Paper SeaDronesSee (arXiv:2105.01922): https://arxiv.org/abs/2105.01922
-- Paper referenciado (arXiv:2511.09554): https://arxiv.org/abs/2511.09554
-- Paper referenciado (arXiv:2304.07193): https://arxiv.org/abs/2304.07193
+- Paper SeaDronesSee (arXiv): https://arxiv.org/abs/2105.01922
+- Paper RF-DETR (arXiv): https://arxiv.org/abs/2511.09554
+- Paper DINOv2 (arXiv): https://arxiv.org/abs/2304.07193

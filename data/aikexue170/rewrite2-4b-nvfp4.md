@@ -2,114 +2,94 @@
 
 ## Resumen
 
-Rewrite2 4B NVFP4 W4A4 es una versión cuantizada a 4 bits (pesos y activaciones) de un modelo especializado en la reescritura de novelas en chino. Lo publica el usuario aikexue170 en Hugging Face y deriva de Qwen3.5-4B, sobre el que se ha aplicado un LoRA de rango 32 entrenado exclusivamente con 25.647 pares de reescritura del conjunto interno V12.5, posteriormente fusionado y cuantizado con NVIDIA ModelOpt 0.47.0. El resultado es un checkpoint de 2.756.686.336 parámetros (2,76 mil millones reales según safetensors, aunque la nomenclatura comercial lo etiquete como 4B) que ocupa 3,70 GiB y está pensado para inferencia con vLLM sobre GPUs de 16 GB.
+Rewrite2 4B NVFP4 es una cuantización de 4 bits (formato NVFP4 W4A4, generada con ModelOpt) del modelo Rewrite2 4B, un ajuste fino de tipo LoRA sobre Qwen/Qwen3.5-4B orientado exclusivamente a la reescritura de texto en chino. El autor original del ajuste es beileng; el repositorio aikexue170/rewrite2-4b-nvfp4 es una redistribución de la variante NVFP4. El modelo está entrenado sobre un conjunto de 25.647 ejemplos de datos de reescritura pura (V12.5) con LoRA de rango 32 y alpha 64.
 
-El modelo no es un asistente general: es un SFT de tarea única que recibe un fragmento de novela china de entre 500 y 1.200 caracteres y devuelve una reescritura con estilo más natural y menor "sabor a IA", manteniendo trama, personajes y acontecimientos. La instrucción es fija, no hay system prompt ni modo de razonamiento (la plantilla fuerza un bloque ` thinking` vacío) y el comportamiento por defecto es compresivo: la salida tiende a situarse entre 0,6 y 0,9 veces la longitud de la entrada.
+Su propósito es comprimir y reescribir fragmentos narrativos (novela) sin ampliarlos: la salida ocupa aproximadamente entre 0,6 y 0,9 veces la longitud del texto original y se genera en modo sin razonamiento (etiquetas think vacías), por lo que produce directamente el texto final. Es un modelo de archivo histórico, con una recomendación explícita del autor de migrar a la familia rewrite4-flash para nuevos desarrollos.
 
-Su relevancia práctica está en el pipeline editorial: permite reducir el coste de servir una tarea de reescritura muy concreta a un cuarto del peso del BF16 (8,47 GiB) manteniendo, según la validación del autor, una tasa de reescritura del 34,2 % y cero repeticiones de 8-gramas en una muestra heldout de 646 caracteres. Es un modelo recién publicado, con 0 descargas y 0 likes en el momento de la consulta, y sin benchmarks estándar publicados.
+La relevancia práctica reside en su reducido tamaño: un único archivo de 3,70 GiB y unos 3,92 GiB de VRAM en inferencia, pensado para GPUs Blackwell con soporte de FP4 nativo (por ejemplo, serie RTX 50). No obstante, su alcance es muy restringido (solo chino, solo reescritura, sin tool calling ni agentes) y su uso en producción debería limitarse a tareas de reescritura acotadas.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3.5-4B; la model card no detalla la arquitectura interna) |
-| Parametros totales | 2.756.686.336 (2,76 B, según safetensors); etiquetado comercial como 4B |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible; el ejemplo de despliegue del autor fija `--max-model-len 4096` |
-| Tipos de cuantizacion | NVFP4 W4A4 (ModelOpt 0.47.0, calibración con 128 muestras); el mismo modelo se distribuye también en BF16, FP8 W8A8 y GGUF Q8_0 / Q4_K_M |
-| Idiomas soportados | Chino (`zh`) |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-4B), cuantizado NVFP4 W4A4 con ModelOpt |
+| Parámetros totales | 4B (según el nombre del modelo; recuento sin verificar) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (según el comando de despliegue del autor; no se especifica el máximo nativo del modelo base) |
+| Tipos de cuantización | NVFP4 W4A4 (4 bits pesos y activaciones); el autor publica además BF16, FP8 W8A8 y GGUF Q8_0/Q4_K_M |
+| Idiomas soportados | Chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`) con `hf_quant_config.json`; repo de 4,0 GB |
-| Fecha de publicacion | 2026-10-25 |
-| Repositorio | aikexue170/rewrite2-4b-nvfp4 (4,0 GB) |
+| Formato de pesos | safetensors (transformers); variantes GGUF disponibles en otro repositorio |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base; se limita a identificar `Qwen/Qwen3.5-4B` en la revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`. Sobre esa base se aplicó un ajuste supervisado con LoRA de rango 32 durante 1 epoch (2.934 pasos) sobre 25.647 ejemplos de reescritura del dataset V12.5 clean, sin datos de expansión textual ni de otras tareas. El adaptador se fusionó en los pesos y el conjunto se cuantizó después con ModelOpt 0.47.0 a NVFP4 W4A4, usando 128 textos originales de V12.5 como calibración y sin cuantizar la caché KV. No se documentan fases de RLHF, DPO ni preferencias humanas.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.000 millones de parámetros, y se ajusta mediante LoRA con rango 32 y alpha 64 sobre 25.647 ejemplos de un conjunto de datos de reescritura pura denominado V12.5. El ajuste es específico de tarea: no se documentan fases de RLHF, DPO ni entrenamiento multilingüe, y el propio autor indica que el modelo solo realiza reescritura y no ampliación.
 
-El interés técnico está en el empaquetado: NVFP4 combina pesos y activaciones de 4 bits, lo que reduce el checkpoint a 3,70 GiB frente a los 8,47 GiB del BF16 y los 5,15 GiB del FP8 W8A8. La propia autora advierte que el beneficio de rendimiento es máximo en arquitecturas Blackwell y que la cuantización de baja precisión amplifica las dos patologías del modelo, la compresión excesiva y la copia literal. Los pesos incluyen una torre visual heredada de la base (los ficheros `preprocessor_config.json` y `video_preprocessor_config.json` están presentes), pero no se ha entrenado con imágenes y el repositorio solo garantiza reescritura de texto.
+La variante NVFP4 aplica cuantización de punto flotante de 4 bits con ModelOpt, con pesos y activaciones en 4 bits (W4A4) y escalado por bloque. El resultado es un único archivo safetensors de 3,70 GiB, frente a los 8,45 GiB de la versión BF16 o los 5,15 GiB de la FP8. El autor advierte que está orientada a GPUs Blackwell y que, si la cuantización no se detecta automáticamente, debe indicarse `--quantization modelopt_fp4` en vLLM.
+
+El entrenamiento utilizó únicamente mensajes de rol user con una plantilla fija de etiquetas think vacías, de modo que el modelo emite texto sin fase de razonamiento. La instrucción de reescritura se aporta desde un archivo externo (INSTRUCTION_rewrite.txt) concatenado con el texto original.
 
 ## Capacidades
 
-- Reescritura de narrativa en chino: reorganiza el lenguaje de un fragmento manteniendo la línea argumental, los personajes y los acontecimientos principales.
-- Supresión de estilo generado por IA: el prompt de entrenamiento exige reescribir aunque el original ya sea fluido, con prohibición explícita de copiar más de 15 caracteres consecutivos.
-- Control de tasa de copia: en la validación del autor, la variante NVFP4 alcanza un 34,2 % de tasa de reescritura y `dup8` igual a 0 sobre una muestra de 646 caracteres.
-- Cierre natural de la generación: en esa misma prueba el `finish_reason` es `stop`, no truncamiento por longitud.
-- Modo de compresión: la salida se sitúa típicamente entre 0,6 y 0,9 veces la entrada; con entradas de 800-950 caracteres el objetivo de entrenamiento produce una mediana de unos 540 caracteres (0,63×).
-- Compatibilidad con vLLM mediante `--quantization modelopt_fp4` y autodetección de la configuración ModelOpt.
-- Sin soporte de tool calling, function calling, agentes, matemáticas, código, razonamiento multi-paso, audio ni visión funcional.
-- Sin modo de razonamiento: la plantilla fija `<think>\n\n</think>\n\n` y el modelo solo emite cuerpo de texto.
-- Monolingüe: toda la instrucción y los datos están en chino.
+- Reescritura de texto narrativo en chino: reformula fragmentos de novela manteniendo el contenido y reduciendo la longitud a entre 0,6 y 0,9 veces el original.
+- Generación de texto conversacional en formato de un solo turno de usuario (pipeline text-generation).
+- Salida directa sin razonamiento: no requiere activar modo think ni produce cadena de pensamiento.
+- Procesamiento multimodal declarado en los tags del repositorio (image-text-to-text), aunque la model card no documenta casos de uso de visión.
+- No soporta ampliación de texto (expansión), tool calling, function calling, agentes ni razonamiento multi-paso.
+- Sin capacidades de audio ni de visión documentadas en la model card.
 
 ## Casos de uso
 
-- Reescritura por lotes de capítulos de novela web: dividir el manuscrito en segmentos de 500-1.200 caracteres y procesarlos con vLLM en `temperature 0.7`, `top_p 0.9`, `repetition_penalty 1.08` y `max_tokens` en torno a 1.200, encadenando la salida como nuevo capítulo.
-- Reducción de "sabor a IA" en textos ya generados: pasar por el modelo capítulos producidos por otro LLM antes de publicarlos, aprovechando que la instrucción obliga a reescribir incluso cuando el original ya es fluido.
-- Preedición editorial asistida: usar el modelo como primera pasada sobre material de autor y reservar la revisión humana para los tramos de más de 1.500 caracteres o con múltiples personajes, donde la autora reconoce que el 4B se queda corto.
-- Evasión de copia literal en plataformas de serialización: la restricción de no superar 15 caracteres consecutivos de original sirve para normalizar textos que deben pasar filtros de duplicidad, con verificación posterior de la tasa de copia.
-- Servicio interno de bajo coste: con 3,92 GiB de pesos, un solo servidor vLLM con `--gpu-memory-utilization 0.40` puede atender varias peticiones concurrentes en una GPU de 16 GB, lo que hace viable ofrecer reescritura como API interna.
-- Generación de variantes de estilo para pruebas A/B: lanzar la misma entrada con distintas semillas y `temperature 0.7` para obtener versiones alternativas de un mismo pasaje y medir preferencia editorial.
-- Construcción de un corpus paralelo original-reescritura: procesar un fondo editorial ya publicado para generar pares alineados que sirvan después para entrenar o evaluar otros modelos de estilo.
+- Reescritura de capítulos de novela en chino: el modelo recibe la instrucción de reescritura más un fragmento de 500 a 1.200 caracteres y devuelve una versión condensada; es adecuado por su entrenamiento específico en 25.647 ejemplos de reescritura narrativa.
+- Edición y limpieza de manuscritos: reducir la verbosidad de pasajes manteniendo la trama, con salida de 0,6 a 0,9 veces la longitud original; útil en flujos editoriales de prepublicación.
+- Generación de variantes estilísticas de un mismo fragmento: con temperatura 0,7 y top_p 0,9 se obtienen reformulaciones alternativas para comparar estilos en un proceso de curación editorial.
+- Prototipado de pipelines de reescritura en local: al ocupar unos 3,92 GiB de VRAM, permite iterar en una GPU Blackwell de gama consumer sin depender de servicios en la nube.
+- Investigación sobre cuantización FP4: sirve como referencia para evaluar la pérdida de calidad de NVFP4 W4A4 frente a BF16 y FP8 en una tarea concreta de generación de texto.
+- Servicio interno de reescritura vía API compatible con OpenAI: el ejemplo de la model card muestra un despliegue con vLLM en el puerto 8000 y consumo mediante el cliente OpenAI, adecuado para integraciones ligeras de un solo turno.
+- Archivado y reproducción de experimentos: al ser un modelo histórico con versiones BF16, FP8, NVFP4 y GGUF publicadas, permite reproducir comparativas de cuantización sobre el mismo ajuste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible. La única evaluación documentada es una validación interna del autor sobre una entrada heldout de 646 caracteres, con `temperature 0.7`, `seed 42`, `max_tokens 800` y `repetition_penalty 1.08`:
-
-| Metrica | NVFP4 W4A4 |
-|---|---|
-| Longitud de entrada (caracteres) | 646 |
-| Longitud de salida (caracteres) | 891 |
-| Tasa de reescritura | 34,2 % |
-| Repeticiones de 8-gramas (`dup8`) | 0 |
-| `finish_reason` | `stop` (cierre natural) |
-| Carga y generación | Correcta |
-
-El autor indica que la comparación con la variante FP8 W8A8 se limita a diferencias en longitud de salida y tasa de copia, sin errores de formato, pero no aporta la cifra concreta de FP8. En la prueba con entradas largas (1.000-1.300 caracteres) la tasa de reescritura se mantiene similar a la del tramo 700-1.000, mientras que la salida se acorta y aumenta la copia consecutiva.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: aproximadamente 3,92 GiB solo para pesos; el autor recomienda apuntar a una GPU de 16 GB para dejar margen a la caché KV y al contexto de 4.096 tokens.
-- GPU recomendadas: la model card señala que NVFP4 ofrece su máxima ventaja en Blackwell; para GPUs de 16 GB en general (gama RTX x070/x080 y equivalentes profesionales) el checkpoint cabe con holgura. En arquitecturas sin aceleración FP4 nativa el soporte depende de la pila de inferencia.
-- Cabe en GPU de consumo: sí, con 3,70 GiB de pesos en disco y 3,92 GiB en memoria, entra en tarjetas de 16 GB e incluso en algunas de 12 GB si se limita el contexto.
-- Opciones de despliegue: vLLM es la vía documentada (`--quantization modelopt_fp4`, `--trust-remote-code`, `--max-model-len 4096`, `--gpu-memory-utilization 0.40`). Para llama.cpp u Ollama no existe NVFP4 en este repositorio: hay que usar la variante GGUF del mismo modelo.
-- Alternativas de menor requisito: la variante GGUF Q4_K_M ocupa 2,71 GB y la Q8_0 4,48 GB, utilizables con llama.cpp añadiendo `--repeat-penalty 1.08`.
-- Latencia y throughput: no disponibles; no se publican mediciones de tokens por segundo ni de concurrencia.
+- VRAM estimada para inferencia: aproximadamente 3,92 GiB según el autor (archivo de pesos de 3,70 GiB).
+- GPU recomendadas: GPUs Blackwell con soporte de FP4 nativo (por ejemplo, serie RTX 50); el autor indica que la variante está orientada a Blackwell y requiere `--quantization modelopt_fp4` si no se detecta automáticamente.
+- Cabe en GPU consumer: sí, en GPUs Blackwell de gama consumer; en arquitecturas anteriores la cuantización NVFP4 puede no ser compatible y habría que usar las variantes FP8 (5,15 GiB) o GGUF Q4_K_M (2,71 GB).
+- Opciones de despliegue: vLLM (comando de ejemplo con `--trust-remote-code`, `--max-model-len 4096` y `--gpu-memory-utilization 0.40`), transformers; para las variantes GGUF, llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rewrite2-4b-nvfp4 | 2,76 B | No disponible | NVFP4 W4A4, 3,70 GiB | Apache 2.0 | Objeto de esta ficha; requiere vLLM con soporte ModelOpt |
-| rewrite2-4b-fp8 | 2,76 B | No disponible | FP8 W8A8, 5,15 GiB | Apache 2.0 | Misma receta; mayor peso, menor agresividad de la cuantización |
-| rewrite2-4b-bf16 | 2,76 B | No disponible | BF16, 8,47 GiB | Apache 2.0 | Referencia sin cuantizar del mismo modelo |
-| rewrite2-4b-gguf | 2,76 B | No disponible | GGUF Q8_0 4,48 GB / Q4_K_M 2,71 GB | Apache 2.0 | Única vía para llama.cpp / Ollama; Q4_K_M amplifica compresión y repetición |
-| rewrite2-27b-bf16 | No disponible | No disponible | BF16 | No disponible en la información | Línea de 27B del mismo proyecto; el autor advierte que los pesos no son intercambiables y que la calidad esperada es superior |
+| Rewrite2 4B NVFP4 (este) | 4B | 4096 (según despliegue) | Reescritura en chino | Apache 2.0 | Hugging Face (aikexue170 y beileng) |
+| Rewrite2 4B BF16 / FP8 / GGUF | 4B | No disponible | Reescritura en chino | Apache 2.0 | Hugging Face (beileng) |
+| rewrite4-flash (checkpoint intermedio) | No disponible | No disponible | Reescritura en chino | No disponible | Hugging Face (colección beileng) |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Generación de texto general | No disponible | Hugging Face |
 
-No se dispone de datos para comparar con modelos de reescritura de terceros ni con el Qwen3.5-4B base en tareas de estilo.
+Los datos de rendimiento comparativo entre estas variantes no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Capacidad limitada por tamaño: la autora advierte explícitamente de que no debe esperarse la calidad del 27B; los tramos complejos y las escenas con muchos personajes requieren corrección humana.
-- Compresión por defecto: para 800-950 caracteres de entrada la mediana de salida ronda los 540 caracteres (0,63×). Si se necesita cobertura completa hay que segmentar y añadir la petición explícita en el prompt.
-- Riesgo de repetición y bucles: se recomienda `repetition_penalty` de 1,08 como mínimo, junto con `max_tokens` duro y timeouts; el propio autor reconoce que la penalización reduce pero no elimina el problema.
-- Longitud de entrada: por encima de 1.200-1.500 caracteres aumentan la copia consecutiva y la compresión; la recomendación es trocear en segmentos de 500-700 caracteres.
-- La cuantización de baja precisión agrava la compresión y las repeticiones; Q4_K_M es más propenso que Q8_0 y NVFP4 requiere validación propia antes de producción.
-- Prompt no negociable: el modelo está entrenado con una única instrucción de usuario, sin system prompt y sin thinking; usarlo como asistente general o con plantillas distintas produce resultados fuera de distribución.
-- Sin capacidad de expansión: solo se entrenó reescritura; los prompts de ampliación no funcionan.
-- Visión no operativa: la torre visual permanece en los pesos pero no se entrenó con imágenes; no debe asumirse ninguna capacidad imagen-texto pese al pipeline declarado.
-- Monolingüe en chino: no hay garantía de traducción ni de reescritura en otros idiomas.
-- Sin validación externa: 0 descargas y 0 likes en el momento de la consulta, sin benchmarks de terceros; las únicas métricas proceden del propio autor y de una sola muestra heldout.
-- Licencia Apache 2.0: permite uso comercial y modificación, con las obligaciones habituales de atribución y de conservación del aviso de licencia; no se documentan restricciones adicionales.
+- Modelo de archivo histórico: el propio autor recomienda usar rewrite4-flash en su lugar si el hardware lo permite.
+- Solo reescritura: no admite ampliación de texto ni otras tareas generativas; usarlo fuera de ese dominio producirá resultados degradados.
+- Solo chino: no hay entrenamiento ni evaluación documentada en otros idiomas.
+- Riesgo de repetición: el autor exige activar repetition_penalty (1,08) y limitar max_tokens a 1200-1600 para evitar bucles de repetición.
+- Longitud de entrada acotada: se recomiendan fragmentos de 500 a 1.200 caracteres chinos; por encima de 1.500 deben dividirse en segmentos.
+- Contexto limitado a 4096 tokens en el despliegue de ejemplo, lo que restringe conversaciones largas o documentos extensos.
+- Compatibilidad de hardware restringida: NVFP4 W4A4 está pensado para Blackwell; en otras GPUs puede no funcionar o requerir las variantes FP8/GGUF.
+- Sin datos de benchmarks ni evaluaciones de sesgo o alucinación publicados.
+- Licencia Apache 2.0: permite uso comercial, pero el autor restringe explícitamente usos ilegales o indebidos.
+- Recuento de parámetros sin verificar y solo 64 descargas en el repositorio redistribuido, lo que indica escasa validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aikexue170/rewrite2-4b-nvfp4
-- Variante BF16: https://huggingface.co/aikexue170/rewrite2-4b-bf16
-- Variante FP8 W8A8: https://huggingface.co/aikexue170/rewrite2-4b-fp8
-- Variante GGUF: https://huggingface.co/aikexue170/rewrite2-4b-gguf
-- Línea de 27B: https://huggingface.co/aikexue170/rewrite2-27b-bf16
-- Espejo en ModelScope (NVFP4): https://modelscope.cn/models/alkaid55555/rewrite2-4b-nvfp4
-- Espejo en ModelScope (BF16): https://modelscope.cn/models/alkaid55555/rewrite2-4b-bf16
-- Espejo en ModelScope (FP8): https://modelscope.cn/models/alkaid55555/rewrite2-4b-fp8
-- Espejo en ModelScope (GGUF): https://modelscope.cn/models/alkaid55555/rewrite2-4b-gguf
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio Hugging Face (redistribución NVFP4): https://huggingface.co/aikexue170/rewrite2-4b-nvfp4
+- Repositorio original NVFP4: https://huggingface.co/beileng/rewrite2-4b-nvfp4
+- Variante BF16: https://huggingface.co/beileng/rewrite2-4b-bf16
+- Variante FP8 W8A8: https://huggingface.co/beileng/rewrite2-4b-fp8
+- Variante GGUF: https://huggingface.co/beileng/rewrite2-4b-gguf
+- Colección Rewrite2: https://huggingface.co/collections/beileng/rewrite2-6addc8ba5cf87498190c1ed5
+- Colección rewrite4-flash (recomendada por el autor): https://huggingface.co/collections/beileng/rewrite4-flashbrpo-6b266c8c240dc30859539fbe

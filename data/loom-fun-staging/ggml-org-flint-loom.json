@@ -21,7 +21,7 @@
     "dflash",
     "moe",
     "base_model:ggml-org/Flint-GGUF",
-    "base_model:finetune:ggml-org/Flint-GGUF",
+    "base_model:drafter:ggml-org/Flint-GGUF",
     "license:mit",
     "region:us"
   ],

@@ -126,6 +126,48 @@
       "dataset": "23-page Arabic booklet and 40 Misraj-DocOCR pages on Waraqa 0.1.2. Agreement with upstream. INT8 only on booklet. Time for pages 4 to 7.",
       "metric": "Mean seconds per four pages compact, two CPU runs",
       "value": 4.97
+    },
+    {
+      "task": null,
+      "dataset": "320 additional Misraj pages in UUID hash order, positions 81 to 400. Waraqa 0.1.2 CPU.",
+      "metric": "Pages with identical text out of 320",
+      "value": 317
+    },
+    {
+      "task": null,
+      "dataset": "320 additional Misraj pages in UUID hash order, positions 81 to 400. Waraqa 0.1.2 CPU.",
+      "metric": "Identical JSON Lines records out of 320",
+      "value": 316
+    },
+    {
+      "task": null,
+      "dataset": "320 additional Misraj pages in UUID hash order, positions 81 to 400. Waraqa 0.1.2 CPU.",
+      "metric": "Pages with different digit order out of 320",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "320 additional Misraj pages in UUID hash order, positions 81 to 400. Waraqa 0.1.2 CPU.",
+      "metric": "Byte-identical exported images out of 184",
+      "value": 171
+    },
+    {
+      "task": null,
+      "dataset": "320 additional Misraj pages in UUID hash order, positions 81 to 400. Waraqa 0.1.2 CPU.",
+      "metric": "Upstream character edits against normalized Markdown",
+      "value": 110139
+    },
+    {
+      "task": null,
+      "dataset": "320 additional Misraj pages in UUID hash order, positions 81 to 400. Waraqa 0.1.2 CPU.",
+      "metric": "Compact character edits against normalized Markdown",
+      "value": 110168
+    },
+    {
+      "task": null,
+      "dataset": "320 additional Misraj pages in UUID hash order, positions 81 to 400. Waraqa 0.1.2 CPU.",
+      "metric": "Normalized reference characters",
+      "value": 467389
     }
   ],
   "sources": []

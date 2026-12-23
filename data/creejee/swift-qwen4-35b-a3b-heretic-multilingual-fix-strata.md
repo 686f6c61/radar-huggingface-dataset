@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Strata es un modelo de lenguaje multimodal (texto e imagen) de tipo Mixture-of-Experts (MoE), derivado mediante fusión de múltiples checkpoints y LoRA sobre la familia Qwen4-35B-A3B. Lo publica el usuario CreeJee en Hugging Face y se distribuye en el formato propietario `.strata` (versión v3), pensado para el motor Strata 0.2.35+ con cuantización QAT Q4S v6 y compatibilidad con CUDA, HIP, Intel Arc SYCL y Apple Silicon Metal.
+Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Strata es un merge de multiples derivados del modelo Qwen4-35B-A3B, publicado por el usuario CreeJee en Hugging Face. Combina el modelo base `ukisai/Swift-Qwen4-35B-A3B` con las variantes `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic`, `strata-engine/Qwen4-35B-A3B-Strata` y `RadixArk/Qwen4-35B-A3B-Dflash2`, ademas de dos LoRA de correccion: `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` y `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA`.
 
-El modelo combina una variante "abliterated" o "uncensored" (Heretic v3, que ortogonaliza 44 tensores de proyección de las capas 18 a 39) con correcciones de fuga multilingüe (Baguvics langleak-fix y LPFchan Multilingual-Fix v3.2) y el motor Strata. Su relevancia radica en ofrecer un despliegue local de un MoE grande (20.480.395.008 parámetros totales según metadatos del Hub) con packs compactos de 14,21 a 26,15 GiB, decodificación especulativa DFlash2 y soporte de visión mediante una torre de 27 capas.
+El modelo emplea una arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos, segun la convencion de nomenclatura "A3B". El merge se realiza en una unica pasada en FP32 a partir de BF16 puro, con el objetivo de eliminar o reducir los rechazos de seguridad integrados (abliteracion) y corregir problemas de fuga entre idiomas (langleak) y de multilingue.
 
-La licencia declarada es Apache 2.0, aunque el propio autor advierte de que las capacidades de rechazo han sido sustancialmente reducidas y recomienda uso exclusivo en investigación y experimentación controlada.
+Es relevante porque distribuye pesos en formato propietario `.strata` (v3) con cuantizacion QAT (Quantization-Aware Training), acompanados de packs GGUF auxiliares, un drafter MTP, un modulo de vision y adaptadores de bucle de razonamiento, todo bajo licencia Apache 2.0. El repositorio ocupa 103,9 GB y acumula 6.087 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con torre de visión de 27 capas (qwen3vl_merger) y decodificación especulativa MTP/DFlash2 |
-| Parametros totales | 20.480.395.008 (según metadatos del Hub; la nomenclatura del repo indica 35B-A3B) |
-| Parametros activos | no disponible (la nomenclatura "A3B" sugiere ~3B activos, sin confirmación en la información disponible) |
+| Arquitectura | MoE (Mixture of Experts), transformer con atencion por capas y modulo de vision; nomenclatura Qwen4 |
+| Parametros totales | 20.480.395.008 (~20,5 B segun metadatos del Hub; el nombre comercial indica 35B) |
+| Parametros activos | no disponible (la nomenclatura "A3B" sugiere ~3 B activos, no confirmado en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QAT Q4S v6 (packs Compact y Balanced), Ultra 6.21-bit, PLE en Q4 y Q8_0, DFlash2 Q4_0 y selq4, S8_K en tensores FWHT-128 |
-| Idiomas soportados | no disponible (incluye correcciones "multilingual-fix" y tag "korean", sin lista explícita) |
+| Tipos de cuantizacion | Q4 (Compact-v3, Balanced-v3), ~6,21 bits (Ultra), Q4_0 (dflash2), Q8_0 (PLE), S8_K, FWHT-128 |
+| Idiomas soportados | no disponibles (etiqueta "multilingual-fix" y "korean" en tags) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.strata` v3 (packs nativos), GGUF (PLE y mmproj de visión), safetensors (adaptador Loop), `.pack` (drafters DFlash2) |
+| Formato de pesos | `.strata` (v3), GGUF (PLE-Q4, PLE-Q8_0), safetensors (adaptador Loop), `.pack` (dflash2) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusión en una sola pasada en FP32 desde BF16 puro de seis modelos base: `ukisai/Swift-Qwen4-35B-A3B`, `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic`, `strata-engine/Qwen4-35B-A3B-Strata`, `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA`, `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` y `RadixArk/Qwen4-35B-A3B-Dflash2`. La componente Heretic v3 ortogonaliza 44 tensores de proyección en las capas 18 a 39 sin tocar ninguno de los 40 expertos enrutados (`0 / 40`). Las correcciones multilingües añaden el langleak-fix con escala 1.0 y Multilingual-Fix v3.2 con rango 37, escala 0.80 sobre `lm_head`.
+El modelo es un merge de seis componentes: el base `ukisai/Swift-Qwen4-35B-A3B`, la variante abliterada `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic`, el motor `strata-engine/Qwen4-35B-A3B-Strata`, el drafter `RadixArk/Qwen4-35B-A3B-Dflash2` y dos LoRA de correccion (`Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` con `scale=1.0` y `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` con `rank=37, scale=0.80` aplicada sobre `lm_head`). El merge se ejecuta en una sola pasada en FP32 desde BF16 puro.
 
-La arquitectura subyacente es un MoE con atención transformer estándar y un mecanismo de decodificación especulativa MTP (Multi-Token Prediction) más un drafter DFlash2 con taps de bloque en las capas 19, 23, 27, 31 y 35. Los packs `.strata` v3 incorporan cuantización QAT Q4S v6 con transformada FWHT-128 y formato S8_K, verificados con métricas de fidelidad coseno de 0,997063 a 0,999425 y validación SHA-256 de las seis secciones (0 a 5). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La componente "Heretic v3" aplica ortogonalizacion de rechazos sobre 44 tensores de proyeccion BF16 en las capas 18 a 39, sin modificar ninguno de los 40 expertos enrutados (`0/40`). El modelo incluye un drafter MTP (Multi-Token Prediction) canonico `1207` (`e45bb952`), un selector DFlash2 `DF2P` con taps de bloque en las capas 19, 23, 27, 31 y 35, un tower de vision de 27 capas (`qwen3vl_merger`, convertible a `mmproj` GGUF de 334 tensores) y un adaptador opcional de bucle de razonamiento en tiempo de inferencia (`Loop.safetensors`).
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en los modelos base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con soporte de modo de razonamiento mediante adaptador Loop opcional (test-time reasoning-loop).
-- Procesamiento multimodal de imagen y texto (`image-text-to-text`) mediante torre de visión de 27 capas convertible a mmproj GGUF de 334 tensores.
-- Generación de código y matemáticas (capacidades heredadas de la familia Qwen4, sin benchmarks publicados en la información disponible).
-- Decodificación especulativa con MTP canónico (versión 1207) y DFlash2 para acelerar la inferencia.
-- Capacidades multilingües mejoradas mediante las LoRA de corrección (Multilingual-Fix v3.2 y langleak-fix), con tag específico para coreano.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible explícitamente, aunque el razonamiento multi-paso vía Loop es compatible con flujos agénticos.
-- Modo "uncensored/abliterated": reducción sustancial de rechazos integrados, orientado a investigación de alineamiento.
+- Generacion de texto y razonamiento multi-turno.
+- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`) mediante el tower de vision de 27 capas.
+- Decodificacion especulativa mediante drafter MTP (`Qwen4-35B-A3B-MTP.strata`) y DFlash2 (`dflash2/*.pack`).
+- Modo de razonamiento con bucle de test-time (`Loop.safetensors`, activable con `--loop-adapter`).
+- Soporte multilingue con correccion especifica de fuga entre idiomas (langleak-fix) y multilingue (Multilingual-Fix v3.2); se menciona coreano en los tags.
+- Cuantizacion QAT nativa con geometria `q4_lite` y verificacion FWHT-128 `S8_K`.
+- Compatibilidad con multiples backends: NVIDIA CUDA 12/13, AMD HIP (RDNA2/3/3.5/4, Strix Halo, Radeon 890M), Intel Arc SYCL y Apple Silicon Metal.
+- No se menciona soporte explicito de tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación de alineamiento y seguridad: el modelo permite evaluar cómo se comporta un MoE grande cuando se eliminan parcialmente los mecanismos de rechazo mediante ortogonalización de proyecciones, útil para estudiar robustez de salvaguardas y sesgos residuales.
-- Escritura creativa sin restricciones: gracias a la componente Heretic v3 y a la ventana de contexto del modelo base, se puede emplear en generación literaria, guiones o narrativa interactiva donde los modelos estándar rechazan contenidos sensibles legítimos.
-- Despliegue local en estaciones de trabajo con 16-24 GB de VRAM: el pack Balanced-v3 (23,16 GiB) permite ejecutar un MoE de gran tamaño en GPUs consumer de gama alta mediante el motor Strata con soporte CUDA, HIP o Metal.
-- Asistente multimodal en el borde: la torre de visión de 27 capas (851,8 MiB) permite tareas de descripción de imágenes, extracción de información de documentos escaneados y respuesta visual en entornos con recursos limitados usando el pack Compact-v3 (14,21 GiB).
-- Evaluación de decodificación especulativa: los drafters MTP (357,8 MiB) y DFlash2 (212-386 MiB) permiten medir ganancias de throughput en pipelines de inferencia local con distintos backends (CUDA/HIP/Metal/SYCL).
-- Procesamiento multilingüe con foco en coreano y lenguas con fuga de contexto: las correcciones langleak-fix y Multilingual-Fix están diseñadas para mitigar degradación en idiomas no ingleses, adecuado para pipelines de traducción o atención al cliente multilingüe.
-- Experimentación con adaptadores de razonamiento: el adaptador Loop (140,5 MiB) permite activar bucles de razonamiento en tiempo de test para problemas matemáticos o de planificación sin reentrenar el modelo.
+- **Investigacion de alineacion y seguridad**: el modelo esta disenado para evaluar comportamientos sin rechazos integrados, lo que permite estudiar sesgos y respuestas en entornos controlados de investigacion.
+- **Escritura creativa sin restricciones**: la abliteracion reduce los rechazos integrados, lo que resulta util para generacion literaria que requiera explorar temas sensibles bajo responsabilidad del usuario.
+- **Inferencia multimodal local**: el tower de vision de 27 capas permite procesar imagenes junto con texto en equipos de consumo (8-12 GB VRAM con el pack Compact-v3).
+- **Despliegue en hardware heterogeneo**: la compatibilidad con CUDA, HIP, SYCL y Metal permite ejecutar el modelo en GPUs NVIDIA, AMD, Intel Arc y Apple Silicon, lo que facilita entornos de desarrollo diversos.
+- **Generacion acelerada con decodificacion especulativa**: el drafter MTP y DFlash2 reducen la latencia de decodificacion en aplicaciones interactivas.
+- **Procesamiento multilingue con correccion de fuga**: las LoRA de correccion langleak y multilingue mejoran la coherencia entre idiomas en tareas de traduccion o generacion multilingue.
+- **Razonamiento extendido con bucle de test-time**: el adaptador Loop permite iterar el razonamiento en tareas complejas de matematicas o logica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada según pack: Compact-v3 requiere 8-12 GB de VRAM o 16+ GB de RAM; Balanced-v3 requiere 16-24 GB de VRAM o 32+ GB de RAM; Ultra (6.21-bit) requiere 24-32+ GB de VRAM o 48-64+ GB de RAM.
-- Los embeddings PLE (`Q4.gguf` de 10,73 GiB o `Q8_0.gguf` de 20,27 GiB) residen en RAM del sistema con 0 VRAM de GPU, lo que reduce la huella en memoria de vídeo.
-- GPUs recomendadas: el motor Strata soporta NVIDIA CUDA 12/13, AMD HIP (RDNA2/3/3.5/4, Strix Halo, Radeon 890M), Intel Arc SYCL y Apple Silicon Metal. No se especifican modelos concretos como A100, H100 o RTX 4090 en la información disponible.
-- Cabe en GPU consumer: sí, con el pack Compact-v3 en GPUs de 12 GB o superiores y con el pack Balanced-v3 en GPUs de 24 GB (por ejemplo, RTX 3090/4090).
-- Opciones de despliegue: motor Strata 0.2.35+ nativo (vía preparación local Q4S v6 con `qwen4_strata_to_gguf.py`, `iq_pack.py`, `qwen4_strata_pack_fix.py`), o importación directa de GGUF de dos shards del repo hermano `Heretic-Multilingual-Fix-GGUF`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; los drafters MTP y DFlash2 están orientados a acelerar la decodificación, pero no se publican cifras.
+- **VRAM estimada**: 8-12 GB con el pack Compact-v3 (14,21 GiB), 16-24 GB con Balanced-v3 (23,16 GiB), 24-32+ GB con Ultra (26,15 GiB).
+- **RAM del sistema**: 16+ GB para Compact-v3, 32+ GB para Balanced-v3, 48-64+ GB para Ultra.
+- **Per-Layer Embedding (PLE)**: `PLE-Q4.gguf` (10,73 GiB) y `PLE-Q8_0.gguf` (20,27 GiB) se cargan en RAM del sistema sin consumir VRAM.
+- **GPUs recomendadas**: no se especifican modelos concretos, pero se menciona compatibilidad con NVIDIA CUDA 12/13, AMD HIP (RDNA2/3/3.5/4, Strix Halo, Radeon 890M), Intel Arc SYCL y Apple Silicon Metal.
+- **Opciones de despliegue**: motor `strata` nativo (v0.2.35+), importacion directa de GGUF de 2 shards en Strata 0.2.35+, y el repositorio hermano `Heretic-Multilingual-Fix-GGUF`.
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Strata | 20.480.395.008 (MoE) | no disponible | Apache 2.0 | `.strata` v3, GGUF, safetensors | Fusión uncensored + correcciones multilingües, multimodal |
-| ukisai/Swift-Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva la fusión |
-| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | no disponible | no disponible | no disponible | no disponible | Componente Heretic v3 de la fusión |
-| strata-engine/Qwen4-35B-A3B-Strata | no disponible | no disponible | no disponible | `.strata` | Base del motor Strata |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Strata | ~20,5 B (metadatos) | no disponible | Apache 2.0 | Hugging Face (Strata v3, GGUF) |
+| ukisai/Swift-Qwen4-35B-A3B | no disponible | no disponible | no disponible | Hugging Face |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | no disponible | no disponible | no disponible | Hugging Face |
+| strata-engine/Qwen4-35B-A3B-Strata | no disponible | no disponible | no disponible | Hugging Face |
 
-Los datos de los modelos comparables no están disponibles en la información proporcionada; solo se conoce su relación como modelos base de la fusión.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo incorpora una componente "uncensored/abliterated" que reduce o elimina sustancialmente los rechazos de seguridad integrados; el autor lo restringe a investigación, evaluación de alineamiento, escritura creativa y experimentación local controlada, con responsabilidad total del usuario sobre las salidas.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; al tratarse de una fusión de múltiples checkpoints, puede heredar y amplificar sesgos de cada componente.
-- La longitud de contexto y la lista de idiomas soportados no están documentadas, lo que dificulta planificar despliegues con requisitos de ventana larga o cobertura lingüística específica.
-- El formato `.strata` v3 es propietario y requiere el motor Strata 0.2.35+ con un procedimiento de preparación local de varios pasos; no es directamente compatible con ecosistemas estándar como vLLM, llama.cpp u Ollama sin conversión previa.
-- El tamaño del repositorio es de 103,9 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para descargar todos los packs y compañeros.
-- La licencia Apache 2.0 se declara en el repositorio, pero las capacidades derivadas de modelos base con condiciones propias podrían estar sujetas a restricciones adicionales no detalladas.
-- El modelo tiene solo 1 like y 4.640 descargas en el momento de la consulta, lo que indica una validación comunitaria limitada.
+- **Contenido sin filtros**: el modelo aplica abliteracion (ortogonalizacion de rechazos) que reduce o elimina los rechazos de seguridad integrados; el autor lo distribuye estrictamente "AS IS" para investigacion, evaluacion de alineacion, escritura creativa y experimentacion local controlada.
+- **Responsabilidad del usuario**: el usuario asume toda la responsabilidad sobre las salidas generadas.
+- **Riesgo de alucinacion**: no se han publicado evaluaciones de fidelidad factual; al ser un merge de multiples derivados, el riesgo de alucinacion no esta caracterizado.
+- **Idiomas**: la lista de idiomas soportados no esta disponible; aunque se menciona coreano y correccion multilingue, no hay cobertura documentada.
+- **Contexto**: la longitud de contexto no esta disponible, lo que limita la planificacion de despliegues con ventanas largas.
+- **Formato propietario**: los pesos principales usan el formato `.strata` v3, que requiere el motor Strata 0.2.35+ y un proceso de preparacion local (`qwen4_strata_to_gguf.py`, `iq_pack.py`, etc.) para su uso; no es un formato estandar de la comunidad.
+- **Verificacion de integridad**: el repositorio incluye `SHA256SUMS.txt` con checksums de todos los packs; se recomienda verificarlos antes de su uso.
+- **Licencia**: Apache 2.0 permite uso comercial, pero las implicaciones de la abliteracion en entornos productivos deben evaluarse por el usuario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Strata
-- Repo hermano GGUF: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF
-- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo base Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- Modelo base Strata: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
+- Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Strata
+- Repositorio GGUF hermano: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF
+- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Variante Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Motor Strata: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
 - LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
 - LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Modelo base DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

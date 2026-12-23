@@ -5,7 +5,7 @@
   "author": "Outlier-Ai",
   "url": "https://huggingface.co/Outlier-Ai/Outlier-150B-V3.2",
   "created_at": "2026-04-10T16:10:27.000Z",
-  "updated_at": "2026-12-07T16:55:37.000Z",
+  "updated_at": "2026-12-22T05:46:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -66,12 +66,11 @@
     "base_model:Qwen/Qwen2.5-72B-Instruct",
     "base_model:adapter:Qwen/Qwen2.5-72B-Instruct",
     "license:apache-2.0",
-    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 517,
+  "downloads_30d": 508,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -88,14 +87,7 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "MMLU",
-      "metric": "MMLU 5-shot",
-      "value": 84.46
-    }
-  ],
+  "benchmarks": [],
   "sources": [
     {
       "title": "Where experts shape the future of AI | Outlier",
@@ -104,7 +96,7 @@
     },
     {
       "title": "Outlier",
-      "url": "https://app.outlier.ai/en/expert/login",
+      "url": "https://app.outlier.ai/login",
       "snippet": "Welcome to Outlier Competitive pay, delivered weekly Set your own schedule Improve pre-release AI models using your existing …Read more"
     },
     {
@@ -113,14 +105,14 @@
       "snippet": "General Inbound (Coding) – Join the Outlier Expert Community Highest Pay Highest Pay"
     },
     {
-      "title": "Outlier",
-      "url": "https://app.outlier.bet/login",
-      "snippet": "Comb through a curated feed of trending picks and insights to uncover smart betting opportunities."
+      "title": "Outlier · Europe · Daily rarest-answer game",
+      "url": "https://clipsie.app/play/",
+      "snippet": "Seven prompts a day. Name the thing nobody else will."
     },
     {
-      "title": "Train the Next Generation of AI as an Expert| Outlier AI",
-      "url": "https://outlier.ai/faq",
-      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community of experts and shape the …Read more"
+      "title": "OUTLIER · Daily Global Word Game Scored on Rarity",
+      "url": "https://playoutlier.com/",
+      "snippet": "You've been challenged to OUTLIER, the daily word game sweeping the globe where the rarest words score the most points. …Read more"
     }
   ]
 }

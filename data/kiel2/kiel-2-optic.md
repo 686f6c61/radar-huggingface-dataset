@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Kiel-2-Optic es un modelo de embeddings multimodales (texto e imagen) publicado por el usuario kiel2 en Hugging Face, construido como un fine-tuning de `sentence-transformers/clip-ViT-B-32`. Su funcion es proyectar tanto texto como imagenes a un espacio vectorial denso compartido de 512 dimensiones, de modo que la similitud coseno entre vectores refleje similitud semantica entre modalidades. Se distribuye bajo el formato de la libreria `sentence-transformers` y expone el pipeline `sentence-similarity` y `feature-extraction`.
+Kiel-2-Optic es un modelo de embeddings multimodales (texto e imagen) publicado por el usuario kiel2 en Hugging Face, construido como un ajuste fino de `sentence-transformers/clip-ViT-B-32`. Proyecta tanto texto como imagenes a un espacio vectorial denso compartido de 512 dimensiones, optimizado para similitud semantica multimodal, clasificacion zero-shot y recuperacion imagen-texto.
 
-El modelo resuelve tareas de recuperacion y comparacion cross-modal: busqueda de imagenes por descripcion textual, recuperacion de texto a partir de imagenes, clasificacion zero-shot y agrupamiento semantico. Su relevancia practica radica en que hereda la arquitectura CLIP ViT-B/32, ampliamente soportada por herramientas de despliegue y con un coste computacional moderado (151 millones de parametros, repositorio de 0,6 GB), lo que permite ejecutarlo en GPU de consumo.
+El modelo se distribuye en formato `sentence-transformers` sobre arquitectura CLIPModel con backbone ViT-B/32, con 151.277.312 parametros y un repositorio de 0,6 GB. Su ventana de texto es de solo 77 tokens, coherente con el CLIP original, lo que lo hace adecuado para frases cortas y descripciones, no para documentos largos. La licencia es Apache 2.0 y el pipeline declarado es `sentence-similarity`.
 
-La informacion publicada es escasa: no se detallan el dataset de fine-tuning, la licencia ni los idiomas soportados, y el modelo registra 16 descargas y 0 likes en el momento de la consulta, lo que indica un uso muy limitado y ausencia de validacion comunitaria.
+Su relevancia practica es limitada pero concreta: sirve como encoder ligero de doble torre para busqueda multimodal y clasificacion zero-shot en entornos donde no se necesita un modelo de vision-lenguaje generativo. Los datos publicados de descargas (60) y likes (0) indican un uso muy incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-B/32 (transformer de vision + encoder de texto) envuelto en SentenceTransformer |
+| Arquitectura | CLIPModel (ViT-B/32 para vision, transformer de texto CLIP), empaquetado como SentenceTransformer |
 | Parametros totales | 151.277.312 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 77 tokens (longitud maxima de secuencia) |
+| Longitud de contexto | 77 tokens (texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Idiomas soportados | no disponible (el modelo base CLIP esta entrenado principalmente en ingles) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (repositorio de 0,6 GB) |
-| Dimension de salida | 512 |
+| Dimension de salida | 512 dimensiones |
 | Funcion de similitud | similitud coseno |
 | Modalidades | texto e imagen |
-| Modelo base | sentence-transformers/clip-ViT-B-32 |
 | Libreria | sentence-transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura CLIP: un encoder de vision basado en ViT-B/32 y un encoder de texto tipo transformer, ambos proyectados a un espacio comun de 512 dimensiones. La configuracion de Sentence Transformers utiliza `get_text_features` y `get_image_features` con salida `pooler_output` para producir el vector `sentence_embedding`. La similitud entre embeddings se calcula mediante producto escalar normalizado (similitud coseno).
+El modelo sigue la arquitectura CLIP de doble torre: un encoder de texto y un encoder de imagen (ViT-B/32) que producen embeddings proyectados a un espacio comun de 512 dimensiones. La salida se obtiene mediante `get_text_features` y `get_image_features`, y el modulo SentenceTransformer expone el resultado como `sentence_embedding`. La similitud entre modalidades o dentro de una misma modalidad se calcula con distancia coseno.
 
-No se dispone de informacion sobre el proceso de entrenamiento: no se indica el numero de tokens, la composicion del dataset de fine-tuning, ni si se aplicaron tecnicas de contraste (InfoNCE), RLHF o DPO. El unico dato de procedencia es que parte de `sentence-transformers/clip-ViT-B-32`, un checkpoint ya entrenado con el objetivo contrastivo original de CLIP. La model card incluye ejemplos de pares de frases en ingles (estilo noticias) para demostrar la similitud semantica, pero no especifica si el ajuste se realizo solo con texto o tambien con pares imagen-texto.
+No se dispone de informacion sobre el dataset de ajuste fino, el numero de tokens de entrenamiento, la composicion de los pares imagen-texto ni si se aplicaron tecnicas de contraste adicionales, DPO o RLHF. El modelo cita el paper de Sentence-BERT (arXiv:1908.10084) en sus metadatos, pero no se documenta el procedimiento de entrenamiento especifico de este ajuste. Tampoco se documentan innovaciones tecnicas propias mas alla del ajuste sobre el backbone CLIP-ViT-B-32.
 
 ## Capacidades
 
-- Generacion de embeddings densos de 512 dimensiones para texto e imagen en un espacio compartido.
-- Similitud semantica texto-texto mediante similitud coseno.
-- Recuperacion cross-modal: texto a imagen e imagen a texto.
-- Clasificacion zero-shot mediante comparacion de embeddings con etiquetas textuales.
-- Extraccion de caracteristicas (`feature-extraction`) para pipelines de vision y NLP.
-- Agrupamiento y deduplicacion semantica de textos o imagenes.
-- No es un modelo generativo: no produce texto ni responde instrucciones.
-- No se documenta soporte de tool calling, agentes ni modo de razonamiento.
-- Capacidades multilingues: no disponibles (los ejemplos de la model card estan en ingles).
+- Generacion de embeddings de texto e imagen en un espacio vectorial compartido de 512 dimensiones.
+- Similitud semantica texto-texto, imagen-imagen y texto-imagen mediante similitud coseno.
+- Recuperacion imagen-texto y texto-imagen (image-text retrieval).
+- Clasificacion zero-shot de imagenes usando prompts de texto como etiquetas.
+- Extraccion de caracteristicas (`feature-extraction`) para pipelines de busqueda y clustering.
+- No dispone de generacion de texto, razonamiento generativo, codigo ni matematicas.
+- No soporta tool calling, function calling ni flujos de agentes.
+- Capacidades multilingues: no disponibles; el backbone CLIP esta orientado al ingles.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Busqueda de imagenes por descripcion textual: indexar un catalogo de imagenes con sus embeddings y consultar con frases en lenguaje natural; la similitud coseno en el espacio de 512 dimensiones permite recuperar las imagenes mas relevantes sin entrenamiento adicional.
-- Clasificacion zero-shot de imagenes: comparar el embedding de una imagen con embeddings de nombres de clase y asignar la etiqueta de mayor similitud, util para moderacion de contenido o etiquetado rapido cuando no hay datos etiquetados.
-- Deduplicacion de noticias o documentos: generar embeddings de frases y detectar pares con similitud alta para eliminar contenido duplicado o agrupar noticias sobre el mismo evento, como ilustran los ejemplos de la model card.
-- Sistemas de recomendacion multimodal: representar productos por su imagen y su descripcion en el mismo espacio vectorial para recuperar articulos similares a partir de una foto o de una consulta textual.
-- Filtrado y enrutamiento de contenido: calcular la similitud entre una consulta y un conjunto de plantillas o categorias para dirigir tickets o mensajes al departamento adecuado.
-- Recuperacion aumentada (RAG) multimodal: indexar imagenes y fragmentos de texto de una base documental y recuperar evidencias relevantes para un LLM generativo en una etapa posterior.
-- Deteccion de similitud entre pares de frases: evaluar duplicados, parafrasis o coincidencias en corpus de noticias, con la limitacion de la ventana de 77 tokens.
+- Busqueda multimodal en un catalogo de productos: indexar imagenes de producto y consultas textuales en el mismo espacio de 512 dimensiones para recuperar articulos relevantes con similitud coseno, sin necesidad de un modelo generativo.
+- Clasificacion zero-shot de imagenes: definir etiquetas como frases de texto y asignar la clase con mayor similitud al embedding de la imagen, util para triaje de contenido o moderacion basica.
+- Deduplicacion y clustering de imagenes: agrupar imagenes visualmente similares comparando sus embeddings, por ejemplo en conjuntos de datos de entrenamiento o archivos fotograficos.
+- Recuperacion de imagenes a partir de descripciones cortas: en un motor de busqueda interna, el usuario escribe una frase de hasta 77 tokens y el sistema recupera imagenes candidatas del indice vectorial.
+- Filtrado de pares imagen-texto en pipelines de datos: detectar pares mal alineados comparando el embedding de la imagen con el de su caption antes de entrenar otros modelos.
+- Sistemas de recomendacion visual ligero: calcular similitud entre la imagen consultada y un conjunto de imagenes de referencia para sugerir elementos relacionados.
+- Clasificacion de imagenes medicas o industriales en entornos con pocas etiquetas: usar prompts textuales como clases y evaluar la similitud, siempre que el dominio este razonablemente cubierto por el backbone CLIP.
 
 ## Benchmarks y rendimiento
 
@@ -60,38 +59,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,6 GB para los pesos de 151 millones de parametros, mas overhead de activaciones; en fp16/bf16 el peso ronda los 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4090, A100 o H100 pueden ejecutarlo sin problemas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (incluso integradas con soporte CUDA o ROCm), y tambien en CPU para cargas por lotes pequenas.
-- Opciones de despliegue: `sentence-transformers` (via `SentenceTransformer("kiel2/Kiel-2-Optic")`), `transformers` con `CLIPModel`, y servidores de embeddings compatibles con el formato de Sentence Transformers; no se documenta soporte de llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles; al ser un ViT-B/32 con encoder de texto corto (77 tokens), se espera baja latencia por lote en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,6 GB de pesos, mas overhead de activaciones; en la practica cabe en cualquier GPU consumer con 4 GB o mas.
+- En fp16/bf16: alrededor de 0,3 GB de pesos, apto para GPUs integradas o incluso CPU para lotes pequenos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; para alto throughput en servidor, A100 o H100 resultan sobredimensionadas para este tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 4 GB de VRAM.
+- Opciones de despliegue: `sentence-transformers` (via `SentenceTransformer`), y exportacion a ONNX o integracion en frameworks de embeddings; no se documentan pesos GGUF ni soporte directo en llama.cpp u Ollama, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto texto | Dimension embedding | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kiel-2-Optic | 151,3 M | 77 tokens | 512 | no disponible | Hugging Face (16 descargas) |
-| sentence-transformers/clip-ViT-B-32 | ~151 M | 77 tokens | 512 | no disponible en la ficha | Hugging Face, ampliamente usado |
-| CLIP ViT-B/32 (OpenAI) | ~151 M | 77 tokens | 512 | MIT (segun publicacion original) | Hugging Face, referencia |
-| SigLIP base | ~203 M | 64 tokens | 768 | Apache 2.0 (segun publicacion) | Hugging Face |
+| Kiel-2-Optic | 151,3 M | 77 tokens | 512 | Apache 2.0 | Ajuste sobre CLIP-ViT-B-32, multimodal |
+| sentence-transformers/clip-ViT-B-32 | ~151 M | 77 tokens | 512 | Apache 2.0 (segun el modelo base) | Modelo base original, multimodal |
+| openai/clip-vit-base-patch32 | ~151 M | 77 tokens | 512 | MIT (segun el repositorio original) | Referencia CLIP de OpenAI, multimodal |
+| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens | 384 | Apache 2.0 | Solo texto, mucho mas ligero |
 
-La comparativa se limita a modelos de la misma familia CLIP/SigLIP; no hay datos de rendimiento publicados para Kiel-2-Optic que permitan afirmar mejoras sobre su modelo base. Al ser un fine-tuning de `clip-ViT-B-32`, su comportamiento esperado es cercano al del checkpoint original, con posibles variaciones derivadas del ajuste no documentado.
+La comparativa se limita a modelos de la misma familia porque no se dispone de datos de rendimiento especificos de Kiel-2-Optic frente a alternativas. El modelo base `clip-ViT-B-32` es el punto de referencia directo; cualquier mejora atribuible al ajuste no esta cuantificada en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No se especifica la licencia: no se puede asumir uso comercial sin verificar los terminos del modelo base `clip-ViT-B-32` y del repositorio.
-- Ventana de contexto muy corta (77 tokens): textos mas largos se truncan, lo que degrada la calidad de los embeddings en documentos extensos.
-- No hay informacion sobre sesgos; al derivar de CLIP, es probable que herede sesgos de genero, raza y cultura presentes en los datos de entrenamiento originales.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de falsos positivos en similitud semantica y en clasificacion zero-shot.
-- Idiomas no documentados: los ejemplos estan en ingles y no hay evidencia de buen rendimiento en castellano.
-- Sin benchmarks publicados ni validacion comunitaria (0 likes, 16 descargas): no hay garantia de calidad frente al modelo base.
-- El proceso de fine-tuning no esta documentado, por lo que no se puede evaluar si el ajuste mejora o degrada tareas respecto a `clip-ViT-B-32`.
-- Para produccion se recomienda validar en un conjunto propio y comparar contra el checkpoint base antes de adoptarlo.
+- Ventana de texto muy corta (77 tokens): no es adecuado para documentos, articulos o consultas largas; el texto se trunca.
+- Idiomas: no se documenta soporte multilingue; el backbone CLIP esta entrenado principalmente en ingles, por lo que el rendimiento en castellano u otros idiomas puede degradarse.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero la similitud coseno puede producir falsos positivos en dominios no cubiertos por el entrenamiento.
+- Sesgos: heredados del backbone CLIP y de los datos de entrenamiento originales (sesgos de genero, raza y cultura en la asociacion imagen-texto); no se documenta ninguna mitigacion.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento subyacentes.
+- Caveat de produccion: el modelo tiene muy pocas descargas y ningun like, sin benchmarks publicados; no hay evidencia de calidad superior al modelo base, por lo que en produccion conviene validarlo frente a `clip-ViT-B-32` en el dominio concreto.
+- No es un modelo generativo: no puede responder preguntas ni generar texto; solo produce vectores.
+- No se documenta el procedimiento de ajuste ni el dataset, lo que dificulta reproducir o auditar el modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kiel2/Kiel-2-Optic
+- Hugging Face: https://huggingface.co/kiel2/Kiel-2-Optic
 - Modelo base: https://huggingface.co/sentence-transformers/clip-ViT-B-32
+- Repositorio alternativo citado en la model card: https://huggingface.co/kieltech-models/Kiel-2-Optic
 - Documentacion de Sentence Transformers: https://sbert.net
-- Repositorio Sentence Transformers: https://github.com/huggingface/sentence-transformers
-- Paper Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
+- Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
+- Paper de Sentence-BERT: https://arxiv.org/abs/1908.10084

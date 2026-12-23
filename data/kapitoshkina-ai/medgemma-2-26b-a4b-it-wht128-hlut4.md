@@ -2,109 +2,104 @@
 
 ## Resumen
 
-MedGemma-2-26B-A4B-IT-WHT128-HLUT4 es una cuantizacion de precision reducida del modelo multimodal medico google/medgemma-2-26b-a4b-it, publicado por el usuario kapitoshkina-ai (con coautoria declarada de "bespoke ontology" y asistencia de herramientas de Google DeepMind/Gemini). El objetivo no es reentrenar el modelo, sino comprimirlo para poder ejecutarlo en hardware no convencional: GPUs AMD Instinct MI50 (gfx906), aceleradores Tenstorrent Blackhole P150A y TPUs Trillium v6e, mediante kernels propios en C++17.
+MedGemma-2-26B-A4B-IT-WHT128-HLUT4 es una cuantizacion post-entrenamiento del modelo multimodal medico google/medgemma-2-26b-a4b-it, publicada por el usuario kapitoshkina-ai. Se trata de un modelo de arquitectura MoE (26.541 millones de parametros totales, 4B activos segun la model card) con capacidad any-to-any (texto e imagen a texto), orientado a aplicaciones sanitarias y biomedicas. La cuantizacion emplea una tecnica propietaria denominada WHT128-HLUT4, que combina transformada de Walsh-Hadamard de 128 puntos con tablas de busqueda de 4 bits y centroides Lloyd-Max, logrando 4,125 bits por peso en un formato planar SoA de 64 bytes.
 
-La innovacion central es un esquema de cuantizacion llamado WHT128-HLUT4, que combina una transformada de Walsh-Hadamard de bloque de 128 elementos con cuantizacion de 4 bits mediante centroides Lloyd-Max y una estructura planar SoA de 64 bytes. El resultado ocupa 16,83 GiB en 4 shards safetensors sin dividir y reduce el uso de VRAM un 52,35 % respecto a BF16, a la vez que duplica el techo de contexto nativo de 32.768 a 65.536 tokens en la configuracion medida.
+El modelo base pertenece a la familia Gemma 4 de Google DeepMind y esta sujeto a la licencia Health AI Developer Foundations. Esta variante cuantizada reduce el peso en disco a 16,83 GiB (frente a los 56,10 GiB en BF16 reportados por el autor) y, segun la model card, duplica el techo de contexto de 32.768 a 65.536 tokens en configuraciones multi-GPU AMD MI50. Su relevancia actual radica en que demuestra una via de despliegue de modelos medicos multimodales de gran tamano en hardware no convencional (AMD gfx906, Tenstorrent Blackhole, TPU v6e) con paridad aproximada frente al oraculo BF16.
 
-Es relevante porque demuestra que un modelo medico multimodal de 26.540 millones de parametros totales (4.000 millones activos, arquitectura MoE) puede servirse en hardware de segunda mano o aceleradores alternativos con una paridad razonable frente al oraculo BF16 (coseno 0,967 en 64 sondas, D_KL medio 0,2527). La licencia, no obstante, es la restrictiva Health AI Developer Foundations de Google, lo que limita mucho su uso comercial.
+Es importante senalar que el repositorio esta marcado por el propio autor como baseline archivado y retirado en la "Wave 12", sustituido por variantes E8-RANS4/E8-RANS3. Ademas, la model card contiene afirmaciones tecnicas muy especificas y no verificables de forma independiente, por lo que debe tratarse con cautela en entornos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con MoE (gemma4), vision tower de 27 capas y proyeccion embed_vision |
-| Parametros totales | 26.544.131.376 (segun index del safetensors); 6.093.526.606 segun metadatos de pesos empaquetados |
-| Parametros activos | 4.000 millones (A4B) |
-| Longitud de contexto | 32.768 tokens nativo; 65.536 tokens en configuracion MI50 TP=3 medida |
-| Tipos de cuantizacion | WHT128-HLUT4 (4,125 bits por peso efectivos, centroides Lloyd-Max 0..15), componentes criticos en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | health-ai-developer-foundations (Health AI Developer Foundations Terms of Use) |
-| Formato de pesos | safetensors (4 shards sin dividir, 16,8283 GiB) |
+| Arquitectura | Transformer MoE multimodal (familia Gemma 4, `gemma4`) con vision tower de 27 capas |
+| Parametros totales | 26.544.131.376 (segun `model.safetensors.index.json`); 6.093.526.606 en metadatos del Hub |
+| Parametros activos | 4B (segun la model card) |
+| Longitud de contexto | 65.536 tokens (techo reportado en MI50); 32.768 en BF16 segun el autor |
+| Tipos de cuantizacion | WHT128-HLUT4 (4,125 bpw, tablas Lloyd-Max 0..15, SoA planar de 64 bytes); componentes criticos en BF16 sin cuantizar |
+| Idiomas soportados | No disponible |
+| Licencia | Health AI Developer Foundations (Google) |
+| Formato de pesos | safetensors (4 shards, 16,83 GiB); sin archivos `.part*` ni `.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/medgemma-2-26b-a4b-it, un transformer multimodal con mezcla de expertos de 26.540 millones de parametros totales y 4.000 millones activos, con un vision tower gemma4 de 27 capas y un modulo de proyeccion de embeddings visuales. Esta publicacion no entrena el modelo: cuantiza 7.680 matrices lineales y de expertos (183.828.480 bloques de 1x128) y deja intactos en BF16 los embeddings (con lm_head atado), el vision tower completo, la proyeccion visual, las atenciones, los routers, los MLP densos compartidos (2112), los layer_scalar y los pesos de RMSNorm directos.
+El modelo base es un transformer multimodal de tipo mixture-of-experts de la familia Gemma 4, con un tower de vision de 27 capas (`gemma4_vision`) y proyeccion de embeddings visuales. La model card indica dimensiones internas como `moe_intermediate=704` y `shared_intermediate=2112`, lo que confirma una arquitectura MoE con MLPs compartidos densos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
-La tecnica de cuantizacion WHT128-HLUT4 aplica una transformada de Walsh-Hadamard de 128 elementos sobre cada bloque, seguida de cuantizacion escalar de 4 bits con centroides Lloyd-Max monotonos y empaquetado planar SoA de 64 bytes. Se anade zero-padding limpio para los casos en que K no es multiplo de 128 (moe_intermediate 704 a 768, shared_intermediate 2112 a 2176). El proceso se valido con paridad KLD de 64 sondas contra el oraculo BF16 usando transformers.models.gemma4: coseno 0,967038, D_KL medio 0,252651, SQNR de logits 12,41 dB, 52/64 aciertos top-1 y 63/64 top-5, con coincidencia exacta 8/8 en las cabezas de vision. En contexto largo (posicion 2055) la paridad sube a coseno 0,999991, SQNR 47,59 dB y D_KL 3,76e-07. No se documenta el dataset de entrenamiento original ni el proceso de RLHF/DPO del modelo base en la informacion disponible.
+La innovacion principal de esta variante es el esquema de cuantizacion WHT128-HLUT4: se aplica una transformada de Walsh-Hadamard de 128 puntos sobre bloques de pesos, se cuantizan los coeficientes a 4 bits mediante tablas de busqueda (HLUT) con centroides Lloyd-Max monotonos de 0 a 15, y se almacenan en un layout planar SoA de 64 bytes con zero-padding para bloques cuyo tamano no es multiplo de 128. Segun el autor, se cuantizan 7.680 matrices lineales/expertas (183.828.480 bloques de 1x128) con un SQNR medio en dominio de pesos de 20,5993 dB. Permanecen en BF16 sin tocar los embeddings (`embed_tokens`, atados a `lm_head`), el vision tower, la proyeccion `embed_vision`, las atenciones, los routers, los MLPs compartidos densos, `layer_scalar` y los pesos de RMSNorm directos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (image-text-to-text, pipeline any-to-any).
-- Procesamiento de imagenes medicas mediante el vision tower gemma4 de 27 capas, preservado intacto en BF16.
-- Razonamiento de contexto largo: hasta 65.536 tokens en la configuracion MI50 medida, con KV rings deslizantes de 2048 posiciones.
-- Capacidades medicas y sanitarias heredadas del modelo base MedGemma-2.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto multimodal (image-text-to-text) y pipeline any-to-any.
+- Razonamiento multimodal sobre imagenes medicas y texto clinico.
+- Procesamiento de contexto largo (hasta 65.536 tokens en la configuracion MI50 reportada).
+- Capacidades de vision mediante el tower `gemma4_vision` de 27 capas.
+- Soporte de agentes y razonamiento multi-paso (heredado del modelo base IT).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el Hub no declara idiomas.
 - Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia medica multimodal en GPUs AMD de segunda mano: con 3x MI50 32 GB en TP=3 el modelo cabe en 26,73 GiB de VRAM total, lo que permite desplegar un modelo medico de 26.540 millones de parametros en hardware de coste bajo frente a alternativas NVIDIA.
-- Analisis de imagenes radiologicas en entornos con TPU: la configuracion Trillium v6e-8 alcanza 126,20 tok/s con 6,9537 GiB por chip en BF16 HBM, adecuada para procesar lotes de imagenes y generar informes descriptivos.
-- Investigacion en cuantizacion de bajo rango: el esquema WHT128-HLUT4 con centroides Lloyd-Max y paridad KLD documentada sirve como referencia reproducible para estudiar el impacto de 4 bits en modelos MoE multimodales.
-- Despliegue en aceleradores Tenstorrent: la configuracion 2x Blackhole P150A con fijado estatico de L1 SRAM (540.762 B/core) logra 26,67 tok/s de decodificacion y 66,14 tok/s de prefill, util para prototipos de inferencia fuera del ecosistema CUDA.
-- Razonamiento sobre historiales clinicos largos: con 65.536 tokens de contexto puede procesar informes, analiticas y notas de multiples episodios en una sola pasada, manteniendo coherencia gracias a los KV rings deslizantes.
-- Evaluacion comparativa de motores de inferencia: los repositorios companeros en C++17/C++20 (medgemma-mi50-p150a y medgemma-tpu) permiten medir throughput y latencia en gfx906, Blackhole y TPU con kernels HIP y TT-Metalium propios.
-- Docencia y formacion en cuantizacion: el paquete de 16,83 GiB en 4 shards facilita reproducir el pipeline de cuantizacion en laboratorios con recursos limitados.
+- Analisis de imagenes medicas en entornos con GPU AMD antiguas: el formato WHT128-HLUT4 reduce el peso a 16,83 GiB, permitiendo cargar el modelo en 3x AMD Instinct MI50 32 GB con 26,73 GiB de VRAM total, algo inviable en BF16 (56,10 GiB).
+- Asistencia clinica con contexto largo: la ventana de 65.536 tokens permite procesar historiales clinicos extensos junto con imagenes de estudios en una sola pasada, manteniendo coherencia multi-turno.
+- Despliegue en edge accelerators: la model card reporta ejecucion en 2x Tenstorrent Blackhole P150A con 26,67 tok/s de decode y 66,14 tok/s de prefill, util para entornos con restricciones de consumo.
+- Inferencia en TPU: la variante se ejecuta en Cloud TPU Trillium v6e-8 con 126,20 tok/s, adecuada para cargas por lotes en la nube.
+- Investigacion en cuantizacion extrema: el modelo sirve como referencia reproducible para estudiar el impacto de WHT+HLUT4 frente a BF16 con metricas KLD y SQNR publicadas.
+- Evaluacion de paridad numerica: los datos de paridad (cos=0,967, D_KL=0,253, logit SQNR=12,41 dB) permiten usar el modelo como banco de pruebas para validar kernels HIP/TT-Metalium personalizados.
+- Prototipado de pipelines medicos any-to-any: util para desarrolladores que necesitan un modelo multimodal con pesos ligeros y sin dependencias Python en el repo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Paridad KLD 64 sondas (coseno) | 0,967038 |
-| Paridad KLD 64 sondas (D_KL medio) | 0,252651 |
-| Paridad KLD 64 sondas (SQNR logits) | 12,41 dB |
-| Top-1 coincidencia (64 sondas) | 52/64 |
-| Top-5 coincidencia (64 sondas) | 63/64 |
-| Vision head-8 top-1 exacto | 8/8 |
-| Paridad contexto largo pos=2055 (coseno) | 0,999991 |
-| Paridad contexto largo pos=2055 (SQNR) | 47,59 dB |
-| Paridad contexto largo pos=2055 (D_KL) | 3,76e-07 |
-| SQNR medio en dominio de pesos | 20,5993 dB |
-| Throughput MI50 TP=3 (31,5K-37,5K tokens) | 16,07-17,71 tok/s |
-| Throughput Blackhole P150A (decode) | 26,67 tok/s |
-| Throughput Blackhole P150A (prefill) | 66,14 tok/s |
-| Throughput TPU Trillium v6e-8 | 126,20 tok/s |
-| Reduccion de VRAM en MI50 TP=3 | -52,35 % (56,10 a 26,73 GiB) |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, MedQA) en la informacion disponible. La model card solo reporta metricas de paridad numerica frente al oraculo BF16 y throughput en hardware concreto:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Paridad KLD (64 probes) | cos=0,967038, D_KL medio=0,252651, logit SQNR=12,41 dB | WHT128-HLUT4 vs BF16, vocab 262.144 |
+| Top-1 / Top-5 | 52/64 y 63/64 | 64 probes |
+| Vision head-8 top-1 | 8/8 exact match | 64 probes |
+| Split-K long-context (pos=2055) | cos=0,999991, SQNR=47,59 dB, D_KL=3,76e-07 | Paridad de contexto largo |
+| Throughput MI50 (TP=3) | 16,07–17,71 tok/s | 31,5K–37,5K tokens |
+| Throughput Blackhole P150A (x2) | 26,67 tok/s decode / 66,14 tok/s prefill | L1 SRAM pinning |
+| Throughput TPU v6e-8 | 126,20 tok/s | 6,9537 GiB/chip BF16 HBM |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 26,73 GiB totales en 3x MI50 32 GB con TP=3 (frente a 56,10 GiB en BF16).
-- GPU recomendadas: 3x AMD Instinct MI50 32 GB (gfx906) como configuracion medida; el modelo base en BF16 requiere aproximadamente 56 GiB.
-- Aceleradores alternativos: 2x Tenstorrent Blackhole P150A (TT-Metalium con hifi4) y TPU Trillium v6e-8 con 6,9537 GiB/chip en HBM BF16.
-- GPU de consumo: no hay datos de ejecucion en RTX 4090 u otras GPU consumer; el tamano empaquetado de 16,83 GiB sugiere que no cabe en GPUs de 16 GB sin offload.
-- Opciones de despliegue: motores propios en C++17/C++20 (bespokeontology/medgemma-mi50-p150a y bespokeontology/medgemma-tpu); compatible con endpoints (tag endpoints_compatible) y con transformers.models.gemma4 para validacion BF16.
-- Latencia y throughput: 16,07-17,71 tok/s en MI50 TP=3 con contextos de 31,5K-37,5K tokens; 26,67 tok/s decode y 66,14 tok/s prefill en Blackhole; 126,20 tok/s en TPU v6e-8.
+- VRAM estimada: 16,83 GiB de pesos en disco; el autor reporta 26,73 GiB de VRAM total en configuracion TP=3 sobre MI50 (frente a 56,10 GiB en BF16).
+- GPU recomendadas: 3x AMD Instinct MI50 32 GB (gfx906) con kernels HIP; 2x Tenstorrent Blackhole P150A; Cloud TPU Trillium v6e-8.
+- GPU consumer: no disponible en la informacion proporcionada; 16,83 GiB de pesos teoricamente caben en GPUs de 24 GB, pero no se reportan pruebas.
+- Opciones de despliegue: `transformers.models.gemma4` (BF16 de referencia); kernels HIP propios para gfx906; TT-Metalium para Blackhole; repositorios companion `bespokeontology/medgemma-mi50-p150a` y `bespokeontology/medgemma-tpu`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; 16–17 tok/s en MI50, 26,67 tok/s en Blackhole, 126,20 tok/s en TPU v6e-8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware medido |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedGemma-2-26B-A4B-IT-WHT128-HLUT4 | 26,54B totales / 4B activos | 32.768 nativo; 65.536 en MI50 | WHT128-HLUT4 (4,125 bpw) | health-ai-developer-foundations | MI50, Blackhole P150A, TPU v6e |
-| google/medgemma-2-26b-a4b-it (base BF16) | 26,54B totales / 4B activos | 32.768 | BF16 | health-ai-developer-foundations | no disponible |
-| Alternativas cuantizadas de la familia Gemma | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MedGemma-2-26B-A4B-IT-WHT128-HLUT4 | 26,5B totales / 4B activos | 65.536 (reportado) | WHT128-HLUT4 (4,125 bpw) | Health AI Developer Foundations | Hugging Face (archivado) |
+| google/medgemma-2-26b-a4b-it (BF16) | 26,5B totales / 4B activos | 32.768 (reportado) | BF16 | Health AI Developer Foundations | Hugging Face |
+| kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS4 | No disponible | No disponible | E8-RANS4 (~4,0 bpw) | No disponible | Hugging Face |
+| kapitoshkina-ai/CellGemma-E4B-E8-RANS4 | No disponible | No disponible | E8-RANS4 | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento de benchmarks estandar para comparar con modelos de la misma categoria en la informacion proporcionada.
+El autor indica que WHT128-HLUT4 queda sustituido por las variantes E8-RANS4/E8-RANS3 de la Wave 12, que eliminan la doble cuantizacion y las tablas HLUT.
 
 ## Limitaciones y advertencias
 
-- La licencia Health AI Developer Foundations de Google restringe el uso comercial y exige cumplir los terminos de developers.google.com/health-ai-developer-foundations/terms; revisar LICENSE y NOTICE antes de cualquier despliegue.
-- El modelo es una cuantizacion de 4 bits: la paridad coseno de 0,967 y la D_KL media de 0,2527 frente a BF16 indican degradacion no despreciable en el espacio de logits, con solo 52/64 aciertos top-1 en las sondas.
-- Los 6.093.526.606 parametros reportados por los metadatos de safetensors corresponden al empaquetado; el index declara 26.544.131.376 parametros desempaquetados. Cualquier herramienta que lea el conteo de pesos directamente puede obtener cifras inconsistentes.
-- El modelo esta disenado para ambito sanitario: no debe usarse como sustituto de diagnostico profesional y requiere validacion clinica independiente.
-- Riesgo de alucinacion inherente al modelo base; no hay evaluaciones de seguridad clinica especificas para esta cuantizacion.
-- La ejecucion esta atada a motores propios en C++17/C++20 y a hardware concreto (gfx906, Blackhole P150A, TPU v6e); no hay soporte documentado para vLLM, llama.cpp u Ollama.
-- Los idiomas soportados no estan documentados; no se puede asumir un rendimiento multilingue equivalente al del modelo base.
-- El repositorio tiene 45 descargas y 0 likes en el momento de la consulta, con lo que la validacion por parte de la comunidad es practicamente nula.
-- El padding aplicado a moe_intermediate (704 a 768) y shared_intermediate (2112 a 2176) modifica la forma de las matrices; herramientas que asuman las dimensiones originales del modelo base fallaran.
+- Repositorio archivado y retirado por el autor: la model card lo declara baseline historico congelado en solo lectura, sustituido por la Wave 12; no debe usarse para nuevos despliegues.
+- Afirmaciones no verificadas: las metricas de paridad, throughput y arquitectura de cuantizacion provienen unicamente de la model card del autor; no hay evaluacion independiente ni benchmarks clinicos publicados.
+- Riesgo de alucinacion: como todo modelo de lenguaje medico, puede generar contenido clinicamente incorrecto; no se reportan tasas de alucinacion.
+- Sesgos: no se documentan sesgos demograficos, etnicos ni de genero; el modelo base no publica composicion de dataset en esta ficha.
+- Idiomas: el Hub no declara idiomas soportados; se desconoce el rendimiento fuera del ingles.
+- Licencia restrictiva: Health AI Developer Foundations impone terminos especificos para uso sanitario; requiere revision legal antes de uso comercial. Los repositorios companion son Apache-2.0, pero los pesos no.
+- Dependencia de kernels propios: el rendimiento reportado depende de kernels HIP/TT-Metalium personalizados; sin ellos, el modelo puede no ejecutarse o hacerlo con prestaciones muy inferiores.
+- Paridad imperfecta: la cuantizacion introduce D_KL medio de 0,253 y logit SQNR de 12,41 dB, lo que puede degradar tareas sensibles a precision numerica.
+- Sin soporte declarado de tool calling ni de modo thinking en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kapitoshkina-ai/MedGemma-2-26B-A4B-IT-WHT128-HLUT4
+- Hugging Face: https://huggingface.co/kapitoshkina-ai/MedGemma-2-26B-A4B-IT-WHT128-HLUT4
 - Modelo base: https://huggingface.co/google/medgemma-2-26b-a4b-it
 - Licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
-- Motor para MI50 y Blackhole P150A: https://github.com/bespokeontology/medgemma-mi50-p150a
-- Motor para TPU: https://github.com/bespokeontology/medgemma-tpu
+- Repositorio companion MI50/P150A: https://github.com/bespokeontology/medgemma-mi50-p150a
+- Repositorio companion TPU: https://github.com/bespokeontology/medgemma-tpu
+- Variante sucesora flagship: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS4
+- Variante sucesora biomedica: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-E8-RANS4
+- Variante sucesora clinica: https://huggingface.co/kapitoshkina-ai/CellGemma-E4B-E8-RANS4

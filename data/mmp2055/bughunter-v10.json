@@ -5,7 +5,7 @@
   "author": "mmp2055",
   "url": "https://huggingface.co/mmp2055/Bughunter-v10",
   "created_at": "2026-11-09T01:45:25.000Z",
-  "updated_at": "2026-11-09T02:48:15.000Z",
+  "updated_at": "2026-12-23T10:48:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -61,7 +61,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 7367,
+  "downloads_30d": 7697,
   "trending_score": 0,
   "parameters": 9197093888,
   "parameters_human": "9.20B",

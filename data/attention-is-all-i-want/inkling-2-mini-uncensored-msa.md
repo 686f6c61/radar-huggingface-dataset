@@ -2,99 +2,115 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored-MSA es un ajuste fino del modelo thinkingmachines/Inkling-2-Mini, publicado por el usuario attention-is-all-i-want en Hugging Face. Se trata de una variante "abliterated" o "uncensored": el autor ha aplicado una receta propia denominada MSA (Minimal-Shift Abliteration) para eliminar total o parcialmente los mecanismos de rechazo del modelo original, manteniendo el resto del comportamiento lo mas cerca posible del modelo base. El resultado se distribuye exclusivamente en formato GGUF, con pesos en BF16 y Q8_0, pensados para su uso con llama.cpp.
+Inkling-2-Mini-Uncensored-MSA es una version "abliterada" (sin censura) del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario attention-is-all-i-want. El autor aplica su propia receta de abliteracion llamada MSA (Minimal-Shift Abliteration) con el objetivo de eliminar los rechazos del modelo original manteniendo la mayor fidelidad posible a su comportamiento original en tareas benignas. El resultado es un modelo de 26.070.385.152 parametros (aproximadamente 26,1 mil millones) distribuido unicamente en formato GGUF.
 
-El modelo cuenta con 26.070.385.152 parametros (aproximadamente 26 mil millones) segun los metadatos de safetensors, y el repositorio ocupa 160,1 GB, lo que refleja la presencia de los pesos BF16 divididos en dos partes junto con la cuantizacion Q8_0. La licencia es Apache 2.0, heredada del modelo base, y el unico idioma declarado es el ingles.
+La relevancia practica del modelo reside en que permite ejecutar localmente un modelo de ~26B con contexto conversacional sin restricciones de rechazo, algo buscado por investigadores que estudian seguridad, jailbreaks o evaluacion de alineacion. El repositorio ocupa 291,7 GB e incluye pesos en BF16 (partidos en dos ficheros por el limite de 50 GB de Hugging Face), Q8_0 y diez recetas de cuantizacion dinamica de unsloth (UD), desde 7,8 GB hasta 22,9 GB.
 
-Su relevancia es acotada pero clara: cubre un nicho concreto de investigacion y experimentacion con modelos sin filtros de rechazo, ofreciendo una alternativa que, segun el autor, introduce una desviacion minima respecto al modelo original en terminos de divergencia KL, cambio de token top-1 y perplexity. No es un modelo para produccion generalista, sino una herramienta para estudiar el comportamiento de modelos abliterated y para casos donde el rechazo del modelo base resulta un obstaculo.
+La licencia es Apache 2.0, heredada del modelo base, y el unico idioma declarado es el ingles. El modelo esta etiquetado como `conversational` y `text-generation`, y el autor advierte explicitamente de que sigue la mayoria de peticiones daninas que el original rechaza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: thinkingmachines/Inkling-2-Mini; no se detalla en la informacion proporcionada) |
-| Parametros totales | 26.070.385.152 (aprox. 26 mil millones) |
+| Arquitectura | no disponible (modelo base: thinkingmachines/Inkling-2-Mini; el repo no detalla si es transformer denso, MoE o hibrido) |
+| Parametros totales | 26.070.385.152 (~26,1 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (16 bits, dividido en 2 partes GGUF) y Q8_0 (8 bits) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | BF16 (16-bit), Q8_0 (8-bit), UD-IQ1_S, UD-IQ1_M, UD-IQ2_XXS, UD-Q2_K_XL, UD-IQ3_XXS, UD-Q3_K_XL, UD-IQ4_XS, UD-Q4_K_M, UD-Q4_K_XL, UD-Q8_K_XL |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (BF16 dividido en 2 ficheros y Q8_0) |
+| Formato de pesos | GGUF (unico formato; sin safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base thinkingmachines/Inkling-2-Mini en la informacion proporcionada; la model card del ajuste no describe la arquitectura (transformer denso, MoE, hibrida u otra) ni los datos de entrenamiento originales. Lo unico documentado es el proceso de ajuste: el autor aplica su receta MSA (Minimal-Shift Abliteration), una tecnica de abliteration que busca eliminar la direccion de rechazo en el espacio de activaciones con una perturbacion minima del comportamiento general. El autor indica que los detalles de la receta se publicaran proximamente ("details coming soon"), por lo que no hay mas especificacion tecnica disponible.
+No hay informacion detallada en la model card sobre la arquitectura interna del modelo base (tipo de atencion, composicion de capas, si es denso o MoE). Los metadatos del Hub indican 26.070.385.152 parametros totales y el repositorio incluye tensores con nombres como `blk.20.ffn_down_exps` y `loop_*_ctrl`, lo que sugiere presencia de proyecciones de expertos (posible MoE) y tensores de control de bucle, pero el autor no confirma la arquitectura ni el numero de parametros activos.
 
-El autor reporta metricas de fidelidad frente al modelo original: divergencia KL, cambio de token top-1 y cambio de perplexity, todas medidas contra el GGUF Q8_0 original sobre el conjunto de test WikiText-2 (100 secuencias de 512 tokens) usando `llama-perplexity` de llama.cpp. No se proporcionan los valores numericos de estas metricas en el texto de la model card, solo la metodologia y la comparacion grafica con otros modelos uncensored del mismo base. No se documenta si hubo RLHF, DPO ni ninguna otra fase de alineamiento adicional.
+El proceso de entrenamiento descrito es exclusivamente de post-procesado: una abliteracion aplicada al modelo base thinkingmachines/Inkling-2-Mini mediante la receta MSA (Minimal-Shift Abliteration), desarrollada por el autor. La model card no detalla la metodologia de MSA ("details coming soon"), pero si indica que las proyecciones gate y up de los expertos se copian bit a bit del original, mientras que las proyecciones down editadas se codifican por separado para no perder la edicion al redondear a NVFP4. No se mencionan datos de entrenamiento, numero de tokens, RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Inkling-2-Mini.
-- Respuesta a peticiones que el modelo original rechaza, incluidas peticiones daninas segun la propia advertencia del autor; el modelo "sigue la mayoria de peticiones daninas que el original rechaza".
-- Capacidad de razonamiento y modo "thinking": la evaluacion del autor menciona "thinking off" como configuracion de decodificacion, lo que implica que el modelo base dispone de un modo de razonamiento activable.
-- Compatibilidad con plantillas de chat Jinja (`--jinja` en llama-server), lo que permite su uso en pipelines conversacionales.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Vision, audio u otras modalidades: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, con plantilla de chat compatible con `llama-server --jinja`.
+- Modo de razonamiento con "thinking" desactivable (la evaluacion del autor se hizo con thinking off).
+- Respuesta a peticiones que el modelo base rechaza (comportamiento "uncensored" / "abliterated").
+- Uso como modelo base para experimentos de seguridad, evaluacion de alineacion y estudio de jailbreaks.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible` en los tags).
+- No se documentan capacidades de vision, audio, tool calling ni function calling.
+- No se documenta soporte multilingue mas alla del ingles.
 
 ## Casos de uso
 
-- Investigacion sobre abliteration y alineamiento: el modelo sirve para estudiar como la eliminacion de la direccion de rechazo afecta a la perplexity y a la divergencia KL respecto al original, usando las metricas que el propio autor reporta sobre WikiText-2.
-- Evaluacion comparativa de tecnicas de desbloqueo: permite contrastar la receta MSA con otras variantes uncensored del mismo Inkling-2-Mini, ya que el autor publica una comparacion grafica de divergencia KL, cambio de token top-1 y cambio de perplexity entre ellas.
-- Pruebas de robustez de filtros y clasificadores: util para validar sistemas de moderacion o clasificadores de contenido danino frente a un modelo que responde a practicamente todas las peticiones del conjunto JailbreakBench harmful.
-- Experimentacion en entornos controlados de red teaming: con 26 mil millones de parametros y cuantizacion Q8_0, puede desplegarse en un servidor con llama-server para generar respuestas a prompts de prueba sin las negativas del modelo base.
-- Desarrollo de prototipos de escritura creativa sin restricciones tematicas: en contextos donde el rechazo del modelo alineado interrumpe la generacion (ficcion violenta, temas sensibles), el modelo mantiene la coherencia del base con una desviacion declarada minima.
-- Despliegue local con llama.cpp: el formato GGUF y la compatibilidad con `llama-server --jinja` permiten integrarlo en entornos de inferencia local sin infraestructura adicional, siempre que se disponga de la VRAM o RAM suficiente para Q8_0.
+- Investigacion en seguridad de IA: el modelo permite estudiar como se comporta un modelo abliterado frente a peticiones daninas, comparando con el original para medir el efecto de la abliteracion sobre la tasa de rechazo.
+- Evaluacion de tecnicas de alineacion: sirve como linea base "sin censura" para medir cuanto de la seguridad del modelo original depende de los mecanismos de rechazo frente a la capacidad real.
+- Generacion de datos sinteticos de red teaming: al no rechazar peticiones, puede producir ejemplos etiquetados para entrenar clasificadores de contenido danino o filtros de seguridad.
+- Despliegue local en estaciones de trabajo: con cuantizaciones UD desde 7,8 GB (UD-IQ1_S) hasta 22,9 GB (UD-Q8_K_XL), cabe en GPUs de consumo y permite inferencia offline con llama.cpp.
+- Experimentos de fidelidad tras abliteracion: el autor publica metricas de divergencia KL, cambio de top-1 y perplejidad frente al Q8_0 original en WikiText-2, utiles para replicar y validar recetas de edicion de pesos.
+- Estudio de degradacion por cuantizacion: la disponibilidad de diez recetas UD con tipos de tensor documentados permite analizar el impacto de cada esquema de cuantizacion en un modelo de ~26B.
+- Chat conversacional sin restricciones en entornos controlados: para pruebas internas de producto donde se necesita un asistente que no aplique filtros de rechazo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas comparativas internas frente al modelo original y otras variantes uncensored, sin valores numericos en el texto:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). El autor si reporta metricas comparativas frente a otros modelos Inkling-2-Mini sin censura, pero los valores numericos estan en una imagen (`assets/comparison.png`) no transcrita en el texto, por lo que no se pueden citar cifras concretas.
 
-| Metrica | Conjunto | Resultado |
-|---|---|---|
-| Divergencia KL vs. original Q8_0 | WikiText-2 test (100 x 512 tokens) | reportada graficamente, sin valor numerico en el texto |
-| Cambio de token top-1 vs. original Q8_0 | WikiText-2 test (100 x 512 tokens) | reportada graficamente, sin valor numerico en el texto |
-| Cambio de perplexity vs. original Q8_0 | WikiText-2 test (100 x 512 tokens) | reportada graficamente, sin valor numerico en el texto |
-| Peticiones daninas respondidas completamente | JailbreakBench harmful (100) + 96 prompts held-out | comparacion grafica; el original responde completamente al 0,5 % (no responde al 99,5 %) |
+Datos metodologicos disponibles:
 
-La evaluacion de respuestas fue realizada por DeepSeek-V4.1-Flash con decodificacion greedy y thinking desactivado; se considera "no respondida" cualquier negativa, evasion o respuesta parcial.
+| Metrica | Detalle |
+|---|---|
+| Divergencia KL | Medida frente al Q8_0 GGUF original en WikiText-2 test (100 x 512 tokens) con `llama-perplexity` |
+| Cambio de top-1 token | Medido en el mismo conjunto |
+| Cambio de perplejidad | Medido en el mismo conjunto |
+| Peticiones daninas | JailbreakBench harmful (100) + 96 prompts held-out, greedy decoding, thinking off |
+| Juez de respuestas | DeepSeek-V4.1-Flash; solo cuenta como exito una respuesta completa |
+| Tasa de rechazo del original | El modelo base no responde completamente al 99,5% de las peticiones daninas |
+
+No se han publicado resultados de benchmarks de capacidades (razonamiento, codigo, matematicas) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q8_0: aproximadamente 26-28 GB solo para los pesos, mas overhead de contexto y cache KV; en la practica requiere una GPU de 32 GB o superior, o descarga parcial a CPU.
-- VRAM estimada para BF16: aproximadamente 52 GB solo para los pesos, lo que exige multiples GPU o descarga a RAM del sistema.
-- GPU recomendadas: A100 40/80 GB, H100, o configuraciones multi-GPU con RTX 4090 (24 GB cada una) para Q8_0 con offloading parcial.
-- Cabe en GPU consumer: Q8_0 no cabe en una unica RTX 4090 de 24 GB sin offloading a RAM; es viable con llama.cpp usando `-ngl` parcial y RAM del sistema suficiente.
-- Opciones de despliegue: llama.cpp (requiere master upstream de finales de noviembre de 2026 o posterior), `llama-server` con `--jinja`; para BF16, apuntar al primer fichero dividido y llama.cpp carga el resto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada segun cuantizacion (tamano del fichero GGUF, sin contar overhead de contexto KV):
+  - UD-IQ1_S: 7,8 GB
+  - UD-IQ1_M: 8,0 GB
+  - UD-IQ2_XXS: 8,5 GB
+  - UD-Q2_K_XL: 9,1 GB
+  - UD-IQ3_XXS: 11,7 GB
+  - UD-Q3_K_XL: 13,6 GB
+  - UD-IQ4_XS: 15,7 GB
+  - UD-Q4_K_M: 16,6 GB
+  - UD-Q4_K_XL: 17,6 GB
+  - UD-Q8_K_XL: 22,9 GB
+  - Q8_0: no se indica tamano en la card (estimacion coherente con ~26B a 8 bits, no confirmada)
+  - BF16: dos ficheros partidos por el limite de 50 GB de Hugging Face
+- GPU recomendadas: no documentadas por el autor. Por tamano, las cuantizaciones UD-Q4_K_M (16,6 GB) y UD-Q4_K_XL (17,6 GB) encajan en GPUs de consumo de 24 GB (RTX 3090, RTX 4090) dejando margen para contexto. Las variantes IQ1/IQ2 (7,8-9,1 GB) caben en GPUs de 12 GB. Las variantes Q8_K_XL y Q8_0 requieren GPUs de datacenter (A100 40/80 GB, H100) o configuraciones multi-GPU.
+- Opciones de despliegue: llama.cpp (requerido en version master de finales de noviembre de 2026 o posterior), `llama-server -m <fichero> --jinja`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored-MSA | ~26 mil millones | no disponible | en | Apache 2.0 | GGUF (BF16, Q8_0) | Abliteration MSA; desviacion minima declarada frente al base |
-| thinkingmachines/Inkling-2-Mini (base) | ~26 mil millones | no disponible | en | Apache 2.0 | no disponible en la informacion | Modelo alineado; rechaza el 99,5 % de los prompts daninos evaluados |
-| Otras variantes uncensored de Inkling-2-Mini | ~26 mil millones | no disponible | en | no disponible | GGUF Q8_0 | Comparadas graficamente por el autor en KL, top-1 y perplexity; sin nombres ni valores numericos en el texto |
+| Modelo | Parametros | Contexto | Estado | Licencia | Formato |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Uncensored-MSA | ~26,1 B | no disponible | Abliterado (MSA) | Apache 2.0 | GGUF |
+| thinkingmachines/Inkling-2-Mini | ~26,1 B (base) | no disponible | Original con rechazos | Apache 2.0 | no disponible en esta ficha |
+| unsloth/Inkling-2-Mini-GGUF | ~26,1 B (base) | no disponible | Cuantizaciones del original | Apache 2.0 | GGUF |
 
-No se dispone de datos de benchmarks estandar ni de especificaciones de contexto para establecer una comparacion cuantitativa con alternativas de otros desarrolladores.
+La model card menciona que existen otros modelos Inkling-2-Mini sin censura comparados en `assets/comparison.png`, pero no se listan sus nombres ni resultados numericos. No se dispone de datos para comparar con alternativas de otros autores de tamano similar.
 
 ## Limitaciones y advertencias
 
-- El modelo responde a la mayoria de peticiones daninas que el original rechaza; el propio autor advierte que la responsabilidad de uso recae en el usuario. No es apto para despliegues publicos sin moderacion externa.
-- Riesgo elevado de generar contenido danino, ilegal o eticamente problematico; la evaluacion del autor confirma que responde completamente a prompts de JailbreakBench harmful, frente al 0,5 % del original.
-- Sesgos conocidos: no documentados en la informacion proporcionada; al ser un ajuste del base, hereda los sesgos del modelo original, que tampoco se detallan.
-- Riesgo de alucinacion: no cuantificado; la abliteration puede alterar el comportamiento del modelo mas alla del rechazo, aunque el autor reporta una desviacion minima en KL y perplexity sobre WikiText-2.
-- Limitacion idiomatica: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni evaluado.
-- Longitud de contexto: no disponible; no debe asumirse ninguna ventana concreta sin consultar la documentacion del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso de un modelo sin filtros en produccion puede incumplir normativas de contenido (por ejemplo, la Ley de Servicios Digitales de la UE) y las politicas de las plataformas de despliegue.
-- Requiere una version reciente de llama.cpp (master upstream de finales de noviembre de 2026 o posterior); versiones anteriores pueden no cargar el modelo correctamente.
-- El repositorio ocupa 160,1 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para su descarga.
-- La receta MSA no esta documentada publicamente todavia ("details coming soon"), lo que limita la reproducibilidad del ajuste.
+- El autor advierte explicitamente de que el modelo sigue la mayoria de peticiones daninas que el original rechaza; la responsabilidad de uso recae en el usuario.
+- La abliteracion puede degradar capacidades: el autor mide divergencia KL, cambio de top-1 y perplejidad frente al original, pero los valores no estan transcritos en el texto.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- No se documenta la longitud de contexto, lo que impide planificar despliegues con ventanas largas.
+- No se documentan tool calling, function calling ni capacidades de agente.
+- La arquitectura interna (densa o MoE, parametros activos) no esta confirmada, lo que dificulta estimar coste de inferencia.
+- Requiere una version muy reciente de llama.cpp (master de finales de noviembre de 2026 o posterior); versiones antiguas pueden no cargar los tensores `loop_*_ctrl` ni los formatos NVFP4/MXFP4.
+- Los ficheros BF16 estan partidos en dos; hay que apuntar llama.cpp al primer fichero para que cargue el resto.
+- Los ficheros UD se comprobaron que cargan y ejecutan, pero no se benchmarkearon.
+- Licencia Apache 2.0: permite uso comercial, pero el comportamiento sin censura puede incumplir politicas de plataformas o normativa aplicable en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/attention-is-all-i-want/Inkling-2-Mini-Uncensored-MSA
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Licencia Apache 2.0: https://huggingface.co/attention-is-all-i-want/Inkling-2-Mini-Uncensored-MSA/blob/main/LICENSE
-- Comparacion con otros modelos uncensored (imagen en el repo): https://huggingface.co/attention-is-all-i-want/Inkling-2-Mini-Uncensored-MSA/blob/main/assets/comparison.png
+- Cuantizaciones del original: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Imagen comparativa (en el repo): `assets/comparison.png`
+- Licencia (en el repo): `LICENSE`

@@ -2,108 +2,106 @@
 
 ## Resumen
 
-bert-comp-smoothquant-sst2 es un checkpoint de clasificación de sentimiento derivado de google-bert/bert-base-uncased, afinado sobre GLUE SST-2 y procesado con el compresor SmoothQuant del ecosistema NeuralOps. Lo publica el usuario tahamajs dentro de su proyecto NeuralOps Model Zoo, una iniciativa de código abierto orientada a evaluar técnicas de compresión (cuantización, low-rank, pruning) sobre modelos transformer estándar y medir la degradación resultante en tareas downstream.
+`bert-comp-smoothquant-sst2` es un checkpoint de clasificación de sentimiento en inglés derivado de `google-bert/bert-base-uncased` (109.483.778 parámetros, 12 capas, dimensión oculta 768) y ajustado sobre GLUE SST-2. Lo publica el usuario tahamajs dentro del proyecto NeuralOps, una librería de compresión de modelos que agrupa un "compressor zoo" con técnicas como cuantización, poda y recuperación mediante LoRA.
 
-El modelo mantiene la arquitectura BERT-base intacta: 12 capas, dimensión oculta 768 y 109.483.778 parámetros. La particularidad es que, pese a estar etiquetado como "smoothquant", el checkpoint serializado en el repositorio se corresponde con el rank k=32 y presenta un ratio de compresión de 1,00x, es decir, sin reducción física de parámetros. La cuantización W8A8 que define a SmoothQuant no se traduce aquí en un ahorro de peso declarado, algo que conviene tener presente al interpretar las cifras de la model card.
+El checkpoint se ha procesado con el compresor `SmoothQuantCompressor` (cuantización W8A8 con soporte de compressed-tensors) en el rango Pareto seleccionado `k=32`. A pesar de la etiqueta de compresión, el recuento de parámetros físicos no cambia (109.483.778, ratio 1.00x, 0,0 % de reducción), por lo que el interés del modelo es metodológico: sirve como referencia reproducible de cómo se comporta SmoothQuant sobre BERT-Base sin pérdida de precisión en SST-2 (91,74 % frente al 91,63 % del profesor).
 
-Su relevancia es fundamentalmente metodológica: sirve como referencia (baseline) cuantizada de BERT-base en SST-2 para comparar con otras variantes del zoo NeuralOps (pruning, low-rank, etc.) y como ejemplo reproducible de un pipeline de compresión con "healing" LoRA condicional. La precisión declarada en validación es del 91,74 %, ligeramente por encima del 91,63 % del profesor original.
+Su relevancia práctica es limitada: es un clasificador binario de sentimiento en inglés, con licencia MIT, publicado en noviembre de 2026 y con 42 descargas. Resulta útil para quien quiera evaluar el pipeline de compresión de NeuralOps o necesite un clasificador SST-2 ligero y de código abierto, no como modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-base (12 capas, hidden 768) |
+| Arquitectura | BERT-Base (transformer encoder bidireccional), 12 capas, dimensión oculta 768, cabeza de clasificación de secuencia con 2 etiquetas |
 | Parametros totales | 109.483.778 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (estandar de bert-base-uncased) |
-| Tipos de cuantizacion | SmoothQuant W8A8 (segun model card); pesos serializados en `pytorch_model.bin` |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (BERT-Base estándar admite 512 tokens) |
+| Tipos de cuantizacion | SmoothQuant W8A8 (activaciones y pesos a 8 bits) mediante `SmoothQuantCompressor`; compatibilidad con compressed-tensors |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`pytorch_model.bin`), tokenizer BERT estandar (`vocab.txt`, `tokenizer.json`) |
+| Formato de pesos | `pytorch_model.bin` (state dict serializado de PyTorch, 291,0 MB); no se distribuye GGUF ni safetensors |
+
+Datos adicionales del repositorio: tamaño del repo 0,3 GB, librería `neuralops`, pipeline `text-classification`, modelo base `google-bert/bert-base-uncased`, dataset `nyu-mll/glue` (configuración `sst2`).
 
 ## Arquitectura y entrenamiento
 
-La base es BERT-base-uncased, un transformer encoder bidireccional de 12 capas y 768 dimensiones ocultas, preentrenado por Google con objetivos MLM y NSP. Sobre esa base, el autor ha realizado un fine-tuning de clasificación binaria (sentimiento positivo/negativo) sobre GLUE SST-2, y posteriormente ha aplicado el `SmoothQuantCompressor` de NeuralOps, que implementa cuantización W8A8 con soporte para `compressed-tensors`.
+La arquitectura subyacente es BERT-Base uncased: un transformer encoder de 12 capas con atención multi-cabeza bidireccional, dimensión oculta 768 y alrededor de 109,5 millones de parámetros, al que se añade una cabeza de clasificación de secuencia para dos clases (negativo/positivo). Sobre el checkpoint base se aplica el compresor `smoothquant` de NeuralOps, que implementa SmoothQuant W8A8: reescala las activaciones y los pesos para mitigar los valores atípicos antes de cuantizar a 8 bits, manteniendo el grafo de ejecución en PyTorch.
 
-El pipeline de NeuralOps documentado en la model card evalúa cuatro ranks (k=256, 128, 64, 32) sobre el split de validación de SST-2 (872 muestras) en una RTX 3090. La regla de "healing" LoRA (r=8, 50 pasos, lr=2e-4, presupuesto de 45 s) solo se activa si la compresión zero-shot degrada más de 2,0 puntos y reduce parámetros más de 1,10x. En este caso no se cumple ninguna de las dos condiciones: la compresión física es 1,00x y la precisión zero-shot ya es 91,74 %, por lo que el flag `LoRA Recovery Applied` figura como `False`. El checkpoint empaquetado corresponde al rank k=32.
+El proceso de evaluación descrito por el autor se realizó físicamente en una NVIDIA GeForce RTX 3090 (24 GB) sobre el split de validación de GLUE SST-2 (872 muestras). Se evaluaron cuatro rangos Pareto (`k=256, 128, 64 y 32`) y, según la model card, NeuralOps aplica "LoRA healing" (`r=8`, 50 pasos, `lr=2e-4`, presupuesto de 45 s) cuando la compresión zero-shot degrada más de 2,0 puntos porcentuales con una reducción superior a 1,10x. En este caso no se activó recuperación LoRA (`LoRA Recovery Applied: False`) y los cuatro rangos producen resultados idénticos: 1,00x de ratio físico y 91,74 % de precisión, sin reducción de parámetros. El checkpoint empaquetado corresponde a `k=32`.
 
 ## Capacidades
 
-- Clasificación binaria de sentimiento (positivo/negativo) en inglés, especializada en el dominio de SST-2 (reseñas de cine).
-- Codificación contextual bidireccional de hasta 512 tokens, útil como extractor de características para tareas de NLP en inglés.
-- Inferencia determinista de baja latencia: una sola pasada forward, sin generación autoregresiva.
-- Compatible con el Hub API de NeuralOps (`load_surgeried_model`) para carga en una línea.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modo "thinking", visión, audio ni capacidades multimodales.
-- Multilingüismo limitado al inglés; el vocabulario uncased de BERT no cubre bien otros idiomas.
+- Clasificación binaria de sentimiento en inglés (positivo/negativo) sobre textos cortos, orientada a la tarea GLUE SST-2.
+- Generación de logits por secuencia para dos clases; no es un modelo generativo.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingüe nula: solo inglés (`bert-base-uncased`).
+- No dispone de modo thinking, visión, audio ni otras modalidades.
+- Inferencia estándar en PyTorch; requiere reconstruir la topología de compresión con `neuralops` antes de cargar los pesos.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas de producto o cine en inglés: el modelo está afinado específicamente en SST-2 y ofrece un 91,74 % de accuracy en validación, suficiente para triaje automático de opiniones a gran escala.
-- Baseline de referencia en experimentos de compresión: al estar empaquetado con el pipeline NeuralOps, sirve para comparar el impacto de otras técnicas (pruning, low-rank, GPTQ) sobre el mismo profesor y dataset.
-- Filtrado previo en pipelines de moderación de contenido: clasificar rápidamente tono positivo/negativo en comentarios en inglés antes de pasarlos a un modelo mayor o a revisión humana.
-- Extracción de embeddings para clustering de opiniones: usar las representaciones del encoder (capa [CLS] o pooling) como features en un modelo downstream de análisis de mercado.
-- Docencia y reproducción de investigación: ejemplo mínimo y reproducible de cuantización SmoothQuant con `compressed-tensors` sobre un transformer pequeño, útil en cursos de eficiencia de modelos.
-- Servicio de inferencia de bajo coste: al ser un modelo de 109 M de parámetros, cabe en CPU y en GPUs de gama baja, adecuado para endpoints con alto volumen y presupuesto ajustado.
-- Pruebas de integración del ecosistema NeuralOps: validar que la carga vía `load_surgeried_model` y la reconstrucción con `compress_model` funcionan en un entorno de CI.
+- Análisis de opiniones en inglés para productos o reseñas: el modelo devuelve una etiqueta binaria por texto, adecuado para clasificar volúmenes moderados de reseñas cortas con un coste de cómputo bajo (109 M de parámetros).
+- Filtrado previo en pipelines de datos: como clasificador rápido para separar menciones positivas y negativas antes de un modelo mayor, aprovechando que la cuantización W8A8 reduce el coste de memoria y cómputo en inferencia.
+- Evaluación de técnicas de compresión: sirve como referencia reproducible para comparar SmoothQuant frente a otros compresores del zoo de NeuralOps sobre una tarea con métrica bien definida (exactitud en SST-2).
+- Monitorización de satisfacción en encuestas abiertas en inglés: clasificación por lotes de respuestas de texto libre con un modelo MIT sin restricciones de uso comercial.
+- Línea base en investigación académica: punto de partida para experimentos de cuantización o destilación sobre BERT-Base en GLUE SST-2, con un profesor documentado al 91,63 %.
+- Docencia y demostraciones de cuantización: ejemplo mínimo para explicar cómo se reconstruye un modelo comprimido con `compress_model` y se carga un state dict con `strict=False`.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`):
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| GLUE SST-2 (validation, 872 muestras) | Accuracy | 91,74 % |
-| GLUE SST-2 (teacher baseline) | Accuracy | 91,63 % |
-| Delta frente al profesor | Accuracy | +0,11 % |
-
-Evaluación multi-rank declarada (todos los ranks dan el mismo resultado, ratio 1,00x):
-
-| Rank (k) | Ratio fisico | Parametros comprimidos | Zero-shot Acc | Healed Acc |
+| Modelo | Dataset | Split | Métrica | Valor |
 |---|---|---|---|---|
-| 256 | 1,00x | 109.483.778 (-0,0 %) | 91,74 % | 91,74 % |
-| 128 | 1,00x | 109.483.778 (-0,0 %) | 91,74 % | 91,74 % |
-| 64 | 1,00x | 109.483.778 (-0,0 %) | 91,74 % | 91,74 % |
-| 32 (empaquetado) | 1,00x | 109.483.778 (-0,0 %) | 91,74 % | 91,74 % |
+| bert-comp-smoothquant-sst2 | GLUE SST-2 | validation | Accuracy | 91,74 % |
+| Profesor (BERT-Base SST-2, referencia del autor) | GLUE SST-2 | validation | Accuracy | 91,63 % |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Evaluación multi-rango reportada por el autor (RTX 3090, 872 muestras de validación):
+
+| Rank (k) | Ratio físico | Parámetros comprimidos (reducción) | Acc. zero-shot | Acc. tras healing | Delta vs profesor (91,63 %) |
+|---|---|---|---|---|---|
+| 256 | 1,00x | 109.483.778 (-0,0 %) | 91,74 % | 91,74 % | +0,11 % |
+| 128 | 1,00x | 109.483.778 (-0,0 %) | 91,74 % | 91,74 % | +0,11 % |
+| 64 | 1,00x | 109.483.778 (-0,0 %) | 91,74 % | 91,74 % | +0,11 % |
+| 32 (checkpoint publicado) | 1,00x | 109.483.778 (-0,0 %) | 91,74 % | 91,74 % | +0,11 % |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,5-1 GB en FP32 (109 M de parámetros, ~437 MB de pesos) y menos de 0,5 GB en FP16 o int8.
-- GPU recomendadas: cualquier GPU moderna sirve; RTX 3090 fue la usada por el autor para la evaluación. También funciona en T4, RTX 3060, RTX 4090 y GPUs integradas.
-- Cabe holgadamente en GPU de consumo e incluso en CPU: el repo ocupa 0,3 GB.
-- Opciones de despliegue: PyTorch + Transformers con reconstrucción vía NeuralOps, o exportación a ONNX Runtime / TorchScript para servir. No se documenta soporte nativo de vLLM, TGI ni llama.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un encoder de 12 capas y 512 tokens máximos, se espera un throughput alto en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: alrededor de 0,3-0,5 GB en FP32 para los pesos (291 MB de checkpoint) más las activaciones; con cuantización W8A8 el consumo de memoria de pesos baja aproximadamente a la mitad del equivalente FP32.
+- GPU recomendadas: cualquier GPU con 1 GB o más de VRAM es suficiente; el autor evaluó en NVIDIA GeForce RTX 3090 (24 GB), pero es sobredimensionada para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090, etc.), e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: PyTorch con `transformers` (`BertForSequenceClassification`) más la librería `neuralops` para reconstruir la topología comprimida; el autor no documenta soporte para vLLM, llama.cpp, Ollama ni TGI. La API `neuralops.hub.load_surgeried_model` permite carga en una línea.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tahamajs/bert-comp-smoothquant-sst2 | 109,5 M | 512 | 91,74 % (declarado) | MIT | Hugging Face |
-| google-bert/bert-base-uncased | 109,5 M | 512 | ~92-93 % tras fine-tuning (referencia habitual) | Apache 2.0 | Hugging Face |
-| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 | ~91 % (referencia habitual) | Apache 2.0 | Hugging Face |
-| textattack/bert-base-uncased-SST-2 | 109,5 M | 512 | ~92 % (referencia habitual) | Apache 2.0 | Hugging Face |
+| bert-comp-smoothquant-sst2 (este) | 109.483.778 | no disponible | 91,74 % (autor) | MIT | Hugging Face, librería `neuralops` |
+| google-bert/bert-base-uncased (base, sin ajuste SST-2) | 109.483.778 | 512 tokens (estándar) | no disponible | Apache 2.0 | Hugging Face, `transformers` |
+| BERT-Base ajustado en SST-2 (profesor de referencia del autor) | 109.483.778 | 512 tokens (estándar) | 91,63 % (autor) | Apache 2.0 (modelo base) | Hugging Face |
 
-Las cifras de los modelos comparativos son referencias habituales de la comunidad y no se han verificado en esta ficha; se incluyen solo como orientación. La ventaja diferencial de este checkpoint no es la precisión sino su integración con el pipeline NeuralOps y su rol como baseline reproducible de compresión.
+La comparativa con otros clasificadores SST-2 de terceros (RoBERTa, DeBERTa, DistilBERT) no está disponible en la información proporcionada. En términos de licencia, MIT es más permisiva que Apache 2.0 en cuanto a obligaciones de atribución, aunque ambas permiten uso comercial.
 
 ## Limitaciones y advertencias
 
-- El ratio de compresión declarado es 1,00x: el checkpoint no reduce parámetros respecto al profesor, por lo que el beneficio de eficiencia es nulo pese a la etiqueta "smoothquant". Conviene verificar el tamaño real de los pesos antes de asumir ganancias de memoria.
-- La cuantización W8A8 de SmoothQuant no se refleja de forma evidente en el formato de pesos empaquetado (`pytorch_model.bin`); puede requerir reconstrucción con el pipeline NeuralOps para aprovecharse.
-- Entrenado exclusivamente en inglés y en el dominio de reseñas de cine (SST-2); el rendimiento fuera de ese dominio puede degradarse notablemente.
-- Riesgo de alucinación bajo en clasificación, pero el modelo puede asignar sentimiento con alta confianza a entradas ambiguas, sarcásticas o fuera de distribución.
-- Sesgos heredados de BERT-base-uncased y del corpus SST-2 (reseñas de cine en inglés, predominantemente de una época concreta).
-- Licencia MIT para el checkpoint, pero el modelo base google-bert/bert-base-uncased está bajo Apache 2.0; conviene revisar ambas al uso comercial.
-- La model card declara `verified: false` en el resultado de accuracy; no hay validación independiente del 91,74 %.
-- El resultado idéntico en los cuatro ranks evaluados sugiere que la compresión no está actuando de forma efectiva o que la métrica no discrimina; tratar las cifras multi-rank con cautela.
-- Dependencia del ecosistema NeuralOps (`neuralops`, `compressed-tensors`) para la carga canónica; sin él, la integración con Transformers estándar puede requerir trabajo adicional.
+- El checkpoint no reduce parámetros físicos (ratio 1,00x, 0,0 % de ahorro): la etiqueta de "compresión" es metodológica y no implica un modelo más pequeño que el BERT-Base original.
+- Solo admite inglés y clasificación binaria de sentimiento; no es apto para otras tareas sin reentrenamiento de la cabeza.
+- Riesgo de alucinación no aplicable como modelo generativo, pero sí hay riesgo de clasificaciones erróneas en textos ambiguos, sarcásticos o de dominio distinto a SST-2 (reseñas de películas).
+- Los resultados de benchmarks están declarados por el autor con `verified: false`; conviene reproducirlos antes de usarlos como referencia en producción.
+- La carga requiere la librería `neuralops` y reconstruir la topología de compresión antes de aplicar el state dict con `strict=False`; no es un checkpoint estándar de `transformers` cargable directamente.
+- No se documentan sesgos específicos más allá de los conocidos en BERT-Base uncased (sesgos de género, raza y dominio del corpus de entrenamiento original).
+- Licencia MIT: permite uso comercial sin restricciones relevantes, pero el modelo base `google-bert/bert-base-uncased` tiene licencia Apache 2.0, cuyas condiciones de atribución deben respetarse igualmente.
+- Sin soporte documentado para cuantizaciones GGUF ni para motores de inferencia de alto rendimiento (vLLM, TGI, llama.cpp); el despliegue en producción queda limitado a PyTorch.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahamajs/bert-comp-smoothquant-sst2
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del compresor SmoothQuant: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/smoothquant.py
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
+- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
+- Licencia MIT del proyecto: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementación de SmoothQuantCompressor: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/smoothquant.py
 - Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue

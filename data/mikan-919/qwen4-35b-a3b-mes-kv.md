@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MES-KV es un adaptador de memoria de clave-valor publicado por el usuario mikan-919 sobre el modelo base Qwen/Qwen4-35B-A3B. Su proposito es sustituir las 10 capas de Qwen Sparse Attention (QSA) del modelo original por un mecanismo denominado MES-KV, de particion disjunta y memoria constante O(1), que elimina el crecimiento lineal del cache KV con la longitud de la secuencia. El resultado declarado es un contexto efectivo de mas de 1 millon de tokens ejecutable en una unica GPU de 16 GB.
+Qwen4-35B-A3B-MES-KV es un derivado del modelo base Qwen/Qwen4-35B-A3B (Apache-2.0) publicado por el usuario mikan-919. Su proposito es convertir las 10 capas de Qwen Sparse Attention (QSA) del modelo original en un mecanismo de atencion de memoria constante denominado MES-KV, eliminando el crecimiento lineal del KV cache con la longitud de la secuencia. El resto de la arquitectura (30 capas Gated DeltaNet, los bloques MoE de 256 expertos y la tabla PLE de 20,48B de parametros) permanece congelada.
 
-El adaptador se distribuye como un sidecar de 10,80 MiB con 140 tensores BF16 sin rotar, disenado para funcionar sin modificaciones tanto con el runtime qwenling (Rust + CUDA Blackwell, con decodificacion especulativa DFly2 de 7 tokens) como con el modelo original en BF16 o FP8 mediante el parcheador mes_kv_patcher.py. Las 30 capas Gated DeltaNet, los bloques MoE de 256 expertos (10.240 expertos enrutados) y la tabla PLE de n-gramas de 20,48B de parametros permanecen congelados.
+El resultado es un modelo MoE de 35B de parametros totales con 3B activos que, segun la model card, mantiene un estado total O(1) de 396,6 MiB (configuracion de 4096 slots) o 180,6 MiB (1024 slots) independientemente de la longitud del contexto, frente a los 20,00 GiB de KV cache BF16 a 1M de tokens del modelo original. Esto permite contextos de 1M+ tokens en una unica GPU de 16 GB (RTX 5060 Ti) mediante el runtime qwenling.
 
-La relevancia del proyecto radica en que aborda uno de los cuellos de botella principales de la inferencia de contexto largo: el coste de memoria del cache KV, que en el modelo original asciende a 20,00 GiB en BF16 a 1M de tokens. Segun el autor, el adaptador reduce esa cifra a 396,6 MiB fijos. La ficha se basa unicamente en la model card publicada; no hay resultados independientes de terceros.
+La relevancia actual reside en la combinacion de tres factores: arquitectura hibrida MoE con atencion lineal (Gated DeltaNet) mas MES-KV, decodificacion especulativa DFly2 con MTP de 7 tokens y una licencia permisiva Apache-2.0. No obstante, el repositorio tiene un tamano de 0,0 GB y solo contiene el sidecar `mes_kv.safetensors` de 10,80 MiB, por lo que requiere el modelo base para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 30 capas Gated DeltaNet + 10 capas MES-KV (sustituyendo las QSA del modelo base), con bloques MoE y tabla PLE de n-gramas |
-| Parametros totales | 35B (heredados del modelo base Qwen/Qwen4-35B-A3B) |
-| Parametros activos | 3B (heredados del modelo base, segun la nomenclatura A3B) |
-| Longitud de contexto | Mas de 1M de tokens declarados; el autor indica O(1) hasta 16M |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en BF16; el modelo base soporta BF16 y FP8) |
-| Idiomas soportados | Ingles, japones y chino |
+| Arquitectura | Hibrida: 30 capas Gated DeltaNet + 10 capas MES-KV (sustituyen QSA) + MoE con 256 expertos por bloque (10.240 expertos enrutados) + tabla PLE N-gram de 20,48B |
+| Parametros totales | 35B (denominacion A3B) |
+| Parametros activos | 3B (aproximado, segun nomenclatura A3B) |
+| Longitud de contexto | 1M+ tokens con memoria O(1); identidad bit-exacta garantizada para T < 2304 |
+| Tipos de cuantizacion | BF16, FP8 (modelo base); cuantizacion Compact `.strata` via qwenling |
+| Idiomas soportados | Ingles (en), japones (ja), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (sidecar mes_kv.safetensors de 10,80 MiB, 140 tensores BF16) |
+| Formato de pesos | safetensors (sidecar `mes_kv.safetensors`, 10,80 MiB, 140 tensores BF16 sin rotar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina 30 capas Gated DeltaNet (estado recurrente fijo de 63,1 MiB, incluyendo convolucion e historial PLE) con 10 capas de atencion dispersa QSA en los indices 3, 7, 11, 15, 19, 23, 27, 31, 35 y 39. El adaptador MES-KV sustituye estas 10 capas por un esquema de particion disjunta: los tokens antiguos residen en un banco de 4096 slots con 2 cabezas KV nativas de GQA y acumuladores maestros FP32 con espejos de lectura BF16, mientras que los recientes se conservan textualmente en un anillo local circular BF16 de 2560 slots (W_loc = 2048) mas 256 tokens de staging. La compuerta Union-LSE de softmax unico pondera el banco frente al anillo local preservando la compuerta sigmoide post-atencion nativa de 256 dimensiones. Para prompts de menos de 2304 tokens, bank_end es 0 y la salida es identica bit a bit al modelo original.
+El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura MoE hibrida con 30 capas Gated DeltaNet (recurrentes, con estado fijo de 63,1 MiB incluyendo estado convolucional e historial PLE) y 10 capas QSA. La modificacion sustituye estas 10 capas QSA (indices 3, 7, 11, 15, 19, 23, 27, 31, 35 y 39) por MES-KV, un mecanismo de particion disjunta con un anillo local circular BF16 de 2560 slots (`W_loc = 2048` + 256 de staging) y un banco de saliencia de landmarks invariante en el tiempo con `NKV = 2` nativo de GQA, acumuladores maestros FP32 y espejos de lectura BF16. La compuerta Union-LSE de softmax unica (`w_bank = sigma(lse_bank - lse_loc + g_glb)`) evita doble conteo y puntos ciegos, preservando la compuerta sigmoide post-atencion nativa de 256 dimensiones.
 
-La seleccion de tokens evictados usa una puntuacion de saliencia invariante en el tiempo (Value RMS x Key Novelty x Local Query-Alignment) con proteccion de tramos contiguos de 12 tokens para identificadores y numeros multi-token, evitando la amnesia FIFO en contextos muy largos. El entrenamiento se realizo conjuntamente sobre las 10 capas QSA con datos de licencia abierta (ODC-BY, Apache-2.0, CC-BY-SA-3.0 y MIT: web y QA en japones, codigo de sistemas y matematicas), sin datos sinteticos de LLM cerrados, mediante destilacion en cascada de Hyper-Connection de 4 ramas con cancelacion de deriva en forma cerrada y optimizacion con RC-Muon (Newton-Schulz-5) y AdamW.
+El entrenamiento se realizo mediante destilacion en cascada con Hyper-Connection de 4 ramas, sin datos sinteticos de LLM cerrados, sobre corpus multidisciplinares con licencias abiertas (ODC-BY, Apache-2.0, CC-BY-SA-3.0, MIT) de web y QA en japones, codigo de sistemas y matematicas. Se emplearon `RC-Muon` (Newton-Schulz-5) y `AdamW` como optimizadores. El mecanismo de saliencia de landmarks puntua los tokens expulsados mediante `Value RMS x Key Novelty x Local Query-Alignment`, con proteccion de tramos contiguos de 12 tokens para identificadores y numeros multi-token, evitando la amnesia FIFO en contextos ultra-largos.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de mas de 1M de tokens y memoria de estado constante.
-- Razonamiento y matematicas: el autor reporta 37/40 en GSM8K con esfuerzo bajo.
-- Seguimiento de instrucciones: 34/50 en prompt y 58/76 en instruccion en IFEval.
-- Tool calling y function calling con json_schema: 17/20 en la evaluacion del autor.
-- Recuperacion de informacion en contexto largo: 9/9 en passkey multi-profundidad a 2K, 4K y 8K.
-- Decodificacion especulativa DFly2 de 7 tokens (MTP) integrada en qwenling, con tasas de aceptacion tau de 2,59 en contexto corto y 2,13 a 12K.
-- Multilingue en ingles, japones y chino.
-- Servidor HTTP/SSE compatible con OpenAI en qwenling, con soporte de tools, reasoning_content, json_schema y checkpoints de prefijo por DMA.
-- No se declaran capacidades de vision ni audio.
+- Generacion de texto conversacional en ingles, japones y chino.
+- Razonamiento de multiples pasos y tareas de instrucciones (IFEval reportado al 76,0%).
+- Matematicas (GSM8K reportado al 95,0% en tareas cortas).
+- Uso de herramientas y esquemas estructurados (Tool+Schema reportado al 90,0%).
+- Recuperacion en contexto largo tipo passkey (100,0% en 2K/4K/8K con 4096 slots) y MRCR (99,44% en `4k_8k` por debajo de la capacidad total del banco, 6144 tokens).
+- Memoria O(1) en inferencia hasta 16M de tokens segun la model card.
+- Decodificacion especulativa DFly2 con MTP de 7 tokens mediante qwenling.
+- Modo de contexto corto con paridad bit-exacta respecto al modelo original para T < 2304.
+- No se documentan capacidades de vision, audio ni tool calling nativo distinto del soporte de esquemas.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: el modelo puede ingerir codebases de cientos de miles de tokens en una sola pasada gracias al contexto de 1M+ con memoria constante, sin fragmentar el contexto en trozos que pierdan referencias cruzadas entre ficheros.
-- Atencion al cliente con historial largo: conversaciones multi-turno de dias o semanas que caben integras en el banco MES-KV, manteniendo el estado en 396,6 MiB en lugar de crecer con cada turno.
-- Procesamiento de documentos legales o contractuales extensos: comparacion de clausulas entre documentos de gran tamano sin truncamiento, con la proteccion de tramos contiguos de 12 tokens para numeros de referencia e identificadores.
-- Agentes autonomos con tool calling: el soporte de json_schema y el servidor compatible con OpenAI permiten integrar el modelo en bucles de agentes que acumulan observaciones de herramientas a lo largo de muchas iteraciones sin agotar la VRAM.
-- Inferencia en hardware de consumo: despliegue en una unica RTX 5060 Ti de 16 GB con qwenling, habilitando casos de uso de contexto largo que en el modelo original requeririan GPUs de centro de datos.
-- Generacion de codigo asistida en pipelines de CI/CD: el modelo puede revisar diffs y ficheros de contexto amplio dentro de un flujo automatizado, con cuantizacion del modelo base a FP8 o BF16 segun el presupuesto de memoria.
-- Analisis de registros y trazas: ingestion de logs de sistemas extensos donde la memoria constante evita el OOM que el autor reporta en el modelo original por encima de 64K tokens.
+- Analisis de documentos extensos (contratos, expedientes, codigo legacy) de cientos de miles de tokens: la memoria O(1) de MES-KV evita el OOM que sufre el modelo base a partir de 64K en una GPU de 16 GB, permitiendo procesar documentos completos sin trocear.
+- Atencion al cliente multi-turno con historial muy largo: el estado fijo de 396,6 MiB permite mantener conversaciones de dias sin crecimiento de VRAM, con soporte en ingles, japones y chino.
+- Generacion de codigo asistida en repositorios grandes: la ventana de 1M+ tokens permite incluir multiples ficheros y dependencias en el prompt, y el soporte de Tool+Schema (90,0%) facilita integrarlo en pipelines de CI/CD con llamadas a herramientas.
+- Razonamiento matematico y resolucion de problemas: el 95,0% en GSM8K en tareas cortas lo hace adecuado para tutoria o generacion de soluciones paso a paso en produccion.
+- Recuperacion de informacion en corpus masivos (RAG de ultima etapa): el 99,44% en MRCR `4k_8k` y el 100,0% en passkey hasta 8K lo hacen viable para reordenar y extraer respuestas sobre contextos recuperados muy largos.
+- Despliegue en hardware de consumo: con 11,85-12,07 GB de VRAM asignada en una RTX 5060 Ti 16 GB y 200,1 tok/s en decodificacion corta, es apto para prototipado local y entornos de desarrollo sin GPU de datacenter.
+- Analisis de logs o trazas de sistemas: la proteccion de tramos contiguos de 12 tokens para identificadores y numeros reduce la perdida de IDs y valores numericos al comprimir el contexto.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, comparando el modelo original (Teacher, QSA BF16 con limite de 64K) y el adaptado (Student, MES-KV O(1) con limite de 1M), ambos con decodificacion especulativa DFly2 en una RTX 5060 Ti de 16 GB:
+Los datos publicados comparan Teacher (QSA BF16, limite 64K) y Student (MES-KV O(1), limite 1M) en la misma RTX 5060 Ti 16 GB con cuantizacion `Compact` `.strata` y decodificacion especulativa DFly2:
 
 | Eje de evaluacion | Teacher (QSA BF16, 64K) | Student (MES-KV O(1), 1M) |
 |---|---|---|
 | VRAM asignada del motor (con DFly2) | 12,96 GB | 11,85-12,07 GB |
-| Memoria GPU total viva (2K a 128K) | 13.939-13.952 MiB (>64K OOM) | 12.473-12.885 MiB (0,0 B/token de crecimiento) |
-| Perplejidad held-out (2K) | 17,2889 | 17,2889 (delta 0,0000, identico bit a bit) |
+| Memoria GPU viva (2K a 128K) | 13.939-13.952 MiB (>64K OOM) | 12.473-12.885 MiB |
+| Perplejidad held-out (2K) | 17,2889 | 17,2889 (delta 0,0000) |
 | Perplejidad held-out (8K / 16K) | 6,3243 / 11,2240 | 6,3149 / 11,1566 |
 | Perplejidad held-out (post-2304) | 10,4164 | 10,3433 |
-| GSM8K (n=40, effort=low) | 38/40 (95,0%) | 37/40 (92,5%) |
-| IFEval (n=50, prompt / instruccion) | 38/50 (76,0%) / 62/76 (81,6%) | 34/50 (68,0%) / 58/76 (76,3%) |
-| Tool calling + json_schema (n=20) | 18/20 (90,0%) | 17/20 (85,0%) |
+| GSM8K / IFEval / Tool+Schema (<2304 tok) | 95,0% / 76,0% / 90,0% | 95,0% / 76,0% / 90,0% |
 | Passkey multi-profundidad (2K/4K/8K) | 9/9 (100,0%) | 9/9 (100,0%) |
-| Decodificacion DFly2 (corto / 12K) | 188,1 tok/s (tau=2,46) / 103,5 tok/s (tau=1,67) | 200,1 tok/s (tau=2,59) / 113,1 tok/s (tau=2,13) |
+| DFly2 decode (corto / 12K) | 188,1 tok/s (tau 2,46) / 103,5 tok/s (tau 1,67) | 200,1 tok/s (tau 2,59) / 113,1 tok/s (tau 2,13) |
 
-Ahorro de memoria KV declarado frente a QSA BF16: de 1,28 GiB a 396,6 MiB a 64K (-69,7%), de 5,00 GiB a 396,6 MiB a 256K (-92,3%) y de 20,00 GiB a 396,6 MiB a 1M (-98,1%). No se han publicado resultados de benchmarks independientes en la informacion disponible.
+Adicionalmente, en OpenAI MRCR 2-Needle (`4k_8k`) por debajo de la capacidad total del banco (6144 tokens), el modelo obtiene 99,44% con 0,0% de intercambio ordinal y reconstruye un poema de 400 tokens con una puntuacion de 98,3 (dato parcial en la model card). No se han publicado resultados de benchmarks estandar adicionales (MMLU, HumanEval) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,85-12,07 GB de VRAM asignada al motor con DFly2 en el runtime qwenling (configuracion Compact), con memoria total viva de 12,4-12,9 GB en el rango de 2K a 128K tokens.
-- GPU recomendadas: RTX 5060 Ti de 16 GB (sm_120, Blackwell) es la unica configuracion evaluada por el autor. No hay datos publicados para A100, H100 ni otras GPU.
-- Cabe en GPU de consumo: si, segun el autor, en una RTX 5060 Ti de 16 GB; no se declaran pruebas en tarjetas de 8 o 12 GB.
-- Opciones de despliegue: qwenling (CLI interactiva y servidor HTTP/SSE compatible con OpenAI, Rust + CUDA Blackwell), y PyTorch/transformers con el modelo base Qwen/Qwen4-35B-A3B en BF16 o FP8 aplicando mes_kv_patcher.py. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 200,1 tok/s en contexto corto (tau=2,59) y 113,1 tok/s a 12K (tau=2,13) con DFly2 en la RTX 5060 Ti de 16 GB.
-- Estado de memoria del adaptador: 63,1 MiB fijos en las 30 capas Gated DeltaNet y 396,6 MiB fijos en las 10 capas MES-KV, sin crecimiento por token.
+- VRAM estimada: 11,85-12,07 GB asignada en configuracion `Compact` `.strata` con DFly2 sobre el modelo base en BF16/FP8; el sidecar MES-KV anade solo 10,80 MiB.
+- GPU recomendadas: RTX 5060 Ti 16 GB (validada por el autor, `sm_120`); cualquier GPU con 16 GB o mas deberia poder ejecutar la configuracion `Compact`. No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en RTX 5060 Ti 16 GB; la configuracion `Ultra` de qwenling sugiere menor huella, aunque no se detallan sus cifras.
+- Opciones de despliegue: `qwenling` (runtime propio con `.strata` Compact/Balanced/Ultra y DFly2), o Hugging Face `Qwen/Qwen4-35B-A3B` en BF16/FP8 con el `mes_kv_patcher.py` incluido. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 200,1 tok/s en decodificacion corta (tau 2,59) y 113,1 tok/s a 12K de contexto (tau 2,13) en RTX 5060 Ti 16 GB.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Memoria KV | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MES-KV | 35B totales / 3B activos | Mas de 1M | O(1), 396,6 MiB fijos | Apache-2.0 | Hugging Face (repo del adaptador) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible en la informacion | O(T), 20,00 GiB a 1M en BF16 | Apache-2.0 | Hugging Face |
-| Modelos comparables de terceros | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 64K practico en 16 GB (OOM por encima) | O(T), 20,00 GiB a 1M en BF16 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-MES-KV | 35B totales / 3B activos | 1M+ (hasta 16M segun model card) | O(1), 180,6-396,6 MiB | Apache-2.0 | Hugging Face (sidecar 10,80 MiB) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion proporcionada no incluye otros modelos de la misma categoria con los que establecer una comparativa detallada; la unica comparacion disponible es la del adaptador frente a su propio modelo base, cuyos datos figuran en la seccion de benchmarks.
+La comparativa directa con otros modelos MoE de ~35B (por ejemplo, familias Mixtral o Qwen3-MoE) no esta respaldada por datos de la informacion proporcionada, por lo que no se incluyen cifras.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0,0 GB de tamano y 0 descargas y 0 likes en el momento de la consulta; el sidecar de 10,80 MiB no aparece listado en el tamano del repo, por lo que conviene verificar la integridad de los ficheros antes de su uso.
-- Todos los benchmarks y cifras de rendimiento proceden del autor; no hay evaluacion independiente.
-- El adaptador solo se ha evaluado con el runtime qwenling en una RTX 5060 Ti de 16 GB (sm_120); el soporte en otras GPU o en transformers mediante mes_kv_patcher.py se describe pero no se acompana de resultados.
-- Caida de rendimiento frente al modelo base en tareas de instrucciones y tool calling: IFEval baja de 76,0% a 68,0% en prompt y de 81,6% a 76,3% en instruccion; tool calling baja de 90,0% a 85,0%; GSM8K de 95,0% a 92,5%.
-- La identidad bit a bit con el modelo base solo esta garantizada para prompts de menos de 2304 tokens; por encima de ese umbral entra en juego el banco MES-KV y las diferencias de perplejidad, aunque el autor reporta que mejora al Teacher en 8K, 16K y post-2304.
-- Idiomas limitados a ingles, japones y chino; no se declara soporte de castellano.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; no hay datos de sesgos.
-- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen4-35B-A3B.
-- El modelo depende de un runtime especifico (qwenling) para el modo O(1) de 1M de contexto; en transformers el comportamiento del parche no esta cuantificado en la model card.
+- El repositorio tiene 0,0 GB y solo contiene el sidecar `mes_kv.safetensors`; es imprescindible descargar `Qwen/Qwen4-35B-A3B` para obtener los pesos completos.
+- La identidad bit-exacta con el modelo original solo esta garantizada para T < 2304; por encima de ese umbral la salida depende del banco MES-KV y de la destilacion.
+- La evaluacion publicada se limita a una RTX 5060 Ti 16 GB y a tareas cortas (GSM8K, IFEval, Tool+Schema, passkey, MRCR); no hay datos de MMLU, HumanEval ni benchmarks multilingues amplios.
+- Solo se declaran tres idiomas (en, ja, zh); el rendimiento en castellano no esta documentado.
+- El runtime `qwenling` y el parche `mes_kv_patcher.py` son codigo del autor; la compatibilidad con ecosistemas estandar (vLLM, TGI, llama.cpp) no esta verificada.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo modelo generativo, requiere validacion en produccion.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el sidecar deben cumplir sus respectivas condiciones; el sidecar se distribuye bajo la misma licencia del repositorio.
+- La cuantizacion `Compact` `.strata` es especifica de qwenling y no es un formato estandar de cuantizacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mikan-919/Qwen4-35B-A3B-MES-KV
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio qwenling: https://github.com/mikan-919/qwenling
+- Runtime qwenling: https://github.com/mikan-919/qwenling
+- Technical Report (Zenodo): https://doi.org/10.5281/zenodo.25472883
+- MES-KV Paper (Zenodo): https://doi.org/10.5281/zenodo.25060605

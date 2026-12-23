@@ -2,110 +2,105 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-12B-it-tt-model es un paquete de despliegue (bundle) para ejecutar el modelo google/gemma-4-12B-it sobre aceleradores Tenstorrent Blackhole, concretamente en las placas P150 (un chip) y P300 (dos chips en tensor paralelo TP2). No es un modelo entrenado desde cero: es una integración de inferencia que carga los pesos cuantizados en bfp4 desde Xylolabs/gemma-4-12B-it-Tenstorrent-Tensix y los sirve mediante un servidor HTTP compatible con la API de OpenAI, construido sobre tensix-runner, tensix-kernels y ttnn 0.83.0.
+`Xylolabs/gemma-4-12B-it-tt-model` es un bundle de despliegue que empaqueta el modelo `google/gemma-4-12B-it` cuantizado en formato bfp4 (bloque de punto flotante de 4 bits) para ejecutarse sobre aceleradores Tenstorrent Blackhole. Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y combina scripts de despliegue, un servidor HTTP compatible con la API de OpenAI y pesos precuantizados alojados en el repositorio `Xylolabs/gemma-4-12B-it-Tenstorrent-Tensix`.
 
-El interés de esta ficha radica en que documenta una alternativa de hardware no NVIDIA para servir un modelo denso de 12B parámetros con cuantización de 4 bits empaquetada, orientada a entornos de borde y estaciones de trabajo con TT-QuietBox 2. Las cifras publicadas por el autor indican 44,48 tokens/s de decodificación en P150 y 59,03 tokens/s en P300 con batch 1, con un consumo de 73,3 W y 121,0 W respectivamente.
+El modelo base es un transformer denso de 12.000 millones de parametros, instruido, con soporte de tool calling. El bundle resuelve un problema muy concreto: llevar la inferencia de un LLM de 12B a hardware Tenstorrent Blackhole (P150 de un chip y P300 de dos chips en TP2) mediante el runtime `ttnn` 0.83.0, `tensix-runner` y `tensix-kernels`, sin necesidad de GPU NVIDIA. Es relevante ahora porque amplia el ecosistema de inferencia mas alla de CUDA, con cifras medidas de throughput de decodificacion de 44,48 tokens/s en un chip y 57,71 tokens/s en dos chips.
 
-La relevancia actual es doble: por un lado, amplía el ecosistema de inferencia más allá de CUDA; por otro, muestra un caso real de cuantización bfp4 (block floating point de 4 bits) aplicada a un modelo de la familia Gemma 4. El paquete está pensado para un único usuario y texto únicamente, con un contexto por defecto de 4.352 tokens.
+El bundle esta pensado para un unico usuario (`max_num_seqs: 1`) y contexto por defecto de 4.352 tokens, por lo que su nicho es la evaluacion, el desarrollo local y despliegues de baja concurrencia sobre hardware Blackhole, no el serving de alta concurrencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base google/gemma-4-12B-it); inferencia sobre Tenstorrent Blackhole con tensix-runner y tensix-kernels |
-| Parametros totales | 12B (según el nombre del modelo base; no se detalla desglose en la información disponible) |
+| Arquitectura | Transformer denso (modelo base `google/gemma-4-12B-it`); bundle de inferencia sobre Tenstorrent Blackhole con `ttnn` 0.83.0 |
+| Parametros totales | 12.000 millones (segun el nombre del modelo base) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4.352 tokens por defecto en este bundle (contexto máximo del modelo base: no disponible) |
-| Tipos de cuantizacion | bfp4 empaquetado (bfp4-packed) para pesos en dispositivo |
+| Longitud de contexto | 4.352 tokens por defecto en este bundle |
+| Tipos de cuantizacion | bfp4 (bloque de punto flotante de 4 bits, "bfp4-packed"); pesos precuantizados en `Xylolabs/gemma-4-12B-it-Tenstorrent-Tensix` |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (scripts y servidor del bundle; los pesos conservan la licencia upstream apache-2.0) |
-| Formato de pesos | Pesos cargados desde Xylolabs/gemma-4-12B-it-Tenstorrent-Tensix (revisión 64fc328c87c6); formato exacto de fichero no disponible |
-| Hardware objetivo | Tenstorrent Blackhole P150 (1 chip) y P300 (2 chips, TP2); TT-QuietBox 2 (p300c, 125 W TDP por chip) |
-| Software requerido | Linux x86_64, TT-KMD >= 2.11, ttnn 0.83.0, SFPI 7.96.0, tt-model-manager |
-| Interfaz de servicio | Servidor HTTP compatible con OpenAI en el puerto 20000 |
-| Modo de decodificación | Decodificación greedy en dispositivo por defecto; MTP desactivado en las mediciones publicadas |
-| Batch máximo | 1 (max_num_seqs: 1) |
+| Licencia | Apache-2.0 (scripts y servidor); pesos con licencia upstream Apache-2.0 |
+| Formato de pesos | Pesos Tenstorrent/Tensix precuantizados en bfp4, cargados desde `Xylolabs/gemma-4-12B-it-Tenstorrent-Tensix` (commit `64fc328c87c6`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es google/gemma-4-12B-it, un transformer denso de 12.000 millones de parámetros de la familia Gemma 4 en su variante instruction-tuned. Esta ficha no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base; esos datos corresponden a la documentación de Google y no están disponibles en la información proporcionada.
+El modelo base `google/gemma-4-12B-it` es un transformer denso de 12B parametros en version instruida (it). La model card de este bundle no documenta la arquitectura interna del modelo base, ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo RLHF, DPO u otras tecnicas de alineacion. Tampoco se detalla el proceso de cuantizacion bfp4 mas alla de que se trata de un esquema de bloque de punto flotante de 4 bits empaquetado ("bfp4-packed") generado con el tooling `tensix-bfp-gptq` de Xylolabs.
 
-La contribución técnica de este repositorio es la capa de ejecución en hardware Tenstorrent. Los pesos se almacenan en bfp4 empaquetado, una representación de punto flotante en bloque de 4 bits que reduce la huella de memoria y el ancho de banda necesario en los Tensix cores. La inferencia se ejecuta con tensix-runner y tensix-kernels sobre ttnn 0.83.0, con decodificación trazada (plain traced decode) y sin decodificación especulativa multi-token (MTP off). El primer arranque compila los kernels TT-NN en la caché del bundle, y cada longitud de prompt nueva se compila una vez y queda cacheada. El despliegue en dos chips usa tensor paralelo (TP2) para repartir los pesos y aumentar el throughput.
+La innovacion tecnica relevante de este repositorio no esta en el modelo sino en el stack de despliegue: `tensix-runner` y `tensix-kernels` (commits fijados en `install.sh`), ejecutados sobre `ttnn` 0.83.0, con un servidor HTTP compatible con OpenAI. El bundle provisiona SFPI 7.96.0 en el entorno virtual si es necesario y compila kernels TT-NN en cache en el primer arranque (cada nueva longitud de prompt se compila una vez). La decodificacion en dispositivo es greedy por defecto y el modo MTP (multi-token prediction) esta desactivado en las mediciones publicadas ("plain traced decode").
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas del modelo base (lista de idiomas no disponible en esta información).
-- Razonamiento y respuesta a instrucciones, heredados del modelo base instruction-tuned.
-- Soporte de tool calling / function calling: el propio README incluye la comprobación `tt-model check --tools`.
-- Integración con clientes compatibles con la API de OpenAI mediante el servidor HTTP del bundle.
-- Ejecución en un chip (P150) o en dos chips en tensor paralelo (P300).
-- Decodificación greedy determinista en dispositivo por defecto.
-- Capacidades multimodales (visión, audio): no habilitadas en este bundle; el servicio es solo texto.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto en modo instruido (chat), con decodificacion greedy por defecto en dispositivo.
+- Tool calling / function calling: la model card incluye una comprobacion explicita (`tt-model check --tools`).
+- Razonamiento multi-turno dentro de la ventana de 4.352 tokens por defecto.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision y audio: no habilitados en este bundle ("Text-only serving; image and audio inputs are not enabled in this bundle").
+- Modo thinking: no disponible en la informacion proporcionada.
+- Servidor HTTP compatible con la API de OpenAI en el puerto 20000.
 
 ## Casos de uso
 
-- Asistente local en estación de trabajo con TT-QuietBox 2: el bundle expone un endpoint compatible con OpenAI en el puerto 20000, de modo que herramientas existentes (clientes de chat, SDK de OpenAI) pueden apuntar a `http://localhost:20000` sin cambios de código, con un consumo de 121 W en configuración P300.
-- Prototipado de agentes con tool calling: la comprobación `tt-model check --tools` valida el soporte de llamadas a funciones, lo que permite conectar el modelo a herramientas locales en flujos de un solo usuario y contexto de 4.352 tokens.
-- Evaluación de hardware alternativo a GPU: investigadores que comparan latencia y eficiencia energética entre aceleradores pueden usar las métricas publicadas (1,605 J/token en P150 y 2,050 J/token en P300) como referencia reproducible con ttnn 0.83.0.
-- Generación de código asistida en entornos aislados: al ejecutarse en hardware local sin dependencia de CUDA ni de servicios en la nube, es adecuado para entornos con requisitos de soberanía de datos, siempre que las tareas quepan en 4.352 tokens de contexto.
-- Servicio de resumen y extracción de información sobre documentos cortos: con batch 1 y contexto de 4.352 tokens, encaja en pipelines de procesamiento secuencial de fichas, correos o informes breves.
-- Banco de pruebas para cuantización bfp4: el repositorio permite medir el impacto de la cuantización de 4 bits empaquetada frente a los pesos originales del modelo base en tareas de generación y tool calling.
-- Demostraciones en ferias o entornos de borde: el bajo consumo (73,3 W en P150) y la ausencia de refrigeración de datacenter facilitan despliegues en cajas compactas como TT-QuietBox 2.
+- Evaluacion de hardware Tenstorrent Blackhole: el bundle permite levantar un endpoint compatible con OpenAI en un P150 o P300 y medir TTFT, throughput y consumo energetico con `tt-model check`, sin escribir kernels propios.
+- Prototipado de asistentes conversacionales de un solo usuario: con `max_num_seqs: 1` y 4.352 tokens de contexto, encaja en demos locales, cuadernos de investigacion y estaciones de trabajo individuales.
+- Pruebas de tool calling en pipelines de agentes: la comprobacion `tt-model check --tools` y el servidor compatible con OpenAI permiten integrar el modelo en frameworks de agentes para validar el flujo de llamadas a funciones antes de pasar a produccion.
+- Desarrollo de aplicaciones de texto en entornos sin GPU NVIDIA: al ejecutarse sobre Blackhole con Linux x86_64 y TT-KMD >= 2.11, sirve como alternativa para equipos con aceleradores Tenstorrent (por ejemplo, TT-QuietBox 2).
+- Benchmarking de cuantizacion bfp4: comparar la calidad de salida del modelo cuantizado a 4 bits frente al modelo base en tareas de generacion y tool calling, usando el mismo prompt y decodificacion greedy.
+- Generacion de codigo y texto tecnico en modo interactivo: el modelo base instruido de 12B es adecuado para autocompletado, resumenes y explicaciones de codigo en un entorno de desarrollo local, siempre que las peticiones quepan en 4.352 tokens.
+- Validacion de escalado en TP2: el comando `tt-model serve ... -- --chips 2` permite medir el escalado de dos chips (P300) frente a uno (P150) para planificar despliegues.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de rendimiento de inferencia (no de calidad de modelo). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Datos de rendimiento publicados en la model card (Blackhole p300c / TT-QuietBox 2, 125 W TDP por chip, batch 1, decodificacion trazada simple con MTP desactivado, `ttnn` 0.83.0, hwmon a 4 Hz):
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/token | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tokens/s) | tg (tokens/s) | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | p150 | 512 | 128 | 1 | 206,7 | 2.476,6 | 44,48 | 73,3 | 1,605 | 1 chip, bfp4-packed (tg512: 45,70; d4096: 43,36) |
 | p300 | 512 | 128 | 1 | 162,4 | 3.155,7 | 57,71 | 121,0 | 2,050 | 2 chips TP2, bfp4-packed (tg512: 59,03; d4096: 55,32) |
 
-Condiciones de medida: Blackhole p300c (TT-QuietBox 2, 125 W TDP por chip), batch 1, decodificación trazada simple (MTP desactivado), ttnn 0.83.0, monitorización hwmon a 4 Hz. El README indica además 59,03 tokens/s de decodificación estable en P300 TP2.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador obligatorio: al menos un chip Tenstorrent Blackhole. Perfiles soportados: P150 (1 chip) y P300 (2 chips, TP2). También se referencia TT-QuietBox 2 (p300c, 125 W TDP por chip).
-- VRAM: no aplica en el sentido habitual; los pesos bfp4 residen en la memoria del chip Blackhole. La memoria exacta por chip no está disponible en la información proporcionada.
-- GPU NVIDIA: no soportadas por este bundle; el despliegue es específico de Tenstorrent.
-- Sistema operativo y controladores: Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 (se aprovisiona automáticamente en el venv del bundle si es necesario).
-- Software de despliegue: tt-model-manager (`tt-model pull`, `tt-model serve`, `tt-model check`, `tt-model stop`), ttnn 0.83.0, tensix-runner y tensix-kernels. El servidor expone una API compatible con OpenAI.
-- Latencia y throughput publicados: TTFT de 206,7 ms (P150) y 162,4 ms (P300) con ISL 512 y OSL 128; throughput de prompt de 2.476,6 tok/s (P150) y 3.155,7 tok/s (P300); generación de 44,48 tok/s (P150) y 57,71 tok/s (P300).
-- Consumo: 73,3 W en P150 y 121,0 W en P300 en las condiciones de medida.
-- Primer arranque: compila kernels TT-NN en la caché del bundle; las longitudes de prompt nuevas se compilan una vez.
+- Acelerador Tenstorrent Blackhole obligatorio: al menos un chip (P150); configuracion de dos chips (P300, TP2) para mayor throughput.
+- Sistema operativo: Linux x86_64.
+- Driver: TT-KMD >= 2.11; SFPI 7.96.0 se provisiona automaticamente en el entorno virtual durante la instalacion si hace falta.
+- Runtime: `ttnn` 0.83.0, `tensix-runner` y `tensix-kernels` con commits fijados en `install.sh`.
+- VRAM: no aplica en el sentido de GPU NVIDIA; los pesos bfp4 se cargan en la memoria del chip Blackhole. La model card no publica el consumo de memoria del dispositivo.
+- No cabe en GPU de consumo (RTX 4090 y similares) con este bundle, porque el formato de pesos y los kernels son especificos de Tenstorrent.
+- Despliegue: `tt-model pull Xylolabs/gemma-4-12B-it-tt-model --with-weights`, `tt-model serve ... --port 20000`, `tt-model check`, `tt-model stop`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este bundle (aunque la etiqueta `vllm` aparece en los tags del repositorio).
+- Latencia y throughput: TTFT de 206,7 ms en P150 y 162,4 ms en P300 con ISL 512 y OSL 128; decodificacion de 44,48 tokens/s (P150) y 57,71 tokens/s (P300); 73,3 W y 121,0 W respectivamente; 1,605 y 2,050 J/token.
+- Primer arranque: compila kernels TT-NN en la cache del bundle; cada longitud de prompt nueva se compila una vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Hardware | Throughput (tg) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Xylolabs/gemma-4-12B-it-tt-model (P150) | 12B denso, bfp4 | 4.352 tokens (bundle) | 1 chip Blackhole | 44,48 tok/s | Apache-2.0 | Hugging Face, bundle para Tenstorrent |
-| Xylolabs/gemma-4-12B-it-tt-model (P300) | 12B denso, bfp4 | 4.352 tokens (bundle) | 2 chips Blackhole (TP2) | 57,71 tok/s | Apache-2.0 | Hugging Face, bundle para Tenstorrent |
-| google/gemma-4-12B-it | 12B denso | No disponible | GPU (no especificado en esta información) | No disponible | Apache-2.0 (según este bundle) | Hugging Face |
-| Xylolabs/gemma-4-12B-it-Tenstorrent-Tensix | 12B denso, bfp4 | No disponible | Tenstorrent | No disponible | Apache-2.0 (upstream) | Hugging Face (repositorio de pesos) |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/gemma-4-12B-it-tt-model | 12B (denso, bfp4) | 4.352 tokens (por defecto) | Apache-2.0 | Tenstorrent Blackhole P150 / P300 | Bundle de despliegue; 44,48-57,71 tokens/s de decodificacion |
+| google/gemma-4-12B-it | 12B (denso) | No disponible | Apache-2.0 (segun el bundle) | GPU NVIDIA / TPU | Modelo base sin cuantizar; referencia de calidad |
+| Xylolabs/gemma-4-12B-it-Tenstorrent-Tensix | 12B (denso, bfp4) | No disponible | Apache-2.0 | Tenstorrent Blackhole | Solo pesos; el bundle `tt-model` los consume |
 
-No se dispone de datos de rendimiento en GPU para el modelo base ni de otros bundles comparables en la información proporcionada, por lo que la comparación cuantitativa se limita a las dos configuraciones de hardware publicadas por el autor.
+No se dispone de datos de benchmarks de calidad para comparar el rendimiento del modelo cuantizado a bfp4 frente al modelo base ni frente a alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Solo texto: las entradas de imagen y audio no están habilitadas en este bundle, aunque el modelo base pueda soportarlas.
-- Servicio de un solo usuario (`max_num_seqs: 1`); no es adecuado para cargas concurrentes.
-- Contexto por defecto de 4.352 tokens, inferior al que puede soportar el modelo base; las tareas que excedan ese límite requerirán configuración adicional no documentada aquí.
-- Decodificación greedy por defecto, lo que reduce la diversidad de las respuestas frente a muestreo.
-- Dependencia estricta de hardware Tenstorrent Blackhole y de TT-KMD >= 2.11; no funciona en GPU NVIDIA ni en CPU.
-- El primer arranque y cada longitud de prompt nueva implican compilación de kernels TT-NN, con la latencia inicial que ello conlleva.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un proyecto comunitario independiente, no afiliado a Tenstorrent Inc.
-- Riesgo de alucinación inherente al modelo base: no se han publicado evaluaciones de calidad en esta información.
-- Sesgos conocidos del modelo base: no documentados en la información proporcionada.
-- Licencia Apache-2.0 en scripts y servidor; los pesos mantienen la licencia upstream apache-2.0 según el README. Verificar los términos de uso de Gemma 4 en la documentación oficial de Google antes de un despliegue comercial.
-- Idiomas soportados no documentados en esta ficha; conviene validar el comportamiento multilingüe antes de usarlo en producción.
+- Solo texto: las entradas de imagen y audio no estan habilitadas en este bundle.
+- Servicio de un solo usuario (`max_num_seqs: 1`): no es adecuado para serving concurrente.
+- Contexto por defecto de 4.352 tokens: los prompts y conversaciones deben ajustarse a esa ventana.
+- Decodificacion greedy por defecto en dispositivo; no se documenta muestreo con temperatura.
+- Requiere Linux x86_64, al menos un chip Tenstorrent Blackhole y TT-KMD >= 2.11; no es portable a GPU NVIDIA ni a CPU.
+- El primer arranque compila kernels TT-NN en cache; cada nueva longitud de prompt incurre en una compilacion unica.
+- Cuantizacion bfp4: no se publican evaluaciones de degradacion de calidad frente al modelo base, por lo que conviene validar la salida en tareas criticas.
+- Sesgos y riesgo de alucinacion: no documentados en la informacion disponible; son los heredados del modelo base `google/gemma-4-12B-it`.
+- Licencia: scripts y servidor Apache-2.0; los pesos mantienen la licencia upstream Apache-2.0. Verificar las condiciones de uso comercial del modelo base antes de desplegar en produccion.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El repositorio tiene muy poca traccion (45 descargas, 1 like) y fue creado en diciembre de 2026; no hay historial de mantenimiento a largo plazo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-it-tt-model
-- Pesos cuantizados: https://huggingface.co/Xylolabs/gemma-4-12B-it-Tenstorrent-Tensix
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-it-tt-model
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- tensix-runner (revisión referenciada): https://github.com/XylolabsInc/tensix-runner/tree/4643e3a330d8e5e4f9b9e2ecf6ba9015f36c9fa6
-- tensix-kernels (revisión referenciada): https://github.com/XylolabsInc/tensix-kernels/tree/d402c27338b8f267a45f9dcf790f3bef5800e62b
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Repositorio tensix-bfp-gptq (recursos gráficos referenciados): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pesos Tenstorrent/Tensix: https://huggingface.co/Xylolabs/gemma-4-12B-it-Tenstorrent-Tensix
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/gemma-4-12b-it-tt-model/
+- tenstorrent/tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4283,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",
@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ingot · Open models, cast small",
-      "url": "https://theingot.ai/",
-      "snippet": "Open models shrunk to fit your device, kept close to their originals by an open competition. How to participateGet the model. Affine 9B Qwen3.8-27B Qwen4-35B- ..."
-    }
-  ]
+  "sources": []
 }

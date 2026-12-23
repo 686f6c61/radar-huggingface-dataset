@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Nabra-82M-ONNX es una exportación a formato ONNX del modelo de síntesis de voz Nabra-82M-v0.1, un ajuste fino de Kokoro-82M especializado en árabe estándar moderno (MSA) con la voz `af_msa` a 24 kHz. Lo desarrolla el proyecto Nutuq (autor de la cuenta `nutuq-tts`), y su propósito es ejecutar TTS árabe directamente en el navegador del usuario mediante `onnxruntime-web`, sin servidor ni GPU remota. El modelo base original es de Oddadmix y hereda la licencia Apache-2.0 de Kokoro-82M.
+Nabra-82M-ONNX es la exportación a ONNX de Nabra-82M-v0.1, un modelo de texto a voz (TTS) de 82 millones de parámetros basado en Kokoro-82M y ajustado para árabe estándar moderno (voz `af_msa`, 24 kHz). Lo publica el usuario `nutuq-tts` como parte del proyecto Nutuq, una iniciativa de síntesis de voz árabe que se ejecuta íntegramente en el navegador del usuario mediante `onnxruntime-web` y WebGPU.
 
-La relevancia de esta versión radica en que traslada un modelo de 82 millones de parámetros a inferencia local en el navegador con aceleración WebGPU (fp16) o WebAssembly, manteniendo la calidad del original y añadiendo una funcionalidad que el modelo PyTorch no ofrecía: marcas de tiempo por palabra derivadas de las duraciones por fonema que produce el propio grafo. Esto habilita subtitulado sincronizado y resaltado de palabras en aplicaciones web sin infraestructura de backend.
+El modelo resuelve la síntesis de voz árabe con marcas de tiempo por palabra (word timings) sin depender de un servidor GPU: la inferencia ocurre en el dispositivo del usuario, con un grafo ONNX que devuelve las duraciones por fonema del propio modelo. El front-end de texto a fonemas (espeak-ng compilado a WebAssembly) se ejecuta también en el navegador y produce los mismos fonemas que el pipeline Python con el que se entrenó Nabra.
 
-El port corrige además varios defectos del pipeline Python original (shadda, asimilación de «ال» con letras solares, respiración audible antes de frases) y conserva los fonemas ع / ح entrenados. La contrapartida es que requiere texto vocalizado (con diacríticos) y no incluye el diacritizador de camel-tools del demo original.
+Su relevancia actual radica en que demuestra que un TTS de calidad puede desplegarse en cliente (navegador) con WebGPU a velocidades superiores al tiempo real (15× en un Apple M4 Pro con fp16), lo que habilita aplicaciones de accesibilidad, lectura y asistentes sin infraestructura de servidor y con privacidad por diseño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kokoro-82M (StyleTTS2, decoder estilo StyleTTS2 con predictor de duraciones), exportada a ONNX |
-| Parametros totales | 82 M (heredados del modelo base Kokoro-82M) |
+| Arquitectura | Kokoro-82M (transformer de estilo StyleTTS2, ajustado para árabe) |
+| Parametros totales | 82 millones (82M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; procesa texto por fonemas, sin ventana de contexto declarada) |
-| Tipos de cuantizacion | fp32 y fp16 (fp16 con algunos nodos en fp32 para compatibilidad WebGPU) |
-| Idiomas soportados | árabe (MSA, voz `af_msa`) |
-| Licencia | Apache-2.0 (modelo); el código G2P que usa espeak-ng/phonemizer es GPL-3.0 |
-| Formato de pesos | ONNX (`nabra.onnx` fp32, `nabra_fp16.onnx`), voice pack binario `voice_af_msa.bin` (float32 [510, 256]), config JSON |
-| Frecuencia de muestreo | 24 kHz |
-| Tamano del repo | 0,5 GB |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 y fp16 (ONNX); el fp16 mantiene algunos nodos en fp32 por compatibilidad con WebGPU |
+| Idiomas soportados | árabe (árabe estándar moderno, `ar`) |
+| Licencia | Apache-2.0 (el código G2P basado en phonemizer y espeak-ng es GPL-3.0) |
+| Formato de pesos | ONNX (`onnx/nabra.onnx` fp32, `onnx/nabra_fp16.onnx` fp16), más `onnx/voice_af_msa.bin` (voz, float32 [510, 256]) y `onnx/nabra_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Kokoro-82M, un TTS basado en StyleTTS2 con un decoder que predice duraciones por fonema. Nabra-82M-v0.1 es un ajuste fino de Kokoro sobre árabe estándar moderno con la voz `af_msa`. La exportación a ONNX conserva el grafo de inferencia y expone las duraciones por fonema como salida, lo que permite calcular marcas de tiempo por palabra. El front-end de texto a fonemas en el navegador es una compilación WebAssembly de espeak-ng que reproduce los mismos fonemas que el pipeline Python (misaki, phonemizer) con el que se entrenó el modelo.
+Nabra-82M-ONNX es una exportación a ONNX de `oddadmix/Nabra-82M-v0.1`, un fine-tune de `hexgrad/Kokoro-82M` (Apache-2.0) para árabe estándar moderno con la voz `af_msa` a 24 kHz. Kokoro-82M emplea una arquitectura de síntesis de voz de estilo StyleTTS2 con un backbone transformer de 82M de parámetros; el grafo exportado devuelve las duraciones por fonema propias del modelo, lo que permite derivar marcas de tiempo por palabra con una precisión de ±75 ms.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El port incluye scripts de exportación (`export/`) y comprobaciones automáticas contra PyTorch (`ALL CHECKS PASSED`, `ALL TIMING CHECKS PASSED`), lo que permite reproducir la conversión desde los pesos originales.
+El puerto a ONNX incluye correcciones y mejoras respecto al original: conserva los símbolos entrenados ع / ح (perdidos en la demo pública), corrige el manejo de la shadda (vocal tras shadda y «ال» + letra solar), corrige «ال» tras las preposiciones وَ فَ بِ كَ لِ, aproxima la pronunciación de ض ط ص (con vocal más oscura), elimina la respiración audible antes de una frase y resuelve el bug de exportación que provocaba tomas silenciosas en WebGPU fp16 (de ~1/10 a 0/100). El front-end de texto a fonemas es un port del pipeline Python (misaki, phonemizer) a WebAssembly usando espeak-ng.
 
 ## Capacidades
 
 - Síntesis de voz (text-to-speech) en árabe estándar moderno a 24 kHz.
-- Marcas de tiempo por palabra con precisión declarada de ±75 ms, derivadas de las duraciones por fonema del propio modelo.
-- Conservación de los fonemas ع / ح entrenados (ausentes en el demo público original).
-- Corrección de shadda (vocal tras shadda) y de la asimilación de «ال» con letras solares.
-- Corrección de «ال» tras وَ فَ بِ كَ لِ (lām no se pierde ni se lee el alif).
-- Aproximación de ض ط ص (vocal más oscura) en lugar de pronunciarlas د ت س.
-- Eliminación de la respiración audible antes de frases (especialmente ante ه / ح).
-- Ejecución en navegador con WebGPU fp16 (15× tiempo real en Apple M4 Pro con Chrome) o WASM (2,5× tiempo real).
-- Sin tomas silenciosas en WebGPU fp16 (0 de 100, frente a ~1 de 10 en el export con bug).
-- Integración mediante el paquete npm `nutuq` (ejecuta en Web Worker y carga los ficheros del repo).
-- No incluye tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
+- Marcas de tiempo por palabra (`words: [{ text, start, end }]`) derivadas de las duraciones por fonema del modelo, con precisión de ±75 ms.
+- Ejecución en navegador mediante `onnxruntime-web` con WebGPU (fp16) o WASM.
+- Front-end de texto a fonemas en el navegador (espeak-ng como WebAssembly) que reproduce los fonemas del pipeline Python de entrenamiento.
+- Manejo correcto de diacríticos árabes (shadda, «ال» + letra solar, «ال» tras preposiciones).
+- Conservación de los símbolos entrenados ع / ح.
+- No incluye diacritizador automático: el modelo espera texto **diacritizado** (el diacritizador camel-tools de la demo original no está portado).
+- No dispone de tool calling, agentes ni capacidades multimodales (es un modelo TTS puro).
 
 ## Casos de uso
 
-- Lectura de artículos y contenido web en árabe: el modelo se ejecuta en el dispositivo del usuario vía WebGPU, de modo que una extensión o lector puede vocalizar texto sin enviar datos a un servidor y sin coste de GPU.
-- Subtitulado y resaltado de palabras en tiempo real: las marcas de tiempo por palabra (±75 ms) permiten sincronizar el resaltado de la palabra que se está pronunciando en un reproductor o en una interfaz de lectura.
-- Aplicaciones educativas de aprendizaje de árabe: la conservación de ع / ح y la corrección de shadda y «ال» hacen al modelo adecuado para practicar pronunciación y lectura vocalizada.
-- Accesibilidad para personas con discapacidad visual: un lector de pantalla web puede sintetizar contenido árabe localmente, sin dependencia de servicios en la nube y con baja latencia.
-- Asistentes conversacionales en navegador: integrado como capa de voz de salida en un chatbot o asistente web, aprovechando la ejecución en Web Worker para no bloquear la interfaz.
-- Prototipado y demos sin backend: al cargar los ficheros desde el repo (156 MB fp16 o 310 MB fp32, cacheados tras la primera carga), se puede desplegar una demo de TTS árabe como sitio estático.
-- Generación de audio para contenido editorial en árabe: narración de boletines o resúmenes con texto vocalizado, con la ventaja de que el procesamiento ocurre en el cliente.
+- Lectura en voz alta en aplicaciones web: integrar el modelo con el paquete npm `nutuq` para leer contenido árabe en el navegador sin servidor, aprovechando la ejecución en Web Worker y el almacenamiento en caché tras la primera carga (156 MB fp16 o 310 MB fp32).
+- Accesibilidad para personas con discapacidad visual: síntesis de voz árabe en el dispositivo con marcas de tiempo por palabra para resaltar el texto leído en sincronía.
+- Subtitulado y karaoke de audio árabe: usar las marcas de tiempo por palabra (±75 ms) para alinear texto y audio en reproductores o editores.
+- Aprendizaje de idiomas: reproducción de frases árabes diacritizadas con resaltado palabra a palabra para practicar pronunciación.
+- Asistentes conversacionales en cliente: respuestas habladas en árabe dentro de aplicaciones web o extensiones sin enviar texto a un servidor, con privacidad por diseño.
+- Audiolibros y boletines en árabe: generación por lotes de narración con la voz `af_msa` a 24 kHz en pipelines locales.
+- Prototipado y demos interactivas: la velocidad de 15× tiempo real en WebGPU fp16 (Apple M4 Pro, Chrome) y 2,5× en WASM permite experiencias de voz casi instantáneas en el navegador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de velocidad: 15× tiempo real con WebGPU fp16 y 2,5× con WASM en un Apple M4 Pro con Chrome, y una precisión de marcas de tiempo de ±75 ms.
+No se han publicado resultados de benchmarks (MOS, WER, MMLU, etc.) en la información disponible. Los únicos datos de rendimiento reportados por el autor son de velocidad de inferencia y calidad de exportación:
+
+| Metrica | Valor |
+|---|---|
+| Velocidad WebGPU fp16 (Apple M4 Pro, Chrome) | 15× más rápido que tiempo real |
+| Velocidad WASM (Apple M4 Pro, Chrome) | 2,5× más rápido que tiempo real |
+| Tamaño de descarga | 156 MB (fp16) o 310 MB (fp32), cacheado tras la primera carga |
+| Precisión de marcas de tiempo por palabra | ±75 ms |
+| Tomas silenciosas en WebGPU fp16 | 0 en 100 (bug de exportación corregido) |
 
 ## Requisitos de hardware
 
-- Inferencia en el propio navegador del usuario; no requiere GPU de servidor.
-- WebGPU fp16 recomendado para máximo rendimiento (15× tiempo real en Apple M4 Pro con Chrome); WASM como alternativa compatible (2,5× tiempo real).
-- Descarga de 156 MB (fp16) o 310 MB (fp32), cacheada tras la primera carga.
-- Cabe en cualquier equipo de consumo con navegador moderno que soporte WebGPU o WebAssembly; no se especifican requisitos mínimos de VRAM.
-- Despliegue mediante el paquete npm `nutuq` o el motor `NabraEngine` del repositorio de GitHub; no se documentan opciones vLLM, llama.cpp, Ollama o TGI (no aplicables a este formato).
-- Para reexportar desde los pesos originales se requiere Python 3.12, PyTorch, onnx, onnxruntime, onnxscript, onnxconverter-common, misaki, phonemizer-fork y librosa.
+- Inferencia en cliente: cualquier navegador moderno con WebGPU (recomendado fp16, 156 MB) o WASM (2,5× tiempo real).
+- VRAM estimada: no disponible de forma explícita; el modelo es de 82M de parámetros (156 MB fp16 / 310 MB fp32 en disco), por lo que cabe holgadamente en GPUs de consumo y en memoria de navegador.
+- GPU recomendadas: el autor reporta pruebas en Apple M4 Pro con Chrome; no se especifican otras GPU.
+- Cabe en GPU de consumo: sí, por tamaño (82M parámetros), aunque el despliegue objetivo es el navegador, no un servidor.
+- Opciones de despliegue: `onnxruntime-web` (WebGPU/WASM) mediante el paquete npm `nutuq` o el motor `NabraEngine` en `voices/nabra/web` del repositorio GitHub; también es posible usar ONNX Runtime en Python/servidor con los ficheros `onnx/nabra.onnx` o `onnx/nabra_fp16.onnx`.
+- Latencia y throughput: 15× tiempo real en WebGPU fp16 y 2,5× en WASM (Apple M4 Pro, Chrome); no se reportan cifras para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Ejecucion |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nabra-82M-ONNX | 82 M | no disponible | árabe (MSA) | Apache-2.0 (G2P GPL-3.0) | Navegador (ONNX, WebGPU/WASM) |
-| Kokoro-82M | 82 M | no disponible | multilingüe (varias voces) | Apache-2.0 | Python/GPU, ONNX |
-| Nabra-82M-v0.1 | 82 M | no disponible | árabe (MSA) | Apache-2.0 | PyTorch + Python G2P |
-| StyleTTS2 | no disponible | no disponible | inglés principalmente | MIT (referencia) | Python/GPU |
+| Nabra-82M-ONNX | 82M | no disponible | 15× tiempo real (WebGPU fp16, M4 Pro); marcas de tiempo ±75 ms | Apache-2.0 (G2P GPL-3.0) | Hugging Face, npm `nutuq`, demo web |
+| hexgrad/Kokoro-82M | 82M | no disponible | no disponible en la información | Apache-2.0 | Hugging Face |
+| oddadmix/Nabra-82M-v0.1 | 82M | no disponible | no disponible en la información (original PyTorch, servidor GPU) | Apache-2.0 | Hugging Face |
 
-La comparación con otros TTS árabes de tamano similar no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos TTS árabes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere texto vocalizado (con diacríticos); no incluye el diacritizador de camel-tools del demo original, por lo que texto sin vocalizar puede producir una pronunciación incorrecta.
-- ض ط ص se aproximan con una vocal más oscura en lugar de pronunciarse correctamente; es una limitación conocida del port.
-- Solo soporta árabe estándar moderno con la voz `af_msa`; no hay otras voces ni dialectos.
-- El código G2P basado en espeak-ng y phonemizer es GPL-3.0, lo que impone obligaciones de licencia distintas a las del modelo (Apache-2.0) si se redistribuye ese componente.
-- Riesgo de alucinación no aplicable en el sentido habitual, pero sí de errores de pronunciación en texto ambiguo o sin vocalizar.
-- El rendimiento depende del navegador y del soporte de WebGPU; en equipos sin WebGPU se recurre a WASM con menor velocidad (2,5× tiempo real).
-- La primera carga implica descargar 156-310 MB; en conexiones lentas la experiencia inicial puede degradarse.
-- No se documentan sesgos específicos del modelo en la información disponible.
+- El modelo espera texto **diacritizado**; no incluye diacritizador automático (el diacritizador camel-tools de la demo original no está portado). Texto sin diacríticos puede producir pronunciaciones incorrectas.
+- Solo soporta árabe estándar moderno (`ar`); no hay soporte multilingüe.
+- La pronunciación de ض ط ص se aproxima (vocal más oscura) en lugar de reproducirse con precisión.
+- Riesgo de alucinación y sesgos: no se han publicado evaluaciones formales de sesgos ni de calidad (MOS) en la información disponible.
+- Restricciones de licencia: el modelo es Apache-2.0, pero el código G2P basado en phonemizer y espeak-ng es GPL-3.0; el resto de Nutuq es Apache-2.0 (ver NOTICE). Revisar compatibilidad si se integra en productos propietarios.
+- El puerto ONNX corrige bugs del original (tomas silenciosas en WebGPU fp16, shadda, «ال» tras preposiciones), pero no se reportan pruebas exhaustivas fuera de las comprobaciones del autor contra PyTorch.
+- La descarga inicial es de 156 MB (fp16) o 310 MB (fp32); requiere almacenamiento en caché del navegador para evitar recargas.
+- No dispone de tool calling, agentes ni capacidades multimodales; es exclusivamente un modelo TTS.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nutuq-tts/Nabra-82M-ONNX
+- Hugging Face: https://huggingface.co/nutuq-tts/Nabra-82M-ONNX
 - Modelo base: https://huggingface.co/oddadmix/Nabra-82M-v0.1
-- Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Kokoro-82M original: https://huggingface.co/hexgrad/Kokoro-82M
 - Demo en vivo: https://nutuq.khaledelansari.com/?utm_source=hf_model
-- Repositorio GitHub (motor web): https://github.com/KhaledElAnsari/nutuq/tree/main/voices/nabra/web
-- Notas del port: https://github.com/KhaledElAnsari/nutuq/blob/main/voices/nabra/docs/PORT.md
+- Notas del port (PORT.md): https://huggingface.co/nutuq-tts/Nabra-82M-ONNX/blob/main/PORT.md
 - Paquete npm: https://www.npmjs.com/package/nutuq
+- Motor web en GitHub: https://github.com/KhaledElAnsari/nutuq/tree/main/voices/nabra/web
+- Repositorio Nutuq: https://github.com/KhaledElAnsari/nutuq
+- Fork de Kokoro usado en el entrenamiento: https://github.com/Oddadmix/kokoro/
 - espeak-ng: https://github.com/espeak-ng/espeak-ng
+- NOTICE de Nutuq: https://github.com/KhaledElAnsari/nutuq/blob/main/NOTICE.md

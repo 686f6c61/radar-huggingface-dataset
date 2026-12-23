@@ -5,7 +5,7 @@
   "author": "Tileward-Inc",
   "url": "https://huggingface.co/Tileward-Inc/Tileward-Kimi-K3.1-Pro-TWX3",
   "created_at": "2026-11-16T10:47:08.000Z",
-  "updated_at": "2026-11-23T20:11:57.000Z",
+  "updated_at": "2026-12-17T04:34:17.000Z",
   "license": "kimi-k3.1-pro",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

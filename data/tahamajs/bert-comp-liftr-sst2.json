@@ -58,5 +58,31 @@
       "value": 50.92
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Cloud computing - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Cloud_computing",
+      "snippet": "Cloud computing can shorten time to market by offering pre-configured tools, scalable resources, and managed services, allowing …"
+    },
+    {
+      "title": "What is Cloud Computing? - Cloud Computing Services, Benefits, and ...",
+      "url": "https://aws.amazon.com/what-is-cloud-computing/",
+      "snippet": "The three main types of cloud computing include Infrastructure as a Service, Platform as a Service, and Software as a Service. Each …"
+    },
+    {
+      "title": "What is cloud computing? - IBM",
+      "url": "https://www.ibm.com/think/topics/cloud-computing",
+      "snippet": "Cloud computing is on-demand access to computing resources—physical or virtual servers, data storage, networking capabilities, …"
+    },
+    {
+      "title": "Cloud Based Services - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/cloud-computing/cloud-based-services/",
+      "snippet": "Oct 15, 2026 · Cloud-based services are computing resources provided over the internet, allowing users to run applications, store …"
+    },
+    {
+      "title": "Qu'est-ce que le cloud computing (ou informatique en nuage) ? 7 …",
+      "url": "https://www.francenum.gouv.fr/formations/quest-ce-que-le-cloud-computing-ou-informatique-en-nuage-7-minutes-pour-comprendre",
+      "snippet": "Cette vidéo explique simplement ce que c'est, les différents types d'hébergement cloud et leurs avantages respectifs et enfin les …"
+    }
+  ]
 }

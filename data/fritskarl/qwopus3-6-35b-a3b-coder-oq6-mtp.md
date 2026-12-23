@@ -2,87 +2,92 @@
 
 ## Resumen
 
-Qwopus3.6-35B-A3B-Coder-oQ6-mtp es una cuantizacion en 6 bits del modelo Qwopus3.6-35B-A3B-Coder, un modelo de arquitectura MoE (mixture of experts) orientado a generacion de codigo y derivado de la familia Qwen 3.5. El artefacto lo publica el usuario fritskarl mediante la herramienta oQ (oMLX v0.4.5.dev1), que aplica cuantizacion de precision mixta. No se trata de un modelo entrenado desde cero, sino de una conversion de pesos pensada para ejecucion en hardware Apple mediante la libreria MLX.
+Qwopus3.6-35B-A3B-Coder-oQ6-mtp es una cuantización de precisión mixta en formato MLX de un modelo de la familia Qwen 3.5 MoE, publicada por el usuario fritskarl. El identificador indica una arquitectura de mezcla de expertos con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token, orientada a tareas de programación. La cuantización se ha realizado con la herramienta oQ (oMLX v0.4.5.dev1) a 6 bits con tamaño de grupo 64, generando pesos en safetensors para el framework MLX de Apple.
 
-El modelo base declara 35.951.822.704 parametros totales en safetensors (aproximadamente 35,9 mil millones), con un diseno MoE que segun el nombre activa unos 3 mil millones de parametros por token (el sufijo "A3B"). El sufijo "mtp" sugiere soporte de multi-token prediction, aunque la model card no lo detalla.
+El modelo resuelve el problema de ejecutar un LLM de gran tamaño en hardware Apple Silicon (macOS con chip M-series) mediante cuantización de precisión mixta que reduce el espacio en disco y la memoria unificada necesaria, manteniendo una calidad superior a la cuantización uniforme de 4 bits. Su relevancia radica en que permite inferencia local de un modelo MoE de 35B en equipos de consumo con memoria unificada, algo inviable en precisión completa.
 
-Su relevancia practica es acotada: se trata de un artefacto de cuantizacion con 17 descargas y sin likes, sin model card tecnica completa, sin licencia declarada y sin benchmarks publicados. Resulta util unicamente para quien necesite ejecutar el modelo base en Mac con MLX a 6 bits y grupo de 64, asumiendo los riesgos de trazabilidad que implica.
+No obstante, la información pública disponible es muy limitada: la model card solo documenta los parámetros de cuantización, sin datos sobre entrenamiento, benchmarks, licencia ni idiomas. El repositorio ocupa 30,1 GB y registra 62 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (clase `qwen3_5_moe`), con posible multi-token prediction |
-| Parametros totales | 35.951.822.704 (~35,9 B) |
-| Parametros activos | ~3 B por token (inferido del sufijo A3B; no confirmado en la model card) |
+| Arquitectura | qwen3_5_moe (transformer con mezcla de expertos) |
+| Parametros totales | ~35.000 millones (según el identificador del modelo; no verificado) |
+| Parametros activos | ~3.000 millones (según el identificador del modelo; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits, group size 64, precision mixta (oQ) |
+| Tipos de cuantizacion | 6 bits, precisión mixta, tamaño de grupo 64 (oQ / oMLX) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX safetensors (repo de 30,1 GB) |
+| Formato de pesos | MLX safetensors |
+| Libreria | mlx |
+| Tamano del repositorio | 30,1 GB |
+| Fecha de creacion | 2026-06-29 |
+| Fecha de actualizacion | 2026-12-16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la clase `qwen3_5_moe`, es decir, un transformer con capas de mezcla de expertos dispersa. El nombre indica 35,9 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, un patron habitual en modelos MoE eficientes en inferencia. El sufijo "mtp" apunta a multi-token prediction, una tecnica de decodificacion especulativa que predice varios tokens por paso para acelerar la generacion, aunque la model card no aporta detalles sobre su implementacion.
+La arquitectura declarada es qwen3_5_moe, es decir, un transformer con capas de mezcla de expertos (MoE) de la familia Qwen 3.5. El sufijo "A3B" del nombre sugiere aproximadamente 3.000 millones de parámetros activos por token sobre un total de unos 35.000 millones, lo que implicaría un enrutamiento disperso que activa una fracción pequeña de los expertos en cada paso. El sufijo "Coder" indica un ajuste orientado a generación de código, y "mtp" podría referirse a multi-token prediction, aunque no hay documentación que lo confirme.
 
-No hay informacion sobre el entrenamiento del modelo base: numero de tokens, composicion del dataset, fases de RLHF o DPO, ni innovaciones de atencion. La model card del artefacto solo documenta el proceso de cuantizacion: oQ (oMLX v0.4.5.dev1) con 6 bits, group size 64 y formato MLX safetensors. Se desconoce que capas reciben mayor o menor precision dentro del esquema de precision mixta.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas del modelo base. La única información técnica concreta es la relativa al proceso de cuantización: se aplicó oQ (oMLX v0.4.5.dev1) con precisión mixta a 6 bits y tamaño de grupo 64, lo que asigna distintos niveles de precisión a distintas capas o tensores según su sensibilidad. Esta técnica busca preservar la calidad del modelo original mejor que una cuantización uniforme de 4 bits, a costa de un mayor tamaño de archivo (30,1 GB).
 
 ## Capacidades
 
-- Generacion de codigo: el sufijo "Coder" indica un ajuste orientado a programacion, aunque no hay evaluacion publicada que lo respalde.
-- Razonamiento y generacion de texto general, heredados del modelo base Qwen 3.5.
-- Posible decodificacion acelerada por multi-token prediction (sufijo "mtp"), sin confirmacion tecnica.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Capacidades de vision o audio: no disponibles.
-- Modo thinking: no disponible.
+- Generación de texto y código: el sufijo "Coder" indica especialización en tareas de programación, aunque no hay evaluación publicada que lo respalde.
+- Razonamiento y matemáticas: no disponible (no hay documentación específica).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Inferencia en Apple Silicon mediante el framework MLX: confirmado por la librería declarada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con MLX: el formato safetensors MLX y la cuantizacion a 6 bits permiten cargar el modelo en equipos Apple Silicon con memoria unificada amplia, usando la libreria mlx y mlx-lm.
-- Asistencia de programacion en el editor: al estar orientado a codigo, puede integrarse en flujos locales de autocompletado o generacion de funciones, siempre que se valide su calidad con pruebas propias dado que no hay benchmarks.
-- Prototipado de agentes de codigo en local: util para experimentar con pipelines de generacion y revision de parches sin depender de APIs externas.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la perdida de calidad de oQ a 6 bits frente al modelo base en tareas de codigo.
-- Procesamiento por lotes de refactorizacion: con 35,9 B totales y ~3 B activos, el coste por token es contenido, lo que facilita tareas de volumen moderado en hardware de escritorio.
-- Investigacion sobre MoE y decodificacion especulativa: permite reproducir experimentos de multi-token prediction en un entorno MLX si se confirma esa capacidad.
+- Asistente de programación local en macOS: el modelo puede ejecutarse en un Mac con chip Apple Silicon y memoria unificada suficiente, ofreciendo autocompletado y generación de código sin enviar datos a la nube, gracias a su formato MLX nativo.
+- Refactorización y revisión de código en entornos con requisitos de privacidad: al ejecutarse localmente, permite analizar repositorios propietarios sin exponer el código a servicios externos, siempre que la licencia lo permita (dato no disponible).
+- Prototipado de pipelines de generación de código en investigación: investigadores que trabajan con MLX pueden integrar el modelo en cuadernos y scripts para experimentar con prompting y evaluación sin depender de APIs.
+- Generación de documentación técnica y comentarios de código: el modelo puede producir explicaciones y docstrings a partir de fragmentos de código, aprovechando su orientación a programación.
+- Evaluación comparativa de técnicas de cuantización: dado que es una cuantización oQ de 6 bits, sirve como punto de comparación frente a versiones de 4 bits u 8 bits del mismo modelo base en estudios de calidad frente a tamaño.
+- Despliegue en estaciones de trabajo con memoria unificada: en equipos con 64 GB o más de memoria unificada, el modelo puede cargarse completo y servir peticiones concurrentes mediante servidores compatibles con MLX.
+- Educación y experimentación con modelos MoE: permite estudiar el comportamiento de un MoE de 35B en hardware de consumo, algo difícil con modelos densos equivalentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo pesa 30,1 GB en 6 bits, por lo que se necesita al menos unos 32 GB de memoria unificada para cargar los pesos, mas margen para KV cache y contexto.
-- GPU recomendadas: Apple Silicon con memoria unificada de 32 GB o superior (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max). No esta pensado para CUDA.
-- Cabe en GPU de consumo: si, en equipos Apple con 32-64 GB de memoria unificada; no en GPUs NVIDIA de 24 GB por el tamano de los pesos.
-- Opciones de despliegue: mlx y mlx-lm (libreria declarada); llama.cpp, vLLM, Ollama o TGI no soportan directamente este formato MLX.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio ocupa 30,1 GB en pesos de 6 bits; la inferencia requiere cargar los pesos más las cachés KV y buffers de activación, por lo que se estima un mínimo práctico de 40-48 GB de memoria unificada, aunque no hay cifras oficiales publicadas.
+- GPU recomendadas: hardware Apple Silicon (M-series) con memoria unificada suficiente (por ejemplo, Mac Studio o MacBook Pro con 64 GB o más). No es compatible con CUDA de forma nativa al estar en formato MLX.
+- Compatibilidad con GPU de consumo: sí, en el ecosistema Apple Silicon; no aplica a GPUs NVIDIA/AMD convencionales sin conversión previa.
+- Opciones de despliegue: framework MLX (mlx-lm) y servidores compatibles con MLX; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwopus3.6-35B-A3B-Coder-oQ6-mtp | 35,9 B totales, ~3 B activos | no disponible | MLX safetensors 6 bits | no disponible | Cuantizacion oQ, orientada a MLX |
-| Modelo base Qwopus3.6-35B-A3B-Coder | 35,9 B totales | no disponible | safetensors | no disponible | Referencia sin cuantizar |
-| Qwen 3.5 MoE de tamano equivalente | no disponible | no disponible | safetensors | no disponible | Familia de origen segun la clase `qwen3_5_moe` |
+| Qwopus3.6-35B-A3B-Coder-oQ6-mtp | ~35B totales / ~3B activos (según nombre) | no disponible | MLX safetensors 6 bits | no disponible | Hugging Face (62 descargas) |
+| Modelo base Qwen 3.5 MoE (sin cuantizar) | ~35B totales / ~3B activos (según nombre) | no disponible | safetensors | no disponible | no disponible en la información |
+| Cuantizaciones MLX de 4 bits de modelos MoE similares | ~35B totales | no disponible | MLX safetensors 4 bits | no disponible | no disponible en la información |
 
-No se dispone de datos de rendimiento ni de contexto para establecer una comparacion cuantitativa fiable.
+No se dispone de datos suficientes para una comparativa rigurosa con alternativas concretas; la información proporcionada no incluye benchmarks ni especificaciones del modelo base.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay garantia de uso comercial; debe contactarse con el autor o consultarse la licencia del modelo base antes de produccion.
-- Artefacto de cuantizacion: la perdida de calidad respecto al modelo base no esta medida ni documentada.
-- Sin benchmarks ni evaluaciones: no hay evidencia publicada de rendimiento en codigo, matematicas o razonamiento.
-- Sin model card tecnica del modelo base: se desconocen datos de entrenamiento, sesgos y composicion del dataset.
-- Riesgo de alucinacion: inherente a los modelos generativos y no cuantificado en este artefacto.
-- Dependencia de MLX: no es portable a ecosistemas CUDA sin reconversion, lo que limita su uso en servidores.
-- Baja traccion (17 descargas, 0 likes): sin comunidad que valide el artefacto ni reporte problemas.
-- Idiomas y contexto no documentados: no se puede garantizar soporte multilingue ni ventanas largas.
-- El sufijo "mtp" no esta explicado en la model card: la capacidad de multi-token prediction es una inferencia, no un dato confirmado.
+- La model card no documenta licencia, idiomas, contexto ni benchmarks; no se puede confirmar el uso comercial sin consultar la licencia del modelo base Qwen 3.5.
+- Al ser una cuantización de 6 bits, puede haber degradación de calidad respecto al modelo original, especialmente en tareas de razonamiento complejo o generación de código muy específico.
+- El formato MLX limita su uso a hardware Apple Silicon; no es directamente ejecutable en GPUs NVIDIA o AMD.
+- El tamaño de 30,1 GB implica requisitos de memoria considerables incluso en equipos Apple de gama alta.
+- Riesgo de alucinación inherente a los LLM; no hay evaluación publicada que cuantifique este riesgo en esta versión cuantizada.
+- El recuento de parámetros del identificador no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
+- El modelo tiene muy poca tracción (62 descargas, 0 likes) y no hay evidencia de validación por parte de la comunidad.
+- La fecha de actualización (2026-12-16) es posterior a la de creación, pero no se documentan cambios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fritskarl/Qwopus3.6-35B-A3B-Coder-oQ6-mtp
-- Perfil del autor: https://huggingface.co/fritskarl
-- Herramienta oQ (oMLX): https://github.com/jundot/omlx
-- Perfil en X del autor: https://x.com/FritsKarl
+- Repositorio de la herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx
+- Perfil del autor en Hugging Face: https://huggingface.co/fritskarl
+- Perfil del autor en X: https://x.com/FritsKarl
+- Página de patrocinio del autor: https://fritskarl.com/sponsor/

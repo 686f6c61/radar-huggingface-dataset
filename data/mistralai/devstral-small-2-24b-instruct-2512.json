@@ -21,11 +21,10 @@
     "base_model:quantized:mistralai/Mistral-Small-3.1-24B-Base-2503",
     "license:apache-2.0",
     "fp8",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 706,
-  "downloads_30d": 124951,
+  "downloads_30d": 146939,
   "trending_score": 7,
   "parameters": 24011361280,
   "parameters_human": "24.01B",

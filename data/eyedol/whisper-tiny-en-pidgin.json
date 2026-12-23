@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "EYEDOL/whisper-tiny-en-pidgin",
+  "slug": "eyedol-whisper-tiny-en-pidgin",
+  "author": "EYEDOL",
+  "url": "https://huggingface.co/EYEDOL/whisper-tiny-en-pidgin",
+  "created_at": "2026-12-23T12:14:28.000Z",
+  "updated_at": "2026-12-23T12:14:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "en",
+    "dataset:EYEDOL/nigerian-pidgin-audio-text",
+    "base_model:openai/whisper-tiny.en",
+    "base_model:finetune:openai/whisper-tiny.en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 37760256,
+  "parameters_human": "37.8M",
+  "storage_bytes": 151065465,
+  "storage_human": "151 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-tiny.en",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

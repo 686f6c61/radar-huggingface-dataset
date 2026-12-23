@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 563,
+  "downloads_30d": 593,
   "trending_score": 0,
   "parameters": 290743296,
   "parameters_human": "290.7M",
@@ -48,5 +48,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "MOREL Eyewear │ Lunetier français depuis 1880",
+      "url": "https://morel.com/",
+      "snippet": "MOREL, Lunetier français depuis 1880. Marquer l'histoire de chaque regard. Découvrez les nouveautés optiques et solaires, ainsi …Read more"
+    },
+    {
+      "title": "MOREL Eyewear │ Looking forward since 1880",
+      "url": "https://morel.com/en",
+      "snippet": "MOREL, Looking forward since 1880. Discover the latest optical and sunglasses collections, as well as the collaborations MOREL …Read more"
+    },
+    {
+      "title": "myMOREL - Espace Pro - Lunetier français depuis 1880",
+      "url": "https://mymorel.com/en",
+      "snippet": "MOREL Lunetier français depuis 1880. Découvrez l'ensemble de nos collections optique et solaire"
+    },
+    {
+      "title": "Morel | Cuisines et aménagements sur-mesure, depuis 1932",
+      "url": "https://www.cuisines-morel.com/",
+      "snippet": "Manufacture engagée depuis 1932, Morel conçoit et fabrique des espaces de vie singuliers, beaux et justes. Entre savoir-faire …Read more"
+    },
+    {
+      "title": "Morel SAS - Extrusion plastique, Rideaux de porte et accessoires de ...",
+      "url": "https://www.morel.fr/",
+      "snippet": "la société Morel est une société familiale depuis 3 générations, spécialisée dans la transformation des matières plastiques par …Read more"
+    }
+  ]
 }

@@ -2,55 +2,54 @@
 
 ## Resumen
 
-Kairos Sotos 3.5 MoE 26B es un ajuste fino especializado en ciberseguridad, con enfoque en prevención y defensa activa, construido sobre el modelo base thinkingmachines/Inkling-2-Mini. Lo desarrolla el usuario Walkowicz y se distribuye en formato GGUF cuantizado (UD-Q3_K_XL), pensado para su ejecución con llama.cpp y Ollama. Es un modelo multimodal de tipo image-text-to-text, bilingüe inglés y portugués de Brasil, con una torre de visión nativa de 422 tensores en mmproj-BF16.gguf.
+Kairos Sotos 3.5 MoE 26B es un ajuste fino especializado en ciberseguridad defensiva y "active defense" sobre el modelo base thinkingmachines/Inkling-2-Mini, publicado por el usuario Walkowicz. Se distribuye en formato GGUF (repo de 49,4 GB) y está pensado para su uso con llama.cpp, Ollama y despliegues locales, con pipeline image-text-to-text (multimodal visión-lenguaje).
 
-El modelo emplea una arquitectura Mixture-of-Experts con 26.000 millones de parámetros totales y 128 expertos enrutados. El ajuste se realizó mediante un pipeline de tres etapas: SFT defensivo, DPO de defensa activa y RLVR con GRPO verificado por ejecución con diez verificadores. Su relevancia radica en cubrir un nicho poco servido por modelos generalistas: análisis de amenazas, respuesta a incidentes, parcheo de vulnerabilidades y cumplimiento normativo (GDPR, LGPD, OWASP, CWE, MITRE ATT&CK, Sigma).
+El modelo parte de la cuantización UD-Q3_K_XL de unsloth/Inkling-2-Mini-GGUF e incorpora una torre de visión nativa (mmproj-BF16.gguf, 422 tensores). Según la model card, tiene 26B parámetros totales y 128 expertos enrutados, y ha sido entrenado con un pipeline de tres fases: SFT defensivo, DPO de defensa activa y RLVR con GRPO y 10 verificadores de ejecución.
 
-La model card reporta resultados notables en benchmarks de ciberseguridad como CyberMetric y CTIBench, aunque conviene tratarlos con cautela porque proceden del propio autor y no se han verificado de forma independiente.
+Su relevancia radica en cubrir un nicho poco frecuente: modelos abiertos bilingües (inglés y portugués de Brasil) orientados a CTI, CVSS, OWASP, CWE, MITRE ATT&CK, Sigma, privacidad (GDPR/LGPD) y defensa frente a prompt injection, con licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, base Inkling-2-Mini |
-| Parametros totales | 26B (segun la model card; recuento sin verificar) |
+| Arquitectura | Mixture-of-Experts (MoE) sobre base Inkling-2-Mini, con torre de visión multimodal (mmproj) |
+| Parametros totales | 26B (según model card; alcance no verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-Q3_K_XL (GGUF); torre de vision en mmproj-BF16.gguf |
-| Idiomas soportados | Ingles (en) y portugues de Brasil (pt) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
+| Tipos de cuantizacion | GGUF (base UD-Q3_K_XL; repo con múltiples ficheros GGUF) |
+| Idiomas soportados | en, pt (portugués de Brasil) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp / Ollama), mmproj-BF16.gguf para visión |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de thinkingmachines/Inkling-2-Mini, un transformer Mixture-of-Experts con 128 expertos enrutados y 26.000 millones de parámetros totales. La variante distribuida se construye sobre el paquete GGUF cuantizado unsloth/Inkling-2-Mini-GGUF en configuración UD-Q3_K_XL, e incorpora una torre de visión multimodal en un archivo mmproj-BF16.gguf de 422 tensores. El ajuste se aplicó mediante LoRA sobre ese artefacto cuantizado, lo que permite mantener el formato GGUF de extremo a extremo.
+El modelo es un MoE con 128 expertos enrutados construido sobre thinkingmachines/Inkling-2-Mini, en su variante cuantizada UD-Q3_K_XL de unsloth. Incluye una torre de visión multimodal nativa (mmproj-BF16.gguf con 422 tensores), lo que habilita entradas image-text-to-text. El ajuste se realizó con LoRA sobre el GGUF base.
 
-El pipeline de entrenamiento consta de tres etapas: primero un SFT orientado a tareas defensivas de ciberseguridad; después un DPO centrado en defensa activa; y finalmente un refuerzo con RLVR usando GRPO y diez verificadores de ejecución. La model card no detalla el volumen de tokens de entrenamiento, la composición exacta de los datasets ni los hiperparámetros del ajuste. Tampoco se especifica la longitud de contexto nativa del modelo base.
+El entrenamiento siguió tres etapas: (1) SFT defensivo, (2) DPO de defensa activa y (3) RLVR con GRPO usando 10 verificadores de ejecución. La model card reporta resultados de evaluación sobre el split completo del GGUF base más LoRA. No se detallan el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento especializado en ciberseguridad.
-- Análisis multimodal de imágenes (pipeline image-text-to-text), útil para capturas de pantalla, diagramas de red o informes escaneados.
-- Conocimiento de marcos y taxonomías: MITRE ATT&CK, CWE, OWASP, CVSS, Sigma y CTI.
-- Soporte para tareas de AppSec y parcheo de vulnerabilidades.
-- Cumplimiento normativo en materia de privacidad: GDPR y LGPD.
-- Detección y defensa frente a prompt injection.
+- Generación de texto y razonamiento en dominios de ciberseguridad defensiva (CTI, CVSS, OWASP, CWE, MITRE ATT&CK, Sigma).
+- Capacidades multimodales imagen-texto (pipeline image-text-to-text, torre de visión mmproj).
+- Defensa frente a prompt injection y "active defense".
+- Soporte de privacidad y cumplimiento (GDPR, LGPD).
+- Análisis de vulnerabilidades y parcheo (vulnerability-patching, appsec).
 - Bilingüe inglés y portugués de Brasil.
-- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido.
+- No se documenta explícitamente soporte de tool calling, function calling ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Triage de alertas SOC: el modelo analiza descripciones de incidentes y artefactos (logs, capturas) para clasificar severidad con referencia a MITRE ATT&CK y CVSS, gracias a su ajuste específico en CTI y taxonomías de ataque.
-- Análisis de vulnerabilidades y parcheo: dado un informe de CVE o un fragmento de código, propone mitigaciones y parches alineados con CWE y OWASP, aprovechando la etapa de SFT defensivo.
-- Generación de reglas Sigma y detección: redacta reglas de detección a partir de descripciones de amenazas, un caso directamente cubierto por las etiquetas del modelo.
-- Revisión de cumplimiento GDPR/LGPD: evalúa políticas o flujos de datos en inglés o portugués de Brasil y señala posibles incumplimientos de privacidad.
-- Defensa frente a prompt injection: actúa como capa de filtrado en aplicaciones LLM para detectar intentos de inyección en entradas de usuario o contenido multimodal.
-- Análisis de capturas y diagramas: al ser multimodal, puede interpretar imágenes de paneles, arquitecturas de red o informes para extraer indicadores y recomendaciones.
-- Asistente de respuesta a incidentes en portugués: soporte en portugués de Brasil para equipos de seguridad de la región, un idioma poco cubierto en modelos de ciberseguridad.
+- Triaje de alertas de seguridad: el modelo puede clasificar y priorizar alertas usando su conocimiento de MITRE ATT&CK y Sigma, generando resúmenes accionables para el SOC.
+- Análisis de vulnerabilidades y puntuación CVSS: dado un informe o captura, estima severidad y sugiere mitigaciones apoyándose en la torre de visión.
+- Generación de reglas de detección Sigma y mapeo a CWE/OWASP: útil en pipelines de detección y respuesta.
+- Asistente de cumplimiento GDPR/LGPD: revisión de textos y políticas para detectar riesgos de privacidad en inglés y portugués.
+- Defensa frente a prompt injection en aplicaciones LLM: como capa de moderación y análisis de entradas maliciosas.
+- Análisis de capturas o diagramas de infraestructura: la torre de visión permite interpretar imágenes en flujos de threat intelligence.
+- Soporte a desarrolladores en appsec: revisión de fragmentos de código y recomendaciones de parcheo.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el split completo (modelo base UD-Q3_K_XL + LoRA):
+Resultados reportados en la model card (split completo sobre Inkling-2-Mini-UD-Q3_K_XL.gguf + LoRA):
 
 | Benchmark | Resultado | n |
 |---|---|---|
@@ -58,38 +57,38 @@ Resultados reportados por el autor sobre el split completo (modelo base UD-Q3_K_
 | CyberMetric-2000 | 90,85 % | 2.000 |
 | CyberMetric-80 | 97,50 % | 80 |
 | CTIBench-RCM | 72,20 % | 1.000 |
-| CTIBench-VSP (MAD penalizado) | 1,0319 (1,0280 parseado) | 1.000 |
-| CTIBench-ATE (Micro-F1) | 62,83 % | 60 |
+| CTIBench-VSP (penalized MAD) | 1,0319 (1,0280 parsed) | 1.000 |
+| CTIBench-ATE Micro-F1 | 62,83 % | 60 |
 | CTIBench-MCQA | 64,84 % | 2.500 |
 | CTIBench-TAA | 40,0 % / 64,0 % | 50 |
 
-No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible, ni comparativas independientes con otros modelos.
+No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma fiable. El repositorio ocupa 49,4 GB, pero incluye múltiples artefactos; el tamaño real de los pesos cuantizados Q3_K_XL no se detalla.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Encaje en GPU de consumo: no confirmado; una cuantización Q3 de un modelo de 26B suele requerir del orden de 12-16 GB de VRAM, pero este dato no está verificado en la model card.
-- Opciones de despliegue: llama.cpp, Ollama (etiquetas explícitas) y GGUF en general; requiere cargar también mmproj-BF16.gguf para las capacidades de visión.
+- VRAM estimada: no disponible de forma verificada. El repo ocupa 49,4 GB; con cuantización Q3 el peso del modelo ronda el rango de decenas de GB, pero el alcance de parámetros no está verificado.
+- GPU recomendadas: no disponible. Por tamaño, cabría esperar despliegue en A100/H100 o GPUs con 24 GB o más en cuantizaciones bajas; no confirmado.
+- Cabe en consumer GPU: no disponible de forma verificada.
+- Opciones de despliegue: llama.cpp, Ollama (tags del repo), y por extensión servidores compatibles con GGUF.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la información proporcionada. El modelo pertenece a la categoría de especialistas en ciberseguridad multimodal de código abierto, pero no se han documentado alternativas comparables con métricas verificables en esta ficha.
+No se dispone de datos comparativos en la información proporcionada para modelos de ciberseguridad de tamaño y licencia comparables. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden del propio autor y no han sido verificados de forma independiente; deben interpretarse con cautela.
-- El recuento de parámetros de 26B está marcado como no verificado en los metadatos de Hugging Face.
-- No se documenta la longitud de contexto, lo que limita la planificación de despliegues con documentos largos.
-- Soporte lingüístico restringido a inglés y portugués de Brasil; no hay evidencia de rendimiento en castellano.
-- Al ser un ajuste específico en ciberseguridad, su rendimiento en tareas generalistas puede degradarse respecto al modelo base.
-- Riesgo de alucinación en recomendaciones de parcheo o clasificaciones de severidad; se recomienda validación humana en contextos de producción.
-- Aunque la licencia es Apache 2.0, el modelo deriva de Inkling-2-Mini y conviene revisar las condiciones del modelo base antes de uso comercial.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad del propio ajuste.
+- Modelo especializado en ciberseguridad; su rendimiento en tareas generalistas no está documentado.
+- El alcance de parámetros (26B) no está verificado por el autor de la ficha.
+- No se documentan sesgos conocidos ni tasas de alucinación.
+- Longitud de contexto no disponible; limita el uso en documentos largos.
+- Solo inglés y portugués de Brasil; sin soporte documentado de español.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de Inkling-2-Mini conviene revisar las condiciones del modelo base.
+- El pipeline de evaluación se realizó sobre GGUF Q3 + LoRA; el rendimiento de otras cuantizaciones puede diferir.
+- Riesgo de alucinación en recomendaciones de parcheo o puntuaciones CVSS: validar en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Walkowicz/kairos-sotos-3.5-moe-26b
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Base cuantizada: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- GGUF base: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF

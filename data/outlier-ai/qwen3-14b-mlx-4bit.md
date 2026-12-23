@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Qwen3-14B-MLX-4bit es una conversión cuantizada a 4 bits del modelo Qwen3-14B de Alibaba Qwen, publicada por Outlier-Ai para su ejecución local en Apple Silicon mediante el framework MLX. No se trata de un modelo nuevo, sino de una redistribución optimizada del checkpoint original (14.768.307.200 parámetros) en formato de 4 bits compatible con la librería mlx-lm, lo que reduce el peso del repositorio a unos 8,3 GB y permite ejecutarlo en Macs con memoria unificada.
+Qwen3-14B-MLX-4bit es una conversion cuantizada a 4 bits en formato MLX del modelo Qwen/Qwen3-14B, publicada por Outlier-Ai. Su proposito es permitir la ejecucion local del modelo Qwen3 de 14.000 millones de parametros en equipos con Apple Silicon (M1, M2, M3, M4 y sus variantes Pro, Max y Ultra) mediante el framework MLX de Apple, sin necesidad de conexion a la nube ni de GPU dedicadas.
 
-El modelo base Qwen3-14B es un transformer denso de la familia Qwen3, orientado a generación de texto, razonamiento con modo thinking, uso de herramientas y conversación multilingüe. La conversión conserva la licencia Apache 2.0 y las capacidades del original, pero elimina la necesidad de GPUs dedicadas: todo el cómputo se realiza sobre Metal en chips M1, M2, M3 o M4.
+El modelo base Qwen3-14B es un transformer denso de la familia Qwen3, orientado a generacion de texto, razonamiento y uso de herramientas (function calling), con soporte de modo de razonamiento mediante etiquetas think. La cuantizacion a 4 bits reduce el peso del repositorio a 8,3 GB, lo que hace viable su carga en memoria unificada de Macs de gama alta y en algunos portatiles con 16 GB o mas de RAM.
 
-Su relevancia actual radica en la combinación de tres factores: un modelo de 14B con razonamiento y tool calling, una cuantización de 4 bits que lo hace viable en hardware de consumo Apple, y una licencia permisiva que permite uso comercial sin restricciones adicionales. Es una opción práctica para despliegues privados, sin nube ni claves de API.
+Es relevante ahora porque permite desplegar un modelo de 14B con capacidades de razonamiento y agentes de forma completamente offline y privada en hardware de consumo Apple, con licencia Apache 2.0 y soporte de 15 idiomas, incluido el castellano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), conversión MLX |
-| Parametros totales | 14.768.307.200 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-14B) |
-| Tipos de cuantizacion | 4 bits (MLX), safetensors cuantizados |
+| Arquitectura | Transformer denso (modelo base Qwen/Qwen3-14B) |
+| Parametros totales | 14B (segun el modelo base; recuento sin verificar en el repo) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4-bit (MLX) |
 | Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX 4-bit) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-14B: un transformer denso decoder-only con atención completa y mecanismos de razonamiento explícito (modo thinking) que el modelo activa o desactiva según la petición. Esta conversión no altera la arquitectura ni reentrena pesos: Outlier-Ai aplica cuantización de 4 bits sobre los pesos originales y los empaqueta en el formato que consume mlx-lm sobre Metal.
+El modelo es una conversion cuantizada a 4 bits del Qwen3-14B original de Qwen. La arquitectura subyacente es un transformer denso de 14.000 millones de parametros, sin mezcla de expertos. La cuantizacion se ha realizado con las herramientas de MLX (libreria mlx y mlx-lm) de Apple, orientadas a la ejecucion en Metal y en memoria unificada de los chips de Apple Silicon.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni las etapas de RLHF o DPO del modelo base; esos datos corresponden a la model card original de Qwen/Qwen3-14B. La innovación técnica de esta publicación es exclusivamente la cuantización y el empaquetado para Apple Silicon, no cambios en el entrenamiento.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. La model card indica que los numeros internos citados provienen de experimentos internos del equipo Outlier y no de sus pruebas de release, por lo que no se ofrecen metricas de entrenamiento ni de evaluacion verificables en este repositorio.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en 15 idiomas, incluido el español.
-- Razonamiento explícito mediante modo thinking (etiquetas think), activable o desactivable.
-- Generación y explicación de código, además de resolución de problemas matemáticos.
-- Soporte de tool calling y function calling, adecuado para agentes.
-- Razonamiento multi-paso y descomposición de tareas complejas.
-- Ejecución local y offline sobre Apple Silicon, sin nube ni claves de API.
-- Capacidad de resumen, extracción y reformulación de documentos.
-- No se documentan capacidades de visión ni audio en esta conversión.
+- Generacion de texto conversacional e instructiva.
+- Razonamiento con modo de pensamiento (etiquetas think).
+- Soporte de tool calling y function calling.
+- Uso en agentes y razonamiento multi-paso.
+- Capacidades multilingues en 15 idiomas, incluido castellano.
+- Ejecucion local y offline en Apple Silicon (sin nube).
+- No se menciona soporte de vision, audio ni multimodalidad en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de código local: el modelo puede generar, revisar y explicar código en el Mac del desarrollador sin enviar el código a un servicio externo, gracias a su soporte de tool calling y a la ejecución offline sobre MLX.
-- Atención al cliente con datos sensibles: al ejecutarse en local, permite procesar conversaciones con información personal o confidencial sin salir del dispositivo, cumpliendo requisitos de privacidad estrictos.
-- Automatización de agentes: su soporte de function calling permite integrarlo en flujos que invocan APIs, consultan bases de datos o ejecutan acciones multi-paso desde un Mac.
-- Análisis y resumen de documentos privados: útil para resumir contratos, informes o correos en entornos donde no se permite subir datos a la nube.
-- Prototipado rápido sin infraestructura: investigadores y desarrolladores pueden validar prompts y pipelines con un modelo de 14B en un MacBook o Mac mini, sin aprovisionar GPUs.
-- Educación y experimentación: permite estudiar el comportamiento de un modelo con razonamiento y tool calling en un entorno reproducible y de bajo coste.
-- Despliegue en edge con presupuesto de memoria limitado: la cuantización de 4 bits (~8,3 GB de pesos) lo hace viable en equipos con 16 GB o más de memoria unificada.
+- Asistente personal offline en Mac: el modelo puede gestionar conversaciones multi-turno en local sin enviar datos a la nube, adecuado para usuarios que priorizan la privacidad.
+- Atencion al cliente automatizada en local: integrable en aplicaciones de escritorio que necesiten respuestas en castellano y otros idiomas con tool calling para consultar sistemas internos.
+- Generacion de codigo asistida en el editor: su soporte de function calling permite integrarlo en asistentes de programacion locales.
+- Automatizacion de tareas de oficina: resumen de documentos, redaccion de correos y extraccion de informacion estructurada mediante prompts y herramientas.
+- Prototipado de agentes en investigacion: permite probar flujos multi-paso y razonamiento con etiquetas think en un entorno controlado y reproducible en Mac.
+- Educacion y formacion: ejecucion de un LLM de 14B en portatiles para demostraciones de IA local sin coste de API.
+- Analisis de datos privados: procesamiento de textos confidenciales en el propio dispositivo gracias a la ejecucion offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta conversión no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas numéricas; los datos de referencia corresponderían a la model card del modelo base Qwen/Qwen3-14B, no incluidos aquí.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: los pesos en 4 bits ocupan aproximadamente 8,3 GB; se recomienda un mínimo de 16 GB de memoria unificada para dejar margen al contexto y al runtime.
-- Hardware objetivo: chips Apple Silicon M1, M2, M3 y M4 (MacBook Air, MacBook Pro, Mac mini, Mac Studio).
-- GPU dedicadas: no aplica; esta conversión está pensada para Metal en Apple Silicon, no para A100, H100 ni RTX.
-- Despliegue: mlx-lm (comando `python -m mlx_lm.generate`), o la app Outlier para macOS. No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI en su formato MLX.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del chip concreto y de la longitud de contexto.
+- Repositorio de 8,3 GB en disco; la inferencia en 4 bits requiere aproximadamente 8-10 GB de memoria unificada, aunque no se ha verificado en la informacion proporcionada.
+- Diseñado para Apple Silicon: M1, M2, M3 y M4 en sus variantes base, Pro, Max y Ultra.
+- Cabe en MacBook Air y MacBook Pro con 16 GB o mas de RAM unificada; Mac mini y Mac Studio con configuraciones equivalentes.
+- No es compatible con GPU NVIDIA ni con CUDA, al estar en formato MLX.
+- Despliegue mediante mlx-lm (`python -m mlx_lm.generate --model Outlier-Ai/Qwen3-14B-MLX-4bit ...`); tambien puede usarse desde la aplicacion Outlier.
+- No se dispone de datos de latencia ni throughput verificados en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-14B-MLX-4bit (este) | 14,77B | No disponible | MLX 4-bit | Apache 2.0 | Hugging Face, app Outlier |
-| Qwen3-14B (original) | 14,77B | No disponible | safetensors BF16 | Apache 2.0 | Hugging Face |
-| Qwen3-8B-MLX-4bit (Outlier-Ai) | ~8B | No disponible | MLX 4-bit | Apache 2.0 | Hugging Face |
-| Qwen3-32B-MLX-4bit (Outlier-Ai) | ~32B | No disponible | MLX 4-bit | Apache 2.0 | Hugging Face |
+| Outlier-Ai/Qwen3-14B-MLX-4bit | 14B | No disponible | Apache 2.0 | MLX safetensors 4-bit | Hugging Face, 302 descargas |
+| Qwen/Qwen3-14B (base) | 14B | No disponible | Apache 2.0 | safetensors (BF16) | Hugging Face |
+| Outlier-Ai/Qwen3-8B-MLX-4bit | 8B | No disponible | Apache 2.0 | MLX safetensors 4-bit | Hugging Face, 107 descargas |
+| Outlier-Ai/Qwen3-32B-MLX-4bit | 32B | No disponible | Apache 2.0 | MLX safetensors 4-bit | Hugging Face, 98 descargas |
 
-La comparación de rendimiento entre estos modelos no está disponible en la información proporcionada; la diferencia principal es el equilibrio entre tamaño, requisitos de memoria y calidad, sin datos numéricos publicados en esta ficha.
+No se dispone de resultados de benchmarks comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización de 4 bits puede degradar ligeramente la calidad frente al modelo original en BF16, especialmente en tareas de razonamiento complejo y matemáticas.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no debe usarse como fuente única de verdad en dominios críticos.
-- La model card advierte que los números internos de Outlier no son pruebas de release oficiales; no hay garantías de rendimiento publicadas.
-- Dependencia del ecosistema MLX y de hardware Apple Silicon: no es portable a GPUs NVIDIA ni a servidores x86 sin reconversión.
-- El contexto máximo no se especifica en esta conversión; conviene consultar la model card de Qwen3-14B para confirmar el límite real.
-- Aunque la licencia Apache 2.0 permite uso comercial, deben respetarse las condiciones del modelo base y las políticas de uso de Qwen.
-- El modelo no incluye capacidades de visión ni audio; no debe emplearse para tareas multimodales.
+- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo base en tareas de razonamiento complejo; no se aportan metricas de esa degradacion.
+- Riesgo de alucinacion inherente a los LLM; no se han publicado evaluaciones de fiabilidad.
+- La model card advierte de que los numeros internos citados no proceden de pruebas de release y que el modelo no se distribuye en la aplicacion Outlier.
+- Restriccion de plataforma: solo funciona en Apple Silicon con MLX; no es ejecutable en GPU NVIDIA ni en CPU convencional sin conversion adicional.
+- Licencia Apache 2.0 permisiva para uso comercial, pero conviene revisar la model card del modelo base Qwen/Qwen3-14B para condiciones adicionales.
+- La longitud de contexto no se especifica en la informacion proporcionada, por lo que no puede garantizarse el rendimiento en ventanas largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Outlier-Ai/Qwen3-14B-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/Outlier-Ai/Qwen3-14B-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- App Outlier: https://outlier.host/
-- Otras conversiones de Outlier-Ai:
+- Aplicacion Outlier: https://outlier.host/
+- Datos y benchmarks de Outlier: https://outlier.host/data/
+- Otras conversiones de Outlier:
   - https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
   - https://huggingface.co/Outlier-Ai/Qwen3-8B-MLX-4bit
   - https://huggingface.co/Outlier-Ai/Qwen3-32B-MLX-4bit

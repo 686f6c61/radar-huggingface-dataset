@@ -2,57 +2,52 @@
 
 ## Resumen
 
-Adam Assistant App (آدم) es una aplicación de asistente de voz para Android desarrollada por el usuario othmastar bajo la marca "Sovereign Neural Fortresses". No se trata de un modelo de lenguaje en sentido estricto, sino de una aplicación empaquetada que integra varios componentes de reconocimiento y síntesis de voz (STT/TTS) junto con lógica de asistente, con el objetivo de ofrecer un asistente bilingüe árabe egipcio/inglés que funcione de forma completamente local y sin conexión a la nube.
+Adam (آدم) es una aplicación de asistente de voz en árabe egipcio que se distribuye como repositorio en Hugging Face bajo el identificador `othmastar/adam-assistant-app`. El autor, othmastar, la presenta como un asistente 100 % local para Android: el reconocimiento de voz, la síntesis de voz, la memoria y el modelo de lenguaje se ejecutan en el propio dispositivo, sin servidores ni telemetría. El repositorio ocupa 1,5 GB e incluye los APK de la aplicación, no pesos de un modelo en formato estándar.
 
-El repositorio de Hugging Face, con un tamaño de 0,2 GB, contiene presumiblemente el APK de distribución y artefactos auxiliares, mientras que los pesos de los modelos se alojan por separado en el repositorio `othmastar/adam-assistant-models-v1`. La model card no especifica arquitectura, número de parámetros ni longitud de contexto, por lo que los detalles técnicos del motor subyacente no están disponibles en la información proporcionada.
+El problema que aborda es la privacidad en asistentes conversacionales: propone una alternativa offline que funciona en modo avión una vez descargados los modelos, con soporte de conversación en árabe egipcio y en inglés, memoria personal, lectura de archivos (CSV, Excel, Word, PDF), OCR de imágenes y búsqueda web opcional para información en tiempo real. La versión más reciente publicada en el repositorio es la 3.3.3 (b333).
 
-Su relevancia radica en la propuesta de privacidad: procesamiento 100 % local, sin cuentas ni dependencia de servicios en la nube, con cifrado de credenciales mediante Keystore y registro de auditoría de acciones. La licencia es propietaria, lo que limita su reutilización o inspección por parte de la comunidad.
+Es relevante ahora por el interés creciente en asistentes de voz locales y privados, y por cubrir una variante lingüística poco atendida como el árabe egipcio. No obstante, el repositorio no documenta la arquitectura, el tamaño ni el origen del modelo de lenguaje subyacente: la model card describe la aplicación, no un modelo concreto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | árabe egipcio y inglés (según la model card) |
-| Licencia | propietaria (Sovereign Neural Fortresses) |
-| Formato de pesos | no disponible (el repositorio contiene la app; los modelos se alojan en `othmastar/adam-assistant-models-v1`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | árabe (variante egipcia) e inglés, según las etiquetas de la model card |
+| Licencia | adam-owner-terms-non-commercial (licencia personalizada, uso no comercial) |
+| Formato de pesos | no disponible (el repositorio contiene APK de Android, no pesos publicados) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del motor de lenguaje ni de los componentes de voz. La model card menciona la integración de varios sistemas de STT y TTS: "Arabic Nawah", "English Moonshine", "Supertonic", "EnglishVoca" y "EgyptianVoca", lo que sugiere una composición de módulos especializados por idioma y tarea en lugar de un único modelo monolítico. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni si hubo ajuste por RLHF o DPO.
+La información disponible no describe la arquitectura del modelo de lenguaje que utiliza la aplicación. La model card menciona de forma genérica que "el cerebro, la voz, el oído y la memoria funcionan localmente en tu procesador", y una de las entradas del historial de versiones referencia a Qwen en relación con el bloqueo del micrófono, lo que sugiere que puede apoyarse en un modelo de la familia Qwen, pero no se confirma ni se detalla cuál, con qué tamaño ni con qué cuantización.
 
-Tampoco se especifican innovaciones técnicas concretas como decodificación especulativa o atención lineal. Los únicos elementos técnicos descritos son funcionales a nivel de aplicación: detección de voz con interrupción (VAD barge-in), memoria semántica y vectorial, y un motor de tareas multi-paso ("errand engine").
+Tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset ni si hubo ajuste por refuerzo (RLHF/DPO). Se menciona una "corrección de fuga de razonamiento" en la versión 3.3.3, lo que indica que la aplicación utiliza un modelo con modo de razonamiento y etiquetas think, aunque no se especifica el mecanismo. No hay información sobre innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Reconocimiento y síntesis de voz bilingüe (árabe egipcio e inglés) mediante componentes dedicados.
-- Memoria didáctica y de recuperación, con memoria semántica y memoria vectorial.
-- Detección de crisis con reconocimiento del dialecto iraquí.
-- Sistema de seguridad orientado a menores, protección de datos personales (PII) y control de tono de la persona.
-- Detección de actividad de voz con interrupción (barge-in).
-- Búsqueda web en árabe e inglés.
-- Gestión de alarmas, calendario, correo electrónico, tareas y notas.
-- Motor de ejecución de tareas multi-paso ("errand engine").
-- Planificador proactivo.
-- Integraciones con Gmail, Calendar, Slack, Notion y Telegram.
-- Almacén de chats de grupo.
-- Envío y recepción de SMS.
-- Gestión de llamadas.
-- Funcionamiento 100 % local y sin conexión.
+- Conversación de voz en árabe egipcio coloquial, con síntesis de voz local.
+- Memoria personal: recuerda nombre, trabajo y notas del usuario, almacenadas localmente en el dispositivo.
+- Gestión de tareas, recordatorios y notas por voz (por ejemplo, "recuérdame mañana por la mañana").
+- Lectura y consulta de archivos CSV, Excel, Word y PDF.
+- Comprensión de imágenes y OCR: la model card pone como ejemplo fotografiar una factura y que el asistente la lea.
+- Búsqueda web opcional para información en tiempo real (por ejemplo, el precio del dólar).
+- Filtro de seguridad contra contenido inapropiado y fuga de datos personales.
+- Funcionamiento offline completo en modo avión tras la descarga inicial de los modelos.
+- Soporte de inglés junto al árabe egipcio, según las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Asistente personal sin conexión en Android: el usuario puede dictar recordatorios, alarmas y notas mediante voz en árabe egipcio o inglés, con todo el procesamiento en el dispositivo y sin enviar datos a servidores externos.
-- Gestión de agenda y correo por voz: la integración con Calendar y Gmail permite consultar y crear eventos o redactar correos mediante comandos hablados, adecuado para entornos con conectividad intermitente.
-- Automatización de tareas multi-paso: el motor de tareas permite encadenar acciones como "busca un vuelo, añádelo al calendario y avísame por Telegram", útil para usuarios que quieren delegar flujos sencillos.
-- Atención a usuarios en dialectos árabes: la detección de crisis con reconocimiento del dialecto iraquí y el soporte de árabe egipcio lo hacen adecuado para aplicaciones de acompañamiento o ayuda en regiones con variantes dialectales poco cubiertas por asistentes comerciales.
-- Entornos con requisitos de privacidad estrictos: gracias al cifrado de credenciales con Keystore y al registro de auditoría, puede emplearse en contextos donde no se permite el envío de datos a la nube.
-- Control de comunicaciones: el envío y recepción de SMS y la gestión de llamadas permiten usar el asistente como centralita personal por voz, por ejemplo para responder mensajes mientras se conduce (con las precauciones legales correspondientes).
-- Integración en flujos de equipo: la conexión con Slack, Notion y Telegram facilita consultar o publicar información desde el móvil mediante voz.
+- Asistente personal en el móvil sin conexión: útil en entornos con conectividad limitada o para usuarios que no quieren enviar conversaciones a la nube; el procesamiento de voz y texto ocurre en el dispositivo.
+- Gestión de recordatorios y notas por voz: el usuario dicta tareas y el asistente las almacena localmente, sin depender de servicios externos de calendario.
+- Digitalización y consulta de documentos: fotografiar una factura o cargar un PDF y preguntar por importes o fechas gracias al OCR y a la lectura de archivos incluida.
+- Atención a usuarios en árabe egipcio: cubre una variante dialectal que la mayoría de asistentes comerciales tratan de forma deficiente, lo que lo hace adecuado para demos o prototipos dirigidos a ese mercado.
+- Escenarios de privacidad estricta: periodistas, personal sanitario o usuarios en contextos sensibles pueden usar un asistente que, según la documentación, no envía datos a servidores.
+- Evaluación de asistentes de voz locales: desarrolladores e investigadores pueden instalar el APK para estudiar el rendimiento de un pipeline de voz y LLM completamente en dispositivo.
+- Uso educativo o de accesibilidad: interacción por voz para personas con dificultades para escribir, con soporte de lectura de documentos y OCR.
 
 ## Benchmarks y rendimiento
 
@@ -60,30 +55,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo Android con minSdk 26 (Android 8.0) o superior, según la model card.
-- Permisos de micrófono, calendario y ubicación necesarios para el funcionamiento completo.
-- Espacio de almacenamiento: el repositorio de la app ocupa 0,2 GB; los modelos deben descargarse aparte desde `othmastar/adam-assistant-models-v1`, cuyo tamaño no está disponible.
+- El repositorio ocupa 1,5 GB, pero ese tamaño corresponde a los APK y artefactos de la aplicación, no a los pesos del modelo; no se indica el tamaño de los modelos descargados en el dispositivo.
 - VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible (la ejecución es en dispositivo móvil).
-- Opciones de despliegue: instalación del APK `adam-assistant-b210.apk` en Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- GPU recomendadas: no disponible; la aplicación está orientada a ejecución en Android, presumiblemente en CPU o aceleradores móviles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: instalación del APK en Android (versión 3.3.3, archivo `apk/adam-3.3.3-b333.apk`); requiere habilitar la instalación desde fuentes desconocidas. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (asistentes de voz locales para Android) ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Adam (othmastar/adam-assistant-app) | Aplicación de asistente de voz local para Android | Árabe egipcio, inglés | Personalizada no comercial (adam-owner-terms-non-commercial) | APK en Hugging Face |
+| Whisper (OpenAI) | Reconocimiento de voz | Multilingüe | MIT | Pesos abiertos |
+| Piper | Síntesis de voz | Multilingüe (incluye árabe) | MIT | Pesos abiertos |
+| Qwen (familia) | Modelo de lenguaje | Multilingüe | Apache 2.0 o similar según variante | Pesos abiertos |
+
+La comparación es aproximada: Adam es una aplicación completa que integra voz, OCR y LLM, mientras que las alternativas citadas son componentes individuales. No se dispone de datos de rendimiento de Adam para comparar calidad.
 
 ## Limitaciones y advertencias
 
-- La licencia es propietaria (Sovereign Neural Fortresses), lo que restringe el uso comercial, la modificación y la redistribución sin autorización expresa del titular.
-- No se especifican arquitectura, parámetros ni contexto, lo que impide evaluar la calidad técnica del motor subyacente.
-- El soporte lingüístico declarado se limita al árabe egipcio y al inglés; no hay información sobre otras variantes del árabe ni sobre otros idiomas.
-- Riesgo de alucinación y de errores en la detección de crisis o en el sistema de seguridad: no se documentan tasas de error ni procesos de validación.
-- La detección de crisis y el sistema de seguridad para menores son funciones sensibles; no se detalla cómo se validaron ni qué protocolos de escalado aplican.
-- El procesamiento local depende de los modelos descargados por separado; si estos no están disponibles o cambian, la aplicación puede dejar de funcionar correctamente.
-- No hay información sobre sesgos conocidos ni sobre el origen de los datos de entrenamiento de los componentes de voz.
-- La fecha de creación del repositorio (2026-12-12) y la ausencia de descargas o likes impiden valorar su adopción o madurez.
+- La licencia `adam-owner-terms-non-commercial` prohíbe explícitamente cualquier uso comercial, venta, suscripción, redistribución o construcción de servicios sobre la aplicación sin permiso escrito previo del autor.
+- El repositorio no publica pesos del modelo ni documenta su arquitectura, tamaño o cuantización, lo que impide auditar el modelo de lenguaje subyacente.
+- El funcionamiento local no está verificado de forma independiente en la información disponible; las afirmaciones de "cero seguimiento" y "sin servidores" proceden únicamente de la model card.
+- Riesgo de alucinación: no disponible, al no haber evaluación publicada.
+- La aplicación requiere permisos de micrófono, contactos, calendario, internet y notificaciones; la model card afirma que no solicita SMS, gestión de llamadas ni accesibilidad, pero no se detalla la implementación.
+- La búsqueda web opcional requiere conexión, por lo que el modo offline no cubre información en tiempo real.
+- No se documentan sesgos conocidos ni limitaciones de contexto o de idioma más allá de las variantes soportadas.
 
 ## Enlaces
 
-- Repositorio de la aplicación: https://huggingface.co/othmastar/adam-assistant-app
-- Repositorio de modelos: https://huggingface.co/othmastar/adam-assistant-models-v1
+- Repositorio en Hugging Face: https://huggingface.co/othmastar/adam-assistant-app
+- Política de privacidad: https://huggingface.co/othmastar/adam-assistant-app/blob/main/privacy-policy.html
+- APK versión 3.3.3 (b333): https://huggingface.co/othmastar/adam-assistant-app/resolve/main/apk/adam-3.3.3-b333.apk?download=true
+- APK versión 3.3.1 (b331): https://huggingface.co/othmastar/adam-assistant-app/resolve/main/apk/adam-3.3.1-b331.apk?download=true
+- Directorio de todas las versiones: https://huggingface.co/othmastar/adam-assistant-app/tree/main/apk

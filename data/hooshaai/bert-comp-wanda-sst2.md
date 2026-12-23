@@ -2,109 +2,104 @@
 
 ## Resumen
 
-`bert-comp-wanda-sst2` es un checkpoint de `google-bert/bert-base-uncased` (109.483.778 parametros, 12 capas, dimension oculta 768) afinado sobre GLUE SST-2 y procesado con el compresor `WandaCompressor` (podado por magnitud de pesos y normas de activaciones) de la libreria NeuralOps, desarrollada por el autor Hooshaai. El modelo se publica como parte del "Compressor Zoo" de NeuralOps, un catalogo de checkpoints comprimidos con distintas tecnicas (pruning, cuantizacion, low-rank) y sometidos a un proceso de recuperacion opcional mediante LoRA.
+`Hooshaai/bert-comp-wanda-sst2` es un checkpoint de clasificación de sentimiento en inglés derivado de `google-bert/bert-base-uncased` (109.483.778 parámetros, 12 capas, dimensión oculta 768) y ajustado sobre la tarea SST-2 del benchmark GLUE. Lo publica el usuario Hooshaai dentro del proyecto NeuralOps Compressor Zoo, una librería de compresión de modelos que aplica técnicas de poda y recuperación con LoRA sobre modelos preentrenados.
 
-El caso de este checkpoint concreto es peculiar: aunque se etiqueta con el rank de showcase `k=32`, la tabla de evaluacion Pareto del autor muestra que los cuatro ranks evaluados (256, 128, 64 y 32) producen exactamente el mismo recuento de parametros (109.483.778) y una relacion de compresion fisica de `1.00x`, es decir, una reduccion del 0,00 %. En la practica, el artefacto empaquetado no reduce el tamano del modelo base; lo relevante aqui es la metodologia de evaluacion y el pipeline de reconstruccion, no un ahorro real de memoria o computo.
+El checkpoint se genera con el motor `WandaCompressor` (pruning por pesos y activaciones, que poda pesos según el producto de su magnitud y la norma de las activaciones de entrada) en el rango seleccionado `k=32`. Un dato relevante para evaluar su utilidad: el repositorio declara una ratio de compresión física de 1,00x con 0,0 % de reducción de parámetros, es decir, el checkpoint empaquetado conserva el mismo número de parámetros que el modelo base y la poda no produce ahorro físico en esta configuración.
 
-Su relevancia es, por tanto, instrumental: sirve como ejemplo reproducible de como NeuralOps serializa checkpoints comprimidos, registra telemetria de compresion (`compression_summary.json`) y evalua el impacto en una tarea downstream estandar. La precision declarada en validacion de SST-2 es del 87,84 %, frente al 91,63 % del modelo profesor sin comprimir, una perdida de 3,79 puntos porcentuales.
+Su interés práctico es limitado pero concreto: sirve como referencia reproducible de la metodología de compresión de NeuralOps sobre una tarea estándar (SST-2) y como ejemplo de integración con la API `neuralops.hub`. La precisión declarada en validación es 87,84 %, frente al 91,63 % del modelo profesor, una pérdida de paridad de 3,79 puntos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (12 capas, dimension oculta 768), cabeza de clasificacion de secuencia con 2 etiquetas |
+| Arquitectura | BERT-Base (transformer encoder bidireccional), 12 capas, dimensión oculta 768 |
 | Parametros totales | 109.483.778 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base BERT acepta hasta 512 tokens, pero la model card no lo declara) |
-| Tipos de cuantizacion | No disponible (el checkpoint se distribuye en `pytorch_model.bin` sin cuantizacion declarada) |
-| Idiomas soportados | Ingles (`en`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base BERT-Base admite hasta 512 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `pytorch_model.bin` (state dict serializado de PyTorch); tokenizer en `vocab.txt`, `tokenizer.json`, `tokenizer_config.json` |
+| Formato de pesos | `pytorch_model.bin` (state dict serializado de PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es BERT-base uncased: un transformer encoder bidireccional de 12 capas con 768 dimensiones ocultas y 12 cabezas de atencion, adaptado a clasificacion binaria de sentimiento (0 = negativo, 1 = positivo) mediante `BertForSequenceClassification`. Sobre esta base, el autor aplica el compresor `wanda` (`neuralops/compression/pruning/wanda.py`), que poda pesos segun el producto de su magnitud por la norma de las activaciones de entrada correspondientes.
+El modelo parte de `google-bert/bert-base-uncased`, un transformer encoder bidireccional de 12 capas y 768 dimensiones de ocultación, con 109.483.778 parámetros. Sobre ese modelo base se realiza un ajuste fino para clasificación de sentimiento binaria (2 etiquetas) en GLUE SST-2 y, posteriormente, se aplica compresión mediante el compresor `wanda` de NeuralOps, que poda pesos en función del producto entre la magnitud del peso y la norma de las activaciones de entrada.
 
-El pipeline de NeuralOps evalua cuatro ranks (`k=256, 128, 64, 32`) sobre la particion de validacion de GLUE SST-2 (872 muestras) en una NVIDIA GeForce RTX 3090 de 24 GB. Cuando la compresion zero-shot degrada la precision mas de 2,0 puntos con una reduccion superior a 1,10x, se activa un "healing" con LoRA de rango `r=8`, 50 pasos, tasa de aprendizaje `2e-4` y un presupuesto de 45 segundos. En este checkpoint el healing no se aplico (`LoRA Recovery Applied: False`) y, segun la tabla del autor, ninguno de los cuatro ranks produce reduccion fisica de parametros, por lo que los resultados son identicos entre ranks. No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset mas alla de SST-2 ni si hubo RLHF o DPO.
+El proceso de evaluación descrito en la model card cubre cuatro rangos (`k=256, 128, 64 y 32`) medidos físicamente en una NVIDIA GeForce RTX 3090 (24 GB) sobre el split de validación de SST-2 (872 muestras). La política de recuperación con LoRA se activa cuando la compresión zero-shot degrada la precisión más de 2,0 puntos con una reducción superior a 1,10x; en este caso, el checkpoint se marca con `LoRA Recovery Applied: False`. Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Clasificacion binaria de sentimiento en ingles sobre textos de resenas (formato GLUE SST-2).
-- Generacion de logits por clase (`Negative`/`Positive`) aptos para umbralizacion y calculo de probabilidades via softmax.
-- Procesamiento de entradas de hasta la longitud maxima configurada en el tokenizer de BERT-base (no declarada explicitamente en la model card).
-- Reconstruccion programatica del grafo comprimido mediante `compress_model` de NeuralOps y carga con `load_state_dict(strict=False)`.
-- Carga en una linea mediante la API `load_surgeried_model` del hub de NeuralOps.
-- No se declaran capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo "thinking".
-- Capacidad multilingue: limitada al ingles segun el campo `language` de la model card.
+- Clasificación de sentimiento binaria en inglés (0 = negativo, 1 = positivo) sobre textos cortos tipo reseña.
+- Generación de logits y predicciones mediante `BertForSequenceClassification` con `num_labels=2`.
+- Integración con la API de Hub de NeuralOps mediante `load_surgeried_model`, que carga modelo y tokenizador en una línea.
+- Compatibilidad con el ecosistema Hugging Face Transformers para tokenización y carga del modelo base.
+- No dispone de capacidades de generación de texto, razonamiento multi-paso, tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Soporte multilingüe: solo inglés.
 
 ## Casos de uso
 
-- Clasificacion de sentimiento en resenas de productos: el modelo devuelve una etiqueta binaria por resena; util para agregar valoraciones en catalogos de e-commerce donde el dominio coincide con SST-2 (resenas de peliculas en ingles).
-- Filtrado de comentarios en foros y comunidades en ingles: permite descartar o priorizar mensajes negativos antes de la moderacion humana, con un coste de inferencia bajo al tratarse de un BERT-base.
-- Etiquetado automatico de datasets de sentimiento: el checkpoint sirve para pre-anotar corpus en ingles que luego se revisan manualmente, aprovechando la precision del 87,84 % en validacion como referencia de calidad.
-- Baseline de investigacion en compresion de modelos: util para reproducir la evaluacion Pareto de NeuralOps y comparar tecnicas de pruning sobre una tarea estandar de GLUE.
-- Prueba de integracion del pipeline NeuralOps: sirve para validar el flujo `compress_model` + `load_state_dict` + inferencia en un entorno controlado antes de aplicarlo a modelos mayores.
-- Docencia y demostraciones de poda por pesos y activaciones: el repositorio incluye `compression_summary.json` con telemetria de los cuatro ranks, lo que facilita explicar el metodo Wanda con datos concretos.
-- Monitorizacion de opinion en encuestas abiertas en ingles: clasificacion rapida de respuestas de texto libre en positivas o negativas para dashboards de satisfaccion.
+- Análisis de sentimiento en reseñas de producto: el modelo clasifica reseñas breves en inglés en positivo o negativo; su tamaño (109 M de parámetros) permite ejecutarlo en CPU o en GPU de gama baja con latencia baja.
+- Moderación de comentarios en foros y plataformas: filtrado automático de mensajes con tono negativo para priorizar revisión humana, aprovechando la ventana de contexto del BERT-Base para comentarios de hasta varios cientos de tokens.
+- Monitorización de opinión en redes sociales: procesamiento por lotes de tuits o publicaciones en inglés para calcular la proporción de sentimiento positivo y negativo por periodo.
+- Clasificación de encuestas abiertas: etiquetado automático de respuestas de texto libre en encuestas de satisfacción, con la salvedad de que el modelo está ajustado específicamente en SST-2 y puede requerir reentrenamiento para dominios muy distintos.
+- Referencia metodológica para compresión de modelos: el repositorio sirve para reproducir el pipeline de poda Wanda de NeuralOps, comparar el rango `k=32` frente a `k=256, 128 y 64` y validar la política de recuperación con LoRA en un caso conocido.
+- Integración en pipelines de CI/CD de evaluación de modelos: el script de carga y predicción permite incluir una comprobación de regresión de precisión en SST-2 como test automático al actualizar checkpoints comprimidos.
+- Base para experimentos de destilación o poda adicional: al mantener la arquitectura BERT-Base completa, puede usarse como punto de partida para aplicar compresores alternativos del zoo de NeuralOps y comparar ratios de compresión reales.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados, `verified: false`):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| GLUE SST-2 (validation, 872 muestras) | Accuracy | 87,84 % |
-| GLUE SST-2 — baseline profesor (BERT-base sin comprimir) | Accuracy | 91,63 % |
-| Delta frente al profesor | Accuracy | -3,79 pp |
+| Modelo | Dataset | Métrica | Valor |
+|---|---|---|---|
+| bert-comp-wanda-sst2 (k=32) | GLUE SST-2, validation | Accuracy | 87,84 % |
+| Modelo profesor (BERT-Base SST-2) | GLUE SST-2, validation | Accuracy | 91,63 % |
 
-Evaluacion Pareto por rank (segun la model card del autor):
+Evaluación multi-rango declarada por el autor (RTX 3090, 872 muestras de validación):
 
-| Rank (`k`) | Ratio fisico | Parametros comprimidos (reduccion) | Accuracy zero-shot | Accuracy con healing | Paridad vs profesor |
-|:---:|:---:|---:|---:|---:|---:|
-| 256 | 1,00x | 109.483.778 (-0,0 %) | 87,84 % | 87,84 % | -3,79 % |
-| 128 | 1,00x | 109.483.778 (-0,0 %) | 87,84 % | 87,84 % | -3,79 % |
-| 64 | 1,00x | 109.483.778 (-0,0 %) | 87,84 % | 87,84 % | -3,79 % |
-| 32 (showcase) | 1,00x | 109.483.778 (-0,0 %) | 87,84 % | 87,84 % | -3,79 % |
+| Rango (k) | Ratio físico | Parámetros comprimidos | Reducción | Accuracy zero-shot | Accuracy con LoRA | Paridad vs profesor (91,63 %) |
+|---|---|---|---|---|---|---|
+| 256 | 1,00x | 109.483.778 | 0,0 % | 87,84 % | 87,84 % | -3,79 % |
+| 128 | 1,00x | 109.483.778 | 0,0 % | 87,84 % | 87,84 % | -3,79 % |
+| 64 | 1,00x | 109.483.778 | 0,0 % | 87,84 % | 87,84 % | -3,79 % |
+| 32 (checkpoint empaquetado) | 1,00x | 109.483.778 | 0,0 % | 87,84 % | 87,84 % | -3,79 % |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en precision completa (el repositorio ocupa 0,5 GB y el state dict pesa 451,9 MB), mas el overhead de activaciones y del runtime de PyTorch.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el autor evaluo en una NVIDIA GeForce RTX 3090 (24 GB), pero el modelo es sobradamente pequeno para GPUs consumer de gama baja (GTX 1650, RTX 3050, etc.).
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: la model card solo documenta el flujo nativo de NeuralOps (`compress_model` + `load_state_dict`) y la API `load_surgeried_model`. No se declara soporte explicito para vLLM, llama.cpp, Ollama ni TGI; al ser un `pytorch_model.bin` de BERT, seria tecnicamente convertible a otros formatos, pero no esta documentado.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,45 GB de pesos en precisión completa (el repositorio ocupa 0,5 GB); con cuantización a 8 bits o 16 bits se reduce a unos 110-220 MB, aunque el repositorio no distribuye versiones cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; el autor validó la evaluación en una NVIDIA GeForce RTX 3090 (24 GB), aunque el modelo es sobredimensionado para esa tarjeta.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, GTX 1660, etc.) e incluso en CPU.
+- Opciones de despliegue: inferencia directa con `transformers` (`BertForSequenceClassification`) y `torch`; la carga requiere reconstruir la topología comprimida con `neuralops.core.compression_pipeline.compress_model` antes de cargar el state dict. No se documenta soporte para vLLM, TGI, llama.cpp, Ollama ni ONNX en la información proporcionada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor menciona un presupuesto de 45 segundos para el ajuste LoRA de recuperación, pero no cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | SST-2 (accuracy) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/bert-comp-wanda-sst2` | 109.483.778 | No disponible | 87,84 % | MIT | Hugging Face |
-| `google-bert/bert-base-uncased` (profesor, segun el autor) | 109.483.778 | 512 tokens (estandar BERT) | 91,63 % | Apache 2.0 | Hugging Face |
-| `textattack/bert-base-uncased-SST-2` | ~109,5 M | 512 tokens (estandar BERT) | No disponible en esta busqueda | Apache 2.0 | Hugging Face |
-| `distilbert-base-uncased-finetuned-sst-2-english` | ~67 M | 512 tokens (estandar DistilBERT) | No disponible en esta busqueda | Apache 2.0 | Hugging Face |
+| bert-comp-wanda-sst2 (k=32) | 109.483.778 | no disponible (BERT-Base: 512 tokens) | 87,84 % (declarado) | MIT | Hugging Face, librería `neuralops` |
+| google-bert/bert-base-uncased (profesor) | 109.483.778 | 512 tokens | 91,63 % (declarado por el autor) | Apache 2.0 | Hugging Face, `transformers` |
+| DistilBERT-base-uncased-finetuned-sst-2-english | ~66 M | 512 tokens | no disponible en la información proporcionada | Apache 2.0 | Hugging Face, `transformers` |
 
-Nota: los valores de los dos ultimos modelos no se han verificado en la informacion proporcionada; se incluyen como referencia de categoria (clasificadores de sentimiento BERT-like en ingles). El dato del profesor (91,63 %) procede de la propia model card del autor.
+La comparativa se limita a los datos disponibles: el checkpoint comprimido no ofrece ahorro de parámetros frente al profesor y pierde 3,79 puntos de precisión en SST-2, por lo que su ventaja no es de eficiencia ni de rendimiento, sino de reproducibilidad del pipeline de compresión de NeuralOps.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no aplica reduccion fisica de parametros (`1.00x`, `-0,0 %`): no aporta ahorro de memoria ni de computo frente al BERT-base original, a pesar de la etiqueta de "compressed".
-- Perdida de 3,79 puntos de accuracy frente al profesor (87,84 % vs 91,63 %), lo que puede ser inaceptable en tareas sensibles.
-- El resultado del benchmark esta declarado por el autor con `verified: false`; no ha sido reproducido de forma independiente.
-- Entrenado y evaluado solo en ingles; no se garantiza un comportamiento correcto en otros idiomas.
-- Dominio limitado a resenas de sentimiento similares a SST-2 (resenas de peliculas); el rendimiento puede degradarse en otros dominios (redes sociales, soporte tecnico, texto formal).
-- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificaciones erroneas en entradas ambiguas, sarcasticas o con negaciones complejas.
-- La carga requiere el paquete `neuralops` y una reconstruccion previa del grafo comprimido con `compress_model`; no es un checkpoint plug-and-play con `transformers` estandar.
-- El ejemplo de codigo de la model card referencia el repositorio `tahamajs/bert-comp-wanda-sst2`, mientras que el ID real es `Hooshaai/bert-comp-wanda-sst2`; conviene verificar la ruta antes de usarlo en produccion.
-- La licencia MIT permite uso comercial, pero el modelo base `google-bert/bert-base-uncased` esta bajo Apache 2.0; conviene revisar ambas.
-- El repositorio tiene 44 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
+- El checkpoint no aplica reducción física real de parámetros (ratio 1,00x, 0,0 % de reducción): no aporta ahorro de memoria ni de cómputo frente al modelo base.
+- La precisión declarada (87,84 %) es inferior en 3,79 puntos a la del profesor (91,63 %) y el resultado está marcado como no verificado (`verified: false`) en el `model-index`.
+- El modelo solo está ajustado para clasificación de sentimiento binaria en inglés y sobre el dominio de SST-2 (reseñas de películas); su generalización a otros dominios o idiomas no está documentada.
+- Riesgo de alucinación no aplicable en sentido estricto al ser un clasificador, pero sí existe riesgo de clasificaciones erróneas en textos con sarcasmo, negaciones complejas o dominios alejados del entrenamiento.
+- La carga del modelo requiere la librería `neuralops` y reconstruir la topología comprimida antes de cargar el state dict; no es un checkpoint cargable directamente con `AutoModelForSequenceClassification.from_pretrained` sin ese paso.
+- El repositorio apunta a una URL de licencia en el repositorio de GitHub de NeuralOps (`tahamajs/NeuralOps`), mientras que el ID del modelo pertenece al usuario `Hooshaai` y la model card hace referencia a `tahamajs/bert-comp-wanda-sst2`; esta discrepancia debe verificarse antes de usar el modelo en producción.
+- El repositorio tiene 36 descargas y 0 likes en el momento de la consulta, sin evidencia de validación independiente por parte de la comunidad.
+- No se documentan sesgos específicos del checkpoint; al heredar el preentrenamiento de BERT-Base uncased, es previsible que arrastre los sesgos del corpus original, pero no hay análisis publicado en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hooshaai/bert-comp-wanda-sst2
+- Modelo en Hugging Face: https://huggingface.co/Hooshaai/bert-comp-wanda-sst2
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementacion del compresor Wanda: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/pruning/wanda.py
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Librería NeuralOps (GitHub): https://github.com/tahamajs/NeuralOps
+- Licencia MIT de NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementación del compresor Wanda: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/pruning/wanda.py
 - Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue

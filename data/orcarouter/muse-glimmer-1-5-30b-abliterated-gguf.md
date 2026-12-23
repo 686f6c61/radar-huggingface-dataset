@@ -2,90 +2,83 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-abliterated-GGUF es una cuantización en formato GGUF del modelo multimodal Muse-Glimmer-1.5-30B, publicado por el usuario orcarouter en Hugging Face. El modelo base, desarrollado por meta-models, es un modelo de tipo image-text-to-text con capacidades de razonamiento y visión, y esta variante "abliterated" elimina las capas de rechazo del modelo original para producir respuestas sin censura. El repositorio incluye cuantizaciones en precisión mixta generadas con imatrix, orientadas al despliegue local mediante llama.cpp.
+Muse-Glimmer-1.5-30B-abliterated-GGUF es una version cuantizada en formato GGUF del modelo multimodal Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario orcarouter en Hugging Face. Se trata de una variante "abliterated" (sin censura), es decir, una modificacion que elimina o reduce los mecanismos de rechazo del modelo base para que responda a practicamente cualquier peticion, orientada a ejecucion local con llama.cpp.
 
-Con 27.854.794.240 parámetros en los pesos completos (aproximadamente 30B nominales), el modelo se posiciona en la gama alta de modelos locales. La versión cuantizada ocupa 35,8 GB en el repositorio, lo que permite su ejecución en GPUs de consumo de gama alta o en configuraciones multi-GPU. Su relevancia radica en combinar visión, razonamiento y despliegue local sin restricciones de contenido, aunque con las advertencias de seguridad que ello implica.
+El modelo base es un modelo de 30.000 millones de parametros (27.854.794.240 pesos segun los metadatos del Hub) con capacidades de razonamiento y vision, entrenado por meta-models y con licencia Apache 2.0. Esta version GGUF emplea cuantizacion de precision mixta con imatrix, lo que permite desplegarlo en hardware de consumo con perdidas de calidad controladas.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es Apache 2.0, y el único idioma soportado según los metadatos es el inglés.
+Su relevancia actual radica en que ofrece una alternativa local, sin restricciones de contenido y compatible con el ecosistema llama.cpp, para tareas de razonamiento multimodal, aunque con importantes advertencias sobre sesgos, alucinacion y la naturaleza de la modificacion abliterated.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base de tipo image-text-to-text; arquitectura interna no especificada) |
-| Parametros totales | 27.854.794.240 (aproximadamente 30B nominales) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF en precisión mixta con imatrix (niveles concretos no disponibles) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text) |
+| Parametros totales | 27.854.794.240 (aproximadamente 30B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con precision mixta e imatrix |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base Muse-Glimmer-1.5-30B. Los metadatos indican que es un modelo multimodal de tipo image-text-to-text con capacidades de razonamiento y visión, lo que sugiere una arquitectura transformer con codificador visual integrado, aunque no se confirma en la información disponible. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura del modelo base en los datos proporcionados. Los tags indican que es un modelo de tipo image-text-to-text (multimodal, con entrada de imagen y texto) y que soporta razonamiento, pero no se especifica si emplea un transformer denso, MoE o una arquitectura hibrida, ni el numero de tokens de entrenamiento o si se aplicaron tecnicas de RLHF o DPO.
 
-La variante publicada por orcarouter es una cuantización GGUF generada con precisión mixta e imatrix, una técnica que ajusta los niveles de cuantización por capa según la importancia de los pesos, reduciendo la pérdida de calidad respecto a cuantizaciones uniformes. La etiqueta "abliterated" indica que se ha aplicado una técnica de ablación para eliminar las direcciones de rechazo del modelo, produciendo una versión sin censura. No se detalla el método exacto de ablación ni el impacto medido en el rendimiento.
+La version publicada por orcarouter es una cuantizacion GGUF con precision mixta y calibracion imatrix, pensada para inferencia local con llama.cpp. Ademas, ha sido sometida a un proceso de "abliteration", una tecnica que modifica los pesos para suprimir la direccion de rechazo aprendida durante el alineamiento, de modo que el modelo deja de negarse a responder a peticiones que el modelo original rechazaria. No se documentan en la informacion disponible los detalles tecnicos de ese proceso ni las posibles perdidas de calidad asociadas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento multi-paso, según las etiquetas del repositorio.
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text).
-- Capacidades de visión integradas en el modelo base.
-- Modo de razonamiento (reasoning) declarado en los metadatos.
-- Respuestas sin censura gracias a la ablación de las capas de rechazo.
-- Compatible con endpoints de tipo OpenAI (etiqueta endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agentes: no disponibles en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Razonamiento (el modelo base incluye la capacidad de reasoning segun los tags).
+- Capacidades de vision: procesamiento de imagenes y texto (pipeline image-text-to-text).
+- Soporte de conversaciones multi-turno (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Ejecucion local mediante llama.cpp en formato GGUF.
+- Comportamiento "uncensored": al estar abliterated, responde sin los filtros de rechazo habituales del modelo base.
+- No se dispone de informacion sobre tool calling, function calling, uso de agentes o modo thinking en los datos proporcionados.
 
 ## Casos de uso
 
-- Asistente local multimodal: el modelo puede procesar imágenes junto con texto para tareas de descripción, análisis o preguntas sobre contenido visual, ejecutándose íntegramente en hardware local mediante llama.cpp.
-- Investigación sobre seguridad y alineación: la versión abliterated permite estudiar el comportamiento de modelos sin capas de rechazo, comparando respuestas con el modelo base para analizar sesgos y mecanismos de censura.
-- Generación de contenido creativo sin restricciones: útil en entornos controlados donde se requiere texto sin filtros de contenido, como escritura de ficción o guiones.
-- Procesamiento de documentos con imágenes: extracción de información de capturas, diagramas o documentos escaneados en flujos de trabajo locales que priorizan la privacidad.
-- Evaluación comparativa de cuantizaciones: el formato GGUF con imatrix permite medir la degradación de calidad frente al modelo original en tareas de razonamiento y visión.
-- Despliegue en infraestructura propia: al ser compatible con endpoints OpenAI y llama.cpp, puede integrarse en gateways como OrcaRouter para enrutamiento y balanceo de carga en entornos privados.
-- Experimentación con modelos de 30B en local: referencia para desarrolladores que quieren evaluar modelos multimodales de gran tamaño sin depender de APIs externas.
+- Asistente conversacional local: el modelo puede desplegarse en un equipo propio con llama.cpp para mantener conversaciones en ingles sin depender de APIs externas, aprovechando su tamano de 30B para respuestas de mayor calidad que modelos mas pequenos.
+- Analisis de imagenes en local: al ser un modelo image-text-to-text, permite describir o interpretar imagenes en un flujo de trabajo privado, util en entornos donde no se pueden enviar datos a servicios en la nube.
+- Investigacion sobre alineamiento y seguridad: la variante abliterated permite estudiar el comportamiento de un modelo sin filtros de rechazo, comparandolo con el modelo base para analizar el efecto de la supresion de la direccion de rechazo.
+- Prototipado de aplicaciones multimodales: con compatibilidad de endpoints, puede integrarse como backend en aplicaciones que combinen texto e imagen durante la fase de desarrollo.
+- Generacion de contenido sin restricciones tematicas: para casos donde el modelo base rechazaria peticiones legitimas por exceso de cautela (por ejemplo, ficcion con temas sensibles), la version abliterated evita esos bloqueos.
+- Evaluacion de cuantizaciones: al incluir precision mixta con imatrix, sirve para medir el impacto de distintas cuantizaciones GGUF en calidad y velocidad sobre un mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio GGUF ocupa 35,8 GB, por lo que la inferencia completa requiere al menos esa cantidad de VRAM o memoria unificada, dependiendo del nivel de cuantización seleccionado.
-- Con cuantizaciones de 4 bits, un modelo de ~28B parámetros suele requerir del orden de 16-20 GB de VRAM, aunque no se dispone de cifras exactas para esta variante.
-- GPU recomendadas: A100, H100 o configuraciones multi-GPU para el modelo completo; RTX 4090 (24 GB) podría ejecutar cuantizaciones bajas, aunque no se confirma.
-- Opciones de despliegue: llama.cpp (formato nativo), y potencialmente servidores compatibles con GGUF; no se mencionan vLLM, TGI ni Ollama en la información disponible.
+- El repositorio ocupa 35,8 GB, lo que corresponde al conjunto de archivos GGUF de distintas cuantizaciones; cada archivo individual sera menor.
+- Con aproximadamente 30B parametros, una cuantizacion de 4 bits ronda los 16-18 GB de VRAM; una de 8 bits se acerca a los 30 GB. Son estimaciones basadas en el tamano, no datos publicados.
+- GPU recomendadas para cuantizaciones de 4-5 bits: RTX 4090 (24 GB) o A6000; para 8 bits o precision mayor: A100 40/80 GB o H100.
+- Cabe en GPU de consumo como la RTX 4090 con cuantizaciones de 4 bits; en GPUs de 12-16 GB solo con cuantizaciones muy agresivas o descarga parcial a RAM.
+- Despliegue mediante llama.cpp (formato nativo GGUF); tambien puede servirse con Ollama u otros runners compatibles con GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La única referencia contextual es el modelo base meta-models/Muse-Glimmer-1.5-30B, del cual esta variante es una cuantización abliterated en GGUF.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-abliterated-GGUF | ~27,9B | No disponible | Apache 2.0 | Gated en Hugging Face |
-| Muse-Glimmer-1.5-30B (base) | ~27,9B | No disponible | No disponible | No disponible |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-abliterated-GGUF | ~30B | no disponible | Apache 2.0 | GGUF | Variante abliterated multimodal en ingles |
+| Muse-Glimmer-1.5-30B (base) | ~30B | no disponible | Apache 2.0 | safetensors | Modelo original con filtros de rechazo |
+| Otros modelos 30B multimodal | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
 
 ## Limitaciones y advertencias
 
-- La versión abliterated elimina las capas de rechazo, lo que incrementa el riesgo de generar contenido dañino, ofensivo o ilegal; no es adecuada para aplicaciones orientadas al público sin filtros adicionales.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
-- El modelo solo declara soporte para inglés, lo que limita su uso en otros idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene acceso restringido y sus condiciones deben respetarse.
-- El repositorio está gated: es necesario aceptar condiciones en Hugging Face para descargarlo.
-- No se dispone de información sobre la longitud de contexto, lo que dificulta planificar aplicaciones con conversaciones largas.
-- La cuantización GGUF introduce pérdida de precisión respecto al modelo original; no se han publicado métricas de degradación.
-- No se especifican los niveles de cuantización disponibles ni sus tamaños exactos.
-- El autor del repositorio es un usuario individual (orcarouter), no el desarrollador original del modelo base, por lo que la reproducibilidad de la ablación no está documentada.
+- La modificacion abliterated elimina los mecanismos de rechazo, lo que aumenta el riesgo de generar contenido danino, ilegal o inapropiado; no se recomienda su uso en produccion orientada al publico sin filtros adicionales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano; la supresion de rechazos puede agravar la generacion de afirmaciones falsas presentadas con seguridad.
+- Solo soporta ingles segun los metadatos; no hay garantia de calidad en castellano u otros idiomas.
+- La longitud de contexto no esta documentada, por lo que no se debe asumir una ventana concreta en produccion.
+- El acceso al repositorio es restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
+- La licencia Apache 2.0 del modelo base permite uso comercial, pero el proceso de abliteration y las posibles perdidas de calidad no estan documentados; conviene validar el comportamiento antes de un despliegue real.
+- No hay informacion sobre sesgos especificos del modelo base ni sobre el impacto de la cuantizacion en ellos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/orcarouter/Muse-Glimmer-1.5-30B-abliterated-GGUF
+- Hugging Face: https://huggingface.co/orcarouter/Muse-Glimmer-1.5-30B-abliterated-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- OrcaRouter (sitio principal): https://www.orcarouter.ai/
-- OrcaRouter (documentación): https://docs.orcarouter.ai/introduction

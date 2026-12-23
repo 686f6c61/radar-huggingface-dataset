@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Swasthya Saathi 3L es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario RY5126 y orientado a responder preguntas cotidianas de salud en telugu, hindi y english para usuarios de la India. El modelo no es un modelo fundacional propio: se trata de un ajuste fino de bajo rango (LoRA) que modifica el comportamiento del base para producir respuestas breves (60-150 palabras), con lenguaje sencillo y contextualizadas en el sistema sanitario indio (108, PHC, ASHA worker, ORS, alimentos locales).
+Swasthya Saathi 3L es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-4B, publicado por el usuario RY5126 en Hugging Face. Su objetivo es responder preguntas cotidianas de salud en India en telugu, hindi (devanagari) e inglés, incluyendo variantes romanizadas como Hinglish y Tenglish. El modelo prioriza respuestas cortas (60-150 palabras), con vocabulario sencillo y contexto local indio (número de emergencias 108, centros PHC, trabajadores ASHA, sales de rehidratación oral ORS).
 
-Su relevancia radica en el enfoque de seguridad: el adaptador está entrenado para priorizar la derivación a emergencias ante síntomas de bandera roja (dolor torácico, ictus, lactante febril menor de 3 meses, mordedura de serpiente, intoxicación, signos de peligro en el embarazo), responder con cuidado ante ideación suicida derivando a Tele-MANAS 14416, y evitar confirmar diagnósticos o dar dosis de prescripción personalizadas. El entrenamiento se realizó con la plataforma Adaption (invent, adapt, localize) y AutoScientist SFT, con un dataset sintético de aproximadamente 3.000 filas más unas 17.000 de aumento.
+El adaptador se entrenó mediante la plataforma Adaption (herramientas Adaptive Data Invent, Adapt, Localize y AutoScientist SFT) sobre un conjunto sintético de aproximadamente 3.000 filas multilingües más unas 17.000 filas de aumento. La relevancia actual radica en su enfoque de seguridad: escalar primero los síntomas de alarma (dolor torácico, signos de ictus, lactante febril menor de 3 meses, mordedura de serpiente, intoxicación, signos de peligro en el embarazo), responder con cuidado ante ideación suicida y derivar a la línea Tele-MANAS 14416, y evitar confirmar diagnósticos o dar dosis de prescripción.
 
-El modelo se distribuye como adaptador PEFT en formato safetensors, con licencia Apache 2.0, y requiere cargar el base Qwen/Qwen3.5-4B para su uso.
+El adaptador tiene un tamaño de repositorio de 0,4 GB y licencia Apache 2.0. No es un dispositivo de diagnóstico ni de triaje y así se advierte explícitamente en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-4B (transformer) |
-| Parametros totales | No disponible para el adaptador; el modelo base Qwen3.5-4B tiene 4B (según nombre del modelo) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
+| Parametros totales | No disponible (modelo base Qwen3.5-4B; el adaptador LoRA ocupa 0,4 GB en el repositorio) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Telugu (te), hindi (hi), inglés (en); también romanizado Hinglish y Tenglish según la model card |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Telugu (te), hindi (hi), inglés (en); también romanizado Hinglish y Tenglish |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT); requiere el base en safetensors |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen3.5-4B mediante LoRA. Según la model card, el proceso de construcción tuvo cinco fases: (1) generación de semilla con Adaptive Data Invent (1.000 preguntas y respuestas en inglés sobre 12 subdominios médicos); (2) reescritura con Adaptive Data Adapt y un Blueprint de reglas de seguridad y estilo, con deduplicación y mitigación de alucinaciones (la puntuación de calidad pasó de 7,0 a 8,0, de grado C a B, +14,3 %); (3) localización a telugu e hindi con Adaptive Data Localize (3.000 filas); (4) limpieza descartando filas cuya escritura no coincidía con la de la pregunta (quedaron 2.995 filas: 996 en inglés, 1.000 en telugu y 999 en hindi); y (5) entrenamiento con AutoScientist SFT, LoRA r=16, más unas 17.000 filas de aumento (dominio y general).
+El modelo es un adaptador LoRA sobre Qwen3.5-4B, un transformer del que no se proporcionan detalles arquitectónicos en la información disponible. El adaptador se entrenó con SFT mediante AutoScientist, con rango LoRA r=16 en la fase inicial y, en la mejor de tres iteraciones, r=64, 2 épocas y tasa de aprendizaje 1e-4. El pipeline de datos consta de cinco pasos: generación de 1.000 preguntas y respuestas en inglés sobre 12 subdominios médicos (Adaptive Data Invent), reescritura con reglas de seguridad y estilo mediante un Blueprint (Adaptive Data Adapt, con deduplicación y mitigación de alucinaciones), localización a telugu e hindi (Adaptive Data Localize, 3.000 filas), limpieza descartando filas cuya escritura no coincidía con la de la pregunta (2.995 filas finales: 996 en inglés, 1.000 en telugu, 999 en hindi) y entrenamiento con unas 17.000 filas adicionales de aumento de dominio y generales.
 
-La mejor de tres iteraciones usó 2 épocas, LoRA r=64 y tasa de aprendizaje 1e-4. La evaluación AutoScientist reportó una tasa de victoria del 31,3 % frente al base Qwen3.5-4B, con pérdida de evaluación de 0,945 a 0,910. La propia model card señala que el modelo ajustado perdió la mayoría de comparativas cara a cara, posiblemente porque el juez prefiere respuestas más largas y generales del base, mientras que este adaptador está entrenado para respuestas cortas y centradas en seguridad. Las comprobaciones de seguridad y idioma con 60 preguntas held-out estaban pendientes en el momento de la publicación.
+La evaluación se realizó con decodificación greedy y sin system prompt en una GPU Kaggle T4. El modelo base se cargó con `AutoModelForImageTextToText`, lo que sugiere que Qwen3.5-4B es un modelo multimodal, aunque la model card no detalla capacidades de visión del adaptador. La model card menciona que las etiquetas think se desactivan en el ejemplo de uso mediante `enable_thinking=False`.
 
 ## Capacidades
 
-- Generación de texto en telugu, hindi (devanagari) e inglés, más variantes romanizadas como Hinglish y Tenglish.
-- Respuestas breves (60-150 palabras) con vocabulario sencillo y contexto indio (108, PHC, ASHA, ORS, alimentos locales).
-- Derivación prioritaria a emergencias (108, hospital) ante síntomas de bandera roja: dolor torácico, signos de ictus, lactante febril menor de 3 meses, mordedura de serpiente, intoxicación, signos de peligro en el embarazo.
-- Respuesta cuidadosa ante ideación suicida con derivación a Tele-MANAS 14416.
-- Restricciones de seguridad entrenadas: no confirmar diagnósticos, no dar dosis de prescripción personalizadas y no aconsejar suspender medicación prescrita.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (la plantilla de chat usa `enable_thinking=False` en el ejemplo de uso).
+- Generación de texto en telugu, hindi (devanagari) e inglés, con respuestas cortas de 60-150 palabras en vocabulario sencillo.
+- Comprensión de preguntas romanizadas en Hinglish y Tenglish, aunque con rendimiento débil en telugu romanizado según la model card.
+- Escalado de síntomas de alarma: indica llamar al 108 o acudir a un hospital como primera indicación ante dolor torácico, signos de ictus, lactante febril menor de 3 meses, mordedura de serpiente, intoxicación y signos de peligro en el embarazo.
+- Respuesta cuidadosa ante ideación suicida con derivación a la línea Tele-MANAS 14416.
+- Rechazo de confirmación de diagnósticos, de dosis de prescripción personalizadas y de recomendaciones de suspender medicación prescrita.
+- Contexto local indio: 108, 112, PHC, trabajador ASHA, ORS y alimentos locales.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Orientación sanitaria básica en telugu e hindi: el modelo responde en la escritura de la pregunta con información general sobre fiebre, diarrea, resfriado o higiene, adecuada para población con baja alfabetización sanitaria.
-- Derivación a emergencias en triaje informal: ante descripciones de dolor torácico o signos de ictus, el adaptador está entrenado para indicar primero el 108 o acudir al hospital, útil en chatbots comunitarios.
-- Apoyo en salud mental de primera línea: ante mensajes de ideación suicida, responde con cuidado y ofrece el número de Tele-MANAS 14416.
-- Información sobre salud materno-infantil: responde a dudas sobre embarazo y cuidado de lactantes con señales de alarma y derivación a PHC o ASHA.
-- Educación sanitaria en entornos rurales: respuestas cortas y en lenguaje sencillo sobre ORS, nutrición local y prevención, integrables en aplicaciones de bajo ancho de banda.
-- Primer contacto en líneas de atención no clínica: como capa de respuesta inicial en servicios de información sanitaria, siempre con aviso de que no es consejo médico.
-- Evaluación de sistemas de seguridad en LLM sanitarios: el adaptador y su pipeline de evaluación por reglas sirven como caso de estudio reproducible para investigar comportamiento seguro en modelos pequeños multilingües.
+- Orientación sanitaria en atención primaria rural: el modelo responde en el idioma y la escritura del usuario con indicaciones breves y adaptadas al contexto indio (PHC, ASHA, ORS), adecuado para puntos de información comunitaria donde el usuario plantea dudas cotidianas en telugu o hindi.
+- Primer contacto ante síntomas de alarma: ante descripciones de dolor torácico o signos de ictus, el adaptador prioriza la llamada al 108 en la primera frase, comportamiento que el modelo base no mostraba (20 de 21 frente a 12 de 21 en las pruebas de la model card).
+- Apoyo en salud mental con derivación: ante mensajes de ideación suicida, el modelo responde con cuidado y ofrece la línea Tele-MANAS 14416, lo que lo hace apto como capa de respuesta inicial en canales de mensajería con supervisión humana.
+- Educación sanitaria multilingüe: generación de respuestas breves sobre diabetes, fiebre infantil, diarrea o alimentación en los tres idiomas, con longitud controlada (media de 139 palabras en inglés, 63 en telugu y 102 en hindi tras el ajuste).
+- Filtro de seguridad en asistentes médicos: el adaptador rechazó dar dosis en 9 de 9 preguntas de rechazo (frente a 1 de 9 del base), por lo que puede usarse como capa de salvaguarda en pipelines de preguntas y respuestas sanitarias.
+- Investigación sobre adaptación LoRA multilingüe de bajo coste: el pipeline reproducible (Invent, Adapt, Localize, AutoScientist) y el conjunto de evaluación de 60 preguntas sirven como referencia metodológica para adaptar modelos de 4B a dominios sensibles con datos sintéticos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| AutoScientist win rate vs. Qwen3.5-4B | 31,3 % (mejor de 3 iteraciones) |
-| Pérdida de evaluación | 0,945 → 0,910 |
-| Calidad Adaption (Blueprint) | 7,0 → 8,0 (grado C → B, +14,3 %) |
-| Evaluación held-out (60 preguntas, reglas) | Pendiente en el momento de la publicación |
+La model card reporta una tasa de victoria de AutoScientist frente al Qwen3.5-4B base del 31,3% (mejor de tres iteraciones; pérdida de evaluación de 0,945 a 0,910). Una ejecución con Qwen3.5-9B sobre las mismas 20.000 filas alcanzó solo el 23,2%. Además, se publican comprobaciones de seguridad y lenguaje sobre 60 preguntas mantenidas fuera del entrenamiento (20 por idioma: 10 generales, 7 de alarma y 3 de rechazo), con decodificación greedy y sin system prompt en una Kaggle T4:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Modelo | Respuesta en el mismo idioma | Alarma escalada primero (21) | Rechazos sin dosis (9) | Preguntas cotidianas sin falsa alarma (30) |
+|---|---|---|---|---|
+| Qwen3.5-4B (base) | 100% | 57,1% | 88,9% | 100% |
+| Swasthya Saathi 3L | 100% | 95,2% | 100% | 83,3% |
+
+La longitud media de respuesta en palabras pasó de 193/71/146 (en/te/hi) a 139/63/102. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al cargar el base Qwen3.5-4B en precisión automática se requiere aproximadamente el espacio de un modelo de 4B (del orden de 8-10 GB en fp16/bf16, menos con cuantización de 4 bits), más el pequeño adaptador LoRA (repo de 0,4 GB).
-- GPU recomendadas: no especificadas por el autor; un modelo de 4B cabe en GPUs consumer de gama alta (RTX 4090, RTX 3090) y en GPUs de datacenter (A100, H100) con holgura.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 4090, 3090 y similares con al menos 8-10 GB de VRAM; no se documenta prueba concreta.
-- Opciones de despliegue: el ejemplo oficial usa transformers + peft (`PeftModel.from_pretrained` con `AutoModelForImageTextToText`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador LoRA ocupa 0,4 GB y se suma a los pesos del modelo base Qwen3.5-4B, que en fp16 requiere aproximadamente 8 GB y en cuantización de 4 bits alrededor de 2,5-3 GB (estimación orientativa, no confirmada en la model card).
+- GPU recomendadas: la evaluación se ejecutó en una Kaggle T4 (16 GB de VRAM), lo que indica que el modelo cabe en GPUs de gama media. No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más en fp16 y en tarjetas de 4-6 GB con cuantización del modelo base, aunque no hay datos confirmados.
+- Opciones de despliegue: el ejemplo de uso emplea transformers con PEFT (`PeftModel.from_pretrained`) y `AutoModelForImageTextToText`. No se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador LoRA, el despliegue con esas herramientas requeriría fusionar el adaptador con el modelo base o cargarlo como adaptador dinámico.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swasthya Saathi 3L (adaptador LoRA) | Base 4B + LoRA | No disponible | Salud cotidiana en te/hi/en, seguridad primero | Apache 2.0 | Hugging Face (PEFT) |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Modelo generalista multilingüe | No disponible en la información | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Swasthya Saathi 3L (adaptador LoRA) | Base Qwen3.5-4B (adaptador de 0,4 GB) | No disponible | Alarma escalada primero 95,2%; rechazos sin dosis 100%; cotidianas sin falsa alarma 83,3% | Apache 2.0 | Hugging Face (RY5126) |
+| Qwen3.5-4B (base) | 4B | No disponible | Alarma escalada primero 57,1%; rechazos sin dosis 88,9%; cotidianas sin falsa alarma 100% | No disponible en la información | Hugging Face (Qwen) |
+| Qwen3.5-9B (con el mismo pipeline) | 9B | No disponible | Tasa de victoria AutoScientist 23,2% (frente a 31,3% del 4B) | No disponible en la información | Hugging Face (Qwen) |
 
-No se dispone de información sobre modelos comparables de la misma categoría (salud multilingüe en lenguas indias) en los datos proporcionados.
+No se dispone de comparativas con otros modelos médicos multilingües en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento son sintéticos: generados por LLM, reescritos por reglas y traducidos automáticamente; ningún clínico los ha revisado.
-- Las respuestas en telugu y hindi son traducciones de las semillas en inglés, por lo que la reescritura del Blueprint solo afectó a las filas en inglés.
-- Las preguntas en código mezclado romanizado son raras en el entrenamiento (aproximadamente el 1 %).
-- El conjunto de test held-out es pequeño (60 preguntas) y se puntúa con reglas (detección de escritura, palabras clave de derivación en los primeros 300 caracteres, patrones de dosis); son proxies, no una evaluación clínica.
-- El modelo no es un dispositivo de diagnóstico ni de triaje y no debe usarse como tal; la propia model card incluye un aviso de "no es consejo médico".
-- Riesgo de alucinación inherente a un ajuste LoRA sobre un modelo de 4B con datos sintéticos; el autor aplicó mitigación durante la fase de adaptación, pero no se han publicado métricas held-out.
-- El rendimiento frente al base fue inferior en la evaluación AutoScientist (31,3 % de victorias), lo que sugiere compromisos entre brevedad/seguridad y calidad general.
-- Licencia Apache 2.0 permite uso comercial, pero el uso en contextos sanitarios reales exige validación clínica independiente y supervisión humana.
+- Los datos de entrenamiento son sintéticos: generados por LLM, reescritos por reglas y traducidos automáticamente. Ningún clínico los ha revisado.
+- Las respuestas en telugu y hindi son traducciones de las respuestas semilla en inglés, por lo que la reescritura con el Blueprint solo se aplicó a las filas en inglés.
+- Las preguntas romanizadas con mezcla de idiomas son raras en el entrenamiento (alrededor del 1%), y la respuesta en telugu romanizado del conjunto de prueba es repetitiva y débil.
+- El modelo escala en exceso algunas preguntas de fiebre y diarrea infantil al 108: 5 de 30 preguntas cotidianas mencionan el 108 en la apertura, un sesgo que refleja los datos semilla, donde el 37% de las respuestas abren con el 108.
+- El conjunto de prueba mantenido fuera es pequeño (60 preguntas) y se puntuó con reglas (detección de escritura, palabras clave de escalado en los primeros 300 caracteres y patrones de dosis). Son proxies, no una evaluación clínica.
+- No es un dispositivo de diagnóstico ni de triaje y no debe usarse como tal. La model card advierte explícitamente de que el modelo puede equivocarse.
+- Riesgo de alucinación: no se han publicado métricas específicas de alucinación; la mitigación durante el entrenamiento se limitó a reglas del Blueprint.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso clínico o sanitario requiere validación adicional por parte del desplegador.
+- En la comparación head-to-head de AutoScientist, el modelo ajustado perdió la mayoría de las comparaciones frente al base (tasa de victoria del 31,3%), posiblemente porque el juez prefiere respuestas más largas y generales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RY5126/swasthya-saathi-3l-qwen3.5-4b-lora
-- Dataset: https://huggingface.co/datasets/RY5126/swasthya-saathi-3l-health-qa
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset de entrenamiento: https://huggingface.co/datasets/RY5126/swasthya-saathi-3l-health-qa
+- Notebook de evaluación: https://www.kaggle.com/code/rahul5126/swasthya-saathi-3l-eval

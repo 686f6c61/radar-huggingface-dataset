@@ -31,11 +31,10 @@
     "dataset:PipableAI/pip-txt-to-sql-spider-bird-dataset",
     "license:apache-2.0",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 91,
-  "downloads_30d": 556,
+  "downloads_30d": 552,
   "trending_score": 0,
   "parameters": 1346471936,
   "parameters_human": "1.35B",

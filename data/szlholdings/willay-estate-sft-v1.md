@@ -2,80 +2,88 @@
 
 ## Resumen
 
-WILLAY-estate-sft-v1 es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre un modelo base denominado WILLAY, cuyo identificador exacto no se declara en la model card (aparece como "UNKNOWN" en el YAML y como "SZLHOLDINGS/WILLAY" en los metadatos del Hub). El adaptador está orientado a generación de texto y se presenta como resultado de una fase de fine-tuning supervisado (SFT) sobre un volumen de entrenamiento interno denominado "estate training volume harvest" (ola w33, reanudación r16).
+WILLAY-estate-sft-v1 es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre un modelo base de la familia WILLAY. Se trata de un artefacto de ajuste fino supervisado (SFT) orientado a generacion de texto, distribuido en formato de adaptador y no como modelo completo. El repositorio ocupa 0,0 GB y el modelo base figura como SZLHOLDINGS/WILLAY, aunque la model card lo marca internamente como "UNKNOWN".
 
-La relevancia de esta ficha es limitada desde el punto de vista técnico: la propia model card no realiza ninguna afirmación de calidad, la arquitectura y el tamaño del modelo base no se especifican, y la auditoría de recibos incluida en el repositorio muestra que la pérdida de entrenamiento apenas varió durante el run (loss_first 13,69 frente a loss_last 13,03, ratio 0,95 en 200 pasos). Esto sugiere un ajuste muy débil o un problema de configuración del entrenamiento, por lo que el adaptador debe considerarse un artefacto experimental de procedencia interna más que un modelo listo para producción.
+La relevancia tecnica de esta publicacion es limitada. La propia model card no realiza ninguna afirmacion de calidad y remite a un recibo de entrenamiento (`model_receipt.json`) con metricas muy modestas: 200 pasos, una perdida inicial de 13,69 y una perdida final de 13,03, lo que supone una reduccion de apenas el 5 % durante el ajuste. El tiempo de ejecucion registrado fue de 113,9 segundos en una unica GPU.
 
-El repositorio tiene un tamaño declarado de 0,0 GB, 46 descargas y 0 likes en el momento de la consulta, con licencia Apache 2.0 y etiqueta de idioma inglés.
+Se publica bajo licencia Apache 2.0 y declara unicamente el idioma ingles. No se proporcionan datos sobre arquitectura, numero de parametros, longitud de contexto ni cuantizaciones disponibles, por lo que debe tratarse como un experimento de entrenamiento mas que como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre modelo base WILLAY; arquitectura del base no declarada) |
-| Parametros totales | no disponible (el recuento de parámetros del Hub no está verificado y no debe usarse para inferir tamaño) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (adaptador LoRA sobre modelo base SZLHOLDINGS/WILLAY; arquitectura del base no especificada) |
+| Parametros totales | no disponible (el recuento de parametros del Hub no esta verificado y no debe inferirse) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; no se documentan cuantizaciones del base) |
-| Idiomas soportados | inglés (según metadatos del Hub) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA/PEFT) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA gestionado con la librería PEFT, pensado para aplicarse sobre el modelo base WILLAY. No se documenta la arquitectura del base (transformer, MoE, híbrido u otra), ni su número de parámetros, ni la longitud de contexto. La model card indica que el modelo base procede de una ruta local del volumen de entrenamiento ("local estate copy, not an HF id"), lo que impide verificar su identidad exacta a partir del repositorio.
+El artefacto es un adaptador LoRA con rango 16 ("r16 resume") generado en la "w33 wave" de un volumen de entrenamiento interno denominado "estate training volume harvest". El modelo base es SZLHOLDINGS/WILLAY, pero la model card indica que la ruta de origen del base era una ruta local del volumen de entrenamiento y no un identificador de Hugging Face, lo que impide verificar la arquitectura subyacente (transformer, MoE u otra).
 
-El entrenamiento registrado en `model_receipt.json` consta de 200 pasos, con una duración de 113,9 segundos en una sola GPU. La pérdida pasa de 13,6896 en el primer paso a 12,9502 en el mínimo y termina en 13,0339, lo que arroja un ratio loss_last/loss_first de 0,95. La propia auditoría del repositorio señala que "the recorded loss barely moved over the run". No se documenta el número de tokens de entrenamiento, la composición del dataset, ni el uso de RLHF, DPO u otras técnicas de alineación. Tampoco se describen innovaciones técnicas como decodificación especulativa o atención lineal.
+El recibo de entrenamiento registra 200 pasos con una perdida que pasa de 13,6896 a 13,0339 (minimo de 12,9502), es decir, una variacion del 5 % aproximadamente. Un valor de perdida en torno a 13 es coherente con un modelo que practicamente no ha aprendido la distribucion objetivo, y la propia tarjeta senala que "la perdida apenas se movio durante la ejecucion". No se documenta composicion del dataset, numero de tokens, uso de RLHF/DPO ni innovaciones tecnicas.
 
 ## Capacidades
 
-- Generación de texto en inglés, según el pipeline declarado (`text-generation`).
-- Aplicación como adaptador LoRA sobre el modelo base WILLAY mediante PEFT.
-- No se documentan capacidades de razonamiento avanzado, código, matemáticas, visión, audio ni modo de pensamiento.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; el único idioma declarado es inglés.
-- No se documentan capacidades especiales adicionales.
+- Generacion de texto: el pipeline declarado es `text-generation`, aunque no hay evaluacion que respalde calidad alguna.
+- Ajuste especifico de dominio: el nombre "estate-sft-v1" sugiere un SFT orientado a un dominio concreto (posiblemente inmobiliario o patrimonial), sin documentacion que lo confirme.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles; no hay evidencia de soporte de otros idiomas, incluido el quechua que aparece en el nombre de marca.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluación experimental de adaptadores LoRA: el artefacto puede cargarse con PEFT sobre el base WILLAY para reproducir el run de SFT registrado en `model_receipt.json` y estudiar por qué la pérdida apenas descendió en 200 pasos.
-- Investigación de procedencia y trazabilidad de artefactos: el repositorio incluye recibos con hashes sha256 y una auditoría de valores, útil como ejemplo de gobernanza de modelos en entornos internos.
-- Pruebas de infraestructura de fine-tuning: el run de 113,9 segundos en una GPU sirve como caso de referencia para validar pipelines de entrenamiento PEFT de bajo coste.
-- Benchmarking de adaptadores de bajo rango: puede compararse frente a otros adaptadores LoRA del mismo base para medir el efecto del rango (r16) y de la reanudación del entrenamiento.
-- Docencia y formación en PEFT: el repositorio ilustra el formato de un adaptador LoRA con safetensors, YAML de metadatos y recibos de entrenamiento.
-- No se recomienda su uso en producción, atención al cliente, generación de código ni tareas que requieran calidad verificada, dado que la model card no realiza afirmaciones de calidad y la evidencia de entrenamiento es débil.
+- Experimentacion con adaptadores LoRA: el caso mas realista es servir como ejemplo reproducible de un flujo PEFT sobre un modelo base propietario, cargando el adaptador con `peft` y el base correspondiente.
+- Investigacion de trazabilidad de entrenamiento: el repositorio incluye un recibo con hashes y metricas, util como plantilla de auditoria de experimentos.
+- Pruebas de infraestructura de inferencia: al ser un adaptador pequeno, puede usarse para validar pipelines de carga de adaptadores en vLLM o TGI antes de pasar a modelos mayores.
+- Evaluacion comparativa de tecnicas de SFT: como linea base negativa (perdida casi estancada) para contrastar con ajustes mejor documentados.
+- Docencia sobre PEFT: ilustra el formato de publicacion de un adaptador y los campos que una model card deberia rellenar.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, agentes autonomos ni ninguna tarea donde se espere calidad de salida, dado que no existe evidencia de rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la curva de perdida del recibo de entrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Pasos | 200 |
+| Perdida inicial | 13,6896 |
+| Perdida minima | 12,9502 |
+| Perdida final | 13,0339 |
+| Ratio final/inicial | 0,95 |
+| Tiempo de ejecucion | 113,9 s |
+| GPUs | 1 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base WILLAY, cuyo tamaño no se declara.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no puede determinarse sin conocer el tamaño del base.
-- Opciones de despliegue: carga del adaptador mediante PEFT sobre el base; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El único dato de cómputo es el del entrenamiento (113,9 segundos para 200 pasos en una GPU), que no es extrapolable a inferencia.
+- VRAM para inferencia: no disponible; depende del modelo base, cuyos parametros no estan especificados.
+- GPU recomendadas: no disponible. El entrenamiento se realizo en una unica GPU, sin especificar modelo.
+- Compatibilidad con GPU de consumo: no se puede determinar sin conocer el modelo base.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base y aplicar el adaptador mediante la libreria `peft`. No se documenta soporte en llama.cpp, Ollama ni GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la información proporcionada modelos comparables de la misma familia, tamaño o tarea, y el modelo base no está identificado de forma verificable.
+No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma familia o categoria con datos verificables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card declara explícitamente que no se realizan afirmaciones de calidad sobre el adaptador.
-- La pérdida de entrenamiento apenas varió (ratio 0,95 en 200 pasos), lo que sugiere un ajuste débil o un posible problema de configuración; el adaptador podría no aportar mejora apreciable sobre el base.
-- El modelo base no está identificado de forma verificable (aparece como "UNKNOWN" en el YAML y como ruta local en la procedencia), lo que impide reproducir el entrenamiento y auditar el artefacto.
-- Arquitectura, tamaño, contexto e idiomas del base no están documentados; el único idioma declarado para el adaptador es inglés.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni evaluación cualitativa publicada.
-- Sesgos conocidos: no documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del modelo base no se declara, por lo que el uso comercial del adaptador queda condicionado a los términos del base.
-- El tamaño del repositorio se declara como 0,0 GB y el recuento de parámetros del Hub no está verificado; no deben inferirse de ellos ni el tamaño real de los pesos ni los requisitos de VRAM.
-- El artefacto tiene 46 descargas y 0 likes, sin evidencia de adopción ni validación por terceros.
+- Evidencia de aprendizaje muy debil: la perdida solo baja un 5 % en 200 pasos, lo que sugiere un ajuste insuficiente o mal configurado.
+- Modelo base no verificable: la ruta de origen es local y la tarjeta lo marca como "UNKNOWN"; sin el base no se puede reproducir la inferencia.
+- Ausencia total de evaluaciones: no hay benchmarks, pruebas cualitativas ni afirmaciones de calidad.
+- Idioma: solo se declara ingles; el nombre "Willay" es de origen quechua pero no hay soporte multilingue documentado.
+- Riesgo de alucinacion: no cuantificado, pero alto por falta de ajuste efectivo.
+- Licencia: Apache 2.0 permite uso comercial del adaptador, pero las condiciones del modelo base podrian imponer restricciones adicionales no documentadas.
+- Metadatos de gobernanza: etiquetas como `szl-audit:2026-12-21` y el aviso de "provenance-governed" no equivalen a validacion tecnica.
+- No apto para produccion sin una evaluacion independiente y sin acceso al modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/WILLAY-estate-sft-v1
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/WILLAY-estate-sft-v1/blob/1ea23512669e77e40008c7d2f7e6bb421055d193/model_receipt.json
-- Modelo base declarado en metadatos: https://huggingface.co/SZLHOLDINGS/WILLAY
+- Modelo base declarado: https://huggingface.co/SZLHOLDINGS/WILLAY

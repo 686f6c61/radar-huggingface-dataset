@@ -2,88 +2,86 @@
 
 ## Resumen
 
-Outlier-Nano-4B-GGUF es un repositorio de cuantización publicado por Outlier-Ai que contiene un único fichero GGUF, `Qwen3.5-4B-Q4_K_M.gguf`, copiado byte a byte desde el repositorio de Unsloth en la revisión `e87f176479d0855a907a41277aca2f8ee7a09523`. No se trata de un modelo entrenado por Outlier-Ai, sino de una redistribución del modelo base Qwen/Qwen3.5-4B (licencia Apache-2.0) cuantizado a Q4_K_M por Unsloth, empaquetado para que la aplicación Outlier para Windows pueda ejecutarlo localmente con llama.cpp sin depender de un repositorio de terceros que pueda cambiar.
+Outlier-Nano-4B-GGUF es un repositorio de cuantización en formato GGUF del modelo base Qwen/Qwen3.5-4B, publicado por Outlier-Ai (Matthew Kerr, Kerr & Company LLC) para su uso dentro de la aplicación Outlier para Windows y macOS, que ejecuta modelos locales mediante llama.cpp. El repositorio contiene un único archivo, `Qwen3.5-4B-Q4_K_M.gguf`, copiado byte a byte desde la cuantización de Unsloth (revisión `e87f176479d0855a907a41277aca2f8ee7a09523`) para que la aplicación no dependa de un repositorio de terceros que pueda cambiar.
 
-El modelo subyacente es Qwen3.5-4B, con 4.205.751.296 parámetros totales según los pesos en safetensors del modelo base. El fichero GGUF ocupa 2.740.937.888 bytes (aproximadamente 2,7 GB) y su SHA256 es `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`, que la aplicación verifica antes de usar el fichero. El autor de la ficha es Matthew Kerr (Kerr & Company LLC).
+El modelo tiene 4.205.751.296 parámetros (aproximadamente 4,2 mil millones) y se distribuye bajo licencia Apache-2.0, la misma del modelo base. No se trata de un modelo nuevo ni de un ajuste fino: es una redistribución verificada por SHA256 de una cuantización Q4_K_M de Qwen3.5-4B, orientada a inferencia local en equipos de consumo con llama.cpp.
 
-La relevancia de este repositorio es operativa más que técnica: sirve como artefacto de distribución reproducible y verificado por hash para un cliente de escritorio concreto. Para desarrolladores e investigadores interesados en el modelo en sí, la referencia canónica es Qwen/Qwen3.5-4B y, para otras cuantizaciones, el repositorio de Unsloth.
+Su relevancia radica en el patrón de distribución: un empaquetado reproducible y verificado criptográficamente de un modelo pequeño y abierto para uso en escritorio, con integración directa en una aplicación de inferencia local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de Qwen/Qwen3.5-4B; no se detalla en la informacion proporcionada) |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (heredada de Qwen/Qwen3.5-4B) |
+| Parametros totales | 4.205.751.296 (~4,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico fichero incluido) |
+| Tipos de cuantizacion | Q4_K_M (única incluida en el repo) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
+
+Datos adicionales del repositorio: tamaño del repo 2,7 GB; archivo `Qwen3.5-4B-Q4_K_M.gguf` de 2.740.937.888 bytes; SHA256 `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`; descargas 211; likes 0; creado el 2026-11-20 y actualizado el 2026-12-22.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna, los datos de entrenamiento ni las tecnicas de alineacion (RLHF, DPO u otras) de Qwen3.5-4B en la informacion proporcionada. La model card de este repositorio solo documenta el proceso de cuantizacion y empaquetado, no el entrenamiento del modelo base. Cualquier dato sobre composicion del dataset, numero de tokens o innovaciones tecnicas como decodificacion especulativa o atencion lineal debe consultarse en la documentacion oficial de Qwen.
+La información disponible no describe la arquitectura interna del modelo base Qwen/Qwen3.5-4B más allá de su identificador y su licencia Apache-2.0. No se proporcionan datos sobre tipo de transformer, mecanismos de atención, número de tokens de entrenamiento, composición del dataset ni si hubo fases de RLHF o DPO.
 
-Lo que si esta documentado con precision es la cadena de custodia del artefacto: Unsloth cuantizo los pesos del modelo base a Q4_K_M y Outlier-Ai copio el fichero resultante sin modificaciones, fijando la revision de origen y publicando el SHA256 para verificacion integra. El tag `imatrix` sugiere que la cuantizacion empleo matrices de importancia, aunque la model card no lo detalla explicitamente.
+Lo que sí está documentado es el proceso de cuantización: Unsloth generó la cuantización Q4_K_M del modelo base y Outlier-Ai la copió sin modificaciones, verificando su integridad mediante SHA256 antes de cada uso en la aplicación. La etiqueta `imatrix` en los metadatos sugiere el uso de matrices de importancia durante la cuantización, aunque no se detalla la metodología.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` indica un uso previsto de dialogo, pero no se detallan capacidades especificas en la informacion disponible.
-- Razonamiento, codigo y matematicas: no disponible en la informacion proporcionada; dependen de las capacidades del modelo base Qwen3.5-4B.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio esta vacio.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el artefacto puede servirse mediante endpoints compatibles con llama.cpp.
+- Generación de texto conversacional (etiqueta `conversational` en los metadatos).
+- Ejecución local mediante llama.cpp en Windows y macOS a través de la aplicación Outlier.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Razonamiento, código, matemáticas y capacidades multilingües: no disponibles en la información proporcionada; dependen del modelo base Qwen3.5-4B, cuyas capacidades no se detallan aquí.
+- Soporte de tool calling, agentes y modos especiales (thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Distribucion de escritorio verificada: la aplicacion Outlier para Windows descarga este fichero y comprueba su SHA256 antes de ejecutarlo con llama.cpp. El caso de uso principal del repositorio es servir como origen reproducible e inmutable para ese cliente, evitando dependencias de repositorios de terceros.
-- Inferencia local en equipos de gama media: con un fichero de 2,7 GB en Q4_K_M, el modelo cabe en GPUs de consumo con 4-6 GB de VRAM libre o puede ejecutarse en CPU, lo que lo hace adecuado para prototipos de chat local sin infraestructura dedicada.
-- Asistentes conversacionales offline: al ejecutarse con llama.cpp sin conexion, puede integrarse en herramientas de escritorio que requieran privacidad de datos, siempre que se validen antes sus capacidades reales sobre el modelo base.
-- Integracion en pipelines llama.cpp: el formato GGUF permite cargarlo directamente en llama.cpp, Ollama u otros runners compatibles para tareas de generacion de texto por lotes en local.
-- Pruebas de evaluacion de cuantizacion: util para comparar la calidad de Q4_K_M frente a otras cuantizaciones del mismo modelo base en tareas concretas del equipo.
-- Base para experimentacion con modelos de 4B: sirve como punto de partida ligero para fine-tuning o para evaluar si un modelo de este tamano cubre las necesidades de un producto antes de escalar a variantes mayores.
+- Asistente conversacional local en escritorio: la aplicación Outlier descarga este GGUF y lo ejecuta con llama.cpp, permitiendo conversaciones privadas sin conexión a servicios en la nube en equipos Windows y macOS.
+- Inferencia en equipos sin GPU dedicada: con 2,7 GB de pesos en Q4_K_M, el modelo puede ejecutarse en CPU con llama.cpp en portátiles convencionales, útil para prototipado y pruebas sin infraestructura.
+- Distribución reproducible en pipelines internos: el SHA256 publicado permite verificar la integridad del archivo en despliegues automatizados, evitando dependencias de repositorios de terceros que puedan cambiar.
+- Evaluación y benchmarking de modelos pequeños: sirve como punto de partida para comparar cuantizaciones Q4_K_M de modelos de ~4B en tareas de generación de texto.
+- Integración en aplicaciones de escritorio con API compatible con endpoints: la etiqueta `endpoints_compatible` facilita conectarlo a clientes que esperan una API estilo OpenAI servida localmente.
+- Base para ajustes posteriores o pruebas de cuantización: al ser una copia verificada de un GGUF de Unsloth, es un artefacto de referencia para validar resultados de cuantización frente al original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,7 GB para los pesos en Q4_K_M, mas overhead de contexto KV; en la practica, entre 3,5 y 5 GB dependiendo de la longitud de contexto configurada.
-- GPU recomendadas: no hay recomendaciones oficiales en la informacion disponible. Por tamano, cualquier GPU con 6 GB o mas de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090, A100, H100) puede alojarlo; las GPU profesionales ofrecen mayor margen para contextos largos y concurrencia.
-- GPU de consumo: si cabe en GPUs de consumo con 6 GB o mas; en tarjetas con 4 GB puede requerir offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama y otros runners compatibles con GGUF; el tag `endpoints_compatible` sugiere soporte de servidores de endpoints basados en llama.cpp. vLLM y TGI no consumen GGUF de forma nativa y requeririan los pesos en safetensors del modelo base.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB con la cuantización Q4_K_M (2,7 GB de pesos más overhead de contexto y KV cache); no se proporcionan cifras oficiales.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: por el tamaño del archivo (2,7 GB), es plausible su ejecución en GPUs de consumo con 4 GB o más de VRAM, aunque no se documenta oficialmente.
+- Opciones de despliegue: llama.cpp (motor usado por la aplicación Outlier); otras opciones compatibles con GGUF no se mencionan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Outlier-Nano-4B-GGUF (este) | 4.205.751.296 | no disponible | GGUF Q4_K_M | Apache-2.0 | Redistribucion verificada por SHA256 de la cuantizacion de Unsloth |
-| Qwen/Qwen3.5-4B | 4.205.751.296 | no disponible | safetensors | Apache-2.0 | Modelo base canonico; referencia para arquitectura y capacidades |
-| unsloth/Qwen3.5-4B-GGUF | 4.205.751.296 | no disponible | GGUF (multiples cuantizaciones) | Apache-2.0 | Origen del fichero; ofrece mas variantes de cuantizacion |
+| Outlier-Nano-4B-GGUF | ~4,2 B | no disponible | GGUF (Q4_K_M) | Apache-2.0 | Copia verificada de la cuantización de Unsloth de Qwen3.5-4B |
+| Qwen/Qwen3.5-4B | ~4,2 B | no disponible | no disponible | Apache-2.0 | Modelo base original |
+| unsloth/Qwen3.5-4B-GGUF | ~4,2 B | no disponible | GGUF | Apache-2.0 | Origen de la cuantización Q4_K_M copiada |
 
-No se dispone de datos de rendimiento comparado con otras familias de modelos de tamano similar en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no aporta ninguna mejora tecnica sobre el modelo base: es una copia binaria de una cuantizacion de terceros. Cualquier limitacion de Qwen3.5-4B aplica integramente.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto a los pesos originales; el impacto en calidad no esta documentado en la informacion disponible.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; deben evaluarse sobre el modelo base.
-- Idiomas soportados sin especificar: el campo de idiomas del repositorio esta vacio, por lo que no se puede garantizar cobertura multilingue sin consultar la documentacion de Qwen.
-- Longitud de contexto no disponible: impide planificar casos de uso con contextos largos sin verificar la configuracion del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero la atribucion de los pesos corresponde al equipo de Qwen y la cuantizacion a Unsloth; la model card lo indica explicitamente.
-- Dependencia de un unico fichero y de un SHA256 fijado: si el fichero se corrompe o se elimina, la aplicacion cliente no podra validarlo; conviene conservar copias verificadas.
-- El repositorio no registra descargas ni likes en el momento de la consulta, lo que limita la evidencia de uso en produccion por parte de la comunidad.
-- Los resultados de busqueda web sobre "Outlier" corresponden a entidades no relacionadas (una plataforma de apuestas, una plataforma educativa y una empresa de inversiones); no deben asociarse a este modelo.
+- No es un modelo nuevo: es una redistribución byte a byte de una cuantización de terceros; cualquier limitación de Qwen3.5-4B o de la cuantización Q4_K_M aplica igualmente.
+- La cuantización Q4_K_M introduce pérdida de precisión frente a los pesos originales; no se documenta la degradación medida.
+- No se especifican idiomas soportados ni longitud de contexto; deben consultarse en la model card del modelo base.
+- Riesgo de alucinación y sesgos: no documentados en esta ficha; dependen del modelo base.
+- La model card incluye promoción comercial de la aplicación Outlier y de un plan de pago; no afecta a la licencia de los pesos, que es Apache-2.0.
+- Solo se distribuye una cuantización (Q4_K_M); no hay versiones Q5, Q6, Q8 ni FP16 en este repositorio.
+- La aplicación Outlier verifica el SHA256 antes de usar el archivo; si se modifica el GGUF, la verificación fallará.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Cuantizacion de origen (Unsloth): https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
-- Revision de origen: `e87f176479d0855a907a41277aca2f8ee7a09523`
-- Sitio de la aplicacion Outlier: https://outlier.host/
+- Cuantización original de Unsloth: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
+- Aplicación Outlier: https://outlier.host/
+- Resultados de búsqueda web no relacionados con el modelo (sitios de Outlier.ai y juegos de palabras): https://outlier.ai/, https://app.outlier.ai/login, https://app.outlier.ai/opportunities, https://playoutlier.com/

@@ -2,104 +2,89 @@
 
 ## Resumen
 
-Kenzan-Flint-40B-Hepta48Up es una cuantización GGUF especializada del modelo Flint-40B-A2.5B-abliterated, publicada por el usuario kabcnd. Se trata de un Mixture-of-Experts (MoE) de 39.785.287.456 parámetros totales (unos 39,79B) con 2,54B de parámetros activos por token, distribuidos en 256 expertos enrutados más un experto compartido con enrutamiento top-8. El modelo está diseñado explícitamente para ejecutarse en Apple Silicon con 16 GB de memoria unificada, concretamente en un Mac mini M6, combinando expertos ternarios de 1,75 bits por peso (PTQ1_0) con un backbone de alta precisión.
+Kenzan-Flint-40B-Hepta48Up-GGUF es una cuantización en formato GGUF del modelo Flint-40B-A2.5B-abliterated, publicada por el usuario kabcnd en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 39,8 mil millones de parámetros totales y unos 2,5 mil millones activos por token, según se desprende del nombre del modelo base y de los metadatos del Hub. El modelo está orientado a generación de texto conversacional y su nombre indica una cuantización ternaria (PTQ 1.0) combinada con cuantización Q4_0 y optimizaciones para Apple Silicon mediante Metal y transformadas de Hadamard.
 
-La innovación principal reside en la mezcla de cuantizaciones: los expertos usan pesos ternarios empaquetados, mientras que embeddings (Q8_0), cabeza de salida (Q6_K) y atención/experto compartido (Q5_K/IQ4_XS) mantienen mayor precisión. Siete capas concretas más un tensor adyacente a la salida se anclan en Q4_0 con transformada rápida de Walsh-Hadamard de bloque 512 (FWHT_512), técnica que reduce el error de cuantización rotando la base antes de redondear.
+La relevancia de esta publicación radica en que empaqueta un modelo MoE de gran tamaño en un repositorio de solo 11,1 GB, lo que permite ejecutarlo en equipos con memoria unificada relativamente modesta, como Macs con Apple Silicon, algo inviable con los pesos en precisión completa. Además, el nombre del modelo menciona decodificación especulativa y un enrutador propio ("kenzan-router"), lo que sugiere optimizaciones adicionales para acelerar la inferencia.
 
-Es relevante porque demuestra que un MoE de 40B puede caber en 16 GB de RAM con contexto de hasta 262.144 tokens y velocidades de generación de 72-94 t/s, algo inédito en ese rango de memoria. El precio es una dependencia total de un runtime parcheado (PrismML-Eng/llama.cpp) que no existe en el llama.cpp upstream, lo que limita su uso fuera del ecosistema Apple Silicon.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es MITNC-1.0, una licencia personalizada que conviene revisar antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, 256 expertos enrutados + 1 compartido, top-8 routing |
-| Parametros totales | 39.785.287.456 (~39,79B) |
-| Parametros activos | ~2,54B por token |
-| Longitud de contexto | 262.144 tokens (configurado en el launch de referencia) |
-| Tipos de cuantizacion | Híbrida: PTQ1_0 ternario (1,75 bpw) en expertos, Q4_0 + FWHT_512 en capas ancla, Q8_0 embeddings, Q6_K output head, Q5_K/IQ4_XS atención y experto compartido |
-| Idiomas soportados | en, ru, zh |
-| Licencia | other (no especificada en detalle) |
-| Formato de pesos | GGUF (archivo Kenzan-Flint-40B-Hepta48Up-Q4_0-M6-16G.gguf, 9,768 GiB) |
+| Arquitectura | Mixture of Experts (MoE), tipo transformer (según etiquetas del Hub) |
+| Parametros totales | 39.785.287.456 (~39,8B) |
+| Parametros activos | ~2,5B (según el nombre del modelo base: A2.5B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternaria (PTQ 1.0) y Q4_0 en formato GGUF |
+| Idiomas soportados | Inglés (en), ruso (ru), chino (zh) |
+| Licencia | MITNC-1.0 (licencia personalizada, etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF |
+| Modelo base | dima6312/Flint-40B-A2.5B-abliterated |
+| Tamaño del repositorio | 11,1 GB |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es dima6312/Flint-40B-A2.5B-abliterated, un MoE de 40B con 2,5B activos. La versión Kenzan no reentrena el modelo: aplica una cuantización post-entrenamiento (PTQ) muy agresiva sobre los expertos, llevándolos a ternario de 1,75 bpw, y preserva precisión en las partes críticas (embeddings, cabeza de salida, atención y experto compartido). La técnica FWHT_512 aplica una transformada de Walsh-Hadamard de bloque 512 antes de cuantizar a Q4_0 en las capas ancla, lo que rota la base y reduce el error de redondeo. Las capas ancla son las 8, 12, 20, 40, 44, 46 y 48 en down_exps, más blk.48.ffn_up_exps.
+La información disponible indica que el modelo subyacente es un Mixture of Experts con 39,8B parámetros totales y aproximadamente 2,5B activos, lo que reduce el coste computacional por token respecto a un modelo denso del mismo tamaño. El sufijo "abliterated" del modelo base indica que se ha aplicado una técnica de ablación de direcciones de rechazo para reducir las negativas del modelo a responder ciertas peticiones, algo habitual en modelos derivados de bases alineadas.
 
-No se dispone de información sobre el dataset de entrenamiento original (número de tokens, composición, si hubo RLHF/DPO) más allá de que el modelo base es una variante "abliterated", lo que implica que se han eliminado o atenuado los mecanismos de rechazo del modelo original. El autor menciona "semanas de cirugía Hadamard" para estabilizar la cuantización, lo que sugiere un proceso iterativo de calibración por capas. El runtime parcheado incluye kernels Metal específicos para PTQ1_0, gather-MV fusionado para expertos y popcnt SIMD por hardware.
+La cuantización publicada combina pesos ternarios (PTQ 1.0) con Q4_0, y las etiquetas mencionan transformadas de Hadamard, una técnica que se emplea para reducir el error de cuantización mediante rotaciones ortogonales antes de cuantizar. También se mencionan "speculative-decoding" y "kenzan-router", aunque no se dispone de detalles técnicos sobre su implementación, ni sobre el número de tokens de entrenamiento, la composición del dataset o si hubo etapas de RLHF o DPO. Toda esa información debe considerarse no disponible.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés, ruso y chino.
-- Razonamiento multi-paso con modo de pensamiento (etiquetas think), con terminación natural mediante --reasoning-budget -1.
-- Generación de código, según la model card ("code cleanly").
-- Capacidades de agente y tool calling: no confirmadas explícitamente en la información disponible.
-- Contexto largo: hasta 262.144 tokens con caché KV cuantizada q4_0/q4_0.
-- Decodificación especulativa mediante ngram-map-k (3x4) integrada en el runtime.
-- Enrutamiento de expertos con router propio (kenzan-router) y puerto de servicio en 11434/11435.
-- Modelo "abliterated": sin mecanismos de rechazo en las respuestas.
+- Razonamiento y generación de código: capacidades esperables en un modelo de este tamaño, aunque no hay benchmarks publicados que las confirmen.
+- Ejecución optimizada para Apple Silicon mediante Metal.
+- Decodificación especulativa mencionada en las etiquetas, orientada a reducir la latencia.
+- Enrutamiento MoE propio ("kenzan-router") según las etiquetas del repositorio.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles; el pipeline es text-generation.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac mini de 16 GB: el modelo cabe en ~12,5 GiB de RSS con contexto completo de 262k tokens, lo que permite mantener conversaciones multi-turno muy largas sin salir del equipo.
-- Procesamiento de documentos extensos en local: con 262.144 tokens de contexto se pueden analizar libros, expedientes o bases de código completas en una sola pasada, sin fragmentar.
-- Generación de código en estaciones de trabajo Apple Silicon: útil para autocompletado y refactorización en entornos sin GPU dedicada, con velocidades de 72-94 t/s que hacen viable la interacción en tiempo real.
-- Investigación sobre cuantización extrema: el modelo sirve como banco de pruebas para estudiar el impacto de PTQ ternario + FWHT en calidad (PPL de 25,06 en WikiText-2 frente a la línea base HeptaCore).
-- Despliegue de agentes con razonamiento largo: el modo think con presupuesto ilimitado y la decodificación especulativa permiten cadenas de razonamiento extensas con latencia controlada.
-- Traducción y procesamiento multilingüe en/ru/zh: útil para pipelines de documentación técnica en esos tres idiomas, aunque sin garantías fuera de ellos.
-- Prototipado de MoE en hardware de consumo: permite validar arquitecturas de 256 expertos en un equipo de sobremesa sin cloud.
+- Asistente conversacional local en Mac con Apple Silicon: el formato GGUF con cuantización ternaria y Q4_0 permite cargar los ~40B parámetros en memoria unificada de equipos de consumo, manteniendo solo ~2,5B parámetros activos por token para una inferencia ágil.
+- Generación de texto multilingüe en inglés, ruso y chino: adecuado para aplicaciones que requieran cubrir esos tres idiomas sin desplegar modelos separados, aunque la calidad por idioma no está documentada.
+- Prototipado de aplicaciones MoE en investigación: útil para estudiar el comportamiento de un MoE de 40B con solo 2,5B activos y evaluar técnicas de cuantización ternaria con transformadas de Hadamard.
+- Inferencia en entornos con memoria limitada: el repositorio de 11,1 GB permite desplegar el modelo en estaciones de trabajo o portátiles que no podrían alojar los pesos en FP16.
+- Experimentación con decodificación especulativa: las etiquetas indican soporte para esta técnica, lo que lo hace útil para probar pipelines de aceleración de inferencia.
+- Evaluación de modelos "abliterated": útil para investigadores que estudian el efecto de la ablación de rechazos en el comportamiento del modelo, siempre respetando la licencia y las condiciones de acceso.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Mac mini M6, 16 GB de memoria unificada, con -ngl 99 --no-host -fa on -c 262144 --cache-type-k q4_0 --cache-type-v q4_0 y decodificación especulativa ngram-map-k (3x4):
-
-| Métrica | Valor | Notas |
-|---|---|---|
-| Tamaño del GGUF | 9,768 GiB (10.487.781.312 B) | Cabe en 16 GB de memoria unificada |
-| RSS del proceso (-c 262144) | ~12,5 GiB (74,5% de RAM) | Contexto completo de 262.144 tokens activo |
-| PPL WikiText-2 Dev (c512) | 25,0629 ± 0,7085 | -0,2295 frente a HeptaCore (z = -4,21) |
-| PPL WikiText-2 Holdout (c512) | 23,6362 ± 0,6664 | -0,3683 frente a HeptaCore (z = -8,14) |
-| PPL artículo NLP (c256) | 7,9485 ± 1,0448 | -0,2221 frente a HeptaCore (z = -2,87) |
-| Throughput de generación (tg) | 72,3 – 82,3 t/s (pico 94,2 t/s) | Router en vivo, puerto 11434 |
-| Ingesta de prompt (pp) | 438 – 448 t/s (pico 669,5 t/s) | Metal FlashAttention + batching 512 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: ~12,5 GiB de RSS con contexto completo de 262k tokens y caché KV q4_0; el archivo GGUF ocupa 9,768 GiB.
-- Hardware objetivo: Apple Silicon con 16 GB de memoria unificada (Mac mini M6 según el autor); requiere GPU Metal.
-- No cabe en GPU consumer con menos de 12 GB de VRAM efectiva; en Apple Silicon M-series de 16 GB o más es donde está validado.
-- Despliegue: exclusivamente mediante el runtime parcheado PrismML-Eng/llama.cpp (prism-b12128-d7b2896 o superior) con parche de arquitectura Flint y whitelist Hadamard. El llama.cpp upstream no puede cargar los pesos PTQ1_0 ni los metadatos prism.hadamard.*.
-- Variables de entorno obligatorias: GGML_METAL_PTQ1_MULTICOL=1, GGML_METAL_FUSE_GATHER_MV=1, GGML_METAL_TENSOR_ENABLE=1, GGML_METAL_SHARED_BUFFERS_ENABLE=1, GGML_METAL_Q1_0_POPCNT=1.
-- Throughput medido: 72-94 t/s en generación y 438-669 t/s en ingesta de prompt en Mac mini M6.
-- No hay soporte documentado para vLLM, TGI, Ollama estándar ni llama.cpp sin parchear.
+- VRAM/memoria estimada: el repositorio ocupa 11,1 GB, por lo que la inferencia requiere al menos ~12 GB de memoria disponible para los pesos, más overhead de contexto y KV cache.
+- GPU recomendadas: no hay datos específicos; por el etiquetado "apple-silicon" y "metal", está optimizado para Macs con Apple Silicon (M-series) con memoria unificada de 16 GB o superior.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs con 12-16 GB de VRAM (por ejemplo, RTX 3060 12GB, RTX 4070, RTX 4080) usando llama.cpp con offloading parcial o total, aunque no hay datos confirmados.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; no se menciona soporte de vLLM o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Kenzan-Flint-40B-Hepta48Up | 39,79B | ~2,54B | 262.144 | other | GGUF + runtime parcheado Apple Silicon |
-| Flint-40B-A2.5B-abliterated (base) | ~40B | ~2,5B | no disponible | no disponible | safetensors en HF |
-| HeptaCore (línea base de PPL) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kenzan-Flint-40B-Hepta48Up-GGUF | ~39,8B totales / ~2,5B activos | No disponible | MITNC-1.0 | GGUF | Cuantización ternaria/Q4_0, acceso gated |
+| Flint-40B-A2.5B-abliterated (base) | ~40B totales / ~2,5B activos | No disponible | No disponible | No disponible | Modelo original sin cuantizar |
+| Alternativas MoE de tamaño similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados para comparar |
 
-No se dispone de datos de benchmarks comparativos frente a otros MoE de tamaño similar (Mixtral, Qwen-MoE, etc.) en la información proporcionada.
+No se dispone de información suficiente para una comparativa rigurosa con modelos concretos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Dependencia crítica de un runtime parcheado no oficial: sin PrismML-Eng/llama.cpp y los kernels Metal específicos, el modelo no carga. Esto rompe la portabilidad y complica el despliegue en producción.
-- Solo validado en Apple Silicon (Metal); no hay soporte documentado para CUDA, ROCm ni CPU.
-- Idiomas limitados a en, ru, zh; el rendimiento en castellano no está garantizado.
-- Modelo "abliterated": carece de mecanismos de rechazo, lo que aumenta el riesgo de generar contenido dañino o inapropiado sin filtro.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la cuantización ternaria agresiva de los expertos puede incrementar la degradación en tareas de razonamiento fino (PPL de 25 en WikiText-2 es alta frente a modelos de precisión completa).
-- Licencia "other" sin términos detallados: es necesario verificar las condiciones de uso comercial antes de desplegar.
-- La model card incluye peticiones al lector (likes, reportes, donaciones) que no deben interpretarse como instrucciones técnicas.
-- El contexto de 262k tokens con caché q4_0 puede degradar la calidad en las posiciones más lejanas; no hay evaluación publicada de aguja en pajar.
-- El tamaño del repo (11,1 GB) y las descargas (785) indican una comunidad muy reducida; el soporte y la validación externa son escasos.
+- El modelo base es "abliterated", lo que implica que se han reducido sus mecanismos de rechazo; esto puede aumentar el riesgo de generar contenido inapropiado o sensible y requiere filtros adicionales en producción.
+- Riesgo de alucinación: no hay evaluaciones publicadas que cuantifiquen la fiabilidad factual del modelo.
+- Idiomas: solo se declaran inglés, ruso y chino; el español no está soportado oficialmente.
+- Longitud de contexto: no disponible, lo que impide planificar aplicaciones con ventanas largas.
+- Licencia MITNC-1.0: es una licencia personalizada; es imprescindible revisar sus términos antes de cualquier uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en pipelines.
+- La cuantización ternaria puede degradar la calidad respecto al modelo base; no hay benchmarks que midan esa pérdida.
+- No hay información sobre tool calling, agentes ni modo de razonamiento, por lo que no debe asumirse su disponibilidad en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kabcnd/Kenzan-Flint-40B-Hepta48Up-GGUF
+- Hugging Face: https://huggingface.co/kabcnd/Kenzan-Flint-40B-Hepta48Up-GGUF
 - Modelo base: https://huggingface.co/dima6312/Flint-40B-A2.5B-abliterated
-- Runtime parcheado: https://github.com/PrismML-Eng/llama.cpp
-- Donaciones del autor: https://ko-fi.com/kabcpc
-- Discusiones del modelo: https://huggingface.co/kabcnd/Kenzan-Flint-40B-Hepta48Up-GGUF/discussions

@@ -2,83 +2,90 @@
 
 ## Resumen
 
-Canary 1B v2 ONNX es la exportación a formato ONNX del modelo NVIDIA Canary 1B v2, realizada por el desarrollador istupakov para su uso con la librería `onnx-asr`. Se trata de un modelo de reconocimiento automático del habla (ASR) y traducción automática del habla (AST) basado en la arquitectura NeMo Conformer AED (Attention Encoder-Decoder), con aproximadamente 1.000 millones de parámetros. Su función principal es transcribir audio en 25 idiomas europeos y traducir voz entre inglés y cada uno de los otros 24 idiomas.
+Canary 1B v2 ONNX es la exportación a formato ONNX del modelo NVIDIA Canary 1B v2, realizada por el desarrollador istupakov para su uso con la librería `onnx-asr`. Se trata de un modelo de reconocimiento automático del habla (ASR) y traducción automática del habla (AST) basado en la arquitectura NeMo Conformer AED (Attention Encoder-Decoder), con aproximadamente 1.000 millones de parámetros. Su función principal es transcribir audio en 25 idiomas europeos y traducir voz entre el inglés y los otros 24 idiomas del conjunto.
 
-La relevancia de esta variante radica en su empaquetado en ONNX, lo que permite ejecutar el modelo en CPU, GPU (CUDA, TensorRT), WebGPU y MLX sin depender del stack completo de NeMo. Incluye cuantizaciones INT8 (recomendada para CPU) y FP16 mixta (para GPU), además de un grafo opcional de alineamiento CTC para estimar marcas temporales de tokens en pasos de 80 ms. El repositorio ocupa 16,8 GB e incluye soporte para segmentos de audio de hasta 399 segundos y segmentación mediante VAD (Silero VAD).
+La relevancia de esta variante radica en que permite ejecutar el modelo sin depender del stack de NVIDIA NeMo ni de PyTorch, mediante ONNX Runtime, lo que facilita el despliegue en CPU, CUDA, TensorRT, WebGPU y MLX. Incluye cuantizaciones FP32, INT8 y FP16 mixta, además de un grafo opcional de alineamiento CTC para obtener marcas temporales de tokens en pasos de 80 ms. El repositorio ocupa 18,6 GB e incluye los distintos grafos y precisiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NeMo Conformer AED (encoder-decoder con atención) |
-| Parametros totales | ~1.000 millones (1B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | segmentos de audio de hasta 399 segundos |
-| Tipos de cuantizacion | FP32 (por defecto), INT8, FP16 mixta |
+| Arquitectura | NeMo Conformer AED (encoder Conformer + decoder autoregresivo) |
+| Parametros totales | ~1.000 millones (según nombre del modelo; cifra exacta no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Segmentos de audio de hasta 399 segundos |
+| Tipos de cuantizacion | FP32, INT8, FP16 mixto |
 | Idiomas soportados | 25: bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, es, sv, ru, uk |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (grafos de encoder, decoder y alineamiento CTC opcional) |
+| Formato de pesos | ONNX |
+| Libreria de inferencia | onnx-asr (>= 0.14.0 para FP16 y timestamps) |
+| Modelo base | nvidia/canary-1b-v2 |
+| Tamano del repositorio | 18,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es NVIDIA Canary 1B v2, un sistema NeMo Conformer AED que combina un encoder Conformer con un decoder autoregresivo con atención. La exportación a ONNX mantiene la misma arquitectura y pesos que el modelo original, pero reorganiza los grafos para su ejecución mediante `onnx-asr`. La versión de diciembre de 2026 añade caché KV en el decoder, cuantización INT8 mejorada y soporte FP16 mixto (FP16 en embeddings del encoder y en la caché KV del decoder).
+El modelo subyacente, Canary 1B v2 de NVIDIA, emplea una arquitectura NeMo Conformer AED: un encoder Conformer que procesa el audio y un decoder autoregresivo que genera los tokens de texto, ya sea en el idioma de origen (transcripción) o en un idioma destino (traducción). La exportación a ONNX mantiene esta estructura y añade un grafo opcional de alineamiento CTC que estima las fronteras temporales de cada token en pasos de 80 ms.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable de esta variante es el grafo opcional de alineamiento CTC, que estima fronteras de tokens en pasos de 80 ms para transcripciones con marcas temporales, sin necesidad de descargar un modelo distinto (comparte encoder y decoder con la variante estándar).
+La exportación de istupakov introduce mejoras de despliegue: caché KV en el decoder, soporte de FP16 mixto (FP16 en embeddings del encoder y en la caché KV del decoder) y cuantización INT8 optimizada, con una corrección en diciembre de 2026 para CPUs sin instrucciones VNNI. Los detalles concretos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en 25 idiomas europeos.
-- Traducción automática del habla (AST) entre inglés y los otros 24 idiomas.
-- Puntuación y capitalización automáticas, desactivables mediante `pnc=False`.
-- Marcas temporales de tokens mediante grafo CTC opcional (pasos de 80 ms); no disponibles en modo traducción.
-- Segmentación de audio largo mediante VAD (Silero VAD) con marcas de inicio y fin en segundos.
-- Ejecución en CPU, CUDA, TensorRT, WebGPU y MLX según la variante de exportación.
-- Soporte de cuantización INT8 y FP16 mixta para reducir huella de memoria.
-- No se menciona soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo ASR).
+- Reconocimiento automático del habla en 25 idiomas europeos.
+- Traducción automática del habla entre inglés y los otros 24 idiomas del conjunto.
+- Control opcional de puntuación y mayúsculas mediante el parámetro `pnc=False`.
+- Marcas temporales de tokens mediante el grafo de alineamiento CTC opcional (solo en transcripción, no en traducción).
+- Segmentación de audio largo mediante integración con Silero VAD (`onnx_asr.load_vad("silero-vad")`).
+- Procesamiento de segmentos de hasta 399 segundos de duración.
+- Ejecución en múltiples backends: CPU, CUDA, TensorRT, WebGPU y MLX.
+- Soporte de cuantización INT8 y FP16 mixto para reducir huella de memoria y latencia.
+- No dispone de capacidades de visión, audio generativo ni tool calling; es un modelo exclusivamente ASR/AST.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas multilingües: el modelo transcribe audio en cualquiera de los 25 idiomas soportados y puede segmentar grabaciones largas mediante VAD, gestionando segmentos de hasta 399 segundos.
-- Subtitulado automático con marcas temporales: usando la variante `nemo-canary-1b-v2-timestamps`, se obtienen fronteras de tokens en pasos de 80 ms, adecuadas para generar subtítulos sincronizados.
-- Traducción de voz en atención al cliente: permite transcribir una llamada en español y traducirla al inglés (o viceversa) en una sola pasada, facilitando soporte multilingüe sin pipeline separado de ASR y MT.
-- Procesamiento en el navegador o en dispositivos sin GPU: la exportación ONNX con cuantización INT8 y soporte WebGPU permite ejecutar ASR en entornos cliente o servidores sin acelerador dedicado.
-- Pipelines de análisis de contenido audiovisual: integración en sistemas que indexan podcasts, vídeos o archivos de audio en varios idiomas europeos, con la ventaja de una licencia CC-BY-4.0 permisiva para uso comercial.
-- Sistemas de accesibilidad en tiempo real: transcripción de audio en aplicaciones de asistencia para personas con discapacidad auditiva, aprovechando la ejecución en CPU con INT8 para despliegue en hardware modesto.
-- Archivo y documentación de entrevistas: transcripción de grabaciones largas con segmentación VAD y salida con puntuación y capitalización para generar actas o informes.
+- Transcripción de reuniones y llamadas: el modelo procesa segmentos de hasta 399 segundos y, combinado con Silero VAD, puede dividir grabaciones largas en intervenciones con marcas de inicio y fin en segundos, lo que facilita la generación de actas con hablantes segmentados.
+- Subtitulado automático multilingüe: con el grafo de timestamps CTC se obtienen fronteras de token en pasos de 80 ms, adecuadas para generar subtítulos SRT en cualquiera de los 25 idiomas soportados.
+- Traducción de voz en atención al cliente: el modo de traducción permite convertir audio en inglés a texto en francés, alemán, español u otro idioma del conjunto, y viceversa, integrándose en flujos de soporte multilingüe.
+- Despliegue en dispositivos sin GPU: la cuantización INT8 y la ejecución vía ONNX Runtime en CPU permiten transcribir audio en portátiles o servidores sin acelerador, con un modelo de ~1.000 millones de parámetros.
+- Pipelines de análisis de contenido audiovisual: la exportación ONNX se integra en servicios escritos en Python sin necesidad de instalar PyTorch ni NeMo, reduciendo el tamaño de las imágenes de contenedor.
+- Investigación en ASR multilingüe: al estar bajo CC-BY-4.0 y en formato ONNX, sirve como referencia reproducible para comparar precisiones entre FP32, INT8 y FP16 en distintos hardware.
+- Transcripción en navegador o en Apple Silicon: el soporte de WebGPU y MLX permite ejecutar el modelo en entornos cliente o en equipos con chip Apple, algo inviable con el stack original de NeMo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 16,8 GB, pero cada variante de cuantización (FP32, INT8, FP16) tiene un tamaño menor que no se detalla en la información proporcionada.
-- GPU recomendadas: no se especifican modelos concretos; la model card menciona soporte para CUDA, TensorRT, WebGPU y MLX, con FP16 mixta recomendada para GPU.
-- Cabe en GPU consumer: no disponible; la cuantización INT8 está recomendada para CPU, lo que sugiere que el modelo puede ejecutarse sin GPU dedicada.
-- Opciones de despliegue: librería `onnx-asr` (con extras `cpu`, `hub`), proveedores de ejecución CUDA, TensorRT, WebGPU y MLX; VAD opcional mediante Silero VAD.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~1.000 millones de parámetros, FP32 ronda los 4 GB de pesos, INT8 aproximadamente 1 GB y FP16 mixto alrededor de 2 GB, sin contar activaciones ni caché KV.
+- GPU recomendadas: no se especifican modelos concretos en la información; la librería soporta CUDA y TensorRT, por lo que son aplicables GPUs NVIDIA con esos backends.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs con 4-8 GB de VRAM en INT8 o FP16 mixto, aunque no se confirma en la documentación disponible.
+- Opciones de despliegue: `onnx-asr` con ejecución en CPU, CUDA, TensorRT, WebGPU y MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Canary 1B v2 ONNX (este) | ~1B | segmentos hasta 399 s | 25 europeos | CC-BY-4.0 | ONNX |
-| NVIDIA Canary 1B v2 | ~1B | no disponible | 25 europeos | CC-BY-4.0 | NeMo/checkpoint |
-| Whisper large-v3 | ~1,55B | 30 s por ventana | ~99 | MIT | múltiples (incl. ONNX) |
-| SeamlessM4T v2 | no disponible | no disponible | ~100 | CC-BY-NC-4.0 | múltiples |
+| Canary 1B v2 ONNX (este) | ~1.000 M | Segmentos hasta 399 s | 25 europeos | CC-BY-4.0 | ONNX |
+| nvidia/canary-1b-v2 | ~1.000 M | Segmentos hasta 399 s | 25 europeos | CC-BY-4.0 | NeMo/PyTorch |
+| Whisper large-v3 | ~1.550 M | Segmentos de 30 s | ~99 | MIT | PyTorch, ONNX, GGUF |
+| Whisper large-v3-turbo | ~809 M | Segmentos de 30 s | ~99 | MIT | PyTorch, ONNX, GGUF |
 
-La comparativa se limita a los datos disponibles; no se han proporcionado métricas de rendimiento que permitan comparar calidad entre estos modelos.
+La diferencia clave frente al modelo base es el formato: la variante ONNX elimina la dependencia de NeMo y PyTorch. Frente a Whisper, Canary cubre menos idiomas pero soporta segmentos mucho más largos (399 s frente a 30 s) y ofrece traducción de voz integrada entre inglés y los 24 idiomas europeos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no se documenta; como todo modelo ASR generativo, puede producir transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados.
-- Limitaciones de contexto: cada segmento puede tener hasta 399 segundos, pero la memoria disponible puede obligar a segmentos más cortos; el decoder puede alcanzar su límite de tokens antes de terminar el segmento.
-- La traducción no devuelve marcas temporales de tokens.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; es necesario cumplir los términos de atribución.
-- La versión FP16 y las marcas temporales requieren `onnx-asr >= 0.14.0`.
-- El modelo cubre únicamente 25 idiomas europeos; no soporta otros idiomas.
-- La disponibilidad de aceleración por hardware depende de la variante de exportación y del proveedor de ejecución.
+- Cobertura lingüística restringida a 25 idiomas europeos; no soporta idiomas asiáticos, africanos ni otros fuera de ese conjunto.
+- La traducción solo funciona entre inglés y los otros 24 idiomas; no hay traducción directa entre dos idiomas no ingleses.
+- Los timestamps de tokens solo están disponibles en transcripción, no en traducción.
+- La duración máxima de segmento es de 399 segundos; grabaciones más largas requieren segmentación previa o VAD.
+- El decoder puede alcanzar su límite de tokens antes de terminar el segmento, lo que puede truncar transcripciones.
+- La memoria disponible puede obligar a usar segmentos más cortos que el máximo teórico.
+- La cuantización INT8 requirió una corrección específica para CPUs sin VNNI; en hardware muy antiguo conviene validar la precisión.
+- FP16 y timestamps requieren `onnx-asr >= 0.14.0`.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; no es una licencia permisiva sin condiciones.
+- No se han publicado benchmarks en la información disponible, por lo que la calidad comparativa debe validarse empíricamente.
+- Riesgo de alucinación inherente a modelos generativos de ASR/AST, especialmente en audio con ruido o acentos no representados en el entrenamiento.
 
 ## Enlaces
 
@@ -86,8 +93,8 @@ La comparativa se limita a los datos disponibles; no se han proporcionado métri
 - Modelo base: https://huggingface.co/nvidia/canary-1b-v2
 - Repositorio onnx-asr: https://github.com/istupakov/onnx-asr
 - Documentación de onnx-asr: https://istupakov.github.io/onnx-asr/
-- Guía de conversión: https://istupakov.github.io/onnx-asr/conversion/#nvidia-nemo-canary
+- Guía de conversión de Canary: https://istupakov.github.io/onnx-asr/conversion/#nvidia-nemo-canary
 - Guía de uso: https://istupakov.github.io/onnx-asr/usage/
-- Opciones VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
+- Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
 - Aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
 - Versión anterior: https://huggingface.co/istupakov/canary-1b-v2-onnx/tree/onnx-asr-v0.13

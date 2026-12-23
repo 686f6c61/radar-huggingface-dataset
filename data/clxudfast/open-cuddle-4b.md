@@ -2,97 +2,90 @@
 
 ## Resumen
 
-open-cuddle-4b es un modelo de voz full-duplex de 4.000 millones de parametros, publicado por el usuario clxudfast como vista previa de investigacion. Se trata de un ajuste fino (fine-tune) del modelo higurashi-ai/Haru-4B, que combina un LM Qwen3.5-4B con un codec de VibeVoice y una cabeza acustica MeanFlow a 7,5 Hz de trama. Resuelve el problema de la conversacion de voz simultanea: a diferencia de los modelos de voz por turnos, procesa audio de entrada y genera audio de salida de forma continua, con una cabeza auxiliar speak/yield que decide cuando hablar y cuando ceder el turno.
+open-cuddle-4b es un modelo de voz full-duplex de pesos abiertos, publicado como vista previa de investigacion (v2), afinado por el usuario clxudfast a partir de higurashi-ai/Haru-4B. Resuelve el problema de la conversacion simultanea en audio-a-audio: el modelo escucha y habla en la misma ventana temporal, gestionando turnos, interrupciones y backchannels sin esperar a que el usuario termine. La arquitectura combina un LM Qwen3.5-4B con el codec de VibeVoice y una cabeza acustica MeanFlow, operando a 7,5 Hz de tramas.
 
-El modelo se entreno con QLoRA durante 400 pasos sobre una muestra publica de 16 llamadas (8,92 h, 17,85 h tras aplicar ambas orientaciones de hablante) del conjunto TheAgenticDataCompany/open-yap-1k. Es relevante ahora porque demuestra que la receta de cuddle 1 es reproducible en una GPU de consumo de 6 GB (GTX 1060) y porque libera todo el codigo de entrenamiento, los adaptadores y la cabeza de turnos, lo que permite continuar el ajuste con el corpus completo.
-
-Es importante subrayar que no se trata de una reproduccion completa de cuddle 1: supone aproximadamente el 10,6% de una epoca y esta entrenado solo en ingles. La evaluacion por ventanas fijas muestra mejoras claras en las cuatro funciones de perdida frente al modelo base, pero el propio autor advierte de sobreajuste a los hablantes y al estilo de la muestra.
+Su relevancia es practica para la investigacion en modelos conversacionales de voz: demuestra que un ajuste ligero (LoRA r=16 sobre proyecciones de atencion y MLP, mas proyecciones de audio de 64 dimensiones y una cabeza speak/yield) puede mejorar de forma medible el comportamiento full-duplex respecto al base. El entrenamiento es deliberadamente minimo: 1.200 pasos, unos 29 minutos en una RTX 5060 Ti de 16 GB, sobre 16 llamadas publicas (8,92 h, 17,85 h contando ambas orientaciones). No es una reproduccion completa de cuddle 1, que uso unas 1.982 h, y los propios autores lo describen como una vista previa ligera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LM Qwen3.5-4B + codec VibeVoice + cabeza acustica MeanFlow (tramas de 7,5 Hz), full-duplex audio-to-audio |
-| Parametros totales | 4B (segun el nombre del modelo; alcance del recuento sin verificar) |
+| Arquitectura | LM Qwen3.5-4B + codec VibeVoice + cabeza acustica MeanFlow (full-duplex, 7,5 Hz) |
+| Parametros totales | 4B (denominacion del modelo; recuento no verificado) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 en el checkpoint fusionado; el entrenamiento uso QLoRA con bitsandbytes (LLM.int8() en atencion, NF4 en MLP/cabeza, embeddings de 4 bits) |
+| Longitud de contexto | no disponible (ventanas de entrenamiento de 256 tramas, ~34 s) |
+| Tipos de cuantizacion | no disponible (checkpoint fusionado en bfloat16; el preview anterior de 400 pasos era de cuantizacion mixta) |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors fusionado en bf16, speak_head.safetensors, adapter/adapter_model.safetensors) |
+| Formato de pesos | safetensors (model.safetensors, speak_head.safetensors, adapter_model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Haru-4B: un LM Qwen3.5-4B acoplado a un codec de audio VibeVoice y a una cabeza acustica MeanFlow que opera a 7,5 Hz de trama. El ajuste fino entrena LoRA con r=8 y alpha=16 sobre todas las proyecciones lineales del LM (atencion, atencion lineal y MLP), ambas proyecciones de audio de 64 dimensiones y la cabeza auxiliar speak. El codec de audio y la cabeza acustica MeanFlow permanecen congelados, tal como describe la receta de cuddle 1. Se usaron pesos maestros en fp32 para adaptadores, proyecciones y cabeza speak, con el optimizador AdamW8bit.
-
-El entrenamiento emplea las dos orientaciones de cada llamada, `(modelo=a, usuario=b)` y `(modelo=b, usuario=a)`, y una alineacion de texto especifica de Haru: el inicio de frase se marca una trama antes, todos los tokens de una frase ocupan tramas adyacentes y solo se inserta PAD entre frases. Las funciones de perdida incluyen entropia cruzada ponderada de texto a siguiente trama (peso 0,2 para PAD), regresion latente MeanFlow en un paso a traves de la cabeza congelada, BCE separada para speak con suavizado de ventana de mas menos 2 tramas, ponderacion de continuacion para backchannels, gracia de 4 tramas para ceder el turno y una penalizacion softplus de preferencia por solapamiento prolongado. Los objetivos de toma de turnos son una reimplementacion aproximada de la descripcion de alto nivel del articulo de cuddle, ya que los objetivos exactos HiPLEX, window-likelihood y BayLing-Duplex no se publicaron.
+El modelo parte de Haru-4B, que integra un LM Qwen3.5-4B, el codec de audio de VibeVoice y una cabeza acustica MeanFlow que genera latentes de audio a 7,5 Hz. El ajuste congela el codec (mantenido en CPU durante el entrenamiento) y la cabeza MeanFlow, y entrena LoRA r=16 / alpha=32 en todas las proyecciones de atencion, atencion lineal y MLP del LM, ambas proyecciones de audio de 64 dimensiones y una cabeza auxiliar speak/yield. Se usan ambas orientaciones de cada llamada, alineacion de texto por frases (inicio de frase marcado una trama antes, tokens de una frase en tramas adyacentes, PAD solo entre frases) y una funcion de perdida compuesta: entropia cruzada de texto ponderada (peso PAD 0,2), regresion de latentes MeanFlow en un paso, BCE de speak con suavizado de ventana de ±2 tramas, ponderacion de backchannel, gracia de 4 tramas para ceder el turno y una penalizacion softplus por solapamiento prolongado. La precision es bfloat16 en pesos y activaciones, con fp32 para los maestros de LoRA, proyecciones y speak, AdamW, gradient checkpointing, ventanas de 256 tramas (34 s) y batch 4 durante 1.200 pasos con warmup de 50 y decaimiento coseno. Los objetivos de gestion de turnos son una reimplementacion aproximada de la descripcion de alto nivel del post de cuddle, ya que los objetivos exactos (HiPLEX, window-likelihood, BayLing-Duplex) no se publicaron.
 
 ## Capacidades
 
-- Generacion de voz full-duplex: entrada y salida de audio simultaneas, con decisiones de cuando hablar y cuando ceder el turno.
-- Turn-taking y gestion de interrupciones mediante la cabeza speak/yield y la penalizacion de solapamiento prolongado.
-- Backchannels: ponderacion especifica para continuar la conversacion sin tomar el turno.
-- Clonacion de voz y referencia de hablante heredadas de Haru, mediante prompt de caracter y voz.
-- Alineacion de texto por frases con tokens PAD entre frases.
-- Conversacion en ingles exclusivamente.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio de entrada distinto de voz ni modo de razonamiento.
+- Generacion de voz full-duplex: audio-a-audio con escucha y habla simultaneas en la misma ventana.
+- Gestion de turnos: cabeza speak/yield separada con objetivo de ventana para decidir cuando hablar y cuando ceder.
+- Interrupciones y backchannels: ponderacion explicita de carry-on y gracia de 4 tramas para ceder el turno.
+- Alineacion de texto por frases mediante tokens de texto de Haru.
+- Clonacion de voz por referencia (heredada de Haru; solo con voces cuyo uso este autorizado).
+- Conversacion multi-turno en ingles con prompt de sistema y referencia de voz.
+- No es un asistente factual fiable segun los propios autores.
 
 ## Casos de uso
 
-- Prototipado de asistentes de voz full-duplex: sirve para experimentar con conversaciones donde el usuario puede interrumpir y el modelo decide cuando responder, gracias a la cabeza speak/yield y a la gracia de 4 tramas para ceder el turno.
-- Investigacion sobre toma de turnos: el modelo y su codigo permiten reproducir y comparar objetivos de turn-taking (BCE con suavizado de ventana, penalizacion de solapamiento) en un entorno controlado de 6 GB de VRAM.
-- Generacion de datos sinteticos de dialogo hablado: a partir de las 16 llamadas de Open Yap 1K se pueden generar variantes con las dos orientaciones de hablante para ampliar corpus de voz.
-- Evaluacion de recetas QLoRA para modelos de audio: el repositorio incluye `train_config.json`, adaptadores y codigo de entrenamiento, util como referencia para ajustar modelos de voz en GPU de consumo.
-- Demostraciones academicas de audio-to-audio: el pipeline `audio-to-audio` y la API `DuplexSession` permiten montar una demo de conversacion continua con un servidor local (`python -m haru.server`).
-- Estudio de alineacion texto-audio: la alineacion por frases con PAD entre frases es un caso de prueba concreto para investigar sincronizacion de texto y audio en modelos de voz.
+- Prototipos de agentes de voz full-duplex: el modelo permite construir sesiones interactivas con `DuplexSession`, donde el usuario puede interrumpir y el modelo responde sin esperar el fin de turno, gracias a la cabeza speak/yield entrenada.
+- Investigacion sobre gestion de turnos: sirve como punto de partida reproducible (codigo y configs incluidos en `code/`) para experimentar con objetivos de latencia, interrupcion y alineacion de texto.
+- Evaluacion comparativa de modelos de voz: su checkpoint fusionado carga con el loader estandar de Haru, lo que facilita comparar metricas (loss total, CE de texto, loss de latentes de audio, BCE de speak, preferencia de solapamiento) frente al base.
+- Ajuste incremental con corpus mayor: el adaptador LoRA puede reanudarse en una GPU mayor o con el corpus completo bajo su acuerdo de uso, como base para experimentos de mayor escala.
+- Demos de conversacion en tiempo real en ingles: con frames de 3.200 muestras a 24 kHz, encaja en pipelines de streaming de baja latencia para pruebas de concepto.
+- Estudio de alineacion texto-audio: la alineacion por frases y el etiquetado PAD permiten investigar sincronizacion entre texto y audio en modelos duplex.
 
 ## Benchmarks y rendimiento
 
-Evaluacion por ventanas fijas (32 ventanas) publicada en la model card, comparando el modelo base Haru-4B con open-cuddle en el paso 400:
+Evaluacion de ventana fija (32 ventanas de 256 tramas, las mismas para ambos modelos):
 
-| Metrica (ventanas fijas, 32) | Haru-4B base | open-cuddle (paso 400) |
+| Metrica | Haru-4B base | open-cuddle v2 |
 |---|---:|---:|
-| Perdida total | 6,91 | 4,70 |
-| Entropia cruzada de texto | 5,77 | 3,87 |
-| Perdida latente de audio | 0,692 | 0,556 |
-| BCE de speak | 0,693 | 0,513 |
-| Preferencia de solapamiento | 0,412 | 0,067 |
+| Loss total | 5,36 | 3,97 |
+| CE de texto | 4,47 | 3,53 |
+| Loss de latentes de audio | 0,424 | 0,287 |
+| BCE de speak | 0,693 | 0,297 |
+| Preferencia de solapamiento | 0,477 | 0,039 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento: el autor indica que se entreno en una GTX 1060 de 6 GB con QLoRA (bitsandbytes LLM.int8() en atencion, NF4 en MLP y cabeza, embeddings de 4 bits), 400 pasos en unos 23 minutos.
-- Inferencia: el checkpoint fusionado esta en bfloat16 y el repositorio ocupa 10,7 GB; no se proporciona una estimacion de VRAM para inferencia.
-- GPU recomendadas: no disponible. Por el tamano del checkpoint en bf16, se necesitan al menos 16 GB de VRAM para cargarlo completo, aunque este dato no esta confirmado en la informacion proporcionada.
-- GPU de consumo: el entrenamiento cupo en una GTX 1060 de 6 GB; para inferencia no se documenta.
-- Despliegue: servidor propio de Haru (`python -m haru.server --hf-repo clxudfast/open-cuddle-4b`) y carga mediante `HaruModel.from_pretrained` con `DuplexSession`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 21,4 GB y el checkpoint fusionado esta en bfloat16, por lo que se necesita una GPU con al menos ~10-16 GB para cargarlo completo sin cuantizar.
+- GPU recomendadas: RTX 5060 Ti 16 GB fue la usada para entrenar; para inferencia se espera que quepan GPUs consumer de 16 GB o superiores, y A100/H100 para despliegues mayores.
+- Cabe en GPU consumer: si, al menos en tarjetas de 16 GB, segun el hardware de entrenamiento declarado.
+- Opciones de despliegue: servidor propio de Haru (`python -m haru.server --hf-repo clxudfast/open-cuddle-4b`) y carga directa con `HaruModel.from_pretrained`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; las tramas son de 3.200 muestras a 24 kHz y el modelo opera a 7,5 Hz.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| open-cuddle-4b | 4B (sin verificar) | no disponible | Voz full-duplex audio-to-audio, ajuste de Haru-4B | Apache-2.0 | Hugging Face (clxudfast/open-cuddle-4b) |
-| higurashi-ai/Haru-4B | 4B | no disponible | Voz full-duplex base (Qwen3.5-4B + VibeVoice + MeanFlow) | Apache-2.0 | Hugging Face |
-| cuddle 1 | no disponible | no disponible | Voz full-duplex, entrenado con ~1.982 h | no disponible | No publicado como pesos abiertos |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+|---|---:|---|---|---|---|
+| open-cuddle-4b | 4B | no disponible | Full-duplex audio-a-audio (vista previa) | Apache-2.0 | Hugging Face, 50 descargas |
+| higurashi-ai/Haru-4B | 4B | no disponible | Base audio-a-audio con codec VibeVoice y MeanFlow | Apache-2.0 | Hugging Face |
+| cuddle 1 | no disponible | no disponible | Full-duplex con ~1.982 h de entrenamiento | no disponible | No disponible como pesos abiertos |
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con 16 llamadas publicas y 400 pasos (aproximadamente el 10,6% de una epoca); no alcanza el nivel de cuddle 1 y sobreajustara a los hablantes y al estilo de la muestra.
-- Solo ingles; no hay soporte multilingue.
-- El objetivo de toma de turnos es una reimplementacion aproximada de la descripcion de alto nivel de cuddle 1, no los objetivos exactos originales.
-- La cuantizacion ligera del entrenamiento puede provocar cambios en latencia, interrupciones y alineacion de texto respecto al modelo base.
-- La clonacion de voz y el comportamiento de referencia provienen de Haru; solo deben usarse voces sobre las que se tenga derecho de uso.
-- No es un asistente fiable para datos factuales.
-- Las ventanas de entrenamiento no incluian system card ni referencia de voz, aunque la inferencia usa el prompt normal de personaje y voz de Haru.
-- Es una vista previa de investigacion: no se ha validado para produccion.
+- Entrenado solo con 16 llamadas publicas durante ~2,55 epocas (~29 minutos); puede sobreajustar a los hablantes y al estilo de la muestra.
+- Solo ingles.
+- Objetivo de gestion de turnos aproximado: cabe esperar cambios en latencia, interrupcion y alineacion de texto, no una voz nueva.
+- El comportamiento de clonacion de voz proviene de Haru; solo deben usarse voces cuyo uso este autorizado.
+- No es un asistente factual fiable; riesgo de alucinacion en contenido factual.
+- Las ventanas de entrenamiento no incluyeron prompt de sistema ni referencia de voz, aunque la inferencia si los usa.
+- La cabeza speak/yield separada no la usa el muestreo estandar de Haru, que emplea los logits PAD/EOP del LM.
+- Licencia Apache-2.0 para el modelo, pero los datos de entrenamiento (Open Yap 1K) son CC-BY-4.0 y el corpus completo esta sujeto a un acuerdo de uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/clxudfast/open-cuddle-4b
+- Hugging Face: https://huggingface.co/clxudfast/open-cuddle-4b
 - Modelo base: https://huggingface.co/higurashi-ai/Haru-4B
-- Articulo de cuddle 1: https://taicu.org/cuddle
-- Conjunto de datos: https://huggingface.co/datasets/TheAgenticDataCompany/open-yap-1k
+- Post de metodo (cuddle 1): https://taicu.org/cuddle
+- Dataset: https://huggingface.co/datasets/TheAgenticDataCompany/open-yap-1k

@@ -2,121 +2,124 @@
 
 ## Resumen
 
-Sparrow es un modelo de vision por computador desarrollado por Solenvo que combina deteccion de objetos e instancia de segmentacion en una unica pasada. Detecta 80 categorias del dataset COCO y predice una mascara binaria independiente para cada instancia, con un tamano muy reducido de 2,72 millones de parametros. Su propuesta es ofrecer segmentacion precisa en tiempo real sobre dispositivos de borde, moviles y navegador, donde los modelos de segmentacion habituales resultan demasiado pesados.
+Sparrow es un modelo de visión por computador desarrollado por Solenvo que combina detección de objetos e instancia-segmentación en tiempo real sobre las 80 categorías del conjunto COCO. Con tan solo 2,72 millones de parámetros, el checkpoint principal está diseñado para inferencia en el borde (edge AI): móviles, navegador y dispositivos con recursos limitados, manteniendo una precisión competitiva frente a detectores-segmentadores más pesados.
 
-El modelo se distribuye con licencia Apache 2.0 junto a su SDK de Python (`sparrow-vision`), y ofrece exportaciones a ONNX, TensorRT y OpenVINO, ademas de ejemplos para Android, iOS y JavaScript. La familia incluye tres checkpoints: Sparrow (2,72 M de parametros, 34,86 mask AP), Sparrow-L (13,67 M, 39,82 mask AP) y Sparrow-Scratch (2,79 M, 32,73 mask AP, entrenado sin profesor).
+El modelo se distribuye bajo licencia Apache 2.0 junto con su SDK de Python (`sparrow-vision`), que descarga y verifica los pesos en el primer uso. La familia incluye cuatro checkpoints: Sparrow (compacto), Sparrow-L (13,67 M de parámetros, +4,96 puntos de mask AP), Sparrow-Scratch (línea base sin profesor) y variantes exportadas a ONNX, Core ML, TensorRT y OpenVINO para despliegue multiplataforma.
 
-Su relevancia actual radica en que iguala o supera a detectores-segmentadores compactos como YOLO26n-seg en los umbrales de IoU mas estrictos (0,65-0,95) manteniendo un coste computacional muy bajo, lo que lo hace adecuado para pipelines de inspeccion, analisis de video y aplicaciones de vision en el dispositivo.
+Su relevancia actual radica en que demuestra que un modelo de menos de 3 M de parámetros puede igualar o superar ligeramente a alternativas como YOLO26n-seg en métricas de segmentación (34,86 frente a 34,32 de mask AP en COCO val2017), con latencias de milisegundos en GPU de consumo y capacidad de procesar vídeo a 30 fps en un teléfono.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector-segmentador de instancias (arquitectura interna no detallada en la model card) |
-| Parametros totales | 2,72 M (checkpoint Sparrow); 13,67 M (Sparrow-L); 2,79 M (Sparrow-Scratch) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision) |
-| Tipos de cuantizacion | FP32, FP16 (exportaciones ONNX, TensorRT y OpenVINO; cuantizacion INT8 no detallada) |
-| Idiomas soportados | No aplica (modelo de vision; sin capacidades linguisticas) |
+| Arquitectura | no disponible (detector-segmentador de instancias, familia sparrow-vision) |
+| Parametros totales | 2,72 M (Sparrow); 13,67 M (Sparrow-L); 2,79 M (Sparrow-Scratch) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen, resolución de inferencia 640×640 por defecto, también 416×416 y 512×288) |
+| Tipos de cuantizacion | no disponible (exportaciones a ONNX, Core ML, TensorRT y OpenVINO; no se detallan niveles de cuantización) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (.pt) y ONNX (seis exportaciones disponibles) |
+| Formato de pesos | PyTorch (.pt), ONNX, Core ML, TensorRT, OpenVINO |
+| Tamano del repositorio | 0,4 GB |
+| Dataset de entrenamiento | COCO (80 categorías) |
+| Pipeline | image-segmentation |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del backbone ni del cabezal de prediccion; solo indica que es un modelo de deteccion de objetos e instancia de segmentacion que produce cajas y mascaras por instancia en una sola pasada. El checkpoint principal se selecciono entre 24 candidatos evaluados sobre COCO val2017, y su calibrador de cajas se ajusto sobre COCO train2017. Existe una variante Sparrow-Scratch entrenada sin profesor, lo que sugiere que el checkpoint principal empleo destilacion o aprendizaje guiado por un modelo mayor, aunque el proceso no se describe.
+La información disponible no detalla la arquitectura interna (tipo de backbone, cabeza de detección o módulo de máscaras). El modelo pertenece a la librería `sparrow-vision` y produce simultáneamente cajas delimitadoras y máscaras por instancia, manteniendo cada máscara emparejada con su caja en la API de Python. El checkpoint compacto se seleccionó entre 24 candidatos evaluados sobre COCO val2017, y su calibrador de cajas se ajustó sobre train2017.
 
-El entrenamiento se realizo sobre el dataset COCO (80 categorias). La evaluacion oficial se hace sobre las 5.000 imagenes de COCO val2017 con una vista de 640 x 640. La version Sparrow 1.1 anade calibracion de confianza y persistencia de tracks ante huecos breves en las detecciones.
+El entrenamiento utiliza el conjunto COCO como dataset principal. Sparrow-Scratch se entrenó sin profesor (from scratch), mientras que Sparrow y Sparrow-L parecen emplear destilación o inicialización desde un modelo docente, dado que Sparrow-L gana 4,96 puntos de mask AP con aproximadamente cinco veces más parámetros. No se especifican el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF/DPO (no aplicables a un modelo de visión). Como innovación destacable, el modelo mantiene precisión en umbrales de IoU estrictos (supera a YOLO26n-seg desde 0,65 IoU, con una ventaja máxima de 1,68 puntos en 0,85), lo que sugiere un diseño orientado a máscaras de alta fidelidad además de la detección.
 
 ## Capacidades
 
-- Deteccion de objetos en 80 categorias COCO con cajas delimitadoras y puntuaciones de confianza.
-- Segmentacion de instancias: una mascara binaria independiente por objeto detectado.
-- Generacion de recortes con fondo transparente (cutouts) agrupados por clase.
-- Seguimiento de objetos en video con persistencia de tracks ante detecciones intermitentes (Sparrow 1.1).
-- Ejecucion en tiempo real en CPU, GPU, moviles Android/iOS y navegador (JavaScript).
-- Exportacion a ONNX (incluida una variante de doble vista con flip), TensorRT y OpenVINO.
-- API de Python con inferencia directa desde URL o imagen local y parametros de tamano de entrada y umbral de confianza.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo ni tool calling.
+- Detección de objetos en 80 categorías COCO con cajas delimitadoras y puntuaciones de confianza.
+- Segmentación de instancias: genera una máscara independiente por cada objeto detectado.
+- Recorte automático de objetos (`crops`) con fondo transparente en PNG, agrupados por clase.
+- Inferencia en tiempo real: 2,71 ms de mediana por imagen en RTX 4090 (64 imágenes Pillow decodificadas) y 30 fps en un OnePlus 15 con detector GPU 416×416.
+- Seguimiento de vídeo (video tracking) mediante el SDK.
+- Ajuste fino (fine-tuning) soportado por el SDK.
+- Exportación a múltiples backends: PyTorch, ONNX/ONNXRuntime, Core ML (iOS), TensorRT y OpenVINO.
+- Ejecución en navegador (JavaScript) con generación de recortes transparentes en el dispositivo.
+- Fallback automático de GPU a CPU en Android cuando la GPU no está disponible.
+- No dispone de capacidades de generación de texto, razonamiento, código ni tool calling (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Inspeccion visual en linea de produccion: el modelo detecta y segmenta defectos o piezas en imagenes de camara industrial a 640 x 640; su tamano de 2,72 M de parametros permite desplegarlo en GPU de borde o incluso CPU junto a la linea.
-- Analisis de video en tiempo real en moviles: el ejemplo Android procesa 9.003 fotogramas en cinco minutos (30 fps) en un OnePlus 15 con el detector de 416 x 416, lo que habilita aplicaciones de camara en vivo con segmentacion por instancia.
-- Recorte automatico de objetos para catalogos o comercio electronico: la funcion `crops(mask_cutout=True)` genera PNG transparentes por objeto agrupados por clase, util para fondos de producto o etiquetado masivo.
-- Seguimiento de objetos en grabaciones de vigilancia o trafico: el tracking con persistencia de tracks de Sparrow 1.1 mantiene la identidad de cada objeto pese a oclusiones breves, reduciendo saltos de ID.
-- Procesamiento en el navegador sin servidor: la exportacion ONNX y el ejemplo JavaScript permiten crear recortes transparentes en el dispositivo del usuario, evitando enviar imagenes a un backend.
-- Etiquetado asistido y preanotacion de datasets: las cajas y mascaras de alta precision en IoU estricto (mejor que YOLO26n-seg a partir de 0,65) sirven como pseudoetiquetas para entrenar modelos mayores o para revision humana.
-- Control de calidad en agricultura o ganaderia: la deteccion de las 80 clases COCO cubre personas, animales y vehiculos, suficiente para conteo y monitorizacion en escenarios de campo con hardware de bajo consumo.
+- **Inspección visual en línea de producción**: el modelo detecta y segmenta objetos en cinta transportadora a 30 fps en dispositivos de borde, permitiendo contar piezas, verificar presencia y extraer recortes para control de calidad sin depender de servidores.
+- **Aplicaciones móviles de cámara en vivo**: con Core ML en iPhone y el runtime Android, se integra en apps que dibujan cajas y máscaras sobre la imagen de la cámara en tiempo real, útil para realidad aumentada o asistencia visual.
+- **Recorte automático de productos para comercio electrónico**: la API `crops(mask_cutout=True)` genera PNG transparentes por objeto, ideal para fondos de catálogo o procesado por lotes de imágenes de inventario.
+- **Vigilancia y análisis de vídeo en el borde**: el soporte de tracking y la latencia de milisegundos permiten seguimiento de personas y objetos en cámaras IP con hardware modesto (CPU o GPU integrada).
+- **Procesamiento en navegador sin servidor**: el ejemplo JavaScript crea recortes en el dispositivo, adecuado para herramientas web de edición de imágenes o privacidad por diseño (los datos no salen del cliente).
+- **Automatización de flujos con ONNX/TensorRT/OpenVINO**: la exportación a estos backends facilita integrar el modelo en pipelines de CI/CD o servicios de inferencia existentes en infraestructura heterogénea (NVIDIA, Intel, Apple).
+- **Ajuste fino para dominios específicos**: el SDK soporta fine-tuning, permitiendo adaptar el detector-segmentador a clases propias (por ejemplo, defectos industriales) partiendo de 2,72 M de parámetros, lo que reduce coste de entrenamiento frente a modelos de decenas de millones.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre COCO val2017 (5.000 imagenes, vista unica de 640 x 640, AP para IoU 0,50-0,95):
+Evaluación sobre COCO val2017 (5.000 imágenes, vista única de 640×640, AP medio en IoU 0,50–0,95):
 
-| Modelo | Parametros | Tamano (MiB) | Mask AP | Box AP |
+| Modelo | Params | MiB | Mask AP | Box AP |
 |---|---:|---:|---:|---:|
 | Sparrow | 2,72 M | 12,1 | 34,86 | 40,37 |
 | Sparrow-L | 13,67 M | 56,4 | 39,82 | 45,92 |
 | Sparrow-Scratch | 2,79 M | 12,1 | 32,73 | 38,32 |
-| YOLO26n-seg (con NMS, CPU FP32) | No disponible | No disponible | 34,32 | 40,36 |
 
-Notas de evaluacion:
+Comparación directa en CPU FP32 (evaluación emparejada):
 
-- Sparrow usa el scorer v5 de PyTorch; los otros checkpoints usan v4.
-- Frente a YOLO26n-seg, YOLO gana en IoU 0,50-0,60 y Sparrow gana desde 0,65 en adelante, con una diferencia maxima de 1,68 puntos en IoU 0,85.
-- Exportacion ONNX por defecto: 34,40 mask AP y 39,98 box AP. Exportacion de doble vista con flip: 35,65 mask AP y 41,04 box AP.
-- En RTX 4090, con FP16 y CUDA graphs, Sparrow tarda 0,550-0,645 ms por imagen con batch size 1 (la medicion comienza con la entrada ya en GPU).
-- Rendimiento movil: 9.003 fotogramas procesados en cinco minutos a 30 fps con el detector de 416 x 416 en GPU de un OnePlus 15 (medicion de deteccion de cajas).
+| Modelo | Mask AP | Box AP |
+|---|---:|---:|
+| Sparrow | 34,86 | 40,37 |
+| YOLO26n-seg (con NMS) | 34,32 | 40,36 |
+
+Rendimiento del runtime CUDA nativo con los mismos pesos: 34,85 mask AP y 40,36 box AP en COCO val2017. Tiempo de inferencia en RTX 4090: mediana de 2,71 ms por llamada `model(image)` sobre 64 imágenes Pillow decodificadas. En un OnePlus 15, el detector GPU a 416×416 procesó las 9.003 fotogramas de una prueba de cámara de cinco minutos a 30 fps (medición de detección de cajas).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP16/FP32 para el checkpoint Sparrow (12,1 MiB de pesos); Sparrow-L requiere aproximadamente 56 MiB de pesos, tambien por debajo de 1 GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100, H100 y GPUs integradas. En RTX 4090 alcanza 0,550-0,645 ms por imagen en FP16.
-- GPU de consumo: si, cabe en cualquier GPU de consumo e incluso en CPU; el ejemplo de inicio rapido funciona en CPU con PyTorch.
-- Moviles: probado en Android (OnePlus 15) a 30 fps con entrada de 416 x 416; hay proyectos para iPhone y navegador.
-- Opciones de despliegue: SDK `sparrow-vision` (PyTorch), ONNX Runtime, TensorRT, OpenVINO y JavaScript en navegador. No se mencionan vLLM, llama.cpp ni Ollama por tratarse de un modelo de vision.
-- Latencia y throughput: 0,550-0,645 ms por imagen en RTX 4090 (FP16, CUDA graphs, batch 1); 30 fps en movil con GPU; el resto de configuraciones no dispone de datos publicados.
+- **VRAM estimada**: no disponible de forma explícita; con 2,72 M de parámetros y pesos de 12,1 MiB en FP32, el modelo cabe holgadamente en cualquier GPU (menos de 1 GB de VRAM en la práctica, incluyendo buffers de activación).
+- **GPU recomendadas**: RTX 4090 para máxima velocidad (2,71 ms/imagen); funciona también en GPU integradas y en CPU (el ejemplo quickstart se ejecuta en CPU).
+- **Consumer GPU**: sí, cabe en cualquier GPU de consumo, incluidas GTX/RTX de gama baja y Apple Silicon vía Core ML.
+- **Opciones de despliegue**: PyTorch, ONNXRuntime, Core ML (iOS), TensorRT, OpenVINO, SDK de Python `sparrow-vision`, runtime Android, ejemplo JavaScript en navegador.
+- **Latencia y throughput**: 2,71 ms de mediana por imagen en RTX 4090; 30 fps en OnePlus 15 con GPU a 416×416; en CPU no se reporta cifra concreta, solo que el ejemplo funciona.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Mask AP (COCO) | Box AP (COCO) | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| Sparrow | 2,72 M | No aplica | 34,86 | 40,37 | Apache 2.0 | Hugging Face, PyPI, ONNX, movil |
-| Sparrow-L | 13,67 M | No aplica | 39,82 | 45,92 | Apache 2.0 | Hugging Face |
-| Sparrow-Scratch | 2,79 M | No aplica | 32,73 | 38,32 | Apache 2.0 | Hugging Face |
-| YOLO26n-seg (con NMS) | No disponible | No aplica | 34,32 | 40,36 | No disponible en la informacion | No disponible en la informacion |
+| Modelo | Params | Mask AP (COCO val2017) | Box AP | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Sparrow | 2,72 M | 34,86 | 40,37 | Apache 2.0 | Hugging Face, PyPI, GitHub |
+| Sparrow-L | 13,67 M | 39,82 | 45,92 | Apache 2.0 | Hugging Face |
+| Sparrow-Scratch | 2,79 M | 32,73 | 38,32 | Apache 2.0 | Hugging Face |
+| YOLO26n-seg (con NMS) | no disponible | 34,32 | 40,36 | no disponible en la informacion | no disponible en la informacion |
 
-La comparativa directa publicada es con YOLO26n-seg en CPU FP32: Sparrow obtiene 0,54 puntos mas de mask AP y 0,01 puntos mas de box AP, con ventaja en umbrales de IoU estrictos. No se han publicado comparativas con otros modelos de segmentacion en la informacion disponible.
+Sparrow compite directamente con YOLO26n-seg en el segmento de segmentación de instancias en tiempo real: iguala el box AP y supera ligeramente el mask AP, con ventaja en umbrales de IoU estrictos (≥0,65). No se dispone de datos de otros comparables (por ejemplo, variantes de YOLO-seg o modelos de segmentación de borde) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo detecta las 80 categorias de COCO; objetos fuera de ese vocabulario no se reconocen.
-- En objetos solapados, la mascara del modelo compacto puede incluir parte del objeto ocluyente (el ejemplo de la planta y la taza muestra que Sparrow incluye buena parte de la taza en la mascara de la planta); Sparrow-L traza mejor el borde visible.
-- Los resultados de mask AP y box AP son de validacion (val2017) y el checkpoint se selecciono entre 24 candidatos sobre ese mismo conjunto, por lo que puede existir un sesgo optimista respecto a datos nuevos.
-- El calibrador de cajas se ajusto sobre train2017; la calibracion de confianza solo esta disponible desde Sparrow 1.1.
-- La arquitectura interna no esta documentada en la model card, lo que dificulta auditar el diseno o reproducir el entrenamiento.
-- No se detallan sesgos por clase ni el equilibrio del dataset de entrenamiento; el rendimiento por categoria puede variar y existe un CSV publico con las puntuaciones de las 80 clases.
-- La licencia Apache 2.0 permite uso comercial sin restricciones conocidas, pero no se especifican condiciones adicionales sobre los pesos exportados a TensorRT u OpenVINO.
-- No es un modelo de lenguaje: no soporta generacion de texto, agentes ni tool calling; cualquier uso conversacional queda fuera de su ambito.
+- **Clases limitadas**: solo detecta las 80 categorías de COCO; cualquier objeto fuera de ese conjunto no será reconocido sin fine-tuning.
+- **Resolución de entrada**: el benchmark usa una vista única de 640×640; objetos pequeños o escenas muy densas pueden degradar la precisión. No se reportan resultados con entradas de mayor resolución.
+- **Máscaras en solapamientos**: en objetos superpuestos (ejemplo del vaso delante de la planta), el modelo compacto incluye parte del objeto frontal en la máscara del objeto posterior; Sparrow-L traza mejor el borde. Para aplicaciones que requieran máscaras precisas en oclusiones, considerar Sparrow-L.
+- **Riesgo de alucinación**: como todo detector, puede producir falsos positivos con confianza baja; se recomienda ajustar el umbral `conf` (el ejemplo usa 0,35) según el caso de uso.
+- **Métricas de validación**: los resultados publicados son de validación (selección de checkpoint sobre val2017 y calibrador de cajas sobre train2017), no de un conjunto de test independiente.
+- **Licencia**: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se identifican restricciones adicionales en la información disponible.
+- **Documentación incompleta**: no se detalla la arquitectura interna, los tipos de cuantización soportados ni el proceso exacto de entrenamiento (datos, épocas, técnicas de destilación).
+- **Idiomas**: no aplica, pero tampoco se documenta el comportamiento en dominios no fotorrealistas (ilustraciones, imágenes médicas, etc.).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Solenvo/sparrow
-- Documentacion: https://sparrow.solenvo.com/docs/
-- Demo: https://sparrow.solenvo.com/#inspection
-- Repositorio GitHub: https://github.com/Solenvo/sparrow
+- Hugging Face: https://huggingface.co/Solenvo/sparrow
 - Pesos: https://huggingface.co/Solenvo/sparrow/tree/main
-- Licencia: https://huggingface.co/Solenvo/sparrow/blob/main/LICENSE
-- Paquete PyPI: https://pypi.org/project/sparrow-vision/
-- SDK de Python: https://sparrow.solenvo.com/docs/python/
-- Seguimiento en video: https://sparrow.solenvo.com/docs/tracking/
+- Documentación: https://sparrow.solenvo.com/docs/
+- Demo: https://sparrow.solenvo.com/#inspection
+- GitHub: https://github.com/Solenvo/sparrow
+- SDK Python (PyPI): https://pypi.org/project/sparrow-vision/
+- Documentación Python SDK: https://sparrow.solenvo.com/docs/python/
+- Seguimiento de vídeo: https://sparrow.solenvo.com/docs/tracking/
 - Fine-tuning: https://sparrow.solenvo.com/docs/training/
-- Exportacion ONNX: https://sparrow.solenvo.com/docs/onnx/
-- Ajustes de evaluacion: https://sparrow.solenvo.com/docs/validation/
+- Exportación ONNX: https://sparrow.solenvo.com/docs/onnx/
+- Evaluación y validación: https://sparrow.solenvo.com/docs/validation/
 - Benchmarks: https://sparrow.solenvo.com/docs/benchmarks/
-- Puntuaciones por categoria (CSV): https://sparrow.solenvo.com/docs/assets/coco-category-scores.csv
-- Modelos y mascaras: https://sparrow.solenvo.com/docs/models/
-- Movil Android: https://sparrow.solenvo.com/docs/mobile/
-- Movil iOS: https://sparrow.solenvo.com/docs/mobile/ios/
-- Navegador: https://sparrow.solenvo.com/docs/mobile/web/
-- Ejemplo web: https://sparrow.solenvo.com/examples/web/
-- Novedades Sparrow 1.1: https://sparrow.solenvo.com/docs/whats-new/
+- Puntuaciones por categoría COCO (CSV): https://sparrow.solenvo.com/docs/assets/coco-category-scores.csv
+- Documentación móvil (Android): https://sparrow.solenvo.com/docs/mobile/
+- Documentación móvil (iOS): https://sparrow.solenvo.com/docs/mobile/ios/
+- Documentación móvil (JavaScript): https://sparrow.solenvo.com/docs/mobile/web/
+- Ejemplo en navegador: https://sparrow.solenvo.com/examples/web/
+- Métodos de scoring y timing: https://github.com/Solenvo/sparrow/blob/v1.2.1/runs/README.md#python-predictions
+- Licencia: https://huggingface.co/Solenvo/sparrow/blob/main/LICENSE

@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Krea-2-Turbo-OrbitQuant-W4A4 es un checkpoint de despliegue cuantizado del modelo de generación de imágenes texto-a-imagen Krea-2-Turbo, desarrollado por Krea y cuantizado por el usuario WaveCut. El modelo original es un pipeline de difusión con un transformador (DiT) como componente generador y un codificador de texto Qwen3-VL que produce los embeddings de prompt. Esta versión aplica cuantización de 4 bits en pesos y activaciones (W4A4) mediante OrbitQuant a ambos componentes, reduciendo el almacenamiento de pesos aprendidos de 32,74 GiB en BF16 a 9,97 GiB, un 69,5 % menos.
+Krea 2 Turbo OrbitQuant W4A4 es un checkpoint de despliegue cuantizado del modelo de generacion de imagenes krea/Krea-2-Turbo, publicado por el usuario WaveCut. Se trata de una cuantizacion de 4 bits (W4A4) aplicada tanto al codificador de texto Qwen3-VL como al transformer de difusion Krea2Transformer2DModel, con el objetivo de reducir el almacenamiento y el consumo de VRAM sin degradar la calidad de forma significativa.
 
-El modelo resuelve el problema del coste de VRAM de los pipelines de difusión de gran tamaño: el DiT tiene 7.841.980.999 parámetros y el repo completo ocupa 41,5 GB, lo que dificulta su despliegue en GPUs de consumo. Con la cuantización W4A4 y una política de protección de calidad selectiva (28 proyecciones `ff.down` se mantienen en INT8 W8A8 y `img_in` en BF16), el modelo busca preservar la fidelidad visual del original mientras reduce la huella de memoria. Está pensado para generación de imágenes a 2048×2048 en 8 pasos con guidance 0 y schedule destilado.
+El modelo mantiene el pipeline text-to-image de Krea 2 Turbo y esta pensado para ejecutarse en GPUs de consumo, con un checkpoint fusionado que alcanza 1,09 segundos por paso de denoising en una RTX 4060 Ti de 16 GB a 1024x1024. El almacenamiento de los componentes aprendidos se reduce un 69,5% respecto a BF16 (9,97 GiB frente a 32,74 GiB).
 
-Es relevante ahora porque demuestra una vía práctica de despliegue de difusión de alta resolución en hardware modesto, con kernels empaquetados y reutilización de activaciones, y porque publica comparativas visuales emparejadas BF16 frente a cuantizado sobre diez prompts, lo que facilita evaluar la pérdida de calidad antes de adoptarlo en producción.
+La relevancia actual radica en que demuestra una politica de cuantizacion selectiva: la mayoria de las proyecciones lineales usan W4A4, pero 28 proyecciones sensibles a la calidad se mantienen en INT8 por fila (W8A8) y `img_in` permanece en BF16, lo que permite desplegar un modelo de generacion de imagenes de gran tamano en hardware modesto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusión: transformador DiT (Krea2Transformer2DModel) + codificador de texto Qwen3-VL (Qwen3VLModel) + VAE |
-| Parámetros totales | 7.841.980.999 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer de difusion (Krea2Transformer2DModel) con codificador de texto Qwen3-VL |
+| Parametros totales | 7.841.980.999 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | W4A4 (4 bits pesos y activaciones) en Qwen y en la mayoría de lineales del DiT; W8A8 INT8 por fila en 28 proyecciones `ff.down`; BF16 en `img_in` y 3 proyecciones de tiempo/salida |
+| Tipos de cuantizacion | W4A4 (OrbitQuant) en la mayoria de lineales; W8A8 INT8 por fila en 28 proyecciones `ff.down`; BF16 en `img_in` y 3 proyecciones de tiempo/salida |
 | Idiomas soportados | en |
-| Licencia | krea-2-community-license (other) |
-| Formato de pesos | safetensors (librería diffusers) |
+| Licencia | krea-2-community-license |
+| Formato de pesos | safetensors (diffusers), bloques fusionados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Krea-2-Turbo es un pipeline texto-a-imagen con un transformador de difusión como generador y un codificador de texto Qwen3-VL. Esta versión cuantizada no reentrena el modelo: aplica OrbitQuant sobre el checkpoint original en la revisión `98e0fe118d17c9e3547fbb2e25acdbae2cadf7c7`. La cuantización emplea rotación RP-BH, códecs Lloyd-Max y no requiere dataset de calibración. En el codificador Qwen se cuantizan las 356/356 módulos lineales a W4A4; en el DiT se cuantizan 232 lineales a W4A4 y se protegen 28 proyecciones `ff.down` de los bloques principales como INT8 por fila (W8A8), dejando `img_in` y tres proyecciones de tiempo/salida en BF16.
+El componente principal es un transformer de difusion (DiT) que opera sobre latentes de imagen, acompanado de un codificador de texto Qwen3-VL. La cuantizacion OrbitQuant aplica rotacion RP-BH y codebooks Lloyd-Max sin necesidad de dataset de calibracion. En el DiT, 232 proyecciones lineales usan W4A4; las 28 proyecciones `ff.down` de los bloques principales se mantienen en INT8 por fila (W8A8) por su sensibilidad a la calidad, y `img_in` junto con tres proyecciones de tiempo/salida permanecen en BF16. En el codificador Qwen, las 356/356 lineales son W4A4.
 
-El transformador se almacena como bloques fusionados (OrbitQuant 0.11+): por bloque hay una GEMM agrupada Q|K|V|gate W4A4 con la puerta sigmoide en el epílogo, un kernel de RMSNorm Q/K más RoPE, la proyección de salida de atención, una GEMM SwiGLU gate|up y las 28 proyecciones `ff.down` protegidas como GEMM W8A8. La atención calcula Q·Kᵀ en INT8 y P·V en FP16 (esquema SageAttention v1); los bloques 0 y 26, con escalas de RMSNorm Q/K muy dispares en un canal, mantienen atención Flash en BF16. El runtime empaquetado usa `native_packed_matmul`, preparación directa de activaciones con sustituto INT8, reutilización de activaciones entre proyecciones adyacentes y sin caché de pesos decodificados. Los ajustes Turbo probados son 2048×2048, 8 pasos, guidance 0 y schedule destilado con mu=1.15.
+El checkpoint almacena el transformer como bloques fusionados: una GEMM agrupada Q|K|V|gate W4A4 con la puerta sigmoide en el epilogo, un kernel de Q/K RMSNorm + RoPE, la proyeccion de salida de atencion, una GEMM SwiGLU gate|up y las 28 proyecciones protegidas `ff.down` como W8A8. La atencion calcula Q·Kᵀ en INT8 y P·V en FP16 (esquema SageAttention v1), salvo los bloques 0 y 26 que mantienen Flash attention en BF16. El runtime empaquetado usa `native_packed_matmul`, reutilizacion de activaciones entre proyecciones adyacentes y no mantiene cache de pesos decodificados. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF/DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen de alta resolución, hasta 2048×2048 según los ajustes probados.
-- Generación en pocos pasos: 8 pasos de denoising con guidance 0 y schedule destilado.
-- Comprensión de prompts en inglés mediante el codificador Qwen3-VL.
-- Ejecución con componentes escalonados: Qwen genera embeddings y se libera antes de cargar DiT y VAE en CUDA.
-- Decodificación VAE con mosaico (tiled VAE decoding) para limitar el uso de VRAM.
-- Carga directa con Diffusers mediante `Krea2Pipeline` cuando la GPU puede alojar todo el pipeline.
-- Soporte de kernels empaquetados OrbitQuant con instalación precompilada o compilación local.
-- No se documentan tool calling, agentes ni modo thinking en la información disponible.
+- Generacion de imagenes text-to-image a resoluciones nativas de 2048x2048.
+- Generacion con 8 pasos de denoising y guidance 0 (modelo destilado, esquema `mu=1.15`).
+- Codificacion de prompts en ingles mediante Qwen3-VL.
+- Ejecucion con staging secuencial de componentes (Qwen se libera antes de cargar el DiT y el VAE), lo que reduce el pico de VRAM.
+- Decodificacion VAE por tiles (`tiled VAE decoding`).
+- Compatibilidad con Diffusers mediante `Krea2Pipeline`.
+- Soporte de kernels empaquetados OrbitQuant con `native_packed_matmul` y Flash SDPA.
+- No se dispone de informacion sobre tool calling, agentes, modo thinking, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Generación de ilustraciones a 2048×2048 en estaciones de trabajo con GPU de 16 GB: el escalonado de componentes y el VAE con mosaico permiten ejecutar el pipeline en una RTX 4060 Ti 16 GB, según la prueba del autor a 1024×1024.
-- Prototipado rápido de conceptos visuales: con 8 pasos y guidance 0, un equipo de diseño puede iterar prompts en inglés y obtener imágenes de referencia en segundos por paso de denoising.
-- Producción de material gráfico para web y publicaciones: la resolución nativa de 2048×2048 evita reescalados en la mayoría de formatos impresos y de pantalla.
-- Evaluación de cuantización antes de adoptar un pipeline: las comparativas emparejadas BF16 frente a W4A4 sobre diez prompts permiten medir la pérdida de calidad con criterios propios.
-- Despliegue en servidores con GPUs A40 de 48 GB: el autor valida el benchmark en una A40, lo que encaja en entornos de inferencia con una sola GPU por instancia.
-- Investigación sobre cuantización de modelos de difusión: la política selectiva (W4A4 con protecciones W8A8 y BF16) sirve como referencia para estudiar el impacto de la precisión por tipo de proyección.
-- Integración en flujos de Diffusers: la carga directa con `Krea2Pipeline` facilita incorporar el modelo a scripts y servicios existentes basados en esa librería.
+- Generacion de imagenes en estaciones de trabajo con GPU de consumo: el checkpoint permite ejecutar el pipeline completo a 1024x1024 en una RTX 4060 Ti de 16 GB con offload de componentes, algo inviable con el modelo en BF16 (32,74 GiB de componentes aprendidos).
+- Prototipado de pipelines text-to-image en investigacion: la integracion directa con `Krea2Pipeline` de Diffusers permite sustituir el modelo base por esta version cuantizada sin cambiar el codigo de inferencia.
+- Despliegue en servidores con GPUs de gama media (A40 48 GB): el checkpoint fue validado en una NVIDIA A40 a 2048x2048 con 8 pasos, lo que lo hace adecuado para servicios de generacion de imagenes de alta resolucion con menor huella de memoria.
+- Evaluacion de tecnicas de cuantizacion: la politica selectiva (W4A4 + W8A8 protegido + BF16) sirve como referencia para estudiar el impacto de la cuantizacion en modelos de difusion.
+- Generacion de imagenes por lotes en entornos con VRAM limitada: el staging secuencial de Qwen, DiT y VAE permite procesar prompts en serie reduciendo el pico de memoria.
+- Investigacion sobre kernels empaquetados: el runtime OrbitQuant con `native_packed_matmul` y reutilizacion de activaciones es un caso practico para medir latencia por paso de denoising (1,09 s/paso en RTX 4060 Ti frente a 2,61 s/paso con capas empaquetadas por proyeccion).
 
 ## Benchmarks y rendimiento
 
-El autor publica una medición de runtime en RTX 4060 Ti 16 GB con torch 2.10.0+cu128, Diffusers `80c7ed26`, 1024×1024, 8 pasos, guidance 0 y componentes escalonados con `enable_model_cpu_offload()`, sobre los seis primeros prompts de `benchmark/prompts.json`:
+No se han publicado resultados de benchmarks de calidad (FID, CLIP score, etc.) en la informacion disponible. Los unicos datos de rendimiento proporcionados son de latencia y memoria en una RTX 4060 Ti de 16 GB (torch 2.10.0+cu128, Diffusers `80c7ed26`, 1024x1024, 8 pasos, guidance 0, `enable_model_cpu_offload()`):
 
 | Runtime del DiT | Segundos por paso de denoising | Pico asignado del DiT |
 |---|---:|---:|
-| Capas empaquetadas por proyección (revisión `56f91291`, llamada al pipeline) | 2,61 | 10,7 GiB |
-| `Krea2FastRunner` de OrbitQuant 0.10 con `transformer_fused/` | no disponible (texto truncado en la model card) | no disponible |
+| Capas empaquetadas por proyeccion (llamada al pipeline) | 2,61 | 10,7 GiB |
+| OrbitQuant 0.10 `Krea2FastRunner` con `transformer_fused/` anterior | 1,09 | 8,0 GiB |
+| Checkpoint fusionado (llamada al pipeline, OrbitQuant 0.11.1) | 1,09 | 8,1 GiB |
 
-No se han publicado resultados de benchmarks de calidad (FID, CLIP score, MMLU u otros) en la información disponible.
+Los tiempos por paso excluyen el primer paso de cada imagen. El checkpoint fue validado en una NVIDIA A40 de 48 GB con Torch 2.8.0+cu128 a 2048x2048, 8 pasos y guidance 0.
 
 ## Requisitos de hardware
 
-- Almacenamiento de pesos aprendidos: 9,97 GiB cuantizados frente a 32,74 GiB en BF16; el repo completo ocupa 41,5 GB.
-- VRAM estimada para inferencia: el DiT alcanza un pico asignado de 10,7 GiB a 1024×1024 con el runtime empaquetado; a 2048×2048 se requiere más memoria y el autor recomienda escalonar componentes.
-- GPU validadas por el autor: NVIDIA A40 48 GB para el benchmark y RTX 4060 Ti 16 GB para la medición de runtime.
-- Cabe en GPU de consumo: sí, al menos en RTX 4060 Ti 16 GB con escalonado de componentes y VAE con mosaico a 1024×1024; para 2048×2048 no se especifica el mínimo.
-- Opciones de despliegue: Diffusers con `Krea2Pipeline`, runner recomendado `scripts/run_inference.py` y kernels OrbitQuant (`orbitquant kernels-install --build`); requiere Flash SDPA y kernels empaquetados.
-- Latencia: 2,61 segundos por paso de denoising en RTX 4060 Ti 16 GB a 1024×1024, lo que supone unos 21 segundos de denoising para 8 pasos, sin contar codificación de texto ni decodificación VAE.
-- Throughput: no disponible.
+- VRAM estimada: componentes aprendidos en 9,97 GiB (frente a 32,74 GiB en BF16); pico del DiT de 8,0-8,1 GiB en RTX 4060 Ti con offload de componentes.
+- GPU recomendadas: NVIDIA A40 48 GB (validacion oficial a 2048x2048), RTX 4060 Ti 16 GB (validada a 1024x1024 con `enable_model_cpu_offload()`).
+- Cabe en GPU de consumo: si, en RTX 4060 Ti 16 GB y tarjetas con al menos 16 GB de VRAM usando staging secuencial de componentes.
+- Opciones de despliegue: Diffusers con `Krea2Pipeline`, runner `scripts/run_inference.py` del repositorio, kernels OrbitQuant (`orbitquant kernels-install --build`), Flash SDPA.
+- Latencia y throughput: 1,09 s por paso de denoising en RTX 4060 Ti a 1024x1024 (excluyendo el primer paso); no se dispone de datos de throughput a 2048x2048.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WaveCut/Krea-2-Turbo-OrbitQuant-W4A4 | 7.841.980.999 | no disponible | W4A4, W8A8 y BF16 selectivos | krea-2-community-license | Hugging Face, público y sin gating |
-| krea/Krea-2-Turbo (base) | no disponible en la información | no disponible | BF16 | krea-2-community-license | Hugging Face |
-| Otras cuantizaciones de Krea-2-Turbo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Krea 2 Turbo OrbitQuant W4A4 (este) | 7.841.980.999 | no disponible | W4A4 + W8A8 + BF16 | krea-2-community-license | Publico, sin gate |
+| krea/Krea-2-Turbo (base) | no disponible | no disponible | BF16 | krea-2-community-license | no disponible |
+| Otros modelos text-to-image cuantizados | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la etiqueta de idioma; los prompts en otros idiomas no están garantizados.
-- La cuantización W4A4 puede introducir degradación visual; el autor publica comparativas emparejadas, pero no métricas objetivas de calidad.
-- El modelo base es destilado (Turbo) y está ajustado a 8 pasos, guidance 0 y mu=1.15; otros ajustes pueden degradar el resultado.
-- La licencia krea-2-community-license es de tipo "other" y no es una licencia open source estándar; deben revisarse sus términos antes de uso comercial.
-- Requiere kernels OrbitQuant específicos y Flash SDPA; la compilación local exige toolkit CUDA y ninja, lo que añade complejidad de despliegue.
-- El escalonado de componentes es necesario en GPUs de 16 GB; mantener todo residente desperdicia VRAM sin mejorar el resultado según el autor.
-- Riesgo de alucinación visual y de artefactos en texto renderizado dentro de la imagen; no se documentan garantías al respecto.
-- No se documentan sesgos específicos del modelo ni evaluaciones de seguridad en la información disponible.
-- El repo tiene pocas descargas (45) y un único like en el momento de la consulta, lo que limita la validación comunitaria.
+- Licencia `krea-2-community-license`: es necesario revisar el PDF de la licencia para conocer las restricciones de uso comercial antes de desplegar el modelo en produccion.
+- Solo soporta ingles (`en`) como idioma de prompts.
+- La cuantizacion W4A4 puede introducir degradaciones de calidad en prompts concretos; el autor publica una matriz comparativa BF16 frente a W4A4 con diez prompts emparejados, pero no se aportan metricas numericas de calidad.
+- El modelo es destilado: requiere 8 pasos y guidance 0 con el esquema `mu=1.15`; usar otros valores de pasos o guidance puede degradar el resultado.
+- Los bloques 0 y 26 mantienen Flash attention en BF16 por sus escalas de RMSNorm anomales, lo que implica que no toda la atencion usa el mismo esquema.
+- El runtime requiere OrbitQuant 0.11.1 o superior para cargar el transformer fusionado; versiones anteriores no son compatibles con el layout actual.
+- El repositorio tiene 38 descargas y 1 like, por lo que la validacion comunitaria es muy limitada.
+- Riesgo de alucinacion y sesgos: no se dispone de informacion especifica en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WaveCut/Krea-2-Turbo-OrbitQuant-W4A4
+- Hugging Face: https://huggingface.co/WaveCut/Krea-2-Turbo-OrbitQuant-W4A4
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
 - Licencia: https://cdn.jsdelivr.net/gh/krea-ai/krea-2@db3984fbc6e13b34c0064990fc2d95ac64d00058/assets/hf_samples/LICENSE.pdf
-- Comparativa visual BF16 frente a W4A4: https://huggingface.co/WaveCut/Krea-2-Turbo-OrbitQuant-W4A4/resolve/main/assets/original_vs_orbitquant_w4a4.webp
+- Matriz comparativa BF16 vs W4A4: https://huggingface.co/WaveCut/Krea-2-Turbo-OrbitQuant-W4A4/resolve/main/assets/original_vs_orbitquant_w4a4.webp
 - Generaciones individuales: https://huggingface.co/WaveCut/Krea-2-Turbo-OrbitQuant-W4A4/tree/main/artifacts/generations
-- Layout por proyección (revisión anterior): https://huggingface.co/WaveCut/Krea-2-Turbo-OrbitQuant-W4A4/tree/56f91291ef309a2acc9cfc5961718076eeb692bb
 - Requisitos del runtime: https://huggingface.co/WaveCut/Krea-2-Turbo-OrbitQuant-W4A4/resolve/main/runtime-requirements.txt

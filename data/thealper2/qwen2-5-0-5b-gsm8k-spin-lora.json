@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "thealper2/qwen2.5-0.5b-gsm8k-spin-lora",
+  "slug": "thealper2-qwen2-5-0-5b-gsm8k-spin-lora",
+  "author": "thealper2",
+  "url": "https://huggingface.co/thealper2/qwen2.5-0.5b-gsm8k-spin-lora",
+  "created_at": "2026-12-23T11:47:17.000Z",
+  "updated_at": "2026-12-23T11:47:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "spin",
+    "self-play",
+    "dpo",
+    "trl",
+    "aligntune",
+    "math",
+    "gsm8k",
+    "negative-result",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:openai/gsm8k",
+    "arxiv:2401.01335",
+    "arxiv:2305.18290",
+    "arxiv:2110.14168",
+    "arxiv:2412.15115",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20097900,
+  "storage_human": "20 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Grade-school math word problems",
+      "dataset": "GSM8K (500 seeded test questions)",
+      "metric": "Exact-answer accuracy",
+      "value": 28
+    }
+  ],
+  "sources": []
+}

@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Kinetic Sprint es un modelo de síntesis de vistas (image-to-video) publicado por el usuario rizamohamed en Hugging Face, orientado a la predicción de barridos de cámara a partir de una única imagen fija y una trayectoria prescrita. A diferencia de los modelos generativos habituales, no contiene pesos aprendidos: es un modelo analítico que combina una pila superficial de hipótesis de profundidad para movimiento de cámara en mano (handheld) con un renderizador de exteriores para movimiento sintético con eje z hacia arriba.
+Kinetic Sprint es un modelo analítico de síntesis de vistas novedosas (novel-view synthesis) desarrollado por el usuario rizamohamed y publicado en Hugging Face bajo licencia MIT. A diferencia de los modelos generativos habituales, no contiene pesos aprendidos: combina una pila superficial de hipótesis de profundidad para movimiento de cámara en mano con un renderizador para escenas sintéticas con eje z hacia arriba. Su propósito es renderizar lotes de vistas de 128 × 128 píxeles a partir de una única imagen y una trayectoria de cámara conocida.
 
-El modelo resuelve el problema de la síntesis de vistas novedosas (novel view synthesis) en CPU, sin necesidad de GPU ni de entrenamiento, lo que lo hace relevante para aplicaciones de robótica, simulación y evaluación de trayectorias donde se requiere generar secuencias de vídeo consistentes geométricamente a partir de una sola imagen. Está etiquetado para inglés, con licencia MIT y asociado al conjunto de datos MemoBench (164 clips reales y 196 sintéticos).
+El modelo destaca por su rendimiento en CPU: con seis trabajadores en un Apple M5 Pro y las entradas en memoria, alcanza una mediana de 40.299 fotogramas por segundo en cinco pasadas (39.801 frames/s contando solo vistas nuevas), según el registro de tiempos del autor. Está implementado en C++17 con soporte vectorial de Clang o GCC y se invoca desde Python 3.12, lo que lo hace adecuado para entornos sin GPU.
 
-Su relevancia actual radica en que ofrece una alternativa determinista y ligera a los modelos generativos de vídeo, con métricas publicadas (SSIM medio de 0,55220 y PSNR medio de 18,862 dB a 128×128 con 81 muestras por clip) y un rendimiento de renderizado de 40.299 fotogramas por segundo en un Apple M5 Pro con seis workers.
+Su relevancia actual radica en que ofrece una alternativa determinista y ligera para tareas de robótica y visión por computador donde se dispone de la pose de cámara, sin necesidad de infraestructura de inferencia neuronal. La evaluación publicada en MemoBench (164 clips reales y 196 sintéticos) reporta un SSIM en escala de grises de 0,55220 y un PSNR medio de 18,862 dB a 128 × 128 con 81 muestras por clip.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo analítico sin pesos aprendidos; pila superficial de hipótesis de profundidad y renderizador de exteriores |
-| Parametros totales | No disponible (sin pesos aprendidos) |
+| Arquitectura | Modelo analítico sin pesos aprendidos; pila superficial de hipótesis de profundidad (modo handheld) y renderizador outdoor para movimiento sintético z-up |
+| Parametros totales | 0 (sin pesos aprendidos) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No aplica (sin pesos) |
-| Idiomas soportados | Inglés (etiqueta `en`) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; procesa secuencias de T fotogramas según la trayectoria de cámara) |
+| Tipos de cuantizacion | No aplica (no hay pesos que cuantizar) |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (sin pesos; código fuente y scripts en el repositorio) |
+| Formato de pesos | No hay pesos; entradas y salidas en archivos NumPy (`.npz` de entrada, `.npy` de salida) |
 
 ## Arquitectura y entrenamiento
 
-Kinetic Sprint no emplea una arquitectura de transformer ni pesos entrenados. Según la model card, se trata de un modelo analítico que utiliza una pila superficial de hipótesis de profundidad para modelar movimiento de cámara en mano y un renderizador de exteriores para movimiento sintético con eje z hacia arriba. No predice acciones, cambios independientes de la escena ni la trayectoria de la cámara.
+Kinetic Sprint no es una red neuronal entrenada. Según la model card, se trata de un modelo analítico que emplea una pila superficial de hipótesis de profundidad para el modo de movimiento de cámara en mano (handheld) y un renderizador específico para escenas exteriores con movimiento sintético en eje z hacia arriba (outdoor). No existen pesos aprendidos ni proceso de entrenamiento con datos, RLHF o DPO.
 
-El modelo se ejecuta en CPU y requiere Python 3.12 junto con un compilador C++17 con soporte vectorial de Clang o GCC. En la primera ejecución compila dos bibliotecas locales de CPU. La entrada es un archivo NumPy con las claves `first` (128×128×3 BGR uint8), `cam` (T×4×4 cámara-a-mundo) y `K` (T×3×3 intrínsecos en coordenadas de píxel cuadrado). La pose inicial identifica la familia de trayectoria según las convenciones de MemoBench: una transformación inicial dentro de 0,1 por entrada de la identidad selecciona el modo handheld, y se puede forzar con `--scene handheld` o `--scene outdoor`. La salida usa orden BGR e incluye el fotograma cero. No se menciona entrenamiento con RLHF, DPO ni datos de entrenamiento propios; el conjunto de datos asociado es MemoBench.
+El flujo de ejecución compila dos bibliotecas locales de CPU en la primera ejecución y requiere Python 3.12 junto con un compilador C++17 con soporte vectorial de Clang o GCC. La entrada es un archivo NumPy con las claves `first` (imagen inicial de 128 × 128 × 3 en BGR uint8), `cam` (matriz de cámara a mundo de T × 4 × 4) y `K` (intrínsecos de T × 3 × 3 en coordenadas de píxel cuadradas). La pose inicial determina la familia de trayectoria según las convenciones de MemoBench: una transformación inicial dentro de 0,1 por entrada respecto a la identidad selecciona el modo handheld, y se puede forzar con `--scene handheld` o `--scene outdoor`. La salida incluye el fotograma cero en orden BGR.
 
 ## Capacidades
 
-- Predicción de barridos de cámara (camera sweep) a partir de una imagen fija y una trayectoria prescrita.
-- Síntesis de vistas novedosas (novel view synthesis) en CPU.
-- Dos modos de escena: handheld (movimiento de cámara en mano) y outdoor (movimiento sintético con eje z hacia arriba).
-- Generación de secuencias de vídeo con orden de color BGR e inclusión del fotograma inicial.
-- Ejecución sin GPU, con compilación local de bibliotecas C++ en la primera ejecución.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades multilingües más allá del inglés etiquetado.
-- No predice acciones, cambios independientes de la escena ni la trayectoria de la cámara.
+- Renderizado de lotes de vistas de 128 × 128 píxeles a partir de una sola imagen y una trayectoria de cámara.
+- Soporte de dos modos de escena: handheld (movimiento de cámara en mano) y outdoor (movimiento sintético con eje z hacia arriba).
+- Procesamiento íntegramente en CPU mediante bibliotecas C++ compiladas localmente.
+- Entrada y salida en formato NumPy, integrable en pipelines de Python.
+- Detección automática de la familia de trayectoria a partir de la pose inicial.
+- No predice acciones, cambios independientes de la escena ni la trayectoria de cámara.
+- No dispone de tool calling, function calling, modo de razonamiento ni capacidades de agentes.
+- No dispone de capacidades de visión más allá del renderizado de vistas novedosas.
 
 ## Casos de uso
 
-- Simulación de trayectorias de cámara en robótica: el modelo permite generar vistas sintéticas a lo largo de una trayectoria prescrita a partir de una sola imagen, útil para validar convenciones de cámara y rangos de profundidad antes de desplegar un sistema robótico real.
-- Evaluación de algoritmos de síntesis de vistas: al ser determinista y sin pesos, sirve como línea base reproducible en MemoBench para comparar con modelos generativos de image-to-video.
-- Generación de datos sintéticos para entrenamiento: el renderizador de exteriores puede producir secuencias con eje z hacia arriba para aumentar conjuntos de datos de percepción en entornos controlados.
-- Prototipado en CPU sin GPU: investigadores sin acceso a GPU pueden ejecutar el modelo en local con Python 3.12 y un compilador C++17, obteniendo barridos de cámara en formato NumPy.
-- Validación de convenciones de cámara: la pose inicial y las convenciones de MemoBench permiten comprobar si una trayectoria dada se interpreta como handheld o outdoor, útil en pipelines de calibración.
-- Análisis de rendimiento de renderizado: con 40.299 fotogramas por segundo en un Apple M5 Pro con seis workers, puede integrarse en bucles de evaluación que requieran generar muchas secuencias rápidamente.
-- Docencia y demostraciones: el script `run.py --demo` genera un patrón de calibración, adecuado para explicar conceptos de geometría de cámara y síntesis de vistas sin dependencias pesadas.
+- Robótica con pose conocida: dado un fotograma inicial y la trayectoria de cámara registrada por odometría o SLAM, el modelo genera vistas intermedias de 128 × 128 para aumentar datos de entrenamiento de políticas o validar estimaciones de pose, aprovechando su ejecución en CPU sin GPU.
+- Aumento de datos para visión por computador: a partir de una imagen y una ruta de cámara sintética, se generan secuencias de vistas para entrenar modelos de detección o segmentación con diversidad de puntos de vista.
+- Prototipado rápido en portátiles: con seis trabajadores en un Apple M5 Pro y las entradas en memoria, el modelo alcanza una mediana de 40.299 frames/s, lo que permite iterar sobre convenciones de cámara y rangos de profundidad sin infraestructura de GPU.
+- Evaluación de trayectorias en MemoBench: el modelo sirve como referencia determinista para comparar métodos de síntesis de vistas novedosas sobre los 164 clips reales y 196 sintéticos del conjunto, con métricas SSIM y PSNR publicadas.
+- Generación de vídeo sintético controlado: en modo outdoor, el renderizador z-up produce secuencias de una cuadrícula sintética con desplazamiento de cámara, útil para pruebas de regresión de pipelines de vídeo.
+- Integración en pipelines de CI/CD: al no requerir pesos ni GPU, puede ejecutarse en entornos de integración continua para verificar que los cambios en convenciones de cámara o intrínsecos no degradan las métricas de reconstrucción.
 
 ## Benchmarks y rendimiento
 
-Evaluación en MemoBench (164 clips reales y 196 sintéticos), a 128×128 con 81 muestras por clip:
+Evaluación publicada en MemoBench (164 clips reales y 196 sintéticos, 128 × 128, 81 muestras por clip):
 
 | Metrica | Valor |
 |---|---|
-| SSIM medio en escala de grises (incluyendo fotograma inicial) | 0,55220 |
+| SSIM en escala de grises (media, incluyendo fotograma inicial) | 0,55220 |
 | PSNR medio de fotograma (incluyendo fotograma inicial) | 18,862 dB |
-| SSIM medio excluyendo el fotograma inicial compartido | 0,54661 |
-| PSNR medio excluyendo el fotograma inicial compartido | 17,861 dB |
-| Repetición del fotograma cero (SSIM, incluyendo entrada) | 0,42679 |
-| Repetición del fotograma cero (PSNR, incluyendo entrada) | 17,087 dB |
-| PSNR de retorno real | 18,824 dB |
-| Rendimiento de renderizado (6 workers, Apple M5 Pro, entradas precargadas) | 40.299 fotogramas/s (mediana) |
+| SSIM en escala de grises (excluyendo fotograma inicial compartido) | 0,54661 |
+| PSNR medio de fotograma (excluyendo fotograma inicial compartido) | 17,861 dB |
+| Repetición del fotograma cero (SSIM) | 0,42679 |
+| Repetición del fotograma cero (PSNR) | 17,087 dB |
+| PSNR de retorno en clips reales | 18,824 dB |
 
-Un subconjunto de desarrollo de 24 clips informó las decisiones de diseño. El rendimiento de renderizado excluye E/S de medios, métricas y visualización. No se han publicado resultados de benchmarks adicionales en la información disponible.
+Rendimiento de inferencia (Apple M5 Pro, seis trabajadores CPU, entradas en memoria, mediana de cinco pasadas):
+
+| Metrica | Valor |
+|---|---|
+| Throughput incluyendo fotogramas de entrada (29.160 fotogramas por pasada) | 40.299 frames/s |
+| Throughput contando solo vistas nuevas (28.800 por pasada) | 39.801 frames/s |
+
+Un subconjunto de desarrollo de 24 clips orientó las decisiones de diseño. Los registros completos están en `summary.csv`, `sprint_sha256.csv` y `speed.json` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU sin pesos.
-- GPU recomendadas: no requiere GPU; se ejecuta en CPU.
-- Cabe en cualquier CPU con soporte vectorial Clang o GCC y compilador C++17.
-- Entorno probado: Apple M5 Pro con seis workers de renderizado (40.299 fotogramas/s de mediana).
-- Opciones de despliegue: ejecución local mediante Python 3.12 y el script `run.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: throughput de renderizado de 40.299 fotogramas/s con entradas precargadas, excluyendo E/S de medios, métricas y visualización; la latencia no está disponible.
+- VRAM estimada para inferencia: 0 GB; el modelo se ejecuta íntegramente en CPU.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier CPU consumer con soporte vectorial Clang o GCC; el autor midió en un Apple M5 Pro con seis trabajadores.
+- Opciones de despliegue: ejecución directa con Python 3.12 y `run.py` tras compilar dos bibliotecas locales de CPU; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: mediana de 40.299 frames/s (39.801 contando solo vistas nuevas) en Apple M5 Pro con seis trabajadores y entradas en memoria; el tiempo excluye carga, puntuación y visualización.
+- Requisitos de software: Python 3.12, compilador C++17 con soporte vectorial de Clang o GCC, y dependencias de `requirements.txt` (incluye OpenCV y NumPy según el ejemplo de la model card).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo es analítico y sin pesos, por lo que no es directamente comparable con modelos generativos de image-to-video con parámetros entrenados. No disponible.
+No se han publicado comparativas con modelos similares en la información disponible. Kinetic Sprint no tiene pesos aprendidos y su enfoque analítico no es directamente comparable con modelos neuronales de síntesis de vistas novedosas como NeRF, Gaussian Splatting o modelos de difusión de vídeo, que requieren entrenamiento y GPU. Tampoco se dispone de datos de rendimiento de alternativas analíticas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No predice acciones, cambios independientes de la escena ni la trayectoria de la cámara; solo genera vistas a lo largo de una trayectoria prescrita.
-- El contenido oculto se aproxima a partir de colores existentes, lo que puede producir artefactos en regiones no visibles en la imagen de entrada.
-- Las trayectorias reales registradas pueden contener información de fotogramas futuros, lo que introduce un sesgo optimista en la evaluación.
-- El rendimiento depende de la convención de cámara, el rango de profundidad y la escena; se recomienda comprobar el rendimiento en el caso de uso concreto antes de usarlo.
-- Solo etiquetado para inglés; no se documentan capacidades multilingües.
-- La licencia MIT permite uso comercial, pero no se documentan garantías ni soporte.
-- El repositorio tiene un tamaño de 0,0 GB y 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un modelo reciente y poco validado por la comunidad.
-- Requiere Python 3.12 y un compilador C++17 con soporte vectorial; la primera ejecución compila bibliotecas locales, lo que añade un paso de configuración.
+- No predice acciones, cambios independientes de la escena ni la trayectoria de cámara; requiere que la trayectoria se proporcione como entrada.
+- El contenido oculto se aproxima a partir de los colores existentes, lo que limita la fidelidad en regiones no visibles en la imagen inicial.
+- Las trayectorias reales registradas pueden contener información de fotogramas futuros, lo que puede inflar las métricas de evaluación.
+- El rendimiento depende de la convención de cámara, el rango de profundidad y la escena; el autor recomienda verificar el comportamiento en el caso propio antes de usarlo.
+- La resolución está fijada en 128 × 128 píxeles, insuficiente para aplicaciones que requieran detalle fino.
+- Solo se declara soporte de inglés en los metadatos, aunque el modelo no procesa lenguaje natural.
+- La licencia MIT permite uso comercial sin restricciones adicionales, pero no existe garantía de idoneidad para producción.
+- El repositorio tiene un tamaño de 0,0 GB y solo 24 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación externa.
+- La primera ejecución requiere compilar bibliotecas C++ locales, lo que añade dependencia de la cadena de herramientas del sistema.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rizamohamed/kinetic-sprint
-- Página de investigación: https://rizamohamed.com/kinetic/
-- Studio (Space): https://huggingface.co/spaces/rizamohamed/kinetic
-- Resultados: https://rizamohamed-kinetic.static.hf.space/results.html
-- Colección: https://huggingface.co/collections/rizamohamed/kinetic-6b24057713635b33e9981ee6
-- Archivos del repositorio: https://huggingface.co/rizamohamed/kinetic-sprint/tree/main
-- Conjunto de datos MemoBench: https://huggingface.co/datasets/tonyc54/MemoBench
+- Modelo en Hugging Face: https://huggingface.co/rizamohamed/kinetic-sprint
+- Código fuente y evaluación: https://github.com/rizamohamedt/kinetic/tree/main/benchmark
+- Colección Kinetic: https://huggingface.co/collections/rizamohamed/kinetic-6b24057713635b33e9981ee6
+- Demo Kinetic Studio: https://huggingface.co/spaces/rizamohamed/kinetic
+- Dataset MemoBench: https://huggingface.co/datasets/tonyc54/MemoBench

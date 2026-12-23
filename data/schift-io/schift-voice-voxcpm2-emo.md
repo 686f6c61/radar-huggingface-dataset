@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Schift-Voice-VoxCPM2-Emo es un plugin de sintesis de voz expresiva desarrollado por schift-io que se acopla sobre el modelo base openbmb/VoxCPM2 (2.38B parametros, congelado al 100%) para anadir control desacoplado de hablante y emocion. El plugin anade unicamente 9M parametros entrenables en FP32 y opera sobre el AudioVAE V2 del modelo base, que genera audio a 48 kHz. Resuelve el problema de preservar una identidad de voz concreta entre idiomas (coreano, ingles, japones y chino) sin almacenar audio en bruto, mediante ficheros portables `.svoice` v2 de aproximadamente 12.9 KB que contienen latentes continuos del VAE.
+Schift-Voice-VoxCPM2-Emo es un plugin ligero de síntesis de voz expresiva desarrollado por schift-io sobre el modelo base openbmb/VoxCPM2 (2.380 millones de parámetros, 48 kHz). No es un modelo TTS completo, sino un módulo de 9 millones de parámetros en FP32 que se acopla al modelo base congelado para añadir control desacoplado de hablante y emoción en tiempo de ejecución.
 
-El sistema incorpora dos componentes diferenciados: por un lado, los paquetes de voz `.svoice` v2, que codifican 3 segundos de latentes del AudioVAE V2 con forma `[64, 75]` en float16 y verificacion SHA-256; por otro, un conjunto de 17 etiquetas de audio al estilo ElevenLabs empaquetadas en un fichero `.semo` de 2.92 MB, que cubren 8 emociones nucleares, 6 reacciones no verbales (risas, susurros, suspiros, jadeos, llanto, gritos) y 3 marcadores de ritmo (pausas, vacilaciones, habla acelerada), mas una linea base neutral.
+Su aportación principal es un formato de empaquetado de voz de altísima compresión (`.svoice` v2, unos 12,9 KB en JSON sin pickle, con verificación SHA-256) que codifica 3 segundos de audio de referencia en latentes continuos del AudioVAE V2 (`[64, 75]`, float16) sin almacenar la forma de onda original. Con ese paquete se puede sintetizar al mismo hablante en coreano, inglés, japonés y chino, aplicando 17 etiquetas de emoción y tono con un deslizador de intensidad en vivo, sin reentrenar el modelo.
 
-La relevancia del modelo reside en su control de intensidad en tiempo de ejecucion: con `emotion="neutral"` o `intensity=0.0` el delta residual es identicamente cero, lo que garantiza una preservacion neutral bit-exacta respecto al modelo base, y el parametro `intensity` (de 1.0 a 2.0) escala la expresividad sin reentrenamiento. Se distribuye bajo licencia Apache 2.0, igual que el modelo base.
+Es relevante porque demuestra una vía de personalización y control expresivo de bajo coste computacional (9M parámetros entrenables frente a 2,38B congelados) con licencia Apache 2.0 en ambos componentes, lo que facilita su uso comercial y su integración en pipelines de clonación de voz y agentes conversacionales.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Plugin de inyeccion sobre VoxCPM2 (modelo base congelado) con clasificador de emociones JEV de 18 clases sobre `dit_hidden` (2048d) |
-| Parametros totales | 9.0M entrenables en el plugin; 2.38B en el modelo base VoxCPM2 (congelado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (referencia de voz de 3 segundos por paquete `.svoice`) |
-| Tipos de cuantizacion | no disponible (plugin en FP32; latentes de voz en float16) |
-| Idiomas soportados | coreano (ko), ingles (en), japones (ja), chino (zh) |
+| Arquitectura | Plugin sobre VoxCPM2 (modelo base TTS con AudioVAE V2); inyector de emoción desacoplado y cabeza clasificadora JEV de 18 clases sobre `dit_hidden` (2048d) |
+| Parámetros totales | 9,0M FP32 entrenables en el plugin; modelo base VoxCPM2 de 2,38B congelado al 100% |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (plugin en FP32; latentes de voz en float16) |
+| Idiomas soportados | coreano (ko), inglés (en), japonés (ja), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint PyTorch `.pt` (`disentangled_emo_best.pt`), ficheros JSON `.svoice` v2 y `.semo` |
+| Formato de pesos | no disponible (checkpoint `disentangled_emo_best.pt`, paquete de voz `.svoice` v2 en JSON, archivo de emociones `standard_17.semo`) |
 
 ## Arquitectura y entrenamiento
 
-El plugin no modifica el modelo base VoxCPM2, que permanece completamente congelado, sino que inyecta un delta residual sobre las representaciones internas para modular la expresividad. El modulo de emociones se entrena de forma conjunta con una cabeza clasificadora de 18 clases (17 etiquetas mas neutral) que opera sobre la representacion `dit_hidden` de 2048 dimensiones; segun la model card, alcanza un 100.0% de exactitud en validacion retenida con una perdida de flow matching (`val_diff`) de 0.7271. El diseno garantiza que en modo neutral el delta residual sea cero, de modo que la salida coincide exactamente con la del modelo base.
+El plugin se compone de dos elementos entrenables sobre el modelo base VoxCPM2 congelado: un inyector de emoción desacoplado que opera sobre los latentes del AudioVAE V2 y una cabeza clasificadora de emociones JEV de 18 clases entrenada conjuntamente sobre la representación `dit_hidden` de 2048 dimensiones. El diseño garantiza que, con `emotion="neutral"` e `intensity=0.0`, el delta residual aplicado al modelo base es idénticamente cero, de modo que el comportamiento neutro coincide con el del VoxCPM2 original.
 
-La representacion de hablante se realiza mediante latentes continuos del AudioVAE V2 (forma `[64, 75]`, float16) extraidos de una referencia de 3 segundos, sin almacenar ninguna forma de onda en bruto. Estos latentes se serializan en JSON sin pickle y con verificacion SHA-256, lo que facilita su transporte y reduce el riesgo de ejecucion de codigo malicioso en la carga. No se especifican en la informacion disponible el volumen de datos de entrenamiento del plugin ni la composicion exacta del dataset.
+El formato `.svoice` v2 almacena la identidad del hablante como latentes continuos de `[64, 75]` en float16 extraídos de 3 segundos de audio, sin conservar la forma de onda cruda. La síntesis mantiene la identidad del hablante en los cuatro idiomas soportados (ko, en, ja, zh) a 48 kHz. El control emocional se aplica en tiempo de ejecución mediante un deslizador de intensidad entre 1.0 y 2.0, sin necesidad de reentrenamiento. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz expresiva a 48 kHz mediante el AudioVAE V2 del modelo base.
-- Control desacoplado de identidad de hablante y emocion.
-- 17 etiquetas de audio: 8 emociones nucleares, 6 reacciones no verbales (risas, susurros, suspiros, jadeos, llanto, gritos) y 3 marcadores de ritmo (pausas, vacilaciones, habla acelerada), mas neutral.
-- Control de intensidad expresiva en tiempo de ejecucion mediante el parametro `intensity` (1.0 a 2.0).
-- Preservacion de hablante entre idiomas (coreano, ingles, japones y chino) a partir de una unica referencia de 3 segundos.
-- Creacion de paquetes de voz portables `.svoice` v2 de aproximadamente 12.9 KB sin audio en bruto.
-- Preservacion neutral bit-exacta respecto al modelo base.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes ni vision.
+- Síntesis de voz expresiva a 48 kHz mediante el AudioVAE V2 del modelo base.
+- Clonación de voz de mismo hablante a partir de 3 segundos de audio de referencia, empaquetada en un `.svoice` v2 de ~12,9 KB sin almacenar WAV.
+- Control de 17 emociones y tonos (neutral, excited, laughs, whispers, angry, sad, entre otras) mediante el archivo `standard_17.semo`.
+- Ajuste en vivo de la intensidad emocional con un deslizador (`intensity` de 1.0 a 2.0).
+- Síntesis multilingüe cruzada: un mismo paquete `.svoice` v2 preserva la identidad del hablante en coreano, inglés, japonés y chino.
+- Clasificación de emociones en 18 clases mediante la cabeza JEV entrenada conjuntamente.
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia de voz.
 
 ## Casos de uso
 
-- Doblaje multilingue con identidad de voz constante: a partir de una referencia de 3 segundos se genera un paquete `.svoice` que permite sintetizar el mismo hablante en coreano, ingles, japones y chino, util para localizacion de contenido audiovisual sin regrabar al actor de voz.
-- Audiolibros y narracion expresiva: las 17 etiquetas permiten insertar risas, suspiros o pausas y ajustar la intensidad emocional por escena con el parametro `intensity`, sin reentrenar el modelo.
-- Asistentes de voz con control emocional: el desacoplamiento hablante-emocion permite mantener una voz de marca fija y variar el tono (neutral, entusiasmado, susurrante) segun el contexto conversacional.
-- Prototipado rapido de voces: los paquetes `.svoice` de 12.9 KB se pueden versionar y distribuir en repositorios sin almacenar audio sensible, lo que simplifica la gestion de voces en pipelines de desarrollo.
-- Accesibilidad y lectura en voz alta: el control de ritmo (pausas, vacilaciones, habla acelerada) permite adaptar la velocidad y cadencia a distintos perfiles de usuario.
-- Produccion de contenido para redes: la sintesis a 48 kHz y un RTF de 0.264 (3.8x tiempo real en RTX PRO 6000) permiten generar locuciones expresivas de forma interactiva en flujos de creacion de video.
+- Clonación de voz para audiolibros y narración: con 3 segundos de referencia se genera un `.svoice` v2 de 12,9 KB y se sintetiza texto largo a 48 kHz con control de emoción, adecuado para narrativa con cambios de tono entre escenas.
+- Doblaje multilingüe: un mismo paquete de voz permite generar la misma voz en coreano, inglés, japonés y chino, útil para localización de contenido sin regrabar con actores distintos.
+- Asistentes de voz y agentes conversacionales: la síntesis a 48 kHz con emociones ajustables en tiempo de ejecución permite respuestas con tono adecuado (neutro, entusiasta, susurro) según el contexto de la conversación.
+- Atención al cliente automatizada: el control de tono (por ejemplo, `[neutral]` o `[sad]`) permite adaptar la respuesta al estado emocional detectado en la conversación, manteniendo la identidad de marca con una voz consistente.
+- Videojuegos y personajes interactivos: las 17 emociones y el deslizador de intensidad permiten variar la expresividad de un mismo personaje en tiempo real sin reentrenar el modelo.
+- Accesibilidad y lectura de texto: conversión de texto a voz natural a 48 kHz con voces personalizadas para usuarios con dificultades de lectura, con tono ajustable según el contenido.
+- Generación de contenido para redes y publicidad: producción rápida de locuciones expresivas en varios idiomas con una sola voz de referencia y control fino de la intensidad emocional.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Frecuencia de muestreo de salida | 48.000 Hz (AudioVAE V2) |
-| Velocidad de sintesis (RTF) | 0.264 (3.8x tiempo real, RTX PRO 6000, PyTorch eager) |
-| Parametros entrenables del plugin | 9.0M FP32 |
-| Perdida de flow matching en validacion (`val_diff`) | 0.7271 |
-| Exactitud del clasificador JEV de 18 clases (validacion) | 100.0% |
-| Tamano del paquete `.svoice` v2 | ~12.9 KB |
+| Velocidad de síntesis | RTF 0,264 (3,8x tiempo real) en RTX PRO 6000 con PyTorch eager |
+| Parámetros entrenables del plugin | 9,0M FP32 (VoxCPM2 100% congelado) |
+| Pérdida de flow matching en validación (`val_diff`) | 0,7271 |
+| Precisión de la cabeza JEV de 18 clases en validación | 100,0% |
+| Tamaño del paquete `.svoice` v2 | ~12,9 KB (JSON sin pickle + SHA-256) |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos TTS (como MMLU, HumanEval o GSM8K, no aplicables a esta tarea) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MOS, WER) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el plugin anade solo 9M parametros FP32, por lo que el grueso del consumo corresponde al modelo base VoxCPM2 de 2.38B.
-- GPU recomendadas: la model card reporta mediciones en RTX PRO 6000; para el modelo base de 2.38B se requiere una GPU con memoria suficiente para sus pesos, aunque el dato concreto de VRAM no esta disponible.
-- GPU de consumo: no disponible; no se confirma que quepa en GPU de gama consumer.
-- Opciones de despliegue: el codigo de ejemplo usa PyTorch eager con el modulo `runtime.SchiftVoiceVoxCPM2` y la libreria `soundfile`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF de 0.264 (3.8x tiempo real) medido en RTX PRO 6000 con PyTorch eager.
+- El plugin añade solo 9,0M parámetros FP32, por lo que el requisito dominante es el modelo base VoxCPM2 de 2,38B.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base y de la cuantización empleada.
+- GPU de referencia en las métricas publicadas: RTX PRO 6000, con RTF 0,264 (3,8x tiempo real) en PyTorch eager.
+- Compatibilidad con GPU de consumo (RTX 4090, etc.): no disponible en la información proporcionada.
+- Opciones de despliegue: el quickstart usa un runtime Python propio (`runtime.SchiftVoiceVoxCPM2`) con `soundfile`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF 0,264 en RTX PRO 6000; no se proporcionan otras cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / referencia | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| schift-io/schift-voice-voxcpm2-emo | 9.0M plugin + 2.38B base | Referencia de 3 s | ko, en, ja, zh | Apache 2.0 | Control emocional de 17 etiquetas y paquetes `.svoice` de 12.9 KB |
-| openbmb/VoxCPM2 | 2.38B | no disponible | no disponible en la informacion | Apache 2.0 | Modelo base, sin el plugin de emociones |
-| Alternativas TTS comerciales (ElevenLabs) | no disponible | no disponible | multiple | propietaria | Inspiracion de las etiquetas de audio; no comparable en parametros |
+| Schift-Voice-VoxCPM2-Emo (plugin sobre VoxCPM2) | 9,0M entrenables + 2,38B congelados | no disponible | RTF 0,264; 48 kHz; 100% en clasificación JEV 18 clases | Apache 2.0 | Hugging Face (schift-io/schift-voice-voxcpm2-emo) |
+| openbmb/VoxCPM2 (modelo base) | 2,38B | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face (openbmb/VoxCPM2) |
+| Otros TTS expresivos de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El plugin depende del modelo base openbmb/VoxCPM2 y de su AudioVAE V2; cualquier cambio en el base puede afectar al comportamiento del plugin.
-- Solo se documentan cuatro idiomas (coreano, ingles, japones y chino); el rendimiento en otros idiomas no esta disponible.
-- La exactitud del 100.0% del clasificador JEV corresponde a validacion retenida segun la model card; no se aportan datos de evaluacion en dominios externos.
-- No se detallan sesgos conocidos ni tasas de alucinacion en la informacion disponible; como sistema TTS, el riesgo principal es la mala pronunciacion o la deriva prosodica en textos fuera de dominio.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base VoxCPM2, tambien Apache 2.0.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que sugiere ausencia de validacion por parte de la comunidad.
-- No se documentan requisitos de VRAM ni soporte en frameworks de despliegue estandar, lo que dificulta estimar costes de produccion.
+- El plugin no es un modelo TTS autónomo: requiere el modelo base openbmb/VoxCPM2 y su runtime para funcionar.
+- La precisión del 100,0% de la cabeza JEV corresponde a validación retenida del autor; no hay evaluación independiente publicada.
+- Solo se soportan cuatro idiomas (ko, en, ja, zh); no se documenta cobertura de otros idiomas.
+- El formato `.svoice` v2 almacena latentes de voz derivados de audio real; su uso para suplantación de identidad o deepfakes exige controles de consentimiento y cumplimiento normativo.
+- No se documentan sesgos conocidos, tasas de alucinación ni comportamiento fuera de los idiomas soportados.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base VoxCPM2 también debe cumplir su propia licencia Apache 2.0.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni soporte de la comunidad.
+- No se documentan integraciones con frameworks de despliegue estándar (vLLM, TGI, Ollama), lo que puede complicar su puesta en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/schift-io/schift-voice-voxcpm2-emo
-- Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
+- Hugging Face: https://huggingface.co/schift-io/schift-voice-voxcpm2-emo
+- Modelo base: https://huggingface.co/openbmb/VoxCPM2
+- Muestras de audio: https://huggingface.co/schift-io/schift-voice-voxcpm2-emo/resolve/main/samples/gt_ko_3s.wav (y archivos `d_neutral.wav`, `d_excited.wav`, `d_laughs.wav`, `d_whispers.wav`, `d_angry.wav`, `d_sad.wav`, `d_en_exc.wav`, `d_ja_exc.wav` en la misma ruta)
+- No se han encontrado papers, blogs ni repositorios adicionales en la información proporcionada.

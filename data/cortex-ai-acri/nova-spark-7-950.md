@@ -2,96 +2,98 @@
 
 ## Resumen
 
-NOVA-Spark-7-950 es un checkpoint experimental de la serie NOVA-Spark-7 desarrollada por Cortex AI, un proyecto independiente de IA open source. El modelo parte de Google Gemma 4 E4B IT y se ha sometido a un proceso de entrenamiento continuado y ajuste fino sobre una mezcla muy amplia de datasets centrados en razonamiento, programación, matemáticas, uso de herramientas (tool calling), agentes, desarrollo web, SQL y multilingüismo (kazajo, ruso e inglés). El checkpoint 950 continúa la línea 512 → 650 → 825 → 950, ampliando cobertura de tareas y preservando capacidades anteriores.
+NOVA-Spark-7-950 es un checkpoint experimental de la serie NOVA-Spark-7 desarrollada por Cortex AI, un proyecto independiente de IA open source. Se trata de un modelo multimodal any-to-any derivado de Google Gemma 4 E4B IT mediante fine-tuning y continued training sobre un corpus masivo de datasets de instrucciones, razonamiento, codigo, matematicas, agentes y escritura creativa. Cuenta con 7.996.156.490 parametros (~8B) y se distribuye en formato safetensors bajo licencia Apache 2.0.
 
-Con aproximadamente 8.000 millones de parámetros y un pipeline declarado como `any-to-any`, el modelo se presenta como un asistente versátil orientado a flujos agénticos, depuración de código y razonamiento estructurado. Su licencia Apache 2.0 y su formato safetensors compatible con `transformers` lo hacen directamente desplegable en entornos estándar. Es relevante ahora porque los checkpoints experimentales de este tipo permiten evaluar rápidamente mejoras incrementales en modelos pequeños antes de consolidar una versión estable.
+El modelo se posiciona como un asistente versatil con enfasis declarado en razonamiento multi-paso, generacion y depuracion de codigo, function calling, flujos agenticos, matematicas, conocimiento cientifico y capacidades multilingues (kazajo, ruso e ingles). Su relevancia actual radica en ser un checkpoint abierto de ~8B que intenta cubrir simultaneamente tareas de codigo, agentes y multilingueismo con una huella de memoria moderada, aunque su naturaleza experimental y la ausencia de benchmarks publicados limitan su evaluacion objetiva.
+
+El modelo se presenta como un "lost checkpoint" de la serie NOVA-Spark-7, con linaje que incluye NOVA-Spark-7-512, 650 y 825. El repositorio ocupa 16,0 GB y el pipeline declarado es any-to-any, lo que sugiere capacidades de entrada y salida multimodal heredadas de la base Gemma 4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 E4B IT (no se detalla variante interna) |
+| Arquitectura | Transformer multimodal any-to-any derivado de Gemma 4 E4B IT (detalles internos no disponibles) |
 | Parametros totales | 7.996.156.490 (~8B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | kazajo, ruso, inglés (según tags del modelo) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | Kazajo, ruso, ingles (segun tags del autor); otros idiomas no confirmados |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 16,0 GB) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Google Gemma 4 E4B IT, un transformer de aproximadamente 8.000 millones de parámetros. El checkpoint 950 se construye como un merge/continuación sobre NOVA-Spark-7-825 y el modelo base original, lo que indica un entrenamiento continuado por etapas en lugar de un ajuste fino aislado. No se especifica en la información disponible el número total de tokens de entrenamiento ni la composición exacta del dataset en proporciones.
+La arquitectura subyacente es la de Google Gemma 4 E4B IT, un transformer multimodal any-to-any, sobre el que Cortex AI ha aplicado fine-tuning y continued training a partir del checkpoint previo NOVA-Spark-7-825. No se dispone de informacion detallada sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card solo enumera los datasets utilizados.
 
-El entrenamiento se ha realizado sobre una mezcla extensa de datasets que cubre varios dominios: razonamiento y matemáticas (OpenR1-Math-220k, NuminaMath-CoT, OpenMathReasoning, GSM8K, problemas lógicos), trazas de código y depuración (diversos datasets tipo "fable-5", "opus-4.6", SWE-smith-trajectories, mini-coder-trajs), tool calling y agentes (xlam-function-calling-60k, glaive-function-calling-v2, hermes-function-calling-v1, Nemotron-SFT-Agentic-v2, Nemotron-Terminal-Corpus), desarrollo web (Next.js-Dataset, shadcn-sft-dataset, frontend-development), SQL y análisis de tablas (synthetic_text_to_sql, sql-create-context, TableInstruct), escritura creativa y roleplay (OpusStories, WritingPrompts, Creative_Writing_Multiturn), ciencia (MegaScience, camel-ai/physics, chemistry, biology) y multilingüismo con foco en ruso y kazajo (kazakh-instruction-v2, alpaca_kazakh_taco, kazakh-ift, ru-instruct, GrandMaster-PRO-MINI-RU). La model card no detalla si hubo RLHF, DPO o RLVR explícito, aunque la presencia de datos de trazas de razonamiento y CoT sugiere entrenamiento supervisado sobre cadenas de pensamiento.
+El entrenamiento se ha realizado sobre un conjunto muy amplio de datasets publicos y sinteticos que cubren: destilaciones de razonamiento de modelos como Claude Opus 4.6, MiniMax-M3, GLM-5.2 y GPT-5.5; matematicas y razonamiento logico (OpenR1-Math-220k, NuminaMath-CoT, OpenMathReasoning, GSM8K, logical-puzzles-cot); function calling y uso de herramientas (Salesforce xlam, Glaive, Hermes, Synth-APIGen); agentes y terminal (Nemotron-SFT-Agentic-v2, Nemotron-Terminal-Corpus, SWE-smith-trajectories, AgentTrove); desarrollo web y frontend (Next.js Dataset, shadcn SFT, opus-4.6-frontend-development); escritura creativa y roleplay (OpusStories, WritingPrompts, gpt_roleplay_realm); ciencia (MegaScience, camel-ai physics/chemistry/biology); SQL y analisis de datos (synthetic_text_to_sql, sql-create-context, TableInstruct); y datos especificos de kazajo y ruso. La innovacion tecnica destacable es la combinacion de destilaciones de modelos frontera con datos multilingues de kazajo, un nicho poco cubierto en modelos abiertos de este tamano.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con explicaciones estructuradas.
-- Resolución de problemas matemáticos y lógica formal (CoT).
-- Generación y depuración de código, incluyendo trazas de depuración y tareas de terminal.
-- Soporte de tool calling / function calling con salidas estructuradas.
-- Flujos agénticos: selección de herramientas, generación de acciones estructuradas y razonamiento multi-paso.
-- Desarrollo web: HTML, CSS, JavaScript, frontend y frameworks como Next.js y shadcn.
-- SQL y análisis de datos tabulares (TableInstruct, Table-Instructs).
-- Escritura creativa y roleplay multi-turno.
-- Conocimiento científico (física, química, biología) y tareas educativas.
-- Capacidades multilingües en kazajo, ruso e inglés.
-- Modo de razonamiento con etiquetas think (según tags de razonamiento del proyecto).
-- Entrada multimodal declarada en el pipeline `any-to-any` (image-text-to-text según tags), aunque los detalles concretos de visión no están especificados en la información disponible.
+- Generacion de texto y razonamiento multi-paso con explicaciones estructuradas.
+- Resolucion de problemas matematicos y razonamiento logico (datasets de CoT y puzzles logicos en el entrenamiento).
+- Generacion, depuracion y explicacion de codigo en multiples lenguajes, incluyendo trazas de depuracion.
+- Soporte de function calling y tool use con salidas estructuradas.
+- Flujos agenticos: uso de terminal, tareas multi-paso y trayectorias de agentes de codigo.
+- Desarrollo web y frontend (Next.js, shadcn).
+- SQL y comprension de tablas para analisis de datos.
+- Capacidades multilingues en kazajo, ruso e ingles.
+- Escritura creativa y roleplay.
+- Conocimiento cientifico (fisica, quimica, biologia) y tareas educativas.
+- Capacidades any-to-any heredadas de Gemma 4 (entrada/salida multimodal), aunque no se detallan modalidades concretas.
+- Se mencionan etiquetas think en la model card (modo de razonamiento explicito), sin especificarse el formato exacto.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con tool calling para consultar APIs de pedidos o CRM, gracias a su entrenamiento en function calling y agentes.
-- Asistente de depuración en IDE: integrado como copiloto, analiza trazas de error y propone parches aprovechando los datasets de debugging y SWE-smith-trajectories.
-- Generación de código en producción: soporta tool calling y generación estructurada, lo que permite integrarlo en pipelines de CI/CD para autogenerar tests o revisar diffs.
-- Agentes de terminal: el entrenamiento sobre Nemotron-Terminal-Corpus y trazas de código lo hace adecuado para tareas de automatización de shell y scripts.
-- Análisis de datos con SQL: a partir de esquemas y preguntas en lenguaje natural, genera consultas SQL y explica resultados sobre tablas.
-- Desarrollo frontend asistido: generación de componentes Next.js/shadcn y explicaciones de CSS/JS para prototipado rápido.
-- Tutoría educativa en matemáticas y ciencias: explicaciones paso a paso con CoT para estudiantes de secundaria y universidad.
-- Asistente multilingüe para mercados de Asia Central: atención en kazajo y ruso con cobertura de inglés técnico.
-- Escritura creativa y roleplay: generación de narrativa multi-turno con consistencia de personaje.
+- Asistente de programacion en produccion: el modelo puede generar y depurar codigo, explicar errores y proponer parches gracias a su entrenamiento sobre trazas de depuracion (SWE-smith, fable-5-coding-and-debugging-traces) y su soporte de tool calling para integrarse en pipelines de CI/CD.
+- Agentes de terminal y automatizacion de tareas: con entrenamiento especifico en Nemotron-Terminal-Corpus y trayectorias agenticas, puede ejecutar comandos estructurados y encadenar pasos en entornos de shell.
+- Atencion al cliente multilingue en kazajo y ruso: es uno de los pocos modelos abiertos de ~8B con datos especificos de kazajo (kazakh-instruction-v2, alpaca_kazakh_taco, kazparc), adecuado para despliegues en mercados de Asia Central.
+- Generacion de consultas SQL y analisis de tablas: entrenado con synthetic_text_to_sql, sql-create-context y TableInstruct, puede traducir preguntas en lenguaje natural a SQL y razonar sobre esquemas tabulares.
+- Tutoria educativa en matematicas y ciencias: los datasets de CoT matematico (OpenR1, NuminaMath, OpenMathReasoning) y ciencia (MegaScience, camel-ai) lo hacen util para explicaciones paso a paso en entornos educativos.
+- Desarrollo web asistido: con datos de Next.js, shadcn y frontend-development, puede generar componentes y estructuras de aplicaciones web.
+- Escritura creativa y roleplay: los datasets de OpusStories, WritingPrompts y gpt_roleplay_realm permiten usarlo en generacion narrativa y personajes conversacionales.
+- Orquestacion de herramientas via API: con function calling entrenado sobre xlam, Glaive y Hermes, puede actuar como capa de enrutamiento de llamadas a APIs en sistemas agenticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: ~16 GB (8B parámetros × 2 bytes) más overhead de KV cache.
-- VRAM estimada en cuantización 8 bits: ~8-9 GB; en 4 bits (si se generan cuantizaciones GGUF/AWQ): ~5-6 GB.
-- GPU recomendadas para FP16: A100 40GB, H100, L40S, RTX A6000.
-- Cabe en GPU de consumo en cuantización 4-8 bits: RTX 4090 (24 GB) en FP16 con margen; RTX 3090/4080 en 8 bits; RTX 3060 12GB en 4 bits.
-- Opciones de despliegue: `transformers` (librería declarada), vLLM, TGI y llama.cpp/Ollama si se publican conversiones GGUF (no disponibles en el repo actual).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos (8B parametros), mas overhead de KV cache; se recomienda GPU con 24 GB o mas.
+- En cuantizacion de 8 bits: ~8-9 GB de VRAM, viable en RTX 4090 (24 GB) y RTX 3090.
+- En cuantizacion de 4 bits (si se genera GGUF, no confirmado): ~5-6 GB, viable en GPUs consumer de 8-12 GB como RTX 4070 o RTX 3060 12 GB.
+- GPU recomendadas para produccion: A100 40/80 GB, H100, L40S; para desarrollo: RTX 4090, RTX A6000.
+- Opciones de despliegue: transformers (libreria declarada); vLLM, TGI, llama.cpp u Ollama no estan confirmados en la informacion disponible, aunque el formato safetensors es compatible con vLLM y TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| NOVA-Spark-7-950 | ~8B | no disponible | Apache 2.0 | Checkpoint experimental, foco agéntico y multilingüe (kazajo/ruso) |
-| Google Gemma 4 E4B IT | ~8B (E4B) | no disponible | Gemma Terms | Modelo base del que deriva |
-| NOVA-Spark-7-825 | ~8B | no disponible | Apache 2.0 | Checkpoint anterior de la misma serie |
-| Llama 3.1 8B Instruct | 8B | 128k | Llama 3.1 Community | Alternativa generalista con contexto largo |
+| NOVA-Spark-7-950 | ~8B | No disponible | Apache 2.0 | Checkpoint experimental, multilingue kazajo/ruso/ingles, any-to-any |
+| google/gemma-4-E4B-it | ~4B efectivos (E4B) | No disponible | Gemma terms (no Apache) | Modelo base del que deriva; licencia mas restrictiva |
+| Qwen2.5-7B-Instruct | ~7,6B | 128K | Apache 2.0 | Referencia abierta en codigo y multilingue, sin kazajo especifico |
+| Llama 3.1 8B Instruct | ~8B | 128K | Llama Community License | Fuerte en ingles y codigo, cobertura limitada de kazajo |
 
-La comparativa se limita a modelos de la misma familia y tamaño; no hay datos de rendimiento publicados para posicionar NOVA-Spark-7-950 frente a alternativas de terceros.
+La comparativa se basa en caracteristicas publicas de los modelos citados; no hay datos de rendimiento de NOVA-Spark-7-950 para contrastar empíricamente.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental: la model card lo etiqueta explícitamente como "experimental", por lo que no se recomienda su uso en producción sin evaluación previa.
-- Riesgo de alucinación inherente a modelos de ~8B entrenados sobre mezclas sintéticas y destilaciones de modelos mayores.
-- Cobertura multilingüe declarada en kazajo, ruso e inglés; el rendimiento en otros idiomas no está garantizado.
-- Longitud de contexto no especificada: no se puede asumir ventana larga sin verificación empírica.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 E4B IT puede arrastrar términos adicionales de Google que conviene revisar antes de desplegar.
-- Capacidad multimodal declarada en metadatos (`any-to-any`, `image-text-to-text`) sin documentación detallada de entradas/salidas soportadas.
-- Sin benchmarks publicados ni evaluaciones independientes: el rendimiento real frente a la model card no está verificado.
-- El repo ocupa 16 GB para ~8B parámetros, lo que sugiere pesos en BF16/FP16 sin cuantizaciones optimizadas incluidas.
+- Modelo experimental y checkpoint intermedio ("lost checkpoint") de una serie en desarrollo: no se garantiza estabilidad ni calidad consistente en produccion.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- Riesgo de alucinacion inherente a modelos de ~8B fine-tuned sobre destilaciones sinteticas de modelos frontera; los datos de destilacion pueden introducir sesgos y errores de los modelos profesores.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificacion previa.
+- Cobertura multilingue declarada limitada a kazajo, ruso e ingles; el rendimiento en castellano u otros idiomas no esta verificado.
+- Capacidades any-to-any declaradas por el pipeline tag pero sin documentacion de modalidades concretas (vision, audio); deben validarse antes de asumirlas.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 tiene sus propios terminos que pueden imponer condiciones adicionales; conviene revisar la compatibilidad.
+- El repositorio tiene 61 descargas y 0 likes en el momento de la consulta: comunidad muy reducida, sin validacion externa.
+- El formato de prompt y las etiquetas think no estan documentados en detalle, lo que puede complicar la integracion en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cortex-ai-acri/NOVA-Spark-7-950
-- Checkpoint anterior NOVA-Spark-7-825: https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-825
+- Organizacion Cortex AI Nova: https://huggingface.co/cortex-ai-nova
+- Checkpoint previo NOVA-Spark-7-825: https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-825
 - Checkpoint NOVA-Spark-7-650: https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-650
 - Checkpoint NOVA-Spark-7-512: https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-512
-- Organización Cortex AI: https://huggingface.co/cortex-ai-nova
 - Modelo base Google Gemma 4 E4B IT: https://huggingface.co/google/gemma-4-E4B-it

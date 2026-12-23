@@ -2,86 +2,86 @@
 
 ## Resumen
 
-Dream-v0-Instruct-7B-SliceGPT-40 es una variante podada del modelo Dream-v0-Instruct-7B de Dream-org, un modelo de lenguaje de difusion (diffusion language model) de 7.000 millones de parametros orientado a generacion de texto e instrucciones. El checkpoint ha sido publicado por el usuario vanshnawander y aplica una poda estructurada del 40 % sobre las dimensiones del modelo original mediante la tecnica SliceGPT, con calibracion sobre WikiText-2 (128 secuencias de 2048 tokens, semilla 42).
+Dream-v0-Instruct-7B-SliceGPT-40 es una versión podada estructuralmente al 40 % del modelo Dream-org/Dream-v0-Instruct-7B, un modelo de difusión para generación de texto de 7 000 millones de parámetros desarrollado originalmente por Dream-org. La poda se ha realizado con la técnica SliceGPT, que elimina dimensiones de las matrices de pesos en lugar de neuronas individuales, aplicando un patrón de dimensiones sobre un objetivo del 40 %. El checkpoint ha sido publicado por el usuario vanshnawander y se distribuye con el código personalizado necesario para cargar la arquitectura recortada.
 
-La relevancia de esta ficha radica en que Dream-v0-Instruct-7B es uno de los pocos modelos de difusion para lenguaje de codigo abierto con tamano de 7B, y esta version podada permite evaluar el impacto de SliceGPT en arquitecturas de difusion, reduciendo el coste computacional y de memoria respecto al modelo completo. El repositorio ocupa 10,1 GB e incluye codigo personalizado (custom_code) y un cargador especifico (`load_checkpoint.py`) necesario para instanciar la arquitectura recortada.
+El modelo resuelve el problema de reducir el coste de inferencia y el tamaño en disco de un modelo de difusión de 7B manteniendo, según el autor, la funcionalidad tras la poda: los pesos y el tokenizador se guardaron y verificaron con una pasada forward después de recargar. La calibración se realizó con WikiText-2 (128 secuencias de 2048 tokens, semilla 42), la misma configuración empleada para los checkpoints LLaDA y Dream Base de la misma colección.
 
-No se dispone de informacion publicada sobre licencia, idiomas soportados ni pipeline de inferencia en la ficha de Hugging Face.
+Es relevante ahora porque los modelos de difusión para texto (no autoregresivos) están ganando tracción como alternativa a los transformers clásicos, y esta ficha documenta una aproximación práctica de compresión que reduce el repositorio a 10,1 GB. Además, existe un checkpoint complementario con adaptadores LoRA entrenados en orden WikiText-2 → C4 → Alpaca.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion para lenguaje (Dream), podado estructuradamente con SliceGPT (patron: dimensiones) |
-| Parametros totales | 7B en el modelo base; valor exacto tras poda del 40 % no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Dream-v0-Instruct-7B no especifica valor en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repositorio de 10,1 GB con cargador personalizado `load_checkpoint.py`) |
+| Arquitectura | Modelo de difusión para texto (Dream), transformer con atención completa; checkpoint podado con SliceGPT (patrón de dimensiones, objetivo 40 %) |
+| Parametros totales | 7B en el modelo base; tamaño efectivo tras poda del 40 % no disponible explícitamente |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (la calibración usó secuencias de 2048 tokens) |
+| Tipos de cuantizacion | No disponible (el repo contiene pesos en precisión original; no se listan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Pesos del repositorio (10,1 GB) con código personalizado (`custom_code`) y loader incluido (`load_checkpoint.py`); safetensors no confirmado explícitamente |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Dream-v0-Instruct-7B emplea una arquitectura de difusion para generacion de lenguaje, en la que el texto se genera mediante un proceso de denoising iterativo en lugar de la decodificacion autoregresiva clasica. Sobre esa base, esta variante aplica SliceGPT, una tecnica de poda estructurada que elimina dimensiones completas de las matrices de pesos (no pesos individuales), lo que permite obtener un modelo mas pequeno y rapido sin necesidad de kernels dispersos.
+El modelo base Dream-v0-Instruct-7B es un modelo de difusión para generación de texto: en lugar de predecir el siguiente token de forma autoregresiva, genera texto mediante un proceso de denoising iterativo sobre tokens enmascarados. Sobre ese modelo se ha aplicado SliceGPT, una técnica de poda estructurada que proyecta las representaciones en un subespacio de menor dimensión y recorta las matrices de pesos correspondientes, con un patrón de poda por dimensiones y un objetivo del 40 %. La calibración de la poda se hizo con WikiText-2 (128 × 2048 tokens, semilla 42), la misma configuración que el autor usó para los checkpoints LLaDA y Dream Base de su colección.
 
-La poda se realizo con un objetivo del 40 % sobre el patron de dimensiones, usando WikiText-2 como conjunto de calibracion (128 secuencias de 2048 tokens, semilla 42). Segun la model card, los pesos y el tokenizer se guardaron y verificaron mediante una pasada forward tras la recarga, y las metricas medidas estan en `pruning_statistics.json`. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El checkpoint se guardó y se verificó con una pasada forward tras recargar los pesos y el tokenizador. El autor indica que el modelo tiene un checkpoint complementario con adaptadores LoRA entrenados en el orden WikiText-2 → C4 → Alpaca, lo que sugiere un proceso de recuperación de calidad tras la poda. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto mediante difusion iterativa (denoising), no autoregresiva.
-- Modelo ajustado a instrucciones (variante Instruct del modelo base), por lo que se espera soporte de seguimiento de instrucciones, aunque no se documentan capacidades concretas en la informacion disponible.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto mediante difusión (denoising iterativo), no autoregresiva.
+- Instrucciones: el modelo base es la variante Instruct, por lo que está orientado a seguir instrucciones en lenguaje natural.
+- Razonamiento y generación de código: capacidades heredadas del modelo base Dream-v0-Instruct-7B; no se detallan en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento (etiquetas think): no disponible.
+- Visión o audio: no disponible.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de poda en modelos de difusion: este checkpoint permite medir la degradacion de calidad tras una poda estructurada del 40 % con SliceGPT frente al Dream-v0-Instruct-7B original, comparando perplejidad y generaciones en tareas de instrucciones.
-- Investigacion academica sobre modelos de lenguaje no autoregresivos: sirve como punto de partida para estudiar como afecta la poda a la dinamica de denoising y al numero de pasos necesarios para converger.
-- Prototipado de generacion de texto en entornos con VRAM limitada: al reducir dimensiones respecto al 7B completo, puede ejecutarse en GPUs con menos memoria que el modelo original, aunque no se especifican requisitos exactos.
-- Benchmarking de infraestructura de inferencia para modelos de difusion: permite comparar latencia y throughput entre el modelo podado y el completo en frameworks que soporten arquitecturas Dream con codigo personalizado.
-- Base para fine-tuning ligero en dominios especificos: al ser un checkpoint mas pequeno, reduce el coste de adaptacion (LoRA, QLoRA) en tareas concretas, siempre que se respete la licencia del modelo base.
-- Educacion y demostraciones tecnicas: util para explicar de forma practica el funcionamiento de SliceGPT y de los modelos de difusion para lenguaje en entornos docentes o talleres.
+- Despliegue en entornos con VRAM limitada: al reducir el tamaño del modelo en un 40 % respecto al Dream-v0-Instruct-7B original, permite ejecutar un modelo de difusión de 7B en GPUs con menos memoria que las necesarias para el checkpoint completo.
+- Experimentación en investigación sobre modelos de difusión para texto: sirve como punto de partida para estudiar el impacto de la poda estructurada en la calidad de generación no autoregresiva frente al modelo base sin podar.
+- Generación de texto con presupuesto de cómputo reducido: el menor número de parámetros efectivos reduce el coste por paso de denoising, útil en prototipos y pruebas de concepto.
+- Fine-tuning ligero con LoRA: el autor publica adaptadores LoRA asociados (WikiText-2 → C4 → Alpaca), lo que facilita experimentar con recuperación de calidad tras la poda en tareas de instrucciones.
+- Evaluación comparativa de técnicas de compresión: permite comparar SliceGPT al 40 % frente a otros métodos de poda o cuantización sobre el mismo modelo base.
+- Integración en pipelines de generación por lotes: al ser un modelo de difusión, puede generar secuencias completas en paralelo en cada paso de denoising, lo que resulta adecuado para escenarios de throughput por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente indica que las métricas medidas de la poda están en `pruning_statistics.json` y que los pesos se verificaron con una pasada forward tras recargar, sin publicar valores de perplejidad, MMLU, HumanEval ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; el modelo base es de 7B y el repositorio ocupa 10,1 GB, por lo que en precision completa (fp16/bf16) se espera un consumo en torno a 14-16 GB, y en cuantizacion de 4 bits podria reducirse a unos 4-6 GB, aunque estos valores son estimaciones no confirmadas por la documentacion.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabria esperar ejecucion en GPUs consumer de gama alta (RTX 3090, RTX 4090) en cuantizacion, y en A100/H100 para precision completa.
-- Compatibilidad con GPU consumer: probable en cuantizacion, no confirmada.
-- Opciones de despliegue: la model card indica explicitamente el uso de `huggingface_hub.snapshot_download` y del cargador personalizado `load_checkpoint.py` para instanciar la arquitectura podada. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 10,1 GB en disco. Como referencia orientativa, un modelo de 7B en FP16 requiere aproximadamente 14 GB de VRAM solo para los pesos, y algo menos tras la poda del 40 %; no se confirma la precisión de los pesos almacenados.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU consumer: no confirmado; depende de la precisión de los pesos y de si se aplica cuantización adicional, datos no disponibles.
+- Opciones de despliegue: carga mediante el loader incluido (`load_checkpoint.py`) con `huggingface_hub.snapshot_download`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el uso de código personalizado (`custom_code`) puede limitar la compatibilidad con servidores de inferencia estándar.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dream-v0-Instruct-7B-SliceGPT-40 (este) | 7B base, podado 40 % | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
-| Dream-org/Dream-v0-Instruct-7B (base) | 7B | no disponible | no disponible | no disponible | Hugging Face |
-| LLaDA (mencionado en la model card como checkpoint de la misma coleccion) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Dream Base (mencionado en la model card como checkpoint de la misma coleccion) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Dream-v0-Instruct-7B-SliceGPT-40 | 7B base, podado al 40 % | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (39 descargas) |
+| Dream-org/Dream-v0-Instruct-7B | 7B | No disponible | No disponible en esta ficha | No disponible | Hugging Face (modelo base) |
+| Dream-v0-Instruct-7B-SliceGPT-40-LoRA | 7B base + LoRA | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (checkpoint complementario) |
 
-La model card indica que esta configuracion de poda es la misma que la usada en los checkpoints LLaDA y Dream Base de la misma coleccion, lo que permite comparaciones controladas entre arquitecturas de difusion podadas con SliceGPT.
+No se dispone de datos suficientes para comparar con alternativas de otros autores (por ejemplo, modelos de difusión para texto como LLaDA, mencionado en la model card como parte de la misma colección de poda).
 
 ## Limitaciones y advertencias
 
-- La poda estructurada del 40 % puede degradar la calidad de generacion respecto al modelo original; no se publican metricas de la degradacion en la informacion disponible.
-- La licencia no esta especificada en la ficha de Hugging Face, por lo que no se puede confirmar si el uso comercial esta permitido; es necesario consultar la licencia del modelo base Dream-org/Dream-v0-Instruct-7B antes de usarlo en produccion.
-- Requiere codigo personalizado (`custom_code` y `load_checkpoint.py`) para cargar la arquitectura recortada; no es compatible directamente con cargadores estandar sin ese paso.
-- No se documentan idiomas soportados ni sesgos conocidos.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; como todo modelo de lenguaje, existe riesgo, especialmente en tareas factuales.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica que no ha sido validado por la comunidad.
-- No se especifica el pipeline de inferencia ni la longitud de contexto efectiva tras la poda.
+- La poda del 40 % puede degradar la calidad de generación respecto al modelo base; no se publican métricas que cuantifiquen la pérdida.
+- No se especifica la licencia del checkpoint ni la del modelo base, por lo que el uso comercial no está confirmado.
+- No se documentan los idiomas soportados; el modelo base podría estar orientado principalmente al inglés, pero no se confirma.
+- Requiere código personalizado (`custom_code`) y un loader específico (`load_checkpoint.py`), lo que complica la integración con herramientas estándar de inferencia.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para esta versión podada.
+- Sesgos conocidos: no disponibles.
+- El número de descargas (39) y likes (0) es bajo, lo que sugiere poca validación por parte de la comunidad.
+- La fecha de creación del repositorio (2026-12-19) es posterior a la fecha actual; conviene verificar la integridad y procedencia del checkpoint antes de usarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vanshnawander/Dream-v0-Instruct-7B-SliceGPT-40
+- Repositorio en Hugging Face: https://huggingface.co/vanshnawander/Dream-v0-Instruct-7B-SliceGPT-40
 - Modelo base: https://huggingface.co/Dream-org/Dream-v0-Instruct-7B
-- Repositorio de Dream-org (referencia del modelo base): no disponible en la informacion proporcionada
-- Paper de SliceGPT: no disponible en la informacion proporcionada
-- Paper de Dream: no disponible en la informacion proporcionada
+- Checkpoint con LoRA complementario: https://huggingface.co/vanshnawander/Dream-v0-Instruct-7B-SliceGPT-40-LoRA

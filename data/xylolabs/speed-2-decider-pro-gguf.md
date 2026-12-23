@@ -2,56 +2,54 @@
 
 ## Resumen
 
-Speed-2-Decider-Pro-GGUF es la version cuantizada en formato GGUF, lista para `llama.cpp`, del modelo sKT-Ai-Labs/Speed-2-Decider-Pro. Se trata de un modelo de tipo Mixture-of-Experts (MoE) entrenado desde cero para tomar decisiones tipadas: recibe un estado y un conjunto de opciones y devuelve la eleccion optima junto con probabilidades calibradas. La cuantizacion la firma Xylolabs, que ha convertido de forma sin perdidas el modelo original (`Speed2CausalLM`) a la arquitectura estandar `MixtralForCausalLM` (PCC = 1.000000, KL = 1.91e-08 en FP32).
+Speed-2-Decider-Pro-GGUF es la distribucion cuantizada en formato GGUF del modelo Speed-2-Decider-Pro de sKT-Ai-Labs, publicada por Xylolabs para su uso con llama.cpp. El modelo original es un Mixture-of-Experts (MoE) ligero entrenado desde cero para un proposito muy concreto: la toma de decisiones tipadas. Dado un estado y un conjunto de opciones etiquetadas, selecciona la opcion optima y devuelve probabilidades calibradas sobre cada alternativa.
 
-El modelo es relevante porque propone un enfoque especializado para enrutamiento y decision automatizada en lugar de usar un LLM generalista para tareas de clasificacion con opciones. Su tamano reducido (746.280.448 parametros en los metadatos del Hub) y su empaquetado en GGUF con 13 variantes de cuantizacion lo hacen desplegable en entornos con memoria limitada, desde portatiles hasta servidores.
+La relevancia de esta ficha radica en que Xylolabs convierte el modelo original (clase `Speed2CausalLM`) a la arquitectura estandar `MixtralForCausalLM` de forma sin perdida (PCC = 1,000000 y KL = 1,91e-08 en FP32), lo que permite ejecutarlo en cualquier runtime compatible con Mixtral sin codigo personalizado. El repositorio ofrece 13 niveles de cuantizacion, desde IQ2_XXS (0,251 GB) hasta Q8_0 (0,804 GB), con metricas de fidelidad por archivo.
 
-La ficha cubre la version GGUF publicada por Xylolabs; la model card enlaza ademas otras distribuciones (MLX en 8, 6, 4 y 3 bits, y NVFP4) del mismo modelo base.
+El modelo base tiene 746.280.448 parametros totales y esta publicado bajo licencia Apache 2.0. La longitud de contexto, los idiomas soportados y los parametros activos del MoE no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) tipo Mixtral (`MixtralForCausalLM` tras conversion sin perdidas desde `Speed2CausalLM`) |
-| Parametros totales | 746.280.448 (segun metadatos del Hub) |
+| Arquitectura | Mixture-of-Experts (MoE), convertida a `MixtralForCausalLM` para llama.cpp |
+| Parametros totales | 746.280.448 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_S, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (con metodo imatrix) |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_S, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (con imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para `llama.cpp`); el modelo base esta en safetensors |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture-of-Experts con pesos convertidos a la implementacion estandar de Mixtral en `llama.cpp`. El autor original (sKT-Ai-Labs) lo entrena desde cero para decisiones tipadas: el prompt enumera opciones y el modelo puntua cada una para producir probabilidades normalizadas. La model card de la conversion documenta que la transformacion de `Speed2CausalLM` a `MixtralForCausalLM` es sin perdidas (PCC = 1.000000, KL = 1.91e-08 en FP32), lo que garantiza que las cuantizaciones GGUF representan fielmente el comportamiento del modelo original.
+El modelo base Speed-2-Decider-Pro es un Mixture-of-Experts entrenado desde cero por sKT-Ai-Labs especificamente para decisiones tipadas: recibe una instruccion, un estado y una lista de opciones con identificadores, y genera la opcion elegida. La cuantizacion de Xylolabs convierte los pesos de la clase `Speed2CausalLM` a `MixtralForCausalLM` de manera sin perdida, verificado con PCC = 1,000000 y divergencia KL de 1,91e-08 en FP32, lo que garantiza equivalencia funcional con el modelo original en ese runtime.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion se ha realizado con metodo imatrix y se acompanan metricas por corpus (KL media, top-1 y acuerdo en 64 prompts de decision) en el archivo BENCHMARKS.md del repositorio, lo que permite evaluar el impacto de cada nivel de cuantizacion.
+Las cuantizaciones emplean tecnicas de imatrix y cuantizacion de bajo bit (IQ2, IQ3, IQ4) para reducir el peso hasta 0,251 GB en IQ2_XXS. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto orientada a decisiones tipadas: dado un estado y un conjunto de opciones, selecciona la optima.
-- Salida de probabilidades calibradas por opcion mediante normalizacion softmax de log-probabilidades (la model card incluye una funcion `decide` de referencia).
-- Razonamiento de un solo paso orientado a enrutamiento y clasificacion con opciones explicitas.
-- Conversacional: la plantilla usa turnos `### User:` / `### Assistant:`.
-- Compatible con `llama.cpp` y con endpoints compatibles (tag `endpoints_compatible`).
-- No se documentan capacidades de tool calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido (etiquetas think).
-- Capacidades multilingues: no disponible.
+- Toma de decisiones tipadas: selecciona la opcion optima de un conjunto etiquetado dado un estado y una instruccion.
+- Probabilidades calibradas: el model card incluye una funcion `decide()` que normaliza las probabilidades sobre todas las opciones candidatas mediante log-probabilidades.
+- Generacion de texto conversacional con plantilla `### User:` / `### Assistant:`.
+- Compatible con endpoints de llama.cpp y con la libreria `transformers` mediante `trust_remote_code=True`.
+- No se documentan capacidades de tool calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket como estado y una lista de equipos como opciones, y devuelve la asignacion con probabilidad. Su tamano reducido permite ejecutarlo en CPU o GPU de gama baja con latencia baja.
-- Decisiones de negocio automatizadas: aprobaciones de reembolso, escalado de incidencias o clasificacion de riesgo se modelan como opciones tipadas (`true`/`false` o categorias), aprovechando la salida calibrada para fijar umbrales de confianza.
-- Control de flujo en pipelines: elegir la siguiente accion en un workflow (reintentar, escalar, descartar) usando el prompt `Decide the next action.` que aparece en el ejemplo de ejecucion.
-- Filtrado y moderacion por categorias: clasificar contenido en un conjunto cerrado de etiquetas con probabilidades que permiten derivar a revision humana cuando la confianza es baja.
-- Despliegue en entornos con memoria limitada: las variantes IQ2_XXS a IQ3_S ocupan entre 0,251 GB y 0,371 GB, utiles en dispositivos embebidos o portatiles sin GPU dedicada.
-- Evaluacion comparativa de politicas: ejecutar el mismo conjunto de estados contra distintas listas de opciones para medir el acuerdo entre decisiones (la model card reporta un acuerdo de 64 prompts por variante, entre 46/64 y 60/64).
-- Integracion en `llama.cpp` via `llama-cli -hf` para prototipado rapido de clasificadores de decision sin infraestructura adicional.
+- Enrutamiento de decisiones en sistemas de negocio: el modelo puede recibir un estado (por ejemplo, una solicitud de reembolso) y un conjunto de opciones (`true: yes`, `false: no`) y devolver la decision con probabilidad calibrada, util para automatizar flujos de aprobacion.
+- Clasificacion binaria o multiclase en pipelines de datos: dado un texto y un conjunto de etiquetas candidatas, el modelo puntua cada opcion y permite umbralizar decisiones con confianza cuantificada.
+- Filtrado y moderacion de contenido: con opciones tipadas como `allow`, `review`, `block`, el modelo actua como clasificador ligero desplegable en CPU.
+- Agentes de bajo coste en entornos con memoria limitada: las cuantizaciones IQ2_XXS (0,251 GB) y Q2_K (0,310 GB) permiten ejecutar el modelo en dispositivos con poca RAM o VRAM.
+- Sistemas de recomendacion de siguiente accion: el prompt de ejemplo del model card (`Decide the next action.`) sugiere su uso en bucles de decision secuenciales.
+- Evaluacion de politicas y simulacion de decisiones: las probabilidades calibradas permiten analizar la distribucion de respuestas del modelo ante distintos estados y opciones.
+- Despliegue local en portatiles o edge: con Q4_K_M (0,527 GB) se obtiene un 88,02% de top-1 y un 90,6% de acuerdo en las 64 decisiones de prueba, con un peso inferior a 1 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si publica metricas de fidelidad de la cuantizacion frente al modelo en FP32:
+El model card proporciona metricas de fidelidad de cada cuantizacion frente al modelo original en FP32, medidas como divergencia KL media, top-1 medio y acuerdo en 64 decisiones:
 
-| Variante | Pesos (GB) | KL media | Top-1 medio | Acuerdo en 64 prompts |
+| Archivo | Peso (GB) | KL medio | Top-1 medio | Decision 64 prompts |
 |---|---:|---:|---:|---:|
 | IQ2_XXS | 0,251 | 0,251306 | 58,00% | 46/64 (71,9%) |
 | IQ2_XS | 0,270 | 0,230826 | 59,03% | 45/64 (70,3%) |
@@ -67,39 +65,46 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, e
 | Q6_K | 0,658 | 0,018480 | 89,36% | 58/64 (90,6%) |
 | Q8_0 | 0,804 | 0,017804 | 89,61% | 58/64 (90,6%) |
 
-Las variantes por debajo de 4,5 bpw estan marcadas por el autor como destinadas a entornos con memoria limitada.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 0,25 GB (IQ2_XXS) y 0,80 GB (Q8_0) solo para los pesos; anadir el overhead de contexto y del runtime de `llama.cpp`.
-- Cabe en practicamente cualquier GPU de consumo, incluidas GTX 1060, RTX 3060 o RTX 4090, y tambien en CPU.
-- Para maxima fidelidad se recomienda Q5_K_M o superior (acuerdo de decision del 90,6%-93,8%).
-- Despliegue: `llama.cpp` (`llama-cli -hf Xylolabs/Speed-2-Decider-Pro-GGUF:Speed-2-Decider-Pro-Q4_K_M.gguf`), y por tanto compatible con Ollama y otros frontales basados en `llama.cpp`. La model card tambien enlaza variantes MLX (8, 6, 4 y 3 bits) y NVFP4 para otros runtimes.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada para inferencia: entre 0,25 GB (IQ2_XXS) y 0,80 GB (Q8_0) solo para pesos; anadir margen para el contexto KV.
+- Cabe en cualquier GPU consumer, incluida una RTX 3060 de 12 GB o incluso GPUs integradas, y tambien en CPU.
+- Recomendado Q4_K_M (0,527 GB) como punto de equilibrio calidad/tamano (88,02% top-1, 90,6% de acuerdo).
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama y cualquier runtime compatible con GGUF/Mixtral.
+- Existen formatos alternativos de Xylolabs: MLX 8-bit, 6-bit, 4-bit y 3-bit, y NVFP4.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo es un MoE especializado en decisiones tipadas de ~746 millones de parametros, sin alternativas equivalentes documentadas en la ficha. Como referencia de categoria, los modelos MoE tipo Mixtral de mayor tamano (por ejemplo, Mixtral 8x7B) comparten arquitectura pero no la especializacion en decision; no se dispone de datos comparativos de rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Speed-2-Decider-Pro-GGUF | 746 M | no disponible | Apache 2.0 | GGUF |
+| Speed-2-Decider-Pro (original) | 746 M | no disponible | Apache 2.0 | safetensors (transformers) |
+| Speed-2-Decider-Pro-MLX-8bit | 746 M | no disponible | Apache 2.0 | MLX |
+| Speed-2-Decider-Pro-NVFP4 | 746 M | no disponible | Apache 2.0 | NVFP4 |
+
+No se dispone de modelos comparables de otros autores en la informacion proporcionada; las unicas alternativas documentadas son las variantes de cuantizacion del mismo modelo publicadas por Xylolabs.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en decisiones tipadas con opciones explicitas; no esta pensado como asistente generalista ni para generacion libre extensa.
-- Riesgo de alucinacion en tareas fuera de dominio: no se documentan evaluaciones de robustez.
-- Idiomas soportados no disponibles; no hay evidencia de cobertura multilingue.
-- Longitud de contexto no disponible; no se recomienda para estados o listas de opciones muy extensas sin validacion previa.
-- Las cuantizaciones por debajo de 4,5 bpw degradan notablemente la fidelidad (KL media de 0,22-0,25 y acuerdo de decision en torno al 70% en IQ2_XS/IQ2_S); para produccion se recomienda Q4_K_M o superior.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion del modelo base y de la conversion.
-- La model card original usa `trust_remote_code=True` en la carga en Transformers; con GGUF via `llama.cpp` no es necesario, pero conviene auditar el codigo remoto si se usa la version base.
-- El ejemplo de la model card aparece truncado en la informacion disponible; la funcion `decide` de referencia puede no estar completa.
+- El modelo esta especializado en decisiones tipadas; su uso como generador de texto general no esta validado.
+- Las cuantizaciones por debajo de 4,5 bpw (IQ2 y IQ3, Q2_K) pierden calidad notablemente: IQ2_XXS cae al 58,00% de top-1 y al 71,9% de acuerdo en decisiones.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Longitud de contexto e idiomas soportados no documentados; no se puede garantizar cobertura multilingue.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base incluye `trust_remote_code=True` en su carga con transformers, lo que implica ejecutar codigo del autor.
+- El model card advierte que los archivos marcados con asterisco (por debajo de 4,5 bpw) estan pensados para entornos con memoria limitada, no para produccion de alta calidad.
+- La fecha de creacion del repositorio (2026-12-20) y el copyright indican un proyecto reciente; no hay historial de mantenimiento ni comunidad (0 likes).
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-GGUF
 - Modelo base: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider-Pro
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/speed-2-decider-pro-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
 - Variante MLX 8-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-8bit
 - Variante MLX 6-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-6bit
 - Variante MLX 4-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-4bit
 - Variante MLX 3-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-3bit
 - Variante NVFP4: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-NVFP4
-- Repositorio del autor (assets y utilidades): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Metricas de cuantizacion (BENCHMARKS.md): incluido en el repositorio GGUF enlazado arriba

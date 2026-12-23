@@ -2,91 +2,102 @@
 
 ## Resumen
 
-`adaption_indian_bank_sms_parsing` es un adaptador LoRA (PEFT) publicado por el usuario Kewalb sobre el modelo base `Qwen/Qwen3.5-2B`. No es un modelo completo, sino un conjunto de pesos adicionales que se cargan y fusionan sobre el modelo base para especializarlo en el parseo de mensajes SMS bancarios indios, una tarea de extraccion estructurada de informacion dentro del dominio de finanzas personales.
+`Kewalb/adaption_indian_bank_sms_parsing` es un adaptador LoRA sobre el modelo base `Qwen/Qwen3.5-2B` disenado para convertir mensajes SMS de transacciones bancarias, de tarjeta y de UPI de la India en un objeto JSON estructurado con un esquema fijo de diez campos. Lo desarrolla el autor independiente Kewalb para el Adaptive Intelligence Challenge de Adaption (HackCulture, diciembre de 2026), y el entrenamiento se realizo integramente con herramientas de Adaption (Adaptive Data para el dataset y AutoScientist para el ajuste supervisado).
 
-El adaptador se ha entrenado mediante SFT (supervised fine-tuning) con AutoScientist de Adaption Labs, sobre un conjunto de 6.596 filas de datos adaptados con distribucion 100% personal-finance. El entrenamiento utiliza LoRA con rango 32 y alpha 64, aplicado a los modulos de proyeccion de atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`), en precision BF16 mixta con pesos maestros FP32.
+El modelo resuelve un problema muy concreto de ingenieria: la extraccion determinista de entidades financieras a partir de texto no estructurado y heterogeneo (distintos bancos, formatos de fecha, simbolos de moneda y mensajes Hinglish). Frente al modelo base, el adaptador mejora la tasa de acierto en la tarea del 27 al 73 por ciento segun la evaluacion head-to-head de AutoScientist, con una perdida de entrenamiento de aproximadamente 0,2.
 
-Su relevancia es limitada pero concreta: demuestra un flujo de adaptacion de bajo coste sobre un modelo de 2B para una tarea de dominio muy especifico, con un tamano de repositorio de 0,1 GB. No obstante, los resultados publicados son debiles (48% de win rate frente al modelo base en el dominio evaluado), por lo que debe considerarse un experimento o prototipo mas que un adaptador listo para produccion.
+Es relevante porque demuestra un patron de adaptacion de bajo coste (LoRA de rango 16 sobre 2.000 pares sinteticos) para una tarea de extraccion JSON en un dominio regulado, con un modelo base de 2B parametros que cabe en GPU de consumo. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-2B |
-| Parametros totales | no disponible (adaptador LoRA; modelo base de 2B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-2B) |
-| Tipos de cuantizacion | no disponible (adaptador guardado en FP32; el modelo base admite las cuantizaciones que soporte Qwen3.5-2B) |
-| Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer con adaptador LoRA (PEFT) sobre Qwen3.5-2B; el modelo base es multimodal imagen+texto |
+| Parametros totales | No disponible (modelo base de 2B parametros; el adaptador LoRA ocupa 0,2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles e Hinglish (la model card declara `en` y `hi`; solo se entrenan esos dos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador LoRA PEFT); requiere cargar el base `Qwen/Qwen3.5-2B` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `Qwen/Qwen3.5-2B`, un modelo base de 2.000 millones de parametros de la familia Qwen3.5. La adaptacion se realiza con LoRA de rango 32 y alpha 64, con dropout 0,05, sobre los modulos `k_proj`, `up_proj`, `o_proj`, `q_proj`, `down_proj`, `v_proj` y `gate_proj`. El entrenamiento es SFT en formato chat (`data_format: chat`), con 4 epocas, learning rate 2e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01, max grad norm 1 y `train_on_inputs: false`. Se realizaron 5 evaluaciones durante el entrenamiento.
+El adaptador se aplica sobre `Qwen/Qwen3.5-2B`, un modelo multimodal de 2B parametros. El ajuste es un SFT con LoRA en formato chat, calculando la perdida solo sobre las completions. La configuracion de LoRA es rango 16, alpha 32 y dropout 0, con modulos objetivo q, k, v, o, gate, up y down projections. El entrenamiento duro 3 epocas con tasa de aprendizaje 1e-5, schedule coseno, 3 por ciento de warmup, ratio minimo de LR 0,1 y gradient clipping de 1,0.
 
-Los pesos entrenables se mantienen como master weights en FP32 y el adaptador se guarda directamente en FP32 sin cuantizacion, mientras que el entrenamiento se ejecuta en precision mixta BF16. El conjunto de entrenamiento contiene 6.596 filas de datos adaptados, con distribucion 100% personal-finance, orientado al parseo de SMS bancarios indios. No se especifica el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo etapas de RLHF o DPO (el metodo indicado es unicamente SFT).
+El dataset consta de 2.000 pares instruccion-respuesta sinteticos generados con Adaption *Invent a Dataset*, sin datos reales de clientes. La cobertura incluye SMS con estilos de multiples bancos y emisores de tarjeta indios, importes escritos como Rs., Rs, INR o el simbolo de rupia (con y sin comas), cuatro formatos de fecha, aproximadamente un 20 por ciento de Hinglish, y casos dificiles como reembolsos, reversiones, transacciones fallidas, OTP y mensajes promocionales que parecen transacciones. La distribucion es de un 65 por ciento de debitos y un 35 por ciento de creditos en 16 categorias. Existe un conjunto de test separado de 200 filas generado con un prompt mas estricto y nunca usado en entrenamiento.
+
+Un hallazgo documentado por el autor: un primer experimento que anadio unas 5.000 filas de expansion de dominio de Adaption (6.992 filas en total) produjo respuestas mucho mas largas (428 palabras de media frente a 23 de esta tarea), una tasa de acierto inferior (35 a 66) y una perdida de aproximadamente 1,1. El modelo publicado entrena solo con las 2.000 filas con la forma exacta de la tarea.
 
 ## Capacidades
 
-- Generacion de texto y extraccion de informacion estructurada a partir de mensajes SMS bancarios.
-- Parseo de transacciones y datos financieros dentro del dominio personal-finance.
-- Conversacion en formato chat (el adaptador se entreno con `data_format: chat`).
-- Capacidad multilingue limitada: el campo de idiomas declara unicamente `en`, aunque la tarea objetivo son SMS bancarios indios, que en la practica suelen estar en ingles o en transliteraciones.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
-- No se documenta modo de razonamiento ni etiquetas think.
+- Extraccion de JSON estructurado a partir de SMS financieros en un esquema fijo de diez campos: `type`, `amount`, `currency`, `account_last4`, `merchant_or_party`, `channel`, `category`, `date`, `available_balance` y `reference_id`.
+- Clasificacion de transacciones en 16 categorias (alimentacion, comestibles, compras, viajes, combustible, facturas, alquiler, salario, transferencia, prestamo/EMI, inversion, ocio, salud, retirada de efectivo, reembolso y otras).
+- Identificacion del canal de pago entre UPI, tarjeta, NEFT, IMPS, RTGS, ATM, banca electronica, domiciliacion y otros.
+- Normalizacion de fechas a formato `YYYY-MM-DD` y de importes a numero, con deteccion de simbolos de moneda variados.
+- Deteccion de mensajes no transaccionales (OTP, promociones) devolviendo `type: null`.
+- Manejo de cuentas enmascaradas del tipo `XX4417`.
+- Procesamiento de texto en ingles y Hinglish.
+- Generacion de texto conversacional heredada del modelo base, aunque el adaptador esta especializado en la tarea de extraccion.
+- No dispone de soporte documentado de tool calling, function calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Parseo de SMS bancarios para extraccion de transacciones: el adaptador puede recibir el texto de un SMS de un banco indio y devolver campos estructurados (importe, comercio, fecha, tipo de operacion), que es exactamente la tarea para la que se entreno.
-- Clasificacion de notificaciones financieras en pipelines de ingestion: integrar el adaptador en un flujo que lea SMS entrantes y los etiquete antes de almacenarlos en una base de datos de finanzas personales.
-- Alimentacion de agregadores de finanzas personales: usar el modelo para convertir mensajes no estructurados en registros normalizados que luego se consolidan en una vista unica de gastos.
-- Deteccion de cargos y alertas en tiempo real: desplegar el adaptador en un servicio ligero que procese cada SMS al llegar y dispare notificaciones o alertas de gasto.
-- Preprocesado para analitica de gasto: generar un dataset estructurado a partir de historicos de SMS para alimentar cuadros de mando o modelos de prediccion de gasto.
-- Prototipado de asistentes financieros personales: usar el adaptador como componente de extraccion dentro de un asistente que responda preguntas sobre el historial de transacciones del usuario.
-- Evaluacion de tecnicas de adaptacion LoRA: servir como ejemplo reproducible de un flujo AutoScientist sobre un modelo de 2B para tareas de dominio muy acotado.
+- Clasificacion automatica de gastos en aplicaciones de finanzas personales: el modelo recibe el texto del SMS y devuelve directamente un JSON con importe, comercio, categoria y fecha, que se inserta en la base de datos del usuario sin necesidad de parseo adicional. Es adecuado porque el esquema de salida es fijo y validable.
+- Conciliacion de movimientos bancarios en herramientas de contabilidad: los SMS de debito y credito se convierten en registros estructurados con `reference_id` y `available_balance`, lo que permite cruzar operaciones con extractos bancarios.
+- Deteccion de suscripciones y cargos recurrentes: al extraer `merchant_or_party` y `channel` de forma consistente, se pueden agrupar pagos periodicos por comercio y detectar cargos no reconocidos.
+- Motores de presupuesto con reglas por categoria: los 16 valores de `category` permiten aplicar umbrales de gasto por area (por ejemplo, alertar cuando `food` supera un limite mensual) sin modelos adicionales.
+- Enrutado de notificaciones en sistemas de alerta: los mensajes OTP o promocionales se descartan con `type: null`, evitando falsos positivos en paneles de transacciones.
+- Procesamiento por lotes de historicos de SMS para investigacion o analisis de consumo: el modelo cabe en GPU de consumo y el adaptador de 0,2 GB permite ejecutar inferencia sobre miles de mensajes en una sola tarjeta.
+- Extraccion de datos para demos y pruebas de integracion: al entrenarse solo con datos sinteticos y no requerir datos reales de clientes, es util para prototipar pipelines de ingesta financiera sin exponer informacion personal.
 
 ## Benchmarks y rendimiento
 
-El unico dato publicado es el win rate frente al modelo base en el dominio evaluado:
+Los unicos datos publicados son las tasas de acierto head-to-head medidas por Adaption AutoScientist sobre evaluaciones held-out derivadas del dataset:
 
-| Dominio | Win rate vs. modelo base |
-|---|---|
-| personal-finance | 48% |
+| Evaluacion | Qwen3.5-2B base | Este modelo |
+|---|---|---|
+| Tasa de acierto en el dataset de la tarea | 27 | 73 |
+| Tasa de acierto en la categoria de finanzas personales | 40 | 70 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Un win rate del 48% indica que, en la evaluacion realizada, el adaptador no supera de forma consistente al modelo base, lo que sugiere que el ajuste no ha producido una mejora clara en la tarea objetivo.
+La perdida de entrenamiento descendio hasta aproximadamente 0,2. El autor menciona tambien un experimento previo con 6.992 filas que alcanzo una tasa de 35 a 66 y una perdida de aproximadamente 1,1.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El repositorio incluye `eval.py`, que calcula tasa de JSON valido, coincidencia exacta y precision por campo sobre el conjunto de test de 200 filas, pero no se publican sus cifras absolutas en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo base de 2B, el requisito viene determinado por Qwen3.5-2B y la cuantizacion elegida (el adaptador en si ocupa una fraccion pequena del repositorio de 0,1 GB).
-- GPU recomendadas: no disponible en la informacion proporcionada. Un modelo de 2B es, en principio, desplegable en GPUs de consumo, pero no se documentan modelos concretos.
-- Cabe en GPU consumer: no confirmado en la informacion disponible; depende del modelo base y de la cuantizacion.
-- Opciones de despliegue: el ejemplo de la model card usa `transformers` + `peft` + `accelerate`, con fusion de pesos mediante `merge_and_unload()` para inferencia mas rapida. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: el modelo base tiene 2B parametros; en float16 requiere aproximadamente 4-5 GB de VRAM, y en cuantizacion de 4 bits (GGUF o AWQ) puede bajar a unos 1,5-2 GB. El adaptador LoRA anade solo 0,2 GB. Estas cifras son estimaciones a partir del tamano del modelo base, no datos publicados.
+- GPU recomendadas: el autor demuestra la evaluacion en una GPU T4 gratuita de Kaggle, lo que indica que el modelo funciona en tarjetas de gama media-baja. Para produccion con mayor throughput, una RTX 4090 o una A10G son suficientes; no se requiere A100 ni H100.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 6-8 GB de VRAM en float16 (RTX 3060, RTX 4060, RTX 4070) y en tarjetas con 4 GB si se cuantiza el base.
+- Opciones de despliegue: el ejemplo oficial usa `transformers` con `AutoModelForImageTextToText` y `peft.PeftModel`. Para servir en produccion seria necesario fusionar el adaptador con el base y exportar a un formato compatible con vLLM, TGI o llama.cpp/Ollama; el autor no documenta estas rutas.
 - Latencia y throughput estimados: no disponible.
+- Nota critica de carga: el modelo base debe cargarse con `AutoModelForImageTextToText`, no con la clase solo-texto. Si se usa la clase de texto, las capas se renombran y PEFT deja silenciosamente los pesos LoRA a cero.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia estructural, este adaptador se compara con el propio modelo base `Qwen/Qwen3.5-2B` (sin adaptar), frente al cual obtiene un 48% de win rate en personal-finance. No se han identificado otros adaptadores LoRA comparables para parseo de SMS bancarios indios en la informacion disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| adaption_indian_bank_sms_parsing | Adaptador LoRA sobre base 2B | no disponible | 48% win rate vs. base (personal-finance) | other | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-2B (base) | 2B | no disponible | linea base de referencia | no disponible | Hugging Face |
-| Alternativas de parseo de SMS | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kewalb/adaption_indian_bank_sms_parsing | Base 2B + LoRA | No disponible | Extraccion JSON de SMS bancarios indios | Apache 2.0 | Hugging Face, 37 descargas |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | Modelo multimodal generalista | Apache 2.0 | Hugging Face |
+| Adaptadores LoRA de extraccion JSON genericos | Variable | No disponible | Extraccion estructurada generica | Variable | Hugging Face |
+
+La comparativa mas directa es con el propio modelo base: el adaptador mejora la tasa de acierto en la tarea del 27 al 73 y en la categoria de finanzas personales del 40 al 70, a cambio de especializarse y perder generalidad fuera del dominio de SMS bancarios indios. No se dispone de datos publicados de otros adaptadores especializados en SMS bancarios indios para una comparacion numerica.
 
 ## Limitaciones y advertencias
 
-- El win rate del 48% frente al modelo base indica que el adaptador no mejora de forma consistente al base en la evaluacion publicada; no es un artefacto listo para produccion.
-- El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha, lo que apunta a un experimento reciente sin validacion externa.
-- La licencia es `other`, sin texto de licencia especificado en la informacion disponible; es necesario revisar los terminos antes de cualquier uso comercial.
-- El campo de idiomas declara unicamente `en`, pese a que la tarea objetivo son SMS bancarios indios, que pueden incluir transliteraciones o texto en otros idiomas; el soporte real para esos casos no esta documentado.
-- No se documenta la longitud de contexto efectiva ni el comportamiento del adaptador con entradas largas.
-- Riesgo de alucinacion en la extraccion de campos: al ser un modelo de 2B ajustado con SFT y sin datos de evaluacion de precision por campo, no hay garantia de exactitud en importes, fechas o comercios.
-- El adaptador se guarda en FP32, lo que incrementa ligeramente el espacio frente a un guardado en BF16, aunque el impacto es pequeno dado el tamano del repositorio.
-- No hay informacion sobre sesgos, datos de entrenamiento mas alla de la distribucion de dominio, ni sobre el proceso de filtrado del dataset.
+- Entrenado exclusivamente con mensajes sinteticos; los formatos reales de SMS bancarios cambian con el tiempo y pueden incluir patrones no cubiertos por el dataset.
+- Los campos `category` y `channel` se infieren a partir del texto y pueden ser incorrectos cuando el mensaje es ambiguo.
+- No es un detector de fraude ni de OTP: solo estructura lo que el mensaje dice. No debe alimentarse con OTP reales ni numeros de cuenta completos en registros de produccion.
+- Solo soporta ingles e Hinglish; otras lenguas indias quedan fuera del alcance.
+- El modelo base es multimodal imagen+texto; cargarlo con la clase de texto de `transformers` deja los pesos LoRA a cero sin aviso, lo que produce salidas incorrectas silenciosamente.
+- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el tratamiento de datos financieros personales recae en el integrador.
+- No hay datos publicados sobre longitud de contexto efectiva, cuantizaciones soportadas ni rendimiento en benchmarks estandar.
+- El modelo tiene 37 descargas y 0 likes en Hugging Face, lo que indica que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kewalb/adaption_indian_bank_sms_parsing
+- Modelo en Hugging Face: https://huggingface.co/Kewalb/adaption_indian_bank_sms_parsing
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Adaption Labs (AutoScientist): https://adaptionlabs.ai
+- Adaption (plataforma usada para dataset y entrenamiento): no disponible
+- Repositorio de codigo de evaluacion (`eval.py`, `score_bank_sms_parser.ipynb`): no disponible como URL independiente; se menciona en la model card del repositorio de Hugging Face
+- Paper o blog tecnico: no disponible

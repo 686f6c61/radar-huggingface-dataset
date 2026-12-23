@@ -2,56 +2,58 @@
 
 ## Resumen
 
-LDLM 1.3B r8 control-anneal-s1337 es un modelo de lenguaje de difusión enmascarada (masked diffusion LM) con arquitectura de transformer recurrente en profundidad (looped transformer), desarrollado por el usuario carry-looped-diffusion. Se trata del brazo de control de un experimento de ablación sobre self-conditioning: parte del mismo checkpoint padre que su modelo gemelo `ldlm-1.3b-scmdm-concat-anneal-s1337` y entrena exactamente los mismos 5.851 pasos adicionales con la misma semilla, diferenciándose únicamente en que este no incorpora SCMDM self-conditioning.
+LDLM 1.3B r8 control-anneal-s1337 es un modelo de lenguaje de difusión enmascarada (masked diffusion LM) de 1.339.869.696 parámetros únicos, desarrollado por el usuario carry-looped-diffusion como artefacto de investigación. Se trata del brazo de control de una ablación de self-conditioning: un transformer con bucle (looped transformer) de profundidad recurrente media 8, con 8 bloques de preludio, 8 recurrentes y 8 de coda, que ha sido afinado (anneal) sobre una mezcla con un 50,1 % de tokens de matemáticas.
 
-El modelo tiene 1.339.869.696 parámetros únicos en fp32 y una profundidad efectiva de 24 capas organizadas en 8 de preludio, 8 recurrentes y 8 de coda, con recurrencia media de 8. El ajuste final (anneal) se realizó sobre un corpus con un 50,1 % de tokens de matemáticas (OpenMathInstruct-2 intercalado con FineWeb-Edu y Nemotron), lo que eleva su rendimiento en GSM8K-CoT de 5,00 a 16,60 puntos (carry off) y de 6,52 a 23,58 (carry on).
+El modelo no es un LM causal de izquierda a derecha, sino un modelo de difusión enmascarada con `causal=False`, orientado a la pipeline `fill-mask`. Su relevancia radica en que sirve de línea base emparejada para medir el efecto del self-conditioning SCMDM en modelos de difusión con bucle, y en que documenta el efecto de una anneal de matemáticas sobre un checkpoint preentrenado (el padre sin anneal puntúa 5,00 con carry off y 6,52 con carry on en GSM8K-CoT, frente a 16,60 y 23,58 de este modelo).
 
-Es relevante como artefacto de investigación para estudiar el efecto del self-conditioning en modelos de difusión con profundidad recurrente, y como referencia cuantitativa del impacto de un anneal de dominio matemático. No es un modelo de producto: carece de instruction tuning, alineamiento o trabajo de seguridad.
+Es un artefacto estrictamente de investigación: sin instruction tuning, sin alineación ni trabajo de seguridad, con una sola semilla y con requisitos de carga no estándar (no funciona con `transformers` ni con el Parcae upstream).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (masked diffusion LM), 8 preludio / 8 recurrentes / 8 coda, recurrencia media 8 |
-| Parametros totales | 1.339.869.696 (únicos, fp32) |
+| Arquitectura | Looped transformer (masked diffusion LM), config `parcae-xlarge-1_3b`; 8 prelude / 8 recurrent / 8 coda, recurrencia media 8 |
+| Parametros totales | 1.339.869.696 únicos (1,3 B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible (pesos publicados en fp32) |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (con obligaciones de atribución por los datos de entrenamiento) |
-| Formato de pesos | `pytorch_model.bin` (fp32) + `config.json` + tokenizer (`tokenizer.json`, `token_bytes.pt`, vocab 32769, padded a 32832) |
+| Licencia | MIT |
+| Formato de pesos | `pytorch_model.bin` (fp32) + `config.json`; tokenizer `tokenizer.json` y `token_bytes.pt`, vocabulario 32769 (padded a 32832) |
 
-Especificaciones adicionales de arquitectura: `parcae-xlarge-1_3b`, `n_embd` 1536, 12 cabezas, dimensión intermedia 6144, RMSNorm, activación ReLU², RoPE, QK-norm activado, embeddings atados, sin biases, profundidad media de backprop 4, muestreo `poisson-truncated-full`, inyección `diagonal` y estado `like-init`. `causal` es `False`.
+Otras especificaciones de arquitectura declaradas: `n_embd` 1536, 12 cabezas, dimensión intermedia 6144, RMSNorm, activación ReLU², RoPE, QK-norm activado, embeddings atados (tied), sin biases, profundidad media de backprop 4, muestreo `poisson-truncated-full`, inyección `diagonal` e inicialización de estado `like-init`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con profundidad recurrente (looped) que opera como modelo de difusión enmascarada, no como LM causal de izquierda a derecha. La red se divide en tres bloques de 8 capas (preludio, recurrente y coda); el bloque recurrente se ejecuta repetidamente hasta una profundidad media de 8 iteraciones, con una profundidad media de retropropagación de 4. La inyección de estado es diagonal y el estado inicial sigue el esquema `like-init`. No hay normalización en la ruta recurrente, por lo que el radio del estado es un punto fijo emergente y crece con las iteraciones.
+El modelo es un transformer con bucle de profundidad recurrente: el mismo bloque se aplica repetidamente (recurrencia media 8, con 8 bloques de preludio y 8 de coda alrededor), y se entrena como modelo de difusión enmascarada en lugar de como LM autorregresivo. La configuración incluye `causal=False`, lo cual es crítico: construir la config por nombre en lugar de cargar la enviada en el repo hace que `causal` tome el valor por defecto `True` y el modelo se ejecute como LM causal, degradando el rendimiento sin lanzar ningún error.
 
-El preentrenamiento se hereda sin cambios del padre `ldlm-1.3b-r8-mix2-packed` hasta el paso 192.512. El anneal de este modelo cubre 5.851 pasos (192.512 → 198.363), 3,07 B de tokens, con semilla 1337, batch de 256 secuencias (micro 8), optimizador Muon + AdamW (AdamW lr 6e-3, Muon lr 8e-3 en pico), schedule trapezoidal con 50 % de cooldown y 0 pasos de warmup, y schedule de recurrencia lineal. El corpus `midtrain-premix-omi50` intercala 5 documentos mix2 por cada 3 de OpenMathInstruct-2 (1.817.210 y 1.090.326 documentos respectivamente), con un 50,1 % de tokens de matemáticas sobre unos 4,0 B de tokens; OpenMathInstruct-2 se repite aproximadamente 8 veces sobre sus documentos únicos. `mix2` es `mix2-fwe80-nem20-195b`: 80 % FineWeb-Edu y 20 % Nemotron. No se ha documentado RLHF ni DPO.
+El preentrenamiento se hereda sin cambios del checkpoint padre `ldlm-1.3b-r8-mix2-packed` hasta el paso 192.512. Este modelo solo difiere en la anneal final: 5.851 pasos adicionales (192.512 → 198.363), 3,07 B de tokens, sobre el corpus `midtrain-premix-omi50`, con semilla 1337, batch de 256 secuencias (micro 8), optimizador Muon + AdamW (AdamW lr 6e-3, Muon lr 8e-3 en pico), schedule trapezoidal con 50 % de cooldown y 0 pasos de warmup, y schedule de recurrencia lineal.
+
+El corpus de anneal intercala 5 documentos de `mix2` por cada 3 documentos de OpenMathInstruct-2 (1.817.210 y 1.090.326 documentos respectivamente), lo que da una cuota del 50,1 % de tokens de matemáticas sobre unos 4,0 B de tokens; OpenMathInstruct-2 se repite aproximadamente 8 veces sobre sus documentos únicos en este presupuesto. `mix2` es `mix2-fwe80-nem20-195b`: 80 % FineWeb-Edu y 20 % Nemotron.
 
 ## Capacidades
 
 - Generación de texto mediante denoising iterativo (difusión enmascarada), no mediante decodificación autorregresiva.
-- Razonamiento matemático y resolución de problemas aritméticos de varios pasos, reforzado por el anneal sobre OpenMathInstruct-2.
-- Relleno de huecos (pipeline `fill-mask`), al ser un modelo de difusión enmascarada.
-- Ejecución con profundidad de recurrencia configurable por llamada (`S`), con puntos de operación distintos según se active o no el *carry* de estado entre pasos de denoising.
-- No dispone de tool calling ni function calling documentados.
-- No dispone de soporte de agentes ni de razonamiento multi-paso con herramientas.
-- Capacidades multilingües no documentadas (idiomas no disponibles en la ficha).
-- No dispone de visión, audio ni modo de razonamiento explícito.
+- Razonamiento matemático con cadena de pensamiento (GSM8K-CoT), principal dominio reforzado por la anneal.
+- Relleno de máscaras (pipeline `fill-mask`).
+- Estado de bucle transportable entre pasos de denoising (carry on / carry off), configurable por llamada.
+- Profundidad de recurrencia `S` configurable por llamada (el valor entrenado es S=8).
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre self-conditioning en modelos de difusión: este checkpoint es el brazo de control exacto para comparar el efecto de SCMDM frente a `ldlm-1.3b-scmdm-concat-anneal-s1337`, ambos derivados del mismo paso 192.512 del padre y entrenados con la misma semilla y datos.
-- Evaluación del impacto de un anneal de dominio matemático: comparar sus 16,60 / 23,58 puntos en GSM8K-CoT frente a los 5,00 / 6,52 del padre no annealed permite cuantificar el efecto del anneal (aproximadamente 12–17 puntos) en un protocolo fijo.
-- Estudio de la convención de *carry* y de la profundidad `S`: como `S` y el carry se fijan por llamada y no están grabados en el checkpoint, sirve para medir la sensibilidad del modelo a estos hiperparámetros de inferencia (unos 7 puntos de diferencia entre carry on y carry off).
-- Banco de pruebas de infraestructura de inferencia para modelos de difusión: permite validar pipelines de denoising iterativo, integración con `parcae_lm` y manejo correcto de `causal=False` en configuraciones de despliegue.
-- Análisis de estabilidad de estado recurrente: al no existir normalización en la ruta recurrente, es útil para estudiar el crecimiento del radio de estado a lo largo de las iteraciones y sus efectos en la calidad de la generación.
-- Generación de soluciones matemáticas en modo few-shot (8-shot, 256 pasos de generación) como referencia de línea base para experimentos posteriores de alineamiento o instruction tuning sobre esta familia de modelos.
+- Investigación en modelos de difusión de lenguaje: el modelo sirve como brazo de control emparejado para medir el efecto del self-conditioning SCMDM frente al checkpoint `ldlm-1.3b-scmdm-concat-anneal-s1337`, ya que ambos parten del mismo padre y entrenan los mismos 5.851 pasos con la misma semilla.
+- Reproducción de resultados de GSM8K-CoT: permite replicar el protocolo 8-shot sobre 1319 ítems con 256 pasos de generación y S=8, comparando las dos convenciones de carry.
+- Estudio del efecto de la anneal de matemáticas: comparando contra el padre sin anneal (5,00 / 6,52) se aísla la contribución de los 3,07 B de tokens de anneal, estimada en 12-17 puntos.
+- Análisis de la dinámica del estado recurrente: al no haber normalización en el camino recurrente, el radio de estado es un punto fijo emergente, lo que permite estudiar el crecimiento del estado a lo largo de las iteraciones.
+- Evaluación de la convención de carry: el modelo permite medir la diferencia entre carry on y carry off (unos 7 puntos en este checkpoint) como variable de operación independiente del checkpoint.
+- Experimentos de ablación de profundidad: al fijarse `S` por llamada y no en el checkpoint, se puede evaluar el comportamiento con profundidades distintas de la entrenada (S=8).
+- Banco de pruebas para infraestructura de inferencia no estándar: útil para validar loaders y samplers de denoising del repositorio `carry-looped-diffusion`.
 
 ## Benchmarks y rendimiento
 
-GSM8K-CoT, 8-shot, 1.319 ítems, 256 pasos de generación, S=8 (profundidad entrenada):
+GSM8K-CoT, 8-shot, 1319 ítems, 256 pasos de generación, S=8 (la profundidad entrenada). "Carry" indica si el estado del bucle se transporta entre pasos de denoising.
 
 | Modelo | Carry off | Carry on |
 |---|---|---|
@@ -60,41 +62,43 @@ GSM8K-CoT, 8-shot, 1.319 ítems, 256 pasos de generación, S=8 (profundidad entr
 | Δ (scmdm − control) | +4,55 | +1,44 |
 | Padre sin anneal (referencia) | 5,00 | 6,52 |
 
-No se adjunta test de significación al Δ: los ficheros de resultados solo registran precisión agregada, no corrección por ítem, por lo que no puede calcularse un test pareado. Los valores +4,55 y +1,44 son estimaciones puntuales de una sola semilla. No se han publicado otros resultados de benchmarks en la información disponible.
+No hay test de significación asociado a la fila Δ: los ficheros de resultados de estas dos celdas solo registran precisión agregada, no corrección por ítem, por lo que no se puede calcular el test pareado que daría un p-valor. Los valores +4,55 y +1,44 deben tratarse como estimaciones puntuales de una sola semilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 5,4 GB solo para pesos (1.339.869.696 parámetros × 4 bytes), más overhead de activaciones y del bucle recurrente; el tamaño del repositorio es de 5,4 GB.
-- No se han publicado requisitos de VRAM para cuantizaciones (no hay versiones GGUF ni cuantizadas en el repositorio).
-- GPU recomendadas: no disponible en la documentación; el ejemplo de carga usa `device="cuda"`.
-- Compatibilidad con GPU de consumo: no confirmada; por tamaño de pesos en fp32 cabría en GPUs con 8 GB o más, pero no hay datos publicados de latencia ni de memoria pico.
-- Opciones de despliegue: exclusivamente mediante el codebase `parcae_lm` (`parcae_lm.from_pretrained`). No es un modelo de `transformers`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia, los pesos se publican en fp32 (1,34 B de parámetros, repo de 5,4 GB), lo que implica del orden de 5,4 GB solo para pesos en fp32.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible; no se documentan cuantizaciones ni formatos GGUF.
+- Opciones de despliegue: no es un modelo `transformers` ni carga con el Parcae upstream (su clase de config no tiene campo `causal` y lanza `TypeError` con este `config.json`). Es necesario clonar `github.com/sdi1100041/carry-looped-diffusion`, añadirlo al `PYTHONPATH` y cargar con `parcae_lm.from_pretrained(..., device="cuda")`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | GSM8K-CoT (carry off / on) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ldlm-1.3b-control-anneal-s1337 (este) | 1,34 B | No disponible | 16,60 / 23,58 | MIT | Hugging Face, librería `parcae_lm` |
-| ldlm-1.3b-scmdm-concat-anneal-s1337 | 1,34 B (misma familia) | No disponible | 21,15 / 25,02 | MIT | Hugging Face, librería `parcae_lm` |
-| ldlm-1.3b-r8-mix2-packed (padre, sin anneal) | 1,34 B (misma familia) | No disponible | 5,00 / 6,52 | MIT | Hugging Face, librería `parcae_lm` |
+| ldlm-1.3b-control-anneal-s1337 (este) | 1,34 B | No disponible | 16,60 / 23,58 | MIT | Hugging Face, carga vía `parcae_lm` |
+| ldlm-1.3b-scmdm-concat-anneal-s1337 | 1,34 B (mismo padre) | No disponible | 21,15 / 25,02 | No disponible | Hugging Face |
+| ldlm-1.3b-r8-mix2-packed (padre sin anneal) | 1,34 B | No disponible | 5,00 / 6,52 | No disponible | Hugging Face |
 
-No se dispone de comparativas con modelos de difusión enmascarada de otros autores en la información proporcionada.
+Los tres comparten arquitectura y padre; las diferencias son la anneal de matemáticas (padre frente a los dos hijos) y la presencia de self-conditioning SCMDM (scmdm-concat frente a este control).
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación, no un producto: sin instruction tuning, sin trabajo de seguridad y sin alineamiento.
-- Anneal intensivo en dominio matemático con OpenMathInstruct-2 repetido unas 8 veces; las mejoras son estrechas y el comportamiento en dominio general no se ha medido ampliamente.
-- Una sola semilla: la ventaja del brazo gemelo con SCMDM no está demostrada como significativa con los ficheros disponibles.
-- No hay normalización en la ruta recurrente; el radio del estado es un punto fijo emergente y se espera que crezca con las iteraciones.
-- Riesgo de configuración silenciosa: construir la config por nombre en lugar de cargar el `config.json` publicado deja `causal=True` por defecto, carga con 0 claves faltantes y 0 inesperadas, y ejecuta el modelo como LM causal, degradándolo sin lanzar error. Hay que cargar siempre con `from_pretrained`.
-- Los números de rendimiento dependen de `S` y del modo *carry*: sin declarar ambos, cualquier cifra carece de sentido. Ninguno de los brazos tiene embedding carry entrenado, por lo que ese interruptor es un no-op.
-- Obligaciones de atribución por datos: OpenMathInstruct-2 (NVIDIA) es CC-BY-4.0 y FineWeb-Edu es ODC-By 1.0; quien redistribuya los pesos o derivados debe mantener ese crédito. El componente Nemotron está sujeto a los términos de NVIDIA.
-- La arquitectura procede del codebase Parcae (MIT, (c) 2026 Hayden Prairie), pero estos pesos no son una release oficial de Parcae.
-- Riesgo de alucinación y sesgos: no evaluados en la documentación disponible.
+- Artefacto de investigación, no un producto: sin instruction tuning, sin trabajo de seguridad y sin alineación.
+- Anneal de dominio matemático muy agresivo, con OpenMathInstruct-2 repetido unas 8 veces: se espera que las ganancias sean estrechas y que el comportamiento en dominio general se haya desplazado; esto no se ha medido en amplitud.
+- Una sola semilla (1337); la ventaja del brazo compañero no se ha demostrado significativa con estos ficheros.
+- No hay normalización en el camino recurrente: el radio de estado es un punto fijo emergente y se espera que el estado del bucle crezca con las iteraciones.
+- Riesgo de carga silenciosamente incorrecta: si se construye la config por nombre en lugar de usar `from_pretrained`, `causal` toma el valor `True`, el modelo carga con 0 claves faltantes y 0 inesperadas y se ejecuta como LM causal, degradando el rendimiento sin error. Esto ya ha invalidado mediciones en esta familia de checkpoints.
+- Los números del modelo no son interpretables sin declarar `S` y la convención de carry, ya que ambos se fijan por llamada y no están en el checkpoint. Ninguno de los dos brazos tiene embedding carry entrenado, por lo que el interruptor de embedding carry es un no-op.
+- Restricciones de licencia: los pesos son MIT, pero el corpus de anneal incluye OpenMathInstruct-2 (CC-BY-4.0, requiere atribución) y FineWeb-Edu (ODC-By 1.0, también con atribución); el componente Nemotron está sujeto a los términos de NVIDIA. Cualquier redistribución de los pesos o derivados debe mantener esa atribución.
+- La arquitectura proviene del código Parcae upstream (MIT, (c) 2026 Hayden Prairie); estos pesos se entrenaron de forma independiente y no son una release oficial de Parcae.
+- Sesgos conocidos, riesgo de alucinación y limitaciones de idioma: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/carry-looped-diffusion/ldlm-1.3b-control-anneal-s1337
-- Modelo gemelo con SCMDM: https://huggingface.co/carry-looped-diffusion/ldlm-1.3b-scmdm-concat-anneal-s1337
+- Modelo en Hugging Face: https://huggingface.co/carry-looped-diffusion/ldlm-1.3b-control-anneal-s1337
+- Brazo compañero (scmdm-concat): https://huggingface.co/carry-looped-diffusion/ldlm-1.3b-scmdm-concat-anneal-s1337
 - Checkpoint padre: https://huggingface.co/carry-looped-diffusion/ldlm-1.3b-r8-mix2-packed
+- Código (loaders, sampler, carry de estado, harness de evaluación): https://github.com/sdi1100041/carry-looped-diffusion
+- Parcae upstream: https://github.com/sandyresearch/parcae
+- Paper: https://arxiv.org/abs/2612.24815

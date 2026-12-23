@@ -2,95 +2,117 @@
 
 ## Resumen
 
-`PiXelManKao/act_r123b_r5` es un checkpoint de politica robótica basado en ACT (Action Chunking with Transformers) entrenado para la tarea simulada de apilado de vasos (*cup stacking*). Lo publica el usuario PiXelManKao dentro de un proyecto de curso de IA física, y deriva por ajuste fino del checkpoint R4 C del mismo autor. El modelo consume imágenes de cámara frontal y de muñeca junto con nueve posiciones articulares, y produce ocho componentes de acción por consulta, con un horizonte de chunk de 100 pasos y ensamblado temporal con coeficiente 0,01.
+ACT R5 (`PiXelManKao/act_r123b_r5`) es un checkpoint de politica robotica basado en la arquitectura ACT (Action Chunking Transformer) de LeRobot, desarrollado por PiXelManKao para la tarea simulada de apilar vasos (*cup stacking*). El modelo recibe imagenes frontales y de muneca junto con nueve posiciones articulares y produce ocho componentes de accion, con un tamano total de 51.673.736 parametros y un repositorio de 0,2 GB en formato safetensors.
 
-No es un modelo de lenguaje: es una política de imitación para control robótico en simulación (Isaac Sim 5.1.0, LeRobot 0.4.4), con 51.673.736 parámetros en pesos safetensors y un repositorio de 0,2 GB. Su relevancia es acotada pero concreta: documenta un proceso de selección de checkpoint entre variantes (C, D y E) con auditoría reproducible y una tasa de éxito del 97,56 % sobre 450 episodios de validación final, además de una latencia media de 52,18 ms por lote que queda por encima del presupuesto de tiempo real a 60 Hz.
+El checkpoint E es el resultado de afinar, durante 5.000 actualizaciones, el checkpoint C del modelo base R4 sobre un conjunto de 538 + 9 + 20 demostraciones simuladas en Isaac Sim 5.1.0 con LeRobot 0.4.4. Su relevancia radica en que documenta de forma exhaustiva y reproducible una evaluacion en simulacion con 488/500 episodios exitosos (97,6 %) en diez semillas distintas, incluyendo auditorias, logs de rollout y videos.
 
-## Especificaciones técnicas
+No es un modelo de lenguaje: es una politica de imitacion para control robotico en simulacion, por lo que las filas de la ficha relativas a idiomas, contexto o tool calling no aplican y se marcan como no disponibles.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), política de imitación con codificador visual y decodificador de acciones |
-| Parámetros totales | 51.673.736 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (horizonte de chunk de 100 pasos de acción; una acción por consulta) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
+| Arquitectura | ACT (Action Chunking Transformer) sobre LeRobot |
+| Parametros totales | 51.673.736 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de observacion: chunk de 100 pasos de accion) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de politica robotica, no de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería `lerobot`) |
+| Formato de pesos | safetensors |
+| Libreria | lerobot |
+| Tamano del repositorio | 0,2 GB |
+| Modelo base | PiXelManKao/act_r123b_r4 (checkpoint C) |
+| Entradas | imagenes frontal y de muneca + 9 posiciones articulares |
+| Salidas | 8 componentes de accion |
+| Chunk size | 100 |
+| Coeficiente de temporal ensembling | 0,01 |
+| SHA-256 de pesos | 96d1f797e7a7fb7dfcca9c67c04d0230fa8ad2f7258925a923e5de79ca6cdbb3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ACT: una política de imitación que codifica observaciones visuales (imagen frontal e imagen de muñeca) y el estado propioceptivo (nueve posiciones articulares) para predecir secuencias de acciones (*action chunks*) de 100 pasos. En inferencia se emite una acción por consulta y se aplica ensamblado temporal con coeficiente 0,01. El checkpoint distribuido corresponde a la variante E, seleccionada por el "Group 8" para la tarea pública de apilado de vasos.
+La arquitectura es ACT (Action Chunking Transformer): un transformer que predice un bloque (*chunk*) de 100 acciones futuras a partir de las observaciones visuales (vista frontal y de muneca) y del estado articular (9 posiciones). En inferencia se ejecuta una accion por consulta con *temporal ensembling* de coeficiente 0,01.
 
-El entrenamiento parte de R4 C y realiza 5.000 actualizaciones con un optimizador AdamW nuevo, semilla 1000, tamaño de lote 8 y tasa de aprendizaje 1e-6 aplicada también al *backbone*. Los datos provienen de los conjuntos `Qian0203/cup_stacking_r123b`, `PiXelManKao/cup_stacking_r4` y `PiXelManKao/cup_stacking_r5`, con 538 + 9 + 20 demostraciones según el orden de mezcla documentado (alias local `Cody/cup_stacking_r12345`). El entrenamiento se ejecutó con LeRobot 0.4.4 e Isaac Sim 5.1.0 sobre NVIDIA L40S. La política de entrenamiento usa 100 pasos de acción y no aplica ensamblado temporal; los archivos `train_config.json` y `config_training.json` conservan los ajustes. Se documenta también la variante D (continuación de C durante las mismas actualizaciones sobre 547 episodios), pero solo se distribuyen los pesos de E. El SHA-256 de los pesos de E es `96d1f797e7a7fb7dfcca9c67c04d0230fa8ad2f7258925a923e5de79ca6cdbb3`.
+El entrenamiento parte del checkpoint C de `PiXelManKao/act_r123b_r4` y realiza 5.000 actualizaciones con optimizador AdamW nuevo, semilla 1000, batch de 8 y learning rate 1e-6 aplicado tambien al backbone. Los datos proceden del conjunto fusionado `Cody/cup_stacking_r12345` (alias local), con 538 + 9 + 20 demostraciones recogidas en Isaac Sim 5.1.0 sobre LeRobot 0.4.4 con una NVIDIA L40S. La politica de entrenamiento usa 100 pasos de accion y no aplica temporal ensembling. Se documentan tambien el checkpoint D (continuacion de C sobre 547 episodios, SHA-256 e7244953a9777546efbca36d165540579a60a4cf1573e4e59a0bdc5d8d810177), aunque solo se distribuyen los pesos de E y no se incluye estado del optimizador.
 
 ## Capacidades
 
-- Control robótico por imitación en simulación para la tarea de apilado de vasos.
-- Fusión de dos vistas visuales (cámara frontal y cámara de muñeca) con estado propioceptivo de nueve posiciones articulares.
-- Predicción de chunks de acción de 100 pasos con ensamblado temporal (coeficiente 0,01).
-- Ejecución de transferencias laterales largas del vaso azul, con éxito del 12/17 en el subconjunto "near-side long transfers" frente a 231/233 en el resto.
-- Inferencia sincronizada por lotes compatible con el flujo de evaluación de LeRobot (`eval/cup_stacking_eval.py`).
-- No dispone de generación de texto, razonamiento simbólico, tool calling, capacidades multilingües ni modo de pensamiento.
+- Control robotico por imitacion en simulacion: apilar vasos a partir de observaciones visuales y estado articular.
+- Prediccion de chunks de accion de 100 pasos con ejecucion de una accion por consulta y temporal ensembling.
+- Fusion de dos vistas de camara (frontal y de muneca) con 9 posiciones articulares como entrada.
+- Generalizacion a variaciones de posicion inicial, iluminacion e instrucciones dentro del dominio cubierto por la evaluacion (16/16 en ambas rejillas de posicion, 9/9 en iluminacion, 353 referencias de nombre y 214 de color verificadas).
+- No dispone de generacion de texto, razonamiento simbolico, tool calling, capacidades de agente ni soporte multilingue.
 
 ## Casos de uso
 
-- Evaluación reproducible de políticas de imitación: el repositorio incluye scripts (`group/r5/score.py`, `group/r5/final/analyze.py`) y registros JSONL para reproducir las métricas de éxito sobre 450 episodios, útil como referencia metodológica en cursos o proyectos de robótica.
-- Apilado de vasos en simulación como banco de pruebas: sirve para comparar variantes de checkpoint (C, D, E) bajo el mismo protocolo de evaluación con cuatro entornos y 50 episodios por ejecución.
-- Estudio de latencia y presupuesto de control en tiempo real: con 52,18 ms de media por lote (p95 60,12 ms) frente a un presupuesto de 60 Hz, el modelo permite analizar cuellos de botella de inferencia antes de desplegar en hardware.
-- Análisis de fallos en manipulación de precisión: la métrica exige desplazamiento horizontal dentro de 2 cm y elevación del vaso azul de 8–10 cm en 20 segundos simulados, lo que permite estudiar modos de fallo en transferencias largas.
-- Integración en pipelines de LeRobot: al usar `lerobot` como librería y safetensors como formato, puede cargarse en flujos existentes de entrenamiento e inferencia de políticas ACT.
-- Generación de datos sintéticos de demostración: el modelo puede ejecutar rollouts en Isaac Sim para ampliar conjuntos de demostraciones o validar recompensas de tareas de apilado.
+- Evaluacion de politicas de imitacion en simulacion: usar el checkpoint como referencia reproducible para comparar variantes de ACT (C, D, E) con los JSONL de comparacion incluidos en `validation/comparison/results`.
+- Transferencia de politicas a robot real como punto de partida: los pesos safetensors y el `config.json` raiz permiten cargar la politica en LeRobot y evaluar su comportamiento antes de desplegar en hardware.
+- Investigacion en aprendizaje por imitacion: el repositorio incluye perdidas de entrenamiento cada 100 pasos, tablas de recogida de datos y configuraciones de control, utiles para estudiar el efecto de afinar desde un checkpoint previo con learning rate bajo.
+- Benchmark de tareas de manipulacion: la tarea de apilar vasos con criterios de exito medibles (offset horizontal <= 2 cm, vaso azul 8-10 cm mas alto en 20 s simulados) sirve como banco de pruebas estandarizado.
+- Analisis de robustez y generalizacion: los diez seeds y los logs de rollout permiten estudiar variabilidad entre episodios y modos de fallo (los siete timeouts frescos ocurrieron cerca del robot; las transferencias largas en el lado cercano lograron 12/17 frente a 231/233 en el resto).
+- Docencia y reproduccion de experimentos: el proyecto incluye codigo de evaluacion (`eval/cup_stacking_eval.py`), scripts de analisis y un visor de LeRobot para inspeccionar las demostraciones de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluación con `eval/cup_stacking_eval.py`, cuatro entornos, 50 episodios por ejecución; éxito si cada desplazamiento horizontal queda dentro de 2 cm y el vaso azul sube 8–10 cm en 20 segundos simulados):
+Resultados publicados en simulacion (4 entornos, 50 episodios por ejecucion; exito si cada offset horizontal esta dentro de 2 cm y el vaso azul queda 8-10 cm mas alto en 20 s simulados):
 
-| Evaluación | Episodios exitosos | Tasa |
+| Evaluacion | Episodios exitosos | Tasa |
 |---|---:|---:|
-| Comparación de equipos, semilla 42 | 49/50 | 98,0 % |
-| Semillas iniciales 42–44, 46–47 | 245/250 | 98,0 % |
-| Semillas nuevas 48–52 tras congelar E | 243/250 | 97,2 % |
-| Dos repeticiones de semillas 42 y 46 | 196/200 | 98,0 % |
-| Validación final incluyendo repeticiones | 439/450 | 97,56 % |
-| Diez semillas distintas, primera ejecución | 488/500 | 97,6 % |
+| Comparacion de equipos, seed 42 | 49/50 | 98,0 % |
+| Seeds iniciales 42-44, 46-47 | 245/250 | 98,0 % |
+| Seeds frescos 48-52 tras congelar E | 243/250 | 97,2 % |
+| Dos repeticiones de seeds 42 y 46 | 196/200 | 98,0 % |
+| Validacion final con repeticiones | 439/450 | 97,56 % |
+| Diez seeds distintos, primera ejecucion | 488/500 | 97,6 % |
 
-Las filas se solapan. Los episodios exitosos promediaron 9,08 segundos simulados. La latencia media sincronizada de la política fue de 52,18 ms por lote (p95 de 60,12 ms), por encima del presupuesto de tiempo real a 60 Hz. En transferencias laterales largas del lado cercano, E logró 12/17 frente a 231/233 en el resto. No se han publicado resultados de benchmarks en la información disponible más allá de estas métricas de tarea.
+Primeras ejecuciones por seed (resueltos sobre 50):
+
+| Seed | 42 | 43 | 44 | 46 | 47 | 48 | 49 | 50 | 51 | 52 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Resueltos / 50 | 49 | 49 | 49 | 49 | 49 | 48 | 48 | 50 | 49 | 48 |
+| Porcentaje | 98 | 98 | 98 | 98 | 98 | 96 | 96 | 100 | 98 | 96 |
+
+Otras metricas registradas: los episodios exitosos promediaron 9,08 segundos simulados; la latencia sincronizada de la politica fue de 52,18 ms por batch de media (p95 60,12 ms), por encima de un presupuesto de tiempo real de 60 Hz. En una grabacion posterior del seed 42 se obtuvo 50/50, pero ese registro no se aislo como factor causal y queda excluido de los agregados; la puntuacion original del seed 42 sigue siendo 49/50.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros en safetensors y un repositorio de 0,2 GB, la huella de pesos es reducida, pero el consumo real depende del renderizado de Isaac Sim y de los búferes de observación.
-- GPU de entrenamiento documentada: NVIDIA L40S.
-- GPU recomendadas: no disponible; el entrenamiento se realizó en L40S y la inferencia se midió en el mismo entorno de simulación.
-- Cabe en GPU de consumo: no disponible (no se documenta prueba en RTX 4090 u otras).
-- Opciones de despliegue: LeRobot 0.4.4 con Isaac Sim 5.1.0; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput: 52,18 ms de media por lote sincronizado, p95 de 60,12 ms; no se documenta throughput en episodios por segundo.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 51,7 millones de parametros en safetensors (fp32 ~207 MB, fp16/bf16 ~103 MB) el peso cabe holgadamente en cualquier GPU consumer, aunque el consumo real depende del runtime de LeRobot y de los buffers de observacion.
+- GPU empleada en entrenamiento: NVIDIA L40S.
+- GPU recomendadas: no se especifican; por tamano del modelo, cualquier GPU con al menos unos pocos GB de VRAM es suficiente para inferencia.
+- Cabe en GPU consumer: si, por el tamano de los pesos; no hay datos publicados de latencia en GPU consumer.
+- Opciones de despliegue: LeRobot 0.4.4 (libreria declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de politica.
+- Latencia y throughput: 52,18 ms por batch de media y p95 de 60,12 ms en la configuracion de evaluacion (sincronizada, 4 entornos), por encima del presupuesto de 60 Hz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `PiXelManKao/act_r123b_r5` (E) | 51.673.736 | chunk de 100 pasos | 97,56 % en 450 episodios | no disponible | Hugging Face, 0 descargas |
-| `PiXelManKao/act_r123b_r4` (C) | no disponible | no disponible | no disponible en la información | no disponible | Hugging Face (modelo base) |
-| Variante D (misma familia) | no disponible | no disponible | no disponible en la información | no disponible | No distribuida; solo se documenta su SHA-256 |
+| ACT R5 (este) | 51.673.736 | Cup stacking simulado | 488/500 (97,6 %) en 10 seeds | no disponible | Hugging Face (31 descargas) |
+| ACT R4 checkpoint C (`PiXelManKao/act_r123b_r4`) | no disponible | Cup stacking simulado | no disponible en esta ficha | no disponible | Hugging Face (modelo base) |
+| ACT R4 checkpoint D | no disponible | Cup stacking simulado | no disponible en esta ficha | no disponible | Solo configuracion de control; pesos no distribuidos |
 
-No se han identificado en la información disponible otros modelos comparables de la misma categoría (políticas ACT para apilado de vasos en simulación).
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo específico de una única tarea simulada (apilado de vasos); no generaliza a otras tareas de manipulación sin reentrenamiento.
-- Rendimiento degradado en transferencias laterales largas del lado cercano: 12/17 frente a 231/233 en el resto de episodios.
-- Latencia media de 52,18 ms por lote y p95 de 60,12 ms superan el presupuesto de 60 Hz, lo que impide control en tiempo real estricto sin optimización.
-- Todas las métricas provienen de simulación (Isaac Sim 5.1.0); no hay validación en hardware físico.
-- Licencia no disponible: no puede asumirse uso comercial sin confirmación del autor.
-- Repositorio con 0 descargas y 0 likes; no hay evidencia de uso comunitario ni mantenimiento.
-- No se distribuye estado del optimizador ni la variante D, lo que limita la reproducibilidad completa del proceso de selección.
-- El contenido de la model card proviene del autor y no ha sido verificado de forma independiente.
+- Dominio muy restringido: solo se ha evaluado en la tarea simulada de apilar vasos; no hay evidencia de transferencia a robot real ni a otras tareas.
+- Tasa de exito fuera de cobertura no disponible: la evaluacion clasifico los 500 layouts como cubiertos en los tres ejes, pero no se midio el rendimiento en configuraciones fuera de ese rango.
+- Debilidad en transferencias largas en el lado cercano: 12/17 frente a 231/233 en el resto de episodios.
+- Todos los timeouts frescos (siete) ocurrieron cerca del robot, lo que sugiere un modo de fallo localizado.
+- Latencia por encima del presupuesto de tiempo real de 60 Hz (media 52,18 ms, p95 60,12 ms por batch), relevante para despliegue sincronizado.
+- El resultado 50/50 de la grabacion del seed 42 no se aislo como efecto causal y esta excluido de los agregados; no debe citarse como mejora.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
+- No se incluye estado del optimizador, por lo que no es posible reanudar el entrenamiento exactamente desde este checkpoint.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- Solo se distribuyen los pesos del checkpoint E; los checkpoints D y C no estan incluidos en este repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PiXelManKao/act_r123b_r5
-- Modelo base (R4 C): https://huggingface.co/PiXelManKao/act_r123b_r4/tree/690a2c089f627747fed71a8ebceef8734006b2ee
-- Dataset R5: https://huggingface.co/datasets/PiXelManKao/cup_stacking_r5/tree/8eb4153f51fe3f738b7a759b5b99567d3625fa4a
-- Código, reproducción e interpretación: https://github.com/Qian-0203/physical-ai26-course-project/tree/main/group/r5
+- Modelo en Hugging Face: https://huggingface.co/PiXelManKao/act_r123b_r5
+- Modelo base R4: https://huggingface.co/PiXelManKao/act_r123b_r4
+- Checkpoint C de R4: https://huggingface.co/PiXelManKao/act_r123b_r4/tree/690a2c089f627747fed71a8ebceef8734006b2ee
+- Datos y orden de fusion de R5: https://huggingface.co/datasets/PiXelManKao/cup_stacking_r5/tree/8eb4153f51fe3f738b7a759b5b99567d3625fa4a
+- Logs de rollout: https://huggingface.co/PiXelManKao/act_r123b_r5/tree/main/rollouts
+- Videos de rollout (seed 42): https://huggingface.co/PiXelManKao/act_r123b_r5/tree/main/rollout_videos/seed42
+- Visor LeRobot del dataset R5: https://huggingface.co/spaces/lerobot/visualize_dataset?dataset=PiXelManKao/cup_stacking_r5&episode=0
+- Codigo, reproduccion e interpretacion: https://github.com/Qian-0203/physical-ai26-course-project/tree/main/group/r5

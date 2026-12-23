@@ -2,97 +2,101 @@
 
 ## Resumen
 
-Coherent Base Models es un repositorio unificado de adaptadores PEFT (LoRA) desarrollado por el usuario sylvestris que convierte modelos base preentrenados (Llama-3.1-70B, Llama-3.1-8B, Inkling-2-Mini-Base y Qwen3-8B-Base) en generadores narrativos de largo alcance, sin bucles y con múltiples personajes, evitando el colapso típico que introduce el RLHF/SFT de asistente. El programa abarca las versiones v1 a v7.4 e incluye recetas de coherencia atencional con parámetros eficientes, tokens latentes de planificación `<|beat|>`, entrenamiento unlikelihood sobre ciclos de diálogo de 1.408 tokens en dos rondas y etapas de "gusto literario" en las capas MLP tardías o en el router MoE.
+Coherent Base Models es un repositorio de adaptadores LoRA (formato PEFT) publicados por el usuario sylvestris que agrupa una serie de variantes experimentales orientadas a convertir modelos base preentrenados en generadores de narrativa de largo alcance con múltiples personajes, sin pasar por un proceso de SFT/RLHF de tipo asistente. El programa cubre cuatro backbones distintos: Llama-3.1-70B, Llama-3.1-8B, Inkling-2-Mini-Base y Qwen3-8B-Base, y emplea objetivos de coherencia atencional con alfa fijo (rangos r=16 y r=64), tokens latentes de planificación tipo beat, entrenamiento unlikelihood sobre ciclos de diálogo de 1.408 tokens y etapas de "sello" en capas tardías para preservar un estilo literario concreto.
 
-El modelo estrella es el adaptador sobre Llama-3.1-70B en su variante v7.4, que según la model card obtiene un 95,8% de victorias (46–2, p = 2,02e-11) frente al baseline Llama-3.1-8B V6_matched en evaluaciones ciegas contrabalanceadas con continuaciones de 1.000 tokens. El repositorio ocupa 2,2 GB y se distribuye como adaptadores LoRA en formato safetensors bajo licencia Apache 2.0.
-
-Es relevante porque propone una alternativa técnica a la alineación conversacional estándar: en lugar de SFT/RLHF de asistente, aplica objetivos de coherencia y unlikelihood sobre modelos base para tareas de generación narrativa larga, un nicho donde los modelos alineados suelen perder capacidad de planificación multi-turno y de mantenimiento de voces de personaje.
+La relevancia del proyecto es metodológica: propone una receta reproducible de post-entrenamiento sobre modelos base que evita el colapso típico de los modelos ajustados como asistentes y ataca problemas específicos de la generación narrativa larga, como los bucles degenerados y la pérdida de coherencia entre personajes. El repositorio ocupa 2,7 GB e incluye modelos estrella tanto en la familia de 70B como en la de 8B, además de referencias sin etiquetas especiales y variantes con enrutado de MoE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama-3.1-70B, Llama-3.1-8B, Inkling-2-Mini-Base MoE con SWA, Qwen3-8B-Base); adaptadores LoRA/PEFT |
-| Parametros totales | No disponible en la model card (el backbone Llama-3.1-70B tiene ~70B; Llama-3.1-8B ~8B) |
-| Parametros activos | No disponible (Inkling-2-Mini-Base es MoE, sin cifra publicada en la card) |
-| Longitud de contexto | No disponible explícitamente; la card menciona ventanas de 1.024 tokens SWA en Inkling y ciclos de diálogo de 1.408 tokens en UL |
-| Tipos de cuantizacion | No disponible (el backbone de referencia para 70B es bnb-4bit: unsloth/Meta-Llama-3.1-70B-bnb-4bit) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA); fichero auxiliar llama70b_v74_extra.pt con deltas del token `<|beat|>` |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre backbones transformer densos y MoE: Llama-3.1-70B (80 capas, KV global), Llama-3.1-8B (32 capas, KV global), Inkling-2-Mini-Base (40 capas SWA de 1.024 tokens + 8 capas globales MoE), Qwen3-8B-Base |
+| Parametros totales | No disponible (depende del backbone; los adaptadores LoRA son de 13,6 M a 54,5 M de parámetros según r=16 o r=64) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible de forma explícita; las evaluaciones usan continuaciones de 1.000 tokens y ciclos de diálogo de 1.408 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se aplican sobre backbones transformer decoder-only. La receta de tres etapas para la variante flagship v7.4 sobre Llama-3.1-70B combina: (1) una etapa de coherencia con LoRA `qkvo16` (rango 16 en las proyecciones q, k, v y o) más un token latente `<|beat|>` (id 128217, `<|reserved_special_token_209|>`) que el modelo emite silenciosamente antes de cambios de escena o párrafo para planificar turnos de diálogo y estado de hablantes; (2) una etapa de "gusto literario" que ajusta las MLPs tardías (capas L56 a L79) con anclaje KL, en la variante Arm B; y (3) una etapa final de unlikelihood (UL) de dos rondas sobre ciclos de diálogo de 1.408 tokens, con el gusto congelado en Arm B o con todas las MLPs congeladas en Arm A (`full_ul`).
+Los adaptadores se aplican sobre backbones preentrenados sin modificar las capas MLP en las variantes principales (las recetas indican "0 MLP edits" en los troncales generales). El entrenamiento combina varias etapas: primero una etapa de coherencia con adaptadores QKVO de rango fijo (r=16 o r=64, con alfa fijo de 32) y tokens latentes de planificación tipo beat; después un entrenamiento unlikelihood (UL) de dos rondas sobre ciclos de diálogo de 1.408 tokens aplicado a todas las capas; y, en las variantes "taste late seal", una etapa adicional de ajuste de gusto literario (periodo pre-1931) sobre capas tardías (L56..L79 en el 70B, L22..L31 en el 8B) seguida de un sello UL restringido a esas mismas capas para evitar deriva en las capas inferiores.
 
-Para Inkling-2-Mini-Base (arquitectura MoE con 40 capas de atención de ventana deslizante de 1.024 tokens y 8 capas globales MoE) se aplica un "router steering" sobre 24 matrices `mlp.gate` seguido de UL con router congelado. En los adaptadores de 8B (v7.3 y v6) se usan objetivos de coherencia adicionales como `L_foil`, `L_plant`, `L_kv` y `L_copresent`, orientados a mantener selectividad KV entre premisas y precisión en cambios de voz entre personajes copresentes. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
+En el caso del modelo Inkling-2-Mini-Base se añade una etapa de enrutado (router steering) sobre 24 matrices mlp.gate antes de congelar el router y aplicar el UL de dos rondas. Las recetas mencionan también contraste on-policy con foils y UL léxico en la variante V6 sin etiquetas especiales. El autor reporta evaluaciones ciegas con claves SHA-256 precomprometidas, órdenes contrabalanceados y continuaciones completas de 1.000 tokens con paridad de vocabulario BPE de 128.256 tokens de Llama-3 entre 70B y 8B.
 
 ## Capacidades
 
-- Generación de texto narrativo de largo alcance con planificación latente mediante el token `<|beat|>`.
-- Mantenimiento de coherencia multi-personaje en escenas con varios hablantes copresentes (la card reporta 80,91% de precisión en voice-swap sin etiquetas explícitas `[CHAR]` en v6).
-- Reducción de bucles en continuaciones de 1.000 tokens (tasas de loop reportadas de 0,0% en varias variantes).
-- Generación de diálogo multi-turno con ciclos de 1.408 tokens.
-- Control de "gusto literario" mediante ajuste de MLPs tardías o del router MoE, orientado a pacing y subtexto.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generación de texto narrativo de largo alcance con coherencia entre múltiples personajes.
+- Planificación latente mediante tokens especiales tipo beat (en las variantes etiquetadas).
+- Reducción de bucles degenerados en generación larga (métricas de loop14 y loop10 reportadas).
+- Especialización literaria en estilo de prosa pre-1931 mediante etapas de sello en capas tardías.
+- Capacidad de diálogo multi-turno estructurado en ciclos de 1.408 tokens.
+- Variantes sin etiquetas especiales (V6) que mantienen coherencia de voz sin tokens adicionales.
+- Enrutado de expertos en la variante Inkling-2-Mini (MoE con router congelado tras steering).
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Generación de ficción y narrativa larga: el adaptador sobre Llama-3.1-70B mantiene coherencia de personajes y evita bucles en continuaciones de 1.000 tokens, adecuado para capítulos y relatos extensos donde los modelos alineados tienden a degradar la planificación.
-- Diálogo multi-personaje en videojuegos y narrativa interactiva: el token `<|beat|>` permite planificar cambios de escena y turnos de habla antes de emitir texto, útil para sistemas de diálogo con varios NPC en escena.
-- Prototipado de asistentes narrativos sin colapso de alineación: al partir de modelos base y aplicar UL en lugar de SFT de asistente, se conserva la distribución del modelo base, útil para investigación sobre alineación alternativa.
-- Evaluación de técnicas de PEFT en investigación: los adaptadores LoRA `qkvo16` y las recetas de UL son reproducibles y comparables entre backbones de 8B y 70B, lo que facilita estudios controlados de coherencia.
-- Fine-tuning continuado sobre dominios literarios específicos: al ser adaptadores LoRA sobre backbones estándar, se pueden componer con otros adaptadores o continuar el entrenamiento con datasets propios.
-- Despliegue con cuantización 4-bit del backbone: la referencia a `unsloth/Meta-Llama-3.1-70B-bnb-4bit` indica que el adaptador está pensado para cargarse sobre el backbone cuantizado, reduciendo requisitos de memoria en entornos de investigación.
+- Generación de novelas web por entregas: los troncales de 8B (r=64 y r=16) están optimizados para dominios de web-serial y LitRPG, con métricas específicas de coherencia en RoyalRoad y reducción de bucles en continuaciones de 1.000 tokens.
+- Escritura literaria de estilo histórico: la variante 70B v75 con sello tardío pre-1931 está diseñada para prosa de época, con métricas de NLL literario y control de fugas de HTML/copyright.
+- Diálogo multi-personaje en ficción interactiva: los ciclos de diálogo de 1.408 tokens y los tokens beat permiten planificar turnos y mantener voces diferenciadas entre personajes.
+- Evaluación comparativa de recetas de post-entrenamiento: el repositorio sirve como banco de pruebas reproducible para estudiar coherencia atencional, unlikelihood y sellado de capas tardías sobre backbones abiertos.
+- Sustitución de modelos ajustados como asistentes en tareas creativas: al no haber pasado por SFT/RLHF de asistente, se evita el colapso de estilo y la rigidez conversacional en generación libre.
+- Investigación sobre MoE y atención de ventana deslizante: la variante Inkling-2-Mini documenta el diagnóstico de cuellos de botella en capas SWA de 1.024 tokens y el efecto del router steering.
+- Generación de continuaciones largas en pipelines de datos sintéticos: las métricas de loop y las continuaciones de 1.000 tokens permiten usar estos modelos para producir corpus narrativos con control de repetición.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (evaluaciones ciegas contrabalanceadas O1/O2, continuaciones de 1.000 tokens, claves SHA-256 precomprometidas):
+El autor publica una tabla de evaluación ciega con "Opus 5.5" como evaluador y órdenes contrabalanceados. Los datos disponibles son:
 
-| Modelo | Base | Matchup vs Llama-3.1-8B V6_matched | 2–0 Scene Sweeps | Loop rate 1.000t (loop14 / loop10) | Coherencia teacher-forced (2p-KV / copresent-swap / voiceswap) |
-|---|---|---|---|---|---|
-| Llama70B_v74_taste_then_ul | Llama-3.1-70B | 46–2 (95,8%, p = 2,02e-11) | 22–0 | 4,2% / 0,0% | 76,3% / 86,3% (100% raw 51/51) / 79,1% |
-| Llama70B_v74_full_ul | Llama-3.1-70B | 44–4 (91,7%, p = 1,07e-9) | 21–1 | 0,0% / 4,2% | 73,7% / 88,2% (98,0% raw) / 77,3% |
-| Inkling_v74_router_then_ul | Inkling-2-Mini-Base | 12–36 (25,0% vs 8B; 32–16 [66,7%, p = 0,029] vs Inkling_v74_full_ul) | 14–6 (vs Inkling_full_ul) | 0,0% / 0,0% | Bottleneck diagnosticado en SWA 1.024t (W33 a W34/W36) |
-| V73_copresent_kv_ul | Llama-3.1-8B | Baseline de coherencia 8B v7.3 | — | 0,0% / 0,0% | Mejora en swap de 3 personas copresentes y selectividad KV |
-| V6_voicestate_qkvo16_ul | Llama-3.1-8B | 36–12 (75,0% vs 8B Base); 7,2/10 vs capítulos humanos | — | 0,0% | 80,91% voice-swap sin etiquetas `[CHAR]` |
+| Modelo | Backbone | Resultado ciego principal | Loop14 (ID / OOD) | Métricas retenidas |
+|---|---|---|---|---|
+| Llama70B_v74_full_ul | Llama-3.1-70B | 40-0 (100%) vs 70B Base OOD; 44-4 (91,7%) vs 8B ID; 15-5 (75,0%) vs Arm D; 25-15 (62,5%) vs Arm B OOD | 0,0% / 0,0% | Lit NLL 2,3557; 2f Raw 80,9%; 2v PMI 75,5%; 2p-Swap BCal 88,2% |
+| Llama70B_v75_ul_taste_late_seal | Llama-3.1-70B | 7-5 (58,3%) vs Arm C ID; 20-18-2 OOD Prose vs Arm C; 0/44 fugas HTML/copyright | 0,0% / 0,0% | Lit NLL 2,3493; 2f Raw 81,8%; 2v PMI 78,2% |
+| Llama8B_v8_r64_full_ul | Llama-3.1-8B | 23-17 (57,5%) vs v8 r=16 OOD; 24-16 (60,0%) vs r=64 Arm D OOD; 44-44 (50,0%) vs V6 | 4,2% / 5,0% (0/20 fugas OOD) | Mean5 79,95%; 2p-KV 94,7%; 2p-Swap 96,1%; 2f 70,0%; 2p_foc 65,3% |
+| Llama8B_v8_r16_full_ul | Llama-3.1-8B | 45-43 (51,1%) vs V6; 29-19 (60,4%) vs r=64 en RoyalRoad LitRPG ID | 4,2% / 15,0% (0/44 fugas) | Mean5 77,55%; Eval 1 NLL 2,2619 |
+| Llama8B_v8_r64_taste_late_seal | Llama-3.1-8B | 51-37 (58,0%) vs r=16 Arm D (30-18 ID, 21-19 OOD); 11-9 (55%) vs r=64 Arm A OOD | 4,2% (0% loop10) / 10,0% (0/20 fugas OOD) | Mean5 74,12%; Lit NLL 2,5839 |
+| V6_voicestate_qkvo16_ul | Llama-3.1-8B | 36-12 (75,0%) vs 8B Base; 7,2/10 vs capítulos humanos | 0,0% / 5,0% (0/20 fugas OOD) | BCal 80,00% (83,6% raw) VoiceSwap; Mean5 60,04% |
+| Inkling_v74_router_then_ul | Inkling-2-Mini-Base | 32-16 (66,7%, p=0,029) vs Inkling_v74_full_ul; 12-36 vs 8B | 0,0% / no disponible | Diagnóstico de cuello de botella SWA 40/48 (W33 -> W34/W36) |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita en la card. Como referencia, el backbone Llama-3.1-70B en bf16 requiere del orden de 140 GB, mientras que la variante bnb-4bit referenciada (`unsloth/Meta-Llama-3.1-70B-bnb-4bit`) reduce el requisito a aproximadamente 40 GB, más el pequeño adaptador LoRA. El backbone Llama-3.1-8B en bf16 requiere aproximadamente 16 GB.
-- GPU recomendadas: para el flagship de 70B, A100 80GB, H100 80GB o configuraciones multi-GPU; para las variantes de 8B, RTX 4090, A6000 o A100.
-- Cabe en consumer GPU: las variantes de 8B sí (RTX 4090 o GPUs con 16 GB o más en bf16; menos con cuantización). El flagship de 70B no cabe en una GPU consumer individual salvo con cuantización agresiva y offload.
-- Opciones de despliegue: la card muestra carga con `transformers` + `peft` (PeftModel.from_pretrained). No se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, los adaptadores LoRA ocupan entre 13,6 M y 54,5 M de parámetros adicionales sobre el backbone; el peso efectivo depende del backbone (70B, 8B o Inkling-2-Mini) y de la cuantización elegida.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Encaje en GPU de consumo: no disponible. Los backbones de 8B son candidatos razonables para GPU de consumo con cuantización, pero el repositorio no publica requisitos.
+- Opciones de despliegue: no disponible. El repositorio usa la librería PEFT; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Backbone | Parametros adaptador | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Coherent Base Models v7.4 (este) | Llama-3.1-70B / 8B, Inkling-2-Mini-Base, Qwen3-8B-Base | Adaptadores LoRA (backbone hasta ~70B) | No disponible (ciclos UL de 1.408t; SWA 1.024t en Inkling) | Coherencia narrativa largo alcance sin RLHF de asistente | Apache 2.0 | Hugging Face (sylvestris/coherent-base-models) |
-| Llama-3.1-70B Instruct | Llama-3.1-70B | ~70B | 128.000 tokens (según documentación pública de Meta) | Asistente alineado con SFT/RLHF | Licencia Llama 3.1 | Hugging Face / Meta |
-| Qwen3-8B-Base | Qwen3-8B | ~8B | No disponible en esta ficha | Modelo base preentrenado | Apache 2.0 (según documentación pública de Qwen) | Hugging Face |
-| Inkling-2-Mini-Base | Inkling-2-Mini | MoE (40 SWA + 8 global) | 1.024 tokens SWA | Modelo base MoE | No disponible | Hugging Face |
+| Coherent Base Models (este repo) | Llama-3.1-70B / 8B / Inkling-2-Mini / Qwen3-8B | 13,6 M – 54,5 M (LoRA) | No disponible | Evaluaciones ciegas propias (ver tabla) | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
+| Llama-3.1-8B Base (NousResearch) | Llama-3.1-8B | 0 (modelo base) | No disponible | Referencia base en las comparativas del autor | Llama 3.1 Community License | Hugging Face |
+| Qwen3-8B-Base | Qwen3-8B | 0 (modelo base) | No disponible | No disponible | No disponible | Hugging Face |
+| Inkling-2-Mini-Base | Inkling-2-Mini (MoE + SWA) | 0 (modelo base) | No disponible | Referencia base en las comparativas del autor | No disponible | Hugging Face |
 
-La comparativa se limita a los backbones referenciados en la propia card; no se han encontrado en la información disponible modelos directamente equivalentes en el nicho de coherencia narrativa vía UL.
+No se dispone de comparativas con modelos de la misma categoría (adaptadores de coherencia narrativa) fuera del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
-- El adaptador de Inkling-2-Mini-Base muestra un rendimiento inferior al de 8B (25,0% en matchup) y un bottleneck diagnosticado en la atención SWA de 1.024 tokens; no es adecuado como opción principal.
-- La evaluación se realizó con un juez denominado "Opus 5.5" y matchups ciegos contrabalanceados, pero no hay benchmarks estándar (MMLU, HumanEval, GSM8K) que permitan comparación con el ecosistema general.
-- El token `<|beat|>` requiere aplicar deltas manualmente sobre embeddings y lm_head desde `llama70b_v74_extra.pt`; si no se aplica, el comportamiento puede degradarse. Además, debe eliminarse `<|reserved_special_token_209|>` del texto decodificado.
-- No hay información sobre sesgos, idiomas soportados ni comportamiento fuera del dominio narrativo.
-- Licencia Apache 2.0 en el adaptador, pero el uso comercial está sujeto además a la licencia del backbone subyacente (Llama 3.1 tiene su propia licencia de comunidad).
-- No se documentan salvaguardas de contenido ni filtros de seguridad; el modelo parte de bases sin alineación de asistente, por lo que puede generar contenido no deseado.
-- El tamaño del repo (2,2 GB) y la multiplicidad de subcarpetas (v1 a v7.4) implican que hay que seleccionar explícitamente el subfolder correcto al cargar.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación externa de la comunidad.
+- Las evaluaciones ciegas las publica el propio autor y usan un evaluador denominado "Opus 5.5"; no son benchmarks estándar ni han sido replicados de forma independiente.
+- Los datos de idiomas no están disponibles; las recetas y evaluaciones se centran en inglés (prosa pre-1931 y web-serial en RoyalRoad).
+- Riesgo de alucinación no evaluado en la información disponible.
+- Sesgos conocidos no documentados.
+- La licencia Apache-2.0 cubre los adaptadores, pero el uso comercial de los backbones subyacentes (Llama-3.1, Qwen3, Inkling-2-Mini) depende de sus respectivas licencias, no detalladas aquí.
+- Las variantes con tokens beat requieren manejo de tokens especiales en el tokenizador; las variantes sin etiquetas (V6) existen precisamente para evitar esa dependencia.
+- Las métricas de loop y las evaluaciones se basan en continuaciones de 1.000 tokens; el comportamiento en contextos mucho más largos no está documentado.
+- El repositorio agrupa múltiples subcarpetas con recetas distintas; es necesario seleccionar el adaptador adecuado al backbone y al caso de uso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sylvestris/coherent-base-models
-- Backbone Llama-3.1-70B bnb-4bit: https://huggingface.co/unsloth/Meta-Llama-3.1-70B-bnb-4bit
-- Backbone NousResearch/Meta-Llama-3.1-8B: https://huggingface.co/NousResearch/Meta-Llama-3.1-8B
-- Backbone thinkingmachines/Inkling-2-Mini-Base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
-- Backbone Qwen/Qwen3-8B-Base: https://huggingface.co/Qwen/Qwen3-8B-Base
+- Repositorio en Hugging Face: https://huggingface.co/sylvestris/coherent-base-models
+- Backbone Llama-3.1-8B (NousResearch): https://huggingface.co/NousResearch/Meta-Llama-3.1-8B
+- Backbone Llama-3.1-70B cuantizado (unsloth): https://huggingface.co/unsloth/Meta-Llama-3.1-70B-bnb-4bit
+- Backbone Inkling-2-Mini-Base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
+- Backbone Qwen3-8B-Base: https://huggingface.co/Qwen/Qwen3-8B-Base

@@ -2,85 +2,90 @@
 
 ## Resumen
 
-TopoX es un modelo de vision por computador especializado en la generacion de grafos de carril (lane graphs) para conduccion autonoma, desarrollado por el autor y352184741 y presentado como publicacion para KDD 2027. A diferencia de los modelos de lenguaje, TopoX no procesa texto: reconstruye la geometria de los carriles, su semantica y la conectividad dirigida entre ellos a partir de video surround-view, es decir, de imagenes multi-camara capturadas alrededor del vehiculo.
+TopoX es un modelo de visión por computador para conducción autónoma que reconstruye la topología de carriles (geometría, semántica y conectividad dirigida) a partir de vídeo surround-view. Lo desarrollan investigadores de CUHKSZ, Tencent, NTU y JHU, y ha sido aceptado en KDD 2027. No es un modelo de lenguaje: es un sistema de percepción basado en un backbone ResNet-50 con codificador multi-cámara PV-to-BEV, generador de queries con denoising, decodificador de grafo de segmentos de carril con positional embedding iterativo y memoria en streaming.
 
-El checkpoint publicado es un modelo ResNet-50 con 200 consultas de carril (lane queries), de las cuales 66 se propagan entre fotogramas, y 6 capas de decoder. Su innovacion principal es la propagacion explicita de adyacencia temporal: las consultas seleccionadas y su subgrafo dirigido guian la actualizacion de nodos en el fotograma siguiente, lo que permite mantener coherencia topologica a lo largo del tiempo.
+El modelo resuelve el problema de la generación de grafos de carriles espacio-temporales, una tarea central para la planificación de rutas en sistemas de conducción autónoma. Su relevancia radica en que combina predicción por frame con propagación temporal de adyacencia, lo que permite mantener coherencia topológica a lo largo del tiempo en lugar de predecir cada frame de forma aislada.
 
-Es relevante ahora porque aborda un problema central de la conduccion autonoma basada en mapas: inferir estructura de carriles y conexiones dirigidas en tiempo real sin depender de mapas HD preconstruidos. El modelo se evalua sobre el subconjunto A de OpenLane-V2 y se distribuye bajo licencia GPL-3.0, con pesos en formato PyTorch `state_dict`.
+El checkpoint publicado usa ResNet-50, 200 queries de carril, 66 queries propagadas y 6 capas de decodificador, y se evalúa sobre el subconjunto A de OpenLane-V2 (150 escenas, 4.806 frames).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional con backbone ResNet-50 y decoder transformer con lane queries (6 capas de decoder) |
+| Arquitectura | Encoder multi-camara PV-to-BEV + generador de queries con denoising + decodificador de grafo de segmentos de carril con positional embedding iterativo + memoria en streaming; backbone ResNet-50 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa video surround-view por fotograma, sin ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta de idioma del repo; el modelo no procesa lenguaje natural) |
+| Longitud de contexto | no aplica (modelo de percepcion, no de lenguaje); usa memoria en streaming |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch `state_dict`) |
+| Idiomas soportados | en (etiqueta de idioma del repo; el modelo no procesa texto) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | PyTorch `state_dict` (`.pth`), 932 tensores de estado, sin estado del optimizador |
+| Formato de pesos | PyTorch `state_dict` (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-TopoX combina un backbone convolucional ResNet-50 para extraccion de caracteristicas visuales con un decoder de 6 capas que opera sobre 200 lane queries. De estas consultas, 66 se propagan explicitamente entre fotogramas consecutivos: las consultas seleccionadas y el subgrafo dirigido resultante guian la actualizacion de nodos en el siguiente fotograma, implementando una propagacion de adyacencia temporal (temporal adjacency propagation). El modelo genera simultaneamente geometria de carril, semantica y conectividad dirigida.
+TopoX combina cuatro componentes: un encoder multi-cámara PV-to-BEV que proyecta las vistas surround en un espacio bird's-eye view, un generador de queries con denoising, un decodificador de grafo de segmentos de carril con positional embedding iterativo y propagación temporal de adyacencia, y una memoria en streaming que mantiene información entre frames. El checkpoint publicado emplea ResNet-50 como backbone, 200 queries de carril, 66 queries propagadas y 6 capas de decodificador.
 
-El entrenamiento consta de 12 epocas por fotograma seguidas de 33.516 iteraciones en modo streaming, con semilla 42. Los datos de entrenamiento y validacion provienen del dataset oficial OpenLane-V2, que debe obtenerse por separado. El checkpoint publicado contiene unicamente el `state_dict` y metadatos compactos; sus 932 tensores son bit a bit identicos al checkpoint de entrenamiento completado, y el SHA256 se registra en `SHA256SUMS`. No se documentan en la informacion disponible detalles sobre composicion del dataset, uso de RLHF/DPO (no aplicable a este tipo de modelo) ni innovaciones adicionales como decodificacion especulativa.
+El entrenamiento sigue 12 épocas por frame con 33.516 iteraciones en streaming, usando semilla 42. No se detalla en la información disponible el número total de tokens ni la composición exacta del dataset de entrenamiento, ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de percepción). La innovación técnica destacable es la propagación temporal de adyacencia junto con el positional embedding iterativo, que refinan conjuntamente la geometría y la conectividad del grafo de carriles.
 
 ## Capacidades
 
-- Generacion de grafos de carril: reconstruye geometria, semantica y conectividad dirigida de carriles a partir de video surround-view.
-- Deteccion de carriles (lane detection) y estimacion de topologia (lane topology).
-- Propagacion temporal: mantiene coherencia de la estructura de carriles entre fotogramas consecutivos mediante adyacencia temporal explicita.
-- Procesamiento multi-camara surround-view (implicito en la tarea OpenLane-V2).
-- Refinamiento opcional de la adyacencia final mediante distancia entre extremos (configuracion GeoDist).
-- No dispone de generacion de texto, razonamiento linguistico, codigo, matematicas, vision generativa, tool calling, agentes ni capacidades multilingues en el sentido de modelos de lenguaje.
+- Reconstrucción de geometría de carriles a partir de vídeo surround-view multi-cámara.
+- Predicción de semántica de carriles (segmentos de carril y elementos asociados).
+- Predicción de conectividad dirigida entre segmentos (grafo de carriles).
+- Razonamiento topológico espacio-temporal mediante propagación de adyacencia entre frames.
+- Memoria en streaming para coherencia temporal a lo largo de secuencias de vídeo.
+- Refinamiento opcional de la adyacencia de salida mediante GeoDist (puntuaciones de distancia entre extremos).
+- No dispone de generación de texto, tool calling, capacidades de agente ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Conduccion autonoma en tiempo real: el modelo infiere la topologia de carriles fotograma a fotograma y propaga la adyacencia entre ellos, lo que permite al planificador de ruta disponer de una estructura de carriles coherente temporalmente sin mapas HD.
-- Construccion y actualizacion de mapas: a partir de video surround-view grabado, TopoX puede generar grafos de carril que alimenten pipelines de cartografiado automatico, reduciendo el trabajo manual de anotacion topologica.
-- Validacion de mapas existentes: comparando el grafo inferido por el modelo con el mapa HD de referencia, se pueden detectar carriles nuevos, eliminados o cambios de conectividad dirigida.
-- Sistemas ADAS de asistencia al carril: la deteccion de geometria y conectividad permite anticipar mergers, bifurcaciones y cambios de carril dirigidos, mejorando avisos de salida de carril.
-- Percepcion en vehiculos de flota: al ser un checkpoint ligero (repo de 0,2 GB con backbone ResNet-50), puede desplegarse en plataformas de percepcion embarcadas para flotas de recogida de datos.
-- Investigacion en topologia temporal: el codigo y los pesos permiten reproducir los resultados de OpenLane-V2 Subset A y experimentar con la propagacion de adyacencia temporal en nuevos datasets de video.
-- Simulacion y gemelos digitales: los grafos de carril generados pueden alimentar entornos simulados de conduccion con estructura de red viaria realista.
+- Planificación de rutas en conducción autónoma: el modelo genera el grafo de carriles con conectividad dirigida que el planificador necesita para calcular trayectorias legales y coherentes con la topología de la vía.
+- Percepción en vehículos con cámaras surround: integrado en el pipeline de percepción, reconstruye la red de carriles en BEV a partir de las cámaras del vehículo, sustituyendo mapas HD preconstruidos en zonas no cartografiadas.
+- Mantenimiento de mapas: al predecir topología de carriles desde vídeo, puede usarse para actualizar o validar mapas HD con datos de flota, detectando cambios en la conectividad.
+- Validación de sistemas de percepción: el checkpoint sobre OpenLane-V2 permite reproducir métricas (mAP, AP_lane, AP_ped, TOP_lsls) como referencia en investigación y benchmarking.
+- Investigación en razonamiento topológico temporal: la combinación de positional embedding iterativo y propagación de adyacencia sirve como base para experimentos sobre coherencia temporal en grafos de carriles.
+- Simulación y gemelos digitales de tráfico: el grafo de carriles predicho alimenta simuladores que necesitan topología de la red viaria para generar agentes y rutas.
+- Análisis de intersecciones complejas: la conectividad dirigida y la semántica de carriles permiten modelar maniobras en cruces donde la geometría por sí sola es ambigua.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre OpenLane-V2 Subset A (validacion: 150 escenas, 4.806 fotogramas). Puntuaciones en porcentaje.
+Evaluación sobre OpenLane-V2 Subset A (validación: 150 escenas / 4.806 frames). Puntuaciones en porcentaje.
 
-| Configuracion | mAP | AP_lane | AP_ped | TOP_lsls |
-|---|---:|---:|---:|---:|
-| TopoX | 39,06 | 37,40 | 40,71 | 30,15 |
-| TopoX + GeoDist | 39,06 | 37,40 | 40,71 | 32,10 |
+| Configuracion | Backbone | mAP | AP_lane | AP_ped | TOP_lsls |
+|---|---|---:|---:|---:|---:|
+| TopoX | ResNet-50 | 39.06 | 37.40 | 40.71 | 30.15 |
+| TopoX + GeoDist | ResNet-50 | 39.06 | 37.40 | 40.71 | 32.10 |
 
-Ambas configuraciones usan este mismo checkpoint; GeoDist refina la adyacencia final de salida mediante distancia entre extremos. No se han publicado en la informacion disponible resultados comparativos frente a otros modelos en las mismas metricas.
+Ambas filas usan el mismo checkpoint; GeoDist refina la adyacencia de salida con puntuaciones de distancia entre extremos, mejorando TOP_lsls de 30.15 a 32.10 sin alterar mAP, AP_lane ni AP_ped.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
-- GPU recomendadas: no disponible; el backbone ResNet-50 y el tamano del repo (0,2 GB) sugieren requisitos moderados, pero no se confirma.
-- Compatibilidad con GPU de consumo: no confirmada; el checkpoint es ligero, pero no se documentan requisitos minimos.
-- Opciones de despliegue: evaluacion mediante el repositorio oficial con `tools/dist_test.sh` sobre PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo ocupa 0,2 GB y el backbone es ResNet-50, por lo que el checkpoint es ligero, pero no se especifica el pico de memoria en inferencia.
+- GPU recomendadas: no disponible; al usar ResNet-50 y un decodificador de 6 capas, es plausible su ejecución en GPU consumer, aunque no se confirma en la documentación.
+- Cabe en GPU consumer: no confirmado explícitamente; el tamaño del repo (0,2 GB) sugiere que sí, pero no hay dato oficial.
+- Opciones de despliegue: inferencia mediante el repositorio de código con `tools/dist_test.sh` (PyTorch distribuido); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos sobre modelos comparables de generacion de grafos de carril (como variantes de LaneSegNet, TopoNet o modelos evaluados en OpenLane-V2), ni de sus parametros, contexto o resultados en las mismas metricas. Por tanto, la comparativa se indica como no disponible.
+No se han publicado en la información disponible datos de modelos comparables de la misma categoría (generación de grafos de carriles espacio-temporales) con los que contrastar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre OpenLane-V2, puede heredar sesgos de distribucion geografica y de condiciones de captura del dataset.
-- Riesgo de alucinacion: no aplica en el sentido linguistico, pero el modelo puede generar carriles o conexiones dirigidas inexistentes en escenarios fuera de distribucion.
-- Limitaciones de contexto o idioma: procesa exclusivamente video surround-view; no soporta entrada textual ni otros idiomas. El rendimiento fuera de OpenLane-V2 no esta documentado.
-- Restricciones de licencia: GPL-3.0 impone obligaciones de copyleft; el uso comercial en productos propietarios requiere evaluacion legal, ya que la distribucion de software derivado debe cumplir los terminos de la GPL.
-- Caveats para produccion: el checkpoint omite el estado del optimizador (no reanudable para entrenamiento); los datos de OpenLane-V2 deben obtenerse por separado; el repo tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad; la referencia a KDD 2027 sugiere una publicacion futura, no confirmada.
-- El modelo no es un modelo de lenguaje: no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K.
+- Sesgos conocidos: no disponible; al entrenarse sobre OpenLane-V2, el rendimiento puede degradarse en entornos no representados en ese dataset (condiciones meteorológicas, países, tipos de vía).
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero el modelo puede predecir segmentos o conexiones de carril inexistentes en escenas ambiguas u ocluidas.
+- Limitaciones de contexto o idioma: el modelo no procesa texto; la etiqueta de idioma `en` del repo no implica capacidades lingüísticas. La coherencia temporal depende de la memoria en streaming y puede degradarse en secuencias largas.
+- Restricciones de licencia: GPL-3.0, licencia copyleft que impone obligaciones de distribución del código derivado si se integra en productos; conviene revisar su compatibilidad con uso comercial propietario.
+- Caveats para producción: el checkpoint es un `state_dict` de PyTorch con instrucciones de evaluación distribuidas; no se documentan cuantizaciones, formatos de exportación ni latencias, por lo que la integración en producción requiere trabajo adicional de optimización y validación.
+- El modelo está orientado a investigación (aceptado en KDD 2027) y no se aportan garantías de robustez en condiciones reales de conducción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/y352184741/TopoX
-- Codigo y uso: https://github.com/YimingYang23/TopoX
-- Preprint: https://arxiv.org/abs/2507.00709
-- Dataset OpenLane-V2 (obtencion separada): no disponible en la informacion proporcionada
+- Repositorio de código: https://github.com/YimingYang23/TopoX
+- Paper (PDF, KDD 2027): https://github.com/YimingYang23/TopoX/blob/main/assets/3862868.3871352.pdf
+- Instalación: https://github.com/YimingYang23/TopoX/blob/main/docs/installation.md
+- Preparación de datos: https://github.com/YimingYang23/TopoX/blob/main/docs/data.md
+- arXiv (TopoStreamer): https://arxiv.org/abs/2507.00709
+- Resultados exactos: results.json (en el repo de Hugging Face)
+- Checksums: SHA256SUMS (en el repo de Hugging Face)

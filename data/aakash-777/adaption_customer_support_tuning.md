@@ -2,92 +2,97 @@
 
 ## Resumen
 
-`adaption_customer_support_tuning` es un adaptador LoRA entrenado mediante supervisión fina (SFT) sobre el modelo base `Qwen/Qwen3.5-2B`, desarrollado por el usuario `aakash-777` y generado con la plataforma AutoScientist de Adaption Labs. El adaptador está orientado a tareas de atención al cliente y dominios corporativos, y se distribuye como pesos PEFT en formato safetensors, sin cuantizar.
+SmartSupport AI es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario aakash-777 para la Adaption Adaptive Intelligence Challenge. Su propósito es asistir a equipos de atención al cliente de comercio electrónico automatizando el análisis inicial de consultas: clasificación de intención, análisis de sentimiento, evaluación de urgencia, generación de respuesta sugerida y recomendación de escalado a un agente humano.
 
-El modelo no es un modelo completo, sino un conjunto de pesos LoRA (r=32, alpha=64) que deben fusionarse con el modelo base Qwen3.5-2B para su uso. Con un tamaño de repositorio de 0,1 GB, está pensado para ajustar el comportamiento del modelo base hacia respuestas más alineadas con conversaciones de soporte y comunicación empresarial.
+El modelo resuelve un problema operativo concreto: el volumen de consultas repetitivas y no estructuradas en soporte de e-commerce. Con 2.000 millones de parámetros en el modelo base y un adaptador LoRA de rango 32, el sistema está pensado como componente de apoyo a la decisión, no como agente autónomo de atención al cliente. El repositorio contiene únicamente el adaptador (0,1 GB), no los pesos completos del modelo base.
 
-Su relevancia es limitada: se trata de un adaptador experimental con 0 descargas y 0 likes en el momento de la consulta, sin benchmarks públicos ni pipeline declarado, lo que lo hace adecuado únicamente como punto de partida para experimentación o como ejemplo de flujo de trabajo con AutoScientist.
+La relevancia actual radica en su enfoque de ajuste ligero con datos aumentados sintéticamente (de 1.000 a 19.999 registros) y evaluación automática con un modelo juez (Gemini 3.1 Pro), una metodología cada vez más común para validar adaptaciones de dominio en modelos pequeños desplegables en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre transformer Qwen3.5-2B |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 2B) |
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-2B) con adaptador LoRA/PEFT |
+| Parametros totales | 2B (modelo base); adaptador LoRA de rango 32 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-2B) |
-| Tipos de cuantizacion | No disponible (adaptador guardado en FP32; el modelo base admite cuantizacion según su propia ficha) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (adaptador exportado en FP32 sin cuantizar; entrenamiento en BF16 mixto) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | other |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `Qwen/Qwen3.5-2B`, un transformer de 2.000 millones de parámetros. Los pesos LoRA se aplican a los módulos `k_proj`, `up_proj`, `o_proj`, `q_proj`, `down_proj`, `v_proj` y `gate_proj`, con rango 32, alpha 64 y dropout 0. El entrenamiento se realizó en precisión mixta BF16, manteniendo los pesos entrenables como maestros FP32 y guardando el adaptador directamente en FP32 sin cuantización.
+El modelo es un adaptador LoRA de rango 32 y alpha 64 sobre el modelo base Qwen/Qwen3.5-2B, con módulos objetivo k_proj, up_proj, o_proj, q_proj, down_proj, v_proj y gate_proj. El entrenamiento se realizó mediante Supervised Fine-Tuning (SFT) en la plataforma Adaption AutoScientist, con 3 épocas, learning rate 0,0002, scheduler coseno, warmup ratio 0,1, weight decay 0 y norma máxima de gradiente 1. Los pesos maestros entrenables se mantuvieron en FP32 y se exportaron como tensores FP32 sin cuantizar.
 
-Los hiperparámetros registrados incluyen 3 épocas, learning rate 2e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,1, weight decay 0, max_grad_norm 1, batch size máximo, `train_on_inputs` desactivado y 5 evaluaciones. El conjunto de entrenamiento consta de 19.584 filas con distribución por dominio: corporate-business (52%), writing-editing-communication (12%), legal (7%), technology (7%), how-to (5%), career-workplace (5%), personal-finance (5%), code (2%), math (2%) y transportation (2%). El formato de datos es de chat. No se menciona el uso de RLHF, DPO ni innovaciones técnicas adicionales más allá del propio flujo de AutoScientist.
+Los datos de entrenamiento partieron de un dataset sintético de 1.000 registros de soporte al cliente, expandido mediante Adaption Adaptive Data hasta 19.999 registros, de los cuales 19.584 se usaron para entrenamiento. La distribución de dominios es mayoritariamente corporativa y de negocios (52%), seguida de escritura y comunicación (12%), legal (7%), tecnología (7%), how-to (5%), carrera y entorno laboral (5%), finanzas personales (5%), código (2%), matemáticas (2%) y transporte (2%). Esta composición implica que el entrenamiento no es exclusivamente de soporte de e-commerce, lo que puede diluir la especialización. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a conversaciones de atención al cliente y comunicación corporativa.
-- Ajuste de estilo y tono hacia dominios empresariales, legales y de comunicación escrita.
-- Soporte de formato de chat (mensajes con roles user/assistant).
-- Capacidad de fusión con el modelo base mediante `merge_and_unload()` para inferencia más rápida.
-- No se declara soporte explícito de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidades multilingües no declaradas: el adaptador está etiquetado únicamente como inglés.
+- Clasificación de intención en siete categorías: refund, order tracking, payment issue, cancellation, damaged product, account issue y general inquiry.
+- Análisis de sentimiento con tres clases: positivo, neutro y negativo.
+- Evaluación de urgencia con tres niveles: baja, media y alta.
+- Generación de respuestas sugeridas con tono profesional y empático.
+- Recomendación de escalado a humano (sí/no).
+- Procesamiento de consultas de cliente en inglés, orientado a flujos de triaje de soporte.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el adaptador ajusta el modelo base para responder consultas de soporte con un tono y estructura alineados con el dominio corporate-business, que representa el 52% de los datos de entrenamiento.
-- Asistentes de comunicación empresarial: generación y edición de correos, respuestas y documentos corporativos gracias al 12% de datos de writing-editing-communication.
-- Soporte en consultas legales básicas: el 7% de datos legales permite orientar respuestas sobre terminología y estructura, siempre con supervisión humana.
-- Asistencia en recursos humanos y carrera profesional: el 5% de datos de career-workplace permite responder preguntas sobre procesos internos y desarrollo profesional.
-- Educación financiera personal: el 5% de datos de personal-finance permite generar explicaciones sobre productos y conceptos financieros básicos.
-- Prototipado de flujos de ajuste con AutoScientist: el adaptador sirve como ejemplo reproducible de un pipeline SFT con LoRA sobre Qwen3.5-2B para equipos que quieran replicar el proceso.
-- Evaluación de generalización por dominio: el autor reporta evaluación en un conjunto de test held-out y un conjunto específico de dominio, útil para estudiar el comportamiento del adaptador frente al modelo base.
+- Triaje automático de tickets de soporte: el modelo clasifica cada consulta entrante por intención y urgencia, permitiendo enrutarla a la cola adecuada antes de que la lea un agente humano. Es adecuado porque genera las cinco salidas estructuradas (intención, sentimiento, urgencia, respuesta, escalado) en una sola pasada.
+- Borrador de respuestas para agentes: el modelo sugiere una respuesta profesional y empática que el agente revisa y edita antes de enviarla, reduciendo el tiempo de redacción en consultas repetitivas como seguimiento de pedidos o cancelaciones.
+- Priorización de incidencias críticas: la evaluación de urgencia y la recomendación de escalado permiten detectar automáticamente casos de doble cargo o producto dañado y marcarlos como alta prioridad para atención inmediata.
+- Análisis de sentimiento agregado: al clasificar el sentimiento de cada mensaje, el equipo puede monitorizar tendencias de satisfacción y detectar picos de insatisfacción por campaña, producto o canal.
+- Clasificación de intención para métricas operativas: las siete categorías de intención permiten construir informes de volumen por tipo de incidencia sin etiquetado manual, útil para dimensionar equipos y detectar problemas recurrentes.
+- Filtrado previo en bandeja de entrada: el modelo puede descartar o etiquetar consultas generales de bajo valor y destacar las que requieren intervención humana, funcionando como capa de decisión previa al agente.
+- Prototipado de asistentes de soporte en entornos con recursos limitados: al ser un adaptador LoRA sobre un modelo de 2B, puede desplegarse en GPU de consumo para pruebas piloto antes de escalar a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-El autor reporta únicamente una métrica de win rate frente al modelo base en el dominio corporate-business:
-
-| Dominio | Win rate vs. modelo base |
+| Metrica | Resultado |
 |---|---|
-| corporate-business | 45% |
+| Win rate del modelo base | 45% |
+| Win rate del modelo ajustado | 55% |
+| Ventaja de win rate | +10 puntos porcentuales |
+| Muestras de evaluacion (held-out) | 200 |
+| Win rate en Corporate & Business (evaluacion amplia) | 45% |
+| Juez de evaluacion | Gemini 3.1 Pro (Adaption AutoScientist) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El win rate del 45% indica que, en ese dominio, el adaptador no supera de forma consistente al modelo base en la evaluación realizada.
+Los win rates representan preferencias comparativas entre modelos y no deben interpretarse como precisión de clasificación. La evaluación amplia de Corporate & Business reportó un 45% de win rate, lo que sugiere que la mejora observada puede ser específica del dataset adaptado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA ocupa aproximadamente 0,1 GB; el modelo base Qwen3.5-2B requiere entre 4 y 6 GB en FP16/BF16 y entre 2 y 3 GB en cuantización de 4 bits (estimación orientativa, no confirmada en la ficha).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para el modelo base en precisión completa; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son opciones válidas según el presupuesto.
-- Cabe en GPU de consumo: sí, el modelo base de 2B en cuantización de 4 bits cabe en GPUs con 4 GB o más.
-- Opciones de despliegue: el adaptador se carga con `peft` y `transformers`; tras fusionarlo con el modelo base puede servirse con vLLM, TGI, llama.cpp (si se convierte a GGUF) u Ollama. No se declara pipeline ni servidor específico.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base tiene 2B parámetros, por lo que en FP16 rondaría unos 4 GB de pesos y en cuantización de 4 bits aproximadamente 1,5-2 GB, pero estos valores son estimaciones generales y no datos publicados por el autor.
+- GPU recomendadas: no disponible en la documentación. Por el tamaño del modelo base (2B), cabría en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores, pero el autor no lo confirma.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de 2B, aunque no hay confirmación oficial.
+- Opciones de despliegue: el repositorio usa la librería PEFT; sería necesario cargar el modelo base Qwen/Qwen3.5-2B y aplicar el adaptador. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| adaption_customer_support_tuning (LoRA sobre Qwen3.5-2B) | Adaptador LoRA; base 2B | No disponible | Win rate 45% en corporate-business vs. base | other | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-2B (modelo base) | 2B | No disponible | Referencia base | Según ficha del modelo base | Hugging Face |
-| Adaptadores LoRA comunitarios sobre Qwen | Variable | No disponible | No disponible | Variable | Hugging Face |
+| SmartSupport AI (adaptador sobre Qwen3.5-2B) | 2B base + LoRA r32 | No disponible | Win rate 55% vs 45% base (200 muestras) | other | Hugging Face (adaptador) |
+| Qwen/Qwen3.5-2B (modelo base) | 2B | No disponible | Win rate 45% en la misma evaluacion | No disponible | Hugging Face |
+| Alternativas de 2B para soporte | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas equivalentes; la información pública del adaptador es mínima.
+No se dispone de datos suficientes sobre modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se especifican los términos exactos de uso comercial; es necesario consultar la ficha del modelo base y del adaptador antes de desplegarlo en producción.
-- El adaptador está entrenado únicamente en inglés; su rendimiento en castellano u otros idiomas no está evaluado.
-- El win rate del 45% frente al modelo base en corporate-business sugiere que el ajuste no mejora de forma consistente al modelo base en ese dominio.
-- Riesgo de alucinación inherente al modelo base Qwen3.5-2B, agravado por el ajuste en dominios sensibles como legal y finanzas.
-- No se declara soporte de tool calling ni de agentes; no debe asumirse su funcionamiento en pipelines que dependan de estas capacidades.
-- El adaptador debe fusionarse con el modelo base para su uso; cargarlo de forma aislada no es posible.
-- Sesgos conocidos: no documentados en la información disponible; se heredan los del modelo base y los del dataset de entrenamiento, cuya composición está sesgada hacia corporate-business (52%).
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación externa.
-- No se han publicado benchmarks estándar, por lo que no se puede verificar el rendimiento frente a alternativas.
+- El repositorio contiene solo el adaptador LoRA, no el modelo completo; es imprescindible descargar Qwen/Qwen3.5-2B para usarlo.
+- La licencia es "other", sin detalle de condiciones de uso comercial en la información disponible; debe revisarse antes de producción.
+- El modelo solo soporta inglés; no hay capacidades multilingües documentadas.
+- El dataset de entrenamiento no es exclusivamente de soporte de e-commerce: el 52% es corporativo y de negocios, con presencia de legal, tecnología, código y matemáticas, lo que puede reducir la especialización real en tareas de soporte.
+- El ejemplo de salida de la model card es ilustrativo y no garantiza el comportamiento real del modelo.
+- El win rate del 45% en la evaluación amplia de Corporate & Business indica que la mejora sobre el modelo base puede no generalizar fuera del dataset adaptado.
+- Los win rates provienen de un juez automático (Gemini 3.1 Pro) sobre 200 muestras, una evaluación pequeña y no equivalente a precisión de clasificación.
+- Riesgo de alucinación en las respuestas generadas: el modelo es un componente de apoyo a la decisión y requiere supervisión humana, según indica el propio autor.
+- No se documentan sesgos conocidos, pero al estar entrenado con datos sintéticos aumentados, pueden heredarse sesgos del generador de datos.
+- No hay información sobre longitud de contexto, latencia ni throughput, lo que dificulta planificar su despliegue en producción.
 
 ## Enlaces
 
-- [Hugging Face: aakash-777/adaption_customer_support_tuning](https://huggingface.co/aakash-777/adaption_customer_support_tuning)
-- [Modelo base: Qwen/Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B)
-- [Adaption Labs](https://adaptionlabs.ai)
+- Hugging Face: https://huggingface.co/aakash-777/adaption_customer_support_tuning
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

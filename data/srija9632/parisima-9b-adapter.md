@@ -2,82 +2,91 @@
 
 ## Resumen
 
-`Srija9632/parisima-9b-adapter` es un repositorio alojado en Hugging Face por el usuario Srija9632 que, por su nombre y su naturaleza declarada como "adapter", parece corresponder a un adaptador (probablemente LoRA o similar) pensado para un modelo base de aproximadamente 9.000 millones de parametros. El repositorio se publico el 19 de diciembre de 2026 y, en el momento de la consulta, no registraba descargas ni "likes", lo que indica que no ha sido validado ni adoptado por la comunidad.
+PARISIMA 9B adapter es un adaptador LoRA publicado por Srija9632 sobre el modelo base Qwen/Qwen3.5-9B, entrenado para una tarea muy concreta: la extraccion de plazos y datos de disputas civiles bajo la Indian Limitation Act de 1963. Forma parte de un estudio de escalado ("size-study") del proyecto PARISIMA, cuyo lector de referencia es un modelo de 4B (parisima-reader-4b-GGUF) entrenado sobre exactamente las mismas 1.927 filas verificadas de cuentas de cliente.
 
-La model card asociada es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0, sin descripcion del modelo, del procedimiento de entrenamiento, de los datos utilizados ni del modelo base al que se aplica el adaptador. Tampoco se especifican idiomas soportados, pipeline de inferencia ni resultados de evaluacion. Por todo ello, la ficha se redacta con la informacion disponible y marca explicitamente como "no disponible" todos los datos ausentes.
+El adaptador se entrenó con QLoRA en 4 bits (r=32, alpha=64, dropout 0, todos los modulos lineales, 3 epocas) mediante Adaption AutoScientist y se publica en formato PEFT/safetensors con un tamano de repositorio de 0,3 GB. Su proposito no es ser un modelo generalista, sino medir si aumentar el modelo base de 4B a 9B mejora la calidad en la tarea legal especifica.
 
-Su relevancia actual es muy limitada: se trata de un artefacto sin documentacion tecnica verificable, por lo que no es recomendable su uso en produccion ni como referencia de evaluacion hasta que el autor publique detalles del modelo base, del metodo de adaptacion y de los datos de entrenamiento.
+Es relevante ahora porque documenta de forma transparente un resultado negativo de escalado: el 9B obtiene un 85,16 % de tasa de preferencia juzgada por Gemini 3.1 Pro, por encima del 4B (65,9 %) pero por debajo de una ablacion de datos del 4B (89,1 %), lo que sugiere que la calidad de los datos pesa mas que el tamano del modelo en esta tarea. El autor recomienda seguir usando el lector 4B publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere un adaptador, posiblemente LoRA, sobre un modelo base de ~9B) |
-| Parametros totales | No disponible (el identificador indica "9b", pero no se especifica si se refiere al modelo base o al adaptador) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer decoder-only (Qwen3.5-9B) con adaptador LoRA |
+| Parametros totales | No disponible (modelo base Qwen3.5-9B; adaptador LoRA con r=32, alpha=64) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (no se listan archivos de pesos en la informacion proporcionada) |
+| Tipos de cuantizacion | Entrenamiento en QLoRA 4 bits; inferencia en bfloat16 segun la model card |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache-2.0 (hereda la licencia del modelo base Qwen3.5-9B) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El sufijo "adapter" del identificador sugiere que el repositorio contiene pesos de adaptacion (por ejemplo, LoRA, QLoRA o un adaptador de tipo bottleneck) que deben cargarse sobre un modelo base de aproximadamente 9.000 millones de parametros, pero no se indica cual es ese modelo base ni el rango o la configuracion del adaptador.
+El adaptador se aplica sobre Qwen/Qwen3.5-9B, un transformer decoder-only cargado en bfloat16 para inferencia. El entrenamiento se realizo con QLoRA en 4 bits usando Adaption AutoScientist (experimento efebd2fa-f11c-46d9-9a53-34fe9094efad, lanzado el 18 de diciembre de 2026). Los hiperparametros LoRA son r=32, alpha=64, dropout=0, con los siete modulos entrenables (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj), 3 epocas, learning rate 1.5e-4 con schedule coseno (warmup 0.03, min-LR ratio 0.1), weight decay 0.01 y grad clip 1.0.
 
-Tampoco hay datos sobre el entrenamiento: se desconoce el numero de tokens, la composicion del dataset, la existencia de fases de ajuste supervisado (SFT), RLHF o DPO, y cualquier innovacion tecnica asociada. La model card no incluye hiperparametros, recetas de entrenamiento ni notas de version.
+Los datos de entrenamiento son el mismo dataset `indian_civil_dispute_extraction` usado por el lector 4B: 1.927 filas verificadas por el motor (no las reescrituras de Adaptive Data). La innovacion del experimento no es arquitectonica sino metodologica: aislar el efecto del tamano del modelo manteniendo constante el conjunto de datos, y comparar contra una ablacion que mejora los datos en el mismo 4B. El resultado sugiere que la mejora por datos (89,1 %) supera a la mejora por parametros (85,16 %).
 
 ## Capacidades
 
-- No se documentan capacidades especificas del adaptador.
-- No se indica soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No se indica soporte de tool calling ni de function calling.
-- No se indica soporte de agentes ni de razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se mencionan modos especiales como modo de razonamiento, vision o audio.
+- Generacion de texto y extraccion estructurada de informacion legal en ingles.
+- Extraccion de plazos y datos de disputas civiles bajo la Indian Limitation Act de 1963.
+- Razonamiento de un solo paso orientado a la tarea (lector de cuentas de cliente), no un asistente generalista.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles segun la model card.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion experimental de adaptadores: el repositorio podria servir para probar tecnicas de ajuste fino sobre un modelo base de ~9B, siempre que el autor documente el modelo base y la configuracion del adaptador.
-- Reproduccion de experimentos academicos: si se publicase la receta de entrenamiento, el adaptador podria emplearse para replicar resultados en tareas de ajuste especifico.
-- Prototipado interno: un equipo podria cargar el adaptador en un entorno de pruebas para inspeccionar su comportamiento, asumiendo que no hay garantias de calidad.
-- Comparacion de metodos de adaptacion: como artefacto de referencia frente a otros adaptadores del mismo modelo base, una vez identificado este.
-- Estudio de licencias y trazabilidad: el repositorio, con licencia Apache 2.0, puede analizarse como ejemplo de publicacion de adaptadores con licencia permisiva.
-- Docencia sobre el ecosistema Hugging Face: puede usarse como caso practico de repositorio con documentacion insuficiente y buenas practicas que faltan.
-
-En todos los casos, el uso en produccion no esta recomendado mientras no exista documentacion tecnica verificable.
+- Extraccion de plazos de prescripcion en disputas civiles indias: el adaptador recibe una cuenta de cliente y devuelve los campos estructurados del caso; es adecuado porque fue entrenado especificamente sobre 1.927 filas verificadas de esa tarea.
+- Estudio comparativo de escalado de modelos: sirve como punto de comparacion frente al lector 4B para medir el efecto de aumentar parametros con datos constantes.
+- Investigacion sobre calidad de datos frente a tamano de modelo: el adaptador documenta que una ablacion de datos en 4B supera al 9B con los mismos datos, util para disenar pipelines de datos legales.
+- Prototipado de asistentes legales de primera linea: puede usarse para preextraer campos de un expediente antes de revision humana, siempre con validacion por abogado.
+- Evaluacion de adaptadores LoRA sobre modelos Qwen3.5: el repositorio sirve como referencia reproducible de hiperparametros QLoRA (r=32, alpha=64, 7 modulos) para tareas de extraccion legal.
+- Generacion de conjuntos de datos etiquetados: el adaptador puede preetiquetar cuentas de cliente para revision posterior, aunque su tasa de preferencia del 85,16 % no equivale a precision legal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Base | Filas de entrenamiento | Tasa de preferencia juzgada |
+|---|---|---|---|
+| Lector 4B publicado | Qwen3.5-4B | 1.927 (verificadas) | 65,9 % |
+| Este adaptador 9B | Qwen3.5-9B | 1.927 (verificadas) | 85,16 % |
+| Ablacion 4B Adaptive Data | Qwen3.5-4B | 1.927 (reescrituras) | 89,1 % |
+
+La evaluacion la realizo Gemini 3.1 Pro sobre filas retenidas de la misma distribucion de entrenamiento, contando empates como medio punto. El autor advierte explicitamente de que esta metrica es una senal de preferencia, no precision legal. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si el adaptador se aplica sobre un modelo base de ~9B, el requisito vendria determinado por ese modelo base (orientativamente, entre 5 y 6 GB en cuantizacion de 4 bits y en torno a 18 GB en FP16 para 9B, como referencia general, no como dato del repositorio).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; dependeria del modelo base y de la cuantizacion.
-- Opciones de despliegue: no disponible (no se especifica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni similares).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen3.5-9B en bfloat16 requiere del orden de 18-20 GB de VRAM, mas el adaptador LoRA (0,3 GB en disco).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del base, encajan A100, H100 o GPUs con 24 GB o mas.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en bfloat16; en GPUs de 16 GB requeriria cuantizacion del base, no documentada para este adaptador.
+- Opciones de despliegue: PEFT + Transformers segun el ejemplo de la model card; llama.cpp, Ollama, vLLM o TGI no estan documentados para este adaptador concreto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente para identificar el modelo base ni, por tanto, para establecer comparaciones con alternativas de la misma categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Srija9632/parisima-9b-adapter | No disponible (~9B segun el identificador) | No disponible | Apache 2.0 | Publicado en Hugging Face, sin descargas ni likes |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Base | Parametros | Contexto | Rendimiento en la tarea | Licencia |
+|---|---|---|---|---|---|
+| Este adaptador 9B | Qwen3.5-9B | 9B (base) + LoRA | No disponible | 85,16 % preferencia juzgada | Apache-2.0 |
+| Lector 4B publicado | Qwen3.5-4B | 4B (base) + LoRA | No disponible | 65,9 % preferencia juzgada; 99,7 % ultimo dia exacto en 299 casos | Apache-2.0 |
+| Ablacion 4B Adaptive Data | Qwen3.5-4B | 4B (base) + LoRA | No disponible | 89,1 % preferencia juzgada | Apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion del modelo, del modelo base, del metodo de adaptacion ni de los datos de entrenamiento.
-- Riesgo de alucinacion y de comportamiento impredecible: sin evaluaciones publicadas no puede estimarse la calidad de las respuestas.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, permisiva para uso comercial, pero al no conocerse el modelo base ni los datos de entrenamiento no puede garantizarse la compatibilidad de licencias en una cadena de derivacion.
-- Caveat para produccion: el repositorio no registra descargas ni "likes" y no incluye archivos de pesos listados en la informacion disponible; no debe utilizarse en entornos productivos sin una auditoria previa.
-- Trazabilidad: la fecha de creacion y actualizacion (19 de diciembre de 2026) y la ausencia de historial de versiones impiden verificar la evolucion del artefacto.
+- La metrica del 85,16 % es una senal de preferencia juzgada por un LLM (Gemini 3.1 Pro), no una medida de precision legal; no debe usarse como garantia de correccion juridica.
+- El autor recomienda el lector 4B publicado, no este adaptador, porque las cifras del benchmark PARISIMA (99,7 % de ultimo dia exacto en 299 casos, 298 de 299 sin plazo peligroso) se midieron alli.
+- Entrenado exclusivamente en ingles y sobre una unica jurisdiccion (Indian Limitation Act de 1963); no es transferible sin reentrenamiento a otros ordenamientos.
+- Conjunto de entrenamiento pequeno (1.927 filas), con riesgo de sobreajuste a la distribucion de esas cuentas.
+- El adaptador hereda la licencia del modelo base Qwen3.5-9B; hay que revisar los terminos de Qwen si se redistribuyen pesos fusionados.
+- Riesgo de alucinacion en plazos y fechas: no debe desplegarse en produccion legal sin revision humana.
+- No hay informacion sobre sesgos conocidos, longitud de contexto ni rendimiento en dominios distintos del legal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Srija9632/parisima-9b-adapter
+- Hugging Face del adaptador: https://huggingface.co/Srija9632/parisima-9b-adapter
+- Repositorio principal de PARISIMA: https://github.com/SrijaMalhar/PARISIMA
+- Lector 4B publicado (GGUF): https://huggingface.co/Srija9632/parisima-reader-4b-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/Srija9632/adaption_indian_civil_dispute_extract
+- Nota del estudio de tamano: https://github.com/SrijaMalhar/PARISIMA/blob/main/docs/model_size_study.md
+- Prompts del lector: https://github.com/SrijaMalhar/PARISIMA/blob/main/prompts.py

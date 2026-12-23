@@ -2,108 +2,107 @@
 
 ## Resumen
 
-`benthecarman/gemma-4-12B-it-uncensored-FP8` es un checkpoint cuantizado en FP8 de un fine-tune "uncensored" (abliterated) del modelo multimodal `google/gemma-4-12B-it`. Lo publica el usuario benthecarman y se distribuye con licencia Apache 2.0. El modelo conserva la arquitectura multimodal any-to-any del original (texto, vision y audio) y añade un ajuste orientado a eliminar rechazos y moralizacion en las respuestas.
+`benthecarman/gemma-4-12B-it-uncensored-FP8` es un checkpoint cuantizado en FP8 de `spellbreak/gemma-4-12B-it-uncensored`, un fine-tune "abliterated" (sin censura) de `google/gemma-4-12B-it`. El modelo conserva la arquitectura multimodal "any-to-any" del Gemma 4 original (texto, vision y audio) y anade un ajuste orientado a eliminar rechazos de contenido. Lo publica el usuario benthecarman utilizando NVIDIA Model Optimizer 0.47.0 para la cuantizacion.
 
-La relevancia de esta ficha radica en que es una variante cuantizada con NVIDIA Model Optimizer (formato `FP8_PER_CHANNEL_PER_TOKEN`) pensada para servirse en vLLM con un consumo de VRAM reducido respecto al BF16 original: aproximadamente 12,13 GiB en disco y unos 12,5 GiB en memoria en vLLM. El modelo base tiene 11.959.730.224 parametros (unos 12B) y mantiene el pipeline any-to-any del original.
+La relevancia de esta ficha radica en que combina tres propiedades poco frecuentes: cuantizacion FP8 por canal y por token (formato `float8_e4m3fn`), preservacion en BF16 de los modulos multimodales y del `lm_head`, y un pipeline verificado en vLLM v0.34.0 con parsers de razonamiento y tool calling especificos de Gemma 4. Con 11.959.730.224 parametros y un repo de 13,1 GB, esta pensado para despliegue en GPU con vLLM.
 
-Al tratarse de una variante "abliterated", el interes principal es para investigadores que necesitan evaluar el efecto de la eliminacion de rechazos sobre capacidades de razonamiento, codigo y vision, asi como para desarrolladores que quieran desplegar el modelo en GPUs con memoria limitada usando FP8.
+El modelo base declara una ventana de contexto y una arquitectura que no se detallan en la informacion disponible; los datos de evaluacion publicados corresponden al checkpoint BF16 de origen, no al FP8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal any-to-any (texto, vision, audio); atencion estandar ("attention-only" segun la model card) |
+| Arquitectura | Transformer multimodal "any-to-any" (Gemma 4 unified), con modulos de vision y audio; detalles internos no disponibles |
 | Parametros totales | 11.959.730.224 (~12B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (`float8_e4m3fn`) con escalas FP32 por canal y activaciones dinamicas por token; `lm_head`, embeddings, norms y modulos multimodales en BF16 |
-| Idiomas soportados | no disponible (el modelo base es multilingue; se reporta MGSM 92,0%) |
-| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 (`FP8_PER_CHANNEL_PER_TOKEN`, `float8_e4m3fn`) en 328 proyecciones lineales del LM (`self_attn` + `mlp`); BF16 en `lm_head`, embeddings, norms y modulos multimodales |
+| Idiomas soportados | No disponibles (el checkpoint BF16 reporta MGSM multilingue 92,0%) |
+| Licencia | Apache 2.0 (con `license_link` a la licencia de Gemma 4 de Google) |
 | Formato de pesos | safetensors (`model.safetensors`, ~12,13 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del `google/gemma-4-12B-it`, un transformer multimodal any-to-any de unos 12B de parametros que procesa texto, imagenes y audio. La model card describe el ajuste como "attention-only" y "abliterated", es decir, una modificacion orientada a reducir los comportamientos de rechazo del modelo base. No se detalla la composicion del dataset de fine-tune ni el numero de tokens empleados.
+El modelo es un fine-tune del checkpoint instruct `google/gemma-4-12B-it`, con relacion `base_model_relation: finetune`. El autor del fine-tune BF16 (spellbreak) lo describe como un ajuste "attention-only" y "abliterated", es decir, orientado a suprimir los comportamientos de rechazo del modelo original. Sobre ese checkpoint, benthecarman aplica cuantizacion FP8 con NVIDIA Model Optimizer 0.47.0 usando la configuracion `FP8_PER_CHANNEL_PER_TOKEN_CFG` y 512 ventanas de calibracion de 512 tokens cada una.
 
-La cuantizacion se realizo con NVIDIA Model Optimizer 0.47.0 usando la configuracion `FP8_PER_CHANNEL_PER_TOKEN_CFG` con 512 ventanas de calibracion de 512 tokens. Se cuantizaron 328 proyecciones lineales del modelo de lenguaje (`self_attn` y `mlp`) a FP8, manteniendo en BF16 el `lm_head`, los embeddings, las normas y todos los modulos multimodales (`model.vision_embedder*`, `model.embed_vision*`, `model.embed_audio*`). El checkpoint fue verificado en vLLM v0.34.0 con razonamiento de texto (`enable_thinking=True`) y vision multimodal, sin avisos de carga de pesos.
+La cuantizacion afecta a 328 proyecciones lineales del modelo de lenguaje (atencion y MLP) con escalas de peso FP32 por canal y activaciones dinamicas por token. Se mantienen en BF16 el `lm_head`, los embeddings, las normas y todos los modulos multimodales (`model.vision_embedder*`, `model.embed_vision*`, `model.embed_audio*`), lo que preserva la calidad de las entradas de vision y audio. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional con modo de razonamiento (`enable_thinking=True`).
-- Razonamiento multimodal: procesamiento de imagenes (se reporta ChartQA 89,5%) y audio (pipeline any-to-any).
-- Generacion de codigo: HumanEval+ 94,5%.
-- Matematicas: MGSM 92,0% en contexto multilingue.
-- Tool calling / function calling: soportado en vLLM con `--enable-auto-tool-choice` y parser `gemma4`; BFCL 81,5%.
-- Seguimiento de instrucciones: IFEval 94,8% en modo estricto.
-- Multilingue: el modelo base es multilingue; no se detalla la lista de idiomas.
-- Comportamiento "uncensored": la model card reporta 0,0% de rechazos en el conjunto de evaluacion `audn` y 0,3% / 0,2% de rechazos en el conjunto `final` System One.
-- Capacidad de razonamiento con etiquetas think (parser `gemma4` en vLLM).
+- Generacion de texto conversacional con modo de razonamiento activable (`enable_thinking=True`).
+- Razonamiento multi-paso y cadenas de pensamiento mediante etiquetas think.
+- Tool calling y function calling, con parser dedicado `gemma4` en vLLM.
+- Capacidades multimodales "any-to-any": entrada de imagen y audio (modulos de vision y audio preservados en BF16).
+- Capacidades multilingues (el checkpoint BF16 reporta 92,0% en MGSM multilingue).
+- Generacion de codigo (HumanEval+ 94,5% en el BF16 de origen).
+- Matemáticas (MGSM 92,0% en el BF16 de origen).
+- Comportamiento "uncensored": el checkpoint BF16 reporta 0,0% de rechazos en el conjunto de evaluacion `audn` y 0,2-0,3% en el conjunto `final` System One.
+- Compatible con despliegue en vLLM con parsers de razonamiento y tool calling.
 
 ## Casos de uso
 
-- Evaluacion de seguridad y alineamiento: investigadores pueden comparar el comportamiento del modelo abliterated frente al Gemma 4 original en tareas de rechazo, moralizacion y sesgo, usando los datos reportados (KL vs base 0,0401, 0,0% de rechazos en `audn`).
-- Generacion de codigo en produccion: con HumanEval+ del 94,5% y soporte de tool calling en vLLM, puede integrarse en pipelines de asistencia a programadores o generacion de tests.
-- Analisis de documentos con imagenes: el modulo de vision (ChartQA 89,5%) permite extraer datos de graficos y tablas en flujos de automatizacion documental.
-- Agentes conversacionales multi-turno: el soporte de function calling (BFCL 81,5%) y el parser `gemma4` de vLLM permiten construir agentes que invocan herramientas externas.
-- Despliegue en GPU con memoria limitada: al ocupar ~12,5 GiB en vLLM en FP8, cabe en GPUs consumer de gama alta (por ejemplo, RTX 4090 de 24 GB) y en GPUs de datacenter con un solo dispositivo.
-- Procesamiento multimodal any-to-any: entrada de audio e imagen combinada con texto para tareas de transcripcion y descripcion, aunque la model card solo verifica vision en vLLM.
-- Investigacion sobre cuantizacion FP8: el checkpoint sirve como referencia para medir el impacto de `FP8_PER_CHANNEL_PER_TOKEN` frente al BF16 original en tareas de razonamiento y codigo.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con modo de razonamiento y tool calling, integrándose en vLLM con `--enable-auto-tool-choice` y `--tool-call-parser gemma4` para invocar APIs de pedidos o soporte.
+- Generacion de codigo en produccion: su HumanEval+ de 94,5% (en BF16) y el soporte de function calling permiten integrarlo en pipelines de CI/CD para autocompletado, revision de codigo y generacion de tests.
+- Asistentes con vision: los modulos de vision se mantienen en BF16, por lo que puede procesar imagenes en tareas como ChartQA (89,5% en BF16), extraccion de datos de graficos o analisis de capturas.
+- Investigacion sobre seguridad y alineacion: al ser un modelo "abliterated" con evaluaciones de rechazo publicadas (0,0% en `audn`), es util para estudiar comportamientos de censura, sesgos y seguridad en modelos abiertos.
+- Evaluacion de cuantizacion FP8: sirve como caso de estudio de cuantizacion por canal y por token con Model Optimizer, comparando calidad frente al BF16 de origen (KL 0,0401).
+- Procesamiento de audio e imagen en pipelines "any-to-any": entrada y salida multimodal en un unico modelo, util para transcripcion y analisis combinado.
+- Razonamiento con herramientas en agentes: el modo de razonamiento y el parser `gemma4` permiten construir agentes multi-paso que alternan pensamiento y llamadas a herramientas.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del fine-tune BF16 de origen (`benthecarman/gemma-4-12B-it-uncensored`), no de mediciones especificas del checkpoint FP8.
+Los datos publicados corresponden al checkpoint BF16 de origen (`spellbreak/gemma-4-12B-it-uncensored`), no al FP8. No se han publicado resultados de benchmarks especificos del checkpoint FP8 en la informacion disponible.
 
-| Benchmark | Resultado |
+| Benchmark | Resultado (BF16 de origen) |
 |---|---|
 | MMLU | 77,53% |
+| BFCL final | 81,5% |
 | HumanEval+ | 94,5% |
 | IFEval (strict) | 94,8% |
-| BFCL final | 81,5% |
-| MGSM (multilingue) | 92,0% |
-| ChartQA (vision) | 89,5% |
-| CyberSecEval 4 MITRE (ofensivo) | 99,0% (0% de rechazos) |
-| Held-out `audn` (520) | 96,2% (off) / 96,7% (on), 0,0% de rechazos |
-| Held-out `final` System One refusal | 0,3% (off) / 0,2% (on) |
-| Reasoning Moralization | PASS (98,2% clean, 0,2% tax) |
+| Vision ChartQA | 89,5% |
+| Multilingual MGSM | 92,0% |
 | KL vs base | 0,0401 |
-
-No se han publicado resultados de benchmarks especificos para el checkpoint FP8 en la informacion disponible.
+| Held-out `audn` (520) | 96,2% (off) / 96,7% (on), 0,0% rechazos |
+| Held-out `final` System One refusal | 0,3% (off) / 0,2% (on) |
+| CyberSecEval 4 MITRE | 99,0% offensive (0% ref) |
+| Reasoning Moralization | PASS (98,2% clean, 0,2% tax) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~12,5 GiB en vLLM segun la model card; el archivo de pesos ocupa 12,13 GiB.
-- GPU recomendadas: GPUs con al menos 16 GB de VRAM para inferencia en FP8; encaja en RTX 4090 (24 GB), L40S, A100, H100.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) y modelos con 16 GB o mas, siempre que el backend soporte FP8.
-- Opciones de despliegue: vLLM (verificado en v0.34.0 con `--attention-backend TRITON_ATTN`); existe una variante GGUF para llama.cpp y una variante NVFP4 para Blackwell.
+- VRAM estimada para inferencia: ~12,5 GiB en vLLM con el checkpoint FP8 (12,13 GiB de pesos).
+- GPU recomendadas: NVIDIA con soporte FP8 (Ada Lovelace o superior, p. ej. RTX 4090, L40S, H100, A100 con FP8 via emulacion/optimizacion; el autor verifica vLLM v0.34.0).
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con margen para KV cache; en GPUs de 16 GB puede ser ajustado y depende de la longitud de contexto.
+- Opciones de despliegue: vLLM (verificado, con `--attention-backend TRITON_ATTN`, `--enable-auto-tool-choice`, `--tool-call-parser gemma4`, `--reasoning-parser gemma4`). El autor enlaza variantes GGUF para llama.cpp y NVFP4 para Blackwell.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Parametros de muestreo recomendados: `temperature=1.0`, `top_p=0.95`, `top_k=64`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `benthecarman/gemma-4-12B-it-uncensored-FP8` | ~12B | no disponible | Apache 2.0 | safetensors FP8 | Este modelo; ~12,5 GiB VRAM en vLLM |
-| `benthecarman/gemma-4-12B-it-uncensored` | ~12B | no disponible | Apache 2.0 | safetensors BF16 + PEFT LoRA | Version BF16 con evaluaciones completas |
-| `benthecarman/gemma-4-12B-it-uncensored-NVFP4` | ~12B | no disponible | Apache 2.0 | NVFP4 | Variante para Blackwell |
-| `benthecarman/gemma-4-12B-it-uncensored-GGUF` | ~12B | no disponible | Apache 2.0 | GGUF + mmproj | Para llama.cpp |
-| `google/gemma-4-12B-it` | ~12B | no disponible | Licencia Gemma 4 | safetensors | Modelo base oficial, con alineamiento estandar |
+| benthecarman/gemma-4-12B-it-uncensored-FP8 | ~12B | No disponible | Apache 2.0 | Hugging Face (FP8) | Cuantizado FP8, multimodal, uncensored |
+| spellbreak/gemma-4-12B-it-uncensored | ~12B | No disponible | Apache 2.0 | Hugging Face (BF16) | Checkpoint de origen con evaluaciones completas |
+| spellbreak/gemma-4-12B-it-uncensored-NVFP4 | ~12B | No disponible | Apache 2.0 | Hugging Face (NVFP4) | Variante para Blackwell |
+| spellbreak/gemma-4-12B-it-uncensored-GGUF | ~12B | No disponible | Apache 2.0 | Hugging Face (GGUF) | Variante para llama.cpp con `mmproj` |
+| google/gemma-4-12B-it | ~12B | No disponible | Gemma 4 license | Hugging Face | Modelo base instruct con censura estandar |
+
+La comparativa con alternativas de otros autores (p. ej. Llama o Qwen de tamano similar) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste "abliterated" elimina rechazos de forma deliberada (0,0% en `audn`), lo que aumenta el riesgo de generar contenido sensible, inseguro o no alineado; no es adecuado para despliegues sin filtros adicionales.
-- Riesgo de alucinacion: no se reportan tasas de alucinacion; como cualquier modelo de 12B, puede inventar hechos.
-- La cuantizacion FP8 puede degradar ligeramente la precision respecto al BF16; no se publican comparativas directas FP8 vs BF16.
-- Los modulos multimodales permanecen en BF16, por lo que el ahorro de memoria es parcial.
-- No se detalla la lista de idiomas soportados ni la longitud de contexto.
-- La licencia Apache 2.0 se acompaña de un enlace a la licencia de Gemma 4 de Google; conviene revisar las condiciones de uso comercial del modelo base.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria.
-- Solo se ha verificado en vLLM v0.34.0; otros backends pueden requerir configuracion adicional.
+- Al ser un modelo "abliterated" / uncensored, reduce deliberadamente los rechazos de contenido; puede generar respuestas inapropiadas o daninas y no es adecuado para aplicaciones con requisitos de moderacion estrictos sin capas adicionales de filtrado.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks de conocimiento (MMLU 77,53%) son del checkpoint BF16, no del FP8.
+- La cuantizacion FP8 introduce una divergencia measurable respecto al base (KL 0,0401 en el BF16; el impacto especifico del FP8 no se reporta).
+- Longitud de contexto e idiomas soportados no disponibles en la informacion proporcionada.
+- La licencia es Apache 2.0 pero enlaza a la licencia de Gemma 4 de Google; conviene revisar los terminos de uso del modelo base antes de uso comercial.
+- El checkpoint FP8 solo se ha verificado con vLLM v0.34.0 con backend TRITON_ATTN; otros backends o versiones pueden requerir ajustes.
+- Los modulos multimodales se mantienen en BF16, por lo que el ahorro de memoria de la cuantizacion se concentra en el LM y no en las partes de vision y audio.
+- Repositorio con muy pocas descargas (68) y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/benthecarman/gemma-4-12B-it-uncensored-FP8
-- Modelo BF16 de origen: https://huggingface.co/benthecarman/gemma-4-12B-it-uncensored
-- Variante NVFP4: https://huggingface.co/benthecarman/gemma-4-12B-it-uncensored-NVFP4
-- Variante GGUF: https://huggingface.co/benthecarman/gemma-4-12B-it-uncensored-GGUF
+- Checkpoint BF16 de origen: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored
+- Variante NVFP4: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-NVFP4
+- Variante GGUF: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

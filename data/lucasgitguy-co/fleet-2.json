@@ -63,6 +63,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS English (100 short clips)",
+      "metric": "WER",
+      "value": 14.5
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS German (100 short clips)",
+      "metric": "WER",
+      "value": 22.02
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS French (100 short clips)",
+      "metric": "WER",
+      "value": 24.93
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Spanish (100 short clips)",
+      "metric": "WER",
+      "value": 11.93
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Italian (100 short clips)",
+      "metric": "WER",
+      "value": 16.66
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Dutch (100 short clips)",
+      "metric": "WER",
+      "value": 30.06
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Polish (100 short clips)",
+      "metric": "WER",
+      "value": 41.62
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Korean (100 short clips)",
+      "metric": "CER",
+      "value": 42.8
+    }
+  ],
   "sources": []
 }

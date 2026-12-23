@@ -4740,12 +4740,11 @@
     "dataset:cis-lmu/GlotSparse",
     "dataset:cis-lmu/GlotStoryBook",
     "dataset:cis-lmu/glotlid-corpus",
-    "arxiv:2310.16248",
     "license:other",
     "region:us"
   ],
   "likes": 115,
-  "downloads_30d": 333287,
+  "downloads_30d": 289003,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

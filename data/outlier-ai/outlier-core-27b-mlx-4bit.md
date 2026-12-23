@@ -2,107 +2,111 @@
 
 ## Resumen
 
-Outlier Core 27B (MLX 4-bit) es una conversión a formato MLX de 4 bits del modelo Qwen3.6-27B, publicada por Outlier-Ai como parte de la línea de modelos que distribuye su aplicación de escritorio para macOS. No se trata de un fine-tune ni de una fusión: el autor declara explícitamente que solo se han cuantizado los pesos del modelo base sin modificar el comportamiento, por lo que las capacidades subyacentes corresponden íntegramente a Qwen3.6-27B.
+Outlier-Core-27B-MLX-4bit es una conversión a MLX en cuantización de 4 bits del modelo Qwen/Qwen3.6-27B, publicada por Outlier-Ai. No se trata de un fine-tune ni de un merge: el autor declara explícitamente que solo se han convertido los pesos al formato MLX 4-bit para su ejecución en Apple Silicon, sin modificar el modelo base. Forma parte del nivel Core de la aplicación Outlier para macOS, que descarga exactamente estos ficheros.
 
-El modelo resuelve un problema de despliegue: permite ejecutar un modelo de aproximadamente 27 000 millones de parámetros en Apple Silicon con un mínimo de 24 GB de memoria unificada, con un tamaño de descarga de 15,13 GB. Está pensado para inferencia local, sin nube, con soporte de tool calling, razonamiento y modo thinking según las etiquetas del repositorio.
+El modelo es de tipo text-only, con arquitectura Qwen3.5/Qwen3.6 (transformer denso, según la nomenclatura del base model), 27B parámetros totales y licencia Apache 2.0 heredada del modelo base. Su relevancia radica en que permite ejecutar un modelo de 27B en local sobre Macs con memoria unificada a partir de 24 GB, sin conexión a la nube, con soporte de razonamiento (etiquetas think), tool calling y 15 idiomas.
 
-Es relevante en el ecosistema de IA local porque combina una licencia permisiva (Apache 2.0, heredada del modelo base), una ventana de contexto amplia según la familia Qwen3.6 y un pipeline listo para `mlx-lm`. Los benchmarks publicados por el autor, no verificados de forma independiente, sitúan MMLU en 89,5 % y HumanEval en 95,1 % sobre muestras concretas que se detallan más abajo.
+El repo pesa 15,2 GB y está pensado para despliegue on-device en chips M1 a M4 mediante Metal y mlx-lm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivada de Qwen3.6-27B); etiqueta de arquitectura `qwen3_5` en el repositorio |
-| Parametros totales | 26 895 998 464 (~26,9 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits (MLX 4-bit); no se detallan variantes adicionales |
+| Arquitectura | Transformer (familia Qwen3.5/Qwen3.6, según tags qwen3_5 y base model Qwen3.6-27B) |
+| Parametros totales | 27B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | No aplica (modelo denso; el tier MoE es Outlier Quick 26B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit (MLX 4-bit) |
 | Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (`library_name: mlx`) |
+| Formato de pesos | MLX safetensors (librería mlx) |
+
+Datos adicionales: tamaño del repo 15,2 GB; tamaño de descarga declarado 15,13 GB; memoria unificada mínima 24 GB; pipeline text-generation; creado el 2026-04-30 y actualizado el 2026-12-22.
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión de pesos, no un entrenamiento nuevo. La arquitectura subyacente es la de Qwen3.6-27B, un transformer denso de aproximadamente 26,9 mil millones de parámetros según el recuento real de safetensors. La cuantización a 4 bits se realiza con las herramientas de MLX para Apple Silicon, lo que reduce el repositorio a 15,13 GB y permite cargar el modelo en memoria unificada a partir de 24 GB.
+El modelo es una conversión directa de Qwen/Qwen3.6-27B a MLX 4-bit. La model card indica que "nada más se cambia: ni fine-tune ni merge". Por tanto, la arquitectura, los datos de entrenamiento y el proceso de alineación (RLHF/DPO, si lo hubo) corresponden íntegramente al modelo base Qwen3.6-27B, cuyos detalles no se incluyen en la información disponible. Los tags del repo apuntan a una arquitectura de la familia Qwen3.5/Qwen3.6, de tipo transformer denso, con soporte de modo razonamiento (thinking) y tool use.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre fases de RLHF o DPO, ya que la model card no los detalla y corresponden al modelo base. Tampoco se documentan innovaciones técnicas propias del proceso de conversión más allá de la cuantización MLX. Las etiquetas del repositorio indican soporte de razonamiento, modo thinking y tool use, heredados del modelo base.
+La innovación técnica de esta publicación no está en el entrenamiento, sino en la cuantización a 4 bits para Apple Silicon: reduce el peso del modelo a unos 15 GB para que quepa en Macs con 24 GB de memoria unificada, ejecutándose con Metal y mlx-lm. No se documentan en la información disponible técnicas como decodificación especulativa, atención lineal ni detalles del dataset de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional y de instruct, orientada a chat multi-turno.
-- Razonamiento explícito con modo thinking (etiquetas think) según las etiquetas del repositorio.
-- Generación de código, respaldada por el resultado declarado en HumanEval.
-- Tool calling y function calling, con etiquetas específicas `function-calling` y `tool-use`.
-- Uso en agentes y razonamiento multi-paso, evidenciado por la evaluación agentic de SWE-bench Verified reportada por el autor.
-- Capacidades multilingües en 15 idiomas: inglés, chino, francés, español, portugués, alemán, italiano, ruso, japonés, coreano, árabe, vietnamita, tailandés, neerlandés y polaco.
-- Inferencia local y offline en Apple Silicon, sin dependencia de la nube.
-- Modelo exclusivamente de texto: no se declaran capacidades de visión ni de audio.
+- Generación de texto conversacional e instruct (tags chat, conversational, instruct).
+- Razonamiento con modo thinking (etiquetas think en la model card).
+- Generación de código, con resultados declarados en HumanEval.
+- Tool calling y function calling (tags function-calling, tool-use).
+- Uso en agentes y razonamiento multi-paso (según tags reasoning y tool-use).
+- Multilingüe: 15 idiomas (en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl).
+- Ejecución local sin nube (no-cloud, offline, on-device), orientada a privacidad.
+- Solo texto: la model card indica explícitamente "text-only"; no hay visión ni audio.
 
 ## Casos de uso
 
-- Asistente de código en local: el modelo puede generar y revisar código en el editor sin enviar el código a un servicio externo, aprovechando su resultado declarado de 95,1 % en HumanEval y su soporte de tool calling para integrarse con herramientas del IDE.
-- Automatización de tareas de agente sobre repositorios: con un 46,0 % declarado en SWE-bench Verified sobre una muestra de 50 tareas, es adecuado para flujos de resolución de incidencias y parcheo guiado en entornos controlados.
-- Atención al cliente en escritorio: conversaciones multi-turno con contexto amplio (la longitud exacta no está disponible) y ejecución local para cumplir requisitos de privacidad de datos.
-- Procesamiento de documentos confidenciales: al ejecutarse íntegramente en el Mac del usuario, permite resumir, clasificar y extraer información de contratos o informes sin salida a Internet.
-- Desarrollo de prototipos de agentes con function calling: útil para validar pipelines de herramientas y razonamiento multi-paso antes de desplegar en infraestructura mayor.
-- Traducción y asistencia multilingüe: cubre 15 idiomas, incluido el español, para tareas de traducción y redacción en equipos distribuidos.
-- Evaluación comparativa de cuantizaciones: sirve como referencia de calidad 4-bit MLX frente a otras cuantizaciones del mismo modelo base en estudios de degradación por cuantización.
+- Asistente de código local en Mac: el modelo puede generar y completar código sin enviar datos a la nube, integrándose en editores o pipelines locales; su resultado declarado de 95,1% en HumanEval (con la cautela de que el test es antiguo y probablemente esté en los datos de entrenamiento) lo hace adecuado para tareas de programación cotidianas.
+- Agentes con tool calling en escritorio: gracias a los tags function-calling y tool-use, puede orquestar llamadas a herramientas locales (ficheros, terminal, APIs internas) en flujos multi-paso ejecutados íntegramente en el Mac.
+- Atención al cliente o chat conversacional privado: el soporte multilingüe en 15 idiomas y el modo chat permiten desplegar conversaciones multi-turno en local, sin fuga de datos a terceros; la longitud de contexto no está disponible, por lo que habría que validarla antes de escenarios con historiales largos.
+- Razonamiento asistido con modo thinking: para tareas de análisis, resolución de problemas o planificación donde se requiere una cadena de razonamiento explícita antes de la respuesta final.
+- Procesamiento de documentos y resúmenes en local: uso en estaciones de trabajo Mac para tareas de texto sensible (legal, sanitario, financiero) donde la privacidad on-device es un requisito.
+- Integración en la app Outlier para macOS: el modelo es el tier Core de la aplicación, por lo que su caso de uso directo es servir como modelo por defecto de chat y asistencia dentro de esa app.
+- Prototipado de aplicaciones de IA en Apple Silicon: desarrolladores que quieran probar un modelo de 27B en local con mlx-lm antes de decidir un despliegue en servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo, no verificados de forma independiente:
+Datos declarados por el autor en el model-index de la model card (no verificados; muestras pequeñas):
 
 | Test | Resultado | Metodología |
 |---|---|---|
-| MMLU | 89,5 % (179/200) | Muestra de 200 preguntas, build 1.11.804, 2026-08-24 |
-| HumanEval | 95,1 % (156/164) | Los 164 problemas, tests oficiales, build 1.11.804, 2026-08-24 |
-| SWE-bench Verified (agentic) | 46,0 % (23/50) | Muestra aleatoria de 50 tareas (semilla 42), harness Docker oficial, sin test patch ni pista de ficheros, build 1.11.757, 2026-08-09 |
-| Velocidad de decodificación en M1 Ultra | 20,7 tok/s | Medición del 2026-04-29 |
+| MMLU | 89,5% (179/200) | Muestra de 200 preguntas, build 1.11.804, 2026-08-24 |
+| HumanEval | 95,1% (156/164) | Todos los 164 problemas, tests oficiales, build 1.11.804, 2026-08-24 |
 
-El propio autor advierte que, con n=200, la cifra de MMLU puede desviarse hasta 7 puntos en cualquier dirección. Además, la aplicación distribuida es una build posterior a la medida y las cifras no se han vuelto a ejecutar sobre ella.
+Advertencias del propio autor: con n=200, un resultado de MMLU puede desviarse hasta 7 puntos en cualquier dirección; HumanEval es un test público antiguo que probablemente esté en los datos de entrenamiento; y la app descargada es una build posterior a la medida, por lo que estas cifras no se han vuelto a ejecutar sobre ella.
+
+No se han publicado en la información disponible resultados de benchmarks comparativos con otros modelos.
 
 ## Requisitos de hardware
 
-- Memoria unificada mínima: 24 GB en Apple Silicon.
-- Tamaño de descarga: 15,13 GB.
-- GPU: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max y Ultra); no hay soporte para CUDA ni ROCm en este repositorio.
-- Cabe en equipos de consumo Apple: MacBook Air, MacBook Pro, Mac mini y Mac Studio con al menos 24 GB de memoria unificada.
-- Despliegue: `mlx-lm` mediante `python -m mlx_lm.generate`, o la aplicación Outlier para Mac, que descarga exactamente estos ficheros.
-- Rendimiento medido: 20,7 tok/s de decodificación en un M1 Ultra; no se han publicado cifras para otros chips.
-- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI para este formato MLX.
+- Memoria unificada mínima: 24 GB (dato declarado en la model card).
+- Tamaño de descarga: 15,13 GB (repo de 15,2 GB).
+- Plataforma: Apple Silicon exclusivamente (tags m1, m2, m3, m4; macOS; Metal).
+- GPU recomendadas: cualquier chip Apple Silicon con al menos 24 GB de memoria unificada (Mac mini, Mac Studio, MacBook Pro; el tag macbook-air aparece, pero con 24 GB mínimos conviene verificar la configuración concreta).
+- No cabe en GPU consumer NVIDIA/AMD: el formato MLX está orientado a Apple Silicon.
+- Opciones de despliegue: mlx-lm (comando `python -m mlx_lm.generate --model Outlier-Ai/Outlier-Core-27B-MLX-4bit`), o la app Outlier para macOS (`brew install --cask outlier-host/tap/outlier`).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Outlier Core 27B (MLX 4-bit) | ~26,9 B | No disponible | 4 bits MLX | Apache 2.0 | Hugging Face, app Outlier |
-| Outlier Quick 26B (MoE, MLX 4-bit) | No disponible | No disponible | 4 bits MLX | No disponible | Hugging Face, app Outlier (Pro) |
-| Outlier Lite 9B (MLX 4-bit) | ~9 B (por nombre) | No disponible | 4 bits MLX | No disponible | Hugging Face, app Outlier (gratis) |
-| Outlier Nano 4B (MLX 4-bit) | ~4 B (por nombre) | No disponible | 4 bits MLX | No disponible | Hugging Face, app Outlier (gratis) |
+| Outlier-Core-27B-MLX-4bit | 27B (sin verificar) | No disponible | MMLU 89,5%; HumanEval 95,1% (muestras pequeñas, no verificados) | Apache 2.0 | Hugging Face, app Outlier (Pro) |
+| Outlier-Quick-26B-MLX-4bit | 26B (MoE) | No disponible | No disponible | No disponible | Hugging Face (Pro) |
+| Outlier-Lite-9B-MLX-4bit | 9B | No disponible | No disponible | No disponible | Hugging Face (gratuito) |
+| Outlier-Nano-4B-MLX-4bit | 4B | No disponible | No disponible | No disponible | Hugging Face (gratuito) |
+| Qwen3.5-397B-A17B-4bit (mlx-community) | 397B (A17B MoE) | No disponible | No disponible | No disponible | Hugging Face (conversión comunitaria) |
 
-No se dispone de datos de rendimiento comparables entre estas variantes en la información proporcionada; las cifras de benchmarks solo están publicadas para el modelo Core 27B.
+Los tiers de la misma organización permiten escalar según memoria disponible: Nano 4B y Lite 9B para equipos más modestos, Quick 26B (MoE) y Core 27B para configuraciones de 24 GB o más, y Plus 397B (MoE) para equipos de gama alta. No hay datos de benchmarks de estos modelos en la información disponible para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor, no verificados de forma independiente, y las muestras son pequeñas (n=200 en MMLU, n=50 en SWE-bench), con márgenes de error amplios.
-- La aplicación distribuida es una build posterior a la medida; las cifras no se han revalidado sobre ella.
-- Modelo exclusivamente de texto: no hay capacidades de visión ni audio.
-- La longitud de contexto no está especificada en la información disponible, lo que impide planificar cargas de contexto largo con precisión.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en esta conversión.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad o alineación para esta cuantización.
-- Restricción de plataforma: solo Apple Silicon; no es desplegable en GPU NVIDIA o AMD con este repositorio.
-- La licencia Apache 2.0 es permisiva para uso comercial, pero se hereda del modelo base y el autor no ofrece garantías sobre la conversión.
-- El modelo pertenece a la línea de pago (Pro, 39 USD) de la aplicación Outlier; el acceso a los pesos en Hugging Face es independiente de la app.
-- No se han publicado resultados de benchmarks de terceros en la información disponible.
+- Solo texto: no soporta visión ni audio (la model card indica "text-only").
+- Contexto no documentado: no se especifica la longitud de contexto, lo que limita planificar casos de uso con historiales largos sin validarlo antes.
+- Benchmarks no verificados y con muestras pequeñas: MMLU con n=200 (margen de hasta ±7 puntos) y HumanEval sobre un test público antiguo probablemente presente en los datos de entrenamiento; el autor reconoce que las cifras corresponden a una build anterior a la app distribuida.
+- Riesgo de alucinación: inherente a modelos de lenguaje; no se documentan medidas específicas de mitigación en esta conversión.
+- Sesgos conocidos: no disponibles en la información proporcionada (dependen del modelo base Qwen3.6-27B).
+- Restricción de plataforma: formato MLX 4-bit, ejecutable únicamente en Apple Silicon con macOS y Metal; no es portable a CUDA ni a otros ecosistemas sin reconversión.
+- Requisito de memoria alto para un portátil: 24 GB de memoria unificada mínimos, lo que excluye configuraciones base de MacBook Air y MacBook Pro.
+- Licencia Apache 2.0: permite uso comercial, pero la model card aclara que el trabajo de conversión es de Outlier y el modelo es obra de los autores del modelo base; conviene conservar atribuciones.
+- La distribución principal es a través de la app Outlier (tier Pro, de pago); el acceso a los pesos en Hugging Face es directo, pero la experiencia integrada está ligada a esa app.
+- No se documentan limitaciones específicas de idioma más allá de los 15 idiomas listados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B
-- Aplicación Outlier para Mac: https://outlier.host/
-- Datos de benchmarks del autor: https://outlier.host/data/outlier-tier-benchmarks-2026-08/
+- App Outlier: https://outlier.host/?utm_source=huggingface&utm_medium=modelcard
+- Benchmarks de la app: https://outlier.host/data/outlier-tier-benchmarks-2026-08/?utm_source=huggingface&utm_medium=modelcard
 - Outlier Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
 - Outlier Lite 9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
 - Outlier Quick 26B (MoE): https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
 - Outlier Plus 397B (conversión comunitaria): https://huggingface.co/mlx-community/Qwen3.5-397B-A17B-4bit
 - Outlier Vision 3.8 27B (conversión comunitaria): https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
+- Nota: los resultados de búsqueda web para "Outlier" corresponden a outlier.ai y sitios homónimos no relacionados con este modelo; no se han incluido como enlaces relevantes.

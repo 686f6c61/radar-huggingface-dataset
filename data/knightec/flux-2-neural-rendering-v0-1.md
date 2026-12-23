@@ -2,51 +2,47 @@
 
 ## Resumen
 
-FLUX.2 Neural Rendering v0.1 es un adaptador LoRA de rango 128 desarrollado por KnighTec que adapta el modelo base FLUX.2 Klein Base 4B de Black Forest Labs para la re-renderización neuronal de capturas de pantalla de videojuegos. El adaptador convierte una imagen renderizada por un motor gráfico en una imagen fotorrealista, manteniendo la geometría y la iluminación originales mediante un proceso de renderizado inverso y posterior renderizado directo.
+FLUX.2 Neural Rendering v0.1 es un adaptador LoRA de rango 128 desarrollado por KnighTec sobre el modelo base Black Forest Labs FLUX.2 Klein Base 4B, orientado a la re-renderizacion neuronal de capturas de pantalla de videojuegos. El sistema completo combina un pipeline de renderizado inverso —que extrae mapas de albedo, normales de superficie e irradiancia mediante los predictores Marigold V2 y un modelo de irradiancia propio— con un renderizador directo basado en FLUX.2 que reconstruye la imagen a partir de esos tres mapas y una descripcion textual.
 
-El flujo de trabajo combina tres mapas G-buffer (albedo, normales de superficie e irradiancia) extraídos mediante los predictores Marigold V2 originales y un modelo de irradiancia propio de KnighTec, junto con una descripción textual. FLUX.2 con el LoRA realiza entonces el renderizado directo a partir de esos mapas y el prompt. El entrenamiento utilizó 10.000 fotografías y 882 capturas de pantalla de juegos.
-
-La relevancia de este modelo radica en su enfoque híbrido: no es un simple filtro de estilo, sino un pipeline completo de renderizado inverso y directo que separa intrínsecas de escena (albedo, normales, irradiancia) antes de reconstruir la imagen. Es un proyecto experimental con cero descargas y cero likes en el momento de la consulta, orientado a investigación y pruebas de concepto.
+Se trata de un prototipo de investigacion publicado en fase experimental (v0.1), con pesos EMA del paso 10.000 de entrenamiento y codigo de inferencia incluido. El entrenamiento utilizo 10.000 fotografias del dataset pexels-10k-manifest y 882 capturas de pantalla de videojuegos de KnighTec/game-screenshots. Su relevancia radica en que permite modificar rasgos faciales, texto y detalles finos de una captura de forma local y offline, algo poco habitual en pipelines de re-renderizado neuronal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 128) sobre FLUX.2 Klein Base 4B (modelo de difusión) |
-| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el modelo base es de 4B) |
-| Parametros activos | No disponible |
+| Arquitectura | LoRA (rango 128) sobre FLUX.2 Klein Base 4B; pipeline de difusion image-to-image con renderizado inverso Marigold V2 |
+| Parametros totales | No disponible (modelo base de 4B; el adaptador LoRA de rango 128 anade parametros no cuantificados en la informacion) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se menciona BF16 y FP16 en el pipeline de inferencia) |
-| Idiomas soportados | No disponibles (el prompt es textual en inglés en los ejemplos) |
+| Tipos de cuantizacion | No disponible (inferencia documentada en BF16; mapas internos en FP16) |
+| Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (repo de 0.8 GB, librería diffusers) |
+| Formato de pesos | Pesos de diffusers (repo de 0,8 GB); el pipeline completo descarga unos 80 GB de pesos |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 128 aplicado sobre FLUX.2 Klein Base 4B, un modelo de difusión de la familia FLUX.2. El pipeline completo consta de dos etapas: primero, un renderizador inverso que utiliza los predictores Marigold V2 para albedo y normales de superficie, más un modelo de irradiancia Marigold V2 propio de KnighTec, para descomponer la captura de pantalla en tres mapas intrínsecos; segundo, FLUX.2 con el LoRA realiza el renderizado directo a partir de esos tres mapas y un caption textual.
+El adaptador es un LoRA de rango 128 que se aplica sobre FLUX.2 Klein Base 4B para realizar el renderizado directo (forward rendering). El pipeline completo consta de dos etapas: primero, un renderizador inverso que emplea los predictores originales de Marigold V2 para albedo y normales de superficie, junto con el modelo de irradiancia Marigold V2 de KnighTec; segundo, FLUX.2 con el LoRA que genera la imagen final a partir de los tres mapas y un caption textual.
 
-El entrenamiento empleó 10.000 fotografías (dataset KnighTec/pexels-10k-manifest) y 882 capturas de pantalla de juegos (dataset KnighTec/game-screenshots). La release publica los pesos EMA del paso 10.000 junto con el código de inferencia. No se detalla la composición exacta de los datos, el número total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO; al tratarse de un adaptador de difusión, estos datos no son aplicables en el sentido habitual de los LLM.
-
-La innovación técnica destacable es el enfoque de renderizado inverso y directo con intrínsecas explícitas, que permite controlar la iluminación y los materiales de forma desacoplada, en lugar de aplicar una transferencia de estilo directa sobre la imagen. El pipeline de inferencia usa por defecto CFG 24, 50 pasos Euler, shift 4.63 y semilla 42, con un prompt positivo fotográfico y un prompt negativo descriptivo de renderizado por computadora.
+El entrenamiento se realizo con 10.000 fotografias (dataset pexels-10k-manifest) y 882 capturas de pantalla de videojuegos (dataset game-screenshots). La version publicada corresponde a los pesos EMA del paso 10.000. No se detallan en la informacion disponible el numero total de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. Como innovacion tecnica destacable, el sistema integra renderizado inverso basado en difusion (Marigold V2) con un renderizador generativo condicionado por mapas fisicos, lo que permite re-renderizar una imagen existente preservando su geometria e iluminacion.
 
 ## Capacidades
 
-- Re-renderización neuronal de capturas de pantalla de videojuegos a imágenes fotorrealistas.
-- Renderizado directo desde mapas G-buffer existentes (albedo, normales, irradiancia) más prompt textual.
-- Renderizado inverso integrado mediante predictores Marigold V2 para albedo y normales, y un modelo de irradiancia propio.
-- Generación de caption automática (se puede omitir pasando un prompt manual).
-- Control de fidelidad mediante CFG ajustable (valores sugeridos: 10 para reducir cambios en caras y texturas, 1 para desactivar guidance).
-- Recorte centrado a 1920 × 1072; las entradas más pequeñas requieren la opción `--allow-upscale`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo; es un modelo de imagen, no de texto.
+- Re-renderizado neuronal de capturas de pantalla de videojuegos, trabajando offline sobre imagenes individuales.
+- Modificacion de rasgos faciales, texto y detalles finos de la imagen original.
+- Renderizado directo desde buffers existentes: acepta mapas de albedo (sRGB), normales (XYZ en espacio de camara codificado como RGB 0-255) e irradiancia (sRGB tras tone mapping) junto con un prompt.
+- Generacion condicionada por caption: usa un caption fotografico como prompt positivo y una descripcion de renderizado por computadora como prompt negativo.
+- Captioning automatico opcional, que puede omitirse pasando un prompt manual.
+- Control de fidelidad mediante CFG (valor por defecto 24; CFG 10 reduce cambios en rostros y texturas; CFG 1 desactiva la guia).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue.
 
 ## Casos de uso
 
-- Re-renderizado de capturas de videojuegos para portfolios y prensa: el pipeline toma una captura y produce una versión fotorrealista manteniendo la composición y la iluminación, útil para material promocional o comparativas de motores gráficos.
-- Investigación en renderizado inverso: el modelo permite experimentar con descomposición en albedo, normales e irradiancia y evaluar cómo afecta cada mapa al resultado final, gracias a la opción de renderizar desde buffers existentes.
-- Prototipado de pipelines de visión por computador: los tres mapas intermedios exportados (albedo, normales, irradiancia) sirven como datos de entrada para otras tareas de análisis de escena.
-- Generación de datasets sintéticos fotorrealistas: a partir de capturas de juegos se pueden producir imágenes fotorrealistas etiquetadas para entrenar otros modelos de visión.
-- Evaluación de modelos de difusión en dominios específicos: el adaptador es un caso de estudio de fine-tuning LoRA de rango 128 sobre FLUX.2 Klein Base 4B con datos mixtos de fotografía y videojuegos.
-- Pruebas de concepto de control de iluminación: al separar la irradiancia del albedo, se puede modificar la iluminación de una escena sin alterar los materiales, útil en experimentos de edición de imagen.
+- Re-renderizado de capturas de videojuegos para previsualizacion fotorrealista: el pipeline toma una captura, extrae albedo, normales e irradiancia con Marigold V2 y genera una version fotorrealista mediante FLUX.2 con el LoRA, util para marketing o portfolios de arte.
+- Edicion de texto y detalles finos en capturas: el modelo puede alterar texto y rasgos faciales sin regenerar toda la escena, gracias a la condicion por mapas fisicos que preserva la geometria.
+- Prototipado de arte conceptual a partir de escenas renderizadas: los artistas pueden partir de un render de motor de juego y obtener variantes fotorrealistas ajustando el caption y el CFG.
+- Investigacion en renderizado inverso y neural rendering: el pipeline sirve como banco de pruebas para combinar predictores de Marigold V2 con modelos de difusion generativos.
+- Generacion controlada desde buffers propios: si se dispone de mapas de albedo, normales e irradiancia de 1920x1072 en PNG de 8 bits RGB, se puede renderizar directamente con `--buffers-only` sin pasar por el renderizador inverso.
+- Automatizacion offline de pipelines de imagen: al ejecutarse localmente con `inference.py`, puede integrarse en flujos por lotes que procesen capturas sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +50,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el pipeline completo descarga unos 80 GB de pesos en la primera ejecución (incluye FLUX.2 Klein Base 4B, los predictores Marigold V2 y el modelo de irradiancia).
-- GPU recomendadas: se indica una GPU NVIDIA con soporte BF16 y driver compatible con CUDA 13; el autor probó en una H200.
-- Cabe en GPU de consumo: no disponible; el requisito de BF16 y el volumen de pesos descargados sugieren que no es viable en GPU de consumo sin cuantización, que no se documenta.
-- Opciones de despliegue: script de inferencia propio (`inference.py`) sobre un entorno `uv` con `setup.sh`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un pipeline de difusión de este tipo).
-- Latencia y throughput: no disponibles.
+- GPU NVIDIA con soporte BF16 y driver compatible con CUDA 13; probado en una H200.
+- La primera ejecucion descarga aproximadamente 80 GB de pesos, por lo que se requiere espacio en disco equivalente.
+- No se indica VRAM minima estimada en la informacion disponible; el modelo base es de 4B y la inferencia documentada usa BF16.
+- No se documenta compatibilidad con GPU de consumo (RTX 4090, etc.) ni con cuantizaciones GGUF o llama.cpp.
+- Opciones de despliegue documentadas: script `inference.py` con entorno `uv` y `setup.sh`; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables en la información disponible; el adaptador es experimental y no se ofrecen alternativas de la misma categoría (LoRA de renderizado neuronal sobre FLUX.2).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FLUX.2 Neural Rendering v0.1 | LoRA rango 128 sobre base 4B | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (44 descargas) |
+| FLUX.2 Klein Base 4B | 4B | No disponible | No disponible | No disponible | Hugging Face |
+| Marigold V2 | No disponible | No disponible | No disponible | No disponible | GitHub (huawei-bayerlab) |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Proyecto experimental con cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido.
-- Idiomas no disponibles: el pipeline de caption y los prompts de ejemplo están en inglés.
-- Requiere ocultar el HUD de la captura para obtener mejores resultados.
-- El recorte es fijo a 1920 × 1072; las entradas más pequeñas necesitan `--allow-upscale`.
-- Reutilizar los PNG de 8 bits exportados por el flujo de captura puede alterar el resultado, ya que el flujo interno usa mapas FP16.
-- El ajuste de CFG es sensible: valores altos pueden cambiar caras y texturas; se recomienda probar CFG 10 o 1.
-- Requisitos de hardware exigentes: BF16, CUDA 13 y alrededor de 80 GB de descarga de pesos.
-- Riesgo de alucinación visual: al ser un modelo generativo, puede introducir detalles no presentes en la captura original.
-- No se documentan sesgos conocidos ni limitaciones de contexto (no aplica a un modelo de imagen).
+- Es un prototipo de investigacion experimental (v0.1), no un modelo listo para produccion.
+- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial; debe verificarse antes de cualquier despliegue.
+- El pipeline requiere descargar unos 80 GB de pesos y un entorno Linux con `uv`, Git y GPU BF16 con CUDA 13.
+- El resultado cambia si se reutilizan los PNG de 8 bits exportados en lugar de los mapas FP16 internos del flujo de captura.
+- Las entradas deben ser de 1920x1072 tras recorte central; tamanos menores requieren `--allow-upscale`.
+- Se recomienda ocultar el HUD de la captura para obtener mejores resultados.
+- Riesgo de modificacion excesiva de rostros y texturas con CFG alto (por defecto 24); se sugiere bajar a CFG 10.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del adaptador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KnighTec/FLUX.2-Neural-Rendering-v0.1
-- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
-- Modelo de irradiancia: https://huggingface.co/KnighTec/marigold-v2-irradiance
-- Dataset de fotografías: https://huggingface.co/datasets/KnighTec/pexels-10k-manifest
-- Dataset de capturas de juegos: https://huggingface.co/datasets/KnighTec/game-screenshots
+- Modelo en Hugging Face: https://huggingface.co/KnighTec/FLUX.2-Neural-Rendering-v0.1
+- Modelo base FLUX.2 Klein Base 4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
+- Modelo de irradiancia Marigold V2: https://huggingface.co/KnighTec/marigold-v2-irradiance
 - Repositorio Marigold V2: https://github.com/huawei-bayerlab/marigold-v2
+- Dataset de fotografias: https://huggingface.co/datasets/KnighTec/pexels-10k-manifest
+- Dataset de capturas de videojuegos: https://huggingface.co/datasets/KnighTec/game-screenshots

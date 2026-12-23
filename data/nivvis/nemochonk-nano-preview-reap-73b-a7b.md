@@ -2,95 +2,101 @@
 
 ## Resumen
 
-NemoChonk-Nano-Preview-REAP-73B-A7B es una variante podada del modelo MoE multimodal `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario nivvis. El modelo original tiene 95B parametros totales con 7B activos; esta version reduce el numero de expertos enrutados un 25% (de 512 a 384 en las 28 capas MoE principales y la capa MTP), quedando en 72,6B parametros de lenguaje (76,8B totales incluyendo vision y MTP) con 7B activos. El objetivo es hacer caber el modelo en 2x RTX 5090 (64 GB) manteniendo vision y decodificacion especulativa MTP de 3 tokens.
+NemoChonk-Nano-Preview-REAP-73B-A7B es una variante podada (pruned) del modelo multimodal Mistral NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario nivvis en Hugging Face. El modelo base, desarrollado por Mistral AI, es un MoE (mixture of experts) con 7B de parámetros activos y capacidades de visión (image-text-to-text); esta versión aplica la técnica de poda REAP para eliminar el 25 % de los expertos enrutados (de 512 a 384 por capa), reduciendo el tamaño a 72,6B de parámetros del modelo de lenguaje (76,8B totales incluyendo visión y MTP).
 
-La poda se realiza con la metodologia REAP (Router-weighted Expert Activation Pruning) mejorada con una ponderacion `weighted_ean_up_rms_sum` que sustituye la media por token de REAP vanilla por la suma total de energia router-ponderada en el espacio latente de `W_up`. Segun la model card, esto reduce la divergencia Jensen-Shannon 1,84x frente a REAP vanilla al 25% de poda. Los pesos conservan el formato nativo de Mistral (tronco MXFP8 y expertos enrutados MXFP4 empaquetados) sin recuantizacion, ocupando ~47,4 GiB en disco.
+El objetivo de la poda es hacer que el modelo quepa en hardware de consumo concreto: 2× RTX 5090 (64 GB de VRAM total), manteniendo la caché KV de 620K tokens, la capacidad de visión y la decodificación especulativa MTP de 3 tokens. Los pesos conservan la compresión nativa de Mistral (tronco MXFP8 + expertos enrutados MXFP4 empaquetados) sin requantización, preservándolos bit a bit.
 
-Es relevante porque demuestra que es posible comprimir un MoE de 512 expertos a 384 con perdida de calidad medida (JSD 0,0425 frente a 0,0784 de REAP vanilla) y desplegarlo en hardware consumer de gama alta con 619.673 tokens de cache KV en 2x RTX 5090.
+Su relevancia radica en la mejora sobre la metodología REAP original de Cerebras: la variante publicada usa una puntuación ponderada (`weighted_ean_up_rms_sum`) que reduce la divergencia de salida (JSD) un 1,84× frente a la poda REAP vanilla al mismo porcentaje de poda, con una calidad de salida del 85,94 % de coincidencia top-1 respecto al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con MTP |
-| Parametros totales | 76,8B (72,6B de lenguaje + vision + MTP) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con MTP, variante podada REAP |
+| Parametros totales | 72,6B (modelo de lenguaje) / 76,8B (incluyendo visión y MTP) |
 | Parametros activos | 7B |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | MXFP8 (tronco) + MXFP4 (expertos enrutados empaquetados) |
-| Idiomas soportados | 50 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or) |
+| Longitud de contexto | 262.144 tokens (verificado prefill needle de 48K) |
+| Tipos de cuantizacion | MXFP8 (tronco) + MXFP4 empaquetado (expertos enrutados), nativos de Mistral, sin requantizacion |
+| Idiomas soportados | En, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
 | Licencia | mistral-5-ecosystem-open-weight-license (other) |
-| Formato de pesos | safetensors (3 shards, ~47,4 GiB en disco) |
+| Formato de pesos | Safetensors (3 shards, ~47,4 GiB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante podada de un MoE multimodal de Mistral AI y la Nemotron Coalition. La arquitectura base emplea 28 capas MoE principales mas 1 capa MTP (multi-token prediction), cada una con 512 expertos enrutados originalmente. Esta version aplica REAP con ponderacion `weighted_ean_up_rms_sum`: para cada experto se calcula la suma total (no la media) de la activacion router-ponderada proyectada a traves de `routed_expert_norm` y el `W_up` latente (768 a 3072), normalizada por el RMS de la salida. El proceso de calibracion uso 1,05M de tokens (512 x 2048) en 10 dominios con el formato nativo de Mistral v15.
+El modelo deriva de Mistral NemoChonk-Nano-95B-A7B-Preview, un MoE con 28 capas principales más 1 capa MTP (multi-token prediction), con 512 expertos enrutados originales y 7B de parámetros activos por token. La variante REAP-73B-A7B elimina el 25 % de los expertos (512 → 384) en todas las capas MoE, con alineación a tensor parallel hasta TP=16. Conserva la compresión nativa MXFP8 del tronco y MXFP4 empaquetado de los expertos, sin requantización, lo que preserva los pesos bit a bit respecto al modelo base.
 
-La poda elimina 128 de 512 expertos enrutados en todas las capas MoE (25,00%), manteniendo alineacion con tensor parallelism hasta TP=16. Los pesos se preservan bit a bit en el formato nativo de Mistral: tronco MXFP8 y expertos enrutados MXFP4 empaquetados, sin recuantizacion. El modelo conserva las capacidades multimodales (vision) y la decodificacion especulativa MTP de 3 tokens del modelo base. No se dispone de informacion sobre el dataset de entrenamiento original del modelo base ni sobre si hubo RLHF o DPO.
+La innovación técnica principal es la mejora sobre la metodología REAP de Cerebras: en lugar de la media por token (`sum / freq`), se usa `weighted_ean_up_rms_sum`, una norma de activación ponderada por el router en el espacio Gram post-`routed_expert_norm` × `W_up` (proyección latente 768 → 3072). Usar la energía total en lugar de la media por token evita que expertos atípicos poco frecuentes desplacen a expertos de alta frecuencia en un MoE de 512 expertos. La calibración se realizó sobre 1,05M de tokens (512 × 2048) en 10 dominios con el formato nativo Mistral v15. No se dispone de información sobre el entrenamiento original del modelo base (tokens, dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto multimodal (image-text-to-text): acepta imagenes y texto como entrada.
-- Razonamiento con niveles de esfuerzo configurables: `reasoning_effort` con valores `low`, `high` y `max` (por defecto `high`).
-- Decodificacion especulativa MTP de 3 tokens, con tasa de aceptacion de 2,1 a 2,3 segun la model card.
-- Soporte de tool calling y function calling (parser `mistral` en vLLM, `--enable-auto-tool-choice`).
-- Soporte de modo razonamiento con parser dedicado (`--reasoning-parser mistral`).
-- Capacidades multilingues en 50 idiomas, incluyendo lenguas europeas, asiaticas, arabe, persa, hindi, tailandes, hebreo y varias indias.
-- Contexto largo de 262.144 tokens con cache KV de 619.673 tokens en 2x RTX 5090.
-- Compatible con vLLM (fork `Mistral5-NemoChonk-Preview` con parche SM120).
+- Generación de texto y razonamiento con niveles de esfuerzo configurables (`reasoning_effort`: low, high, max; por defecto high)
+- Comprensión de imágenes (pipeline image-text-to-text); se puede desactivar con `--language-model-only` si no se necesita
+- Tool calling / function calling soportado nativamente en vLLM (`--enable-auto-tool-choice --tool-call-parser mistral`)
+- Decodificación especulativa MTP de 3 tokens con tasa de aceptación de 2,1–2,3
+- Ventana de contexto extremadamente larga: 262.144 tokens con hasta 620K tokens de caché KV en 2× RTX 5090 (2,36× sobre 256K)
+- Multilingüe: más de 40 idiomas, incluido el castellano
+- Modo razonamiento con parser específico (`--reasoning-parser mistral`)
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede procesar imagenes adjuntas por el usuario (capturas, documentos, fotos de producto) junto con texto en conversaciones multi-turno, aprovechando los 262K tokens de contexto para mantener historial extenso.
-- Analisis de documentos con imagenes: extraccion de informacion de facturas, formularios o graficos escaneados combinando vision y generacion de texto, con soporte de tool calling para volcar resultados estructurados a sistemas externos.
-- Asistente de codigo con razonamiento: el modo `reasoning_effort` permite ajustar la profundidad de razonamiento en tareas de programacion, y la decodificacion MTP acelera la generacion en pipelines de CI/CD o revision de codigo.
-- Agentes autonomos multi-paso: el soporte de tool calling y razonamiento con parser dedicado facilita la construccion de agentes que planifican, invocan herramientas y verifican resultados en varios pasos.
-- Despliegue en hardware consumer de gama alta: con 2x RTX 5090 (64 GB) se obtiene un modelo MoE de 7B activos con vision y contexto de 256K, adecuado para prototipado y despliegue local en entornos con presupuesto limitado.
-- Procesamiento multilingue de contenido: cobertura de 50 idiomas permite clasificacion, traduccion o resumen de contenido en lenguas europeas, asiaticas y de Oriente Medio sin cambiar de modelo.
-- Generacion aumentada por recuperacion (RAG) con contexto largo: los 619.673 tokens de cache KV permiten indexar grandes volumenes de documentos recuperados y mantener conversaciones largas con multiples fuentes.
+- Asistentes con documentos muy largos: con 262K de contexto y 620K tokens de caché KV, permite analizar contratos, informes técnicos o bases de código completas en una sola sesión, con prefix caching para reutilizar contexto entre peticiones.
+- RAG de alta fidelidad: el prefill needle de 48K tokens verificado garantiza recuperación fiable de información en ventanas grandes, adecuado para sistemas de búsqueda sobre corpus internos.
+- Agentes con tool calling: el soporte de function calling y el razonamiento multi-paso con niveles de esfuerzo lo hacen apto para pipelines de agentes que encadenan llamadas a herramientas.
+- Atención al cliente multilingüe: soporta más de 40 idiomas con razonamiento configurable, útil para gestionar conversaciones multi-turno en varios mercados desde un único despliegue.
+- Análisis de imágenes y documentos multimodales: el pipeline image-text-to-text permite combinar capturas, gráficos o documentos escaneados con instrucciones textuales.
+- Inferencia local en estación de trabajo: dimensionado para 2× RTX 5090, permite servir el modelo on-premise sin hardware de centro de datos, con throughput agregado de 235–352 tok/s con 4–9 peticiones concurrentes.
+- Generación de código y matemáticas: los benchmarks de dominio muestran JSD muy bajo en código (0,0022) y matemáticas (0,0020) frente al modelo base, indicando fidelidad en estos dominios.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una evaluacion de calidad (`eval_v3`, 73.728 tokens retenidos, vocabulario completo de 262K) comparando la divergencia respecto al modelo base:
+Resultados de calidad publicados por el autor (eval_v3, 73.728 tokens held-out, vocabulario completo de 262K, comparado contra el modelo base Nano):
 
-| Variante | Poda | Disco / VRAM | JSD | KL | Top-1 | term JSD | swe JSD | math JSD | code JSD | c4en JSD | mult JSD |
+| Variante | % poda | Disco / VRAM (GiB) | JSD ↓ | KL ↓ | Top-1 ↑ | JSD term | JSD swe | JSD math | JSD code | JSD c4en | JSD mult |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base Nano (E=512) | 0,0% | 59,0 / 57,6 GiB | 0,0000 | 0,0000 | 100,00% | 0,0000 | 0,0000 | 0,0000 | 0,0000 | 0,0000 | 0,0000 |
-| Vanilla REAP E=408 | 20,3% | 49,5 / 48,2 GiB | 0,0673 | 0,5275 | 80,32% | 0,0051 | 0,0162 | 0,0038 | 0,0019 | 0,0417 | 0,0707 |
-| Vanilla REAP E=384 | 25,0% | 47,4 / 46,1 GiB | 0,0784 | 0,6077 | 78,12% | 0,0065 | 0,0205 | 0,0049 | 0,0027 | 0,0525 | 0,0990 |
-| REAP-77B-A7B (E=408, ponderada) | 20,3% | 49,5 / 48,2 GiB | 0,0352 | 0,2610 | 87,73% | 0,0018 | 0,0090 | 0,0012 | 0,0013 | 0,0144 | 0,0190 |
-| Este release (E=384, ponderada) | 25,0% | 47,4 / 46,1 GiB | 0,0425 | 0,3141 | 85,94% | 0,0024 | 0,0080 | 0,0020 | 0,0022 | 0,0196 | 0,0287 |
+| Base Nano (E=512) | 0,0 % | 59,0 / 57,6 | 0,0000 | 0,0000 | 100,00 % | 0,0000 | 0,0000 | 0,0000 | 0,0000 | 0,0000 | 0,0000 |
+| REAP vanilla E=408 | 20,3 % | 49,5 / 48,2 | 0,0673 | 0,5275 | 80,32 % | 0,0051 | 0,0162 | 0,0038 | 0,0019 | 0,0417 | 0,0707 |
+| REAP vanilla E=384 | 25,0 % | 47,4 / 46,1 | 0,0784 | 0,6077 | 78,12 % | 0,0065 | 0,0205 | 0,0049 | 0,0027 | 0,0525 | 0,0990 |
+| REAP-77B-A7B (weighted, E=408) | 20,3 % | 49,5 / 48,2 | 0,0352 | 0,2610 | 87,73 % | 0,0018 | 0,0090 | 0,0012 | 0,0013 | 0,0144 | 0,0190 |
+| Esta versión (weighted, E=384) | 25,0 % | 47,4 / 46,1 | 0,0425 | 0,3141 | 85,94 % | 0,0024 | 0,0080 | 0,0020 | 0,0022 | 0,0196 | 0,0287 |
 
-Segun la model card, la ponderacion `weighted_ean_up_rms_sum` reduce el JSD 1,84x frente a REAP vanilla al 25% y 1,58x frente a REAP vanilla al 20%. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento verificado en 2× RTX 5090: 619.673 tokens de caché KV (2,36× sobre 256K), 235–352 tok/s agregados con 4–9 peticiones concurrentes, aceptación MTP de 2,1–2,3. No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~46,1 GiB de pesos (23,0 GiB/GPU en 2x RTX 5090); cargado en vLLM con MTP ocupa 24,6 GiB/GPU, dejando 3,62 GiB/GPU de cache KV (619.673 tokens).
-- GPU recomendadas: 2x RTX 5090 (64 GB) es el objetivo de diseno; tambien cabe en GPUs de 96 GB (por ejemplo, 2x 96 GB para la hermana de 283B, no para esta). No se especifican GPUs de datacenter en la informacion disponible.
-- Cabe en consumer GPU: si, en 2x RTX 5090 (SM120). No cabe en una sola GPU consumer de 32 GB.
-- Opciones de despliegue: vLLM con fork `Mistral5-NemoChonk-Preview` parcheado para SM120 y CUDA 13.0+; requiere `--load-format mistral`, `--config-format mistral`, `--tokenizer-mode mistral`, `--tensor-parallel-size 2`, `--no-enable-extensible-kv-cache` y `VLLM_SPARSE_INDEXER_MAX_LOGITS_MB=128`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 235-352 tok/s agregados con 4-9 peticiones concurrentes y aceptacion MTP de 2,1-2,3; prefill de 48K tokens verificado con needle.
+- VRAM: ~46,1 GiB para los pesos (23,0 GiB por GPU en 2 GPUs); ~24,6 GiB por GPU cargado en vLLM incluyendo MTP, dejando 3,62 GiB por GPU para caché KV (619.673 tokens en 2× RTX 5090 de 32 GB)
+- GPUs recomendadas: 2× RTX 5090 (SM120, requiere parche sm120.patch y CUDA 13.0+); GPUs de centro de datos H100/H200/B200/GB200 no necesitan el parche; la variante hermana REAP-283B requiere 2× 96 GB
+- Cabe en GPUs de consumo: sí, específicamente dimensionado para 2× RTX 5090 (64 GB totales)
+- Despliegue: vLLM mediante el fork de preview `mistral/Mistral5-NemoChonk-Preview` (commit 16916ca); el vLLM upstream estándar aún no soporta Mistral 5. No se menciona soporte para llama.cpp, Ollama o TGI
+- Throughput: 235–352 tok/s agregados con 4–9 peticiones concurrentes; prefill verificado con needle de 48K tokens
+- Ajustes recomendados en 32 GB: `--no-enable-extensible-kv-cache` (evita reserva de 5,2 GiB al arrancar), `VLLM_SPARSE_INDEXER_MAX_LOGITS_MB=128` y `expandable_segments:True` (evitan OOM en prefill de contexto largo)
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Poda | JSD vs base | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Poda | Contexto | VRAM pesos | Licencia |
 |---|---|---|---|---|---|---|
-| Este modelo (REAP-73B-A7B) | 76,8B totales / 7B activos | 262.144 | 25,0% | 0,0425 | Mistral 5 Ecosystem | Hugging Face (nivvis) |
-| Base Nano (E=512) | 95B totales / 7B activos | 262.144 | 0% | 0,0000 | Mistral 5 Ecosystem | Hugging Face (mistralai) |
-| REAP-77B-A7B (E=408) | ~80B totales / 7B activos | 262.144 | 20,3% | 0,0352 | Mistral 5 Ecosystem | Hugging Face (nivvis) |
-| NemoChonk-Flash-Preview-REAP-283B-A24B-MXFP8 | 283B totales / 24B activos | no disponible | 34,4% | no disponible | Mistral 5 Ecosystem | Hugging Face (nivvis) |
+| NemoChonk-Nano-Preview-REAP-73B-A7B (este) | 76,8B totales | 7B | 25 % REAP mejorado | 262K | ~46,1 GiB | mistral-5-ecosystem-open-weight-license |
+| NemoChonk-Nano-95B-A7B-Preview (base) | 95B / 76,8B LM+visión+MTP | 7B | Sin podar (512 expertos) | no disponible | 57,6 GiB | mistral-5-ecosystem-open-weight-license |
+| NemoChonk-Nano-Preview-REAP-77B-A7B | ~77B | 7B | 20,3 % REAP mejorado | no disponible | 48,2 GiB | no disponible |
+| NemoChonk-Flash-Preview-REAP-283B-A24B-MXFP8 | 283B | 24B | 34,4 % REAP + MXFP8 | no disponible | 158,5 GiB | no disponible |
+
+Comparado con el modelo base, esta versión sacrifica un 14 % de coincidencia top-1 (85,94 % vs 100 %) a cambio de un 20 % menos de VRAM y caber en 2× RTX 5090. Frente a la variante REAP-77B (poda del 20,3 %), ofrece menor calidad (JSD 0,0425 vs 0,0352) pero menor huella de memoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion; el modelo es una poda del base y la model card reporta divergencia respecto a el (JSD 0,0425), lo que implica degradacion medible de la distribucion de salida.
-- Limitaciones de contexto o idioma: el contexto maximo es 262.144 tokens; en 2x RTX 5090 la cache KV disponible (619.673 tokens) limita la concurrencia efectiva a 2,36x el contexto de 256K. La cobertura de 50 idiomas no garantiza calidad uniforme en todos ellos.
-- Restricciones de licencia: `mistral-5-ecosystem-open-weight-license` (other); es necesario revisar `LICENSE.md` para condiciones de uso comercial.
-- Caveats para produccion: requiere un fork especifico de vLLM (`Mistral5-NemoChonk-Preview`) parcheado para SM120 y CUDA 13.0+; no funciona con vLLM estandar. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-18, por lo que no hay validacion comunitaria independiente. La poda elimina expertos que pueden ser criticos en dominios no cubiertos por la calibracion (1,05M tokens en 10 dominios). El modelo es una variante no oficial del base de Mistral AI.
+- La poda del 25 % reduce la fidelidad de salida: solo el 85,94 % de coincidencia top-1 respecto al modelo base, con mayor degradación en el dominio multilingüe (JSD 0,0287) que en código o matemáticas
+- Requiere el fork de preview de vLLM de Mistral con commit específico; el vLLM estándar no es compatible, lo que añade fricción de mantenimiento en producción
+- En GPUs Blackwell de consumo (SM120) es necesario aplicar un parche de 4 archivos y usar CUDA 13.0+, lo que limita la portabilidad
+- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other"; deben revisarse los términos exactos en LICENSE.md antes de uso comercial
+- Riesgo de alucinación, sesgos y limitaciones de idioma específicos del modelo: no disponibles en la información proporcionada
+- El modelo base es un preview de Mistral, por lo que tanto la arquitectura como el soporte de inferencia pueden cambiar
+- El prefill needle solo está verificado hasta 48K tokens; el comportamiento con contexto cercano a 262K no está documentado
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nivvis/NemoChonk-Nano-Preview-REAP-73B-A7B
+- Modelo: https://huggingface.co/nivvis/NemoChonk-Nano-Preview-REAP-73B-A7B
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Hermana REAP-77B-A7B: https://huggingface.co/nivvis/NemoChonk-Nano-Preview-REAP-77B-A7B
-- Hermana Flash-283B-A24B-MXFP8: https://huggingface.co/nivvis/NemoChonk-Flash-Preview-REAP-283B-A24B-MXFP8
-- Licencia: LICENSE.md (referenciado en la model card, no se proporciona URL directa)
+- Fork de vLLM para Mistral 5: https://github.com/mistral/Mistral5-NemoChonk-Preview
+- Variante hermana Flash: https://huggingface.co/nivvis/NemoChonk-Flash-Preview-REAP-283B-A24B-MXFP8
+- Variante hermana Nano 77B: https://huggingface.co/nivvis/NemoChonk-Nano-Preview-REAP-77B-A7B (enlace truncado en la model card)
+- Licencia: LICENSE.md en el repositorio del modelo
+- Parche SM120: archivo sm120.patch incluido en el repositorio del modelo

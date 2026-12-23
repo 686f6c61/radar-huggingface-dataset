@@ -2,87 +2,93 @@
 
 ## Resumen
 
-`kubescape-manifest-fixer-qwen3.5-4b` es un modelo de lenguaje publicado por el usuario kunald2506 en Hugging Face, presumiblemente un ajuste fino (fine-tuning) del modelo Qwen3.5 de 4.000 millones de parametros orientado a la correccion de manifiestos de Kubernetes en el contexto de Kubescape, la herramienta de seguridad y cumplimiento para clusters de Kubernetes. El nombre del repositorio sugiere que la tarea objetivo es detectar y reparar problemas en manifiestos YAML de Kubernetes, probablemente aquellos identificados por los controles de Kubescape.
+Kubescape Manifest Fixer es un adaptador LoRA (PEFT) entrenado sobre el modelo causal Qwen3.5-4B, desarrollado por Kunal Dadlani, que corrige hallazgos de seguridad de Kubescape en manifiestos de cargas de trabajo de Kubernetes. El adaptador recibe un manifiesto mal configurado junto con los hallazgos del escáner (ID de control, nombre, severidad y rutas de corrección) y devuelve el manifiesto corregido como YAML sin explicaciones ni bloques de código.
 
-La model card publicada es practicamente inexistente: solo contiene la declaracion de licencia Apache 2.0, sin descripcion del modelo, datos de entrenamiento, arquitectura, idiomas ni ejemplos de uso. El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica que se trata de un modelo muy reciente y sin validacion por parte de la comunidad. No hay informacion sobre pipeline, idiomas soportados ni metricas de evaluacion.
-
-A pesar de la falta de documentacion, el modelo resulta relevante como ejemplo de ajuste fino especializado en tareas de infraestructura como codigo (IaC) y seguridad de contenedores, un nicho donde los modelos generalistas suelen cometer errores de sintaxis o de semantica en YAML y en las politicas de Kubernetes. La ficha que sigue documenta todo lo que se puede afirmar con rigor y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado.
+El adaptador se distribuye como pesos PEFT en `adapter_model.safetensors` (0,1 GB) y debe cargarse sobre el modelo base Qwen/Qwen3.5-4B. Se entrenó con 25.729 pares prompt/completado verificados con Kubescape v4.0.21, cubriendo 17 controles concretos. Su relevancia radica en que automatiza la remediación de configuraciones inseguras en pipelines de seguridad de Kubernetes, con una evaluación reproducible frente al modelo base sin ajustar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5, segun el nombre del repositorio); detalles no disponibles |
-| Parametros totales | 4.000 millones (aproximado, segun el sufijo `4b` del nombre); no confirmado en la model card |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se listan archivos en la informacion proporcionada) |
+| Arquitectura | Transformer causal (Qwen3_5ForConditionalGeneration) con adaptador LoRA; rango 16, alpha 32, dropout 0,0, modulos objetivo o_proj, up_proj, q_proj, gate_proj, down_proj, k_proj, v_proj |
+| Parametros totales | No disponible (adaptador LoRA de 0,1 GB sobre modelo base de ~4B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Evaluado con Q4_K_M (GGUF) y LoRA en f16; no se documentan otros |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (modelo base Qwen/Qwen3.5-4B); la exportación de entrenamiento no registra licencia y el `adapter_config.json` referencia togethercomputer/Qwen3.5-4B, cuya licencia no se pudo verificar |
+| Formato de pesos | safetensors (PEFT); evaluado tambien como GGUF Q4_K_M + LoRA GGUF f16 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna del modelo. Por el nombre del repositorio (`qwen3.5-4b`) cabe inferir que se trata de un ajuste fino del modelo Qwen3.5 de 4.000 millones de parametros, de arquitectura transformer densa, pero el autor no confirma esta base ni describe modificaciones estructurales. Tampoco se especifica si se emplearon tecnicas como LoRA, QLoRA o ajuste completo, ni si el modelo conserva la ventana de contexto del modelo base.
+El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre las proyecciones de atención y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) de Qwen3.5-4B, con `task_type: CAUSAL_LM` y sin sesgo. El entrenamiento usó 1 época, 272 pasos, batch size 1, learning rate pico de 1e-05 y evaluaciones cada 54 pasos. La pérdida de evaluación descendió de 0,00548 en el paso 56 a 0,00104 en el paso 272. No se registran hardware, precisión de entrenamiento ni duración.
 
-Respecto al entrenamiento, la model card no documenta el numero de tokens utilizados, la composicion del dataset, la procedencia de los manifiestos de Kubernetes empleados ni si hubo fases de ajuste con retroalimentacion humana (RLHF), optimizacion directa de preferencias (DPO) o aprendizaje por refuerzo. La unica informacion disponible es la licencia Apache 2.0 en la cabecera del README. Dado que el modelo esta orientado a la correccion de manifiestos de Kubescape, es razonable suponer que el dataset de ajuste incluye manifiestos YAML con vulnerabilidades o incumplimientos de politicas y sus versiones corregidas, pero esto es una inferencia no verificada.
+El conjunto de datos (`dataset-v2/train_prompt_completion.jsonl`, 25.729 filas, SHA256 `aff375d6...`) combina 13.101 filas procedentes de fixtures de la regolibrary de Kubescape y 12.628 de manifiestos reales con licencia abierta. Los pares se clasifican en regresión (19.347), corrección parcial (5.041) y corrección completa (1.341). Cada par se verificó con Kubescape v4.0.21: la salida debe parsearse como un único YAML de carga de trabajo, conservar `kind`, `metadata.name`, nombres de contenedores e imágenes, no fallar en los controles objetivo, no introducir fallos nuevos y diferir de la entrada. Los conjuntos de evaluación proceden de fuentes retenidas sin solapamiento estructural con las de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y edicion de manifiestos YAML de Kubernetes, segun el proposito declarado en el nombre del repositorio.
-- Correccion de problemas de seguridad y cumplimiento detectados por Kubescape (inferido del nombre; no documentado en la model card).
-- Capacidad de razonamiento, codigo, matematicas o vision: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido (etiquetas think) u otras capacidades especiales: no disponible.
+- Generación de manifiestos YAML corregidos a partir de un manifiesto y sus hallazgos de Kubescape.
+- Cobertura de 17 controles: C-0004, C-0013, C-0016, C-0017, C-0018, C-0034, C-0038, C-0041, C-0044, C-0045, C-0046, C-0048, C-0050, C-0055, C-0056, C-0057 y C-0075.
+- Salida estricta en YAML crudo, sin explicaciones ni bloques de código, guiada por un prompt de sistema específico.
+- Preservación de identidad de la carga de trabajo: tipo, nombre, contenedores e imágenes.
+- Modo de pensamiento desactivado en la evaluación (`enable_thinking: false`), con decodificación determinista (temperatura 0, top_k 1, max_tokens 4096).
+- Soporte de tool calling, agentes, visión, audio o capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Correccion automatica de manifiestos en pipelines de CI/CD: el modelo podria recibir el YAML de un despliegue de Kubernetes y devolver una version corregida antes de aplicar los controles de Kubescape, reduciendo el trabajo manual de los equipos de plataforma. Es el caso de uso principal sugerido por el nombre del repositorio, aunque no hay ejemplos publicados que lo validen.
-- Revision de pull requests de infraestructura como codigo: integrado en un bot de revision, el modelo podria comentar sugerencias de correccion sobre los manifiestos modificados en un PR, siempre que se valide la salida con herramientas deterministas de linting y analisis de politicas.
-- Generacion de parches para hallazgos de Kubescape: a partir del informe JSON de Kubescape, un orquestador podria extraer el recurso afectado y pedir al modelo un parche que corrija la configuracion (por ejemplo, contextos de seguridad de pod o limites de recursos), aunque la falta de documentacion impide garantizar la calidad de estas salidas.
-- Formacion y simulacion de entornos de seguridad: el modelo podria usarse en laboratorios internos para mostrar a desarrolladores como se corrigen manifiestos inseguros, comparando la propuesta del modelo con la correccion de referencia.
-- Preprocesado en una cadena de agentes de plataforma: como componente especializado de un agente mayor, el modelo podria encargarse unicamente de la transformacion de YAML mientras otro modelo generalista gestiona la conversacion con el usuario.
-- Normalizacion de manifiestos heredados: en procesos de migracion de aplicaciones antiguas a Kubernetes, el modelo podria reescribir manifiestos con practicas obsoletas hacia configuraciones conformes con las politicas de la organizacion.
-
-En todos estos casos, la ausencia de benchmarks y de ejemplos publicados obliga a tratar el modelo como experimental y a validar cada salida con herramientas de analisis estatico antes de aplicarla en produccion.
+- Remediación automática en pipelines de CI/CD: el adaptador recibe el manifiesto y la salida JSON de Kubescape y devuelve un YAML corregido que puede revisarse y reescanearse antes de aplicarse, evitando despliegues con configuraciones inseguras.
+- Revisión previa de pull requests: integrar el adaptador en un bot que comente la versión corregida del manifiesto cuando Kubescape detecte alguno de los 17 controles cubiertos.
+- Migración de manifiestos heredados: corregir de forma masiva configuraciones antiguas (por ejemplo, ausencia de `securityContext` o límites de recursos) antes de adoptar políticas de admisión más estrictas.
+- Formación y auditoría de seguridad: generar propuestas de corrección explicables a partir de los hallazgos del escáner para que un ingeniero compare la versión original y la corregida.
+- Endurecimiento de plantillas de Helm o Kustomize: usar las salidas como referencia para actualizar plantillas base que se despliegan en múltiples entornos.
+- Evaluación de reglas de Kubescape: comprobar cómo se traducen los hallazgos en cambios concretos de YAML y detectar controles cuyo arreglo automático resulta ambiguo.
+- Preprocesado para revisión humana: filtrar y priorizar hallazgos en un panel interno antes de que un equipo de plataforma aplique los cambios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card describe el protocolo de evaluación (llama.cpp build 13304, commit 2dbf557c4, en CPU; modelo Q4_K_M con y sin LoRA; 300 filas de fixtures retenidos y 300 de manifiestos reales retenidos; métricas `yaml_valid`, `workload_kept` y `targets`), pero no incluye los valores numéricos de esas métricas en la información disponible.
+
+| Conjunto | Metrica | Base sin ajustar | Adaptador LoRA |
+|---|---|---|---|
+| eval_set (fixtures, 300 filas) | yaml_valid | no disponible | no disponible |
+| eval_set (fixtures, 300 filas) | workload_kept | no disponible | no disponible |
+| eval_set (fixtures, 300 filas) | targets | no disponible | no disponible |
+| eval_real (manifiestos reales, 300 filas) | yaml_valid | no disponible | no disponible |
+| eval_real (manifiestos reales, 300 filas) | workload_kept | no disponible | no disponible |
+| eval_real (manifiestos reales, 300 filas) | targets | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion. Como referencia general para un modelo denso de 4.000 millones de parametros, en cuantizacion de 4 bits se situaria en torno a 2,5-3 GB de VRAM, en 8 bits alrededor de 4-5 GB y en precision completa (FP16/BF16) unos 8-9 GB; estas cifras son estimaciones genericas y no estan confirmadas por el autor.
-- GPU recomendadas: no disponible. Para un modelo de este tamano, GPUs de consumo como RTX 3060 (12 GB), RTX 4070 o RTX 4090 serian suficientes en cuantizacion, y GPUs de datacenter como A100 o H100 permitirian precision completa y mayor throughput.
-- Cabe en GPU de consumo: probablemente si en cuantizacion de 4 u 8 bits, pero no hay datos oficiales que lo confirmen.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la documentación; por el tamaño del modelo base (~4B) y la cuantización Q4_K_M empleada en la evaluación, el despliegue es viable en GPU de consumo, aunque el autor no publica cifras.
+- GPU recomendadas: no disponibles; la evaluación se realizó en CPU con llama.cpp.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente; el uso de Q4_K_M en GGUF sugiere que cabe en tarjetas de gama media-alta, pero no hay datos publicados.
+- Opciones de despliegue: llama.cpp (llama-server, build 13304) con el GGUF Q4_K_M y el LoRA en f16; PEFT sobre Qwen/Qwen3.5-4B para cargas en PyTorch. No se documentan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la evaluación usó 4 workers en CPU con temperatura 0 y top_k 1.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kubescape-manifest-fixer-qwen3.5-4b | ~4B (inferido) | no disponible | Correccion de manifiestos Kubernetes/Kubescape | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.5-4B (modelo base presumible) | 4B | no disponible en esta ficha | Proposito general | Apache 2.0 (segun el modelo base) | Ampliamente disponible |
-| Modelos generalistas de 3-8B para codigo | 3-8B | variable | Generacion de codigo y YAML | variable | Ampliamente disponible |
+| Kubescape Manifest Fixer (LoRA sobre Qwen3.5-4B) | Adaptador 0,1 GB sobre base ~4B | No disponible | Corrección de manifiestos Kubernetes con 17 controles Kubescape | Apache-2.0 (base); licencia del adaptador no registrada | Hugging Face, 22 descargas |
+| Qwen/Qwen3.5-4B sin ajustar | ~4B | No disponible | Modelo causal generalista | Apache-2.0 | Hugging Face |
+| togethercomputer/Qwen3.5-4B | ~4B | No disponible | Base referenciada en `adapter_config.json` | No verificada | No verificada |
 
-La comparativa detallada no es posible porque no hay datos publicados de rendimiento, contexto ni evaluacion del modelo. Frente al modelo base Qwen3.5-4B, la diferencia declarada es la especializacion en manifiestos de Kubescape, pero no hay evidencia publicada de que esa especializacion mejore el rendimiento en la tarea.
+No se dispone de datos de benchmarks comparativos con otros adaptadores especializados en seguridad de Kubernetes.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo contiene la licencia, por lo que no se puede verificar la arquitectura, el proceso de entrenamiento ni las capacidades reales.
-- Riesgo de alucinacion en YAML: los modelos de lenguaje tienden a inventar campos, versiones de API o valores de configuracion; sin validacion con `kubectl --dry-run`, kubeconform o Kubescape, las salidas pueden romper despliegues.
-- Sesgos conocidos: no disponibles, al no haber documentacion ni evaluacion.
-- Limitaciones de contexto e idioma: no disponibles; se desconoce si el modelo conserva la ventana de contexto del modelo base y que idiomas maneja.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion, pero al ser un ajuste fino de un modelo base, conviene verificar tambien los terminos del modelo original (Qwen) antes de distribuirlo.
-- Sin validacion de la comunidad: 0 descargas y 1 like indican que el modelo no ha sido probado ni auditado por terceros.
-- Fecha de creacion inusual (2026-12-18 en los metadatos): conviene verificar la autenticidad y procedencia del repositorio antes de confiar en el.
-- No apto para produccion sin evaluacion previa: no hay benchmarks, ejemplos de uso ni pruebas de robustez publicadas.
+- El scorer solo comprueba que Kubescape pase y que se conserven `kind`, `metadata.name`, nombres de contenedores e imágenes; no verifica el comportamiento en tiempo de ejecución de la aplicación.
+- No debe aplicarse sin revisión en cargas cuyo funcionamiento dependa de los ajustes que Kubescape marca como problemáticos.
+- Solo cubre los 17 controles enumerados; otros controles quedan fuera del alcance.
+- No está pensado para manifiestos multi-documento que dependan de contexto entre documentos.
+- Riesgo de alucinación en YAML no documentado explícitamente, pero la salida debe validarse siempre con Kubescape antes de aplicarse.
+- La licencia del adaptador no está registrada en la exportación de entrenamiento; el `adapter_config.json` apunta a togethercomputer/Qwen3.5-4B, cuya licencia no se pudo verificar, lo que introduce incertidumbre para uso comercial.
+- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto.
+- La evaluación se realizó en CPU con cuantización Q4_K_M y decodificación determinista; el rendimiento en otros entornos o con otras cuantizaciones no está documentado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kunald2506/kubescape-manifest-fixer-qwen3.5-4b
-- Kubescape (proyecto de seguridad para Kubernetes): no se proporciona enlace en la informacion disponible
-- Paper, blog o demo del modelo: no disponible
+- Hugging Face: https://huggingface.co/kunald2506/kubescape-manifest-fixer-qwen3.5-4b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Kubescape (escáner v4.0.21): no disponible en la información proporcionada
+- Paper, blog o demo: no disponible

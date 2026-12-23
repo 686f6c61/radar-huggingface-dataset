@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ash-myth/mmarco-reranker-ml-lecture-rag",
+  "slug": "ash-myth-mmarco-reranker-ml-lecture-rag",
+  "author": "ash-myth",
+  "url": "https://huggingface.co/ash-myth/mmarco-reranker-ml-lecture-rag",
+  "created_at": "2026-12-23T11:29:51.000Z",
+  "updated_at": "2026-12-23T11:31:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "cross-encoder",
+    "reranker",
+    "multilingual",
+    "hinglish",
+    "rag",
+    "en",
+    "hi",
+    "base_model:cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "base_model:finetune:cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 117641089,
+  "parameters_human": "117.6M",
+  "storage_bytes": 487671479,
+  "storage_human": "488 MB",
+  "context_length": null,
+  "base_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

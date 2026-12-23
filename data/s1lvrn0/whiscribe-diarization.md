@@ -2,91 +2,88 @@
 
 ## Resumen
 
-Whiscribe-diarization es un repositorio de dos modelos ONNX especializados en diarización de hablantes (identificar quien habla y cuando), publicados por el desarrollador s1lvrn0 como componentes del motor de una aplicacion Android llamada Whiscribe que transcribe audio localmente en el telefono. No es un modelo de lenguaje: es un par de redes neuronales de audio que trabajan en cadena, una para segmentar ventanas de 10 segundos y otra para extraer embeddings de voz de 192 dimensiones.
+`whiscribe-diarization` es un repositorio de modelos ONNX para diarización de hablantes (identificar quién habla y cuándo) publicado por el usuario s1lvrn0. No es un modelo de lenguaje, sino un paquete de dos componentes de audio: un modelo de segmentación de hablantes derivado de pyannote segmentation 3.0 y un extractor de embeddings de voz basado en ReDimNet2-B3. Ambos están pensados para ejecutarse en CPU mediante ONNX Runtime dentro de Whiscribe, una aplicación Android de transcripción en el dispositivo.
 
-El primer componente es una conversion ONNX sin modificar del modelo pyannote segmentation 3.0 (CNRS), publicado originalmente por k2-fsa/sherpa-onnx. El segundo es ReDimNet2-B3 de Palabra.ai, entrenado exclusivamente sobre VoxCeleb2 y exportado a ONNX con opset 17. Ambos corren sobre el proveedor CPU de ONNX Runtime, con builds adicionales del extractor de embeddings compilados para las NPU Hexagon de cuatro chips Snapdragon mediante Qualcomm AI Hub y QAIRT 2.50.
+El repositorio incluye además builds compilados para la NPU Hexagon de varios chips Snapdragon (8 Elite Gen 5, 8 Elite, 8 Gen 3 y 8 Gen 2), lo que permite acelerar la extracción de embeddings en móviles compatibles con el runtime QNN de Qualcomm. El tamaño total del repositorio es de unos 0,2 GB y la licencia es MIT.
 
-La relevancia practica del repositorio esta en su tamano (0,1 GB en total, con modelos de 6 MB y 18 MB) y en que ofrece una via de diarizacion completa ejecutable en dispositivos moviles sin conexion ni GPU dedicada, algo poco habitual en un campo dominado por pipelines de servidor con modelos de cientos de megabytes.
+Su relevancia radica en que ofrece un pipeline de diarización ligero y ejecutable localmente, sin depender de servicios en la nube, con artefactos concretos, hashes verificables y una receta de agrupación (clustering por enlace promedio sobre distancia coseno con corte en 0,6) documentada por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos etapas: segmentacion (pyannote segmentation 3.0, salida powerset) + embeddings (ReDimNet2-B3, red convolucional de reconocimiento de hablante) |
-| Parametros totales | No disponible (los ficheros ONNX pesan 5.992.913 y 18.041.088 bytes respectivamente) |
+| Arquitectura | Segmentación: red neuronal de segmentación de hablantes tipo pyannote 3.0 (salida powerset de 7 clases). Embedding: ReDimNet2-B3 (red convolucional de reconocimiento de hablante) |
+| Parametros totales | No disponible de forma explícita; los artefactos ONNX ocupan 5,99 MB (segmentación) y 18,04 MB (embedding) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; ventana de segmentacion de 10 s (160.000 muestras a 16 kHz), ventanas deslizadas cada 2,5 s |
-| Tipos de cuantizacion | Builds NPU en fp16 (QNN context binaries); exportaciones ONNX en float32; no se documentan otras cuantizaciones |
-| Idiomas soportados | Independiente del idioma (modelo acustico de hablante); validado por el autor en conversaciones en ocho idiomas |
-| Licencia | MIT (repositorio, conversion pyannote y ReDimNet2-B3) |
-| Formato de pesos | ONNX (opset 17) y QNN context binaries (.bin) para NPU Hexagon |
+| Longitud de contexto | No aplica. Ventana de segmentación de 10 s a 16 kHz (160.000 muestras); embedding admite audio de longitud variable |
+| Tipos de cuantizacion | No disponible. Los builds NPU se compilan en fp16; los ONNX de CPU se distribuyen sin cuantizar de forma explícita |
+| Idiomas soportados | No disponible (el modelo trabaja sobre audio, no sobre texto; el autor menciona pruebas con conversaciones en ocho idiomas) |
+| Licencia | MIT |
+| Formato de pesos | ONNX (opset 17) y binarios QNN context para NPU Hexagon |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina dos modelos independientes. La segmentacion usa pyannote segmentation 3.0, que recibe un tensor float32 de forma `[batch, 1, 160000]` (10 segundos a 16 kHz) y devuelve `[batch, 589, 7]`: por cada una de las 589 tramas, las puntuaciones de siete clases powerset (nadie, hablante 1, 2, 3, 1+2, 1+3, 2+3), lo que permite representar hasta tres hablantes solapados por ventana. La extraccion de embeddings emplea ReDimNet2-B3, que recibe audio mono a 16 kHz en el rango [-1, 1] de longitud arbitraria y produce un vector `[1, 192]`; la similitud entre voces se mide por coseno.
+El pipeline combina dos modelos. Por un lado, `pyannote-segmentation-3.0.onnx` es la conversión ONNX, sin cambios, del modelo de segmentación de pyannote (CNRS) publicado por k2-fsa/sherpa-onnx. Recibe un tensor `x` float32 de forma `[batch, 1, 160000]` (10 s a 16 kHz) y devuelve `y` de forma `[batch, 589, 7]`, con las puntuaciones de 7 clases powerset (nadie, hablante 1, 2, 3, 1+2, 1+3, 2+3), es decir, hasta tres hablantes simultáneos por ventana.
 
-El modelo de embeddings se entreno unicamente sobre VoxCeleb2 (audio de entrevistas de YouTube, metadatos CC BY-SA 4.0). No hubo reentrenamiento: la exportacion a ONNX se hizo con el exportador TorchScript de PyTorch en el commit `c5bbe0b` del repositorio de ReDimNet2, y los embeddings resultantes coinciden con los de PyTorch (coseno 1.000000 en audio de 0,5 a 10 s). Para las NPU Snapdragon se exporto una variante de longitud fija (3 s, entrada `[1, 48000]`) y se compilo con QAIRT 2.50; en ese proceso se reescribio la capa `stage4.2` (convolucion depthwise 1x4 con stride 4, que consumia el 73% del tiempo de NPU) como multiplicaciones y suma equivalentes, con salida identica a PyTorch (coseno 1.0).
+Por otro, `redimnet2-b3-vox2-lm.onnx` es ReDimNet2-B3 de Palabra.ai, exportado a ONNX desde los pesos `b3-vox2-lm.pt` de la release v1.0.0 con el exportador TorchScript de PyTorch. Recibe `wav` float32 `[1, samples]` mono a 16 kHz en [-1, 1] de cualquier longitud y devuelve un embedding `emb` de `[1, 192]` dimensiones, comparables por similitud coseno. El modelo se entrenó únicamente con VoxCeleb2; no se ha reentrenado nada y los embeddings coinciden con los de PyTorch (coseno 1,000000 en audios de 0,5 a 10 s).
 
-El algoritmo de agrupacion que usa la aplicacion es clustering por enlace promedio sobre distancia coseno con umbral de corte en 0,6, y fusion de clusters pequenos con el cluster mayor mas cercano en el tiempo. Un detalle de ingenieria relevante: en NPU, la app rellena audio corto repitiendo fragmentos hasta 3 s y trocea audio largo en bloques de 3 s promediando sus vectores unitarios; segun el autor, en reuniones AMI esto puntua igual que longitud arbitraria en CPU.
+Los builds NPU exportan ReDimNet2-B3 a longitud fija de 3 s (`wav` `[1, 48000]`) y se compilan con Qualcomm AI Hub (QAIRT 2.53; 2.50 hasta el 2026-12-13) para la NPU Hexagon en fp16. Para la NPU se reescribe una capa (`stage4.2`, convolución depthwise 1x4 con stride 4, que consumía el 73 % del tiempo de NPU) como multiplicaciones y suma equivalentes, con salida idéntica a PyTorch (coseno 1,0). Whiscribe rellena o trocea el audio en bloques de 3 s y promedia sus vectores unitarios; según el autor, en las reuniones AMI obtiene la misma puntuación que longitud variable en CPU.
 
 ## Capacidades
 
-- Segmentacion de hablantes con solapamiento: detecta hasta tres hablantes simultaneos por ventana de 10 s mediante salida powerset de siete clases.
-- Extraccion de embeddings de voz de 192 dimensiones para comparacion por similitud coseno.
-- Diarizacion completa offline en dispositivo: segmentacion cada 2,5 s, un embedding por hablante y ventana, clustering por enlace promedio.
-- Ejecucion en CPU via ONNX Runtime sin GPU.
-- Aceleracion en NPU Hexagon de Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite y 8 Elite Gen 5 mediante builds QNN fp16 especificos por chip.
-- Independencia del idioma en la fase acustica (validado en ocho idiomas por el autor).
-- No realiza transcripcion, traduccion ni generacion de texto: es exclusivamente un componente de diarizacion.
+- Segmentación de hablantes por ventanas de 10 s, con detección de hasta tres hablantes simultáneos mediante salida powerset.
+- Extracción de embeddings de voz de 192 dimensiones para comparación por similitud coseno.
+- Diarización completa mediante pipeline propio: segmentación cada 2,5 s, un embedding por hablante y ventana, clustering por enlace promedio sobre distancia coseno con corte en 0,6 y fusión de clústeres pequeños en el más cercano en el tiempo.
+- Ejecución en CPU con ONNX Runtime, sin GPU.
+- Aceleración en NPU Hexagon de Snapdragon 8 Elite Gen 5, 8 Elite, 8 Gen 3 y 8 Gen 2 mediante runtime QNN.
+- No es un modelo generativo: no hay generación de texto, tool calling, agentes ni capacidades multilingües de texto.
 
 ## Casos de uso
 
-- Transcripcion de reuniones con atribucion de hablante: la app integra la segmentacion cada 2,5 s con el clustering para etiquetar cada turno de palabra; el contexto de 10 s por ventana captura intervenciones tipicas de reunion sin necesidad de servidor.
-- Actas y resumenes de entrevistas: al separar voces se puede asociar cada fragmento transcrito a un participante concreto, lo que permite generar resumenes por interlocutor en aplicaciones de notas de voz.
-- Subtitulado de podcasts y contenido multimedia: el pipeline identifica cambios de locutor en grabaciones de dos o tres personas, util para etiquetar guiones o generar subtitulos con nombre de hablante.
-- Investigacion cualitativa y transcripcion de entrevistas: el procesamiento local en el telefono evita enviar audio sensible a la nube, relevante para consentimiento informado y proteccion de datos.
-- Herramientas de accesibilidad: etiquetado de hablantes en tiempo real o diferido en aplicaciones de transcripcion para personas con discapacidad auditiva, ejecutable en moviles de gama alta sin coste de inferencia en servidor.
-- Analisis de llamadas y atencion al cliente: separacion de agente y cliente en grabaciones para metricas de tiempo de habla, interrupciones y turnos, con despliegue on-device que simplifica el cumplimiento normativo.
-- Verificacion de locutor ligera: el embedding de 192 dimensiones permite comparar muestras de voz por coseno para tareas basicas de identificacion, aunque el autor no lo presenta como sistema de verificacion biometrica.
+- Transcripción con etiquetas de hablante en Android: la app Whiscribe ejecuta ambos ONNX en el dispositivo y asigna cada fragmento transcrito a un hablante identificado, sin enviar audio a la nube.
+- Actas de reuniones: el pipeline de segmentación y clustering permite separar intervenciones en grabaciones de varios participantes; el autor lo ha medido en reuniones del corpus AMI.
+- Identificación de voz en aplicaciones móviles: el embedding de 192 dimensiones sirve para comparar una voz nueva con perfiles almacenados mediante similitud coseno.
+- Verificación de locutor en dispositivos de gama alta: los builds NPU para Snapdragon reducen el coste de cómputo del extractor de embeddings en chips compatibles con QNN.
+- Anonimización o etiquetado de audio: asignar identificadores de hablante a cada tramo permite marcar o sustituir voces antes de publicar una grabación.
+- Análisis de llamadas o entrevistas offline: el pipeline funciona en CPU con ONNX Runtime, adecuado para procesar lotes en servidores modestos sin GPU.
+- Integración en pipelines de audio con sherpa-onnx: al reutilizar el modelo de segmentación publicado por k2-fsa, encaja en despliegues que ya usan esa cadena de herramientas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones cualitativas sobre reuniones AMI y conversaciones en ocho idiomas, y afirma que la variante NPU de 3 s con troceado y promediado puntua igual que longitud arbitraria en CPU, pero no se aportan cifras de DER (diarization error rate) ni de EER.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona evaluaciones cualitativas en reuniones AMI y conversaciones en ocho idiomas, y que los embeddings ONNX coinciden con PyTorch (coseno 1,000000), pero no se aportan métricas de DER ni tablas comparativas.
 
 ## Requisitos de hardware
 
-- Inferencia CPU: ambos modelos ONNX suman unos 24 MB en float32; el consumo de RAM es minimo y cabe en cualquier dispositivo moderno, incluidos moviles de gama media.
-- GPU dedicada: no es necesaria; el pipeline esta disenado para el proveedor CPU de ONNX Runtime. No se documenta soporte CUDA ni TensorRT.
-- NPU movil: builds QNN especificos para Hexagon V73 (Snapdragon 8 Gen 2), V75 (8 Gen 3), V79 (8 Elite) y V81 (8 Elite Gen 5), de aproximadamente 21 MB cada uno, en fp16.
-- Despliegue: ONNX Runtime (CPU), runtime QNN de Qualcomm para NPU; el autor no menciona vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. La model card solo indica que la capa `stage4.2` consumia el 73% del tiempo de NPU antes de reescribirse, sin cifras absolutas.
+- VRAM: no aplica; los modelos están pensados para ejecutarse en CPU con ONNX Runtime.
+- Memoria y almacenamiento: repositorio de 0,2 GB; el modelo de segmentación pesa 5,99 MB y el de embedding 18,04 MB en ONNX; los binarios NPU rondan los 21 MB cada uno.
+- GPU: no se requiere. No hay datos de ejecución en GPU en la información disponible.
+- Móvil: builds NPU para Snapdragon 8 Elite Gen 5 (Hexagon V81), 8 Elite (V79), 8 Gen 3 (V75) y 8 Gen 2 (V73), ejecutables solo con el runtime QNN de Qualcomm.
+- Despliegue: ONNX Runtime (proveedor CPU) y runtime QNN para los binarios NPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto / ventana | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Whiscribe-diarization (este) | Segmentacion + embedding ONNX | ~24 MB (CPU) | Ventana de 10 s, paso 2,5 s | MIT | Hugging Face, on-device |
-| pyannote segmentation 3.0 original | Segmentacion | Similar (mismo modelo convertido) | Ventana de 10 s | MIT | Repositorio pyannote / sherpa-onnx |
-| ReDimNet2-B3 original | Embedding de hablante | Pesos PyTorch | Longitud arbitraria | MIT (variante VoxCeleb2) | GitHub Palabra.ai |
-| Variantes ReDimNet2 con VoxBlink2 | Embedding de hablante | No disponible | Longitud arbitraria | CC BY-NC-SA (no comercial) | GitHub Palabra.ai |
-
-La comparativa relevante es frente a los modelos de origen: este repositorio no introduce pesos nuevos, sino conversiones ONNX y builds NPU de pyannote segmentation 3.0 y ReDimNet2-B3. Frente a pipelines de diarizacion de servidor (por ejemplo, combinaciones de pyannote con embeddings de mayor tamano), la propuesta aqui prioriza el despliegue movil y el coste cero de inferencia en la nube a cambio de un modelo de embeddings mas pequeno (18 MB).
+| whisper-diarization (este repo) | Segmentación + embedding ONNX | 5,99 MB + 18,04 MB | Ventana de 10 s; embedding de longitud variable | MIT | Hugging Face, builds NPU incluidos |
+| pyannote segmentation 3.0 | Segmentación de hablantes | Origen del ONNX incluido | Ventana de 10 s | MIT | pyannote / k2-fsa/sherpa-onnx |
+| ReDimNet2-B3 | Embedding de hablante | Origen del ONNX incluido | Longitud variable (3 s fijos en NPU) | MIT (pesos VoxCeleb2) | PalabraAI/redimnet2 |
+| ReDimNet2 con pesos VoxBlink2 | Embedding de hablante | No disponible | No disponible | CC BY-NC-SA | No usado en este repositorio |
 
 ## Limitaciones y advertencias
 
-- Maximo de tres hablantes simultaneos por ventana debido a la codificacion powerset de siete clases; escenarios con mas solapamiento no se representan correctamente.
-- El clustering con umbral fijo de 0,6 puede fusionar o separar en exceso en grabaciones con voces similares, ruido o cambios de canal; no se documenta calibracion automatica.
-- Riesgo de confusion entre hablantes en audio de baja calidad, reverberante o con musica de fondo; no hay metricas publicadas de DER que permitan acotar el error.
-- Los embeddings se entrenaron solo con VoxCeleb2 (entrevistas de YouTube en su mayoria en ingles); el autor afirma validacion en ocho idiomas, pero no hay evaluacion cuantitativa por idioma y el sesgo hacia voces angloparlantes y condiciones de estudio es plausible.
-- Los datos de VoxCeleb2 tienen metadatos CC BY-SA 4.0 y los derechos de los videos pertenecen a sus autores; el uso comercial de los pesos debe evaluarse con cautela aunque la licencia del repositorio sea MIT.
-- Los builds NPU solo funcionan con el runtime QNN de Qualcomm y en el chip especifico para el que se compilaron; no son portables.
-- El repositorio no esta afiliado ni respaldado por pyannote, CNRS, k2-fsa ni Palabra.ai.
-- No es un sistema de verificacion biometrica: el autor no documenta tasas de falsos positivos ni EER, por lo que no deberia usarse para autenticacion.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
+- La segmentación solo distingue hasta tres hablantes simultáneos por ventana de 10 s; solapamientos mayores no se modelan.
+- El umbral de clustering (0,6 sobre distancia coseno) es una elección del autor; en escenarios con muchas voces o ruido puede requerir ajuste.
+- Los embeddings se entrenaron solo con VoxCeleb2, cuyos audios provienen de entrevistas de YouTube; puede haber sesgo hacia ese dominio y hacia voces mayoritariamente anglófonas.
+- Los datos de entrenamiento de VoxCeleb2 tienen metadatos CC BY-SA 4.0, pero los vídeos conservan los derechos de sus propietarios; conviene revisar implicaciones antes de uso comercial.
+- Los builds NPU solo funcionan en los chips Snapdragon listados y con el runtime QNN; no son portables a otros dispositivos.
+- Los builds NPU usan longitud fija de 3 s; audios más largos se trocean y promedian, lo que puede perder información en grabaciones muy cortas o con cambios rápidos de hablante.
+- El repositorio no está afiliado ni respaldado por pyannote, CNRS, k2-fsa ni Palabra.ai.
+- No hay métricas publicadas de DER ni de precisión de identificación; el rendimiento real depende del pipeline de la app Whiscribe.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/s1lvrn0/whiscribe-diarization
-- pyannote-audio (CNRS): https://github.com/pyannote/pyannote-audio
-- Modelos de segmentacion de sherpa-onnx (origen de la conversion): https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-segmentation-models
-- ReDimNet2 (Palabra.ai): https://github.com/PalabraAI/redimnet2
+- Hugging Face: https://huggingface.co/s1lvrn0/whiscribe-diarization
+- pyannote-audio: https://github.com/pyannote/pyannote-audio
+- k2-fsa/sherpa-onnx (modelos de segmentación): https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-segmentation-models
+- ReDimNet2 (PalabraAI): https://github.com/PalabraAI/redimnet2

@@ -2,103 +2,103 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored (KTQ-v1 for Radiance) es una cuantizacion de tipo "Knapsack Trellis Quant" (KTQ-v1) del checkpoint OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, publicada por el usuario keptn. El modelo es un transformer de mezcla de expertos (MoE) con torre de vision Pixtral de 30 capas en BF16, orientado a tareas de imagen-texto-a-texto y a despliegue en GPUs AMD RDNA 4 (gfx1201) mediante el runtime Radiance y el plugin radiance-ktq.
+`keptn/nemochonk-nano-95B-a7b-uncensored-ktq` es una cuantizacion KTQ-v1 (Knapsack Trellis Quant) del modelo `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored`, un modelo MoE multimodal (texto e imagen) de 95.000 millones de parametros totales con 7.000 millones activos por token, derivado de la familia Nemo/Mistral. Lo publica el usuario `keptn` en diciembre de 2026 y esta disenado especificamente para ejecutarse en GPUs AMD RDNA 4 (`gfx1201`) mediante el runtime Radiance y su plugin `radiance-ktq`.
 
-Su relevancia practica reside en la compresion: el contenedor `.rad` ocupa 50,93 GiB frente a los 59,05 GiB del checkpoint de referencia con expertos nativos OCP MXFP4, y permite mantener una ventana de contexto completa de 1.048.576 tokens en "All-VRAM" sobre dos tarjetas de 32 GiB (R9700) con tensor parallelism 2. Incluye ademas una cabeza MTP (multi-token prediction) de borrador de 98.304 filas en 2 bits con rerank exacto en int8.
-
-El modelo base pertenece a la familia Mistral-5 y se distribuye bajo la licencia mistral-5-ecosystem-open-weight-license, con la variante "uncensored" del finetune de OpenUncensored. No hay datos publicados sobre numero de parametros activos, idiomas soportados ni resultados de benchmarks estandar (MMLU, HumanEval, GSM8K).
+El aporte principal es la compresion: el tronco denso se cuantiza a 8 bits con `IQ8R` (grupo 128) mientras que 24 de las 29 capas MoE conservan sus expertos enrutados en MXFP4 nativo OCP, lo que permite cargar todo el modelo en VRAM en dos tarjetas de 32 GiB (`R9700 TP2`) con contexto de 512K a 1M tokens y un coste de degradacion medido de `+0.00722` a `+0.01024` de KLD frente a la referencia MXFP4. Es relevante porque demuestra inferencia de un MoE de 95B con vision y contexto de un millon de tokens 100% en VRAM sobre hardware AMD consumer/prosumer, un escenario historicamente dominado por CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con torre de vision Pixtral de 30 capas (BF16) y cabeza MTP de borrador |
-| Parametros totales | 95B (segun el nombre del modelo; no se detalla desglose) |
-| Parametros activos | 7B (segun el nombre del modelo; no se detalla desglose) |
-| Longitud de contexto | 1.048.576 tokens (1M), con perfiles alternativos de 640K |
-| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant), formato `.rad`; expertos en MXFP4 nativo en el checkpoint base; cabeza MTP en 2 bits; KV cache en BF16 o FP8 |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | Contenedor `.rad` (Radiance); el checkpoint base usa safetensors con expertos MXFP4 |
+| Arquitectura | Transformer MoE hibrido con torre de vision Pixtral (BF16) y cabeza MTP de borrador |
+| Parametros totales | 95B (segun nombre del modelo) |
+| Parametros activos | 7B (segun nombre del modelo, sufijo `a7b`) |
+| Longitud de contexto | 524.288 tokens (`h406`) / 1.048.576 tokens (`h382`) |
+| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant): tronco denso `IQ8R` g128, expertos enrutados en MXFP4 nativo OCP, torre de vision en BF16, cabeza MTP en 2 bits, KV cache FP8 |
+| Idiomas soportados | no disponible |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (etiqueta `other`) |
+| Formato de pesos | `.rad` (formato Radiance), repo total 166,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos de la familia Mistral-5, con expertos enrutados almacenados en formato OCP MXFP4 nativo en lugar de pesos BF16 completos. La torre de vision es una Pixtral de 30 capas en BF16 que se conserva íntegra en el contenedor cuantizado. La cuantizacion KTQ-v1 comprime el trunk y los expertos mediante una representacion trellis con asignacion tipo knapsack, reduciendo el tamano de 59,05 GiB a 50,93 GiB.
+El modelo base es un MoE multimodal con torre de vision Pixtral en BF16 y una cabeza de decodificacion especulativa MTP (multi-token prediction) de 98.304 tokens en 2 bits con rerank exacto en int8. La cuantizacion KTQ-v1 aplica un esquema de trellis con asignacion tipo knapsack: el tronco denso y las lineales MTP se rotan y cuantizan a `IQ8R` con grupo 128 de forma uniforme (216/216), mientras que los expertos enrutados de 24 de las 29 capas MoE se mantienen byte-exactos en MXFP4 nativo. La torre de vision y los embeddings se colocan en RAM del host, no en VRAM.
 
-El checkpoint incorpora una cabeza MTP de borrador de 98.304 filas en 2 bits con rerank exacto en int8, pensada para decodificacion especulativa. Segun la model card, los modelos Mistral-5 se post-entrenan enmascarando la perdida dentro de los tramos de control `[INST] ... [/INST]`, `[SYSTEM_PROMPT] ... [/SYSTEM_PROMPT]` y `[MODEL_SETTINGS] ... [/MODEL_SETTINGS]` (etiquetas Tekken v15 3/4, 17/18 y 36/37). No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF o DPO en la informacion proporcionada. El modelo base esta marcado como `uncensored` y `abliterated`, lo que indica que se le han eliminado las capas de rechazo mediante tecnicas de abliteration, aunque no se detalla el procedimiento. La cuantizacion se evalua con perplejidad en `wikitext-2`: la referencia oficial MXFP4 obtiene PPL 7,8154, `h406` obtiene 7,8300 (Delta KLD +0,00722, Top-1 96,16%) y `h382` obtiene 7,8540 (Delta KLD +0,01024, Top-1 95,56%). El autor desglosa que cuantizar solo el tronco denso a IQ8R ya supone +0,00513 de KLD, por lo que la compresion MoE anade solo +0,00209 (`h406`) y +0,00511 (`h382`).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con ventana de hasta 1.048.576 tokens.
-- Comprension de imagen y texto (pipeline image-text-to-text) mediante torre de vision Pixtral de 30 capas en BF16.
-- Soporte de tool calling estructurado: la model card reporta una prueba funcional de llamada a herramienta `get_weather` superada.
-- Capacidades de agente: evaluacion `openuncensored-agent-eval` con 93,64% de acierto global (103/110 items) en tareas de `answer_rate`, `agent_next_step` y `loop_recovery`.
-- Cumplimiento de rol de sistema (prueba `KESTREL` superada en el smoke gate).
-- Decodificacion especulativa mediante cabeza MTP de borrador de 98.304 filas.
-- Variante "uncensored": el finetune base elimina filtros de contenido, segun la denominacion del checkpoint.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento multimodal (pipeline `image-text-to-text`), con torre de vision Pixtral.
+- Modo de razonamiento configurable mediante `reasoning-effort: high` en el YAML de servicio.
+- Decodificacion especulativa con cabeza MTP de 98.304 tokens y rerank int8, con `num-speculative-tokens: 3`.
+- Soporte de contexto largo: 512K en `h406` y 1M en `h382`, con KV cache en FP8.
+- Modelo sin censura (abliterated): no aplica filtros de rechazo por defecto.
+- Capacidad MoE con 7B parametros activos, orientada a throughput alto en inferencia.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible explicitamente, aunque el modo de razonamiento y el contexto de 1M lo permiten.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el modelo puede procesar hasta 1M tokens de contexto en All-VRAM sobre 2x R9700, lo que permite ingerir manuales tecnicos, informes o expedientes completos con figuras y diagramas sin troceado.
-- Atencion al cliente multimodal: la combinacion de torre Pixtral y contexto de 1M permite conversaciones multi-turno con capturas de pantalla o fotos de producto, manteniendo el historial completo en memoria.
-- Agentes autonomos con tool calling: la evaluacion de agente reporta 83,33% en `agent_next_step` y 95% en `loop_recovery`, adecuado para pipelines donde el modelo debe decidir la siguiente accion y recuperarse de bucles.
-- Generacion de codigo asistida por imagenes: al aceptar entrada imagen-texto, puede transcribir diagramas de arquitectura o capturas de errores y generar codigo asociado en un flujo de desarrollo.
-- Procesamiento por lotes en infraestructura AMD: el contenedor esta optimizado para ROCm y RDNA 4 (gfx1201), lo que lo hace adecuado para despliegues en centros de datos con GPUs AMD Radeon AI PRO R9700.
-- Investigacion sobre cuantizacion de MoE: los datos de KLD (0,009524 en wikitext-2 frente a la referencia) permiten usarlo como caso de estudio reproducible de KTQ-v1 con recetas y checksums publicados.
-- Despliegue de modelos sin filtros de contenido: la variante uncensored esta pensada para entornos de investigacion donde se requiere evaluar el comportamiento del modelo sin capas de rechazo.
+- Analisis de documentos extensos con imagenes: el contexto de 512K a 1M tokens permite procesar informes completos, contratos o manuales tecnicos con figuras incrustadas en una sola pasada, sin troceado ni perdida de referencias cruzadas.
+- Inspeccion visual de capturas y diagramas en pipelines de QA: la torre Pixtral en BF16 procesa imagenes junto a texto, adecuada para revision de interfaces, diagramas de arquitectura o capturas de error en herramientas de desarrollo.
+- Generacion de codigo asistida en entornos con hardware AMD: al ejecutarse en Radiance sobre RDNA 4, encaja en estaciones de trabajo con GPUs R9700 donde no hay CUDA disponible.
+- Razonamiento de varios pasos con presupuesto alto: el ajuste `reasoning-effort: high` y la cabeza MTP aceleran tareas de planificacion, analisis matematico o depuracion compleja con decodificacion especulativa.
+- Investigacion sobre cuantizacion MoE: el modelo sirve como caso de estudio reproducible de KTQ-v1 frente a MXFP4, con recetas canonicas en `recipes/` y checksums en `SHA256SUMS`.
+- Despliegue de un modelo de 95B en dos GPUs de 32 GiB: para equipos que necesitan un MoE grande con vision y contexto de un millon de tokens sin recurrir a clusters de varias maquinas.
+- Evaluacion de modelos abliterated en entornos controlados: util para estudiar el comportamiento de modelos sin capas de rechazo en tareas de red teaming o analisis de sesgos.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Los datos disponibles son metricas de fidelidad de cuantizacion y evaluacion de agente:
+| Metrica | h406 | h382 | Referencia MXFP4 |
+|---|---|---|---|
+| Tamano exacto | 53,07 GiB | 50,70 GiB | 58,80 GiB (tronco BF16) |
+| Capacidad KV FP8 | 860.224 tokens (1,6x 512K) | 1.056.544 tokens (1,01x 1M) | no disponible |
+| `wikitext-2` Top-1 | 96,16% | 95,56% | no disponible |
+| Delta KLD vs MXFP4 | +0,00722 | +0,01024 | referencia |
+| Delta Top-1 vs MXFP4 | -3,84 pp | -4,44 pp | referencia |
+| `wikitext-2` PPL | 7,8300 | 7,8540 | 7,8154 |
 
-| Metrica | Valor |
-|---|---|
-| wikitext-2 Mean KLD (vs. referencia MXFP4) | 0,009524 |
-| wikitext-2 Top-1 | 95,70% (-4,30 pp) |
-| wikitext-2 PPL | 7,8456 (referencia 7,8157; 1,0038x) |
-| eval160_v2 clean Mean KLD | 0,006182 |
-| eval160_v2 clean Top-1 | 96,83% |
-| eval160_v2 all positions Mean KLD | 0,136723 |
-| eval160_v2 all positions Top-1 | 90,43% |
-| openuncensored-agent-eval total | 93,64% (103/110) |
-| answer_rate | 98,33% (59/60) |
-| agent_next_step | 83,33% (25/30) |
-| loop_recovery | 95,00% (19/20) |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos son las metricas de perplejidad y KLD frente a la referencia MXFP4.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 50,93 GiB para el contenedor `.rad` completo; el perfil recomendado usa 2x 32 GiB (R9700) en All-VRAM con contexto de 1M y `max-num-batched-tokens: 4096`.
-- GPU recomendadas: AMD Radeon AI PRO R9700 (gfx1201, RDNA 4) en configuracion TP2. La model card no menciona soporte para NVIDIA ni para GPUs consumer de gama alta.
-- Cabe en consumer GPU: no hay datos; el modelo requiere 50,93 GiB de pesos, por lo que no cabe en una GPU consumer de 24 GiB.
-- Opciones de despliegue: runtime Radiance `stilldeadcode/radiance:2.11.0` con plugin `keptn42/radiance-ktq` version `ktq-2.11.0-r0.7.1` o superior; perfiles YAML para 1M lossless, 1M fast-prefill (`tp-wire: wht6`) y 640K multi-session.
-- Requisitos adicionales: 32 GiB+ de RAM de sistema; opcion `p2p: off` para sistemas sin PCIe peer-to-peer; variable `KTQI_MOE_H_A8=1` para kernels all-reduce por host-mailbox.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM: 53,07 GiB (`h406`) o 50,70 GiB (`h382`) para pesos en VRAM, mas KV cache FP8; el modelo esta disenado para `placement: all_vram` con `host-pool-mib: 0`.
+- GPU recomendadas: 2x AMD Radeon AI PRO R9700 de 32 GiB (`R9700 TP2`), arquitectura RDNA 4 (`gfx1201`). No se mencionan GPUs NVIDIA; el runtime Radiance y los kernels `libr4d_nemochonk` son especificos de AMD ROCm.
+- Consumer GPU: no cabe en una sola GPU consumer; requiere dos tarjetas de 32 GiB. No se indica soporte para GPUs de 24 GiB.
+- Opciones de despliegue: Radiance `v2.12.0` o superior (`stilldeadcode/radiance:2.12.0`) con el plugin `keptn42/radiance-ktq` (minimo `ktq-2.12.0-r0.7.5`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Memoria del host: la torre de vision Pixtral en BF16 y los embeddings se colocan en RAM; no se especifica la cantidad exacta.
+- Latencia y throughput: no se proporcionan cifras. El YAML usa `max-num-batched-tokens: 4096`, `max-num-seqs: 8`, `num-speculative-tokens: 3` y `prefill-span: 8`.
+- Nota de interconexion: en sistemas sin PCIe peer-to-peer se debe poner `p2p: off`; los gemelos de all-reduce por buzon de host se seleccionan automaticamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| keptn/nemochonk-nano-95B-a7b-uncensored-ktq | 95B totales / 7B activos (segun nombre) | 1.048.576 | `.rad` (KTQ-v1) | mistral-5-ecosystem-open-weight-license | Cuantizado, 50,93 GiB, orientado a AMD RDNA 4 |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B totales / 7B activos (segun nombre) | No disponible | safetensors con expertos MXFP4 | No disponible | Checkpoint base, 59,05 GiB |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se han identificado modelos comparables en la informacion proporcionada |
+| `keptn/nemochonk-nano-95B-a7b-uncensored-ktq` | 95B totales / 7B activos | 512K o 1M | PPL 7,8300-7,8540 en `wikitext-2` | mistral-5-ecosystem-open-weight-license | Hugging Face, formato `.rad` |
+| `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored` (base) | 95B totales / 7B activos | no disponible | PPL 7,8154 en `wikitext-2` | no disponible | Hugging Face, tronco BF16 + MXFP4 |
+| Referencia MXFP4 (variante del base) | 95B totales / 7B activos | no disponible | PPL 7,8154, 58,80 GiB | no disponible | no disponible |
+
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada. La unica comparativa documentada es frente al modelo base y su variante MXFP4, con la que comparte arquitectura y difiere solo en el esquema de cuantizacion.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; la variante "uncensored" implica ausencia deliberada de filtros de contenido, lo que aumenta el riesgo de generar material inapropiado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; el KLD de 0,009524 frente a la referencia indica una degradacion pequena pero medible en la distribucion de predicciones.
-- Limitaciones de idioma: los idiomas soportados no estan disponibles; la tokenizacion Tekken v15 y el post-entrenamiento con etiquetas de control sugieren un enfoque principal en ingles.
-- Restricciones de licencia: la mistral-5-ecosystem-open-weight-license impone condiciones especificas para uso comercial que deben revisarse antes de produccion.
-- Dependencia de hardware: el despliegue requiere GPUs AMD RDNA 4 y el runtime Radiance con plugin radiance-ktq; no hay soporte documentado para CUDA, vLLM, llama.cpp ni Ollama.
-- Caveat de evaluacion: en los tramos de prompt, sistema y configuracion enmascarados durante el post-entrenamiento, la perplejidad de la referencia sin cuantizar es de 1167,24, por lo que las metricas KLD sobre esas posiciones no son interpretables como calidad de generacion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria publicada.
+- Modelo abliterated y uncensored: no aplica filtros de rechazo, por lo que puede generar contenido inapropiado o danino; requiere moderacion externa en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; la perplejidad de 7,83 no informa sobre veracidad.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingue.
+- Licencia `mistral-5-ecosystem-open-weight-license` con etiqueta `other`: hay que revisar los terminos exactos antes de uso comercial; no se detallan restricciones en la informacion disponible.
+- Dependencia fuerte de AMD RDNA 4 y del runtime Radiance: no hay soporte documentado para CUDA, vLLM, llama.cpp u Ollama, lo que limita la portabilidad.
+- Requiere dos GPUs de 32 GiB: no cabe en una sola tarjeta consumer.
+- En Radiance `v2.12.0` hay que mantener `draft-coupling: off` por el bug upstream `#1596`; el bloque de decodificacion acoplada adaptativa solo se debe activar en `v2.12.1+`.
+- La torre de vision en BF16 reside en RAM del host, lo que anade latencia de transferencia en prefill multimodal.
+- La cuantizacion introduce una degradacion medible: -3,84 pp de Top-1 (`h406`) y -4,44 pp (`h382`) frente a MXFP4.
+- El repo ocupa 166,1 GB en total, aunque cada build individual pesa 50-53 GiB; hay que descargar solo el archivo `.rad` necesario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/keptn/nemochonk-nano-95B-a7b-uncensored-ktq
 - Modelo base: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
 - Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
-- Plugin radiance-ktq (release): https://codeberg.org/keptn42/radiance-ktq/releases/tag/ktq-2.11.0-r0.7.1
-- Perfil 1M lossless: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/nemochonk-nano-tp2-1m.yaml
-- Perfil 1M fast-prefill: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/nemochonk-nano-tp2-fast.yaml
-- Perfil 640K multi-session: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/nemochonk-nano-tp2-640k.yaml
+- Plugin radiance-ktq (releases): https://codeberg.org/keptn42/radiance-ktq/releases
+- Ejemplos de serving: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples
+- Checksums: https://huggingface.co/keptn/nemochonk-nano-95B-a7b-uncensored-ktq/blob/main/SHA256SUMS
+- Recetas de cuantizacion: https://huggingface.co/keptn/nemochonk-nano-95B-a7b-uncensored-ktq/tree/main/recipes

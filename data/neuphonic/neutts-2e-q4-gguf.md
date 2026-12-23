@@ -2,82 +2,77 @@
 
 ## Resumen
 
-NeuTTS 2E Q4 GGUF es una versión cuantizada a 4 bits del modelo NeuTTS 2E de Neuphonic, un sistema de síntesis de voz (text-to-speech) orientado a la generación de habla expresiva con control emocional. El modelo está empaquetado en formato GGUF, lo que facilita su despliegue en entornos de inferencia locales mediante runtimes compatibles con este formato, y se distribuye bajo licencia Apache 2.0 con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face.
+Neutts-2e-q4-gguf es una cuantizacion en formato GGUF (Q4, generada con imatrix) del modelo NeuTTS 2e de Neuphonic, un sistema de sintesis de voz (text-to-speech) expresivo disenado para generar habla con control de emociones. El modelo esta orientado a ingles, emplea una arquitectura de TTS conversacional y se distribuye bajo licencia Apache 2.0, lo que facilita su integracion en productos comerciales.
 
-Con aproximadamente 236 millones de parámetros, se trata de un modelo compacto pensado para síntesis de voz en inglés, con etiquetas que destacan capacidades de emoción y expresividad ("emotion", "emotions", "expressive-tts", "emotional-tts"). La cuantización Q4 reduce el peso del repositorio a 1,1 GB, lo que lo hace manejable en hardware modesto.
-
-Su relevancia actual radica en la demanda creciente de TTS local, privado y controlable emocionalmente, frente a soluciones propietarias en la nube. La disponibilidad en GGUF y su compatibilidad declarada con endpoints lo convierten en candidato para integraciones en pipelines de voz sin dependencia de servicios externos.
+El repositorio ocupa 1,1 GB y los metadatos del Hub indican 236.039.680 parametros en los pesos completos. Al estar en GGUF y cuantizado a 4 bits, esta pensado para inferencia local en CPU o GPU con herramientas como llama.cpp, lo que reduce los requisitos de memoria frente al modelo original en precision completa. Su interes actual radica en la combinacion de expresividad emocional, licencia permisiva y despliegue ligero, aunque el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 236.039.680 (~236 M) |
-| Parametros activos | no aplica (no es MoE según la información disponible) |
+| Arquitectura | TTS conversacional (arquitectura interna no detallada en la informacion disponible) |
+| Parametros totales | 236.039.680 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4 (GGUF); otras variantes no disponibles |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | GGUF (con metadatos imatrix) |
+| Tipos de cuantizacion | Q4 (GGUF cuantizado con imatrix) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna del modelo más allá de su naturaleza como sistema text-to-speech. El tag "imatrix" en el repo sugiere que la cuantización se realizó empleando matrices de importancia (importance matrix) para preservar la calidad en la compresión a 4 bits, una técnica habitual en la familia GGUF para mitigar la degradación de calidad en cuantizaciones agresivas.
+La informacion disponible no detalla la arquitectura interna del modelo (tipo de transformer, capas, mecanismo de atencion ni representacion de audio). Los tags del repositorio indican que se trata de un modelo de text-to-speech expresivo y conversacional, con soporte de emociones, y que la cuantizacion GGUF se ha generado mediante imatrix (importance matrix), una tecnica habitual para preservar calidad en cuantizaciones de baja precision.
 
-No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones arquitectónicas específicas (decodificación especulativa, atención lineal, etc.) en la información disponible.
+No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. Tampoco se especifica el codec o vocoder empleado para sintetizar el audio.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés a partir de texto.
-- Generación de habla expresiva con control emocional, según las etiquetas del modelo ("emotion", "emotional-tts", "expressive-tts").
-- Orientación a voz conversacional ("conversational").
-- Compatibilidad declarada con endpoints ("endpoints_compatible"), lo que facilita su exposición como servicio.
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada en la información disponible.
-- Multilingüismo limitado al inglés.
+- Sintesis de voz (text-to-speech) en ingles con salida de audio.
+- Control de emociones y estilo expresivo (tags: emotion, emotions, expressive-tts, emotional-tts).
+- Orientado a voz conversacional (tag: conversational).
+- Compatible con endpoints de inferencia (tag: endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas a ingles segun los metadatos.
+- Capacidades especiales adicionales (vision, audio de entrada, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Asistentes de voz conversacionales: el modelo puede generar respuestas habladas con matices emocionales en inglés, adecuado para sistemas de atención automatizada donde el tono importa.
-- Audiolibros y narración expresiva: la capacidad de control emocional permite modular la locución según el contenido narrativo, diferenciando diálogos y pasajes.
-- Doblaje y localización de contenido: generación de pistas de voz en inglés para vídeos, tutoriales o material formativo con variación emocional.
-- Sistemas de accesibilidad: lectura en voz alta de textos para usuarios con discapacidad visual, con entonación más natural gracias al componente expresivo.
-- Prototipado de interfaces de voz: al ser un modelo compacto (~236 M de parámetros) en GGUF Q4 (1,1 GB), permite iterar localmente sin costes de API.
-- Integración en pipelines de medios: generación de voz para podcasts sintéticos o contenido generado por IA donde se requiere control de emoción y despliegue privado.
-- Investigación en TTS emocional: base ligera para experimentos de evaluación de expresividad y comparación de cuantizaciones.
+- Asistentes de voz para atencion al cliente: el modelo puede generar respuestas habladas con matices emocionales, adecuado para bots telefonicos o chats con voz en ingles donde la naturalidad importa.
+- Narracion de contenido y audiolibros: al soportar estilo expresivo, permite leer textos con variaciones emocionales, util para podcasts automatizados o articulos locutados.
+- Generacion de voz para videojuegos y personajes: el control de emociones facilita dar personalidad a NPCs o dialogos dinamicos sin grabar actores.
+- Accesibilidad y lectura de pantalla: integracion en aplicaciones que convierten texto en voz para usuarios con discapacidad visual, con la ventaja de una licencia Apache 2.0 para distribucion comercial.
+- Prototipado local en estaciones de trabajo: al estar en GGUF Q4, cabe en equipos sin GPU dedicada y permite experimentar con TTS en CPU mediante llama.cpp u Ollama.
+- Generacion de avisos y locuciones automaticas: sustitucion de locuciones prefabricadas en sistemas de megafonia, IVR o notificaciones por voz en ingles.
+- Investigacion en TTS expresivo: base cuantizada para evaluar tecnicas de control emocional sin necesidad de infraestructura de gran memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio Q4 ocupa 1,1 GB, por lo que la inferencia en esta cuantización debería requerir del orden de 1-2 GB de memoria, dependiendo del runtime y del contexto (estimación basada en el tamaño del fichero; no confirmada por el autor).
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) debería poder alojarlo; no hay datos oficiales.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de GPUs con al menos 2-4 GB de VRAM, dado el tamaño del modelo cuantizado.
-- Opciones de despliegue: runtimes compatibles con GGUF (llama.cpp y derivados como Ollama); el tag "endpoints_compatible" sugiere exposición como endpoint HTTP. Soporte específico de vLLM o TGI no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 1,1 GB en disco y la cuantizacion es Q4, por lo que el peso en memoria deberia ser del orden de 1 GB o algo inferior, mas el overhead del runtime de audio.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superiores) deberia ser suficiente.
+- Cabe en GPU consumer: si, previsiblemente en practicamente cualquier GPU consumer actual gracias a la cuantizacion Q4.
+- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF; el tag endpoints_compatible sugiere soporte en endpoints de inferencia gestionados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| NeuTTS 2E Q4 GGUF | ~236 M | no disponible | en | Apache 2.0 (gated) | GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables en la documentación proporcionada; no se ofrecen cifras de rendimiento comparativo para evitar datos no verificados.
+No se dispone de datos comparativos en la informacion proporcionada para modelos de TTS expresivo comparables (parametros, contexto, rendimiento o disponibilidad). Se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no apto para síntesis multilingüe sin modelos adicionales.
-- La cuantización Q4 puede degradar la calidad y expresividad respecto a los pesos originales en precisión completa; conviene validar la calidad emocional en la variante cuantizada.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, lo que puede afectar a la automatización de despliegues.
-- No se documentan sesgos específicos del modelo; como todo TTS entrenado con datos de voz, puede heredar sesgos de acento, género o prosodia del corpus original.
-- Riesgo de artefactos o pronunciaciones incorrectas en textos con nombres propios, siglas o dominios especializados.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de acceso del repositorio gated.
-- No hay datos publicados de benchmarks ni de latencia que permitan garantizar niveles de servicio en producción.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que anade friccion en pipelines automatizados.
+- Al ser una cuantizacion Q4, puede existir una perdida de calidad de audio respecto al modelo original en mayor precision; requiere validacion auditiva antes de produccion.
+- No se documentan sesgos conocidos, riesgo de alucinacion en el texto ni limitaciones de contexto, pero al ser un modelo generativo de voz puede producir prosodia o pronunciacion incorrecta en nombres propios y terminos tecnicos.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de acceso del repositorio gated.
+- No se especifican requisitos de atribucion ni restricciones adicionales en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/neuphonic/neutts-2e-q4-gguf
-- No se han encontrado en la información proporcionada otros enlaces (papers, blogs, repositorios o demos) adicionales.
+- Repositorio de Neuphonic en Hugging Face: https://huggingface.co/neuphonic
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

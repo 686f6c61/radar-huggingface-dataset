@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "hletrd/Qwen3-4B-Instruct-2507-Uncensored",
+  "slug": "hletrd-qwen3-4b-instruct-2507-uncensored",
+  "author": "hletrd",
+  "url": "https://huggingface.co/hletrd/Qwen3-4B-Instruct-2507-Uncensored",
+  "created_at": "2026-12-23T05:22:46.000Z",
+  "updated_at": "2026-12-23T05:26:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "abliterated",
+    "uncensored",
+    "vllm",
+    "conversational",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056404654,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "冬泉魂精问题在冬泉打出的魂精都有什么种类，每种的各",
+      "url": "https://zhidao.baidu.com/question/1962238522413250700.html",
+      "snippet": "解法:跟冬泉谷永望镇里的 巫医 马艾里 (食人妖)接再要一个,会得到quot;玛艾里的容器quot;,带在身上打冬泉谷里特定的怪,会掉任务道 …"
+    }
+  ]
+}

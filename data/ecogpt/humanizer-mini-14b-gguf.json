@@ -5,7 +5,7 @@
   "author": "ecogpt",
   "url": "https://huggingface.co/ecogpt/humanizer-mini-14b-GGUF",
   "created_at": "2026-12-20T06:01:25.000Z",
-  "updated_at": "2026-12-20T11:44:01.000Z",
+  "updated_at": "2026-12-23T03:03:52.000Z",
   "license": "mrl",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -20,6 +20,7 @@
     "writing-voice",
     "distilled",
     "ecogpt",
+    "ecohuman",
     "en",
     "base_model:Qwen/Qwen3-14B",
     "base_model:quantized:Qwen/Qwen3-14B",
@@ -59,17 +60,22 @@
     {
       "title": "About EcoGPT",
       "url": "https://ecogpt.com/about",
-      "snippet": "EcoGPT is an AI assistant that plants trees: 825,808 planted with Trees for the Future. Open source models run on our own GPUs in …Read more"
+      "snippet": "EcoGPT is an AI assistant that plants trees: 825,808 planted with Trees for the Future. Open source models run on our own GPUs in …"
     },
     {
       "title": "ecogpt.co — Your AI Wrapped",
       "url": "https://www.ecogpt.co/",
-      "snippet": "Upload your ChatGPT or Claude export and see what your AI use cost the planet: prompts, electricity, water, carbon and the …Read more"
+      "snippet": "Upload your ChatGPT or Claude export and see what your AI use cost the planet: prompts, electricity, water, carbon and the …"
     },
     {
-      "title": "Study · EcoGPT",
-      "url": "https://ecogpt.com/study",
-      "snippet": "EcoGPT is a free Eco AI chat that helps you write, learn, plan and create, on open source models, and plants trees as you chat."
+      "title": "About · ecogpt.co",
+      "url": "https://www.ecogpt.co/about",
+      "snippet": "ecogpt.co shows people what their AI use costs the planet, and ranks the companies behind it. Made by EcoGPT, a public benefit …"
+    },
+    {
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com/g/g-674bac0e16e48191a362554505928abe-ecogpt",
+      "snippet": "Continue with Google Continue with Apple Continue with phone OR"
     }
   ]
 }

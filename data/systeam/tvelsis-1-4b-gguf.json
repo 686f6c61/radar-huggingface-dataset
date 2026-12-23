@@ -5,7 +5,7 @@
   "author": "SysTeam",
   "url": "https://huggingface.co/SysTeam/Tvelsis-1-4B-GGUF",
   "created_at": "2026-12-06T08:26:38.000Z",
-  "updated_at": "2026-12-06T08:27:03.000Z",
+  "updated_at": "2026-12-17T19:15:16.000Z",
   "license": "mixed-see-model-card",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -55,5 +55,26 @@
   "renamed_to": "axia-ai/Tvelsis-1-4B-GGUF",
   "renamed_at": "2026-12-12T06:11:47.983Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Systeam - Topadresse der deutschen Distribution",
+      "url": "https://www.systeam.de/",
+      "snippet": "IT-Distribution aus Ebensfeld, Deutschland. Systeam vertreibt Drucker und Hardware Komponenten an Händler in Deutschland, …"
+    },
+    {
+      "title": "Accueil",
+      "url": "https://systeame.fr/",
+      "snippet": "Systéame est une société de services informatiques, spécialisée dans la mise en place de solutions de Cloud Computing à …"
+    },
+    {
+      "title": "SYSTEAM — Transform your business immediately",
+      "url": "https://www.thesysteam.com/",
+      "snippet": "Together with internal Innovations managers, Systeam led all the innovation processes: from idea collecting and designing and …"
+    },
+    {
+      "title": "Société SYSTEAM (424209492) : Chiffre d'affaires, statuts ... - Pappers",
+      "url": "https://www.pappers.fr/entreprise/systeam-424209492",
+      "snippet": "SYSTEAM à VIGOULET-AUZIL (31320) : Bilans, statuts, chiffre d'affaires, dirigeants, actionnaires, levées de fonds, annonces …"
+    }
+  ]
 }

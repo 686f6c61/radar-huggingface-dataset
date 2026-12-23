@@ -2,86 +2,93 @@
 
 ## Resumen
 
-glimmer-stock-trader es un adaptador LoRA de ajuste supervisado (SFT) publicado por el usuario Monibee-Fudgekins sobre el modelo base unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit, una versión cuantizada en 4 bits del modelo Muse-Glimmer-30B distribuida por Unsloth. El adaptador se ha entrenado con TRL y PEFT para la generación de texto conversacional, con una orientación declarada en el nombre hacia tareas de trading bursátil, aunque la model card no documenta el conjunto de datos ni el proceso de entrenamiento más allá de la mención al framework.
+`glimmer-stock-trader` es un adaptador LoRA (entrenado con QLoRA de 4 bits) sobre el modelo base `unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit`, a su vez derivado de `meta-models/Muse-Glimmer-30B`. Lo publica el usuario Monibee-Fudgekins en Hugging Face y su proposito es generar senales de direccion bursatil a 5 dias (`BUY`, `SELL` o `HOLD`) en formato JSON estructurado, a partir de 20 dias de historico OHLCV, indicadores tecnicos y series macro diarias.
 
-El repositorio ocupa 4,5 GB y contiene únicamente los pesos del adaptador en formato safetensors, no el modelo completo. Para utilizarlo es necesario cargar primero el modelo base de 30.000 millones de parámetros y aplicar después el adaptador mediante PEFT. La licencia declarada es Apache 2.0 y el único idioma indicado es el inglés.
+El adaptador no es un modelo generalista: esta especializado en 12 activos liquidos de EE. UU. (acciones y ETF) y produce una salida con campos `signal`, `confidence`, `forward_5d_return_pct` y `rationale`. Su relevancia actual es limitada pero ilustrativa: muestra un flujo completo de fine-tuning financiero con Unsloth y TRL SFT, con un mecanismo de promocion de pesos basado en validacion cronologica sin fuga de datos y un test de signos pareado.
 
-Se trata de un artefacto de investigación con muy poca tracción (20 descargas y 0 likes en el momento de la consulta) y sin benchmarks publicados, por lo que su evaluación debe hacerse con cautela y validación propia antes de cualquier uso en producción.
+El autor lo etiqueta explicitamente como modelo de investigacion y backtesting, no como asesoramiento financiero. El repositorio ocupa 4,5 GB y acumula 38 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base Muse-Glimmer-30B); adaptador LoRA sobre atención y proyecciones del modelo base |
-| Parametros totales | No disponible para el adaptador; el modelo base declara 30B en su nombre |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El modelo base se distribuye en 4 bits (bnb-4bit); el adaptador LoRA se publica en safetensors sin cuantizar |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (modelo base Muse-Glimmer-30B) |
+| Parametros totales | No disponible (adaptador LoRA con r=16, alpha=16; el base se referencia como 30B) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 1024 tokens durante el entrenamiento (`max_seq_length=1024`); contexto nativo del base no disponible |
+| Tipos de cuantizacion | Base en 4 bits (bnb-4bit); adaptador en safetensors |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit, una versión del modelo Muse-Glimmer-30B cuantizada a 4 bits con bitsandbytes y optimizada por Unsloth para entrenamiento e inferencia con bajo consumo de VRAM. La técnica aplicada es LoRA (Low-Rank Adaptation) mediante PEFT, con ajuste supervisado (SFT) orquestado por TRL. Las versiones de framework declaradas son PEFT 0.21.2, TRL 1.15.0, Transformers 5.17.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+El adaptador se entrena con QLoRA de 4 bits usando Unsloth y TRL SFT, con rango `r=16`, `alpha=16`, longitud maxima de secuencia 1024 y optimizador `adamw_8bit`. El modelo base es `unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit`, una version cuantizada a 4 bits de `meta-models/Muse-Glimmer-30B`; no se detalla en la informacion disponible la arquitectura interna del base (atencion, capas, innovaciones como decodificacion especulativa o atencion lineal).
 
-No se especifica en la model card el número de tokens de entrenamiento, la composición del dataset, la configuración del rango LoRA, la tasa de aprendizaje ni si se aplicaron técnicas de alineación adicionales como RLHF o DPO. Tampoco se documenta ninguna innovación técnica propia del adaptador más allá del uso estándar de la pila Unsloth + TRL + PEFT.
+Los pesos actuales provienen de la ejecucion inicial completa (`v10`, 700 pasos). El autor describe un mecanismo de promocion: los candidatos semanales solo sustituyen a los pesos actuales si superan al campeon de validacion cronologica sin fuga de datos (`v13`, exactitud de validacion 0,58 con `n=50`) y pasan un test de signos pareado unilateral con `p <= 0,05`. La tarea de entrenamiento consiste en predecir la direccion a 5 dias con etiquetas definidas por umbrales de retorno futuro: `BUY` si el retorno a 5 dias supera +2 %, `SELL` si es inferior a -2 % y `HOLD` en el resto.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Muse-Glimmer-30B.
-- Ajuste orientado a dominio financiero y bursátil según el nombre del repositorio (glimmer-stock-trader), aunque sin documentación del dataset que lo respalde.
-- Soporte de conversaciones multi-turno mediante el formato de chat de la pipeline de transformers.
-- No se documenta soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso.
-- No se documenta soporte de visión, audio ni modo de razonamiento extendido (thinking).
-- Capacidades multilingües limitadas al inglés según el campo de idiomas del repositorio.
+- Generacion de texto especializada en senales financieras estructuradas en JSON (`signal`, `confidence`, `forward_5d_return_pct`, `rationale`).
+- Clasificacion de direccion a 5 dias sobre 12 tickers de EE. UU.: AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, JPM, XOM, JNJ, SPY y QQQ.
+- Procesamiento de entradas tabulares serializadas: 20 dias de OHLCV, indicadores tecnicos (SMA20, SMA50, RSI14, volatilidad a 20 dias, cambio de volumen a 5 dias) y series macro diarias (VIX, TNX, IRX, DXY, oro y petroleo).
+- Razonamiento breve en el campo `rationale` justificando la senal.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Experimentación académica sobre ajuste fino de modelos de 30B en 4 bits: el adaptador sirve como ejemplo práctico de la pila Unsloth + TRL + PEFT para investigadores que quieran reproducir el flujo de entrenamiento LoRA sobre un modelo grande cuantizado.
-- Prototipado de asistentes conversacionales en dominio financiero: se puede desplegar el modelo base con el adaptador para generar respuestas en inglés sobre conceptos bursátiles, siempre con validación humana y sin uso para decisiones de inversión reales.
-- Generación de borradores de análisis de mercado: el adaptador puede producir texto explicativo sobre instrumentos financieros en inglés, útil como punto de partida para documentación interna que luego revise un analista.
-- Base para nuevos ajustes de dominio: al ser un adaptador LoRA ligero (4,5 GB), se puede combinar o continuar entrenando con datos propios de un nicho concreto sin reentrenar el modelo base.
-- Evaluación comparativa de adaptadores: sirve como referencia en estudios que midan el efecto de un SFT específico sobre el comportamiento de un modelo base de 30B.
-- Demostraciones y pruebas de concepto de chatbots especializados: útil en entornos de investigación donde se quiera ilustrar el pipeline completo de carga de modelo base cuantizado más adaptador PEFT.
+- Backtesting de estrategias sistematicas: el modelo puede generar senales historicas sobre los 12 tickers cubiertos y compararse contra reglas tecnicas clasicas (cruce de medias, RSI) para evaluar si el fine-tuning aporta valor predictivo fuera de muestra.
+- Investigacion academica sobre LLM en finanzas: sirve como caso reproducible de QLoRA sobre datos OHLCV y macro, con un protocolo de validacion cronologica sin fuga y test estadistico de promocion documentado.
+- Generacion de caracteristicas (feature generation) para modelos tabulares: la salida JSON con `confidence` y `rationale` puede alimentar un meta-modelo o un sistema de ranking de activos.
+- Prototipado de asistentes de analisis tecnico: integrado en un pipeline que serialice indicadores y series macro, el adaptador devuelve una senal interpretable y una justificacion en texto para revision humana.
+- Evaluacion de tecnicas de cuantizacion y PEFT: al ser un adaptador pequeno sobre un base de 30B en 4 bits, es util para medir el impacto de QLoRA en tareas de clasificacion estructurada.
+- Docencia y formacion en ML financiero: ejemplo completo de flujo Unsloth + TRL SFT con gestion de versiones de pesos y criterios de aceptacion estadisticos.
+- Filtro de candidatos en un screener: usar `confidence` como umbral para descartar senales debiles antes de un analisis mas profundo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la exactitud de validacion del candidato `v13` (0,58 con `n=50`), que no corresponde a los pesos actualmente publicados (`v10`, 700 pasos).
+
+| Metrica | Valor | Notas |
+|---|---|---|
+| Exactitud de validacion (v13) | 0,58 | `n=50`, validacion cronologica sin fuga; no son los pesos publicados |
+| Exactitud de validacion (v10) | No disponible | Pesos actualmente en el repositorio |
+| MMLU / HumanEval / GSM8K | No disponible | No aplica o no reportado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en 4 bits requiere aproximadamente 16-20 GB solo para los pesos, más overhead de activaciones y KV cache; con contexto largo puede superar los 24 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para despliegue cómodo; RTX 4090 (24 GB) puede ser suficiente con contexto corto y cuantización 4 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 o RTX 3090 con cuantización 4 bits y contexto moderado; en GPUs de 16 GB probablemente no sin cuantización adicional.
-- Opciones de despliegue: transformers + PEFT (carga del adaptador), vLLM con soporte LoRA, TGI, llama.cpp/Ollama si se convierte el modelo fusionado a GGUF.
-- Latencia y throughput: no disponibles; dependen del hardware y de la longitud de contexto.
+- VRAM estimada para inferencia: el base de 30B en 4 bits requiere aproximadamente 16-20 GB de VRAM solo para pesos, mas overhead de activaciones y KV cache; el adaptador LoRA anade una cantidad marginal.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para el base cuantizado a 4 bits; con cuantizaciones adicionales (GGUF q4) podria caber en GPUs de 16 GB.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y potencialmente en RTX 4080/3090 con cuantizacion agresiva; no en GPUs de 8-12 GB sin offloading.
+- Opciones de despliegue: `transformers` + `peft` (segun el ejemplo de la model card); vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| glimmer-stock-trader (este) | Adaptador sobre base 30B | No disponible | Apache 2.0 | safetensors (LoRA) | SFT específico de dominio, sin benchmarks |
-| unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit | 30B | No disponible | No disponible en la informacion | safetensors 4 bits | Modelo base sin ajuste de dominio |
-| Adaptadores LoRA genéricos sobre modelos 30B | Variable | Variable | Variable | safetensors | Comparación cualitativa; sin datos concretos disponibles |
+No se han identificado modelos comparables directos en la informacion proporcionada (adaptadores LoRA financieros sobre bases de 30B para senales bursatiles). Como referencia estructural:
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| glimmer-stock-trader | Adaptador LoRA sobre base 30B | 1024 (entrenamiento) | Senales BUY/SELL/HOLD en JSON | Apache 2.0 | Hugging Face (38 descargas) |
+| Muse-Glimmer-30B (base) | 30B | No disponible | Generacion de texto general | No disponible | Hugging Face |
+| Alternativas financieras especializadas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No se documenta el dataset de entrenamiento, por lo que se desconocen los sesgos introducidos y la calidad de las respuestas en dominio financiero.
-- Riesgo elevado de alucinación en contenido bursátil: el modelo puede generar datos, cifras o recomendaciones plausibles pero incorrectas.
-- No debe utilizarse para tomar decisiones de inversión reales ni como asesor financiero automatizado.
-- Contexto máximo no documentado; el rendimiento en conversaciones largas es incierto.
-- Solo soporta inglés según los metadatos del repositorio.
-- Aunque la licencia declarada es Apache 2.0, conviene verificar la licencia del modelo base Muse-Glimmer-30B antes de un uso comercial, ya que el adaptador hereda restricciones del modelo subyacente.
-- Repositorio con muy poca validación comunitaria (20 descargas, 0 likes): no hay evidencia externa de calidad.
-- La model card contiene campos incompletos (por ejemplo, el identificador del modelo en el ejemplo de código aparece como "None"), lo que sugiere poca madurez del artefacto.
+- Modelo experimental entrenado solo con 12 activos liquidos de EE. UU.; no generaliza a otros mercados, tickers ni clases de activo sin reentrenamiento.
+- Los titulares de noticias estan vacios ("none") en las filas de entrenamiento y validacion, por lo que el modelo no aprende a incorporar informacion textual de actualidad.
+- Riesgo de alucinacion en el campo `rationale` y en `forward_5d_return_pct`: el modelo puede generar justificaciones plausibles no derivadas de los datos de entrada.
+- La exactitud de validacion reportada (0,58 con `n=50`) es baja y con muestra pequena; no hay evidencia de rentabilidad neta tras costes de transaccion.
+- No esta validado para trading en vivo; el propio autor lo declara como herramienta de investigacion y backtesting, no asesoramiento financiero.
+- Licencia Apache 2.0 en el adaptador, pero la licencia y condiciones del modelo base `unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit` y de `meta-models/Muse-Glimmer-30B` no se detallan en la informacion disponible y deben verificarse antes de uso comercial.
+- Solo soporta ingles; el contexto de entrenamiento de 1024 tokens limita la longitud de las secuencias de entrada.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Monibee-Fudgekins/glimmer-stock-trader
-- Modelo base: https://huggingface.co/unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit
-- TRL (framework de entrenamiento): https://github.com/huggingface/trl
-- PEFT: https://github.com/huggingface/peft
-- Unsloth: https://github.com/unslothai/unsloth
+- Hugging Face: https://huggingface.co/Monibee-Fudgekins/glimmer-stock-trader
+- Modelo base (Unsloth): https://huggingface.co/unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit
+- Modelo base original (referenciado): `meta-models/Muse-Glimmer-30B` (sin URL directa en la informacion disponible)

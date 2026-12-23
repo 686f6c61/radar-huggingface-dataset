@@ -2,81 +2,87 @@
 
 ## Resumen
 
-Este repositorio contiene una partición por capas (layer-sharded) del modelo Qwen3.8-27B cuantizado en GGUF Q4_K_M, preparada por Aquaduck para su runtime de inferencia distribuida (Aquaduck Arc). No se trata de un modelo nuevo ni de un reentrenamiento: son dos archivos GGUF que dividen el modelo completo en dos mitades contiguas (capas 0-31 y 32-63) para permitir la carga escalonada en entornos multi-nodo o con memoria limitada. El modelo base original es Qwen3.8-27B, desarrollado por Qwen Team / Alibaba Cloud, con arquitectura densa de ~27.800 millones de parámetros, 64 capas y una ventana de contexto de 256.000 tokens. La cuantización Q4_K_M proviene de Unsloth, y este repositorio solo reempaqueta ese archivo en dos fragmentos.
+`aquaduck/Qwen3.8-27B-GGUF` es un repositorio de cuantizacion GGUF del modelo Qwen3.8-27B de Qwen Team (Alibaba Cloud), distribuido por Aquaduck AI. No es un modelo nuevo ni un reentrenamiento: contiene el GGUF completo en cuantizacion Q4_K_M (generado por Unsloth) junto con dos shards de capas intermedias (`layers-0-32` y `layers-32-64`) pensados para carga escalonada o en varios nodos mediante el formato propietario `aqd layer-package-v1`.
 
-La relevancia de este repositorio es práctica: facilita la ejecución de un modelo de 27B en configuraciones donde no cabe un único archivo de ~17 GB, por ejemplo en sistemas con VRAM fragmentada o en clústeres con varios dispositivos. Sin embargo, para uso local convencional se recomienda usar el archivo GGUF completo de Unsloth o los pesos originales de Qwen, ya que estos fragmentos no son compatibles con llama.cpp de forma directa. El modelo base destaca por sus capacidades de razonamiento, visión y generación de código, así como por su soporte para tareas agénticas de largo alcance.
+El modelo base Qwen3.8-27B es un transformer causal de aproximadamente 27.800 millones de parametros, con 64 capas, atencion GQA (24 cabezas Q / 4 cabezas KV) y dimension oculta de 5120, con una ventana de contexto nativa de 262.144 tokens. La cuantizacion Q4_K_M reduce el peso a unos 16,46 GB, lo que hace viable la inferencia local en hardware de consumo de gama alta o en una unica GPU de 24 GB.
+
+Su relevancia practica reside en que ofrece el modelo en un formato listo para `llama.cpp` y compatible con el ecosistema GGUF, ademas de una via de particionado por capas para entornos con memoria limitada o despliegues distribuidos. La licencia Apache 2.0 del modelo base se mantiene en esta redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.8 dense, GQA (24 Q / 4 KV heads), 64 capas, hidden dim 5120 |
-| Parametros totales | ~27.8B (segun documentacion del modelo base; el repo no contiene safetensors) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 256.000 tokens (segun documentacion de Qwen3.8) |
-| Tipos de cuantizacion | Q4_K_M (proveniente de Unsloth) |
-| Idiomas soportados | Multilingue (no se especifican idiomas concretos en el repo) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos archivos layer-sharded: layers-0-32 y layers-32-64) |
+| Arquitectura | Transformer causal (Qwen3.8-27B), 64 capas, GQA (24 cabezas Q / 4 cabezas KV), hidden dim 5120 |
+| Parametros totales | 27,8B (13.447.996.672 parametros reportados en metadatos del Hub para los pesos completos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens (nativo) |
+| Tipos de cuantizacion | Q4_K_M (unica en este repo) |
+| Idiomas soportados | Multilingue (mismo conjunto que el modelo base; no detallado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (archivo unico y shards por capas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer causal denso con atención por grupos de consultas (GQA), 64 capas, dimensión oculta de 5120 y 24 cabezas de consulta con 4 cabezas de clave/valor. Es un modelo de lenguaje multimodal que integra capacidades de visión, aunque el repositorio actual solo contiene la parte de texto en formato GGUF. No se ha realizado ningún entrenamiento adicional en este repositorio: los pesos provienen directamente de Qwen/Qwen3.8-27B, que fue entrenado por Qwen Team con un pipeline que incluye preentrenamiento masivo y fases de alineación (RLHF/DPO, según la documentación oficial de Qwen3.8). La cuantización Q4_K_M fue aplicada por Unsloth, reduciendo el tamaño del modelo de ~54 GB (en fp16) a ~17 GB. Este repositorio únicamente divide ese archivo GGUF en dos mitades en el punto medio (capa 32), usando un formato de empaquetado propietario denominado "layer-package-v1". No hay ninguna innovación técnica nueva en el modelo en sí; la innovación está en el mecanismo de partición para carga distribuida.
+La arquitectura corresponde al modelo base Qwen3.8-27B: un transformer causal con 64 capas, atencion con query grouping (GQA) de 24 cabezas de consulta y 4 de clave/valor, y dimension oculta de 5120. El contexto nativo es de 262.144 tokens. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron fases de RLHF, DPO u otras tecnicas de alineamiento, ya que la model card de este repositorio delega esos detalles en la del modelo base.
+
+Este repositorio no realiza entrenamiento. Su aportacion es de empaquetado: parte del GGUF Q4_K_M publicado por Unsloth y lo distribuye como archivo completo (`Qwen3.8-27B-UD-Q4_K_M.gguf`, ~16,46 GB) y como dos shards contiguos por capas (`layers-0-32`, ~7,62 GB, y `layers-32-64`, ~9,22 GB) con indices de fin exclusivos. Los shards no son una cuantizacion distinta ni un modelo autonomo: son particiones del mismo GGUF para carga escalonada en el cliente de escritorio de Aquaduck (`aqd layer-package-v1`, `maxStages: 2`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento complejo, incluyendo modo "thinking" (razonamiento explícito) y modo instruct, según la plantilla de chat de Qwen.
-- Capacidades de visión: el modelo base puede procesar imágenes y responder preguntas sobre ellas (aunque el GGUF de este repo está orientado a texto, conserva las mismas capacidades que el modelo original).
-- Generación de código y soporte para tareas de programación, con buen rendimiento en benchmarks de coding (según la documentación de Qwen3.8).
-- Razonamiento multi-step y planificación agéntica: el modelo está diseñado para tareas de agente con múltiples pasos y manejo de feedback del entorno.
-- Soporte de tool calling / function calling, integrable en pipelines de agentes.
-- Multilingüe: cubre múltiples idiomas, aunque no se detalla la lista exacta en este repo.
-- Ventana de contexto de 256K tokens, adecuada para documentos largos y conversaciones extendidas.
+- Generacion de texto conversacional en modo instruct y modo thinking, segun la plantilla de chat del modelo base.
+- Razonamiento multi-paso y cadenas de pensamiento (etiquetas think documentadas en la model card del modelo base).
+- Capacidades multilingues heredadas del modelo base (sin listado explicito de idiomas en este repositorio).
+- Compatible con `endpoints_compatible` segun los tags del Hub, lo que facilita su exposicion mediante APIs compatibles.
+- No se documentan en este repositorio capacidades de vision, audio, tool calling ni function calling; deben consultarse en la model card de `Qwen/Qwen3.8-27B`.
 
 ## Casos de uso
 
-- Inferencia distribuida en clústeres: los dos fragmentos de capas permiten cargar el modelo en dos GPUs o nodos separados, cada uno con ~8-9 GB de VRAM, para ejecutar el modelo completo sin necesidad de un único dispositivo con 17 GB.
-- Desarrollo de agentes autónomos: gracias al soporte de tool calling y razonamiento multi-step, el modelo puede usarse como núcleo de asistentes que planifican y ejecutan tareas complejas (navegación web, uso de APIs, gestión de archivos).
-- Análisis de documentos largos: con 256K de contexto, es posible procesar informes extensos, libros o transcripciones completas en una sola pasada.
-- Generación de código asistida: el modelo puede integrarse en IDEs o pipelines de CI/CD para generar, revisar y completar código, aprovechando su capacidad de razonamiento.
-- Chat conversacional multilingüe: para construir asistentes de atención al cliente o chatbots que manejen múltiples idiomas y mantengan contexto largo.
-- Prototipado de aplicaciones de visión-lenguaje: aunque este repo es solo texto, el modelo base admite entrada de imágenes, por lo que puede usarse en sistemas de descripción de imágenes o QA visual (con la cuantización adecuada).
+- Inferencia local en estacion de trabajo: cargar `Qwen3.8-27B-UD-Q4_K_M.gguf` en `llama.cpp` con una GPU de 24 GB (RTX 3090/4090) o con reparto CPU+GPU, aprovechando el contexto de 262.144 tokens para tareas de analisis de documentos largos.
+- Procesamiento de documentos extensos: resumen, extraccion de entidades y preguntas sobre contratos, informes o bases de codigo que superen ampliamente los 100.000 tokens, gracias a la ventana nativa del modelo base.
+- Asistente conversacional autoalojado: servir el GGUF detras de una API compatible con OpenAI para integrarlo en un chat interno sin depender de un proveedor externo.
+- Carga escalonada en memoria limitada: usar los shards `layers-0-32` y `layers-32-64` con el cliente de Aquaduck para descargar y cargar el modelo por etapas en equipos con disco o VRAM restringidos.
+- Despliegue en varios nodos: repartir las dos mitades del modelo entre dos maquinas conectadas, reduciendo el requisito de memoria por nodo a aproximadamente 7,6 GB y 9,2 GB respectivamente.
+- Evaluacion comparativa de cuantizaciones: usar este Q4_K_M como referencia frente a versiones de mayor precision del modelo base para medir la perdida de calidad en tareas concretas antes de decidir el formato de produccion.
+- Prototipado de pipelines de generacion de codigo y analisis tecnico: el modelo base Qwen3.8-27B esta orientado a tareas de codigo y razonamiento, y el GGUF permite iterar localmente sin coste de API.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para este repositorio. La model card remite a la documentación oficial de Qwen3.8 (https://qwen.ai/blog?id=qwen3.8) para métricas de rendimiento del modelo base, pero no se incluyen cifras concretas en los materiales proporcionados. Se recomienda consultar dicha fuente para datos de MMLU, HumanEval, GSM8K u otras evaluaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay evaluaciones separadas para el GGUF ni para los shards, y remite a la model card de `Qwen/Qwen3.8-27B`.
 
 ## Requisitos de hardware
 
-- El modelo completo en Q4_K_M ocupa aproximadamente 17,1 GB. Para inferencia local se necesita al menos esa cantidad de memoria combinada (VRAM + RAM). Según la documentación de Unsloth, puede ejecutarse en configuraciones con 17 GB de RAM/VRAM.
-- Los dos fragmentos de este repo pesan ~8,25 GB y ~9,29 GB respectivamente, lo que permite cargar cada mitad en una GPU con al menos 10 GB de VRAM (por ejemplo, RTX 3080/4080, A10, L4) o en dos nodos separados.
-- GPU recomendadas para el modelo completo: RTX 4090 (24 GB), A100 (40/80 GB), H100 (80 GB) o configuraciones multi-GPU con al menos 17 GB combinados.
-- En GPUs de consumo como RTX 3090/4090, el modelo completo cabe en VRAM sin necesidad de offloading. En GPUs de 8-12 GB, se puede usar el modo de offloading a RAM con menor velocidad.
-- Opciones de despliegue: para el modelo completo, se puede usar llama.cpp, Ollama, vLLM o TGI con el archivo GGUF de Unsloth. Este repositorio específico requiere el runtime de Aquaduck (Aquaduck Arc) para cargar los fragmentos; no es compatible directamente con llama.cpp.
-- Velocidad de inferencia: según una medición reportada en ofox.ai, el modelo completo en Q4_K_M alcanza ~7,11 tokens/s en hardware no especificado. La velocidad real depende de la GPU y la configuración de memoria.
+- VRAM estimada para el archivo completo Q4_K_M: en torno a 16,5 GB de pesos mas overhead de contexto KV; con 24 GB de VRAM se puede cargar completo con margen para contexto moderado.
+- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090 (24-32 GB) para carga completa; A100 40/80 GB o H100 para contextos muy largos o mayor concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB o superiores; en tarjetas de 12-16 GB sera necesario repartir capas con CPU (offload parcial) o usar los shards.
+- Carga por etapas: los shards de ~7,62 GB y ~9,22 GB permiten cargar el modelo en dos fases mediante el cliente de Aquaduck, reduciendo el pico de memoria por etapa.
+- Opciones de despliegue: `llama.cpp` (formato nativo GGUF), servidores compatibles con GGUF como Ollama o llama-server; el shard no es cargable directamente en `llama.cpp` estandar y requiere el cliente de Aquaduck.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos específicos para este repositorio. El modelo base Qwen3.8-27B compite con otros modelos densos de ~27-32B como Qwen3-32B, Llama 3.3 70B (más grande) o Mistral Large 2 (123B). Sin embargo, no se han proporcionado resultados de benchmarks para realizar una comparación cuantitativa. Se recomienda consultar la documentación oficial de Qwen3.8 para ver comparativas con modelos de la misma categoría. En cuanto a este repo, su única diferencia frente a alternativas es el empaquetado en fragmentos, que no afecta al rendimiento del modelo subyacente.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| aquaduck/Qwen3.8-27B-GGUF (este repo) | 27,8B | 262.144 | Q4_K_M + shards por capas | Apache 2.0 | Hugging Face, cliente Aquaduck |
+| unsloth/Qwen3.8-27B-GGUF | 27,8B | 262.144 | Q4_K_M (origen de este repo) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (modelo base) | 27,8B | 262.144 | Pesos originales en alta precision | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a modelos de otros fabricantes en la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo independiente: los dos archivos GGUF son mitades de un mismo modelo y deben cargarse juntos mediante el runtime de Aquaduck. Intentar ejecutar un solo fragmento como modelo completo fallará.
-- No es un archivo drop-in para llama.cpp: para uso local convencional, usar unsloth/Qwen3.8-27B-GGUF o los pesos originales de Qwen.
-- La cuantización Q4_K_M puede degradar ligeramente la calidad de las respuestas en comparación con precisiones superiores (FP16, Q8).
-- El modelo base puede presentar sesgos y alucinaciones inherentes a los LLM entrenados con datos web; se recomienda validar las salidas en entornos de producción.
-- La licencia Apache-2.0 permite uso comercial, pero se deben respetar los términos de la licencia y las directrices de uso de Qwen (p. ej., no usarlo para actividades ilegales o dañinas).
-- La ventana de contexto de 256K es teórica; en la práctica, el rendimiento puede degradarse con contextos muy largos y el consumo de memoria aumenta proporcionalmente.
-- No se han realizado evaluaciones específicas para los fragmentos; los resultados de calidad son los mismos que los del modelo base con cuantización Q4_K_M.
+- La cuantizacion Q4_K_M puede degradar la calidad respecto a las versiones de mayor precision del modelo base; la model card lo advierte explicitamente.
+- Los archivos `*-layers-*.gguf` no son modelos completos y no funcionan como drop-in en `llama.cpp` estandar: solo son validos con el cliente de Aquaduck en modo de carga escalonada.
+- Es obligatorio usar la plantilla de chat del modelo base, incluidos los modos thinking e instruct; otras plantillas producen resultados incorrectos.
+- Los sesgos y riesgos son los mismos que los del modelo Qwen3.8-27B; no se documentan sesgos especificos en este repositorio.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; debe evaluarse en el caso de uso concreto.
+- No se detalla la lista de idiomas soportados ni el rendimiento por idioma.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las indicaciones de la model card del modelo base.
+- El repositorio ocupa 95,2 GB en total por incluir el archivo completo y los shards; conviene descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/aquaduck/Qwen3.8-27B-GGUF
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Blog oficial de Qwen3.8: https://qwen.ai/blog?id=qwen3.8
-- Fuente de cuantización GGUF (Unsloth): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Documentación de Unsloth para Qwen3.8: https://unsloth.ai/docs/models/qwen3.8
-- Artículo de AMD sobre ejecución local: https://www.amd.com/en/blogs/2026/run-qwen-3-8-27b-on-amd-ryzen-ai-max-and-radeon-graphics-cards-day-0.html
-- Análisis de requisitos de VRAM: https://ofox.ai/blog/qwen-3-8-27b-run-locally-vram-gguf-2026/
-- Página de LM Studio para Qwen3.8 27B: https://lmstudio.ai/models/qwen/qwen3.8-27b
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio en Hugging Face: https://huggingface.co/aquaduck/Qwen3.8-27B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- GGUF de origen (Unsloth): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Perfil del autor: https://huggingface.co/aquaduck
+- llama.cpp: https://github.com/ggml-org/llama.cpp

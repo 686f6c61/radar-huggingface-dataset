@@ -18,11 +18,10 @@
     "arxiv:2601.21337",
     "license:apache-2.0",
     "eval-results",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 410,
-  "downloads_30d": 235578,
+  "downloads_30d": 237101,
   "trending_score": 7,
   "parameters": 938008576,
   "parameters_human": "938.0M",

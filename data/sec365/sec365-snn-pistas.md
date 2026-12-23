@@ -2,99 +2,121 @@
 
 ## Resumen
 
-Sec365 SNN-Pistas es un clasificador binario de imágenes Sentinel-2 diseñado para detectar la presencia de pistas de aterrizaje (aeródromos, legales o no) en la Amazonía Legal brasileña. Lo desarrolla Sec365 y se publica bajo licencia Apache-2.0. La tarea es un problema real de observación de la Tierra: identificar pistas de aterrizaje que no figuran en el registro oficial de la ANAC, un indicador habitual de minería ilegal y otras actividades no reguladas en la selva.
+Sec365 SNN-Pistas es un clasificador binario de recortes de imagen satelital Sentinel-2 (10 m/píxel, 128×128 píxeles, 1,28 km de lado) que determina si el recorte contiene una pista de aterrizaje o no. Lo desarrolla Sec365 y está orientado a la detección de pistas de aterrizaje, registradas o no en el catálogo de la ANAC, en la Amazonía Legal brasileña. La particularidad del modelo es que se trata de una red neuronal de pulsos (Spiking Neural Network, SNN) convolucional implementada en snnTorch, con neuronas LIF de fuga y umbral aprendibles, entrenada con T=4 pasos de tiempo.
 
-La arquitectura es una red neuronal de pulsos (SNN) convolucional implementada con snnTorch, con 1.175.681 parámetros y neuronas LIF (leaky integrate-and-fire) cuyo vazamiento (β) y umbral son entrenables. El modelo procesa recortes de 128×128 píxeles a 10 m de resolución (1,28 km de lado) con las bandas B02, B03, B04 y B08 de Sentinel-2 L2A, y realiza T=4 pasos de tiempo presentando el mismo recorte cuatro veces.
+El modelo se plantea como una etapa de cribado de bajo consumo computacional dentro de un pipeline de observación de la Tierra: no sustituye a la verificación humana ni constituye evidencia de ilegalidad, sino que prioriza recortes candidatos para revisión posterior. Con 1.173.777 parámetros, alcanza un ROC-AUC de 0,923 en un conjunto de test espacialmente separado (3.504 recortes en bloques de 1°×1° nunca vistos en entrenamiento), a costa de una precisión inferior a la de una CNN de la misma topología (0,948) y de una MobileNetV3-Small (0,945).
 
-Su interés radica en el compromiso entre precisión y coste energético: con una ROC-AUC de 0,923 en un conjunto de test espacialmente aislado, estima un consumo de 840 µJ por recorte frente a los 3.907 µJ de una CNN de idéntica topología, lo que lo hace atractivo como etapa de cribado de bajo consumo sobre grandes volúmenes de imágenes. La contrapartida es que una CNN equivalente y una MobileNetV3-Small son más precisas, y que las cifras de energía son estimaciones analíticas, no mediciones.
+Su relevancia actual radica en ser un ejemplo reproducible y bien documentado de SNN aplicada a teledetección real, con código de descarga de datos, partición espacial rigurosa y estimaciones analíticas de energía (840 µJ por recorte en CMOS 45 nm), aunque esas cifras energéticas son estimaciones analíticas, no mediciones de hardware neuromórfico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de pulsos (SNN) con neuronas LIF, 4 bloques convolucionales 3×3 + BN + LIF + MaxPool |
-| Parámetros totales | 1.175.681 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación de imagen, entrada fija 4×128×128) |
-| Tipos de cuantización | no disponible (pesos en safetensors, fp32) |
-| Idiomas soportados | pt, en (metadatos y documentación; la tarea es visual) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch) |
+| Arquitectura | CNN con neuronas LIF (Spiking Neural Network) en snnTorch; 4 bloques de 2×[Conv 3×3 + BN + LIF] + MaxPool (32/64/128/256 canales), pooling espacial medio, FC(1) |
+| Parametros totales | 1.173.777 (metadatos del Hub: 1.175.681) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de clasificación de imagen, no de secuencia de texto) |
+| Tipos de cuantizacion | No disponible; pesos en safetensors/PyTorch, entrenamiento en fp32 (la primera versión se entrenó en bf16) |
+| Idiomas soportados | No aplica como modelo de lenguaje; la documentación está en portugués e inglés (pt, en) |
+| Licencia | La model card declara Apache-2.0 para pesos y código; los metadatos del Hub indican cc-by-nc-4.0 (contradicción sin resolver) |
+| Formato de pesos | PyTorch / safetensors (librería pytorch) |
+
+Especificaciones adicionales de entrada y cómputo:
+
+| Parametro | Valor |
+|---|---|
+| Entrada | Sentinel-2 L2A, 128×128 px a 10 m, bandas B02, B03, B04, B08 |
+| Normalización de entrada | Reflectancia = (DN − 1000) / 10000 |
+| Pasos de tiempo (T) | 4 (el mismo recorte se presenta 4 veces) |
+| Neurona | LIF con fuga (β) y umbral entrenables, gradiente sustituto arctan |
+| Salida | Media de logits en los 4 pasos → sigmoide = P(pista) |
+| Umbral operativo | 0,32 (elegido por mejor F1 en validación) |
+| Tamaño del repo | 0,0 GB (según metadatos del Hub) |
 
 ## Arquitectura y entrenamiento
 
-La red recibe un tensor de 4 canales (B02, B03, B04, B08) normalizado como reflectancia continua en el primer paso de tiempo; a partir de ahí las capas intercambian únicamente pulsos binarios (0/1). La topología es una pila de cuatro bloques, cada uno con dos convoluciones 3×3 + BatchNorm + LIF seguido de MaxPool, con 32, 64, 128 y 256 canales respectivamente. Tras un promedio espacial y una capa fully connected de salida, los logits se promedian sobre los T=4 pasos y se aplica una sigmoide para obtener P(pista). El gradiente se propaga mediante función de sustitución arctan.
+La red es una SNN convolucional de cuatro etapas. En la primera capa la entrada es la reflectancia continua; a partir de ahí las capas intercambian únicamente pulsos binarios (0 o 1). Cada bloque aplica dos convoluciones 3×3 con normalización por lotes y neurona LIF, seguido de MaxPool, con 32, 64, 128 y 256 canales respectivamente. Tras un pooling espacial medio, una capa fully connected de salida única produce un logit por paso de tiempo; la salida final es la media de los cuatro logits y su sigmoide.
 
-La innovación principal es que cada neurona LIF aprende su propio β de vazamiento y su propio umbral. Según la model card, pasar de LIF fijo (entrenado en bf16) a LIF aprendible (fp32) elevó la ROC-AUC de test de 0,875 a 0,914 y luego a 0,923, además de reducir la tasa de disparo y bajar la energía estimada de 988 a 840 µJ. El entrenamiento usa datos públicos: MapBiomas v2.1 (pistas registradas y no registradas), puntos de pistas ilegales de 2021 de NYT/The Intercept vía Earth Genome, y el registro de aeródromos de la ANAC. Los negativos son puntos aleatorios de la Amazonía Legal a más de 2 km de cualquier pista, más negativos "vecinos" a 3–8 km. La partición train/val/test se hace por bloques de 1°×1°, sin solapamiento entre conjuntos, con una separación mínima de 2,6 km entre el recorte de entrenamiento más cercano y cualquier recorte de test.
+La innovación principal es que cada capa LIF aprende su propio β (fuga) y su propio umbral, en lugar de usar parámetros fijos. Según la model card, esto elevó el ROC-AUC de test de 0,875 (LIF fijo, entrenamiento en bf16) a 0,914, y el entrenamiento en fp32 lo llevó hasta 0,923; además redujo la tasa de disparo y la energía estimada de 988 a 840 µJ por recorte. La topología es idéntica a la de la CNN de referencia: sustituyendo LIF por ReLU y eliminando los pasos de tiempo se obtiene esa CNN, de modo que la diferencia de rendimiento atribuible al modelo proviene del neurónio y no de la arquitectura.
+
+Los datos de entrenamiento son exclusivamente públicos de la Amazonía Legal: mapeo de pistas de aterrizaje v2.1 de MapBiomas (CC BY-SA) para pistas registradas y no registradas, puntos de pistas ilegales de 2021 de NYT/The Intercept vía Earth Genome (CC BY 4.0) y el catálogo de aeródromos públicos y privados de la ANAC (datos abiertos), combinados con imágenes Copernicus Sentinel-2 L2A de la estación seca de 2024. Los negativos son puntos aleatorios de la Amazonía Legal a más de 2 km de cualquier pista, más negativos «vecinos» a 3–8 km de una pista. La partición train/validación/test se hace por bloques de 1°×1°, sin bloques compartidos entre conjuntos; el recorte de entrenamiento más cercano a un recorte de test está a 2,6 km. El checkpoint publicado corresponde a la época 43 (mejor validación) y el umbral 0,32 se eligió sin consultar el test.
 
 ## Capacidades
 
-- Clasificación binaria de recortes Sentinel-2: indica si el recorte contiene una pista de aterrizaje.
-- Procesamiento de imágenes multiespectrales de 4 bandas (visible e infrarrojo cercano) a 10 m de resolución.
-- Inferencia de bajo consumo energético gracias a la naturaleza dispersa de los pulsos.
-- Funcionamiento en CPU y GPU (las probabilidades difieren en la tercera cifra decimal entre ambas).
-- No soporta tool calling, agentes, generación de texto ni razonamiento multi-paso: es exclusivamente un clasificador de imagen.
-- Capacidades multilingües limitadas a la documentación (portugués e inglés); la tarea no es lingüística.
+- Clasificación binaria de recortes Sentinel-2: presencia o ausencia de pista de aterrizaje, con probabilidad calibrada por sigmoide.
+- Procesamiento de imágenes multiespectrales de cuatro bandas (B02 azul, B03 verde, B04 rojo, B08 infrarrojo cercano) a resolución de 10 m.
+- Clasificación con cómputo reducido: al operar con pulsos binarios en capas intermedias, sustituye multiplicaciones-acumulaciones por acumulaciones en proporción a la tasa de disparo.
+- Inferencia determinista y reproducible: en GPU reproduce exactamente la matriz de confusión del test; en CPU las probabilidades varían en la tercera cifra decimal.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües: es exclusivamente un clasificador de imagen.
 
 ## Casos de uso
 
-- Cribado de pistas ilegales en la Amazonía: el modelo actúa como primer filtro de bajo consumo sobre mosaicos Sentinel-2 de la Amazonía Legal, priorizando recortes con alta P(pista) para revisión humana o verificación con imágenes de mayor resolución.
-- Monitorización periódica de cambios: al procesar la misma zona en distintas fechas, permite detectar la aparición de nuevas pistas no registradas y alertar a las autoridades ambientales.
-- Apoyo a la fiscalización de la ANAC: cruzar las detecciones del modelo con el registro oficial de aeródromos permite identificar candidatos a pistas no declaradas.
-- Investigación en periodismo de datos: organizaciones que documentan minería ilegal pueden usar el modelo para generar mapas de candidatos a partir de grandes volúmenes de imágenes públicas.
-- Despliegue en hardware de borde o neuromórfico: su bajo coste energético estimado (840 µJ por recorte) lo hace apto para experimentos de inferencia en plataformas de bajo consumo o en entornos con energía limitada.
-- Docencia e investigación en SNN: sirve como referencia reproducible para comparar neuronas LIF aprendibles frente a ReLU en una tarea real de teledetección, con código y métricas publicados.
-- Análisis de impacto ambiental: estimar la huella de infraestructura aérea no regulada en áreas protegidas combinando las detecciones con capas de uso del suelo.
+- Cribado de pistas no registradas en la Amazonía: el modelo puntúa recortes Sentinel-2 y prioriza los de probabilidad alta para verificación humana contra el catálogo de la ANAC, reduciendo el volumen de imágenes a revisar.
+- Monitorización periódica de cambios: ejecutando el clasificador sobre mosaicos Sentinel-2 de la estación seca de años sucesivos se detectan recortes que pasan de P(pista) baja a alta, señal de posible apertura de pistas nuevas.
+- Integración en pipelines de observación de la Tierra: al ser un modelo PyTorch de 1,17 M de parámetros, se puede encadenar tras un descargador de tiles Sentinel-2 L2A (el repositorio incluye `src/pistasnn/data/` para descargar las fuentes originales) y antes de un módulo de verificación con modelos de mayor coste.
+- Despliegue en entornos con recursos limitados: el tamaño reducido y la naturaleza de pulsos lo hacen adecuado para inferencia en CPU o en nodos edge, siempre que se acepte la ligera variación de probabilidades en CPU.
+- Investigación en SNN aplicadas a teledetección: sirve como línea base reproducible con partición espacial rigurosa para comparar nuevas neuronas, codificaciones de entrada o estrategias de entrenamiento frente a CNN y MobileNetV3-Small.
+- Validación de catálogos de aeródromos: cruzando las predicciones con el registro de la ANAC se pueden señalar discrepancias entre pistas visibles en imagen y pistas registradas, como apoyo a tareas de auditoría.
+- Docencia y prototipado de hardware neuromórfico: las estimaciones analíticas de energía por capa (4,6 pJ por MAC y 0,9 pJ por acumulación en CMOS 45 nm) permiten estudiar el impacto del diseño de la red antes de portar el modelo a hardware.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test de 3.504 recortes (686 con pista) en bloques geográficos nunca vistos durante el entrenamiento. Checkpoint de la época 43 y umbral 0,32 elegidos sobre validación, sin mirar el test.
+Conjunto de test de 3.504 recortes (686 con pista) en bloques geográficos no vistos en entrenamiento:
 
 | Modelo | Parámetros | ROC-AUC | PR-AUC | F1 | Energía estimada |
 |---|---|---|---|---|---|
-| SNN-Pistas (T=4) | 1,17 M | 0,923 | 0,796 | 0,721 | 840 µJ |
-| CNN misma topología | 1,17 M | 0,948 | 0,869 | 0,791 | 3.907 µJ |
+| Esta SNN (T = 4) | 1,17 M | 0,923 | 0,796 | 0,721 | 840 µJ |
+| CNN de misma topología | 1,17 M | 0,948 | 0,869 | 0,791 | 3.907 µJ |
 | MobileNetV3-Small | 1,52 M | 0,945 | 0,872 | 0,790 | 89 µJ |
-| Random Forest | — | 0,890 | 0,662 | 0,611 | — |
+| Random Forest | No disponible | 0,890 | 0,662 | 0,611 | No disponible |
 
-El intervalo de confianza del 95% (bootstrap) para la ROC-AUC de la SNN es 0,910–0,934; la CNN supera a la SNN en 0,025 (IC 0,016–0,034). Tres semillas de entrenamiento dan 0,927 ± (dato truncado en la información disponible). En el umbral 0,32 la SNN obtiene precisión 0,723 y recall 0,719.
+Datos adicionales de la SNN:
+
+- F1 en el umbral 0,32: 0,721, con precisión 0,723 y recall 0,719.
+- Intervalo de confianza al 95% (bootstrap) del ROC-AUC: 0,910 a 0,934.
+- La CNN supera a la SNN en 0,025 de ROC-AUC (intervalo 0,016 a 0,034).
+- Tres semillas de entrenamiento dan 0,927 ± 0,008 de ROC-AUC.
+- Las cifras de energía son estimaciones analíticas basadas en la contabilización de operaciones por capa con los costes de Horowitz (ISSCC 2014) para CMOS 45 nm, no mediciones reales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para el modelo (1,17 M de parámetros); el consumo dominante es el tamaño del lote de recortes 4×128×128.
-- GPU recomendadas: cualquier GPU moderna sirve; para lotes grandes conviene una RTX 4090, A100 o H100, aunque el modelo es lo bastante pequeño para ejecutarse en CPU.
-- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3060, RTX 4060 o superiores.
-- Opciones de despliegue: PyTorch nativo y snnTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen).
-- Latencia y throughput: no disponibles como medición; la model card solo aporta la estimación energética analítica de 840 µJ por recorte en CMOS 45 nm.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 1,17 M de parámetros en fp32 el peso de los pesos es de aproximadamente 4,7 MB, por lo que la huella de memoria es mínima y está dominada por las activaciones de los recortes de 4×128×128.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica que la reproducción exacta de las métricas se obtiene ejecutando en GPU.
+- GPU de consumo: por el tamaño del modelo cabe con holgura en cualquier GPU de consumo actual, aunque no se publican requisitos mínimos ni tiempos de ejecución medidos.
+- Opciones de despliegue: el modelo es PyTorch/snnTorch; no se mencionan exportaciones a ONNX, TensorRT, vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de imagen de este tipo).
+- Latencia y throughput: no disponibles; la model card solo señala que en CPU las probabilidades difieren en la tercera cifra decimal respecto a GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tipo | ROC-AUC | Energía estimada | Licencia |
-|---|---|---|---|---|---|
-| Sec365 SNN-Pistas | 1,17 M | SNN convolucional | 0,923 | 840 µJ | Apache-2.0 |
-| CNN misma topología | 1,17 M | CNN con ReLU | 0,948 | 3.907 µJ | no disponible |
-| MobileNetV3-Small | 1,52 M | CNN ligera | 0,945 | 89 µJ | no disponible |
-| Random Forest | — | Árboles | 0,890 | — | no disponible |
+| Modelo | Parámetros | Entrada | ROC-AUC (test espacial) | F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sec365 SNN-Pistas | 1,17 M | Sentinel-2 128×128, 4 bandas | 0,923 | 0,721 | Apache-2.0 según model card; cc-by-nc-4.0 según metadatos del Hub | Hugging Face (Sec365/sec365-snn-pistas) |
+| CNN de misma topología (referencia del autor) | 1,17 M | Igual | 0,948 | 0,791 | No disponible | No disponible como modelo publicado independiente |
+| MobileNetV3-Small (referencia del autor) | 1,52 M | Igual | 0,945 | 0,790 | No disponible en esta ficha | No disponible como checkpoint específico de esta tarea |
+| Random Forest (referencia del autor) | No disponible | Igual | 0,890 | 0,611 | No disponible | No disponible |
 
-La comparativa se limita a los modelos incluidos en la propia model card; no se dispone de datos de otros clasificadores de pistas de aterrizaje comparables.
+La comparativa se limita a las líneas base evaluadas por el propio autor en el mismo conjunto de test; no se han identificado en la información disponible otros modelos públicos de detección de pistas de aterrizaje en Sentinel-2 con los que comparar.
 
 ## Limitaciones y advertencias
 
-- Precisión inferior a alternativas más simples: la CNN de misma topología y la MobileNetV3-Small superan a la SNN en ROC-AUC y F1.
-- Las cifras de energía son estimaciones analíticas basadas en el coste de Horowitz (ISSCC 2014) para CMOS 45 nm, no mediciones sobre hardware real; no deben interpretarse como consumo efectivo.
-- El modelo es una ayuda de cribado, no evidencia de ilegalidad: una detección positiva requiere verificación humana y con fuentes adicionales.
-- Entrenado solo con datos de la Amazonía Legal brasileña y de la estación seca de 2024; su generalización a otras regiones, estaciones o sensores no está validada.
-- Riesgo de falsos positivos en superficies con geometría similar a una pista (carreteras, claros alargados, infraestructura lineal).
-- El repositorio no redistribuye imágenes ni etiquetas, solo los dos recortes de demostración; el código descarga los datos de las fuentes originales, lo que puede complicar la reproducibilidad si esas fuentes cambian.
-- La información disponible no detalla sesgos demográficos ni geográficos más allá de la partición espacial; no hay análisis de subgrupos por tipo de pista o cobertura nubosa.
-- Licencia Apache-2.0 permite uso comercial, pero las fuentes de datos subyacentes tienen sus propias licencias (CC BY-SA, CC BY 4.0, datos abiertos) que deben respetarse.
+- Precisión inferior a alternativas: la CNN de misma topología y MobileNetV3-Small obtienen ROC-AUC y F1 superiores; la SNN solo es ventajosa si se prioriza el modelo de pulsos o la eficiencia energética teórica, y la MobileNetV3-Small presenta además una energía estimada mucho menor (89 µJ frente a 840 µJ).
+- Las cifras de energía son estimaciones analíticas, no mediciones en hardware neuromórfico; no deben citarse como consumo real.
+- El modelo es una ayuda de cribado, no evidencia de ilegalidad: la propia model card advierte que no debe usarse como prueba de actividades ilícitas.
+- Ámbito geográfico y temporal restringido: entrenado solo con datos de la Amazonía Legal y con imágenes Sentinel-2 L2A de la estación seca de 2024; el rendimiento fuera de esa región, estación o sensor no está evaluado.
+- Dependencia de la resolución y bandas: la entrada debe ser exactamente 128×128 píxeles a 10 m con las bandas B02, B03, B04 y B08 y la normalización de reflectancia indicada; otras configuraciones invalidan las métricas publicadas.
+- Riesgo de falsos positivos y negativos: con precisión y recall en torno a 0,72 en el umbral 0,32, aproximadamente una de cada cuatro predicciones positivas o negativas es errónea en el conjunto de test; los negativos «vecinos» a 3–8 km de una pista son un caso especialmente propenso a confusión.
+- Sesgos de los datos de etiquetado: los positivos provienen de MapBiomas, NYT/The Intercept y la ANAC, por lo que el modelo hereda la cobertura y los sesgos de esas fuentes; las pistas ausentes en todas ellas no están representadas como positivos.
+- Ambigüedad de licencia: la model card declara Apache-2.0 para pesos y código, mientras que los metadatos del Hub indican cc-by-nc-4.0; antes de un uso comercial debe aclararse cuál prevalece, ya que cc-by-nc-4.0 prohíbe el uso comercial.
+- El repositorio no redistribuye imágenes ni etiquetas, solo los dos recortes de demostración; la reproducibilidad completa exige descargar las fuentes originales con el código incluido.
+- Variación numérica en CPU: las probabilidades cambian en la tercera cifra decimal respecto a GPU, lo que puede alterar clasificaciones cercanas al umbral 0,32.
+- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento multi-paso; cualquier uso que requiera texto debe combinarse con otro modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sec365/sec365-snn-pistas
-- MapBiomas: https://brasil.mapbiomas.org
-- Earth Genome: https://www.earthgenome.org
-- ANAC (registro de aeródromos): https://www.gov.br/anac
-- snnTorch (librería de SNN): no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
-- Repositorio de código: no disponible como URL independiente en la información proporcionada
+- DOI asociado: doi:10.57967/hf/12692
+- MapBiomas (mapeo de pistas de aterrizaje): https://brasil.mapbiomas.org
+- Earth Genome (datos de NYT/The Intercept): https://www.earthgenome.org
+- ANAC (catálogo de aeródromos): https://www.gov.br/anac
+- snnTorch (librería de redes de pulsos): no se proporciona URL en la información disponible
+- Paper o blog del modelo: no disponible en la información proporcionada

@@ -2,97 +2,103 @@
 
 ## Resumen
 
-IntentLoc-GUI-7B es un checkpoint de 7B publicado por el autor fansunqi que implementa el modelo presentado en el articulo *IntentLoc: Reframing GUI Grounding as Intent-Level Object Detection*. El modelo reformula el problema del GUI grounding (localizar el elemento de interfaz sobre el que actuar dada una instruccion en lenguaje natural) como una tarea de deteccion de objetos a nivel de intencion: en lugar de generar coordenadas como texto, convierte la instruccion en una consulta semantica que interactua con las caracteristicas visuales dentro de un detector encoder-decoder y produce una distribucion de probabilidad sobre parches de la imagen.
+IntentLoc-GUI-7B es un modelo de grounding visual para interfaces graficas (GUI grounding) desarrollado por Sunqi Fan y colaboradores, presentado en el articulo *IntentLoc: Reframing GUI Grounding as Intent-Level Object Detection* (arXiv:2612.32063). Se construye sobre el backbone Qwen2.5-VL-7B-Instruct y anade una cabeza detectora de aproximadamente 0,63B de parametros que reformula el problema de localizar un elemento en pantalla como una tarea de deteccion de objetos a nivel de intencion.
 
-Se construye sobre el backbone Qwen2.5-VL-7B-Instruct (aproximadamente 8,9 mil millones de parametros totales segun los pesos safetensors, de los cuales unos 0,63B corresponden a la cabeza IntentLoc) y anade un mecanismo de Crosshair Attention que refina progresivamente la localizacion. La salida se lee directamente de la atencion cruzada final del decoder, lo que evita la decodificacion autorregresiva de coordenadas y sus problemas asociados de cuantizacion y desalineacion.
+En lugar de generar coordenadas como texto, el modelo transforma la instruccion en una consulta semantica que interactua con las caracteristicas visuales mediante un encoder de 4 capas y un decoder con Crosshair Attention de 4 capas, produciendo una distribucion de probabilidad sobre parches de la imagen. El checkpoint tiene 8.919.069.200 parametros totales en bfloat16 y un tamano de repositorio de 17,8 GB.
 
-El modelo es relevante para el desarrollo de agentes GUI y sistemas de computer-use, donde la precision de localizacion es el cuello de botella principal. Reporta un 58,7 de Top-1 en ScreenSpot-Pro, frente al 26,8 del Qwen2.5-VL-7B-Instruct base y el 44,6 de GUI-Actor-7B, lo que supone una mejora sustancial en el estado del arte de la tarea segun los datos del autor.
+Su relevancia radica en la mejora de precision frente a alternativas del mismo tamano: alcanza 58,7 de Top-1 en ScreenSpot-Pro, frente a 44,6 de GUI-Actor-7B y 26,8 del Qwen2.5-VL-7B-Instruct base. Esta pensado para agentes de computer-use que necesitan hacer clic en el elemento correcto a partir de una instruccion en lenguaje natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM transformer (Qwen2.5-VL-7B) + cabeza IntentLoc: fusion visual dual con gating, encoder Transformer de 4 capas, decoder Crosshair Attention de 4 capas y lectura por atencion cruzada directa |
-| Parametros totales | 8.919.069.200 (~8,9B; ~7B backbone + ~0,63B cabeza) |
+| Arquitectura | VLM Qwen2.5-VL-7B-Instruct + cabeza IntentLoc (fusion visual dual con compuerta, encoder Transformer de 4 capas, decoder Crosshair Attention de 4 capas, lectura directa por cross-attention) |
+| Parametros totales | 8.919.069.200 (~7B backbone + ~0,63B cabeza) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bfloat16) |
 | Idiomas soportados | en, zh |
-| Licencia | other (pesos para uso de investigacion; el codigo es MIT; hereda los terminos de Qwen2.5-VL-7B-Instruct) |
-| Formato de pesos | safetensors (bfloat16) |
+| Licencia | other (pesos para uso en investigacion; codigo MIT; hereda terminos de Qwen2.5-VL-7B-Instruct) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen2.5-VL-7B-Instruct y le anade una cabeza de deteccion compuesta por una fusion visual dual con gating, un encoder Transformer de 4 capas, un decoder Crosshair Attention de 4 capas con 8 cabezas de atencion y un mecanismo de lectura por atencion cruzada directa. La instruccion se transforma en una consulta semantica mediante un token placeholder (`<|pointer_start|>`, `<|pointer_pad|>`, `<|pointer_end|>`) cuyo estado oculto de la ultima capa alimenta la cabeza, que lo convierte en una distribucion sobre parches de la imagen. La inferencia es un unico forward pass del VLM; la clase del modelo no soporta `generate()`, sino que expone la funcion `locate()`.
+El modelo parte del VLM Qwen2.5-VL-7B-Instruct y le acopla una cabeza especifica de deteccion a nivel de intencion. La instruccion se convierte en una consulta semantica mediante tokens placeholder (`<|pointer_start|>`, `<|pointer_pad|>`, `<|pointer_end|>`); el estado oculto de la ultima capa de ese token actua como query que se fusiona con las caracteristicas visuales (fusion dual con compuerta) y pasa por un encoder Transformer de 4 capas y un decoder de Crosshair Attention de 4 capas con 8 cabezas de atencion. La salida es una distribucion de probabilidad sobre parches de imagen leida directamente de la cross-attention final del decoder, en lugar de coordenadas generadas autoregresivamente.
 
-El entrenamiento se realizo en dos etapas sobre 8 GPU H20 con DeepSpeed ZeRO-3. La etapa 1 (warm start) entrena solo la cabeza IntentLoc y los embeddings de los nuevos tokens con el VLM congelado, con learning rate 5e-5, scheduler coseno y 3% de warmup, usando GUI-Actor-Data una vez y una perdida combinada de KL sobre parches mas 0,1 veces la perdida de crosshair. La etapa 2 (SFT conjunto) entrena todos los parametros con learning rate 5e-6 para el backbone, 1e-6 para la cabeza y 5e-5 para los modulos crosshair, scheduler lineal y 10% de warmup, sobre GUI-Actor-Data una vez mas anotaciones adicionales de grounding dos veces; la perdida es 1,0 LM + 0,5 patch + 0,1 crosshair. El batch global es de 64 y se entrena 1 epoca por etapa. Este checkpoint corresponde al paso 20.000 de 22.113 y usa cuatro capas encoder/decoder (la configuracion principal del articulo usa tres). GUI-Actor-Data contiene 1,25M muestras; las anotaciones adicionales cubren software profesional en chino e ingles y el subconjunto liberado, IntentLoc-Grounding-Data, tiene 78.853 muestras.
+El entrenamiento se realizo en dos etapas sobre 8 GPU H20 con DeepSpeed ZeRO-3. La etapa 1 (warm start) entrena solo la cabeza IntentLoc y los embeddings de los nuevos tokens con el VLM congelado, usando GUI-Actor-Data (1,25M muestras), learning rate 5e-5 con cosine y 3% de warmup, con loss de KL sobre parches mas 0,1 veces la loss de crosshair. La etapa 2 es un SFT conjunto de todos los parametros con GUI-Actor-Data mas anotaciones adicionales de grounding de software profesional en chino e ingles (subconjunto publicado: IntentLoc-Grounding-Data, 78.853 muestras), learning rate 5e-6 para el backbone, 1e-6 para la cabeza y 5e-5 para los modulos crosshair, con loss combinada 1,0 LM + 0,5 patch + 0,1 crosshair. El checkpoint publicado corresponde al paso 20.000 de 22.113 y usa 4 capas de encoder/decoder, mientras que la configuracion principal del articulo usa 3.
 
 ## Capacidades
 
-- GUI grounding a nivel de intencion: localiza el elemento de interfaz sobre el que actuar dada una instruccion en lenguaje natural, devolviendo un punto de click normalizado y las crosshairs por capa del decoder.
-- Deteccion de objetos sobre capturas de pantalla: el pipeline declarado es object-detection, con salida como distribucion sobre parches.
-- Comprension visual de interfaces: hereda del backbone Qwen2.5-VL la capacidad de interpretar capturas de pantalla de alta resolucion.
-- Soporte bilingue en ingles y chino, tanto en instrucciones como en el software cubierto por los datos de entrenamiento.
-- Integracion en pipelines de agentes GUI y computer-use como modulo de localizacion previo a la accion.
-- No soporta `generate()`: la interfaz de uso es `locate()`, con un unico forward pass.
-- No se documenta soporte de tool calling ni de razonamiento multi-paso mas alla de la localizacion.
+- Grounding visual de elementos de interfaz a partir de instrucciones en lenguaje natural (GUI grounding).
+- Deteccion de objetos a nivel de intencion con salida de distribucion sobre parches y punto de clic normalizado.
+- Crosshair Attention progresiva por capa del decoder, con crosshairs intermedios por capa.
+- Soporte de instrucciones en ingles y chino.
+- Inferencia en un unico forward pass del VLM (no usa generacion autoregresiva de coordenadas).
+- Integracion con el pipeline de transformers mediante la clase `IntentLocForConditionalGeneration` y la funcion `locate()`.
+- Pensado para agentes de computer-use y automatizacion de escritorio.
+- No soporta `generate()` en esta clase de modelo; la lectura se hace con `locate()`.
 
 ## Casos de uso
 
-- Automatizacion de tareas de escritorio: un agente recibe una instruccion como "abre el menu de ajustes" y usa `locate()` para obtener el punto de click sobre la captura de pantalla; la precision en ScreenSpot-Pro (58,7 Top-1) lo hace adecuado para entornos profesionales con interfaces densas.
-- Agentes de computer-use en entornos empresariales: al cubrir software profesional en chino e ingles, puede integrarse en asistentes que operan aplicaciones ofimaticas y herramientas internas.
-- Testing automatizado de interfaces: localizar elementos por intencion ("el boton de guardar") en lugar de por selector CSS permite generar pruebas de UI robustas ante cambios de layout.
-- Asistencia a personas con movilidad reducida: traduccion de instrucciones verbales en clicks concretos sobre la pantalla, con salida de coordenadas normalizadas directamente utilizables.
-- RPA (automatizacion robotica de procesos): sustituto o complemento de selectores fragiles en flujos que cruzan aplicaciones de escritorio y web.
-- Evaluacion comparativa de modelos de grounding: el checkpoint y el benchmark Atypical-GUI-Bench permiten reproducir y extender la comparacion con GUI-Actor y Qwen2.5-VL fine-tuneado bajo el mismo protocolo.
-- Investigacion en deteccion visual guiada por lenguaje: la arquitectura de Crosshair Attention y la lectura por atencion cruzada directa sirven como base para experimentos sobre localizacion sin decodificacion autorregresiva.
+- Automatizacion de escritorio y agentes computer-use: el modelo recibe una captura de pantalla y una instruccion ("abrir el menu de ajustes") y devuelve el punto de clic normalizado, lo que permite a un agente ejecutar acciones sobre la GUI sin generar coordenadas como texto.
+- Testing automatizado de interfaces: en pipelines de QA se puede usar para localizar botones, campos o menus por su descripcion semantica y verificar que existen y son clicables en cada build.
+- Asistentes de accesibilidad: traducir instrucciones en lenguaje natural a coordenadas de clic para usuarios con dificultades motoras que operan mediante voz o mandos.
+- RPA (automatizacion robotica de procesos) sobre aplicaciones de escritorio: sustituir selectores fragiles por grounding visual cuando la UI cambia de layout o de idioma.
+- Evaluacion de modelos de grounding: el checkpoint sirve como referencia en ScreenSpot-Pro y en el benchmark Atypical-GUI-Bench publicado por los autores.
+- Investigacion en deteccion visual guiada por lenguaje: la cabeza IntentLoc con Crosshair Attention es reutilizable como componente de investigacion para tareas de localizacion con queries semanticas.
+- Soporte multilingue en entornos corporativos: al cubrir ingles y chino, puede operar sobre software profesional en ambos idiomas, que es el dominio de las anotaciones adicionales de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Top-1 en ScreenSpot-Pro (redimensionado a 3200x1800 px, protocolo GUI-Actor), segun la model card:
+Top-1 accuracy en ScreenSpot-Pro (redimensionado a 3200x1800 px, protocolo GUI-Actor):
 
-| Modelo | ScreenSpot-Pro (Top-1) |
+| Modelo | ScreenSpot-Pro |
 |---|---:|
 | Qwen2.5-VL-7B-Instruct | 26,8 |
 | Qwen2.5-VL-7B-Finetuned (mismos datos) | 42,4 |
 | GUI-Actor-7B | 44,6 |
 | IntentLoc-GUI-7B (este checkpoint) | 58,7 |
 
-El articulo reporta 49,2 para IntentLoc-GUI-7B entrenado solo con datos de GUI-Actor; este checkpoint, que anade las anotaciones extra y usa cuatro capas decoder, alcanza 58,7. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generales.
+El articulo reporta 49,2 para IntentLoc-GUI-7B entrenado solo con datos de GUI-Actor; este checkpoint anade las anotaciones extra de grounding y usa cuatro capas de decoder en lugar de tres.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 17,8 GB solo para pesos, mas overhead de activaciones y cache; en la practica se recomienda disponer de 24 GB o mas.
-- GPU recomendadas: A100 (40/80 GB) o H100 para despliegue comodo; en consumer, RTX 4090 (24 GB) es el minimo practico en bfloat16.
-- Cabe en GPU consumer de gama alta con 24 GB (RTX 4090, RTX 3090); no cabe en GPUs de 16 GB o menos sin cuantizacion, y no se documentan pesos cuantizados.
-- Opciones de despliegue: la model card solo documenta inferencia con `transformers` y `flash_attention_2` a traves de la clase `IntentLocForConditionalGeneration` y la funcion `locate()`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y `generate()` no esta soportado.
-- Latencia y throughput: no disponible; la model card indica que la cabeza anade unos 0,6B de parametros y cierta latencia sobre el VLM puro, sin cifras concretas.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 18 GB solo para pesos (8,919B parametros x 2 bytes), mas overhead de activaciones y del procesador visual; en la practica se recomienda una GPU de 24 GB o superior.
+- GPU recomendadas: A100 40/80 GB, H100, H20 (la familia usada en entrenamiento) o RTX 4090 de 24 GB para inferencia con margen ajustado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bfloat16 con atencion FlashAttention 2; en GPUs de 16 GB requeriria cuantizacion, no documentada por el autor.
+- Opciones de despliegue: transformers con el paquete `intentloc` del repositorio de codigo (clase `IntentLocForConditionalGeneration` y funcion `locate()`), con `attn_implementation="flash_attention_2"` y `device_map`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el autor indica que `generate()` no esta soportado por esta clase.
+- Latencia y throughput: no disponibles. El autor senala que la cabeza anade cierta latencia sobre el VLM puro, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScreenSpot-Pro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ScreenSpot-Pro (Top-1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IntentLoc-GUI-7B | ~8,9B | no disponible | 58,7 | other (investigacion) | Hugging Face |
-| GUI-Actor-7B | ~7B | no disponible | 44,6 | no disponible | Hugging Face |
-| Qwen2.5-VL-7B-Instruct | ~7B | no disponible | 26,8 | no disponible (heredada de Qwen) | Hugging Face |
+| IntentLoc-GUI-7B | ~8,9B (7B backbone + 0,63B cabeza) | no disponible | 58,7 | other (investigacion) | Hugging Face, codigo en GitHub |
+| GUI-Actor-7B | ~7B | no disponible | 44,6 | no disponible en la informacion | Hugging Face (dataset GUI-Actor-Data) |
+| Qwen2.5-VL-7B-Instruct | ~7B | no disponible | 26,8 | licencia de Qwen2.5-VL | Hugging Face |
 | Qwen2.5-VL-7B-Finetuned (mismos datos) | ~7B | no disponible | 42,4 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Siempre predice una localizacion: no puede rechazar instrucciones no localizables, lo que genera falsos positivos en produccion.
+- Siempre predice una localizacion: no puede rechazar instrucciones no localizables en la imagen.
 - Los objetivos que ocupan solo unos pocos parches siguen siendo dificiles; la precision cae bruscamente para elementos muy pequenos en capturas de muy alta resolucion.
-- La cabeza anade unos 0,6B de parametros y latencia sobre el VLM puro.
-- Entrenado especificamente con datos de GUI grounding; no es un detector de objetos de proposito general.
-- Solo soporta ingles y chino; no se documenta cobertura de otros idiomas.
-- Los pesos liberados son para uso de investigacion; el uso comercial queda restringido por la licencia "other" y por los terminos heredados de Qwen2.5-VL-7B-Instruct.
-- El articulo esta en revision y la informacion de citacion aun no esta publicada; el checkpoint usa cuatro capas encoder/decoder frente a las tres de la configuracion principal del articulo, y se entreno antes de finalizar el subconjunto de datos liberado.
-- Riesgo de alucinacion de coordenadas ante instrucciones ambiguas o capturas fuera de distribucion; no se documentan sesgos especificos.
+- La cabeza anade aproximadamente 0,63B de parametros y algo de latencia respecto al VLM puro.
+- Entrenado sobre datos de GUI grounding: no es un detector de objetos de proposito general.
+- El checkpoint se entreno antes de finalizar el subconjunto de datos publicado y usa 4 capas de encoder/decoder frente a las 3 del articulo, por lo que los resultados pueden diferir de los reportados.
+- Los pesos se liberan para uso en investigacion; el codigo es MIT y el modelo hereda los terminos de licencia de Qwen2.5-VL-7B-Instruct. Verificar antes de uso comercial.
+- No soporta `generate()`; hay que usar la API `locate()` del paquete `intentloc`.
+- Idiomas soportados limitados a ingles y chino.
+- Riesgo de alucinacion de localizaciones: al no poder abstenerse, puede devolver puntos plausibles pero incorrectos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fansunqi/IntentLoc-GUI-7B
+- Articulo (arXiv): https://arxiv.org/abs/2612.32063
+- Hugging Face Papers: https://huggingface.co/papers/2612.32063
+- PDF del articulo: https://github.com/fansunqi/IntentLoc/blob/main/assets/IntentLoc_paper.pdf
 - Codigo: https://github.com/fansunqi/IntentLoc
+- Pagina del proyecto: https://intentloc.vercel.app/
 - Benchmark Atypical-GUI-Bench: https://huggingface.co/datasets/fansunqi/Atypical-GUI-Bench
-- Datos de grounding liberados: https://huggingface.co/datasets/fansunqi/IntentLoc-Grounding-Data
+- Datos de entrenamiento (subconjunto): https://huggingface.co/datasets/fansunqi/IntentLoc-Grounding-Data
+- Dataset GUI-Actor-Data: https://huggingface.co/datasets/cckevinn/GUI-Actor-Data
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Datos GUI-Actor: https://huggingface.co/datasets/cckevinn/GUI-Actor-Data

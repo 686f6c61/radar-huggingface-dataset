@@ -5,7 +5,7 @@
   "author": "desert-ant-labs",
   "url": "https://huggingface.co/desert-ant-labs/uhm",
   "created_at": "2026-05-12T08:43:58.000Z",
-  "updated_at": "2026-12-20T20:44:32.000Z",
+  "updated_at": "2026-12-23T06:39:15.000Z",
   "license": "desert-ant-labs-source-available",
   "license_family": "unknown",
   "pipeline_tag": "audio-classification",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 18,
-  "downloads_30d": 35925,
+  "downloads_30d": 37546,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

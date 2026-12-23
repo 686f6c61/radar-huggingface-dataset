@@ -2,111 +2,118 @@
 
 ## Resumen
 
-EmbeddingGemma-2-CoreML-ANE es una conversión no oficial a Core ML de `google/embeddinggemma-2`, publicada por el usuario Ray00000, orientada a ejecución íntegra en la Apple Neural Engine (ANE) de dispositivos con iOS 18+ y macOS 15+. El resultado es un modelo de extracción de características (embeddings multimodales) que procesa texto, imagen e incluso audio directamente en hardware Apple, sin operaciones en CPU, lo que lo hace adecuado para aplicaciones on-device con requisitos estrictos de latencia y privacidad.
+EmbeddingGemma 2 Core ML Multi-Function v6 es una conversión no oficial a Core ML del modelo de embeddings `google/embeddinggemma-2`, publicada por el usuario Ray00000. El objetivo es ejecutar el modelo íntegramente en la Apple Neural Engine (ANE) de dispositivos iOS 18+ y macOS 15+, con cero operaciones en CPU y cero en GPU en las 24 funciones estáticas exportadas.
 
-El autor parte de los pesos BF16/FP32 originales de Google y ofrece tres niveles de cuantización: `int8` (referencia casi sin pérdida), `lut6` (palettization k-means de 6 bits, el punto dulce para ANE) y `lut4-compact` (4 bits, orientado a mínimo consumo de memoria). La arquitectura expone funciones múltiples estáticas (`s64`, `s256`, `s1024` para texto; `tok70`, `tok140` para visión) que comparten pesos deduplicados, más un codificador de audio Conformer opcional de 300M parámetros aislado en un paquete separado.
+El paquete es multimodal: cubre texto, visión (parches de imagen) y audio (Conformer), y está pensado para búsqueda y recuperación en el dispositivo. Incluye cuantización agresiva (INT8, LUT6, LUT4 con palettización k-means y SmoothQuant), vocabulario externo con codebook Lloyd-Max de 16 niveles, y técnicas de fusión de grafos (fusión de permutación 2D RoPE en visión, fusión QKV en audio) para reducir latencia en ANE.
 
-La relevancia actual radica en que demuestra que es posible llevar un modelo de embeddings multimodal de última generación a ANE con latencias de milisegundos en un iPhone 18 Pro (2,85 ms para consultas de texto cortas, ~45 ms para una foto completa) manteniendo una licencia Apache 2.0 y un tamaño de descarga que oscila entre 420,9 MB y 771,8 MB según el nivel de cuantización.
+El modelo base es `google/embeddinggemma-2`, y esta conversión se distribuye bajo licencia Apache 2.0 con sujeción a la Gemma Prohibited Use Policy. El repositorio ocupa 4.9 GB e incluye múltiples tiers de precisión y paquetes modulares.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + visión + audio Conformer opcional), convertido a Core ML MLProgram |
-| Parametros totales | No disponible (el codificador de audio Conformer tiene ~300M parámetros; el resto no se detalla) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 1024 tokens en la función `text::s1024` (con máscara bidireccional `sliding_window=512`); funciones `s64` y `s256` para contextos cortos y estándar |
-| Tipos de cuantizacion | INT8 per-channel, LUT6 (k-means 6 bits, `group_size=8`), LUT4 (k-means 4 bits, `group_size=4`); vocabulario externo en INT8/INT6/INT4 block-32 con mmap |
-| Idiomas soportados | Multilingüe (etiquetas: multilingual, en, zh) |
-| Licencia | Apache 2.0 (sujeto a la Gemma Prohibited Use Policy) |
-| Formato de pesos | Core ML `.mlpackage` (MLProgram) con `weight.bin` deduplicado y vocabulario externo mmap |
+| Arquitectura | Transformer multimodal (texto, visión con 2D RoPE, audio Conformer), exportado a Core ML con multifunción |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (secuencias de texto exportadas hasta `s256`; `s160` para fusión de audio de 5 s) |
+| Tipos de cuantización | INT8 per-channel, LUT6 (grp=8), LUT4 (grp=4, SmoothQuant + AW-LUT4), vocabulario Lloyd-Max LUT4 / INT6 / INT8 |
+| Idiomas soportados | multilingüe, inglés (`en`), chino (`zh`) |
+| Licencia | Apache 2.0 (sujeta a Gemma Prohibited Use Policy) |
+| Formato de pesos | Core ML (`.mlpackage`), vocabulario externo mmap (`.lut4`, `.scales.f16`), tokenizer BPE binario |
+| Librería | coreml |
+| Pipeline | feature-extraction |
+| Tamaño del repo | 4.9 GB |
+| Funciones exportadas | 24 funciones estáticas, `batch_size = 1` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/embeddinggemma-2` (commit `914f7f89142e33e77833254d9c9b90c3cef7303b`), un modelo de embeddings multimodal. La conversión a Core ML se ha diseñado para que todos los grafos sean completamente estáticos y se compilen al 100% en ANE (`0` operaciones en CPU). Para ello se emplean funciones múltiples de Core ML en lugar de `EnumeratedShapes`, que según el autor provoca fallback total a CPU en Apple Silicon.
+El modelo base `google/embeddinggemma-2` es un modelo de embeddings multimodal. Esta conversión mantiene tres ramas: texto (transformer con 80 bloques según la descripción de SmoothQuant), visión (16 capas con RoPE 2D pre-permutado en `q_proj`/`k_proj`/`q_norm`/`k_norm`) y audio (Conformer con proyecciones QKV fusionadas y `fast_rms_norm` selectivo). La exportación a Core ML usa multifunción para compartir pesos entre tareas y evitar recargas.
 
-Las innovaciones técnicas destacables incluyen: palettization k-means agrupada (`lut4`/`lut6`) en lugar de `per_block int4`, que el autor verificó mediante `MLComputePlan` que cae al 100% en CPU; normalización `SafeRMSNorm` con reescalado max-abs y `SafeClippableLinear` con límites clampados para evitar desbordamientos FP16 en secuencias de 1024 tokens, silencios de audio y relaciones de aspecto extremas; codificación posicional por base triangular con `matmul` sin operaciones en CPU; y un codificador de audio Conformer de rango ≤4 con 300M parámetros aislado en un paquete opcional.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. El autor no publica detalles del proceso de entrenamiento del modelo original.
+Las innovaciones técnicas destacadas son: fusión de la permutación 2D RoPE en visión (elimina 16 cadenas `split + 4× apply_rope + cat`), fusión QKV en el Conformer de audio, una función de texto dedicada `text::s160` para secuencias de audio de 5 segundos (125 tokens suaves + 4 especiales = 129 ≤ 160), y un vocabulario externo LUT4 con codebook Lloyd-Max de 16 niveles no uniforme (75,50 MB) que mejora la reconstrucción coseno de 0,99377 a 0,99622. La palettización k-means ponderada por activación con pesos acotados normalizados por mediana (`clip(sqrt(E[x²])/med, 0.25, 4.0)`) y SmoothQuant (`α = 0.35`) se aplicaron sobre 80 bloques transformer. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Extracción de embeddings multimodales: texto, imagen y audio (este último mediante el paquete opcional `audio.mlpackage`).
-- Procesamiento de texto con tres ventanas de contexto seleccionables: `s64` (consultas cortas), `s256` (documentos estándar) y `s1024` (documentos largos o hasta 8–14 fotogramas de vídeo).
-- Codificación de imagen con dos resoluciones: `tok70` (630 parches) y `tok140` (1260 parches).
-- Codificación de audio mediante Conformer (paquete opcional, 300M parámetros).
-- Soporte multilingüe (etiquetas: multilingual, en, zh).
-- Embeddings Matryoshka (según etiqueta `matryoshka`), lo que permite truncar la dimensionalidad del vector resultante.
-- Ejecución 100% en Apple Neural Engine en iOS 18+ y macOS 15+, sin operaciones en CPU.
-- No se mencionan capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo de extracción de características, no un modelo generativo.
+- Generación de embeddings de texto multilingüe (inglés, chino y multilingüe).
+- Embeddings multimodales: texto, imagen (visión con parches `tok70`) y audio (Conformer, ventanas `w5s` y `main`).
+- Recuperación texto-a-imagen (evaluado en XM3600).
+- Embeddings de audio de 5 segundos (evaluado en ESC-50).
+- Soporte Matryoshka: dimensiones de embedding reducibles (768d, 512d, 256d).
+- Ejecución 100% en Apple Neural Engine (0 ops CPU, 0 ops GPU en las 24 funciones).
+- Tokenizer BPE binario con carga `mmap` zero-copy (~0,48 ms en frío, +0,27 MiB de RAM dirty).
+- No se menciona soporte de tool calling, agentes ni thinking mode en la información disponible.
 
 ## Casos de uso
 
-- Búsqueda semántica on-device en apps iOS/macOS: el modelo genera embeddings de consultas y documentos localmente con latencias de ~3 ms para consultas cortas (`s64`) y ~10 ms para documentos estándar (`s256`), lo que permite indexar y buscar sin enviar datos a la nube.
-- Clasificación y filtrado de fotos en la galería: con `vision::tok70` (~34–45 ms por imagen) se pueden generar embeddings visuales para agrupar, etiquetar o buscar fotos por similitud semántica directamente en el dispositivo.
-- Recuperación aumentada (RAG) local en asistentes personales: la ventana `s1024` permite embeber fragmentos de documentos largos o hasta 8–14 fotogramas de vídeo (~337–489 ms end-to-end) para construir un índice vectorial privado en el dispositivo.
-- Moderación de contenido y detección de duplicados: los embeddings multimodales permiten comparar texto, imagen y audio en un mismo espacio vectorial para detectar contenido similar o duplicado sin salir del dispositivo.
-- Transcripción y búsqueda de audio: con el paquete opcional `audio.mlpackage` se pueden embeber segmentos de 10 segundos en ~15–36 ms (según cuantización) para indexar notas de voz o reuniones.
-- Aplicaciones de accesibilidad: descripción y búsqueda de imágenes mediante embeddings visuales de alta resolución (`tok140`, ~100–156 ms) integrados en apps de lectura de pantalla o asistentes de navegación.
-- Sistemas de recomendación on-device: comparación de preferencias de usuario (texto) con catálogo de ítems (texto/imagen) usando similitud coseno sobre embeddings Matryoshka truncados para reducir memoria.
+- Búsqueda semántica en el dispositivo en apps iOS/macOS: el modelo genera embeddings de texto y consulta localmente sin salir del dispositivo, aprovechando la ANE para latencias bajas y privacidad de datos.
+- Recuperación texto-a-imagen en galerías fotográficas: la rama de visión indexa imágenes (latencia de 45,67 ms en M4 para `vision::tok70` en INT8) y la rama de texto permite consultas en lenguaje natural, con el tier `hybrid` recomendado para la app PhotoHub.
+- Clasificación y búsqueda de audio en el dispositivo: el Conformer de audio procesa clips de 5 segundos (ESC-50 con throughput de 18,61 ms/clip en `lut6`), adecuado para etiquetado de sonidos o búsqueda por contenido acústico.
+- Búsqueda multimodal en apps de notas o documentos: combinación de embeddings de texto (hasta 768d, reducible a 256d con Matryoshka) para indexar y recuperar contenido con menor huella de almacenamiento.
+- Despliegue en dispositivos con restricciones de memoria: el tier `lut4-compact` (246,8 MB de core) permite integrar el modelo en apps móviles con presupuesto de RAM ajustado, manteniendo 79,37% R@1 en XM3600.
+- Indexación offline en macOS: el paquete `int8` (450,4 MB de core) ofrece la mayor fidelidad numérica para pipelines de indexación por lotes en equipos de escritorio Apple Silicon.
+- Filtrado y deduplicación de contenido multimodal: los embeddings permiten agrupar imágenes, texto y audio por similitud coseno en flujos locales de curación de datos.
 
 ## Benchmarks y rendimiento
 
-El autor publica benchmarks de latencia y throughput medidos en un iPhone 18 Pro (`iPhone19,2`, versión 27.3, build 24C69) con `MLComputeUnits.cpuAndNeuralEngine` y vocabulario externo mmap. No se publican resultados de benchmarks de calidad de recuperación (como MTEB) en la información disponible.
+Datos de la model card (v6, M4 `CPU_AND_NE`):
 
-| Operación | int8 (p50/p95 ms) | lut6 (p50/p95 ms) | lut4-compact (p50/p95 ms) |
+### XM3600 (recuperación texto-a-imagen en chino; 1.000 imágenes, 1.987 consultas)
+
+| Configuración (`tok70`, `s80`) | Tamaño core (BPE binario) | 768d R@1 / R@5 / R@10 | 512d R@1 / R@5 | 256d R@1 | Held-out `[0..499]` 768d R@1 |
+|---|---:|---|---|---|---|
+| `hybrid` (vision INT8 + text LUT6) | 356,1 MB | 82,39% / 96,68% / 98,44% | 82,59% / no disponible | no disponible | no disponible |
+| `lut6 + lut4 vocab` (QAT) | 320,3 MB | 82,08% / 96,38% / no disponible | no disponible | no disponible | 86,56% |
+| `lut6` | 353,9 MB | 82,13% / 96,58% / no disponible | no disponible | no disponible | 86,96% |
+| `lut4-compact` | 246,8 MB | 79,37% / 95,57% / no disponible | no disponible | no disponible | 84,65% |
+| `int8` | 450,4 MB | no disponible | no disponible | no disponible | no disponible |
+
+### Latencia (M4, ANE)
+
+| Función | `int8` | `lut6` | `lut4-compact` |
 |---|---:|---:|---:|
-| Consulta de texto (`text::s64`) | 2,99 / 3,27 | 2,85 / 3,39 | 3,29 / 3,50 |
-| Texto / merge (`text::s256`) | 10,54 / 10,66 | 10,40 / 10,45 | 12,44 / 12,74 |
-| Contexto largo (`text::s1024`) | 64,14 / 64,38 | 69,70 / 71,02 | 82,27 / 82,52 |
-| Codificador de visión (`vision::tok70`) | 34,13 / 34,28 | 35,58 / 36,00 | 45,23 / 45,79 |
-| Visión alta resolución (`vision::tok140`) | 99,81 / 100,04 | 110,96 / 112,26 | 156,22 / 157,00 |
-| Foto end-to-end (70 tok) | 44,86 / 45,57 | 46,18 / 46,39 | 58,51 / 58,89 |
-| Foto end-to-end (140 tok) | 110,47 / 111,26 | 125,91 / 127,08 | 182,45 / 192,17 |
-| Vídeo 8 fotogramas end-to-end (`s1024`) | 336,89 / 337,80 | 374,35 / 377,85 | 489,02 / 507,24 |
-| Codificador de audio 10 s | 15,08 / 15,16 | 18,78 / 19,35 | 36,47 / 37,57 |
-| Audio end-to-end 10 s | 25,79 / 25,94 | 30,72 / 31,96 | no disponible (truncado en la fuente) |
+| `vision::tok70` | 45,67 ms | 47,94 ms | 57,46 ms |
+| `audio::w5s` | no disponible | 10,12 ms | no disponible |
+| `audio::main` | no disponible | 24,05 ms | no disponible |
+| `text::s160` (merge) | no disponible | 8,58 ms | no disponible |
 
-Tamaños de paquete por nivel de cuantización:
+### Audio ESC-50 (end-to-end)
 
-| Nivel | Texto (`s64/256/1024`) | Visión (`tok70/140`) | Núcleo total (con `processor/`) | Audio opcional | Bundle completo |
-|---|---:|---:|---:|---:|---:|
-| `int8` | 145,3 MB | 154,8 MB | 474,9 MB | 296,9 MB | 771,8 MB |
-| `lut6` | 117,4 MB | 119,1 MB | 377,7 MB | 227,4 MB | 605,1 MB |
-| `lut4-compact` | 83,3 MB | 79,7 MB | 270,7 MB | 150,2 MB | 420,9 MB |
+| Tier | Throughput |
+|---|---:|
+| `lut6` | 18,61 ms/clip (desde 30,61 ms/clip, +39,2%) |
+| `int8` | 18,71 ms/clip (desde 28,63 ms/clip) |
 
 ## Requisitos de hardware
 
-- Ejecución exclusiva en Apple Neural Engine: requiere dispositivos con iOS 18+ o macOS 15+ y chip Apple Silicon (verificado en iPhone 18 Pro, `iPhone19,2`).
-- No se ejecuta en GPU NVIDIA ni en CPU x86; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Despliegue mediante Core ML (`MLModel`/`MLModelConfiguration` con `MLComputeUnits.cpuAndNeuralEngine`) y el runtime de Core ML en iOS/macOS.
-- Tamaño en disco: entre 420,9 MB (`lut4-compact`, bundle completo) y 771,8 MB (`int8`, bundle completo); el núcleo sin audio oscila entre 270,7 MB y 474,9 MB.
-- VRAM/unified memory: no se especifica el pico de memoria en ejecución; el autor indica que `lut4-compact` reduce el peso en ANE y la descarga "casi a la mitad" respecto a `int8`.
-- Latencia: 2,85–3,50 ms para consultas de texto cortas; 10,40–12,74 ms para texto estándar; 34,13–45,79 ms para imagen estándar; 336,89–507,24 ms para vídeo de 8 fotogramas (según cuantización, en iPhone 18 Pro).
-- Throughput: no se publica una cifra agregada de throughput; las latencias p50/p95 anteriores permiten estimar el rendimiento por operación.
+- Ejecución exclusiva en Apple Neural Engine: dispositivos con iOS 18+ o macOS 15+ (Apple Silicon).
+- Tamaño de paquete según tier: `lut4-compact` 246,8 MB de core; `lut6 + lut4 vocab` 320,3 MB; `hybrid` 356,1 MB; `int8` 450,4 MB. Añadir 8,39 MB de BPE binario o 40,57 MB de `processor/` completo.
+- Vocabulario externo mmap: LUT4 75,5 MB; INT6 109,1 MB; INT8 142,6 MB.
+- `audio.mlpackage` opcional: 227,2 MB (QAT LUT6) o 150,7 MB (`lut4-compact`).
+- No cabe en GPU consumer NVIDIA: el formato es Core ML y requiere ANE; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia medida en Apple M4: visión 45,67 ms (`int8`), audio `w5s` 10,12 ms (`lut6`), audio `main` 24,05 ms (`lut6`), texto `s160` 8,58 ms.
+- `batch_size = 1` en todas las funciones exportadas (óptimo para SRAM de ANE y evita el bug de compilador de atención 4D con `B > 2`).
+- Carga en frío del tokenizer BPE binario: ~0,48 ms, +0,27 MiB de RAM dirty.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EmbeddingGemma-2-CoreML-ANE (este) | No disponible (audio Conformer ~300M) | Hasta 1024 tokens | Texto, imagen, audio | Apache 2.0 | Hugging Face (Core ML) |
-| google/embeddinggemma-2 | No disponible | No disponible | No disponible | Apache 2.0 (Gemma Prohibited Use Policy) | Hugging Face (pesos originales BF16/FP32) |
-| Alternativas Core ML de embeddings | No disponible | No disponible | No disponible | No disponible | No disponible |
+| EmbeddingGemma 2 Core ML ANE (este) | no disponible | no disponible | 82,39% R@1 / 96,68% R@5 en XM3600 (`hybrid`) | Apache 2.0 + Gemma Prohibited Use Policy | Hugging Face (Core ML) |
+| `google/embeddinggemma-2` (base) | no disponible | no disponible | referencia FP32 (cosine 1,00000000 vs conversión) | Apache 2.0 + Gemma Prohibited Use Policy | Hugging Face |
+| Alternativas de embeddings multilingües | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente sobre modelos comparables de la misma categoría (embeddings multimodales convertidos a Core ML para ANE) en la información proporcionada. La comparación principal es con el modelo base `google/embeddinggemma-2`, del que esta ficha es una conversión cuantizada y optimizada para hardware Apple.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una conversión no oficial de la comunidad: no está afiliada ni respaldada por Google LLC ni por Apple Inc.
-- Sujeto a Apache 2.0 y a la Gemma Prohibited Use Policy; el uso comercial debe verificar el cumplimiento de ambas.
-- Dependencia estricta de hardware Apple: solo funciona en dispositivos con ANE (iOS 18+, macOS 15+); no hay soporte para CUDA, ROCm ni CPU genérica.
-- El autor advierte que `EnumeratedShapes` en Core ML `MLProgram` provoca fallback total a CPU; los usuarios que modifiquen los grafos pueden perder la aceleración ANE.
-- El autor advierte que `per_block int4` cae al 100% en CPU en Apple Silicon; solo la palettization agrupada (`lut4`/`lut6`) se ejecuta en ANE.
-- No se publican métricas de calidad de recuperación (MTEB u otras) para verificar la pérdida de precisión de las cuantizaciones `lut6` y `lut4-compact`; el autor afirma "prácticamente cero caída en recuperación" para `lut6`, pero sin datos reproducibles en la información disponible.
-- El modelo es de extracción de características, no generativo: no soporta generación de texto, tool calling ni razonamiento multi-paso.
-- El paquete de audio es opcional y debe descargarse por separado; las apps que no lo necesiten pueden omitirlo para reducir el tamaño.
-- La información sobre idiomas se limita a las etiquetas `multilingual`, `en` y `zh`; no se detalla la cobertura real por idioma.
-- No se dispone de información sobre sesgos, tasas de alucinación (no aplica a un modelo de embeddings) ni límites de contexto más allá de los 1024 tokens de `s1024`.
+- Conversión no oficial: no está afiliada ni respaldada por Google LLC ni por Apple Inc.
+- Licencia Apache 2.0 sujeta a la Gemma Prohibited Use Policy; revisar restricciones de uso comercial y usos prohibidos antes de producción.
+- Solo ejecutable en Apple Neural Engine (iOS 18+ / macOS 15+); no hay soporte para GPU NVIDIA ni para frameworks de servidor (vLLM, TGI, llama.cpp, Ollama).
+- `batch_size = 1` fijo: no apta para procesamiento por lotes en servidor; el throughput depende de ejecuciones secuenciales.
+- Idiomas declarados: multilingüe, inglés y chino; el rendimiento en otros idiomas no está documentado.
+- El tier `lut4-compact` pierde ~3 puntos de R@1 respecto a `hybrid` (79,37% vs 82,39%) a cambio de menor tamaño.
+- Los benchmarks se midieron en Apple M4; el rendimiento en dispositivos iPhone o Macs con ANE de generaciones anteriores no está documentado.
+- Riesgo de alucinación y sesgos del modelo base no evaluados en la información disponible.
+- La fusión de audio usa secuencias de 5 segundos (`s160`); clips más largos requieren segmentación previa.
 
 ## Enlaces
 

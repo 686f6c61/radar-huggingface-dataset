@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "hrdi/Qwen4-35B-A3B-Multilingual-Fix",
+  "slug": "hrdi-qwen4-35b-a3b-multilingual-fix",
+  "author": "hrdi",
+  "url": "https://huggingface.co/hrdi/Qwen4-35B-A3B-Multilingual-Fix",
+  "created_at": "2026-12-23T07:53:03.000Z",
+  "updated_at": "2026-12-23T08:06:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "basalt",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "basalt",
+    "safetensors",
+    "qwen4",
+    "merged",
+    "mxfp8",
+    "ko",
+    "en",
+    "base_model:LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA",
+    "base_model:finetune:LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 175531716380,
+  "storage_human": "175.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B, LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

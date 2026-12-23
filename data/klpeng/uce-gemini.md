@@ -2,18 +2,20 @@
 
 ## Resumen
 
-`uce-gemini` es un codificador de conceptos universales (Universal Concept Encoder, UCE) desarrollado por el usuario klpeng que traduce embeddings de Gemini a un diccionario disperso de 69.398 conceptos etiquetados. No es un modelo generativo de lenguaje, sino una herramienta de interpretabilidad y extraccion de caracteristicas: recibe vectores densos de 3.072 dimensiones producidos por `gemini-embedding-2-preview` y devuelve una matriz CSR dispersa con puntuaciones de activacion continuas sobre conceptos semanticos, lexicos y estructurales.
+UCE Gemini (Universal Concept Encoder) es un modelo de codificación de conceptos desarrollado por el usuario klpeng que transforma embeddings de texto de `gemini-embedding-2` (vectores de dimensión 3072) en representaciones dispersas sobre un diccionario de 69.397 conceptos con etiquetas en lenguaje natural. No es un modelo generativo, sino un encoder especializado en interpretabilidad y anotación estructurada de datos no estructurados.
 
-El modelo deriva de `klpeng/uce-gemini-80k` mediante un filtrado por F1 en un conjunto de prueba compartido de 3 millones de textos (el mismo usado por UCE Gemma y Llama-Nemotron), reteniendo solo los conceptos con F1 >= 0,70 y seleccionando los 128 conceptos con mayor activacion en la salida. Cuenta con 213.193.728 parametros y se distribuye en formato safetensors con licencia Apache 2.0, lo que lo hace relevante para pipelines de monitorizacion, auditoria y analisis de representaciones de embeddings comerciales sin acceso a los pesos del modelo original.
+La arquitectura es una proyección lineal seguida de ReLU y selección de las 128 activaciones máximas por documento, lo que produce una matriz CSR dispersa donde cada columna corresponde a un concepto (semántico, léxico o estructural). El modelo cuenta con aproximadamente 213 millones de parámetros y se distribuye en formato safetensors bajo licencia Apache 2.0.
+
+Su relevancia actual radica en que permite convertir corpus de texto en datasets etiquetados con conceptos interpretables y medibles (prevalencia, ejemplos representativos) sin necesidad de API externa en tiempo de inferencia, facilitando análisis exploratorios, auditoría de contenido y clasificación temática a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de conceptos universales (UCE) sobre embeddings de Gemini; no es un transformer generativo |
-| Parametros totales | 213.193.728 |
+| Arquitectura | Encoder de conceptos (proyección lineal + ReLU + top-128) sobre embeddings de gemini-embedding-2 |
+| Parametros totales | 213.190.656 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre embeddings individuales, no sobre secuencias) |
+| Longitud de contexto | no disponible (opera sobre embeddings precomputados de 3072 dimensiones) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
@@ -21,71 +23,65 @@ El modelo deriva de `klpeng/uce-gemini-80k` mediante un filtrado por F1 en un co
 
 ## Arquitectura y entrenamiento
 
-El modelo es un UCE (Universal Concept Encoder) que proyecta embeddings densos de Gemini (`gemini-embedding-2-preview`, 3.072 dimensiones, generados con la tarea `RETRIEVAL_DOCUMENT`) a un espacio disperso de conceptos. La regla de puntuacion es ReLU en float32, sin normalizacion adicional de la entrada, y la salida selecciona los 128 conceptos con mayor activacion entre los retenidos. La salida es una matriz SciPy CSR de forma (N, 69398) con puntuaciones continuas, no binarias.
+UCE Gemini toma como entrada embeddings de `gemini-embedding-2` de dimensión 3072, centra el vector, aplica una proyección lineal y una activación ReLU, y conserva únicamente las 128 activaciones más altas por documento. El resultado es una matriz SciPy CSR de 69.397 columnas con como máximo 128 entradas no nulas por fila. Las puntuaciones son valores en la escala interna del encoder, sin calibrar y sin umbral binario por defecto; la model card menciona un umbral histórico del profesor de 0,05 usado en los ejemplos.
 
-El entrenamiento se realizo sobre el diccionario base `uce-gemini-80k` y posteriormente se filtro por F1 en un split de prueba de 3 millones de textos compartido con UCE Gemma y Llama-Nemotron. Los conceptos se ordenan siguiendo el orden de la release de Gemma: primero semanticos, luego lexicos, y finalmente de lenguaje y estructura; dentro de cada grupo por frecuencia historica descendente por encima de 0,05. Las metricas de fidelidad se calcularon con juicios label-only de GPT-6 Luna sobre 30 activaciones > 0,05 y 30 ejemplos exactamente cero por concepto. El codificador publicado recalcula la pertenencia al top-128 tras el filtrado, por lo que las cifras de fidelidad y prevalencia incluidas son historicas.
+El diccionario de conceptos se divide en 43.261 conceptos semánticos, 22.089 patrones léxicos y 4.047 de lenguaje y estructura. Cada entrada incluye etiqueta corta, descripción (`discussion`), categoría y puntuación de fidelidad (`f1`). El modelo base es `klpeng/uce-gemini-80k`. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Proyeccion de embeddings de Gemini a un diccionario de 69.398 conceptos etiquetados.
-- Salida dispersa (SciPy CSR) con puntuaciones de activacion continuas y seleccion top-128 por documento.
-- Explicabilidad por concepto: `model.explain()` devuelve las etiquetas activadas para una muestra.
-- Metricas de fidelidad por concepto (`get_fidelity`, `fidelities.csv`, `fidelity_details.csv`).
-- Procesamiento por streaming de arrays grandes mediante `encode_iter()`.
-- Inferencia en CPU o GPU (`device="cuda"`).
-- Carga del diccionario de conceptos sin pesos (`load_concept_dict`).
-- Campos opcionales de prevalencia historica en el corpus de Gemini (`include_prevalence=True`).
-- Mapeo entre coordenadas (`concept_id`, `original_concept_id`, `feature_id`) via `concept_id_mapping.csv`.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un extractor de conceptos.
+- Proyección de embeddings de `gemini-embedding-2` a un espacio disperso de 69.397 conceptos interpretables.
+- Anotación automática de documentos con conceptos semánticos, léxicos y estructurales.
+- Cálculo de prevalencia de conceptos sobre un corpus (fracción de documentos que superan un umbral).
+- Recuperación de ejemplos representativos por concepto (top-k documentos con mayor activación).
+- Análisis exploratorio de datasets de texto sin requerir API externa en inferencia.
+- Exploración del diccionario de conceptos sin cargar pesos (modo solo metadatos).
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades multimodales, de audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Auditoria de sesgos en embeddings: aplicar el codificador a un corpus de documentos y analizar que conceptos se activan sistematicamente segun atributos demograficos, permitiendo detectar asociaciones estereotipadas en el espacio de representacion de Gemini.
-- Monitorizacion de contenido en produccion: dado un flujo de embeddings de consultas o documentos, el codificador permite etiquetar cada item con conceptos interpretables (topicos, entidades, estructuras) y disparar alertas sobre conceptos sensibles sin necesidad de un LLM adicional.
-- Clasificacion zero-shot interpretable: los 69.398 conceptos actuan como etiquetas predefinidas; para una tarea de moderacion o enrutado basta con seleccionar el subconjunto de conceptos relevantes y aplicar umbrales sobre las activaciones.
-- Analisis de retrieval: en un sistema RAG basado en `gemini-embedding-2-preview`, el codificador permite inspeccionar que conceptos distinguen documentos recuperados frente a los descartados, ayudando a depurar la calidad del indice.
-- Investigacion en interpretabilidad: al compartir split de prueba con UCE Gemma y Llama-Nemotron, permite comparar la estructura conceptual inducida por distintos proveedores de embeddings bajo una misma taxonomia.
-- Deduplicacion y clustering semantico: las activaciones dispersas sirven como firma compacta por documento para agrupar o deduplicar grandes colecciones con distancia Jaccard o coseno sobre el vector disperso.
-- Trazabilidad de decisiones: registrar las activaciones top-128 asociadas a cada embedding almacenado permite reconstruir a posteriori por que un documento fue recuperado o clasificado de una determinada manera.
+- Análisis de opinión pública en redes sociales: procesar un corpus de tuits (como el ejemplo de 1.000 tuits de la model card) y obtener los conceptos más prevalentes (por ejemplo, "Twitter and its use" al 86,0 % o "Political and legislative content" al 83,7 %) para caracterizar temas dominantes sin etiquetado manual.
+- Auditoría de contenido y moderación: detectar la presencia de conceptos sensibles (salud, política, militares) en grandes volúmenes de texto mediante umbrales configurables sobre las activaciones del encoder.
+- Construcción de datasets etiquetados: convertir texto no estructurado en tablas anotadas con conceptos y puntuaciones, útiles como entrada para clasificadores supervisados o para análisis estadísticos.
+- Investigación en interpretabilidad: inspeccionar qué conceptos activa un documento y recuperar los ejemplos con mayor score para validar cualitativamente el comportamiento del encoder.
+- Segmentación temática de corpus documentales: agrupar documentos por conceptos dominantes y medir su prevalencia para priorizar revisiones o muestreos.
+- Enriquecimiento de pipelines de búsqueda y recomendación: añadir etiquetas conceptuales interpretables a documentos indexados para filtrado y explicabilidad de resultados.
+- Análisis de series temporales de discurso: medir la evolución de la prevalencia de conceptos (por ejemplo, sanitarios o legislativos) a lo largo de un corpus cronológico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta el criterio de seleccion (F1 >= 0,70 en el split de 3 millones de textos) y remite a `fidelity_summary.json` para el resumen agregado, sin cifras concretas en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 213 millones de parametros en float32 el peso ronda los 0,85 GB, coherente con el tamano del repo (0,9 GB). En inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el modelo tambien funciona en CPU (`device="cpu"`), que es el modo mostrado en el ejemplo de la model card.
-- Cabe en GPU consumer: si, en practicamente cualquier RTX o equivalente.
-- Opciones de despliegue: el paquete propio `gemini_uce` (clase `GeminiUCE`), con soporte para CPU y CUDA. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles. El codificador ofrece `encode_iter()` para procesar arrays grandes por streaming, lo que sugiere que el cuello de botella es el volumen de embeddings a procesar mas que el modelo en si.
+- VRAM estimada para inferencia: el modelo tiene 213 millones de parámetros; en precisión completa (fp32) ocuparía aproximadamente 0,85 GB de pesos, y en fp16/bf16 alrededor de 0,43 GB. El repositorio ocupa 1,8 GB en disco.
+- GPU recomendadas: no se especifican; el ejemplo de la model card se ejecuta en CPU (`device="cpu"`).
+- Cabe en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superiores) e incluso en CPU para lotes moderados.
+- Opciones de despliegue: paquete Python `gemini_uce` con `GeminiUCE.from_pretrained(".", device="cpu")`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La inferencia es local y no requiere clave de API; el coste principal es la generación previa de embeddings con `gemini-embedding-2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Conceptos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| uce-gemini | 213.193.728 | 69.398 | no disponible | Apache 2.0 | Hugging Face (klpeng/uce-gemini) |
-| uce-gemini-80k | no disponible | 80.000 (aproximado por nombre) | no disponible | no disponible | Hugging Face (klpeng/uce-gemini-80k) |
-| UCE Gemma | no disponible | no disponible | no disponible | no disponible | mencionado en la model card, sin enlace |
-| Llama-Nemotron UCE | no disponible | no disponible | no disponible | no disponible | mencionado en la model card, sin enlace |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card menciona quick starts equivalentes para Gemma y Nemotron sobre el mismo conjunto de 1.000 tuits, pero no incluye datos comparativos de parámetros, contexto, rendimiento ni licencia de esos modelos.
 
-Los tres ultimos se citan en la model card como parte del mismo ecosistema UCE y comparten el split de prueba de 3 millones de textos, pero no se proporcionan sus especificaciones detalladas en la informacion disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| UCE Gemini | 213.190.656 | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dependencia de la API de Gemini: el codificador solo es valido para embeddings de `gemini-embedding-2-preview` de 3.072 dimensiones generados con `RETRIEVAL_DOCUMENT`; usar otra tarea, otra dimension u otro modelo invalida las activaciones.
-- El uso de la API alojada de Google esta sujeto a los terminos de la Gemini API, independientemente de la licencia Apache 2.0 del codificador.
-- Las metricas de fidelidad y prevalencia incluidas son historicas: el codificador publicado recalcula la pertenencia al top-128 tras el filtrado, por lo que pueden no coincidir con las cifras almacenadas.
-- El filtrado por F1 >= 0,70 puede alterar que conceptos entran en el top-128 respecto al modelo base `uce-gemini-80k`; no es un reemplazo directo sin recalibrar umbrales.
-- Las etiquetas de concepto provienen de juicios de un modelo (GPT-6 Luna) en modo label-only, por lo que heredan los sesgos y errores de ese anotador.
-- No se especifican idiomas soportados; la cobertura linguistica dependera del corpus con el que se entreno el diccionario y de la calidad de los embeddings de Gemini, no del codificador.
-- No es un modelo generativo: no produce texto, no admite tool calling ni razonamiento multi-paso.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- La salida dispersa es de alta dimensionalidad (69.398 columnas); almacenar activaciones para corpus grandes requiere planificacion de espacio y formato CSR.
+- Las puntuaciones de salida no están calibradas y no existe un umbral binario por defecto; el umbral de 0,05 es histórico y debe validarse por caso de uso.
+- El modelo depende de embeddings de `gemini-embedding-2`; cualquier cambio en el modelo de embeddings subyacente puede alterar la distribución de activaciones.
+- Los conceptos están limitados al diccionario fijo de 69.397 entradas; fenómenos fuera de ese vocabulario conceptual no se representan.
+- No se documentan idiomas soportados; la cobertura multilingüe es desconocida.
+- Riesgo de falsos positivos y negativos en la detección de conceptos, especialmente en textos cortos o ambiguos.
+- No es un modelo generativo: no debe usarse para tareas de generación, razonamiento o diálogo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de uso de `gemini-embedding-2` para la generación de embeddings.
+- El modelo tiene pocas descargas (81) y likes (4); la madurez y el soporte de la comunidad son limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/klpeng/uce-gemini
+- Hugging Face: https://huggingface.co/klpeng/uce-gemini
 - Modelo base: https://huggingface.co/klpeng/uce-gemini-80k
-- Terminos de la Gemini API: https://ai.google.dev/gemini-api/terms
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Página del proyecto UCE: https://kennypeng.me/uce

@@ -2,108 +2,126 @@
 
 ## Resumen
 
-Kinetic Parallax es un método de renderizado geométrico para síntesis de vistas novedosas (novel view synthesis) y generación de vídeo a partir de una sola imagen, desarrollado por el usuario rizamohamed. No se trata de un modelo neuronal con pesos entrenados: es un pipeline determinista que, dada una imagen inicial y una trayectoria de cámara completa, genera un barrido de cámara (camera sweep) en CPU. Combina dos renderizadores geométricos, Real3 y FastSyn, orientados a escenas reales con movimiento de cámara manual y a escenas sintéticas con eje Z vertical, respectivamente.
+Kinetic Parallax v2 es un modelo de síntesis de vistas novedosas (novel-view synthesis) desarrollado por rizamohamed que convierte una única fotografía en un barrido de cámara de cuatro segundos siguiendo una trayectoria conocida. No es un modelo de lenguaje: se trata de un sistema de visión por computador orientado a generar movimiento de cámara plausible a partir de una imagen estática y una secuencia de poses, con aplicaciones en robótica, visualización y demostraciones interactivas.
 
-El método es relevante porque propone una alternativa sin entrenamiento ni GPU para tareas de interpolación de cámara en robótica, evaluación de percepción geométrica y generación de vídeo controlada. Su evaluación se realiza sobre el conjunto MemoBench, con métricas de similitud de píxel (SSIM y PSNR), y el repositorio incluye código fuente, scripts de demostración y métricas agregadas por clip.
+El modelo se distribuye como código y pesos ligeros ejecutables en CPU con NumPy y OpenCV, sin necesidad de GPU. La versión v2 reporta 0,73100 SSIM sobre 164 clips reales de MemoBench a 640 × 360 en los 80 fotogramas posteriores a la imagen de entrada, y el repositorio incluye variantes adicionales (Detail, Pulse, Fusion, Align, Motion y Adaptive) con distintos compromisos entre resolución, calidad y coste computacional.
 
-La ficha describe un artefacto de investigación empaquetado como repositorio de Hugging Face, no un modelo de lenguaje ni un modelo generativo con parámetros aprendidos.
+Su relevancia actual radica en que ofrece una alternativa determinista y de bajo coste a los modelos generativos de image-to-video: en lugar de alucinar contenido, reproyecta la imagen de entrada según una ruta de cámara conocida, lo que resulta útil cuando se necesita control geométrico y reproducibilidad en lugar de realismo generativo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Renderizado geométrico determinista con dos ramas: Real3 (proyecciones mezcladas en cinco planos de profundidad) y FastSyn (plano de suelo y superficies lejanas) |
-| Parámetros totales | No disponible (no hay pesos aprendidos; el autor indica explícitamente "no learned weights or training steps") |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; acepta trayectorias de cámara de T entre 1 y 2048 fotogramas |
-| Tipos de cuantización | No aplica (sin pesos) |
-| Idiomas soportados | Inglés (documentación y metadatos) |
+| Arquitectura | No disponible (sistema de reproyección geométrica y mezcla de detalles por profundidad; no se especifica una arquitectura de red concreta) |
+| Parámetros totales | No disponible (la variante Adaptive declara 163 parámetros) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | No disponible (ejecución en CPU con NumPy y OpenCV; no se documentan cuantizaciones) |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | No disponible; el repositorio incluye código fuente, `run.py`, `requirements.txt` y ficheros de métricas (`summary.csv`, `clips.csv`, `outputs.csv`) |
+| Formato de pesos | Archivos ZIP con código y pesos ligeros (`kinetic-detail.zip`, `kinetic-pulse.zip`, `kinetic-fusion.zip`, `kinetic-align.zip`, `kinetic-motion.zip`, `kinetic-adaptive.zip`) |
 
 ## Arquitectura y entrenamiento
 
-Kinetic Parallax no entrena ningún modelo. El pipeline recibe un archivo NPZ con tres claves: `first` (imagen inicial uint8 en orden BGR de OpenCV, 128 × 128 × 3), `cam` (matrices cámara-a-mundo de forma T × 4 × 4, con X a la derecha, Y hacia abajo y Z hacia delante en coordenadas de cámara) y `K` (intrínsecos de cámara estenopeica de forma T × 3 × 3 en píxeles). La salida es un array uint8 BGR de forma T × 128 × 128 × 3 que incluye la imagen inicial.
+La model card describe un sistema de síntesis de vistas novedosas que combina estimación de deriva de cámara, correcciones de pose y mezcla aprendida de detalles de imagen a distintas profundidades. La variante Pulse estima la deriva de cámara en varias ventanas temporales y mezcla detalle procedente de siete proyecciones de profundidad. La variante Fusion combina correcciones de cámara con una mezcla aprendida de detalles a diferentes profundidades. La variante Align se entrena con 19.833 pares de fotogramas para corregir la deriva de cámara. La variante Motion combina dos estimaciones de traslación de cámara. La variante Adaptive, de 163 parámetros, ajusta el detalle fino en función del movimiento de cámara y el contraste local.
 
-La rama Real3 suaviza el movimiento manual de cámara y mezcla proyecciones a través de cinco planos de profundidad; la rama FastSyn utiliza un plano de suelo y superficies lejanas para escenas sintéticas con eje Z vertical. Ambas rellenan las regiones no observadas con colores procedentes de la primera vista. La selección de rama es automática por defecto: si cada entrada de la primera pose está dentro de 0,1 de la identidad, se usa Real3; en caso contrario, FastSyn. También se puede forzar con `--scene handheld` o `--scene outdoor`. FastSyn se compila la primera vez con un compilador C++17 compatible con tipos vectoriales de Clang o GCC, y admite entre 1 y 6 hilos de CPU mediante `--workers`. El renderizador de cámara manual usa NumPy y OpenCV.
-
-Las decisiones de diseño se basaron en 12 clips reales y 12 sintéticos, y los métodos previos ya se habían evaluado sobre la totalidad del conjunto de publicación. En los ficheros de métricas, el nombre `real3` cubre la combinación de Real3 y FastSyn, y la rama sintética produjo hashes de salida idénticos a Sprint en los 196 clips sintéticos.
+No se documenta en la información disponible el número de tokens de entrenamiento (no aplica), la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El entrenamiento y la evaluación se realizan sobre MemoBench, un conjunto de clips reales; en varias variantes se indica que 12 clips se usaron para desarrollo y que el resto se reservó para evaluación, con advertencia de que experimentos anteriores evaluaron esos mismos clips y las escenas pueden solaparse.
 
 ## Capacidades
 
-- Renderizado de barridos de cámara a partir de una sola imagen y una trayectoria de cámara proporcionada por el usuario.
-- Soporte de dos convenciones de escena: movimiento manual de cámara (Real3) y escenas sintéticas con eje Z vertical (FastSyn).
-- Ejecución en CPU sin GPU, con paralelización opcional de 1 a 6 hilos en FastSyn.
-- Entrada de trayectorias de hasta 2048 fotogramas y resolución de trabajo de 128 × 128 píxeles.
-- Relleno de regiones no vistas mediante colores de la primera vista.
-- Evaluación local integrada con métricas SSIM (en escala de grises) y PSNR (en los tres canales), con remuestreo a 81 fotogramas y 128 × 128 píxeles.
-- No dispone de generación de texto, razonamiento, código, tool calling, agentes, capacidades multilingües, visión por lenguaje ni modo de pensamiento.
+- Generación de vídeo a partir de una sola imagen (image-to-video) siguiendo una trayectoria de cámara conocida.
+- Síntesis de vistas novedosas (novel-view synthesis) con control geométrico de la pose de cámara.
+- Estimación y corrección de deriva de cámara (variantes Align, Fusion y Pulse).
+- Mezcla de detalles por profundidad para reducir el emborronamiento en bordes sin información.
+- Ejecución en CPU con NumPy y OpenCV, sin dependencia de GPU.
+- Soporte de resolución nativa de 640 × 360 (variante Detail) y 128 × 128 (variantes Pulse, Fusion, Align, Motion y Adaptive).
+- Interfaz de notebook en Colab para probar con la carta de calibración o subir una fotografía propia.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Evaluación de percepción geométrica en robótica: el método sigue las convenciones de cámara de MemoBench y permite generar barridos de referencia para medir la coherencia de trayectorias estimadas por sistemas de SLAM o de odometría visual, comparando SSIM y PSNR frente a la referencia.
-- Generación de vídeo controlada por trayectoria en CPU: en entornos sin GPU, como estaciones de trabajo o servidores de bajo coste, se puede renderizar un barrido de cámara de hasta 2048 fotogramas a partir de una imagen y una ruta definida por el usuario.
-- Prototipado de pipelines de síntesis de vistas novedosas: sirve como línea base determinista y reproducible frente a métodos neuronales, ya que no requiere entrenamiento ni pesos y su salida es estable entre ejecuciones.
-- Docencia e investigación en geometría de cámaras: el código fuente y los scripts de demostración permiten ilustrar proyecciones en múltiples planos de profundidad, intrínsecos estenopeicos y convenciones de pose cámara-a-mundo.
-- Validación de convenciones de datos: el modo automático de selección de rama (identidad de pose frente a pose arbitraria) ayuda a comprobar si un dataset de trayectorias sigue las convenciones esperadas antes de alimentar otros modelos.
-- Generación de hojas de contacto para inspección visual: el ejemplo incluido en la model card carga `sweep.npy` y guarda una hoja de contacto con `cv2.imwrite`, útil para revisar rápidamente la calidad de un barrido.
-- Análisis de retorno a la vista inicial (revisit): la métrica Revisit PSNR permite evaluar la consistencia del renderizado cuando la cámara vuelve a una pose ya observada, relevante en tareas de memoria espacial.
+- Visualización de productos en comercio electrónico: a partir de una fotografía fija de un producto se genera un barrido de cámara de cuatro segundos que aporta sensación de profundidad sin necesidad de grabar vídeo real ni de usar un modelo generativo que pueda alterar el aspecto del producto.
+- Demostraciones interactivas en webs: el modelo permite convertir una imagen estática en un clip MP4 de 640 × 360 reproducible en el navegador, con coste de cómputo mínimo y sin GPU, adecuado para páginas de producto o portfolios.
+- Robótica y planificación de movimiento: al aceptar una ruta de cámara e intrínsecos conocidos, el modelo puede usarse para previsualizar el campo de visión de un robot antes de ejecutar un desplazamiento, verificando que la trayectoria prevista cubre la escena de interés.
+- Evaluación de algoritmos de visión: las variantes con puntuaciones SSIM por clip y scripts de reproducción permiten comparar métodos de síntesis de vistas sobre MemoBench con métricas reproducibles y pares de puntuaciones publicados.
+- Generación de material de calibración: la carta de calibración sintética del demo sirve para probar pipelines de reproyección y detectar pérdida de nitidez en los bordes durante el giro de cámara.
+- Prototipado de efectos de paralaje en postproducción: el modelo genera un movimiento de cámara manual (handheld) a partir de una foto y una ruta predefinida, útil para animar storyboards o fondos en proyectos con recursos limitados.
+- Educación en geometría de cámaras: al separar la ruta de cámara, los intrínsecos y la imagen de entrada, el modelo permite ilustrar conceptos de reproyección, deriva de cámara y mezcla por profundidad en entornos de CPU.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card corresponden a la evaluación local sobre MemoBench, con clips remuestreados a 81 fotogramas y 128 × 128 píxeles, y cada clip ponderado por igual. La puntuación incluye la imagen inicial, que obtiene 1,0 de SSIM y 99 dB de PSNR en caso de coincidencia exacta.
+Los resultados publicados en la model card se refieren a SSIM sobre clips reales de MemoBench. Las cifras comparan variantes del propio modelo y una línea base de repetición de la imagen de entrada.
 
-| Grupo | Clips | SSIM | PSNR (dB) | Revisit PSNR (dB) |
-|---|---:|---:|---:|---:|
-| Todos | 360 | 0,55335 | 18,871 | — |
-| Todos excluyendo el fotograma cero | 360 | 0,54777 | 17,869 | — |
-| Todos excluyendo toda pose inicial y coincidencia de lente | 360 | 0,50603 | 16,667 | — |
-| Reales | 164 | 0,64611 | 20,103 | 18,963 |
-| Reales fuera de desarrollo | 152 | 0,63875 | 19,907 | 18,736 |
-| Sintéticos | 196 | 0,47574 | 17,840 | — |
-| Repetir la imagen inicial en todos los clips | 360 | 0,42679 | 17,087 | — |
+| Variante | Resolución | Conjunto de evaluación | SSIM | Notas |
+|---|---|---|---|---|
+| Parallax v2 | 640 × 360 | 164 clips reales, 80 fotogramas tras la entrada | 0,73100 | 12 clips usados para desarrollo |
+| Detail | 640 × 360 | 164 clips reales, resolución nativa | 0,73532 (19,693 dB) | SSIM 0,73201 excluyendo el fotograma de entrada |
+| v2 (misma resolución que Detail) | 640 × 360 | 164 clips reales | 0,73432 | — |
+| Repetición de la entrada | 640 × 360 | 164 clips reales | 0,58637 | Línea base |
+| Pulse | 128 × 128 | 84 clips reales excluidos del ajuste | 0,66897 | 0,66483 en los 80 fotogramas predichos; mejora en 55 de 84 clips |
+| Fusion | 128 × 128 | 84 clips reales excluidos del ajuste | 0,66645 | 0,66228 excluyendo la imagen de entrada; mejora en 56 clips |
+| Align | 128 × 128 | 84 clips reales fuera del ajuste | 0,66049 | Media completa 0,67172 incluyendo 80 clips de entrenamiento |
+| Motion | 128 × 128 | 164 clips reales | 0,64905 | 0,64647 en los 120 clips no usados para ajuste |
+| Adaptive | 128 × 128 | No disponible | No disponible | Modelo de 163 parámetros para detalle fino |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el artefacto no es un modelo de lenguaje.
+En la comparativa interna a 128 × 128, Pulse parte de 0,66645 de Fusion; Align parte de 0,65081 de Motion; Motion parte de 0,64622 de Adaptive. El intervalo de confianza del 95 % para la diferencia entre Motion y Adaptive incluye cero, por lo que esa mejora no es concluyente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el método se ejecuta en CPU y no utiliza GPU.
-- GPU recomendadas: no aplica; no se requiere GPU.
-- Compatibilidad con GPU de consumo: no aplica, aunque puede ejecutarse en cualquier equipo con CPU.
-- Software necesario: Python 3.12, NumPy y OpenCV para Real3; compilador C++17 con soporte de tipos vectoriales de Clang o GCC para compilar FastSyn en la primera ejecución sintética.
-- Opciones de despliegue: ejecución directa mediante `python run.py` con los modos `--demo synthetic`, `--demo handheld` o `--input scene.npz`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; el único parámetro de paralelismo documentado es `--workers` con 1 a 6 hilos de CPU en FastSyn.
+- Inferencia en CPU: el modelo está diseñado para ejecutarse en CPU con NumPy y OpenCV, sin GPU.
+- VRAM estimada: no aplica; no se requiere VRAM.
+- GPU recomendadas: no aplica; no se documenta soporte ni necesidad de GPU.
+- Cabe en cualquier equipo consumer: sí, al ejecutarse en CPU.
+- Opciones de despliegue: scripts `demo.py` incluidos en cada archivo ZIP, notebook de Colab (`try_parallax.ipynb`) y llamada directa a `benchmark.parallax_pulse.model.predict`, `benchmark.parallax_fusion.model.predict` o `benchmark.parallax_align.model.predict` con una imagen BGR, la ruta de cámara y los intrínsecos.
+- Latencia y throughput: no disponibles. La model card no publica tiempos de ejecución por clip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kinetic Parallax | Renderizado geométrico determinista en CPU | Sin pesos aprendidos | Trayectoria de 1 a 2048 fotogramas, imagen 128 × 128 | MIT | Repositorio de Hugging Face con código y métricas |
-| Sprint | Método de síntesis de vistas novedosas (referenciado en la model card) | No disponible | No disponible | No disponible | No disponible; la rama sintética de Kinetic Parallax produce hashes idénticos a Sprint en los 196 clips sintéticos |
-| MemoBench | Conjunto de datos de evaluación (no es un modelo) | No aplica | 360 clips en la evaluación local | No disponible | Disponible en Hugging Face como `tonyc54/MemoBench` |
+No se dispone de datos de benchmarks de modelos externos en la información proporcionada, por lo que la comparativa se limita a las variantes internas del propio proyecto.
 
-No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
+| Modelo | Resolución | SSIM | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kinetic Parallax Detail | 640 × 360 | 0,73532 | MIT | ZIP en Hugging Face |
+| Kinetic Parallax v2 | 640 × 360 | 0,73100 | MIT | ZIP en Hugging Face |
+| Kinetic Parallax Pulse | 128 × 128 | 0,66897 | MIT | ZIP en Hugging Face |
+| Kinetic Parallax Fusion | 128 × 128 | 0,66645 | MIT | ZIP en Hugging Face |
+| Kinetic Parallax Align | 128 × 128 | 0,66049 | MIT | ZIP en Hugging Face |
+| Kinetic Parallax Motion | 128 × 128 | 0,64905 | MIT | ZIP en Hugging Face |
+
+No se han identificado en la información disponible modelos comparables de terceros con métricas publicadas en el mismo conjunto de evaluación.
 
 ## Limitaciones y advertencias
 
-- La trayectoria de cámara completa debe estar disponible antes del renderizado; no es un método causal ni en línea.
-- Las trayectorias estimadas pueden arrastrar información de fotogramas posteriores, lo que introduce fuga de información en evaluaciones con poses estimadas.
-- El método no puede predecir el movimiento independiente de objetos ni recuperar detalles ocultos.
-- La incertidumbre de profundidad puede provocar bordes dobles y desenfoque.
-- El filtro de cámara manual puede suprimir movimiento hacia delante genuino.
-- Las poses de cámara repetidas pueden inflar la similitud de píxel, y las puntuaciones dependen del tamaño de imagen y del muestreo.
-- Las métricas publicadas cubren solo las métricas de píxel del estudio de MemoBench; no establecen permanencia de objetos, precisión física ni rendimiento de control robótico.
-- La resolución de trabajo documentada es de 128 × 128 píxeles; al redimensionar imágenes hay que escalar las dos primeras filas de las matrices de intrínsecos por las ratios de anchura y altura correspondientes.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB, lo que sugiere que el código y los ficheros de métricas son ligeros pero no se ha publicado un paquete de pesos.
+- El modelo no genera contenido nuevo: reproyecta la imagen de entrada según una ruta de cámara conocida, por lo que los bordes pueden emborronarse donde la fotografía no aporta información.
+- Requiere proporcionar la ruta de cámara y los intrínsecos; no estima la trayectoria a partir de la imagen.
+- Los objetos se mantienen estáticos: no modela movimiento de personas, vehículos u otros elementos de la escena.
+- Las métricas se evalúan sobre MemoBench y varias variantes advierten de que experimentos anteriores evaluaron los mismos clips y las escenas pueden solaparse, lo que puede inflar las cifras.
+- La variante Motion no muestra una mejora concluyente frente a Adaptive (el intervalo de confianza del 95 % de la diferencia incluye cero).
+- La licencia MIT permite uso comercial, pero no se documentan garantías ni soporte del autor.
+- El modelo solo declara inglés como idioma y no procesa texto, por lo que no es adecuado para tareas de lenguaje.
+- No se documentan sesgos conocidos ni tasas de alucinación; al no ser un modelo generativo de contenido, el riesgo de alucinación se limita a artefactos de reproyección en zonas sin información.
+- La resolución de salida está limitada a 640 × 360 en la variante Detail y a 128 × 128 en el resto, insuficiente para producción de vídeo en alta definición.
+- El repositorio ocupa 0,0 GB y tiene 24 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto con poca validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rizamohamed/kinetic-parallax
-- Página de investigación: https://rizamohamed.com/kinetic/
-- Studio (Space): https://huggingface.co/spaces/rizamohamed/kinetic
-- Resultados: https://rizamohamed-kinetic.static.hf.space/results.html
-- Colección: https://huggingface.co/collections/rizamohamed/kinetic-6b24057713635b33e9981ee6
-- Ficheros del repositorio: https://huggingface.co/rizamohamed/kinetic-parallax/tree/main
-- Dataset MemoBench: https://huggingface.co/datasets/tonyc54/MemoBench
-- Estudio MemoBench (arXiv): https://arxiv.org/abs/2606.27537
+- Notebook de Colab: https://colab.research.google.com/github/rizamohamedt/kinetic/blob/main/benchmark/parallax_v2/try_parallax.ipynb
+- Demo interactiva: https://rizamohamed.com/kinetic/#parallax
+- Comparativa de clips: https://rizamohamed.com/kinetic/#comparison
+- Código y evaluación v2: https://github.com/rizamohamedt/kinetic/tree/main/benchmark/parallax_v2
+- Código y evaluación Detail: https://github.com/rizamohamedt/kinetic/tree/main/benchmark/detail
+- Código y evaluación Pulse: https://github.com/rizamohamedt/kinetic/tree/main/benchmark/parallax_pulse
+- Puntuaciones Pulse: https://github.com/rizamohamedt/kinetic/blob/main/benchmark/parallax_pulse/scores.csv
+- Código y evaluación Fusion: https://github.com/rizamohamedt/kinetic/tree/main/benchmark/parallax_fusion
+- Puntuaciones Fusion: https://github.com/rizamohamedt/kinetic/blob/main/benchmark/parallax_fusion/scores.csv
+- Código y evaluación Align: https://github.com/rizamohamedt/kinetic/tree/main/benchmark/parallax_align
+- Código y evaluación Motion: https://github.com/rizamohamedt/kinetic/tree/main/benchmark/parallax_motion
+- Código y evaluación Adaptive: https://github.com/rizamohamedt/kinetic/tree/main/benchmark/adaptive
+- Colección Kinetic: https://huggingface.co/collections/rizamohamed/kinetic-6b24057713635b33e9981ee6
+- Descarga Detail: https://huggingface.co/rizamohamed/kinetic-parallax/resolve/main/kinetic-detail.zip?download=true
+- Descarga Pulse: https://huggingface.co/rizamohamed/kinetic-parallax/resolve/main/kinetic-pulse.zip?download=true
+- Descarga Fusion: https://huggingface.co/rizamohamed/kinetic-parallax/resolve/main/kinetic-fusion.zip?download=true
+- Descarga Align: https://huggingface.co/rizamohamed/kinetic-parallax/resolve/main/kinetic-align.zip?download=true
+- Descarga Motion: https://huggingface.co/rizamohamed/kinetic-parallax/resolve/main/kinetic-motion.zip?download=true
+- Descarga Adaptive: https://huggingface.co/rizamohamed/kinetic-parallax/resolve/main/kinetic-adaptive.zip?download=true

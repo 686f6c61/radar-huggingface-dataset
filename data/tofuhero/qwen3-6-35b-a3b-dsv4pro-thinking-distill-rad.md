@@ -2,85 +2,99 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-DSV4Pro-Thinking-Distill-rad es un modelo multimodal de tipo image-text-to-text publicado por el usuario tofuhero en Hugging Face. Por su nomenclatura, se trata de una variante de la familia Qwen3.6 con arquitectura Mixture of Experts (35B parametros totales y aproximadamente 3B activos, segun la convencion "35B-A3B"), destilada a partir de un modelo denominado DSV4Pro y orientada a modo de razonamiento ("Thinking-Distill"). El sufijo "rad" no esta documentado en la informacion disponible.
+Qwen3.6-35B-A3B-DSV4Pro-Thinking-Distill-rad es una conversión cuantizada del modelo base Merkyor/Qwen3.6-35B-A3B-DSV4Pro-Thinking-Distill al formato propietario Radiance (.rad, contenedor RAD2), realizada por el usuario tofuhero. El modelo original es un transformer MoE multimodal (visión-lenguaje) de la familia Qwen3.5/3.6 con arquitectura híbrida Gated DeltaNet más atención completa cada 4 capas, 256 expertos enrutados con top-8, 35B de parámetros totales y aproximadamente 3B activos (A3B), orientado a contexto largo de hasta 262.144 tokens.
 
-El modelo se presenta como un checkpoint comunitario (subida por un usuario individual, no por el equipo oficial de Qwen) con cero descargas y cero likes en el momento de la consulta, lo que indica que es un lanzamiento muy reciente y sin validacion publica. La model card apenas contiene metadatos YAML (licencia apache-2.0 y pipeline image-text-to-text), sin descripcion tecnica, datos de entrenamiento ni benchmarks.
-
-Su relevancia actual es limitada pero potencialmente interesante para quienes exploran destilaciones de razonamiento sobre arquitecturas MoE eficientes con capacidad de vision; sin embargo, la ausencia total de documentacion y evaluaciones obliga a tratarlo como un modelo experimental no verificado.
+La relevancia de esta ficha radica en que ofrece dos variantes cuantizadas (IQ4R e IQ8R) ejecutables en GPUs AMD mediante ROCm, algo poco habitual en el ecosistema de modelos abiertos, donde la mayoría de cuantizaciones se distribuyen en GGUF para llama.cpp. El modelo conserva el tower de visión, la cabeza MTP para decodificación especulativa y el modo de razonamiento (etiquetas think), lo que permite su uso como asistente multimodal con razonamiento extendido en hardware de consumo de 16 GB de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, inferida del nombre "35B-A3B"; no confirmada en la model card |
-| Parametros totales | 35B (inferido del nombre; no confirmado) |
-| Parametros activos | ~3B (inferido del sufijo "A3B"; no confirmado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Qwen3.5/3.6 MoE híbrida (Gated DeltaNet + full attention cada 4 capas), con tower de visión ViT |
+| Parametros totales | 35B (aproximado, según nomenclatura 35B-A3B) |
+| Parametros activos | ~3B (top-8 de 256 expertos enrutados + 1 compartido) |
+| Longitud de contexto | 262.144 tokens en entrenamiento; 131.072 configurado en el ejemplo de despliegue |
+| Tipos de cuantizacion | IQ4R (4-bit expertos enrutados + IQ8R en tronco) e IQ8R (8-bit expertos + IQ8R en tronco); pesos en bf16 para router, normas, embeddings y tower de visión |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (segun metadatos de la model card) |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Radiance .rad (RAD2), bf16 activaciones; no compatible con GGUF, transformers ni Ollama |
+
+Capas: 40 capas de tronco + 1 capa MTP. Dimensión oculta 2048. Atención: 16 cabezas query / 2 KV, head_dim 256. 256 expertos enrutados + 1 compartido, top-8, dimensión intermedia de experto 512. Vocabulario 248.320. Tower de visión: 27 capas ViT, hidden 1152, salida 2048, patch 16, spatial_merge 2, temporal_patch 2.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna. Por el identificador del repositorio ("35B-A3B") cabe inferir una arquitectura Mixture of Experts con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, patron habitual en la familia Qwen3 MoE. El tag de pipeline "image-text-to-text" indica que el modelo acepta imagenes y texto como entrada y genera texto, por lo que probablemente incorpora un codificador visual, aunque no se especifica cual ni como se integra.
+El modelo emplea una arquitectura MoE híbrida denominada `qwen35moe` (clase `Qwen3_5MoeForConditionalGeneration`), que combina capas de Gated DeltaNet (un mecanismo de atención lineal con estado recurrente) con capas de atención completa intercaladas cada 4 capas. El tronco tiene 40 capas más una capa adicional de Multi-Token Prediction (MTP) con una cabeza borrador cuantizada a 2 bits (`mtp.draft_head.weight`), pensada para decodificación especulativa. El modelo incorpora además un tower de visión de 27 capas ViT con fusión espacial y temporal, lo que lo habilita para entrada de imagen y texto.
 
-El nombre sugiere un proceso de destilacion ("Thinking-Distill") desde un modelo denominado DSV4Pro hacia un checkpoint de razonamiento, pero no hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). Tampoco se documenta si el modo de razonamiento utiliza etiquetas think, aunque el sufijo "Thinking" sugiere que si.
+Sobre el entrenamiento del modelo original no se dispone de detalles en la información proporcionada (número de tokens, composición del dataset, uso de RLHF/DPO, etc.). La model card indica que el nombre incluye "Thinking-Distill", lo que sugiere destilación de un modelo con modo de razonamiento, pero no se aportan más datos. Respecto a la cuantización, se aplicó round-to-nearest con búsqueda de escala, sin datos de calibración (sin GPTQ ni Hessian), usando rotaciones FWHT-128 en la dirección K y escalas por fila en bf16. La conversión se realizó con `rad-convert` (Radiance 2.10.1) sobre CPU, en aproximadamente 26-27 minutos.
 
 ## Capacidades
 
-- Generacion de texto multimodal: el pipeline declarado es image-text-to-text, por lo que se espera capacidad de describir, analizar y responder preguntas sobre imagenes.
-- Razonamiento en modo "thinking": el nombre indica que el modelo esta orientado a cadenas de razonamiento extendidas, presumiblemente mediante etiquetas think.
-- Procesamiento de lenguaje natural general: generacion de texto y conversacion, inferida de la familia Qwen3.6.
-- Capacidades de codigo y matematicas: no confirmadas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (los idiomas no estan declarados).
-- Capacidades especiales (vision, audio, thinking mode): vision confirmada por el pipeline; thinking mode inferido del nombre; audio no disponible.
+- Generación de texto y razonamiento: el nombre del modelo indica modo thinking (etiquetas think), activable o desactivable mediante `enable_thinking` en el chat template.
+- Comprensión de imágenes: pipeline image-text-to-text con tower de visión ViT de 27 capas.
+- Contexto largo: hasta 262.144 tokens en entrenamiento, con configuración de ejemplo a 131.072 tokens.
+- Decodificación especulativa mediante MTP (cabeza borrador 2-bit incluida en el contenedor), activada por defecto con `num-speculative-tokens: auto`.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Compatibilidad con hardware AMD vía ROCm (probado en Radeon RX 9060 XT, gfx1200).
 
 ## Casos de uso
 
-- Analisis de documentos con imagenes: el modelo podria procesar capturas de pantalla, diagramas o paginas escaneadas y generar resumenes o extraer informacion estructurada, aprovechando su naturaleza image-text-to-text.
-- Asistente de razonamiento multimodal en prototipos de investigacion: para experimentos academicos que comparen destilaciones de razonamiento sobre arquitecturas MoE, el checkpoint sirve como punto de partida reproducible bajo licencia apache-2.0.
-- Generacion de descripciones accesibles: conversion de imagenes en texto alternativo detallado para plataformas de contenido, si el modelo demuestra calidad suficiente en pruebas propias.
-- Chat con soporte de imagenes en entornos de desarrollo: integracion en aplicaciones de prototipado rapido donde se requiera un modelo ligero en activaciones (~3B activos) con vision.
-- Evaluacion comparativa de destilaciones: uso como baseline en pipelines de evaluacion interna para medir el efecto de la destilacion "Thinking" frente a modelos Qwen3 originales.
-- Despliegue experimental en infraestructura propia: al ser un MoE con ~3B activos, podria ejecutarse en GPUs de gama alta de consumo si el checkpoint esta disponible en cuantizaciones adecuadas, aunque esto no esta confirmado.
+- Asistente multimodal en hardware de consumo AMD: el modelo puede procesar imágenes y texto en una GPU de 16 GB (Radeon RX 9060 XT) usando la variante IQ4R con `placement: expert_tiered` y un pool de host de 16 GiB, lo que permite desplegar un modelo de 35B con visión en equipos de escritorio.
+- Análisis de documentos con imágenes y contexto largo: gracias a los 262.144 tokens de contexto y al tower de visión, se pueden analizar informes extensos con figuras, tablas o capturas sin truncar el contenido.
+- Razonamiento extendido para tareas complejas: el modo thinking (etiquetas think) permite obtener cadenas de razonamiento antes de la respuesta final, útil en problemas de matemáticas, lógica o planificación.
+- Generación de código asistida con contexto de repositorio: el contexto de 131.072 tokens en la configuración de ejemplo permite incluir múltiples archivos en el prompt; la decodificación especulativa MTP reduce la latencia en generaciones largas.
+- Evaluación de modelos MoE en ROCm: este repositorio sirve como referencia para investigadores que quieran probar arquitecturas MoE híbridas (Gated DeltaNet + atención) en GPUs AMD con el motor Radiance.
+- Servicio local de chat con API compatible OpenAI: el servidor Radiance expone `/v1/chat/completions` y `/health`, por lo que puede integrarse en aplicaciones locales que ya consuman la API de OpenAI sin cambiar el código cliente.
+- Investigación sobre cuantización sin calibración: al documentar el proceso de conversión (round-to-nearest, FWHT-128, escalas por fila), el repositorio permite estudiar el impacto de cuantizaciones sin datos de calibración en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Los únicos datos de rendimiento proporcionados son de carga y memoria en una Radeon RX 9060 XT de 16 GB:
+
+| Metrica | IQ4R | IQ8R |
+|---|---|---|
+| Tamano de archivo | 19,67 GiB | 35,04 GiB |
+| Tiempo de carga | 57-75 s | 152 s |
+| VRAM ocupada | 15,39 GiB | 15,38 GiB |
+| Pool de host recomendado | 16 GiB | 32 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa basada en el tamano inferido (35B totales, ~3B activos), en precision bf16 requeriria del orden de 70 GB de VRAM solo para pesos, y en cuantizacion de 4 bits alrededor de 18-20 GB, pero son estimaciones no verificadas.
-- GPU recomendadas: no disponibles. Por tamano, un despliegue en bf16 requeriria A100 80GB, H100 o multiples GPUs; con cuantizacion agresiva podria caber en RTX 4090 (24 GB) o RTX 3090, sin confirmacion.
-- Cabe en consumer GPU: probablemente si con cuantizacion de 4 bits, pero no confirmado.
-- Opciones de despliegue: no disponibles. No se especifica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores, ni el formato de pesos necesario para ellos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: aproximadamente 15,4 GiB en ambos casos (IQ4R e IQ8R) en la configuración probada, con expertos enrutados descargados a un pool de memoria de host (`placement: expert_tiered`).
+- Memoria de host: 16 GiB para IQ4R y 32 GiB para IQ8R (`host-pool-mib`).
+- GPU recomendadas: Radeon RX 9060 XT 16 GB (gfx1200) es la única probada oficialmente con ROCm 10.2.0. No hay datos de otras GPUs AMD ni de GPUs NVIDIA.
+- ¿Cabe en GPU de consumo? Sí, en la RX 9060 XT de 16 GB con la variante IQ4R, aunque con expertos en memoria de host y una sola secuencia concurrente (`max-num-seqs: 1`).
+- Opciones de despliegue: exclusivamente el motor Radiance (imagen Docker `stilldeadcode/radiance:latest`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, y la arquitectura `qwen35moe` no admite conversión directa a GGUF.
+- Latencia y throughput: no disponibles. La model card solo indica que la decodificación especulativa MTP se activa automáticamente y que el KV cache i8 para 131.072 tokens ocupa aproximadamente 1,51 GiB en una sola secuencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-DSV4Pro-Thinking-Distill-rad | 35B totales / ~3B activos (inferido) | no disponible | apache-2.0 | Hugging Face, 0 descargas | Checkpoint comunitario sin documentacion |
-| Qwen3-30B-A3B (familia oficial Qwen) | 30B totales / ~3B activos | 128K (segun version) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo oficial con benchmarks publicados |
-| Qwen2.5-VL-32B | ~32B densos | 128K | Apache 2.0 | Hugging Face | Alternativa multimodal densa de la misma familia |
-| Mixtral 8x7B | 46B totales / ~12B activos | 32K | Apache 2.0 | Hugging Face | MoE de referencia, sin vision |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.6-35B-A3B-DSV4Pro-Thinking-Distill-rad (este) | 35B totales / ~3B activos | 262.144 | Texto + imagen | Apache-2.0 | .rad (Radiance) | Hugging Face, solo motor Radiance |
+| Merkyor/Qwen3.6-35B-A3B-DSV4Pro-Thinking-Distill | 35B totales / ~3B activos | 262.144 | Texto + imagen | Apache-2.0 (según este repo) | safetensors bf16 | Hugging Face, compatible con transformers |
+| Otros modelos MoE de ~35B con visión | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa es orientativa: los datos del modelo evaluado son inferidos del nombre y no verificados, y no hay benchmarks que permitan comparar rendimiento real.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas comparables en la información proporcionada. La diferencia principal frente al modelo base es el formato: este repositorio ofrece pesos cuantizados a 4 y 8 bits para ROCm, mientras que el original está en bf16 y requiere aproximadamente 70 GB de memoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene metadatos YAML; no hay descripcion, datos de entrenamiento ni instrucciones de uso.
-- Sin validacion publica: cero descargas y cero likes en el momento de la consulta; no hay evidencia de que el checkpoint funcione correctamente.
-- Procedencia incierta: el autor es un usuario individual (tofuhero), no el equipo oficial de Qwen; el nombre sugiere una destilacion no oficial cuyos datos de entrenamiento se desconocen.
-- Riesgo de alucinacion: al no haber benchmarks ni evaluaciones, no se puede estimar la fiabilidad de las respuestas.
-- Sesgos conocidos: no disponibles; al desconocerse la composicion del dataset, no se pueden evaluar sesgos.
-- Limitaciones de contexto e idioma: no disponibles; no se declara longitud de contexto ni idiomas soportados.
-- Restricciones de licencia: la model card declara apache-2.0, lo que permitiria uso comercial, pero al tratarse de una destilacion no oficial conviene verificar la licencia de los modelos base y de los datos utilizados antes de un uso en produccion.
-- Caveat para produccion: no se recomienda su uso en entornos productivos sin evaluaciones propias exhaustivas, verificacion de pesos y confirmacion de la licencia efectiva.
+- Formato propietario: los archivos .rad solo se cargan con el motor Radiance; no funcionan con transformers, llama.cpp, Ollama, vLLM ni TGI. Esto limita su portabilidad y su integración en ecosistemas estándar.
+- Cuantización sin calibración: el proceso usó round-to-nearest con búsqueda de escala, sin datos de calibración (sin GPTQ ni Hessian). La pérdida de calidad respecto al modelo bf16 no está cuantificada en la información disponible.
+- Concurrencia muy limitada: la configuración de ejemplo fija `max-num-seqs: 1`, `max-queued-requests: 1` y `max-n: 1`, porque el estado fijo de las capas lineales/convolucionales de Qwen3.5/3.6 es grande. No es adecuado para servir múltiples usuarios simultáneos en una sola GPU de 16 GB.
+- Modo thinking activado por defecto: el chat template genera razonamiento por defecto; si no se desactiva con `enable_thinking: false`, el presupuesto de tokens puede consumirse en el razonamiento.
+- Hardware restringido: solo se ha probado en una Radeon RX 9060 XT con ROCm 10.2.0. No hay datos de compatibilidad con otras GPUs AMD, NVIDIA ni con CPU.
+- Idiomas soportados no documentados: no se especifica la cobertura multilingüe del modelo.
+- Sesgos y alucinaciones: no se documentan sesgos conocidos ni tasas de alucinación en la información disponible; al ser un modelo destilado y cuantizado, se recomienda validación en producción.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base y la cadena de derivación deben verificarse para cumplir con las condiciones de atribución.
+- Repositorio con muy poca tracción: 6 descargas y 0 likes en el momento de la consulta, sin validación comunitaria de la calidad de la cuantización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tofuhero/Qwen3.6-35B-A3B-DSV4Pro-Thinking-Distill-rad
+- Repositorio en Hugging Face: https://huggingface.co/tofuhero/Qwen3.6-35B-A3B-DSV4Pro-Thinking-Distill-rad
+- Modelo base: https://huggingface.co/Merkyor/Qwen3.6-35B-A3B-DSV4Pro-Thinking-Distill
+- Motor Radiance (código fuente): https://codeberg.org/StillDeadcode/radiance
+- Imagen Docker de Radiance: `stilldeadcode/radiance:latest` (Docker Hub)

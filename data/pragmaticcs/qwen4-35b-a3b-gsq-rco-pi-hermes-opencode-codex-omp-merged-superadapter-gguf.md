@@ -2,55 +2,55 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GSQ-RCO-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter-GGUF es un checkpoint GGUF listo para ejecutar publicado por el usuario pragmaticcs, que fusiona el modelo base Qwen4-35B-A3B (de Qwen) cuantizado con la técnica GSQ-RCO de ISTA-DASLab junto con un SuperAdapter LoRA que agrupa adaptaciones para cinco harnesses de codigo agente: pi, Hermes Agent, OpenCode, Codex y Oh My Pi (omp). El objetivo es disponer de un unico modelo local para flujos de programacion agente sin necesidad de cargar adaptadores LoRA en tiempo de ejecucion.
+Qwen4-35B-A3B-GSQ-RCO-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter-GGUF es un checkpoint en formato GGUF publicado por el usuario pragmaticcs que empaqueta, en un unico conjunto de pesos, la base Qwen4-35B-A3B (en su variante cuantizada GSQ-RCO de ISTA-DASLab) con un SuperAdapter LoRA fusionado que agrupa cinco adaptadores de harness de codificacion agentica: pi, Hermes Agent, OpenCode, Codex y Oh My Pi (omp).
 
-El backbone es un MoE disperso hibrido de 35.000 millones de parametros totales y 3.000 millones activos por token, con una ventana de contexto de 1 millon de tokens, una capa de prediccion multi-token (MTP) integrada y una tabla de embeddings n-gram de 20.500 millones de parametros. La cuantizacion GSQ-RCO aplica asignacion de precision no uniforme segun la sensibilidad de cada tensor bajo un presupuesto de tamano exacto, en lugar de una cuantizacion uniforme.
+El objetivo es ofrecer un modelo listo para ejecutar en local con llama.cpp sin cargar adaptadores LoRA en tiempo de ejecucion: la perturbacion de bajo rango (rango 160, alpha 160) se ha plegado directamente sobre las proyecciones de atencion completa del shard cuantizado, preservando el resto de capas sin recuantizar. La arquitectura subyacente es un MoE disperso hibrido de 35B parametros totales y 3B activos por token, con una ventana de contexto de 1M tokens, una capa de prediccion multi-token (MTP) integrada y una tabla de embeddings n-gram de 20.5B parametros compartida.
 
-El repositorio incluye el shard principal cuantizado en Q4_K_S (~21,7 GB), el proyector de vision mmproj en BF16 (~0,90 GB) y dos variantes de la tabla n-gram compartida (BF16 de ~40,96 GB y Q8_0 de ~21,76 GB). La licencia es Apache 2.0 y el modelo esta pensado para despliegue local con llama.cpp.
+Su relevancia practica radica en que unifica cinco flujos de trabajo de agentes de codigo en un solo artefacto de despliegue, incluye el proyector de vision (`mmproj`) y las tablas n-gram necesarias, y se distribuye bajo licencia Apache 2.0. El autor recomienda usarlo con nivel de razonamiento `xhigh`, tal como se disenaron los adaptadores originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso hibrido: capas de atencion completa dispersa y capas de atencion lineal Gated DeltaNet, con capa MTP integrada |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token |
-| Longitud de contexto | 1.000.000 de tokens (1M) |
-| Tipos de cuantizacion | Q4_K_S (modelo principal); BF16 y Q8_0 para el proyector mmproj y la tabla n-gram |
-| Idiomas soportados | ingles (en), chino (zh), multilingue |
+| Arquitectura | MoE disperso hibrido (Qwen4-35B-A3B) con capa MTP integrada y tabla n-gram de 20.5B parametros |
+| Parametros totales | 35B (modelo base); la tabla n-gram suma 20.5B adicionales |
+| Parametros activos | 3B por token |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | Q4_K_S, Q3_K_XL, Q3_K, Q3_K_XXS, IQ3_S, IQ3_XXS (GSQ-RCO no uniforme); n-gram en BF16 y Q8_0; mmproj en BF16 |
+| Idiomas soportados | Ingles, chino, multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-
-Datos adicionales relevantes: la tabla de embeddings n-gram compartida tiene 20.500 millones de parametros; el SuperAdapter tiene rango r = 160 y factor de escala alpha = 160 (alpha/r = 1), y se aplica sobre 40 matrices de proyeccion de atencion (q, k, v, o) en las 10 capas de atencion completa dispersa.
+| Formato de pesos | GGUF (shards de 2 partes), mmproj GGUF, tablas n-gram GGUF |
+| Tamano del repositorio | 171.4 GB |
+| Rango LoRA fusionado | r = 160, alpha = 160 |
+| Libreria | gguf / llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer MoE disperso hibrido que combina 10 capas de atencion completa dispersa con 30 capas de atencion lineal Gated DeltaNet. El MoE enruta cada token hacia un subconjunto de expertos, de modo que solo se activan 3B de los 35B parametros totales. Ademas incorpora una capa de prediccion multi-token (MTP) y una tabla de embeddings n-gram de 20,5B parametros que actua como memoria de lookup compartida.
+El backbone es Qwen4-35B-A3B, un transformer MoE disperso con 35B parametros totales y 3B activos por token, disenado para inferencia eficiente en hardware local. Incorpora una capa de prediccion multi-token (MTP) que permite decodificacion especulativa nativa, y una tabla de lookup de embeddings n-gram de 20.5B parametros que se usa en los benchmarks upstream. La cuantizacion GSQ-RCO aplica asignacion de precision por tensor sensible a la sensibilidad bajo un presupuesto de tamano exacto, en lugar de cuantizacion uniforme.
 
-Sobre el checkpoint cuantizado con GSQ-RCO de ISTA-DASLab se ha fusionado un SuperAdapter LoRA (r = 160, alpha = 160) que agrupa adaptaciones para pi, Hermes Agent, OpenCode, Codex y Oh My Pi. La fusion se realiza de forma aditiva sobre las 40 matrices de proyeccion de atencion (q, k, v, o) de las 10 capas de atencion completa, dejando intactas las 30 capas Gated DeltaNet, los expertos MoE enrutados y compartidos, los embeddings y la cabeza MTP. Al plegar el adaptador en los pesos, en inferencia se ejecuta una unica multiplicacion matriz-vector fusionada en lugar de la ruta factorizada, eliminando la sobrecarga de cargar LoRA en tiempo de ejecucion.
-
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El SuperAdapter es la fusion de cinco adaptadores LoRA (pi, Hermes Agent, OpenCode, Codex, omp) sobre las proyecciones de atencion completa. Cada proyeccion objetivo recibe la perturbacion aditiva ΔW = (alpha/r) · B · A con rango 160 y alpha 160, plegada sobre los pesos cuantizados del shard. Las capas no objetivo se conservan intactas sin recuantizacion. No se dispone de informacion sobre el dataset de entrenamiento de los adaptadores, el numero de tokens vistos ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con soporte de modo de razonamiento mediante etiquetas think.
-- Generacion y edicion de codigo en flujos agente, con adaptaciones especificas para pi, Hermes Agent, OpenCode, Codex y Oh My Pi.
-- Soporte de tool calling / function calling y razonamiento multi-paso para agentes.
-- Capacidades multimodales de vision mediante el proyector mmproj incluido (tareas de imagen y agentes visuales).
-- Ventana de contexto de 1M tokens, adecuada para repositorios y conversaciones largas.
-- Capacidades multilingues con soporte principal de ingles y chino.
-- Prediccion multi-token (MTP) integrada, orientada a acelerar la decodificacion.
-- Tabla n-gram de 20,5B parametros como memoria de lookup compartida.
+- Generacion de texto y razonamiento con modo de pensamiento configurable (nivel `xhigh` recomendado por el autor).
+- Generacion y edicion de codigo orientada a flujos agenticos.
+- Soporte de tool calling y function calling.
+- Razonamiento multi-paso y uso como agente en entornos de codificacion.
+- Adaptacion unificada a cinco harness: pi, Hermes Agent, OpenCode, Codex y Oh My Pi (omp), sin cambiar de adaptador.
+- Capacidades multimodales: incluye proyector de vision `mmproj` para tareas de imagen y agentes visuales.
+- Capacidades multilingues (ingles, chino y otros idiomas).
+- Decodificacion especulativa mediante la capa MTP integrada.
+- Contexto largo de hasta 1M tokens.
 
 ## Casos de uso
 
-- Programacion agente local: el modelo puede ejecutar bucles de edicion de codigo con tool calling y razonamiento multi-paso en harnesses como OpenCode o Codex sin cambiar de adaptador, gracias a que el SuperAdapter ya esta fusionado en los pesos.
-- Asistentes de codigo en IDE: integrable via llama-server para autocompletado, refactorizacion y explicacion de codigo, aprovechando la ventana de 1M tokens para cargar ficheros y contexto de repositorio extensos.
-- Agentes visuales: con el proyector mmproj se pueden procesar capturas de pantalla, diagramas o interfaces para tareas de automatizacion y depuracion visual.
-- Atencion al cliente tecnica multi-turno: la ventana de 1M tokens permite mantener conversaciones largas con historial extenso y documentacion de producto.
-- Analisis de repositorios completos: la combinacion de contexto de 1M tokens y capacidades de codigo permite revisar, resumir y auditar bases de codigo grandes en una sola pasada.
-- Despliegue en estaciones de trabajo con GPU de consumo: el shard Q4_K_S de ~21,7 GB cabe en GPUs con 24 GB de VRAM (por ejemplo, RTX 4090) usando llama.cpp, lo que facilita entornos de desarrollo locales sin infraestructura cloud.
-- Pipelines de CI/CD con revision de codigo: el soporte de tool calling permite invocar herramientas de lint, tests o analisis estatico desde el propio modelo en un flujo automatizado.
+- Agente de codificacion en local con OpenCode: el modelo puede ejecutar tareas de edicion y refactorizacion multi-archivo dentro del harness OpenCode sin cargar adaptadores adicionales, gracias a la fusion del adaptador y a la ventana de 1M tokens para repositorios grandes.
+- Automatizacion con Codex: integrable en pipelines de CI/CD para generar parches, tests y revisiones de codigo con tool calling nativo y razonamiento multi-paso.
+- Flujos Hermes Agent: despliegue de agentes conversacionales con herramientas en entornos de desarrollo, aprovechando el soporte de function calling y el modo de razonamiento `xhigh`.
+- Agentes Oh My Pi (omp) y pi: ejecucion de tareas agenticas de terminal y edicion de ficheros en estaciones de trabajo locales con GPU consumer o de gama alta.
+- Analisis visual de interfaces y diagramas: el proyector `mmproj` permite tareas de vision como interpretar capturas de UI o diagramas de arquitectura dentro de un flujo agentico.
+- Asistente de codigo multilingue: atencion en ingles y chino para equipos con documentacion y codebases en ambos idiomas.
+- Procesamiento de repositorios extensos: el contexto de 1M tokens permite ingerir codebases completos o largas trazas de conversacion sin truncamiento agresivo.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +58,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el shard principal Q4_K_S ocupa ~21,7 GB; el proyector mmproj BF16 ~0,90 GB; la tabla n-gram suma ~40,96 GB en BF16 o ~21,76 GB en Q8_0. El consumo total depende de si se carga la tabla n-gram completa o la variante reducida.
-- GPU recomendadas: para el modelo principal, GPUs con 24 GB o mas de VRAM como RTX 4090, A100 (40/80 GB) o H100; la tabla n-gram BF16 requiere espacio adicional considerable.
-- Cabe en GPU de consumo: si, el shard Q4_K_S (~21,7 GB) cabe en una RTX 4090 de 24 GB; con la tabla n-gram Q8_0 (~21,76 GB) el total supera los 43 GB y requiere offload a RAM o GPU de mayor capacidad.
-- Opciones de despliegue: llama.cpp (llama-server) con soporte de Qwen4 y flag `--ple`, build b12969+ / v1.1.1+; descarga via huggingface cli.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (segun tamano de shard, sin contar n-gram ni mmproj):
+  - Q3_K_XXS (~15.2 GB): aproximadamente 16-18 GB de VRAM con overhead de contexto.
+  - IQ3_XXS (~16.4 GB): aproximadamente 17-19 GB.
+  - Q3_K (~17.4 GB): aproximadamente 18-20 GB.
+  - IQ3_S (~17.5 GB): aproximadamente 18-20 GB.
+  - Q3_K_XL (~19.5 GB): aproximadamente 20-22 GB.
+  - Q4_K_S (~21.7 GB): aproximadamente 22-24 GB.
+- Tabla n-gram adicional: BF16 (~40.96 GB) o Q8_0 (~21.76 GB); el proyector `mmproj` BF16 ocupa ~0.90 GB.
+- GPU recomendadas: A100 40/80 GB, H100, RTX 4090 (24 GB, valida para las cuantizaciones Q3 y Q4_K_S con contexto moderado), RTX 3090 (24 GB).
+- Cabe en GPU consumer de 24 GB con las cuantizaciones Q3_K_XXS, IQ3_XXS, Q3_K, IQ3_S y Q4_K_S, siempre que se gestione el contexto y la tabla n-gram (que puede residir en RAM del sistema o en una segunda GPU).
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el formato de dos shards requiere soporte de sharding GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1M | Apache 2.0 | safetensors / GGUF | Modelo base sin adaptaciones de harness |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | 1M | Apache 2.0 | GGUF | Cuantizacion GSQ-RCO sin SuperAdapter |
-| pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter | 35B totales / 3B activos | 1M | Apache 2.0 | safetensors | SuperAdapter sin cuantizar |
-| Este modelo | 35B totales / 3B activos | 1M | Apache 2.0 | GGUF | GSQ-RCO + SuperAdapter fusionado + mmproj + n-gram |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1M tokens | Apache 2.0 | safetensors / GGUF | Sin adaptadores de harness |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | 1M tokens | Apache 2.0 | GGUF | Base cuantizada GSQ-RCO sin SuperAdapter |
+| pragmaticcs/...SuperAdapter (sin GGUF) | 35B totales / 3B activos | 1M tokens | Apache 2.0 | safetensors | SuperAdapter sin fusionar en GGUF |
+| Este modelo | 35B totales / 3B activos | 1M tokens | Apache 2.0 | GGUF | Base GSQ-RCO + SuperAdapter fusionado + mmproj + n-gram |
 
-La diferencia principal frente a las variantes anteriores es la fusion del SuperAdapter en el checkpoint cuantizado GGUF, que evita cargar LoRA en tiempo de ejecucion y agrupa cinco harnesses de codigo agente en un unico artefacto.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion disponible; al tratarse de un modelo derivado de Qwen4-35B-A3B, hereda los sesgos del modelo base.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de codigo y razonamiento.
-- Limitaciones de contexto o idioma: el soporte principal es ingles y chino; el rendimiento en otros idiomas no esta documentado. La ventana de 1M tokens es nominal y el rendimiento efectivo en contextos muy largos no se ha verificado en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los modelos base y adaptadores fusionados (Qwen4-35B-A3B, GSQ-RCO y el SuperAdapter) por si imponen condiciones adicionales.
-- Caveats para produccion: requiere una build de llama.cpp con soporte de Qwen4 y `--ple` (b12969+ / v1.1.1+); el repositorio pesa 85,3 GB por incluir la tabla n-gram BF16, lo que implica requisitos de almacenamiento y descarga considerables; el recuento de parametros no esta verificado; el modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria; la fusion del adaptador solo afecta a las 40 matrices de atencion completa, por lo que el efecto del SuperAdapter sobre las capas Gated DeltaNet y los expertos MoE es nulo.
+- No se han publicado benchmarks propios del merge; el rendimiento real tras la fusion de cinco adaptadores no esta verificado en la informacion disponible.
+- La fusion de multiples LoRA sobre las mismas proyecciones puede introducir interferencias entre harness; el autor recomienda usar nivel de razonamiento `xhigh` como en los adaptadores originales.
+- Riesgo de alucinacion inherente a modelos de lenguaje de este tamano; no se documentan tasas de error.
+- El contexto de 1M tokens no garantiza calidad uniforme en toda la ventana; no hay datos sobre degradacion con longitud.
+- El repositorio ocupa 171.4 GB; las tablas n-gram BF16 (~40.96 GB) y Q8_0 (~21.76 GB) son componentes adicionales que deben descargarse y gestionarse aparte del shard principal.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones de los modelos base y de los adaptadores originales.
+- El recuento de parametros del repositorio no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
+- El modelo esta etiquetado como `text-generation` pero incluye vision; el soporte multimodal depende de que el runtime cargue correctamente el `mmproj`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pragmaticcs/Qwen4-35B-A3B-GSQ-RCO-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter-GGUF
 - Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion GSQ-RCO (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- SuperAdapter (sin cuantizar): https://huggingface.co/pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter
-- SuperAdapter GGUF: https://huggingface.co/pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter-GGUF
+- Base cuantizada GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- SuperAdapter sin GGUF: https://huggingface.co/pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter
+- Coleccion de harness adapters: https://huggingface.co/collections/harness-hub/qwen4-35b-a3b-harness-adapters
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Patreon del autor: https://www.patreon.com/pragmaticcs
-- Referencias citadas en la model card: arXiv 2604.18556, arXiv 2605.00649, arXiv 2106.09685 (LoRA), arXiv 2606.03723, arXiv 2606.07289
+- Referencias arXiv citadas en tags: arxiv:2604.18556, arxiv:2605.00649, arxiv:2106.09685 (LoRA), arxiv:2606.03723, arxiv:2606.07289

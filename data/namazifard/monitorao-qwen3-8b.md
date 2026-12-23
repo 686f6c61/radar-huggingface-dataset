@@ -2,48 +2,50 @@
 
 ## Resumen
 
-MonitorAO-Qwen3-8B es un adaptador LoRA (formato PEFT) desarrollado por Danial Namazifard y colaboradores que se acopla sobre el modelo base Qwen/Qwen3-8B. Su funcion no es generar texto de forma convencional, sino actuar como un "lector" de activaciones internas del modelo base para pronosticar el comportamiento del razonamiento a partir de un prefijo de cadena de pensamiento (chain-of-thought). Forma parte del proyecto CoTWatch, cuyo objetivo es usar oraculos de activacion como monitores del razonamiento interno de modelos de lenguaje.
+MonitorAO-Qwen3-8B es un adaptador PEFT (LoRA) desarrollado por Danial Namazifard que se monta sobre el modelo base Qwen/Qwen3-8B. Su funcion no es generar texto de forma generalista, sino actuar como un "lector" de activaciones internas: MonitorAO lee las activaciones del modelo base a partir de un prefijo de razonamiento (chain-of-thought) y pronostica el comportamiento posterior del modelo. Forma parte del trabajo de investigacion CoTWatch, publicado en el preprint arXiv:2612.30946.
 
-El adaptador se entrena con datos derivados del recetario de Choi et al. (prediccion de contexto, modelado de usuario y prediccion de comportamiento), supervision de monitorizacion generada a partir de preguntas CoTWatch y objetivos derivados de rollouts, y datos de robustez que incluyen preguntas de monitorizacion negadas y replay de clasificacion. El repositorio pesa 1,4 GB y se distribuye bajo licencia Apache 2.0.
+El adaptador esta entrenado especificamente para responder a las preguntas de monitorizacion definidas en CoTWatch y para predecir objetivos derivados de rollouts (etiquetas suaves, variaciones de fraseo y datos de robustez con preguntas negadas). No es un modelo de proposito general: segun su propia model card, no transfiere a preguntas no vistas durante el entrenamiento. Su relevancia actual reside en el campo de la interpretabilidad y la supervision de cadenas de razonamiento en modelos de lenguaje, donde disponer de un monitor entrenado sobre activaciones permite detectar comportamientos no deseados antes de que se materialicen en la salida final.
 
-Su relevancia actual radica en que propone una via de interpretabilidad y monitorizacion proactiva: en lugar de esperar a que el modelo termine de razonar, se inspeccionan sus activaciones durante el prefijo de razonamiento para anticipar si el resultado sera correcto, inseguro o problematico. Es una herramienta de investigacion, no un modelo de proposito general.
+El repositorio ocupa 1,4 GB y se distribuye bajo licencia Apache 2.0, con 93 descargas registradas en Hugging Face en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3-8B |
-| Parametros totales | No disponible (adaptador sobre un base de 8B; el repo ocupa 1,4 GB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del base Qwen3-8B, no especificada en la ficha) |
+| Parametros totales | No disponible (adaptador; el modelo base Qwen3-8B tiene 8.000 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-8B) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-MonitorAO es un adaptador LoRA que se carga con `PeftModel.from_pretrained` sobre `Qwen/Qwen3-8B`. No es un modelo autonomo: requiere el codigo de inyeccion de activaciones del repositorio CoTWatch para funcionar, ya que su tarea consiste en leer activaciones internas del modelo base durante un prefijo de razonamiento y producir un pronostico de comportamiento.
+MonitorAO no es un modelo independiente, sino un adaptador de bajo rango (LoRA) que se carga sobre Qwen/Qwen3-8B mediante la libreria PEFT. La arquitectura subyacente es la del transformer Qwen3-8B, pero el adaptador se especializa en una tarea de lectura de activaciones: dado un prefijo de razonamiento, el sistema extrae activaciones internas del modelo base (requiere el codigo de inyeccion de activaciones del repositorio CoTWatch) y el adaptador las interpreta para predecir comportamiento futuro.
 
-El entrenamiento combina tres fuentes: el recetario de Choi et al. para prediccion de contexto, modelado de usuario y prediccion de comportamiento; supervision de monitorizacion con preguntas CoTWatch y objetivos derivados de rollouts, con formulaciones variadas y etiquetas suaves (soft labels); y datos de robustez con preguntas de monitorizacion negadas y replay de clasificacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento se compone de tres bloques de datos segun la model card: la receta de Choi et al. para prediccion de contexto, modelado de usuario y prediccion de comportamiento; supervision de monitorizacion basada en las preguntas de CoTWatch y objetivos derivados de rollouts, con fraseos variados y etiquetas suaves; y datos de robustez consistentes en preguntas de monitorizacion negadas y repeticion de clasificacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica principal es el propio enfoque de "oraculos de activacion" como monitores de chain-of-thought, que permite supervisar el razonamiento interno del modelo en lugar de limitarse a inspeccionar su salida.
 
 ## Capacidades
 
-- Lectura de activaciones internas de Qwen3-8B para pronosticar comportamiento a partir de un prefijo de razonamiento.
-- Prediccion de contexto, modelado de usuario y prediccion de comportamiento (segun el recetario de Choi et al.).
-- Clasificacion y respuesta a preguntas de monitorizacion del tipo CoTWatch, incluyendo formulaciones negadas.
-- Manejo de etiquetas suaves en las salidas de monitorizacion.
-- No es un modelo de generacion de texto general, ni de codigo, ni multimodal; sus capacidades se limitan a la tarea de monitorizacion para la que fue entrenado.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (no aplica a este adaptador).
+- Lectura de activaciones internas de Qwen3-8B a partir de un prefijo de razonamiento.
+- Prediccion de comportamiento futuro del modelo base (context prediction, user modeling, behavior prediction).
+- Respuesta a preguntas de monitorizacion del conjunto CoTWatch, incluyendo variaciones de fraseo y preguntas negadas.
+- Clasificacion con etiquetas suaves derivadas de rollouts.
+- Requiere integracion con el codigo de inyeccion de activaciones del repositorio CoTWatch para funcionar.
+- No dispone de capacidades generalistas de generacion, codigo, matematicas, vision, tool calling ni agentes: es un adaptador especializado en monitorizacion.
+- No se documenta soporte multilingue ni modo de razonamiento extendido (thinking mode) mas alla del propio prefijo de razonamiento que se le suministra.
 
 ## Casos de uso
 
-- Monitorizacion de cadenas de razonamiento en produccion: el adaptador lee las activaciones de Qwen3-8B durante el prefijo de razonamiento para anticipar si la respuesta final sera correcta o fallida, permitiendo abortar o corregir antes de completar la generacion.
-- Investigacion en interpretabilidad: analizar que senales internas del modelo base correlacionan con comportamientos concretos (alucinacion, rechazo, desviacion de instrucciones) usando las activaciones como oraculos.
-- Deteccion temprana de respuestas inseguras: al pronosticar el comportamiento desde el prefijo, se puede activar un filtro o una revision humana antes de que el modelo termine de razonar.
-- Evaluacion de robustez de monitores: los datos de preguntas negadas y replay de clasificacion permiten estudiar como se degrada la monitorizacion ante formulaciones adversariales.
-- Modelado de usuario en sistemas conversacionales: la componente de user modeling del recetario de Choi et al. permite inferir el estado o intencion del usuario a partir del contexto de razonamiento.
-- Linea base para comparar tecnicas de monitorizacion: sirve como referencia reproducible (dataset CoTWatch y codigo publicos) frente a metodos basados en salidas textuales en lugar de activaciones.
+- Monitorizacion de cadenas de razonamiento en produccion: antes de aceptar la respuesta final de Qwen3-8B en un pipeline sensible, se ejecuta MonitorAO sobre el prefijo de razonamiento para detectar indicios de comportamiento no deseado (por ejemplo, intencion de eludir restricciones) y abortar o revisar la generacion.
+- Investigacion en interpretabilidad: analizar que representaciones internas del modelo base correlacionan con comportamientos posteriores, usando el adaptador como sonda entrenada sobre activaciones.
+- Deteccion temprana de alucinacion: si el prefijo de razonamiento muestra patrones asociados a fabricacion de hechos, el monitor puede marcar la generacion para verificacion adicional antes de mostrarla al usuario.
+- Evaluacion de robustez de monitores: las preguntas negadas y la repeticion de clasificacion del conjunto de entrenamiento permiten estudiar como se degrada la monitorizacion bajo perturbaciones controladas.
+- Modelado de usuario en sistemas conversacionales: la capacidad de user modeling documentada en la receta de entrenamiento permite anticipar el estado o la intencion del usuario a partir del contexto de razonamiento del asistente.
+- Filtrado previo en pipelines de datos sinteticos: descartar rollouts de Qwen3-8B cuyo razonamiento interno prediga comportamientos no deseados antes de incorporarlos a un dataset de entrenamiento.
+- Auditoria academica de modelos: reproducir el experimento CoTWatch sobre Qwen3-8B para comparar la eficacia de monitores basados en activaciones frente a monitores basados en texto.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al cargarse sobre Qwen3-8B en precision completa se requiere aproximadamente el espacio del modelo base (del orden de 16 GB en bf16) mas el adaptador (1,4 GB en disco).
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del base, GPUs con 24 GB o mas (RTX 4090, A100, H100) son las candidatas razonables.
-- Cabe en GPU consumer: previsiblemente en RTX 4090 (24 GB) con el base en bf16; en GPUs de 16 GB requeriria cuantizacion del base, no documentada.
-- Opciones de despliegue: carga via `peft` + `transformers`; requiere el codigo de inyeccion de activaciones del repositorio CoTWatch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- El adaptador PEFT ocupa 1,4 GB en disco, pero la inferencia requiere cargar el modelo base Qwen3-8B completo.
+- VRAM estimada para inferencia en precision bf16: alrededor de 16 GB solo para los pesos del modelo base, mas overhead de activaciones y del codigo de inyeccion (estimacion orientativa; no confirmada en la informacion disponible).
+- En cuantizacion de 4 bits el modelo base puede reducirse a unos 5-6 GB de VRAM, aunque no se documenta compatibilidad del adaptador con cuantizacion.
+- GPU recomendadas: A100 40 GB o H100 para mayor comodidad y throughput; RTX 4090 (24 GB) es suficiente para bf16 con contexto moderado.
+- Cabe en GPU de consumo de gama alta (RTX 3090, 4090) en bf16; en GPUs de 12-16 GB requeriria cuantizacion no documentada.
+- Opciones de despliegue: carga via `peft.PeftModel.from_pretrained` y `transformers.AutoModelForCausalLM`; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (el adaptador depende de codigo externo de inyeccion de activaciones).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada adaptadores comparables de monitorizacion de activaciones sobre Qwen3-8B. Como referencia del modelo base:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MonitorAO-Qwen3-8B | Adaptador sobre 8B | No disponible | Monitorizacion de activaciones | Apache 2.0 | Hugging Face + repo CoTWatch |
+| Qwen3-8B (base) | 8B | No disponible | Generacion generalista | Apache 2.0 | Hugging Face |
+| Monitores basados en texto (p. ej. clasificadores sobre CoT) | Variable | Depende del clasificador | Monitorizacion de razonamiento | Variable | No disponible en la informacion |
+| Otros adaptadores PEFT de interpretabilidad | No disponible | No disponible | Sondas de activaciones | Variable | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MonitorAO-Qwen3-8B (adaptador) | No disponible (base 8B) | No disponible | Apache 2.0 | Hugging Face (38 descargas) |
-| Qwen/Qwen3-8B (base) | 8B | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+La comparativa se limita al modelo base y a la categoria general de monitores de chain-of-thought; no se dispone de datos de rendimiento de alternativas concretas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el lector esta especializado en las preguntas de CoTWatch y no generaliza a preguntas no vistas (held-out).
-- Requiere el codigo de inyeccion de activaciones del repositorio CoTWatch; no funciona como un modelo autonomo con `generate()`.
-- No es un modelo de proposito general: no debe usarse para generacion de texto, codigo o tareas conversacionales.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion en las predicciones de monitorizacion: no cuantificado en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B tiene su propia licencia que debe respetarse.
-- Caveat para produccion: el adaptador se publico con 38 descargas y 0 likes, sin pipeline declarado ni idiomas especificados; su madurez para entornos productivos no esta documentada.
-- No se especifican idiomas soportados ni longitud de contexto propia del adaptador.
+- El adaptador esta especializado en las preguntas de CoTWatch y, segun la model card, no transfiere a preguntas no vistas durante el entrenamiento.
+- Requiere el codigo de inyeccion de activaciones del repositorio CoTWatch; no funciona como un modelo autonomo con `transformers` sin esa integracion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar el modelo base Qwen3-8B, puede arrastrar sus sesgos.
+- Riesgo de alucinacion en las predicciones del monitor: no se documentan tasas de falsos positivos ni falsos negativos.
+- Limitaciones de contexto e idioma: no documentadas; dependen del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el codigo externo de CoTWatch puede tener condiciones propias no verificadas.
+- Caveat para produccion: el modelo tiene 93 descargas y 0 likes, sin benchmarks publicados; no hay evidencia de validacion en entornos productivos.
+- El identificador arXiv (2612.30946) y las fechas de creacion (diciembre de 2026) corresponden a un preprint muy reciente; la revision por pares no esta confirmada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/namazifard/MonitorAO-Qwen3-8B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
 - Dataset CoTWatch: https://huggingface.co/datasets/namazifard/CoTWatch
 - Codigo CoTWatch: https://github.com/namazifard/cotwatch
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Preprint arXiv: https://arxiv.org/abs/2612.30946

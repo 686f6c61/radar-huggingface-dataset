@@ -5,7 +5,7 @@
   "author": "mortenfc",
   "url": "https://huggingface.co/mortenfc/cohere-transcribe-2-nordic",
   "created_at": "2026-12-15T12:46:26.000Z",
-  "updated_at": "2026-12-17T16:50:42.000Z",
+  "updated_at": "2026-12-22T23:32:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

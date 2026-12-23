@@ -28,11 +28,10 @@
     "eval-results",
     "text-generation-inference",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 1762,
-  "downloads_30d": 2541513,
+  "downloads_30d": 2519144,
   "trending_score": 7,
   "parameters": 8292166656,
   "parameters_human": "8.29B",

@@ -41,8 +41,8 @@
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",
-  "storage_bytes": 10096309858,
-  "storage_human": "10.1 GB",
+  "storage_bytes": 5058148466,
+  "storage_human": "5.1 GB",
   "context_length": null,
   "base_model": "axiomorph-research/Axiomorph-Qwen3.5-9B-Text-v1",
   "formats": [

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Sulphur-3_VBVR_FUSED es un modelo de generación de vídeo de código abierto publicado por el usuario ibyteohdear en Hugging Face, construido como un ajuste fino (finetune) sobre `multimodalart/MiniMax-H3-Pruned`. Se distribuye en formato diffusers con pesos safetensors y está orientado a tareas de text-to-video, image-to-video y audio-video, es decir, generación de clips de vídeo condicionada por texto, imagen o audio. El repositorio ocupa 80,5 GB y los metadatos del Hub indican 20.111.462.920 parámetros en el checkpoint.
+Sulphur-3_VBVR_FUSED es un modelo de generación de vídeo a partir de texto e imagen, publicado por el usuario ibyteohdear en Hugging Face y construido como un ajuste fino (finetune) del modelo base multimodalart/MiniMax-H3-Pruned. Se distribuye en formato diffusers con pesos safetensors y una tubería modular propia (MiniMaxH3) que integra codificación de texto mediante un Qwen3-VL de 32B cuantizado en 4 bits, autoencoders de vídeo y audio, y etapas de denoising con cuantización torchao (int8/fp8).
 
-El modelo pertenece a la familia MiniMax-H3 y sigue la arquitectura de difusión modular de diffusers, con un pipeline que combina un codificador de texto basado en Qwen3-VL (la model card muestra referencias a Qwen3-VL de 4B, 8B y 32B en distintas configuraciones), autoencoders de vídeo y audio (`AutoencoderKLMiniMaxH3` y `AutoencoderKLMiniMaxH3Audio`) y pasos de denoising modulares. La model card incluye un script de inferencia extenso con soporte para cuantización Int8 y Float8 weight-only mediante torchao, y para ejecución en Hugging Face Spaces con GPU Zero.
+El modelo está etiquetado como text-to-video, image-to-video y audio-video, con la marca not-for-all-audiences y la etiqueta 10eros, lo que indica contenido para adultos. El repositorio ocupa 80,5 GB y los metadatos del Hub declaran 20.111.462.920 parámetros en los pesos completos. No se publican datos de entrenamiento, licencia ni idiomas soportados en la información disponible.
 
-Es relevante ahora porque los modelos de generación de vídeo con audio sincronizado de tamaño ~20B son todavía escasos en el ecosistema abierto, y este checkpoint ofrece una alternativa ajustada sobre MiniMax-H3 con pipeline reproducible en diffusers. No obstante, la información pública disponible es escasa: no hay licencia declarada, no hay idiomas declarados y la model card no documenta datos de entrenamiento ni benchmarks.
+Su relevancia radica en que ejemplifica el ecosistema de ajustes finos comunitarios sobre modelos de vídeo grandes (más de 20B de parámetros) con cuantización agresiva para hacer viable la inferencia en GPUs de consumo o en Hugging Face Spaces, aunque con documentación técnica muy escasa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Difusión modular (MiniMax-H3) con autoencoders de vídeo y audio; codificador de texto Qwen3-VL |
-| Parametros totales | 20.111.462.920 (según metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Int8 weight-only y Float8 weight-only (torchao); el repo incluye pesos en safetensors sin cuantizar |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (formato diffusers) |
+| Arquitectura | Difusión modular MiniMaxH3 (autoencoders de vídeo y audio, encoder de texto Qwen3-VL, denoiser) |
+| Parámetros totales | 20.111.462.920 (metadatos del Hub) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Int8WeightOnlyConfig, Float8WeightOnlyConfig (torchao); el encoder de texto usa un Qwen3-VL-32B en bnb NF4 |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de difusión modular de la familia MiniMax-H3. La model card muestra el uso de `ModularPipelineBlocks` y `SequentialPipelineBlocks` de diffusers, con bloques específicos para preparar latentes (`MiniMaxH3PrepareLatentsStep`), preparar el layout (`MiniMaxH3PrepareLayoutStep`), fijar timesteps (`MiniMaxH3SetTimestepsStep`), codificar texto (`MiniMaxH3TextEncoderStep`), denoising (`MiniMaxH3DenoiseStep`) y decodificación (`MiniMaxH3DecodeStep`). El pipeline incluye además un bloque de auto-keyframe VAE encoder (`MiniMaxH3AutoKeyframeVaeEncoderStep`) y un autoencoder de audio (`AutoencoderKLMiniMaxH3Audio`), lo que confirma que el modelo genera vídeo y audio de forma conjunta.
+El modelo sigue la arquitectura MiniMaxH3 implementada en diffusers mediante tuberías modulares: un bloque de configuración, un encoder de texto basado en Qwen3-VL (versión de 32B cuantizada en NF4 en el repositorio ibyteohdear/qwen3_vl_32b_bnb_nf4_v2, con alternativas abliteradas de 4B y 8B), pasos de preparación de latents y layout, un paso de denoising y un decoder con autoencoders separados para vídeo (AutoencoderKLMiniMaxH3) y audio (AutoencoderKLMiniMaxH3Audio). El código de la model card incluye también un paso de keyframe VAE encoder, lo que confirma soporte de image-to-video.
 
-El codificador de texto es un Qwen3-VL, con variantes de 4B, 8B y 32B según la configuración (`CLIP` y `B4` en el script). La cuantización se aplica con torchao (`Int8WeightOnlyConfig`, `Float8WeightOnlyConfig`) y el script incluye soporte para `TorchAoConfig` en transformers. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. El modelo base es `multimodalart/MiniMax-H3-Pruned`, un checkpoint podado de MiniMax-H3, y Sulphur-3_VBVR_FUSED es un finetune sobre ese base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El modelo es un finetune de multimodalart/MiniMax-H3-Pruned, por lo que hereda la arquitectura del modelo base, pero no se documentan los detalles del ajuste. La innovación técnica visible es la integración de cuantización torchao (int8 y fp8 weight-only) y el uso de un encoder de texto de gran tamaño cuantizado en 4 bits para reducir el consumo de VRAM.
 
 ## Capacidades
 
 - Generación de vídeo a partir de texto (text-to-video).
-- Generación de vídeo a partir de imagen (image-to-video), con pipeline `image-to-video` declarado en el Hub.
-- Generación de vídeo con audio sincronizado (audio-video), mediante el autoencoder de audio del pipeline.
-- Codificación de texto mediante Qwen3-VL, lo que aporta comprensión multimodal de la instrucción (texto e imagen).
-- Soporte de cuantización Int8 y Float8 weight-only para reducir huella de memoria en inferencia.
-- Ejecución en Hugging Face Spaces con GPU Zero (el script detecta `SPACES_ZERO_GPU`).
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explícito.
-- No se documentan capacidades multilingües específicas.
+- Generación de vídeo a partir de imagen (image-to-video), con paso de keyframe VAE encoder.
+- Generación de audio asociado al vídeo (audio-video).
+- Codificación de prompts mediante Qwen3-VL, lo que permite prompts multimodales (texto e imagen).
+- Cuantización selectiva de pesos (int8/fp8) para reducir huella de memoria.
+- Contenido para adultos (etiqueta not-for-all-audiences).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
 
 ## Casos de uso
 
-- Generación de clips publicitarios cortos a partir de una descripción textual: el pipeline text-to-video permite producir vídeo condicionado por prompt sin necesidad de material previo, adecuado para prototipado rápido de piezas creativas.
-- Animación de imágenes fijas (image-to-video): útil para convertir fotografías o ilustraciones en clips animados, aprovechando el pipeline `image-to-video` declarado en el Hub.
-- Producción de vídeo con audio sincronizado: el autoencoder de audio del pipeline permite generar clips con pista sonora asociada, aplicable a contenido para redes sociales o demos.
-- Prototipado de escenas para previsualización en cine o videojuegos: el modelo puede generar borradores de escenas a partir de texto o keyframes antes de pasar a producción con herramientas tradicionales.
-- Investigación en generación de vídeo multimodal: el checkpoint sirve como base para experimentos de finetune sobre MiniMax-H3, dado que el repo incluye el pipeline modular completo en diffusers.
-- Evaluación de cuantización en modelos de difusión de vídeo: el script de la model card ya integra Int8 y Float8 weight-only con torchao, lo que facilita estudios de compromiso entre calidad y memoria en GPUs consumer.
-- Despliegue en Spaces con GPU Zero: el script detecta el entorno de Hugging Face Spaces y reorganiza rutas y logging, lo que permite publicar demos interactivas sin infraestructura propia.
+- Generación de clips de vídeo para redes sociales: el modelo produce vídeo a partir de prompts de texto con audio integrado, adecuado para creadores que necesitan material breve sin rodaje.
+- Animación de imágenes fijas (image-to-video): a partir de una fotografía o ilustración, el paso de keyframe VAE encoder permite animarla manteniendo la composición original.
+- Prototipado de escenas para preproducción audiovisual: generar storyboards animados con audio para validar ideas antes de rodar.
+- Creación de contenido para adultos: la etiqueta not-for-all-audiences indica que el ajuste está orientado a este nicho, con las advertencias legales y de moderación correspondientes.
+- Investigación en modelos de difusión de vídeo: el repositorio sirve como ejemplo de tubería modular diffusers con cuantización torchao y encoder Qwen3-VL, útil para estudiar técnicas de reducción de memoria.
+- Demos en Hugging Face Spaces: el código detecta SPACES_ZERO_GPU y usa /dev/shm como directorio base, lo que facilita desplegar demos con recursos limitados.
+- Generación de vídeo con audio sincronizado para publicidad o contenido efímero, gracias al autoencoder de audio dedicado.
 
 ## Benchmarks y rendimiento
 
@@ -54,31 +53,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 20,1B parámetros en safetensors, los pesos en fp16 ocuparían aproximadamente 40 GB; con cuantización Int8 o Float8 weight-only bajaría a unos 20 GB, más el coste de los autoencoders de vídeo y audio y del codificador Qwen3-VL.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, el checkpoint completo en fp16 requiere GPUs de clase A100/H100 de 80 GB; con cuantización weight-only podría caber en GPUs de 24-48 GB.
-- Cabe en GPU consumer: no disponible de forma confirmada. Con cuantización Int8/Float8 y el codificador Qwen3-VL en variante 4B podría ser viable en GPUs de 24 GB, pero no hay datos oficiales.
-- Opciones de despliegue: diffusers (pipeline modular MiniMax-H3), Hugging Face Spaces con GPU Zero, y torchao para cuantización. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita; con 20,1B de parámetros en safetensors, la inferencia en fp16 requeriría del orden de 40 GB solo para pesos, más activaciones y el encoder Qwen3-VL-32B en NF4 (aproximadamente 16-20 GB adicionales). El uso de cuantización int8/fp8 de torchao reduce esta cifra, pero no se documenta el total.
+- GPU recomendadas: no disponible; por el tamaño, se orienta a A100/H100 de 80 GB o configuraciones multi-GPU, aunque el código contempla ejecución en Spaces con GPU zero.
+- GPU de consumo: no confirmado; el uso de cuantización int8/fp8 y NF4 sugiere intentos de ejecución en GPUs de 24 GB (RTX 4090) o menores, pero no hay cifras publicadas.
+- Opciones de despliegue: diffusers (tubería modular MiniMaxH3), torchao para cuantización, Hugging Face Spaces con spaces. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión de vídeo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de benchmarks ni de modelos comparables de la misma categoría (generación de vídeo con audio de ~20B en abierto). El único punto de referencia explícito es el modelo base `multimodalart/MiniMax-H3-Pruned`, del que Sulphur-3_VBVR_FUSED es un finetune, pero no se ofrecen métricas comparativas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sulphur-3_VBVR_FUSED | 20,1B | no disponible | no disponible | Hugging Face (diffusers) |
+| multimodalart/MiniMax-H3-Pruned (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Otros modelos text-to-video open source (p. ej. Wan, HunyuanVideo) | no disponible en la información | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; la única referencia directa es el modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada en el Hub, lo que impide determinar si el uso comercial está permitido; es un riesgo legal relevante para producción.
-- El tag `not-for-all-audiences` indica que el modelo puede generar contenido no apto para todo público; requiere filtrado y moderación en despliegues abiertos.
-- No se documentan idiomas soportados ni datos de entrenamiento, por lo que el comportamiento multilingüe y los sesgos son desconocidos.
-- Riesgo de alucinación visual y de artefactos temporales inherente a los modelos de difusión de vídeo; no hay evaluación publicada de coherencia temporal.
-- El repositorio ocupa 80,5 GB y el checkpoint tiene ~20,1B parámetros, lo que exige hardware de gama alta o cuantización agresiva para inferencia.
-- La model card incluye un script de inferencia extenso pero no documenta hiperparámetros recomendados (pasos, guidance, resolución, duración de clip), lo que dificulta reproducir resultados.
-- El modelo depende de un repositorio de diffusers personalizado (`ibyteohdear/diffusers`) descargado en tiempo de ejecución, lo que introduce una dependencia externa no versionada de forma explícita.
-- No hay resultados de benchmarks publicados que permitan validar la calidad frente al modelo base o a alternativas.
+- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es imprescindible contactar con el autor o revisar el modelo base antes de usarlo en producción.
+- Contenido para adultos: la etiqueta not-for-all-audiences y 10eros implican que el modelo puede generar material explícito; requiere moderación y cumplimiento legal según jurisdicción.
+- Documentación muy escasa: no hay datos de entrenamiento, idiomas, benchmarks ni requisitos de hardware, lo que dificulta la evaluación rigurosa.
+- Riesgo de alucinación visual y artefactos propios de modelos de difusión de vídeo, no cuantificado.
+- Dependencia de un encoder de texto externo (Qwen3-VL-32B en NF4 alojado en otro repositorio), lo que añade complejidad y posibles fallos de descarga o compatibilidad.
+- El código de la model card incluye rutas y variables de entorno específicas (/mnt/data/huggingface, HF_TOKEN) que pueden no funcionar fuera del entorno del autor.
+- Posibles sesgos heredados del modelo base y del dataset de ajuste, no documentados.
+- El repositorio pesa 80,5 GB, lo que exige almacenamiento y ancho de banda considerables.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ibyteohdear/Sulphur-3_VBVR_FUSED
 - Modelo base: https://huggingface.co/multimodalart/MiniMax-H3-Pruned
-- Repositorio diffusers referenciado en la model card: https://huggingface.co/ibyteohdear/diffusers
-- Codificador de texto referenciado (Qwen3-VL 32B cuantizado): https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4_v2
-- Codificadores de texto alternativos referenciados: https://huggingface.co/prithivMLmods/Qwen3-VL-4B-Instruct-c_abliterated-v2 y https://huggingface.co/prithivMLmods/Qwen3-VL-8B-Instruct-c_abliterated-v3
+- Repositorio diffusers del autor: https://huggingface.co/ibyteohdear/diffusers
+- Encoder de texto Qwen3-VL-32B NF4: https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4_v2
+- Alternativa Qwen3-VL-8B abliterada: https://huggingface.co/prithivMLmods/Qwen3-VL-8B-Instruct-c_abliterated-v3
+- Alternativa Qwen3-VL-4B abliterada: https://huggingface.co/prithivMLmods/Qwen3-VL-4B-Instruct-c_abliterated-v2

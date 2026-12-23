@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "OmegaVoyager/minigpt-21m-base",
+  "slug": "omegavoyager-minigpt-21m-base",
+  "author": "OmegaVoyager",
+  "url": "https://huggingface.co/OmegaVoyager/minigpt-21m-base",
+  "created_at": "2026-12-22T17:37:56.000Z",
+  "updated_at": "2026-12-22T18:45:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "minigpt",
+    "gpt",
+    "from-scratch",
+    "small-model",
+    "research",
+    "custom_code",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 21006656,
+  "parameters_human": "21.0M",
+  "storage_bytes": 84035920,
+  "storage_human": "84 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

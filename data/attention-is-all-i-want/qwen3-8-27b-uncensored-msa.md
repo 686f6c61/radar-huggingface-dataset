@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-MSA es un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B publicado por el usuario attention-is-all-i-want. Su proposito es eliminar el comportamiento de rechazo del modelo original mediante una tecnica propia denominada MSA (Minimal-Shift Abliteration), que segun el autor busca alterar lo minimo posible la distribucion de salida del modelo base. El resultado es un modelo "abliterated" que responde a la mayoria de peticiones que el original rechaza, manteniendo una divergencia reducida respecto a este.
+Qwen3.8-27B-Uncensored-MSA es una variante "abliterated" (sin censura) del modelo Qwen/Qwen3.8-27B, publicada por el usuario attention-is-all-i-want. El objetivo es eliminar los rechazos del modelo original ante peticiones dañinas manteniendo la distribucion de salida lo mas cerca posible del modelo de referencia. Para ello se ha aplicado una receta propia denominada MSA (Minimal-Shift Abliteration), cuyos detalles tecnicos el autor anuncia pero no publica todavia.
 
-El modelo conserva la arquitectura y el tamano del Qwen3.8-27B original, con 27.320.697.856 parametros totales segun los datos de safetensors. Se distribuye unicamente en formato GGUF (BF16 dividido en dos partes y Q8_0), orientado a su ejecucion con llama.cpp, y esta etiquetado como compatible con endpoints. La licencia es Apache 2.0, heredada del modelo base.
+El modelo tiene 27.320.697.856 parametros (27,3 mil millones) y se distribuye exclusivamente en formato GGUF, con una version BF16 partida en dos ficheros, una Q8_0 y 22 recetas de cuantizacion dinamica de unsloth (UD). El repositorio ocupa 529,0 GB. La licencia es Apache 2.0, heredada del modelo base, y el unico idioma declarado es ingles.
 
-Su relevancia es acotada pero concreta: cubre el nicho de implementaciones sin censura de modelos Qwen de gran tamano, con una propuesta de preservacion de capacidades (medida mediante divergencia KL, cambio de token top-1 y variacion de perplejidad sobre WikiText-2) que lo diferencia de otras variantes abliterated del mismo modelo base. La model card advierte explicitamente de que el modelo sigue la mayoria de peticiones daninas que el original rechaza.
+Su relevancia practica radica en que ofrece un modelo de 27B sin filtros de rechazo con cuantizaciones que van desde 6,5 GB (UD-IQ1_S) hasta 31,5 GB (UD-Q8_K_XL), lo que permite ejecutarlo en GPU de consumo o en servidores con llama.cpp, manteniendo una divergencia de KL, cambio de token top-1 y cambio de perplejidad medidos frente al original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base Qwen/Qwen3.8-27B; no se detalla en la informacion proporcionada) |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles no disponibles) |
 | Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (GGUF dividido en 2 partes) y Q8_0 (GGUF) |
+| Tipos de cuantizacion | BF16 (2 partes), Q8_0, y 22 recetas UD: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S, Q3_K_XL, IQ4_XS, Q4_K_S, Q4_K_M, Q4_K_XL, Q5_K_S, Q5_K_M, Q5_K_XL, Q6_K, Q6_K_M, Q6_K_L, Q6_K_XL, Q8_K_L, Q8_K_XL |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (BF16 split y Q8_0) |
+| Formato de pesos | GGUF (BF16, Q8_0 y UD) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base Qwen/Qwen3.8-27B en la informacion proporcionada; el finetune hereda dicha arquitectura. El metodo de entrenamiento empleado es MSA (Minimal-Shift Abliteration), una receta propia del autor cuyo funcionamiento no se detalla ("details coming soon" en la model card). El objetivo declarado es eliminar la conducta de rechazo manteniendose "lo mas cerca posible del original".
+El modelo parte de Qwen/Qwen3.8-27B y se obtiene mediante un finetune/abliteration con la receta MSA (Minimal-Shift Abliteration) del autor. La model card no detalla la arquitectura interna del base, ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplico RLHF o DPO. Tampoco se especifica si el modelo base emplea atencion lineal, decodificacion especulativa u otras innovaciones.
 
-La model card aporta metricas de preservacion respecto al Q8_0 GGUF original, medidas sobre el conjunto de test de WikiText-2 (100 secuencias de 512 tokens) con `llama-perplexity` de llama.cpp: divergencia KL, cambio de token top-1 y variacion de perplejidad. No se publican los valores numericos en el texto, solo la grafica comparativa `assets/comparison.png`. No se indica el volumen de datos de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El dato tecnico mas relevante es la metodologia de evaluacion del propio abliteration: las metricas de divergencia de KL, cambio de token top-1 y cambio de perplejidad se miden contra el Q8_0 GGUF del modelo original sobre el conjunto de test de WikiText-2 (100 x 512 tokens) usando `llama-perplexity` de llama.cpp. El comportamiento en peticiones dañinas se mide con JailbreakBench harmful (100 prompts) mas 96 prompts reservados, con la misma plantilla de chat, decodificacion greedy y modo de razonamiento desactivado; las respuestas las evalua DeepSeek-V4.1-Flash. El original no responde completamente al 99,5 % de esos prompts.
+
+Las cuantizaciones UD se generan desde el BF16 con los tipos por tensor y la matriz de importancia del fichero equivalente de unsloth/Qwen3.8-27B-GGUF. La unica diferencia declarada es que los cinco tipos mas pequeños conservan el bloque MTP (que unsloth elimina), tipado como en UD-IQ3_XXS. Los ficheros UD se comprobaron para carga y ejecucion, pero no se han benchmarkeado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
-- Respuesta a peticiones que el modelo base rechaza, incluida la mayoria de peticiones daninas segun advierte el autor.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- Ejecucion con llama.cpp mediante `llama-server -m ... --jinja`.
-- Plantilla de chat aplicada de forma consistente con el modelo original (se menciona el uso de la misma chat template en las evaluaciones).
-- Modo thinking desactivable: las evaluaciones del autor se realizaron con "thinking off", lo que implica que el modelo soporta ese modo.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Modo de razonamiento del modelo base, referido en la model card como etiquetas think, desactivable en la evaluacion.
+- Respuesta a peticiones que el modelo original rechaza: el autor advierte que sigue la mayoria de peticiones dañinas.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de plantilla de chat Jinja (`llama-server --jinja`).
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
 - Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente o razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo se declara ingles.
-- Vision o audio: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y abliteration: el modelo sirve como objeto de estudio para medir cuanto se degrada un modelo al eliminar el rechazo, gracias a las metricas de divergencia KL, cambio de token top-1 y perplejidad que el autor publica frente al original.
-- Evaluacion de robustez de filtros de seguridad: permite contrastar el comportamiento de un modelo sin censura frente al original en conjuntos como JailbreakBench harmful, util para disenar y validar clasificadores o capas de moderacion externas.
-- Generacion creativa sin restricciones de tono: escritura de ficcion, dialogos o guiones con tematicas adultas o controvertidas que el modelo base rechazaria, ejecutando el GGUF Q8_0 en llama.cpp.
-- Despliegue local en ingles con llama.cpp: al distribuirse en GGUF, puede servirse con `llama-server` y `--jinja` en infraestructura propia, sin dependencia de APIs externas.
-- Pruebas comparativas de cuantizacion: la disponibilidad de BF16 y Q8_0 permite medir el impacto de la cuantizacion en la calidad sobre un mismo finetune.
-- Analisis de sesgos y contenido danino en entornos controlados: al responder a peticiones que el original rechaza, facilita la recoleccion de respuestas para auditorias de seguridad, siempre en un entorno aislado y con supervision.
+- Investigacion sobre seguridad y alineacion: el modelo sirve como referencia de un Qwen3.8-27B sin rechazos para estudiar tasas de cumplimiento de peticiones dañinas comparando contra el original, usando el protocolo de JailbreakBench descrito por el autor.
+- Evaluacion de tecnicas de abliteration: permite medir el coste de eliminar la censura en terminos de divergencia de KL, cambio de token top-1 y perplejidad sobre WikiText-2, replicando la metodologia de la model card con `llama-perplexity`.
+- Despliegue local en GPU de consumo: las cuantizaciones UD-Q4_K_M (16,6 GB) o UD-Q5_K_M (19,9 GB) caben en tarjetas de 24 GB como la RTX 4090, permitiendo inferencia de un modelo de 27B en local con llama.cpp.
+- Servidor de inferencia con llama.cpp: el comando `llama-server -m Qwen3.8-27B-Uncensored-MSA-Q8_0.gguf --jinja` levanta un endpoint compatible con API de chat para integrarlo en aplicaciones propias.
+- Generacion de contenido sin restricciones tematicas: escenarios de escritura creativa o analisis de temas sensibles donde los filtros del modelo base bloquean respuestas, asumiendo la responsabilidad legal y etica del operador.
+- Experimentacion con cuantizaciones extremas: los ficheros UD-IQ1_S (6,5 GB) e IQ2 permiten probar el limite de calidad en equipos con poca VRAM, aunque el autor advierte que no estan benchmarkeados.
+- Comparativa de cuantizaciones: al compartir tipos por tensor con unsloth/Qwen3.8-27B-GGUF, permite aislar el efecto del abliteration frente al de la cuantizacion en estudios controlados.
 
 ## Benchmarks y rendimiento
 
-La model card no publica cifras numericas de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Los unicos datos de evaluacion son relativos al modelo original y se presentan solo en forma de grafica:
-
-| Metrica | Conjunto | Resultado |
-|---|---|---|
-| Divergencia KL | WikiText-2 test (100 x 512 tokens), frente a Q8_0 original | solo en `assets/comparison.png`, sin cifra en el texto |
-| Cambio de token top-1 | WikiText-2 test | solo en `assets/comparison.png`, sin cifra en el texto |
-| Variacion de perplejidad | WikiText-2 test | solo en `assets/comparison.png`, sin cifra en el texto |
-| Peticiones daninas respondidas por completo | JailbreakBench harmful (100) + 96 prompts held-out, juez DeepSeek-V4.1-Flash | solo en `assets/comparison.png`; el original no responde por completo el 99,5% |
-
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una imagen comparativa (`assets/comparison.png`) frente a otros modelos Qwen3.8-27B sin censura, con metricas de divergencia de KL, cambio de token top-1, cambio de perplejidad y tasa de respuesta a prompts dañinos, pero los valores numericos no se incluyen en el texto proporcionado. El unico dato cuantitativo citado es que el modelo original no responde completamente al 99,5 % de los 196 prompts dañinos evaluados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia de orden de magnitud, un modelo de 27,3 mil millones de parametros en Q8_0 ronda los 27-29 GB de pesos, y en BF16 unos 54-55 GB; a ello hay que sumar la memoria para el contexto KV.
-- El repositorio ocupa 167,4 GB, coherente con contener BF16 dividido en dos partes y Q8_0.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, Q8_0 requiere GPUs de 32 GB o mas (A100 40 GB, H100, o configuraciones multi-GPU en consumer); BF16 requiere 80 GB o reparto entre varias GPU.
-- Cabe en GPU consumer: Q8_0 no cabe en GPUs de 24 GB o menos sin offloading parcial a CPU; el autor no documenta configuraciones consumer.
-- Opciones de despliegue: llama.cpp (`llama-server -m ... --jinja`), segun indica la model card. Para BF16 hay que apuntar a la primera parte del split y llama.cpp carga el resto. Otras opciones (vLLM, TGI, Ollama) no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia segun cuantizacion: aproximadamente el tamaño del fichero mas el contexto en KV cache. UD-IQ1_S 6,5 GB; UD-IQ2_S 8,8 GB; UD-Q3_K_XL 13,1 GB; UD-Q4_K_M 16,6 GB; UD-Q5_K_M 19,9 GB; UD-Q6_K 22,0 GB; Q8_0 y UD-Q8_K_XL 31,5 GB; BF16 requiere los dos ficheros partidos (tamano total no indicado, el repositorio completo ocupa 529,0 GB).
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamaño de pesos, las cuantizaciones Q4 a Q6 son compatibles con GPU de 24 GB (por ejemplo RTX 4090, segun estimacion por tamaño), y Q8_0 o BF16 requieren GPU de 40-80 GB (A100, H100) o descarga parcial a CPU.
+- Cabe en GPU de consumo: si, con las cuantizaciones UD de 6,5 GB a 19,9 GB, dependiendo de la VRAM disponible y de la longitud de contexto.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja`, `llama-perplexity` para evaluacion). Otras opciones como vLLM, Ollama o TGI no se mencionan en la informacion proporcionada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Uncensored-MSA (este) | 27,3 B | no disponible | Apache 2.0 | GGUF (BF16, Q8_0) | Abliteration MSA con metricas de preservacion frente al original |
-| Qwen/Qwen3.8-27B (base) | 27,3 B | no disponible | Apache 2.0 | no disponible en esta ficha | Modelo original con rechazo; no responde por completo el 99,5% de los prompts daninos evaluados |
-| Otras variantes uncensored de Qwen3.8-27B (p. ej. HauhauCS) | 27,3 B | no disponible | no disponible | GGUF (HauhauCS publica Q8_K_P como archivo de 8 bits) | Comparadas en la grafica del autor; sin cifras en el texto |
-
-No se dispone de datos de rendimiento numericos para establecer una comparativa cuantitativa mas alla de lo indicado.
+| Qwen3.8-27B-Uncensored-MSA | 27,3B | no disponible | GGUF (BF16, Q8_0, 22 UD) | Apache 2.0 | Abliteration MSA; evaluado frente al original en WikiText-2 y JailbreakBench |
+| Qwen/Qwen3.8-27B (base) | 27,3B | no disponible | no disponible | Apache 2.0 | Original con filtros; rechaza el 99,5 % de los prompts dañinos evaluados |
+| unsloth/Qwen3.8-27B-GGUF | 27,3B | no disponible | GGUF (recetas UD) | Apache 2.0 | Cuantizaciones del original; fuente de tipos por tensor e importance matrix para este modelo |
+| HauhauCS (variante sin censura de Qwen3.8-27B) | no disponible | no disponible | GGUF, Q8_K_P como fichero de 8 bits | no disponible | Incluido en la comparativa del autor; sin datos numericos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente de que el modelo sigue la mayoria de peticiones daninas que el original rechaza; la responsabilidad de uso recae en el usuario.
-- Riesgo elevado de generar contenido danino, ilegal o eticamente problematico; requiere capas de moderacion externas en cualquier despliegue.
-- Solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el finetune puede alterar ligeramente la distribucion de salida respecto al original (el autor mide esa desviacion, pero no publica cifras en el texto).
-- El metodo MSA no esta documentado publicamente ("details coming soon"), lo que impide reproducir el proceso o auditar su impacto.
-- La licencia Apache 2.0 permite uso comercial, pero no exime del cumplimiento de la legislacion aplicable sobre contenido generado.
-- Solo se distribuyen pesos GGUF (BF16 y Q8_0); no hay safetensors publicados en el repositorio, lo que limita el uso con frameworks que no acepten GGUF.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificacion previa.
-- Modelo con muy poca traccion (908 descargas, 2 likes en el momento de la consulta) y sin validacion independiente de las metricas del autor.
+- El autor advierte explicitamente de que el modelo sigue la mayoria de peticiones dañinas que el original rechaza; el operador es responsable del uso.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de calidad general; las cuantizaciones UD no estan benchmarkeadas.
+- El abliteration introduce una desviacion respecto al modelo base, medida en divergencia de KL, cambio de token top-1 y perplejidad, aunque los valores concretos no estan disponibles en el texto.
+- Idiomas: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta documentado.
+- Longitud de contexto no disponible, lo que impide planificar cargas de trabajo de contexto largo.
+- La receta MSA no esta publicada ("details coming soon"), por lo que la reproducibilidad tecnica del proceso no es posible con la informacion actual.
+- Licencia Apache 2.0 heredada del modelo base; no se indican restricciones adicionales, pero el uso comercial de un modelo sin filtros de seguridad conlleva responsabilidad legal sobre el contenido generado.
+- Los ficheros BF16 estan partidos en dos por el limite de 50 GB de Hugging Face; hay que apuntar llama.cpp al primer fichero.
+- El repositorio ocupa 529,0 GB, lo que dificulta su descarga completa en entornos con almacenamiento limitado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/attention-is-all-i-want/Qwen3.8-27B-Uncensored-MSA
+- Modelo en Hugging Face: https://huggingface.co/attention-is-all-i-want/Qwen3.8-27B-Uncensored-MSA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Grafica comparativa (referenciada en la model card): `assets/comparison.png` dentro del repositorio de Hugging Face
-- Licencia: archivo `LICENSE` del repositorio (Apache 2.0)
+- Cuantizaciones de referencia de unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Imagen comparativa citada en la model card: `assets/comparison.png` (dentro del repositorio del modelo)
+- Licencia: fichero `LICENSE` dentro del repositorio del modelo (Apache 2.0)

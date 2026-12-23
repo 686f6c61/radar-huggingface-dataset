@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "chbhat/expressive-narration-browser",
+  "slug": "chbhat-expressive-narration-browser",
+  "author": "chbhat",
+  "url": "https://huggingface.co/chbhat/expressive-narration-browser",
+  "created_at": "2026-12-23T07:04:46.000Z",
+  "updated_at": "2026-12-23T07:05:08.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "gguf",
+    "text-to-speech",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3300867136,
+  "parameters_human": "3.30B",
+  "storage_bytes": 2145147937,
+  "storage_human": "2.1 GB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

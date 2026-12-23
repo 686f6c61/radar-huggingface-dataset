@@ -2,92 +2,98 @@
 
 ## Resumen
 
-FLUX.2-klein-4B-LiteRT es la conversión a LiteRT (el runtime on-device de Google, antes conocido como TensorFlow Lite) del modelo de difusión FLUX.2 [klein] 4B de Black Forest Labs, publicado bajo licencia Apache-2.0. Lo relevante no es el modelo en sí, sino el empaquetado: el pipeline completo (encoder de texto Qwen3-4B, DiT de flujo rectificado de 4B y VAE) se exporta como grafos LiteRT con cuantización INTEGER-int8 (cómputo int×int, la ruta que realmente ejecuta el delegado GPU) y se trocea en grafos residentes uno a la vez, de modo que el pico de memoria es un único grafo de ~912 MB en lugar de los 6,2 GB totales.
+FLUX.2-klein-4B-LiteRT es la conversión a LiteRT (el runtime on-device de Google, anteriormente TensorFlow Lite) del modelo de generación y edición de imágenes FLUX.2 [klein] 4B de Black Forest Labs, publicado bajo licencia Apache-2.0. El paquete incluye todo el pipeline (codificador de texto Qwen3-4B, DiT de flujo rectificado y VAE) exportado como grafos LiteRT con cuantización INTEGER-int8, pensados para ejecutarse íntegramente en la GPU de un teléfono móvil.
 
-El modelo base, klein, es un modelo de difusión con destilación por pasos (step-wise distilled), lo que simplifica el bucle de muestreo: 4 pasos, sin classifier-free guidance (una sola pasada del DiT por paso en vez de dos) y sin cambio de signo, solo una actualización Euler de flow-matching `latents += dsigma[step] * noise_pred`. La model card indica que el modelo original "runs on consumer GPUs, with as little as 13 GB VRAM"; esta conversión lo lleva a la GPU Mali-G715 de un Pixel 8a, que no tiene VRAM dedicada.
+El interés principal está en que el modelo original, según su model card, requiere al menos 13 GB de VRAM en GPU de consumo, mientras que esta conversión lo ejecuta en una GPU Mali-G715 de un Pixel 8a sin memoria dedicada. Para lograrlo, los bloques de 4B parámetros se dividen en fragmentos que residen en memoria de uno en uno, con un pico de unos 912 MB por grafo en lugar de los 6,2 GB totales. Además, el modelo es nativamente de edición de imágenes: la generación texto-a-imagen es el caso `image=None`.
 
-La relevancia actual es que demuestra generación **y edición** de imágenes completamente en un teléfono, con fidelidad numérica verificada frente al pipeline fp32 de `diffusers`: PSNR 36,8 dB / corr 0,9987 en generación y PSNR 44,3 dB / SSIM 0,9998 en edición, a 256×256 y 4 pasos. El repo ocupa 16,0 GB y acumula 12.309 descargas y 11 likes en el momento de la consulta.
+La conversión mantiene fidelidad numérica alta frente al pipeline fp32 de `diffusers` (PSNR 36,8 dB en generación y 44,3 dB en edición a 256×256), a costa de latencias de varios minutos por imagen en hardware móvil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusion: encoder de texto Qwen3-4B (hidden states de capas 9/18/27, intercaladas a 7680 canales) → DiT de flujo rectificado (double-stream + single-stream blocks) → VAE decoder; exportado como grafos LiteRT `CompiledModel` |
-| Parametros totales | DiT 4B + encoder de texto 4B (VAE no especificado en detalle); repo de 16,0 GB |
+| Arquitectura | Diffusion Transformer (DiT) de flujo rectificado con codificador de texto Qwen3-4B y VAE; destilado por pasos (step-wise distilled) |
+| Parametros totales | 4B en el DiT y 4B en el codificador de texto (tamaño total del repo: 16,0 GB) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; el encoder procesa prompts con secuencia de texto de 512 tokens (`txt[1,512,7680]`) |
-| Tipos de cuantizacion | INTEGER-int8 (int×int); la cuantizacion weight-only-FLOAT no es viable porque cuelga la compilacion GPU. Tabla de embeddings del tokenizer en fp16 (778 MB, `qwen_embed_fp16.bin`) |
+| Longitud de contexto | no disponible (el codificador procesa 512 tokens de texto a 256 px) |
+| Tipos de cuantizacion | INTEGER-int8 (int×int); la cuantización weight-only-FLOAT cuelga la compilación de la GPU |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Grafos LiteRT/TFLite (`.tflite`); tokenizer y embeddings en ficheros binarios (`qwen_vocab.txt`, `qwen_merges.txt`, `qwen_special.txt`, `qwen_embed_fp16.bin`); tensores de E/S en float32 little-endian, row-major |
+| Formato de pesos | Grafos LiteRT `CompiledModel` (flatbuffer); tensores en float32 little-endian row-major; tabla de embeddings fp16 (`qwen_embed_fp16.bin`, 778 MB) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline consta de tres etapas: un encoder de texto Qwen3-4B, un DiT de flujo rectificado de 4B y un VAE. La particularidad del condicionamiento es que klein no usa un embedding pooled, sino los hidden states de Qwen3-4B en las capas 9, 18 y 27, intercalados hasta 7680 canales; por eso la conversión incluye el encoder de texto completo y no existe un sustituto más pequeño que encaje. El DiT se organiza en bloques double-stream (3 + 2) y single-stream (20, en 4 chunks de 5), con modulación adaLN continua y una proyección final.
+El pipeline consta de tres etapas: un codificador de texto Qwen3-4B, un DiT de flujo rectificado (rectified flow) y un VAE. El codificador de texto no se usa mediante un embedding pooled, sino que el modelo condiciona sobre los estados ocultos de las capas 9, 18 y 27 de Qwen3-4B, intercalados hasta 7680 canales; por eso no existe un reemplazo más pequeño directo y el codificador se incluye completo. El DiT se organiza en bloques double-stream (`kc_double0`, `kc_double1`, con 3 y 2 bloques) y bloques single-stream (`kc_single0..3`, 5 bloques cada uno, 20 en total), más un bloque final con normalización adaLN-continua y proyección.
 
-El modelo base es step-wise distilled, lo que permite 4 pasos de muestreo sin CFG. En la exportación, el DiT de 4B y el encoder de 4B superan tanto el límite de carga de flatbuffer de 2 GB de LiteRT como el presupuesto de GPU de un teléfono, así que se dividen en chunks residentes de uno en uno: `ke_enc0/1/2` (912 MB cada uno, capas 1-9 / 10-18 / 19-27 de Qwen3), `kc_prep` (166 MB), `kc_double0/1` (739 / 492 MB), `kc_single0..3` (615 MB cada uno), `kc_final` (19 MB) y `kv_vae` (50 MB). Para edición se reexportan los mismos ocho grafos con la secuencia conjunta ampliada de 768 a 1024 tokens (`kce_*`, tamaños byte-idénticos) más `kv_vae_enc` (35 MB). Tokenización, `embed_tokens`, máscaras causal+padding, tablas rotatorias, scheduler y permutaciones finales corren en el host.
-
-La edición es nativa: `Flux2KleinPipeline.__call__` toma `image` como primer argumento y el text-to-image es el caso `image=None`. La imagen de referencia se codifica con el VAE y sus latentes se concatenan a los del ruido en cada paso, separados en el eje rotatorio `T` (ruido `T = 0`, referencia i-ésima `T = 10 + 10·i`), conservando solo la mitad del ruido en la predicción. La model card no detalla el dataset de entrenamiento, el número de tokens ni si hubo RLHF/DPO en el modelo original.
+Al estar destilado por pasos, el bucle de muestreo es inusualmente simple: 4 pasos, sin classifier-free guidance (una pasada del DiT por paso en lugar de dos), sin inversión de signo, solo una actualización Euler de flow matching (`latents += dsigma[step] * noise_pred`). La edición de imágenes codifica con el VAE la referencia y concatena sus tokens latentes a los tokens de ruido en cada paso, separando referencia y ruido en el eje rotacional `T` (ruido `T = 0`, referencia i-ésima `T = 10 + 10·i`); los pesos no cambian, solo se reexportan los grafos a la forma más larga (secuencia de imagen 256 → 512 tokens, secuencia conjunta 768 → 1024). La tokenización, `embed_tokens`, las máscaras causal y de padding, las tablas rotacionales, el scheduler y las permutaciones finales se ejecutan en el host. No se han publicado en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image completamente on-device, con prompt editable por el usuario (no horneado en los grafos).
-- Edición de imágenes nativa: transformaciones guiadas por prompt sobre una imagen de referencia (por ejemplo, "turn the apple into a green apple").
-- Muestreo eficiente en 4 pasos sin classifier-free guidance, con una sola pasada del DiT por paso.
-- Tokenización fiel: port de `Qwen2Tokenizer` verificado byte a byte contra Python mediante fixtures.
-- Búsqueda de embeddings en tabla fp16 mapeada en memoria (GATHER en host, no en GPU).
-- Ejecución por chunks con footprint pico de un único grafo de ~912 MB.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking.
+- Generación de texto a imagen (caso `image=None`).
+- Edición de imágenes guiada por texto: cambio de atributos, por ejemplo convertir una manzana roja en verde, con la referencia inyectada como tokens latentes adicionales.
+- Condicionamiento por prompt editable en tiempo de ejecución: el prompt no está fijado en los grafos; solo `inputs_embeds` y `enc_mask` dependen de las palabras.
+- Tokenizador `Qwen2Tokenizer` portado fielmente, verificado byte a byte contra Python con un fichero de fixtures.
+- Muestreo en 4 pasos sin classifier-free guidance, lo que reduce el coste por imagen.
+- Ejecución on-device en GPU móvil (probado en Mali-G715 de Pixel 8a) con grafos fragmentados en memoria.
+- Capacidades multilingües: no disponibles (no se documentan idiomas).
+- Tool calling, agentes, razonamiento multi-paso, visión de entrada o audio: no disponibles; es un modelo de difusión de imagen.
 
 ## Casos de uso
 
-- Generación de imágenes en aplicaciones móviles Android sin conexión: el pipeline corre entero en la GPU Mali-G715 de un Pixel 8a, de modo que una app puede generar imágenes a 256×256 en 4 pasos sin enviar datos a la nube; útil para privacidad y para escenarios sin conectividad.
-- Edición fotográfica local en el dispositivo: dado que klein es nativamente un modelo de edición, una app de retoque puede aplicar instrucciones en lenguaje natural sobre una foto del usuario (cambiar color de objetos, sustituir elementos) codificando la referencia con `kv_vae_enc` y concatenando sus latentes, con un coste end-to-end solo ~7 % superior al de generación.
-- Prototipado de features de IA generativa en móvil: el empaquetado por chunks y la tabla de embeddings mapeada en memoria sirven de referencia para llevar otros pipelines de difusión a LiteRT respetando el límite de flatbuffer de 2 GB.
-- Demostraciones y pruebas de campo sin GPU dedicada: permite validar prompts y calidad visual en hardware de gama media (Pixel 8a) antes de escalar a servidor, comparando contra el pipeline fp32 de `diffusers` con métricas objetivas (PSNR, SSIM, correlación).
-- Aplicaciones de accesibilidad o creatividad con latencia tolerable: con 306 s por imagen a 256×256 y 4 pasos en Pixel 8a, encaja en flujos asíncronos (generación en segundo plano, previsualización por lotes) más que en interacción en tiempo real.
-- Investigación en cuantización on-device: el repo documenta que la cuantización weight-only-FLOAT cuelga la compilación GPU y que INTEGER-int8 es la ruta funcional, lo que lo convierte en banco de pruebas para estudiar compromisos de precisión y compilación en delegados GPU móviles.
+- Generación de imágenes en aplicaciones móviles sin conexión: el pipeline completo cabe en un pico de ~912 MB por grafo y se ejecuta en la GPU del teléfono, por lo que una app puede generar imágenes sin enviar datos a la nube y sin GPU dedicada.
+- Edición de fotos en el dispositivo: la arquitectura de edición añade solo un ~7 % de coste end-to-end respecto a la generación (compilación de shaders 1,0–1,2×, tiempo de GPU por paso 1,6×, RSS pico +2 %), adecuada para funciones de retoque con instrucciones en lenguaje natural.
+- Prototipado de pipelines de difusión en Android: los grafos `kc_*` y `kce_*` permiten a desarrolladores integrar el modelo mediante LiteRT (`com.google.ai.edge.litert:litert`) y `litert-torch` sin reentrenar ni reconvertir el modelo.
+- Aplicaciones de privacidad estricta: al ejecutarse íntegramente en local, es apto para escenarios donde no se puede subir contenido del usuario a servidores externos.
+- Evaluación de cuantización on-device: sirve como referencia para medir la fidelidad de INTEGER-int8 frente a fp32 en hardware móvil (PSNR 36,8 dB en generación, PSNR 44,3 dB y SSIM 0,9998 en edición a 256×256).
+- Integración en flujos de trabajo de conversión de modelos: el repo documenta el proceso de exportación con `litert_torch.convert` y las restricciones del delegado GPU (límite de 2 GB por flatbuffer, prohibición de `SPLIT`), útil como guía para convertir otros modelos de difusión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, GenEval, etc.) en la información disponible. La model card sí reporta métricas de fidelidad frente al pipeline fp32 de `diffusers` y tiempos medidos en Pixel 8a (Mali-G715):
-
 | Metrica | Resultado |
 |---|---|
-| Generacion, fidelidad vs fp32 (256×256, 4 pasos) | PSNR 36,8 dB / corr 0,9987 |
-| Edicion, fidelidad vs fp32 (256×256, 4 pasos) | PSNR 44,3 dB / SSIM 0,9998 |
-| Tiempo de generacion en Pixel 8a | 306 s (256×256, 4 pasos) |
-| Tiempo de edicion en Pixel 8a | 328–369 s |
-| Coste de edicion vs generacion | RSS pico +2 %, tiempo GPU por paso 1,6×, compilacion de shaders 1,0–1,2×, end-to-end ~+7 % |
-| Fidelidad de conversion `litert_torch.convert` (referencia general) | 4e-7 frente al original en Galaxy S26 (LiteRT 2.2.0, Android 16) |
-| Tokenizacion + embedding de un prompt | ~1 s |
+| Generacion 256x256, 4 pasos, Pixel 8a Mali-G715 | 306 s end-to-end |
+| Fidelidad generacion vs fp32 diffusers | PSNR 36,8 dB / corr 0,9987 |
+| Edicion 256x256, 4 pasos, Pixel 8a | 328–369 s |
+| Fidelidad edicion vs fp32 diffusers | PSNR 44,3 dB / SSIM 0,9998 |
+| Fidelidad de conversion litert_torch (Galaxy S26, LiteRT 2.2.0) | error 4e-7 frente al original |
+| Coste de edicion vs generacion (Pixel 8a) | RSS pico +2 %, GPU por paso 1,6x, compilacion de shaders 1,0–1,2x, end-to-end +7 % |
+| Tokenizacion y embedding de prompt | ~1 s |
+
+No se han publicado en la información disponible resultados de benchmarks estándar (FID, CLIP score, MMLU, HumanEval, GSM8K, etc.) ni comparativas con otros modelos de difusión.
+
+## Requisitos de hardware
+
+- VRAM estimada: no aplica en el dispositivo objetivo (GPU Mali-G715 sin VRAM dedicada); el pico de memoria es un grafo de ~912 MB residente cada vez, frente a los 6,2 GB del pipeline completo.
+- Límite de carga: LiteRT impone un límite de 2 GB por flatbuffer, motivo por el que el DiT y el codificador de 4B se dividen en fragmentos.
+- GPU recomendadas: probado en Mali-G715 (Pixel 8a); el modelo base original requiere al menos 13 GB de VRAM en GPU de consumo según su model card.
+- GPU de consumo: el modelo base cabe en GPUs de consumo con 13 GB o más; la versión LiteRT está orientada a GPU móviles.
+- Opciones de despliegue: runtime LiteRT (`com.google.ai.edge.litert:litert`) en Android; conversión desde PyTorch con `litert-torch` (`litert_torch.convert`); el pipeline fp32 de referencia se ejecuta con `diffusers`.
+- Latencia y throughput: 306 s por imagen de 256×256 en generación y 328–369 s en edición sobre Pixel 8a; ~1 s para tokenizar y embeber el prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Formato y despliegue | Licencia | Notas |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FLUX.2-klein-4B-LiteRT (esta ficha) | DiT 4B + encoder 4B | 256×256, 4 pasos | Grafos LiteRT int8, on-device (Mali-G715) | Apache-2.0 | Pico de ~912 MB por chunk; edicion nativa |
-| FLUX.2 [klein] 4B (original) | DiT 4B + encoder 4B | No disponible en detalle | Pesos `diffusers`/PyTorch, GPU de consumo | Apache-2.0 | Requiere desde 13 GB de VRAM segun la model card |
-| Alternativas on-device de difusion | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| FLUX.2-klein-4B-LiteRT | DiT 4B + encoder 4B | 256 px (grafos exportados) | PSNR 36,8 dB vs fp32; 306 s en Pixel 8a | Apache-2.0 | Hugging Face, runtime LiteRT |
+| FLUX.2 [klein] 4B (base) | DiT 4B + encoder 4B | no disponible | referencia fp32 del pipeline | Apache-2.0 | Hugging Face |
+| Otros modelos de difusion on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos on-device en la información proporcionada; la única comparación documentada es frente al pipeline fp32 de `diffusers` del propio modelo base.
 
 ## Limitaciones y advertencias
 
-- Resolución limitada a 256×256 en los grafos publicados; no se documentan otras resoluciones.
-- Latencia alta en móvil: 306 s por imagen y 328–369 s por edición en Pixel 8a, no apta para interacción en tiempo real.
-- La cuantización weight-only-FLOAT no funciona: cuelga la compilación del delegado GPU; solo la ruta INTEGER-int8 es operativa.
-- El límite de flatbuffer de 2 GB de LiteRT obliga a trocear el modelo; el pipeline depende de la orquestación por chunks y de trabajo en host (tokenización, máscaras, tablas rotatorias, scheduler), lo que complica la integración.
-- El condicionamiento exige los hidden states de Qwen3-4B en capas 9/18/27: no hay encoder de texto más pequeño que sustituya al de 4B.
-- La edición requiere reexportar los grafos con secuencia conjunta de 1024 tokens (`kce_*`) y un VAE encoder adicional; no reutiliza directamente los grafos de generación.
-- El VAE encoder tuvo que reescribirse porque `DiagonalGaussianDistribution.mode()` usa `SPLIT`, operación prohibida en la ruta de compilación.
-- No se documentan sesgos, tasas de alucinación visual ni cobertura de idiomas del prompt; la información disponible no permite evaluarlos.
-- Licencia Apache-2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes (Qwen3-4B, VAE) por separado.
-- Los tiempos y métricas proceden de un único dispositivo (Pixel 8a, Mali-G715); el rendimiento en otros SoC puede diferir sustancialmente.
+- Resolución limitada: los grafos están exportados para 256×256; otras resoluciones requerirían reexportar con formas distintas.
+- Latencia alta en móvil: varios minutos por imagen (306–369 s en Pixel 8a), no apta para generación interactiva en tiempo real.
+- Cuantización INTEGER-int8 obligatoria: la cuantización weight-only-FLOAT cuelga la compilación de la GPU; la fidelidad frente a fp32 es alta pero no exacta (PSNR 36,8 dB en generación).
+- Dependencia del codificador Qwen3-4B completo: al condicionar sobre estados ocultos de las capas 9/18/27, no hay un reemplazo más pequeño directo.
+- Parte del pipeline corre en el host (tokenización, embeddings, máscaras, tablas rotacionales, scheduler y permutaciones), lo que exige implementar esa lógica en la aplicación.
+- El VAE encoder requirió una reescritura porque `DiagonalGaussianDistribution.mode()` genera la operación `SPLIT`, prohibida en el delegado GPU.
+- Sesgos conocidos y riesgo de alucinación visual: no documentados en la información disponible; al ser un modelo de difusión, la fidelidad al prompt no está garantizada más allá de las pruebas cualitativas mostradas.
+- Idiomas soportados: no disponibles; no se documenta cobertura multilingüe del prompt.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base de Black Forest Labs.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/litert-community/FLUX.2-klein-4B-LiteRT
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Medición de fidelidad de LiteRT en Android (repo de benchmarks): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
-- LiteRT (runtime on-device de Google): no disponible enlace directo en la informacion proporcionada
-- `litert-torch` (conversor de PyTorch): no disponible enlace directo en la informacion proporcionada
-- Paper, blog o demo oficial: no disponible en la informacion proporcionada
+- Benchmark de fidelidad de LiteRT en Galaxy S26: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

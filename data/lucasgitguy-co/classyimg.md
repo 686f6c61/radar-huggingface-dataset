@@ -1,98 +1,88 @@
 # Lucasgitguy-co/ClassyImg
 
 ## Resumen
+ClassyImg es un modelo de clasificación de imágenes zero-shot desarrollado por Lucasgitguy-co, construido sobre el backbone congelado SigLIP 2 Base (google/siglip2-base-patch16-224). En lugar de reentrenar el codificador visual o textual, el checkpoint incorpora 768 ganancias de características aprendidas que reescalan las dimensiones del embedding antes de calcular la similitud con las etiquetas candidatas. El modelo permite clasificar una imagen contra cualquier conjunto de etiquetas proporcionado en tiempo de inferencia, devolviendo una distribución softmax sobre esas etiquetas.
 
-ClassyImg es un modelo de clasificación de imágenes zero-shot construido sobre el backbone SigLIP 2 Base (patch16-224) de Google. Lo desarrolla Lucasgitguy-co y su aportación consiste en un conjunto de 768 ganancias de características aprendidas que se aplican sobre un backbone congelado, de modo que el modelo puede ordenar una imagen frente a etiquetas candidatas arbitrarias que el usuario introduce en tiempo de inferencia. No es un modelo generativo ni un clasificador de clases fijas: es un adaptador ligero que reajusta la similitud imagen-texto del backbone original.
-
-El modelo resuelve el problema de la clasificación flexible sin reentrenamiento: las etiquetas candidatas pueden cambiar entre imágenes y cada puntuación devuelta es una cuota softmax sobre el conjunto de etiquetas proporcionado, por lo que las puntuaciones varían si cambia el conjunto candidato. Incluye además un modo de documento que combina el clasificador con IBM Granite Docling v2 2B para transcribir páginas y aplicar una regla de coincidencia textual que duplica las probabilidades relativas de las etiquetas presentes en el texto extraído.
-
-Es relevante por su enfoque minimalista: en lugar de ajustar el backbone completo, aprende ganancias acotadas por dimensión minimizando entropía cruzada contra embeddings de texto. El checkpoint incluido se entrenó en CPU sobre CIFAR-100 con una partición que retiene 20 clases completas para evaluación, y mejora ligeramente el top-1 del SigLIP 2 preentrenado (90,16 % frente a 89,22 %) a costa de un top-5 algo inferior.
+La relevancia de ClassyImg radica en su enfoque de adaptación ligera: con solo 768 parámetros ajustados sobre un backbone congelado, mejora la precisión top-1 del SigLIP 2 preentrenado en CIFAR-100 (90,16 % frente a 89,22 %) manteniendo la flexibilidad zero-shot. El modelo se publica con licencia MIT y dispone de variantes en formato GGUF y MLX, además de scripts de entrenamiento y evaluación en un repositorio de GitHub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP 2 Base (vision transformer patch16-224) con ganancias de características aprendidas |
-| Parametros totales | no disponible (el checkpoint adaptador contiene 768 ganancias; el backbone SigLIP 2 Base no se detalla en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; el modo documento decodifica hasta 2.048 tokens nuevos de DocLang) |
-| Tipos de cuantizacion | no disponible (existen variantes GGUF y MLX, sin detalle de niveles) |
-| Idiomas soportados | no disponible (las etiquetas candidatas son texto libre; el modo documento usa Granite Docling) |
+| Arquitectura | SigLIP 2 (vision-language dual encoder) con adaptación de ganancias por dimensión |
+| Parametros totales | No disponible (backbone SigLIP 2 Base congelado + 768 ganancias aprendidas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión, no de texto generativo) |
+| Tipos de cuantizacion | GGUF y MLX disponibles en repositorios derivados |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | JSON (checkpoint original), GGUF, MLX |
+| Formato de pesos | Checkpoint JSON propio (weights/classyimg.json); variantes GGUF y MLX |
 
 ## Arquitectura y entrenamiento
+ClassyImg utiliza el backbone SigLIP 2 Base patch16-224 de Google, que combina un codificador visual y un codificador textual entrenados de forma conjunta con pérdida sigmoidea. Sobre ese backbone congelado, ClassyImg aprende 768 ganancias (una por dimensión del embedding) que se aplican como reescalado de características antes de calcular la similitud entre la imagen y las etiquetas candidatas. El entrenamiento minimiza la entropía cruzada frente a los embeddings de texto, ajustando únicamente esas ganancias acotadas.
 
-La arquitectura parte de los codificadores visual y de texto de Google SigLIP 2 Base (patch16-224), que permanecen congelados. Sobre ellos se aprende un vector de 768 ganancias por dimensión que reescala las características antes del cálculo de similitud imagen-texto. El entrenamiento ajusta estas ganancias acotadas minimizando entropía cruzada contra los embeddings de texto de las clases, sin modificar los pesos del backbone.
-
-El proceso de adaptación se realizó sobre CIFAR-100 con una partición sembrada de 80 clases para entrenamiento y 20 clases completas retenidas para evaluación, con 2.560 imágenes de entrenamiento y 640 de test, ordenando las 20 candidatas no vistas para cada imagen. El checkpoint incluido se entrenó localmente en CPU con la misma partición y recuento de muestras que el trabajo por defecto en Modal (una GPU L4 con timeout de 30 minutos). El checkpoint registra las clases ajustadas y evaluadas, el número de imágenes, el dispositivo, la revisión del modelo y las puntuaciones top-1/top-5 de base y adaptado. No se documenta en la información disponible el uso de RLHF o DPO, ni el volumen de datos de preentrenamiento del backbone original.
+El conjunto de entrenamiento se construye a partir de CIFAR-100 con una partición sembrada de 80 clases para entrenamiento y 20 clases completamente reservadas para evaluación. Por defecto se usan 2.560 imágenes de entrenamiento y 640 imágenes del split de test oficial, rankeando las 20 candidatas no vistas para cada imagen de evaluación. El checkpoint incluido se entrenó localmente en CPU con la misma partición y conteos que el job de Modal por defecto (una GPU L4 con timeout de 30 minutos).
 
 ## Capacidades
-
-- Clasificación de imágenes zero-shot con etiquetas candidatas arbitrarias definidas en tiempo de predicción.
-- Puntuaciones softmax relativas al conjunto de etiquetas proporcionado (cambian si cambia el conjunto).
-- Modo documento: transcripción de páginas con IBM Granite Docling v2 2B y refuerzo de etiquetas por coincidencia textual exacta (duplica las probabilidades relativas de la etiqueta completa encontrada).
-- Ejecución en CUDA, CPU y Metal (MPS) en Apple silicon.
-- Variantes de pesos en GGUF y MLX para despliegue en distintos entornos.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto libre; es un clasificador.
+- Clasificación de imágenes zero-shot contra etiquetas arbitrarias proporcionadas en tiempo de inferencia.
+- Puntuación softmax sobre el conjunto de etiquetas candidatas, recalculada cuando cambia dicho conjunto.
+- Modo documento: integra IBM Granite Docling v2 2B para transcribir páginas (hasta 2.048 tokens nuevos de DocLang), elimina el marcado y duplica las probabilidades relativas de las etiquetas cuyo texto completo aparece en el contenido extraído.
+- Ejecución en CPU, CUDA y Metal (Apple silicon mediante `--device mps`).
+- Selección de checkpoint alternativo (`--checkpoint PATH`) o uso del baseline preentrenado (`--base`).
+- No dispone de generación de texto, tool calling, agentes ni capacidades multilingües declaradas.
 
 ## Casos de uso
-
-- Moderación y etiquetado de imágenes en pipelines: el modelo permite definir categorías en tiempo de ejecución y reordenar una imagen frente a ellas sin reentrenar, útil cuando el catálogo de etiquetas cambia con frecuencia.
-- Organización de archivos fotográficos: con etiquetas como "zorro rojo", "mapache" o "gato doméstico" se puede clasificar un lote de imágenes y agrupar por categoría usando el CLI incluido.
-- Clasificación de documentos escaneados: el modo documento transcribe la página con Granite Docling y refuerza etiquetas como "factura", "recibo" o "menú" cuando el texto aparece impreso, adecuado para triaje de documentos administrativos.
-- Prototipado rápido de clasificadores: al no requerir entrenamiento del backbone, sirve para validar un conjunto de etiquetas antes de invertir en un modelo supervisado específico.
-- Evaluación comparativa de backbones: el checkpoint registra métricas base y adaptadas, lo que permite medir la ganancia de la adaptación frente al SigLIP 2 preentrenado en un conjunto controlado.
-- Despliegue en dispositivos Apple: la variante MLX y el soporte `--device mps` permiten ejecutar la clasificación en portátiles con silicio de Apple sin GPU dedicada.
-- Investigación sobre adaptadores ligeros: el código de entrenamiento y calibración publicado permite reproducir y extender el método de ganancias acotadas sobre otros backbones.
+- Clasificación de imágenes en catálogos: el modelo permite etiquetar productos contra un conjunto de categorías definido en tiempo de ejecución, sin reentrenar, gracias a su naturaleza zero-shot.
+- Moderación de contenido visual: se pueden definir etiquetas candidatas como "contenido seguro", "violencia" o "desnudez" y obtener una distribución de probabilidad sobre ellas para cada imagen.
+- Organización de archivos fotográficos: clasificación automática de imágenes contra etiquetas como "paisaje", "retrato" o "documento", aprovechando la flexibilidad de cambiar el conjunto de etiquetas entre imágenes.
+- Procesamiento de documentos escaneados: el modo documento con Granite Docling permite extraer texto de facturas, recibos o menús y reforzar la clasificación cuando el nombre de la categoría aparece impreso en la página.
+- Investigación en adaptación ligera: el checkpoint y los scripts de entrenamiento sirven como referencia para experimentar con ajustes de bajo número de parámetros sobre backbones congelados.
+- Evaluación comparativa de modelos de visión: la partición de 20 clases reservadas de CIFAR-100 y las métricas top-1/top-5 permiten reproducir la comparación frente al baseline SigLIP 2.
+- Despliegue en dispositivos con recursos limitados: las variantes GGUF y MLX facilitan la ejecución en entornos con restricciones de memoria o en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 640 imágenes de CIFAR-100, ordenando las 20 categorías retenidas no vistas durante el ajuste:
-
 | Modelo | Top-1 | Top-5 |
 |---|---:|---:|
-| SigLIP 2 preentrenado | 89,22 % | 99,38 % |
+| Pretrained SigLIP 2 | 89,22 % | 99,38 % |
 | ClassyImg | 90,16 % | 98,91 % |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no tratarse de un modelo de lenguaje.
+Datos declarados por el autor en el model-index (no verificados), evaluados sobre CIFAR-100 con 640 imágenes y 20 clases reservadas. ClassyImg mejora la precisión top-1 en 0,94 puntos porcentuales respecto al baseline, mientras que la top-5 desciende 0,47 puntos.
 
 ## Requisitos de hardware
-
-- El backbone SigLIP 2 Base es un modelo de visión de tamaño moderado; el adaptador añade solo 768 ganancias, por lo que el coste adicional es despreciable.
-- Entrenamiento de referencia: una GPU L4 con timeout de 30 minutos en Modal; también se entrenó en CPU.
-- El modo documento requiere descargar el peso de Granite Docling v2 2B (5,37 GB en un único archivo), lo que condiciona el espacio en disco y el sistema de archivos (evitar FAT32).
-- Despliegue: CLI de Python 3.12 con dependencias del repositorio; soporte de CUDA, CPU y Metal (MPS). Existen variantes GGUF y MLX, lo que abre la puerta a llama.cpp y al ecosistema MLX, aunque la información no detalla los comandos de despliegue.
-- VRAM y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de SigLIP 2 Base (backbone de tamaño base) el consumo es moderado y compatible con GPU de consumo.
+- GPU recomendadas: el entrenamiento por defecto usa una NVIDIA L4 en Modal; la inferencia funciona en CUDA, CPU y Metal (Apple silicon).
+- Cabe en GPU de consumo: sí, el backbone es de tamaño base y el checkpoint adicional son 768 ganancias.
+- Opciones de despliegue: script Python propio (`python -m classyimg`), variantes GGUF y MLX publicadas en repositorios derivados.
+- Latencia y throughput: no disponibles.
+- Nota de almacenamiento: el modo documento descarga un archivo de pesos de Granite de 5,37 GB, que supera el límite de FAT32; se recomienda caché en APFS o exFAT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ClassyImg | Adaptador sobre SigLIP 2 Base | Imagen + etiquetas libres; documento hasta 2.048 tokens | Top-1 90,16 % / Top-5 98,91 % en CIFAR-100 (20 clases retenidas) | MIT | Hugging Face (original, GGUF, MLX) |
-| google/siglip2-base-patch16-224 | Modelo base zero-shot | Imagen + texto | Top-1 89,22 % / Top-5 99,38 % en la misma evaluación | no disponible en la información | Hugging Face |
-| IBM Granite Docling v2 2B | Modelo de transcripción de documentos | Hasta 2.048 tokens nuevos de DocLang | no disponible | no disponible en la información | Hugging Face |
+| ClassyImg | Backbone SigLIP 2 Base + 768 ganancias | No aplica | Top-1 90,16 % en CIFAR-100 (20 clases) | MIT | Hugging Face (original, GGUF, MLX) |
+| SigLIP 2 Base (google/siglip2-base-patch16-224) | Backbone base | No aplica | Top-1 89,22 % en la misma evaluación | No disponible en la información | Hugging Face |
+| IBM Granite Docling v2 2B | 2B | No disponible | No disponible | No disponible en la información | Hugging Face (usado en modo documento) |
 
-No se dispone de datos de otros clasificadores zero-shot comparables en la información proporcionada.
+La comparativa directa con otros modelos de clasificación zero-shot (como CLIP o SigLIP en otras variantes) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Las puntuaciones son cuotas softmax relativas al conjunto de etiquetas proporcionado; no son probabilidades absolutas y cambian al modificar el conjunto candidato.
-- La regla de refuerzo en modo documento depende de coincidencia textual exacta: una paráfrasis o un error de OCR puede impedir la coincidencia.
-- El modo documento requiere una imagen de página renderizada para PDF y la descarga del peso de Granite Docling (5,37 GB), que excede el límite de archivo de FAT32.
-- La adaptación se validó sobre CIFAR-100 con 20 clases retenidas; el comportamiento en dominios distintos (documentos, imágenes médicas, etc.) no está documentado.
-- Riesgo de alucinación en la transcripción de documentos atribuible al modelo Granite Docling, no al clasificador.
-- No se documentan sesgos conocidos ni limitaciones idiomáticas en la información disponible.
-- Licencia MIT, que permite uso comercial, pero conviene verificar las licencias de los componentes subyacentes (SigLIP 2 y Granite Docling) antes de producción.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados.
+- La evaluación se limita a CIFAR-100 con 20 clases reservadas y 640 imágenes, lo que restringe la generalización de las métricas a otros dominios.
+- El modo documento depende de una regla fija de coincidencia de texto: las paráfrasis o errores de OCR pueden impedir que se refuerce la etiqueta correcta.
+- Las puntuaciones softmax dependen del conjunto de etiquetas candidatas y cambian cuando este cambia, por lo que no son comparables entre conjuntos distintos.
+- No se declaran idiomas soportados ni capacidades multilingües.
+- La partición de clases reservadas se aplica solo a la etapa de adaptación de ClassyImg; SigLIP 2 tiene sus propios datos de preentrenamiento.
+- El archivo de pesos de Granite para el modo documento (5,37 GB) no cabe en volúmenes FAT32.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar las licencias de los componentes base (SigLIP 2 y Granite Docling), no detalladas en la información disponible.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/ClassyImg
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/ClassyImg-GGUF
 - Variante MLX: https://huggingface.co/Lucasgitguy-co/ClassyImg-MLX
-- Modelo base: https://huggingface.co/google/siglip2-base-patch16-224
-- IBM Granite Docling v2 2B: https://huggingface.co/ibm-granite/granite-docling-v2-2b
-- Dataset CIFAR-100: https://huggingface.co/datasets/uoft-cs/cifar100
-- Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/classyimg
+- Repositorio de código, entrenamiento y evaluación: https://github.com/Gitguy268/classyimg
 - Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Modelo base SigLIP 2: https://huggingface.co/google/siglip2-base-patch16-224
+- Modelo Granite Docling v2 2B: https://huggingface.co/ibm-granite/granite-docling-v2-2b
+- Dataset CIFAR-100: https://huggingface.co/datasets/uoft-cs/cifar100

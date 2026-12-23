@@ -2,101 +2,109 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF es una distribucion de cuantizaciones GGUF de un modelo derivado de la familia Qwen4, con arquitectura Mixture of Experts (MoE) y 35 000 millones de parametros totales con 3 000 millones activos, segun la nomenclatura del identificador. Lo publica el usuario CreeJee a partir de una cadena de fusiones sobre ukisai/Swift-Qwen4-35B-A3B, que a su vez combina variantes "Heretic" (refusals ortogonalizados), correcciones de fuga multilingue (langleak-fix y Multilingual-Fix v3.2) y cuantizaciones GSQ-RCO y Unsloth Dynamic.
+Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF es una distribución de cuantizaciones GGUF del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, publicado por el usuario CreeJee. El paquete agrupa nueve niveles de cuantización pre-fusionados (cuatro GSQ-RCO y cinco Unsloth Dynamic), un proyector multimodal `mmproj-BF16.gguf` para visión y una LoRA independiente de 190,4 MiB para aplicar el efecto "Heretic" sobre otras variantes.
 
-El modelo resuelve dos problemas practicos: por un lado, ofrece una version con las negativas de seguridad incorporadas sustancialmente reducidas o eliminadas (mediante proyecciones ortogonalizadas en las capas 18 a 39, sin tocar los expertos enrutados); por otro, corrige fugas de idioma detectadas en variantes anteriores mediante LoRAs especificas y un ajuste de lm_head. Ademas, incluye capacidad multimodal de vision mediante un proyector mmproj-BF16 y drafters de decodificacion especulativa (DFlash2) para acelerar la inferencia.
+La relevancia de este repositorio radica en que combina en un único punto de descarga tres modificaciones sobre el modelo base: la ortogonalización de rechazos "Heretic v3" (abliterated/uncensored), el parche `langleak-fix` de Baguvics y el `Multilingual-Fix v3.2` de LPFchan, todo fusionado en FP32 desde BF16 puro. Además, incorpora drafters de decodificación especulativa (`DFlash2`) y cuantizaciones dinámicas de Unsloth, lo que permite ejecutar un MoE de 35B en GPUs de consumo con 24 GB de VRAM o en configuraciones de servidor con 32-48 GB.
 
-Es relevante ahora porque agrupa en un unico repositorio nueve niveles de cuantizacion pre-fusionados (desde 23,91 GiB hasta 56,90 GiB), con verificacion SHA-256 de tensores y opciones que cubren desde GPUs de 16 GB hasta configuraciones de 64 GB o superiores, todo bajo licencia Apache 2.0.
+El modelo está orientado a investigación, evaluación de alineamiento y escritura creativa sin restricciones de rechazo, y se distribuye bajo licencia Apache 2.0. El repositorio ocupa 283,7 GB y acumula 34.104 descargas y 5 "likes" en Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) |
-| Parametros totales | 35B (segun nomenclatura del modelo; recuento no verificado) |
-| Parametros activos | 3B (segun nomenclatura del modelo; recuento no verificado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GSQ-RCO (IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S), Unsloth Dynamic (UD-IQ4_XS, UD-Q4_K_XL, UD-Q5_K_XL, UD-Q6_K_XL, UD-Q8_K_XL) y UD-Q5_K_M |
-| Idiomas soportados | no disponible (incluye correcciones multilingues y menciona coreano en tags) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), con expertos compartidos y enrutados; soporte multimodal (image-text-to-text) vía proyector `mmproj` |
+| Parámetros totales | 35.000 millones (según el nombre del modelo; recuento no verificado por el autor del repositorio) |
+| Parámetros activos | 3.000 millones (según el nombre del modelo; no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GSQ-RCO: `IQ2_S`, `Q2_K_XL`, `IQ3_XXS`, `IQ3_S`; Unsloth Dynamic: `UD-IQ4_XS`, `UD-Q4_K_XL`, `UD-Q5_K_XL`, `UD-Q5_K_M`, `UD-Q6_K_XL`, `UD-Q8_K_XL`; proyector de visión `mmproj-BF16`; LoRA Heretic en GGUF (190,4 MiB) |
+| Idiomas soportados | No disponibles en la información proporcionada (etiquetas mencionan `multilingual-fix` y `korean`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (shards de 2 partes + mmproj-BF16 + LoRA standalone) |
+| Formato de pesos | GGUF (llama.cpp, LM Studio, Ollama) |
+
+Tabla de tamaños por nivel de cuantización (según la model card):
+
+| Nivel | Shard 1 | Shard 2 (PLE) | Total | Nota |
+|---|---:|---:|---:|---|
+| GSQ-RCO-IQ2_S | 13,19 GiB | IQ4_NL 10,73 GiB | 23,91 GiB | 2,75 bpw |
+| GSQ-RCO-Q2_K_XL | 14,12 GiB | IQ4_NL 10,73 GiB | 24,85 GiB | 3,00 bpw |
+| GSQ-RCO-IQ3_XXS | 15,08 GiB | IQ4_NL 10,73 GiB | 25,81 GiB | 3,25 bpw |
+| GSQ-RCO-IQ3_S | 16,02 GiB | IQ4_NL 10,73 GiB | 26,75 GiB | 3,50 bpw |
+| UD-IQ4_XS | 19,49 GiB | IQ4_NL 10,73 GiB | 30,21 GiB | 4 bits ligero |
+| UD-Q4_K_XL | 23,14 GiB | IQ4_NL 10,73 GiB | 33,87 GiB | 4 bits "daily driver" |
+| UD-Q5_K_XL | 25,93 GiB | Q5_1 14,31 GiB | 40,23 GiB | 5 bits + PLE Q5_1 |
+| UD-Q6_K_XL | 28,36 GiB | Q8_0 20,27 GiB | 48,63 GiB | 6 bits + PLE Q8_0 |
+| UD-Q8_K_XL | 36,63 GiB | Q8_0 20,27 GiB | 56,90 GiB | 8 bits + BF16 `shexp` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con expertos enrutados y expertos compartidos (shared experts), segun se deduce de la verificacion que menciona 22 tensores BF16 y 22 Q8_0 de shared experts en el tier UD-Q8_K_XL. El modelo base es una fusion de varias lineas: Swift-Qwen4-35B-A3B de ukisai, la variante Uncensored-Heretic de OS-Software (44 tensores de proyeccion BF16 ortogonalizados en las capas 18 a 39, sin tocar los 40 expertos enrutados), la correccion langleak-fix de Baguvics (scale=1.0) y la correccion Multilingual-Fix v3.2 de LPFchan (rank=37, scale=0.80 sobre lm_head). La fusion se realiza en una sola pasada FP32 desde BF16 puro.
+El modelo base es un Qwen4-35B-A3B, un transformer de mezcla de expertos con aproximadamente 35.000 millones de parámetros totales de los que unos 3.000 millones se activan por token. La model card no detalla el número de capas, la dimensión oculta ni el número exacto de expertos enrutados, pero sí indica que la ortogonalización "Heretic v3" afecta a 44 tensores de proyección BF16 en las capas 18 a 39 y no toca ninguno de los 40 expertos enrutados (`0 / 40`). El modelo incluye además expertos compartidos (`shexp`), que en el nivel `UD-Q8_K_XL` se conservan en BF16 (22 tensores BF16 y 22 Q8_0).
 
-La innovacion tecnica destacable es la ortogonalizacion de rechazos ("abliteration" o enfoque Heretic v3) aplicada solo a proyecciones de atencion, no a los expertos, lo que preserva capacidad mientras reduce las negativas de seguridad. Ademas, el repositorio incluye drafters de decodificacion especulativa DFlash2 (dflash-Qwen4-35B-A3B-Q8_0.gguf de 431 MB y Q4_K_M de 240 MB) bajo la carpeta MTP, y un LoRA standalone de 190,4 MiB aplicable con --lora sobre tiers limpios adicionales. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La fusión se realizó en una sola pasada en FP32 a partir de BF16 puro, combinando tres contribuciones: `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic` (ortogonalización de rechazos), `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` (parche de fuga de idioma, `scale=1.0`) y `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` (v3.2, `rank=37`, `scale=0.80` sobre `lm_head`). El repositorio incluye verificación de integridad: las nueve variantes pasaron comprobaciones de coseno T1 (`>= 0,997054`), verificación SHA-256 de 44/44 tensores Q8_0/BF16 frente al payload puro BF16 fusionado en FP32 y validación de split de 912 tensores.
+
+Como innovación técnica destacable, el paquete incorpora drafters de decodificación especulativa `DFlash2` bajo el directorio `MTP/`: `dflash-Qwen4-35B-A3B-Q8_0.gguf` (431 MB) y `dflash-Qwen4-35B-A3B-Q4_K_M.gguf` (240 MB). No se especifican en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo conversacional.
-- Capacidad multimodal de vision: pipeline image-text-to-text con proyector mmproj-BF16.gguf (0,84 GiB).
-- Soporte multilingue mejorado mediante LoRA Multilingual-Fix v3.2 y correccion de fuga de idioma (langleak-fix); los tags mencionan coreano de forma explicita.
-- Decodificacion especulativa mediante drafters DFlash2 incluidos en el repositorio.
-- Modo sin censura ("uncensored" / "abliterated"): las negativas de seguridad incorporadas estan sustancialmente reducidas o eliminadas.
-- Compatibilidad con llama.cpp, LM Studio y Ollama segun los tags del repositorio.
-- Soporte de LoRA externo via --lora para aplicar el componente Heretic sobre otros tiers.
-- No se documenta de forma explicita soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generación de texto y razonamiento en modo conversacional multi-turno.
+- Capacidad multimodal image-text-to-text mediante el proyector `mmproj-BF16.gguf` (0,84 GiB).
+- Soporte de decodificación especulativa con drafters `DFlash2` incluidos en el repositorio.
+- Modificaciones multilingües (`Multilingual-Fix v3.2`) y corrección de fuga de idioma (`langleak-fix`), con etiqueta específica para coreano.
+- Ortogonalización de rechazos ("Heretic v3") que reduce o elimina las negativas de seguridad integradas.
+- Compatibilidad con llama.cpp, LM Studio y Ollama por el formato GGUF.
+- Capacidad de aplicar la LoRA Heretic de forma independiente (`--lora`) sobre otras variantes "Clean" como `UD-Q4_K_M`.
+- No se documentan en la información disponible capacidades de tool calling, function calling ni razonamiento agéntico multi-paso.
 
 ## Casos de uso
 
-- Evaluacion de alineacion y seguridad: el modelo permite estudiar el efecto de la ortogonalizacion de rechazos en las capas 18 a 39 comparando el comportamiento con el modelo base limpio, gracias a que los expertos enrutados no se modifican.
-- Escritura creativa sin restricciones: para generacion literaria o guiones donde las negativas de seguridad estandar interrumpen el flujo, con la advertencia de que el usuario asume la responsabilidad de las salidas.
-- Investigacion multilingue: la correccion Multilingual-Fix v3.2 sobre lm_head y el langleak-fix permiten estudiar fugas de idioma en modelos MoE y validar mejoras en coreano y otros idiomas.
-- Despliegue local en GPU de consumo: los tiers GSQ-RCO IQ3_XXS (25,81 GiB) e IQ3_S (26,75 GiB) estan pensados para GPUs de 16 GB con descarga parcial o configuraciones de 24 GB, usando llama.cpp u Ollama.
-- Procesamiento de imagenes con texto: el proyector mmproj-BF16 habilita tareas de descripcion de imagenes, VQA y extraccion de informacion visual en pipelines locales.
-- Aceleracion de inferencia en produccion: los drafters DFlash2 permiten decodificacion especulativa en llama.cpp para reducir latencia en generacion autoregresiva.
-- Experimentacion con cuantizaciones extremas: los tiers IQ2_S (2,75 bpw) y Q2_K_XL (3,00 bpw) sirven para medir la degradacion de calidad en MoE con expertos calibrados a muy baja precision.
+- Investigación de alineamiento y evaluación de seguridad: el modelo permite estudiar cómo la ortogonalización de rechazos afecta al comportamiento del modelo en prompts sensibles, comparando las variantes Heretic con las versiones base sin modificar.
+- Escritura creativa sin restricciones: útil para generar narrativa, diálogos o guiones donde los rechazos automáticos del modelo base interrumpen el flujo creativo; el nivel `UD-Q4_K_XL` ofrece el mejor equilibrio calidad/tamaño para uso diario en una GPU de 24 GB.
+- Experimentación local en GPUs de consumo: los niveles GSQ-RCO `IQ3_XXS` (25,81 GiB) e `IQ3_S` (26,75 GiB) permiten ejecutar el MoE en GPUs de 16-24 GB con cuantización agresiva, mientras que `UD-Q4_K_XL` (33,87 GiB) es la opción recomendada para 24 GB o más de VRAM.
+- Análisis de imágenes con modelos abiertos: mediante `mmproj-BF16.gguf` y `-mm`, el modelo puede describir imágenes, extraer texto o responder preguntas visuales en un entorno local sin dependencias de API.
+- Evaluación de cuantizaciones dinámicas: el repositorio sirve como banco de pruebas para comparar GSQ-RCO frente a Unsloth Dynamic en términos de perplejidad y calidad percibida, dado que cada nivel incluye hashes SHA-256 verificables.
+- Despliegue con decodificación especulativa: los drafters `DFlash2` permiten reducir la latencia en inferencia local con llama.cpp, útil para prototipos interactivos donde el throughput importa.
+- Ajuste fino posterior: la LoRA Heretic independiente de 190,4 MiB puede aplicarse sobre otras variantes del modelo base para reproducir el efecto uncensored sin descargar el paquete completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye una imagen de graficas (assets/plots/Qwen4-35B-A3B-benchmarks_bars.png) pero no se proporcionan los valores numericos en el texto.
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card incluye una imagen de gráfico (`assets/plots/Qwen4-35B-A3B-benchmarks_bars.png`) pero no se proporcionan los valores concretos en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun tier (bundle total indicado por el autor):
-  - GSQ-RCO-IQ2_S: 23,91 GiB
-  - GSQ-RCO-Q2_K_XL: 24,85 GiB
-  - GSQ-RCO-IQ3_XXS: 25,81 GiB (punto dulce para GPU de 16 GB segun el autor)
-  - GSQ-RCO-IQ3_S: 26,75 GiB
-  - UD-IQ4_XS: 30,21 GiB
-  - UD-Q4_K_XL: 33,87 GiB (recomendado para 24 GB+ de VRAM)
-  - UD-Q5_K_XL: 40,23 GiB (para 32 GB de VRAM)
-  - UD-Q6_K_XL: 48,63 GiB
-  - UD-Q8_K_XL: 56,90 GiB
-- Proyector de vision mmproj-BF16: 0,84 GiB adicionales.
-- Drafters DFlash2: 431 MB (Q8_0) o 240 MB (Q4_K_M) adicionales.
-- GPU recomendadas: no se especifican modelos concretos; por tamano, los tiers bajos encajan en RTX 4090 (24 GB) con offload parcial, y los tiers altos requieren A100 80 GB, H100 o configuraciones multi-GPU.
-- Cabe en GPU de consumo: si, los tiers GSQ-RCO IQ2_S a IQ3_S en GPUs de 24 GB con descarga parcial; el autor menciona 16 GB como objetivo para IQ3_XXS.
-- Opciones de despliegue: llama.cpp, LM Studio y Ollama (segun tags); el formato GGUF es compatible con vLLM y TGI mediante conversores, aunque no se documenta en la ficha.
-- Latencia y throughput: no disponibles; los drafters DFlash2 estan orientados a reducir latencia mediante decodificacion especulativa.
+- VRAM estimada para inferencia: entre 24 GiB (GSQ-RCO-IQ2_S, 23,91 GiB) y 57 GiB (UD-Q8_K_XL, 56,90 GiB) según el nivel elegido, más el proyector de visión (0,84 GiB) si se usa multimodalidad.
+- GPU recomendadas: para 24 GB de VRAM, `UD-Q4_K_XL` (33,87 GiB, con offload parcial) o `GSQ-RCO-IQ3_XXS` (25,81 GiB); para 32 GB, `UD-Q5_K_XL` (40,23 GiB, con offload); para 48 GB o más, `UD-Q6_K_XL` (48,63 GiB); para servidores con 64 GB o más, `UD-Q8_K_XL` (56,90 GiB).
+- Cabe en GPU de consumo: sí, en GPUs de 24 GB como la RTX 4090 con los niveles GSQ-RCO (IQ2_S a IQ3_S) y con `UD-Q4_K_XL` si se permite offload a RAM del sistema.
+- Opciones de despliegue: llama.cpp (soporte nativo GGUF y `--lora`), LM Studio, Ollama; el formato GGUF es compatible con estas herramientas según las etiquetas del repositorio.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la decodificación especulativa con `DFlash2` está pensada para mejorar la latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | 9 tiers GGUF, uncensored, vision, drafters DFlash2 |
-| ukisai/Swift-Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | no disponible | Base limpia sin componente Heretic; origen de los tiers Unsloth Dynamic |
-| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B totales / 3B activos | no disponible | no disponible | Variante Heretic v3 sin las correcciones multilingues ni langleak-fix |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | no disponible | Cuantizaciones GSQ-RCO de baja precision; origen de los tiers GSQ de este repo |
+| Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF | 35B totales / 3B activos (no verificado) | No disponible | Apache 2.0 | GGUF en Hugging Face |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B / 3B (no verificado) | No disponible | No disponible | Base del merge; disponible en HF |
+| ukisai/Swift-Qwen4-35B-A3B | 35B / 3B (no verificado) | No disponible | No disponible | Base del merge; disponible en HF |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B / 3B (no verificado) | No disponible | No disponible | Base de los niveles GSQ-RCO; disponible en HF |
+
+No se dispone de datos de rendimiento comparativo en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: las negativas de seguridad incorporadas estan sustancialmente reducidas o eliminadas; el autor lo distribuye "AS IS" solo para investigacion, evaluacion de alineacion, escritura creativa y experimentacion local controlada.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que permitan estimar la degradacion respecto al modelo base.
-- Los tiers de muy baja precision (IQ2_S a 2,75 bpw, Q2_K_XL a 3,00 bpw) pueden degradar notablemente la calidad en tareas de razonamiento y codigo.
-- Longitud de contexto e idiomas soportados no documentados; la correccion multilingue se centra en fugas de idioma, no garantiza cobertura completa.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado por una variante uncensored puede incumplir politicas de proveedores o normativas locales; la responsabilidad recae en el usuario.
-- El recuento de parametros no esta verificado por Hugging Face; el tamano de pesos y la VRAM deben inferirse de los tamanos de shard indicados, no del identificador.
-- El repositorio pesa 283,7 GB en total por incluir los nueve tiers; descargar solo el tier necesario.
-- No se documenta soporte explicito de tool calling ni de agentes multi-paso.
+- El modelo incorpora ortogonalización de rechazos ("Heretic v3") que reduce o elimina sustancialmente las negativas de seguridad integradas; el autor lo distribuye estrictamente "AS IS" para investigación, evaluación de alineamiento, escritura creativa y experimentación local controlada, y el usuario asume la responsabilidad total sobre las salidas.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- No se especifican sesgos conocidos ni limitaciones de contexto o idioma más allá de las etiquetas `multilingual-fix` y `korean`.
+- La licencia Apache 2.0 permite uso comercial, pero las modificaciones uncensored pueden entrar en conflicto con políticas de uso aceptable de plataformas de despliegue; conviene revisar los términos de cada proveedor.
+- El recuento de parámetros (35B/3B) no está verificado por el autor del repositorio y procede del nombre del modelo; no debe inferirse VRAM a partir de él sin comprobar los tamaños reales de los ficheros.
+- El repositorio ocupa 283,7 GB; descargar todos los niveles no es necesario y conviene seleccionar solo el tier adecuado al hardware.
+- Los datos de entrenamiento del modelo base no están documentados en la información proporcionada, lo que limita la evaluación de sesgos y de calidad multilingüe.
+- La fusión de LoRAs (langleak-fix y Multilingual-Fix v3.2) puede introducir regresiones no documentadas en tareas específicas; se recomienda validar con pruebas propias antes de usar en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF
-- Modelo base principal: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Variante Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- Base GGUF: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
-- Base GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Repositorio Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF
+- Modelo base Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo base Swift GGUF: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+- Modelo base Swift GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo base GSQ-RCO GGUF: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
 - LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA

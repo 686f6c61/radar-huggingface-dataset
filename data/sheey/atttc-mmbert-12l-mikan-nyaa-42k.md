@@ -2,95 +2,92 @@
 
 ## Resumen
 
-`atttc-mmbert-12l-mikan-nyaa-42k` es un modelo de clasificación de tokens (NER) en la tarea de análisis de títulos de torrents de anime, orientado a las fuentes Mikan y Nyaa. Lo publica el usuario `sheey` en Hugging Face bajo licencia MIT y se deriva de `jhu-clsp/mmBERT-small` mediante poda de vocabulario, poda estructurada de profundidad y destilación de conocimiento desde un profesor `mmBERT-base` con vocabulario podado. El resultado es un backbone ModernBERT de 12 capas con 30,60 millones de parámetros y un tokenizador BPE de 19.328 tokens, con un paquete total de 30,3 MB en formato ONNX cuantizado a INT8 dinámico (QUInt8) más el tokenizador.
+`atttc-mmbert-12l-mikan-nyaa-42k` es un modelo de clasificación de tokens (NER) desarrollado por el usuario de Hugging Face `sheey`, diseñado específicamente para extraer campos estructurados de títulos de torrents de anime en los trackers Mikan y Nyaa. El modelo parte de `jhu-clsp/mmBERT-small` (una variante multilingüe de ModernBERT) y se ha comprimido mediante poda de vocabulario, poda estructurada de profundidad y destilación de conocimiento con estudiante ruidoso regularizado, hasta alcanzar 30,6 millones de parámetros y un paquete de 30,3 MB con cuantización INT8.
 
-El modelo resuelve la extracción estructurada de entidades (nombre de serie, episodio, grupo de fansub, resolución, códec, subtítulos, etc.) a partir de títulos crudos de torrents de anime, un dominio con ruido ortográfico, mezcla de idiomas (chino, inglés y japonés) y convenciones de nomenclatura muy específicas. Su relevancia práctica está en que consigue un rendimiento superior al de su alternativa DistilBERT (97/100 frente a 91/100 en el benchmark duro de 100 títulos) con un paquete 4,35 veces más pequeño, lo que facilita el despliegue en CPU y en servicios escritos en Go.
+Su relevancia radica en que sustituye a un DistilBERT de 135 M de parámetros con un modelo 4,35 veces más pequeño que, según la model card, mejora el rendimiento: 97/100 títulos exactos y 99,77 % de Span F1 en un benchmark duro de 100 títulos, frente a 91/100 y 98,86 % del DistilBERT anterior. Está pensado para despliegue en CPU con ONNX Runtime y enlazado desde Go, con una pérdida por cuantización INT8 prácticamente nula (-0,00005 F1).
 
-La model card destaca además una fidelidad de ida y vuelta BIO del 100,0000% (41.747/41.747) y cero tokens `[UNK]` gracias a un pre-tokenizador que aísla espacios, dígitos, puntuación y caracteres CJK/kana con respaldo de bytes UTF-8.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (mmBERT-small) podado a 12 capas; RoPE + GeGLU + atención alterna global/local |
-| Parámetros totales | 30.596.773 (30,60 M) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | ModernBERT (mmBERT) con 12 capas, d_model=384, intermediate=1152, 6 cabezas, RoPE + GeGLU y atención alternante global/local |
+| Parametros totales | 30.596.773 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | INT8 dinámico (QUInt8) en ONNX; checkpoint FP32 en safetensors |
-| Idiomas soportados | Chino (zh), inglés (en), japonés (ja) |
+| Tipos de cuantizacion | INT8 dinámico (QUInt8, opset 17, IR 8) en ONNX; checkpoint FP32 en safetensors |
+| Idiomas soportados | zh, en, ja |
 | Licencia | MIT |
-| Formato de pesos | `model-int8.onnx` (opset 17, IR 8, cabeza clasificadora en FP32), `model.safetensors`, `tokenizer.json` |
-
-Detalles adicionales de arquitectura: `d_model=384`, `intermediate=1152`, `heads=6`, capas conservadas `[0, 2, 3, 6, 8, 9, 12, 14, 15, 18, 20, 21]`. Vocabulario podado de 256.000 tokens (Gemma-2 BPE original de mmBERT) a 19.328 tokens, con `<pad>=0` y segmentación exacta de embeddings preentrenados.
+| Formato de pesos | safetensors (PyTorch/Transformers), ONNX (model-int8.onnx), tokenizer.json (Rust tokenizers BPE) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer encoder ModernBERT derivado de `jhu-clsp/mmBERT-small`. Se aplicó una poda estructurada de profundidad que reduce la red a 12 capas de las originales, conservando las capas `[0, 2, 3, 6, 8, 9, 12, 14, 15, 18, 20, 21]`. La arquitectura mantiene RoPE, activación GeGLU y atención alterna entre global y local. El tokenizador es un BPE de Rust (`tokenizers`, compatible con `daulet/tokenizers`) con vocabulario podado a 19.328 tokens y un pre-tokenizador que aísla espacios, dígitos, puntuación y CJK/kana, con respaldo de bytes UTF-8 que elimina los tokens `[UNK]` y los problemas de fusión de límites de WordPiece (como `2nd`/`4th`/`EAC32`).
+El backbone es un ModernBERT de 12 capas obtenido por poda estructurada de profundidad desde `jhu-clsp/mmBERT-small`, conservando las capas sintácticas inferiores `[0, 1, 2, 3]` y las capas `[5, 6, 9, 12, 15, 18, 20, 21]`. El vocabulario original de 256.000 tokens BPE (Gemma-2) se podó a 19.328 tokens mediante recorte exacto de embeddings preentrenados, con `<pad>=0`. El pre-tokenizador aísla espacios, dígitos, puntuación y CJK/Kana, con fallback a bytes UTF-8, lo que según la model card elimina tokens `[UNK]` y logra un 100 % de fidelidad en el round-trip BIO (41.747/41.747), corrigiendo errores de fusión de fronteras típicos de WordPiece.
 
-El entrenamiento se realizó por destilación de conocimiento desde un profesor `jhu-clsp/mmBERT-base` con vocabulario podado (22 capas x 768, 125,8 M de parámetros, F1 FP32 de validación 0,99624 y 97/100 en Benchmark-100). La función de pérdida combina `0.3 * CE + 0.6 * T^2 * KL(T=2.0) + 0.1 * (1 - cos(Proj(H_s), H_t))`. El conjunto de entrenamiento tiene 41.647 muestras reales y sintéticas verificadas con `muse-ember-1.1`, con solapamiento estrictamente nulo respecto a `benchmark_100`.
+El entrenamiento se realizó por destilación de conocimiento desde un profesor `jhu-clsp/mmBERT-base` podado en vocabulario (22 capas × 768, 125,8 M de parámetros, F1 INT8 de validación 0,99544). La función de pérdida combina `0.3 * CE_ls + 0.6 * T^2 * KL(T=2.0) + 0.1 * (1 - cos(Proj(H_s), H_t))`, con regularización consistente en dropout de embedding/atención/MLP de 0,10, dropout de clasificador de 0,15, 10 % de dropout de tokens `<mask>` en el estudiante (el profesor ve entradas limpias), label smoothing de 0,05 y weight decay de 0,05. El conjunto de entrenamiento son 41.647 muestras reales y sintéticas verificadas con `muse-ember-1.1` y limpiadas por etiqueta de idioma, sin solapamiento con el benchmark de 100 títulos.
 
 ## Capacidades
 
-- Clasificación de tokens (NER) sobre títulos de torrents de anime de Mikan y Nyaa, con etiquetado BIO.
-- Extracción de entidades propias del dominio: título de serie, número de episodio, grupo de fansub, resolución, códec de vídeo/audio, tipo de subtítulo y etiquetas de versión.
-- Soporte multilingüe para chino, inglés y japonés en el mismo texto (títulos que mezclan los tres idiomas).
-- Robustez ante ruido ortográfico y convenciones de nomenclatura de fansub, con fidelidad BIO de ida y vuelta del 100,0000%.
-- Inferencia en CPU mediante ONNX Runtime con cuantización INT8 dinámica.
-- Integración con servicios en Go mediante el tokenizador de Rust (`daulet/tokenizers`).
-- No dispone de generación de texto, tool calling, modo de razonamiento ni capacidades de visión o audio: es un modelo exclusivamente de etiquetado de tokens.
+- Clasificación de tokens (NER) orientada a extracción de campos de títulos de torrents de anime: nombre de serie, episodio, grupo de fansub, resolución, códec, contenedor, idioma de subtítulos, etc.
+- Salida en formato BIO con fidelidad completa de round-trip (100 % en 41.747 casos).
+- Multilingüe en chino, inglés y japonés, con manejo correcto de CJK y kana.
+- Tokenizador compatible con Go (`daulet/tokenizers`) y con Hugging Face `tokenizers`.
+- Inferencia en CPU con ONNX Runtime; no requiere GPU.
+- No incluye generación de texto, tool calling, razonamiento multi-paso ni capacidades de visión o audio: es un modelo discriminativo de etiquetado de secuencias.
 
 ## Casos de uso
 
-- Indexación y catalogación de torrents de anime: el modelo etiqueta cada token del título y permite poblar una base de datos estructurada con serie, episodio, fansub y calidad sin expresiones regulares frágiles; es adecuado porque el dominio de títulos es muy ruidoso y el modelo está entrenado específicamente sobre él.
-- Automatización de descargas en clientes tipo qBittorrent o Transmission: al recibir un `.torrent` o un enlace magnet, se ejecuta la inferencia en CPU (9,22 ms por título en latencia 1x) para decidir carpeta destino, renombrado y reglas de organización.
-- Construcción de feeds personalizados y notificaciones: un scraper de Nyaa o Mikan puede clasificar cada título nuevo en lotes de 8 (7,74 ms por lote en CPU) y filtrar por serie o grupo de fansub antes de notificar al usuario.
-- Servicio backend en Go de bajo consumo: el paquete de 30,3 MB (29,7 MB de ONNX + 0,64 MB de tokenizador) y la compatibilidad con `daulet/tokenizers` permiten incrustar el modelo en un binario o contenedor pequeño sin dependencias de Python.
-- Limpieza y normalización de bibliotecas existentes: procesar títulos ya descargados para detectar duplicados, episodios faltantes o errores de etiquetado y proponer renombrados consistentes.
-- Extracción de metadatos para motores de búsqueda especializados: generar campos estructurados indexables (resolución, códec, subtítulos) que habilitan búsquedas facetadas sobre un catálogo de torrents.
-- Validación de pipelines de datos: usar el benchmark de 100 títulos como prueba de regresión en CI para detectar degradaciones tras cambios en el tokenizador o en el preprocesado.
+- Indexación y catalogación de torrents de anime: el modelo etiqueta cada token del título y permite extraer automáticamente serie, episodio, grupo y calidad para poblar una base de datos de catálogo sin intervención manual.
+- Renombrado automático de ficheros descargados: integrado en un pipeline en Go, procesa el nombre del fichero o del torrent y genera un nombre normalizado y consistente antes de moverlo a la biblioteca.
+- Deduplicación y agrupación de releases: al extraer campos estructurados se pueden agrupar versiones del mismo episodio (distintos grupos, resoluciones o códecs) y detectar duplicados.
+- Filtrado y alertas personalizadas: un usuario que solo quiera releases en 1080p con subtítulos en español puede clasificar cada torrent entrante y descartar los que no cumplan.
+- Motor de búsqueda facetada sobre trackers: los campos extraídos alimentan filtros por episodio, grupo, resolución o idioma en una interfaz de búsqueda propia.
+- Clasificación en lote de grandes volúmenes de títulos: con 7,76 ms por lote de 8 en CPU, un único núcleo puede procesar decenas de miles de títulos por minuto, lo que lo hace apto para rastrear listados completos de Mikan o Nyaa periódicamente.
+- Servicio ligero embebido en un binario Go: el paquete de 30,3 MB (modelo ONNX de 29,7 MB + tokenizador de 0,64 MB) se distribuye junto con la aplicación sin dependencias pesadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (ONNX INT8 en CPU, tokenizador de Rust):
+Datos de la model card, medidos en ONNX INT8 sobre CPU con el tokenizador Rust:
 
-| Modelo | Parámetros | Paquete (ONNX + tok) | F1 INT8 validación (Acc) | Benchmark-100 (Exact / Span F1 / CharAcc) | Tests Go 8 | Latencia CPU (1x / Batch-8) |
+| Modelo | Params | Paquete (ONNX + tok) | Val FP32 -> INT8 F1 | Benchmark-100 (Exact / Span F1 / CharAcc) | Tests Go | Latencia CPU (1x / Batch-8) |
 |---|---|---|---|---|---|---|
-| `atttc-distilbert-mikan-nyaa-42k` (v4) | 135,0 M | 131,8 MB (129,0 + 2,78) | 0,99380 (0,9973) | 91/100 / 98,86% / 99,73% | 8/8 | 8,36 ms / 7,87 ms |
-| `atttc-mmbert-12l-mikan-nyaa-42k` | 30,6 M | 30,3 MB (29,7 + 0,64) | 0,99575 (0,9979) | 97/100 / 99,73% / 99,92% | 8/8 | 9,22 ms / 7,74 ms |
+| `atttc-distilbert-mikan-nyaa-42k` (v4) | 135,0 M | 131,8 MB (129,0 + 2,78) | 0,99480 -> 0,99380 | 91/100 / 98,86 % / 99,73 % | 8/8 | 8,29 ms / 7,90 ms |
+| `atttc-mmbert-12l-mikan-nyaa-42k` | 30,6 M | 30,3 MB (29,7 + 0,64) | 0,99508 -> 0,99503 | 97/100 / 99,77 % / 99,94 % | 8/8 | 9,31 ms / 7,76 ms |
 
-Según la model card, el modelo logra un 31% menos de error de validación y un 76% menos de error de Span F1 en el benchmark duro de 100 títulos con fuga cero respecto a la alternativa DistilBERT. El profesor `mmBERT-base` con vocabulario podado obtiene F1 FP32 de validación 0,99624 y 97/100 en Benchmark-100.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible; la evaluación se limita al benchmark interno de 100 títulos y al conjunto de validación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 30,6 M de parámetros en FP32 el peso ocupa unos 122 MB y en INT8 unos 30 MB, por lo que la huella de memoria es mínima.
-- GPU recomendadas: no se especifican; el modelo está optimizado para CPU (ONNX Runtime), por lo que cualquier GPU consumer (por ejemplo RTX 4090) es sobrada y no es el objetivo de despliegue.
-- Cabe en cualquier GPU consumer y también en CPU sin aceleración, dado el tamaño del paquete (30,3 MB).
-- Opciones de despliegue: ONNX Runtime (recomendado, con el archivo `model-int8.onnx`), PyTorch/Transformers con el checkpoint `model.safetensors`, y tokenizador de Rust (`tokenizers` / `daulet/tokenizers`) para servicios en Go. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de clasificación de tokens.
-- Latencia y throughput: 9,22 ms por título en inferencia 1x y 7,74 ms por lote de 8 en CPU con ONNX INT8, según la model card.
+- VRAM estimada: no aplica en el modo recomendado (inferencia en CPU con ONNX INT8). El modelo pesa 29,7 MB en INT8 y aproximadamente 120 MB en FP32.
+- GPU recomendadas: no son necesarias. Cualquier GPU con soporte de ONNX Runtime o PyTorch podría ejecutarlo, pero el diseño apunta a CPU.
+- Cabe en cualquier equipo consumer: incluso en Raspberry Pi o contenedores con poca memoria, dado el tamaño reducido del paquete.
+- Opciones de despliegue: ONNX Runtime (recomendado, `model-int8.onnx`), Transformers con el checkpoint safetensors, y enlace desde Go mediante `daulet/tokenizers` para el tokenizador.
+- Latencia y throughput: 9,31 ms por inferencia individual y 7,76 ms por lote de 8 en CPU (según la model card), lo que equivale a más de 1.000 títulos por segundo en lotes de 8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento Benchmark-100 | Licencia | Disponibilidad |
+| Modelo | Params | Contexto | Rendimiento (Benchmark-100) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sheey/atttc-mmbert-12l-mikan-nyaa-42k` | 30,6 M | No disponible | 97/100 exacto, Span F1 99,73% | MIT | Hugging Face (ONNX INT8 + safetensors) |
-| `sheey/atttc-distilbert-mikan-nyaa-42k` (v4) | 135,0 M | No disponible | 91/100 exacto, Span F1 98,86% | No disponible en la información | Hugging Face (referenciado en la model card) |
-| `jhu-clsp/mmBERT-small` (base) | No disponible en la información | No disponible | No disponible | No disponible en la información | Hugging Face (modelo base) |
-| `jhu-clsp/mmBERT-base` (profesor, vocabulario podado) | 125,8 M | No disponible | 97/100 exacto | No disponible en la información | Uso interno como profesor en la destilación |
+| `atttc-mmbert-12l-mikan-nyaa-42k` | 30,6 M | No disponible | 97/100 exactos, 99,77 % Span F1 | MIT | Hugging Face, ONNX + safetensors |
+| `atttc-distilbert-mikan-nyaa-42k` (v4) | 135,0 M | No disponible | 91/100 exactos, 98,86 % Span F1 | No disponible | Hugging Face |
+| `jhu-clsp/mmBERT-small` (base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+
+La comparativa directa con el DistilBERT del mismo autor muestra una reducción de 4,35 veces en tamaño con mejora en exactitud y Span F1. Frente al `mmBERT-small` original, este modelo añade poda de vocabulario, poda de capas y destilación, pero no se han publicado métricas del base en el mismo benchmark.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo está entrenado exclusivamente para títulos de torrents de anime de Mikan y Nyaa; su uso fuera de ese dominio no está evaluado y previsiblemente degradará.
-- Riesgo de alucinación de etiquetas: al ser un NER, puede asignar entidades incorrectas en títulos atípicos o con convenciones de fansub no vistas durante el entrenamiento; el benchmark de 100 títulos muestra 97/100 exactos, es decir, 3 títulos con algún error.
-- Idiomas: solo se declaran chino, inglés y japonés; otros idiomas no están soportados.
-- Longitud de contexto: no disponible en la información proporcionada; los títulos de torrents son cadenas cortas, por lo que el modelo no está pensado para documentos largos.
-- Licencia MIT: permite uso comercial y modificación con atribución; no obstante, la licencia del modelo base `jhu-clsp/mmBERT-small` no se detalla en la información disponible y conviene verificarla antes de un despliegue comercial.
-- El paquete ONNX incluido está cuantizado a INT8 dinámico; si se necesita precisión FP32 hay que usar el checkpoint `model.safetensors` y convertir o exportar de nuevo.
-- La model card no documenta sesgos específicos ni evaluación de robustez fuera del benchmark propio; no hay datos de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a esta tarea.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria todavía inexistente.
+- Dominio muy restringido: está entrenado exclusivamente para títulos de torrents de anime en Mikan y Nyaa; su rendimiento fuera de ese dominio no está evaluado y previsiblemente será pobre.
+- Idiomas limitados a zh, en y ja; títulos en otros idiomas o con transliteraciones mixtas pueden degradar la precisión.
+- Riesgo de alucinación de etiquetas: como cualquier NER, puede asignar campos incorrectos en títulos ambiguos o mal formados; conviene validar la salida en producción.
+- La longitud de contexto no está documentada en la información disponible; los títulos de torrents suelen ser cortos, pero no hay garantía para entradas largas.
+- Licencia MIT: permite uso comercial y modificación sin restricciones relevantes, siempre que se mantenga el aviso de copyright.
+- El modelo es discriminativo: no genera texto ni razona; no debe usarse para tareas conversacionales.
+- Los datos de benchmark provienen del propio autor y de un conjunto interno de 100 títulos; no hay evaluación independiente publicada.
+- El modelo tiene muy poca tracción en el Hub (43 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que la comunidad y el soporte son mínimos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sheey/atttc-mmbert-12l-mikan-nyaa-42k
+- Modelo en Hugging Face: https://huggingface.co/sheey/atttc-mmbert-12l-mikan-nyaa-42k
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Modelo alternativo citado: `sheey/atttc-distilbert-mikan-nyaa-42k` (referenciado en la model card; URL no proporcionada en la información disponible)
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la búsqueda web proporcionada.
+- Modelo comparable del mismo autor: https://huggingface.co/sheey/atttc-distilbert-mikan-nyaa-42k
+- Tokenizador Rust para Go: https://github.com/daulet/tokenizers
+- No se han encontrado papers, blogs ni repositorios adicionales en la información disponible.

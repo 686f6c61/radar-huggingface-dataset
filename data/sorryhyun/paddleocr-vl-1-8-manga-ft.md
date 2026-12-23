@@ -2,88 +2,87 @@
 
 ## Resumen
 
-PaddleOCR-VL-1.8 manga crop reader es un ajuste fino del modelo PaddleOCR-VL-1.8 de PaddlePaddle, desarrollado por el usuario sorryhyun, especializado en la lectura de texto en viñetas de manga. El modelo resuelve el problema de leer recortes (crops) de imágenes de manga que contienen diálogo y efectos de sonido dispuestos de forma vertical u horizontal, en japonés (con furigana o ruby), coreano y chino, devolviendo un bloque multilínea con las lecturas correspondientes. Es relevante porque permite procesar recortes cuatro veces más pequeños que el modelo base, lo que se traduce en aproximadamente el doble de recortes por segundo, y porque incorpora un vocabulario ampliado de 742 tokens que reduce el coste de tokenización de caracteres asiáticos frecuentes.
+PaddleOCR-VL-1.8 manga crop reader es un modelo de OCR especializado en texto de manga, desarrollado por el usuario sorryhyun como fine-tuning de PaddleOCR-VL-1.8 de PaddlePaddle. Resuelve un problema muy concreto: leer recortes (crops) de viñetas de manga con un cuarto de los píxeles que necesita el modelo base, devolviendo diálogo, onomatopeyas y furigana (ruby) en japonés, coreano y chino.
 
-El modelo se distribuye ya fusionado (merged), de modo que `transformers` lo carga directamente sin necesidad de descargar el modelo base ni aplicar adaptadores PEFT. La versión v1.1, publicada el 12 de diciembre de 2026, elimina el 20 % de las unidades de cada capa MLP, reduciendo el total de parámetros de 959 M a 818 M (torre de visión de 4.304 a 3.443 y decodificador de 3.072 a 2.458). Está pensado para integrarse en pipelines de traducción y digitalización de manga junto con un detector de texto, ya que el modelo lee recortes, no páginas completas.
+Técnicamente es un modelo multimodal image-text-to-text con torre de visión NaViT y un decodificador de 18 capas ERNIE, con 818 millones de parámetros en la versión v1.1 (frente a 959 M del base). La innovación principal es doble: por un lado, reduce el suelo de píxeles del procesador de 112.896 a 28.224, lo que baja el coste de la torre de visión de 634 a 192 tokens por recorte; por otro, amplía el vocabulario con 1.053 tokens propios (kana, kanji, Hangul y etiquetas de ruby) para que caracteres que el tokenizador base partía en bytes se lean como un único token.
 
-La licencia Apache 2.0 y su tamaño contenido (5,3 GB de repositorio) lo hacen adecuado para despliegues en producción, aunque su ámbito de aplicación es deliberadamente estrecho: lectura de texto en recortes de manga, no OCR general ni comprensión de documentos.
+Es relevante porque el OCR de manga es una tarea con demanda real (traducción, digitalización de doujinshi, catalogación) y este modelo ofrece una solución ligera, con licencia Apache 2.0 y desplegable en transformers sin dependencias extra.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (torre de visión NaViT + proyector + decodificador ERNIE de 18 capas) |
-| Parametros totales | 818 M (v1.1); 959 M (v1) |
+| Arquitectura | Multimodal image-text-to-text: torre de visión NaViT + proyector + decodificador de 18 capas ERNIE |
+| Parametros totales | 818 M (v1.1); 959 M en el modelo base |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, bfloat16 en el ejemplo de uso) |
-| Idiomas soportados | Japones, coreano, chino |
+| Tipos de cuantizacion | No disponible (pesos en bfloat16; el repo ocupa 6,9 GB) |
+| Idiomas soportados | Japonés (ja), coreano (ko), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (modelo fusionado, sin PEFT) |
+| Formato de pesos | safetensors (merged, cargable directamente con transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de PaddleOCR-VL-1.8 y se ajusta sobre su tarea `OCR:`. La arquitectura combina una torre de visión NaViT con un proyector y un decodificador ERNIE de 18 capas completamente ajustado. El ajuste fino incluyó una LoRA sobre la torre de visión y el proyector (r 64, α 128) y el entrenamiento completo del decodificador. El vocabulario se amplió en 741 tokens propios (742 en v1.1) cuyas filas de embedding y `lm_head` se alojan en las filas libres del modelo base, manteniendo las tablas en 103.424 filas. Entre los tokens añadidos figuran las etiquetas de ruby, símbolos como `♡` y `💢`, y 737 caracteres que el tokenizador base descompone en tokens de bytes UTF-8 (431 de hangul, 267 kanji, 34 kana y 5 otros).
+El modelo parte de PaddleOCR-VL-1.8 y se fine-tunea sobre su tarea `OCR:`. La torre de visión es NaViT (4.304 unidades en el base, recortada a 3.443 en v1.1) con un proyector intermedio; el decodificador son 18 capas ERNIE completamente fine-tuneadas (3.072 unidades en el base, 2.458 en v1.1). En la versión v1 se aplicó LoRA (r 64, α 128) sobre la torre de visión y el proyector, y se añadieron 741 tokens propios reutilizando filas libres de las tablas de embedding y `lm_head` (que mantienen sus 103.424 filas). En v1.2 se añadieron 311 tokens más (1.053 en total): 132 kanji, 177 Hangul, `ヵ` y `✡`.
 
-La innovación principal es la reducción del suelo de píxeles del procesador (`min_pixels`, `size.shortest_edge`) a 28.224 px, un cuarto del valor del modelo base (112.896 px), que es el suelo con el que se entrenó. La mayoría de los recortes quedan por debajo y se reescalan a ese mínimo, lo que fija el coste de la torre en 192 tokens por recorte en las imágenes de test de Manga109, frente a los 634 del modelo base. La versión v1.1 añade además la poda del 20 % de las unidades MLP de cada capa. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
+El entrenamiento se realizó sobre recortes de manga con etiquetas revisadas hasta el 22 de diciembre de 2026. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se usó RLHF o DPO. La innovación técnica destacable es el suelo de píxeles de 28.224 (`min_pixels`, `size.shortest_edge`), un cuarto del base (112.896), que reduce el coste de la torre de visión a 192 tokens por recorte en los crops de test de Manga109. El modelo se distribuye merged, sin necesidad de descargar el base ni usar peft.
 
 ## Capacidades
 
-- Lectura de diálogo principal en recortes de manga con el prompt `OCR:`, una línea por columna impresa (de derecha a izquierda) o por fila.
-- Lectura de texto secundario (diálogo menor, efectos de sonido, anotaciones al margen) con el prompt `OCR2:`, un elemento por línea en orden de lectura; devuelve `""` cuando no hay texto.
-- Escritura de furigana dentro de la lectura principal: cada lectura se coloca tras la secuencia de kanji a la que pertenece, entre etiquetas rt.
-- Lectura de texto dispuesto vertical u horizontalmente.
-- Soporte de japonés, coreano y chino, con vocabulario ampliado para hangul, kanji y kana frecuentes.
-- Manejo de símbolos propios del manga: corazones, marcas de enfado, dakuten combinado y otros signos.
-- Tokenización eficiente: por ejemplo, `ふざけるな！` pasa de 9 a 5 tokens, `괜찮겠지?` de 11 a 5 y `ㅋㅋㅋ` de 9 a 3.
-- Salida multilínea con separador `\n` entre líneas.
-- No se menciona soporte de tool calling, function calling, agentes ni modo de razonamiento extendido.
+- Lectura de texto en recortes de manga, en disposición vertical u horizontal, con salida multilínea separada por `\n`.
+- Dos modos de lectura mediante prompt: `OCR:` lee el texto principal (glifos más grandes, una línea por columna o fila impresa) y `OCR2:` lee el resto (texto secundario, SFX, acotaciones).
+- Manejo de furigana (ruby): las lecturas se escriben como `<rt>…</rt>` tras la secuencia de kanji correspondiente; el agrupamiento sigue la impresión original.
+- Reconocimiento de onomatopeyas y efectos de sonido.
+- Soporte multilingüe para japonés, coreano y chino.
+- Tokenizador ampliado con 1.053 tokens propios para reducir la fragmentación en bytes de caracteres frecuentes (kana, kanji, Hangul, símbolos como `♡` y `💢`).
+- No es un modelo de página completa: requiere emparejarse con un detector de texto externo.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Digitalización y traducción de manga: el modelo lee cada recorte de diálogo y devuelve el texto con furigana, que puede alimentar un pipeline de traducción automática o de subtitulado preservando la lectura original de los kanji.
-- Traducción de doujinshi y obras amateur: al soportar japonés, coreano y chino y manejar onomatopeyas y símbolos del manga, permite procesar obras con tipografía irregular y efectos de sonido dibujados a mano.
-- Extracción de texto para bases de datos de manga: combinado con un detector de texto que produzca recortes, permite generar transcripciones alineadas por viñeta para archivos, índices de búsqueda o estudios académicos.
-- Localización profesional: el formato de salida con etiquetas rt separa la lectura de los kanji, lo que facilita revisar y editar el furigana antes de componer el texto traducido en la página.
-- Procesamiento por lotes de bajo coste: con 192 tokens de visión por recorte y 818 M de parámetros, es viable ejecutar lotes de 64 recortes en una sola GPU para digitalizar volúmenes completos con throughput alto.
-- Análisis de onomatopeyas y expresiones: el prompt `OCR2:` aísla los efectos de sonido y el texto secundario, útil para estudios de estilo gráfico o para generar glosarios de onomatopeyas.
-- Integración en herramientas de lectura asistida: un lector de manga puede enviar recortes al modelo bajo demanda para ofrecer traducción o lectura de furigana al vuelo.
+- Traducción automática de manga: el modelo extrae el texto de cada recorte con furigana incluido, lo que permite alimentar un pipeline de traducción ja→es con la lectura correcta de kanji ambiguos. Es adecuado porque el ruby desambigua la lectura y el modelo trabaja a nivel de recorte, encajando con la segmentación natural de viñetas.
+- Digitalización de doujinshi y archivos: para catalogar colecciones grandes, el modelo lee cada recorte a un cuarto de los píxeles del base, lo que reduce el coste computacional por página y permite procesar volúmenes completos en menos tiempo.
+- Extracción de onomatopeyas para edición: el modo `OCR2:` devuelve los SFX y texto secundario, útil para editores que necesitan separar diálogo de efectos antes de redibujar o retirar texto.
+- Sistemas de lectura asistida para personas con discapacidad visual: integrado en una app que detecta recortes y lee el texto en voz alta, el modelo proporciona transcripciones limpias con lectura de furigana.
+- Análisis de contenido para plataformas: detección y extracción de texto en viñetas para moderación o indexación de búsqueda en cómics coreanos y chinos, aprovechando el soporte de Hangul y hanzi.
+- Generación de subtítulos para vídeos de manga narrado: el modelo produce bloques multilínea con orden de lectura correcto (derecha a izquierda en columnas verticales), que se pueden sincronizar con audio.
+- Investigación en OCR de bajo recurso: como modelo abierto con licencia Apache 2.0 y tokenizador extendido, sirve de base para fine-tunings en otros idiomas o estilos de impresión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta comparaciones internas de eficiencia: 192 tokens de visión por recorte frente a 634 del modelo base en las imágenes de test de Manga109, aproximadamente el doble de recortes por segundo y una reducción de parámetros de 959 M a 818 M entre v1 y v1.1.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que v1.2 lee mejor JMangaBench_Hard que v1.1, pero no incluye cifras concretas; el resto de conjuntos no muestra diferencias significativas según un test de signos. Tampoco se reportan métricas de latencia o throughput más allá de la afirmación de "aproximadamente el doble de recortes por segundo" respecto a la versión 1.6.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 818 M de parámetros en bfloat16, los pesos ocupan aproximadamente 1,6 GB, a lo que hay que sumar activaciones y caché según el tamaño de lote.
-- El ejemplo de la model card usa `dtype=torch.bfloat16`, `attn_implementation="sdpa"` y ejecución en CUDA con lotes de 64 recortes.
-- GPU recomendadas: no se especifican modelos concretos; por tamaño, cabe holgadamente en GPU de consumo como RTX 4090, RTX 3090 o superiores, y en GPUs de datacenter como A100 o H100 para lotes grandes.
-- Cabe en GPU de consumo: sí, por el tamaño del modelo (818 M de parámetros); no se detalla el mínimo de VRAM.
-- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` y `AutoProcessor`; la model card no menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la model card afirma aproximadamente el doble de recortes por segundo que la versión anterior (v8 del modelo 1.6), sin cifras absolutas.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 818 M de parámetros en bfloat16, el peso ocupa aproximadamente 1,6 GB; el repo completo (6,9 GB) incluye las tres versiones (v1, v1.1, v1.2).
+- GPU recomendadas: no se especifican. Por tamaño, cabe en cualquier GPU consumer con 4 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090), así como en A100, H100 o L4 para despliegue en servidor.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier modelo con al menos 4 GB de VRAM.
+- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `AutoProcessor` (cargando con `dtype=torch.bfloat16` y `attn_implementation="sdpa"`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles. La model card indica que v1.1 procesa aproximadamente el doble de recortes por segundo que la versión 1.6, sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sorryhyun/paddleocr-vl-1.8-manga-ft (v1.1) | 818 M | No disponible | Ja, Ko, Zh | Apache 2.0 | Especializado en recortes de manga, salida con ruby, 192 tokens de visión por recorte |
-| PaddlePaddle/PaddleOCR-VL-1.8 (base) | 959 M | No disponible | No disponible | No disponible | Modelo base; lee recortes 4× mayores (634 tokens de visión por recorte) |
-| sorryhyun/paddleocr-vl-1.6-manga-lora (v8) | No disponible | No disponible | Ja, Ko, Zh | No disponible | Predecesor con LoRA sobre la base 1.6; misma tarea con más píxeles por recorte |
+| sorryhyun/paddleocr-vl-1.8-manga-ft | 818 M (v1.1) | No disponible | ja, ko, zh | Apache 2.0 | Hugging Face, transformers |
+| PaddlePaddle/PaddleOCR-VL-1.8 (base) | 959 M | No disponible | No disponible | No disponible | Hugging Face |
+| sorryhyun/paddleocr-vl-1.6-manga-lora | No disponible | No disponible | No disponible | No disponible | Hugging Face (LoRA) |
+
+El modelo se posiciona como sucesor de la versión 1.6 con LoRA, con la misma tarea pero sobre el base 1.8, un cuarto de los píxeles por recorte y el doble de recortes por segundo. Frente al base, reduce parámetros (818 M vs 959 M) y coste de visión (192 vs 634 tokens por recorte), a cambio de especializarse en manga y perder generalidad. No se dispone de datos de benchmarks para comparar rendimiento numéricamente con alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo lee recortes, no páginas completas: requiere emparejarse con un detector de texto que genere los recortes de entrada.
-- Ámbito restringido a texto de manga en japonés, coreano y chino; no está pensado como OCR general ni para comprensión de documentos.
-- No se documentan sesgos conocidos, pero al entrenarse sobre manga puede reflejar los estereotipos y convenciones gráficas de ese corpus.
-- Riesgo de alucinación en recortes con tipografía muy estilizada, texto parcialmente ocluido o efectos de sonido dibujados a mano; la model card no cuantifica la tasa de error.
-- El furigana se emite solo donde está impreso; las lecturas se normalizan a kana pequeño estándar salvo cuando el diccionario no las escribiría así, en cuyo caso se respeta la impresión.
-- La longitud de contexto no está documentada, lo que dificulta planificar entradas con muchos recortes por lote.
-- Licencia Apache 2.0, que permite uso comercial, pero no se detallan las condiciones de los datos de entrenamiento del modelo base.
-- El repositorio tiene muy poca adopción (1 descarga y 2 likes en el momento de la consulta), por lo que la validación comunitaria es mínima.
-- La poda del 20 % de las unidades MLP en v1.1 puede degradar la precisión en casos límite; la model card no publica una comparación de exactitud entre v1 y v1.1.
+- El modelo lee recortes, no páginas completas: requiere un detector de texto externo para funcionar sobre imágenes de página entera.
+- Especializado en manga: su rendimiento en documentos, formularios o texto impreso genérico no está documentado y probablemente sea inferior al del base.
+- Sesgos conocidos: no se documentan, pero el entrenamiento sobre manga introduce sesgo hacia estilos de impresión, fuentes y disposiciones propias del cómic japonés, coreano y chino.
+- Riesgo de alucinación: no se cuantifica; en OCR, los errores de lectura de kanji o Hangul poco frecuentes son un riesgo plausible, especialmente en caracteres fuera del vocabulario ampliado.
+- Limitaciones de idioma: solo japonés, coreano y chino; no soporta castellano ni otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución; no obstante, el modelo base PaddleOCR-VL-1.8 tiene licencia no disponible en la información proporcionada, por lo que conviene verificarla antes de un uso comercial.
+- Caveats para producción: el tokenizador ampliado con 1.053 tokens propios puede complicar la interoperabilidad con herramientas que asuman el vocabulario estándar; la salida con etiquetas `<rt>` requiere post-procesado para texto plano; el suelo de píxeles de 28.224 está fijado y debe respetarse para reproducir el comportamiento entrenado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sorryhyun/paddleocr-vl-1.8-manga-ft
 - Modelo base PaddleOCR-VL-1.8: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
-- Predecesor (LoRA sobre 1.6): https://huggingface.co/sorryhyun/paddleocr-vl-1.6-manga-lora
+- Versión anterior (LoRA): https://huggingface.co/sorryhyun/paddleocr-vl-1.6-manga-lora
+- Imagen de ejemplo: https://huggingface.co/sorryhyun/paddleocr-vl-1.8-manga-ft/resolve/main/assets/ocr_main_sub.png

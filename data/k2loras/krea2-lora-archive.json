@@ -12,9 +12,10 @@
   "library": null,
   "languages": [],
   "tags": [
+    "safetensors",
     "region:us"
   ],
-  "likes": 88,
+  "likes": 89,
   "downloads_30d": 0,
   "trending_score": 12,
   "parameters": null,
@@ -23,7 +24,9 @@
   "storage_human": "4738.3 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

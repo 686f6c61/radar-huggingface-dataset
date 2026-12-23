@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "shefowl/neutts-mini-1-polish",
+  "slug": "shefowl-neutts-mini-1-polish",
+  "author": "shefowl",
+  "url": "https://huggingface.co/shefowl/neutts-mini-1-polish",
+  "created_at": "2026-12-23T10:48:01.000Z",
+  "updated_at": "2026-12-23T11:18:02.000Z",
+  "license": "neutts-open-license-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "gguf",
+    "speech",
+    "voice-cloning",
+    "on-device",
+    "text-to-speech",
+    "pl",
+    "base_model:neuphonic/neutts-mini-1",
+    "base_model:finetune:neuphonic/neutts-mini-1",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10731473,
+  "parameters_human": "10.7M",
+  "storage_bytes": 128520554,
+  "storage_human": "129 MB",
+  "context_length": null,
+  "base_model": "neuphonic/neutts-mini-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

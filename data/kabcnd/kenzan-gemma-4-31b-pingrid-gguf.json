@@ -5,9 +5,9 @@
   "author": "kabcnd",
   "url": "https://huggingface.co/kabcnd/Kenzan-Gemma-4-31B-PinGrid-GGUF",
   "created_at": "2026-11-21T09:15:29.000Z",
-  "updated_at": "2026-12-12T13:42:59.000Z",
-  "license": "gemma",
-  "license_family": "oss",
+  "updated_at": "2026-12-23T02:35:46.000Z",
+  "license": "mitnc-1.0",
+  "license_family": "unknown",
   "pipeline_tag": "text-generation",
   "library": null,
   "languages": [
@@ -32,7 +32,7 @@
     "ru",
     "base_model:google/gemma-4-31B-it",
     "base_model:quantized:google/gemma-4-31B-it",
-    "license:gemma",
+    "license:other",
     "region:us"
   ],
   "likes": 0,
@@ -48,7 +48,7 @@
     "gguf"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GGUF es la colección de cuantizaciones GGUF del modelo Qwen4-35B-A3B, desarrollada por NetProjects para su uso con llama.cpp. El modelo original procede del equipo Qwen (Alibaba) y se distribuye bajo licencia Apache 2.0. La nomenclatura "35B-A3B" indica un modelo de arquitectura MoE con aproximadamente 35 mil millones de parámetros totales y 3 mil millones activos por token, si bien el recuento real reportado en safetensors asciende a 56.376.690.560 parámetros totales. Es un modelo multimodal de tipo image-text-to-text, es decir, acepta tanto texto como imágenes como entrada.
+Qwen4-35B-A3B-GGUF es la colección de cuantizaciones GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por NetProjects el 5 de diciembre de 2026 para su uso con llama.cpp. El modelo base es un transformer de arquitectura MoE (mixture of experts) con 35.000 millones de parámetros totales y 3.000 millones activos por token, según indica su denominación, y con capacidad de entrada de imagen y texto (pipeline image-text-to-text).
 
-La relevancia de esta publicación radica en el trabajo de cuantización: cada tensor recibe un tipo de cuantización propio, asignando más bits a las capas sensibles y menos a las que no lo son, siguiendo el esquema dinámico de Unsloth adaptado a los pesos BF16 e importance matrix propios de NetProjects. Cada archivo se compara contra una build estándar de llama-quantize del mismo tipo para justificar su publicación, con métricas de divergencia KL (KLD) y coincidencia del token más probable frente a Q8_0.
+La aportación principal de esta ficha es la cuantización dinámica por tensor: cada tensor recibe un tipo de cuantización distinto según su sensibilidad, con una matriz de importancia (imatrix) propia calculada sobre texto de calibración general (300 × 512 tokens). El autor publica mediciones de divergencia KL (KLD) frente a la build estándar de llama-quantize del mismo tipo, mostrando reducciones de KLD de entre el 16 % y el 93 % según el archivo. La build recomendada es Q4_K_XL (38,8 GB, KLD 0,0236, 93,8 % de coincidencia en el token más probable).
 
-La colección cubre desde IQ2_M (27,1 GB) hasta Q8_0 (60,0 GB), con Q4_K_XL marcado como recomendado (38,8 GB, KLD 0,0236). Todos los archivos se actualizaron el 8 de diciembre de 2026 para incorporar los nuevos pesos MTP (multi-token prediction) que Qwen publicó el 7 de diciembre de 2026, y se acompañan de un proyector multimodal mmproj en BF16 de 0,9 GB que funciona con todos ellos.
+Es relevante porque permite ejecutar un modelo MoE de 35B con visión en hardware de consumo y estaciones de trabajo, con archivos desde 27,1 GB (IQ2_M) hasta 60,0 GB (Q8_0), y porque incorpora los pesos de la cabeza MTP (multi-token prediction) publicados por Qwen el 7 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer con atención lineal y hyper-connections (según los tensores mencionados en la model card) |
-| Parametros totales | 56.376.690.560 (dato real de safetensors); nombre comercial 35B |
-| Parametros activos | 3B (según nomenclatura A3B) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de ejecución usa -c 32768) |
-| Tipos de cuantizacion | IQ2_M, Q2_K_XL, IQ3_XXS, Q3_K_XL, Q4_K_M, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (mixture of experts); el autor menciona además atención lineal, expertos compartidos y hyper-connections en la descripción de la cuantización |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre comercial indica 35B |
+| Parametros activos | 3B (según la denominación A3B del modelo) |
+| Longitud de contexto | No disponible en la información proporcionada; el ejemplo de ejecución usa `-c 32768` |
+| Tipos de cuantizacion | IQ2_M, Q2_K_XL, IQ3_XXS, Q3_K_XL, Q4_K_M, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_0; proyector multimodal mmproj en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal mmproj en BF16 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atención lineal y hyper-connections, según se desprende de los tensores que la model card indica mantener en Q8_0 en las cuantizaciones más agresivas (atención, atención lineal, experto compartido e hyper-connections). Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+El modelo base es un transformer con arquitectura MoE: de los 56.376.690.560 parámetros totales registrados en los metadatos del Hub, solo se activan aproximadamente 3.000 millones por token según la nomenclatura A3B. La model card de la cuantización menciona explícitamente atención, atención lineal, expertos compartidos y hyper-connections como componentes cuyos pesos se mantienen en Q8_0 en las builds de 2 y 3 bits (IQ2_M, Q2_K_XL, Q3_K_XL) por ser los que atraviesan todos los tokens. El modelo incluye una cabeza MTP (multi-token prediction), cuyos pesos fueron actualizados el 8 de diciembre de 2026 con la versión publicada por Qwen el 7 de diciembre de 2026 (commit e45bb95).
 
-La innovación destacable de esta publicación es el proceso de cuantización por tensor: se convirtió BF16 GGUF desde los safetensors oficiales, se calculó una importance matrix propia sobre texto general de calibración (300 × 512 tokens) y se aplicó el layout dinámico de Unsloth leído desde las cabeceras de sus archivos, combinándolo con el BF16 e imatrix propios mediante llama.cpp estándar. En IQ2_M, Q2_K_XL y Q3_K_XL se mantienen en Q8_0 los pesos por los que pasa cada token. Los archivos incorporan además los pesos MTP (multi-token prediction) publicados por Qwen el 7 de diciembre de 2026.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card del modelo base Qwen/Qwen4-35B-A3B, que no se incluye en la información proporcionada. La innovación técnica destacable de esta publicación es la cuantización dinámica por tensor con imatrix propia: los tipos por tensor siguen el esquema dinámico de Unsloth para este modelo, leídos de las cabeceras de sus archivos y aplicados sobre el BF16 e imatrix propios de NetProjects con llama.cpp estándar. Cada archivo se midió contra una build estándar de llama-quantize del mismo tipo, generada desde los mismos pesos BF16 y la misma imatrix, y solo se publica si queda más cerca del modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta conversational en Hugging Face).
-- Entrada multimodal image-text-to-text: descripción y comprensión de imágenes mediante el proyector mmproj.
-- Tool calling / function calling: cada archivo se validó con una llamada a herramienta antes de subirse.
-- Razonamiento multi-step y uso como agente: la presencia de pesos MTP sugiere soporte de decodificación especulativa multi-token.
-- Capacidades multilingües: no disponible (los idiomas no se detallan en la información proporcionada).
-- Integración con llama.cpp mediante plantilla Jinja (--jinja) y servidor llama-server.
+- Generación de texto conversacional (el tag `conversational` está presente en el repositorio).
+- Entrada multimodal imagen-texto: el pipeline declarado es `image-text-to-text` y se distribuye un proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` de 0,9 GB compatible con todos los archivos.
+- Tool calling / function calling: el autor indica que cada archivo pasó una comprobación con llama-server que incluye una llamada a herramienta, y el ejemplo de ejecución usa `--jinja`.
+- Razonamiento multi-paso y agentes: no se detalla en la información disponible; la presencia de tool calling y de la cabeza MTP es compatible con flujos agénticos, pero no se documenta explícitamente.
+- Capacidades multilingües: no disponibles.
+- Modo de razonamiento con etiquetas think: no se menciona en la información disponible.
+- Decodificación especulativa mediante cabeza MTP: los pesos MTP están incluidos en todos los archivos.
 
 ## Casos de uso
 
-- Asistente conversacional local: desplegado con llama-server, el modelo gestiona diálogos multi-turno en una máquina de gama alta con GPU única, sin depender de APIs externas.
-- Descripción y análisis de imágenes: gracias al proyector mmproj, se puede usar para alt-text automático, moderación de contenido visual o extracción de información de capturas y documentos escaneados.
-- Agentes con tool calling: la validación explícita de llamadas a herramienta permite integrarlo en flujos de automatización que consultan APIs, bases de datos o servicios internos.
-- Generación de código en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp, es adecuado para equipos que no pueden enviar código a servicios en la nube.
-- Prototipado en estaciones de trabajo con una sola GPU: la variante Q4_K_XL (38,8 GB) cabe en GPUs de 48 GB y permite iterar sin infraestructura de clúster.
-- Evaluación de cuantizaciones: la tabla de KLD y coincidencia de token permite a investigadores elegir el compromiso óptimo tamaño/calidad para sus pipelines.
-- Despliegue en Apple Silicon: las builds LayerFit MLX del mismo autor (2,5 a 8 bits) cubren el caso de equipos Mac con memoria unificada.
+- Asistente multimodal local en estación de trabajo: con Q4_K_XL (38,8 GB) y el proyector mmproj BF16 se puede servir un endpoint de imagen-texto con llama-server y 32.768 tokens de contexto, adecuado para describir capturas, diagramas o documentos escaneados sin salir de la máquina.
+- Automatización de atención al cliente con contexto largo: la ventana de 32.768 tokens del ejemplo de ejecución permite mantener conversaciones multi-turno con historial extenso; el MoE con 3B activos reduce el coste por token frente a un denso de 35B.
+- Generación de código asistida con tool calling: el soporte de `--jinja` y la llamada a herramienta verificada permiten integrar el modelo en un servidor compatible con la API de OpenAI (tag `endpoints_compatible`) para autocompletado, revisión de código y ejecución de herramientas.
+- Despliegue en hardware de consumo con cuantizaciones agresivas: las builds IQ2_M (27,1 GB) y Q2_K_XL (28,0 GB) caben en GPUs de 32 GB o en configuraciones con offload parcial, manteniendo un 87,5-87,7 % de coincidencia en el token más probable frente a Q8_0.
+- Análisis de documentos con imágenes en pipelines de extracción: el pipeline image-text-to-text permite procesar páginas escaneadas y extraer texto estructurado, combinando la entrada de imagen con la generación de texto del modelo.
+- Evaluación y benchmarking de cuantizaciones: la tabla de KLD y de coincidencia del token más probable permite a un equipo elegir el archivo con el mejor compromiso tamaño/fidelidad para su presupuesto de VRAM sin reentrenar ni recalibrar.
+- Servidor de inferencia en clúster con vLLM o llama.cpp: el formato GGUF y el tag `endpoints_compatible` facilitan exponer el modelo como servicio interno para múltiples aplicaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí aporta métricas de fidelidad de cuantización frente a Q8_0:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí publica métricas de fidelidad de la cuantización frente a Q8_0 (KLD media y coincidencia del token más probable):
 
-| Archivo | Tamano | KLD | Mismo token top | Build estandar (tipo: tamano, KLD) | Reduccion KLD |
+| Archivo | Tamano | KLD | Mismo token top | Build estandar (tipo: tamano, KLD) | KLD vs estandar |
 |---|---|---|---|---|---|
-| IQ2_M | 27,1 GB | 0,0964 | 87,5% | IQ2_M: 23,8 GB, 0,3892 | 75% |
-| Q2_K_XL | 28,0 GB | 0,0879 | 87,7% | Q2_K: 25,2 GB, 1,1871 | 93% |
-| IQ3_XXS | 28,7 GB | 0,0673 | 89,1% | IQ3_XXS: 25,8 GB, 0,2075 | 68% |
-| Q3_K_XL | 30,9 GB | 0,0514 | 91,0% | Q3_K_M: 29,0 GB, 0,7454 | 93% |
-| Q4_K_M | 37,7 GB | 0,0275 | 93,6% | Q4_K_M: 36,0 GB, 0,0579 | 53% |
-| Q4_K_XL (recomendado) | 38,8 GB | 0,0236 | 93,8% | Q4_K_M: 36,0 GB, 0,0581 | 59% |
-| Q5_K_XL | 41,9 GB | 0,0183 | 94,8% | Q5_K_M: 40,9 GB, 0,0292 | 37% |
-| Q6_K_XL | 44,5 GB | 0,0157 | 95,4% | Q6_K: 51,1 GB, 0,0187 | 16% |
-| Q8_0 | 60,0 GB | 0,0124 | 95,4% | build estandar | — |
+| IQ2_M | 27,1 GB | 0,0964 | 87,5 % | IQ2_M: 23,8 GB, 0,3892 | 75 % menor |
+| Q2_K_XL | 28,0 GB | 0,0879 | 87,7 % | Q2_K: 25,2 GB, 1,1871 | 93 % menor |
+| IQ3_XXS | 28,7 GB | 0,0673 | 89,1 % | IQ3_XXS: 25,8 GB, 0,2075 | 68 % menor |
+| Q3_K_XL | 30,9 GB | 0,0514 | 91,0 % | Q3_K_M: 29,0 GB, 0,7454 | 93 % menor |
+| Q4_K_M | 37,7 GB | 0,0275 | 93,6 % | Q4_K_M: 36,0 GB, 0,0579 | 53 % menor |
+| Q4_K_XL (recomendado) | 38,8 GB | 0,0236 | 93,8 % | Q4_K_M: 36,0 GB, 0,0581 | 59 % menor |
+| Q5_K_XL | 41,9 GB | 0,0183 | 94,8 % | Q5_K_M: 40,9 GB, 0,0292 | 37 % menor |
+| Q6_K_XL | 44,5 GB | 0,0157 | 95,4 % | Q6_K: 51,1 GB, 0,0187 | 16 % menor |
+| Q8_0 | 60,0 GB | 0,0124 | 95,4 % | build estándar | — |
 
-KLD = divergencia KL media frente a los logits de Q8_0 sobre texto de calibración reservado (llama-perplexity, 16 × 512 tokens); menor es más fiel al original.
+Las métricas se obtuvieron con llama-perplexity sobre 16 × 512 tokens de texto de calibración reservado. La model card cita además una evaluación independiente en QuantMark: Q6_K_XL obtiene un 97,33 % de fidelidad y es la mejor opción en la clase de 48 GB; Q8_0 obtiene un 97,58 %, en línea con el Q8_0 de Unsloth (97,56 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde unos 27-28 GB para las variantes de 2-3 bits hasta 60 GB para Q8_0; el recomendado Q4_K_XL requiere unos 39 GB solo de pesos, más overhead de contexto KV.
-- GPU recomendadas: A100 80 GB, H100 80 GB o RTX 6000 Ada para Q8_0 y Q6_K_XL; RTX 4090 (24 GB) no cabe ninguna variante completa, ni siquiera IQ2_M (27,1 GB), salvo con offload parcial a RAM.
-- Consumer GPU: no cabe en GPUs de 24 GB sin offload; en GPUs de 48 GB (RTX A6000, L40S) entra Q4_K_XL con margen ajustado.
-- Despliegue: llama.cpp (llama-server, build b12974 probada), con soporte de plantilla Jinja y proyector mmproj; también disponible en MLX para Apple Silicon mediante las builds LayerFit del mismo autor.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser MoE con 3B activos, el coste por token es inferior al de un denso de 56B, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: entre 27,1 GB (IQ2_M) y 60,0 GB (Q8_0) solo para los pesos; hay que sumar 0,9 GB del proyector mmproj BF16, la caché KV para el contexto elegido y overhead de llama.cpp. Con `-c 32768` y Q4_K_XL, el requisito práctico se sitúa por encima de los 40 GB.
+- GPU recomendadas: A100 40 GB o 80 GB, H100, L40S 48 GB para las builds Q4_K_XL, Q5_K_XL y Q6_K_XL; A100 80 GB o H100 para Q8_0.
+- GPU de consumo: Q4_K_XL (38,8 GB) no cabe en una RTX 4090 de 24 GB sin offload a RAM; las builds IQ2_M y Q2_K_XL (27-28 GB) quedan por encima de 24 GB, por lo que también requieren offload parcial o GPUs de 32 GB. En Apple Silicon, el autor publica builds MLX LayerFit de 2,5 a 8 bits como alternativa para memoria unificada.
+- Opciones de despliegue: llama.cpp (llama-server, probado con la build b12974), Ollama y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` indica compatibilidad con endpoints estilo OpenAI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (NetProjects GGUF) | 56,4B totales / 3B activos | no disponible | Apache 2.0 | GGUF en HF, MLX LayerFit | Cuantización dinámica por tensor con imatrix propia |
-| Qwen4-35B-A3B (Unsloth GGUF) | 56,4B totales / 3B activos | no disponible | Apache 2.0 | GGUF en HF | Layout dinámico de referencia; NetProjects reutiliza su esquema |
-| Qwen4-35B-A3B (original BF16) | 56,4B totales / 3B activos | no disponible | Apache 2.0 | Safetensors en HF | Pesos completos; requiere ~113 GB en BF16 |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| netprojects/Qwen4-35B-A3B-GGUF | 56.376.690.560 totales (MoE, ~3B activos según nombre) | No disponible (ejemplo con 32.768) | Apache 2.0 | GGUF, 9 builds + mmproj |
+| Qwen/Qwen4-35B-A3B | No disponible | No disponible | Apache 2.0 | Safetensors (modelo base) |
+| unsloth/Qwen4-35B-A3B-GGUF | No disponible | No disponible | Apache 2.0 | GGUF con esquema dinámico; Q8_0 con 97,56 % de fidelidad en QuantMark |
+| netprojects/Qwen4-35B-A3B-LayerFit-MLX-* | No disponible | No disponible | Apache 2.0 | MLX, builds de 2,5 a 8 bits para Apple Silicon |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento de tareas frente a alternativas de otros fabricantes.
+La comparativa con modelos de otros desarrolladores de la misma categoría (MoE de ~35B con visión) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base; deben evaluarse por separado en el modelo original de Qwen.
-- Riesgo de alucinación inherente a los modelos generativos; las cuantizaciones de 2-3 bits (KLD entre 0,05 y 0,10) se alejan más del modelo original y pueden aumentar la degradación en tareas sensibles.
-- Idiomas soportados no documentados en esta ficha; conviene verificar el comportamiento multilingüe antes de usarlo en producción en castellano.
-- Longitud de contexto no confirmada; el ejemplo oficial usa 32768 tokens, pero no se garantiza como máximo.
-- Aunque la licencia es Apache 2.0, la model card indica que NetProjects no está afiliado a Alibaba ni al equipo Qwen; el uso comercial debe atenerse a los términos del modelo original.
-- Las cuantizaciones de 2-3 bits mantienen en Q8_0 los pesos críticos, pero su fidelidad (87-91% de coincidencia de token top) implica divergencias medibles frente a Q8_0 en generación libre.
-- El tamaño del repositorio (774,1 GB) obliga a descargar archivos individuales, no el repo completo.
+- Sesgos conocidos: no disponibles en la información proporcionada; deben consultarse en la model card del modelo base Qwen/Qwen4-35B-A3B.
+- Riesgo de alucinación: no cuantificado en la información disponible; las builds de 2 y 3 bits tienen KLD de 0,05 a 0,10 y coincidencia del token más probable del 87,5-91,0 %, por lo que degradan la fidelidad respecto a Q8_0.
+- Limitaciones de contexto e idioma: la longitud de contexto oficial del modelo base y los idiomas soportados no se indican; el valor de 32.768 tokens aparece solo como parámetro de ejemplo en el comando de llama-server.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; el autor aclara que no está afiliado a Alibaba Group, al equipo Qwen ni a Unsloth, y que LayerFit es una marca registrada de NetProjects.
+- Caveats para producción: las cuantizaciones de 2 y 3 bits mantienen en Q8_0 los pesos de atención, atención lineal, expertos compartidos y hyper-connections, lo que explica que ocupen más que las builds estándar equivalentes (por ejemplo, Q2_K_XL 28,0 GB frente a Q2_K 25,2 GB); hay que prever ese margen de VRAM. Los archivos se probaron con llama.cpp b12974 y conviene fijar esa versión o superior. El repositorio ocupa 338,7 GB en total, por lo que descargar todos los archivos no es necesario ni recomendable.
+- La cabeza MTP solo está presente en los archivos actualizados el 8 de diciembre de 2026; builds anteriores no la incluyen.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/netprojects/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Commit de pesos MTP: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb952
-- GGUF de referencia de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Commit de pesos MTP de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb952
+- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- QuantMark (evaluación independiente): https://kindlingai.github.io/quantmark/models/qwen4/
 - Builds MLX LayerFit 2,5 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-2.5bit
 - Builds MLX LayerFit 3 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-3bit
 - Builds MLX LayerFit 4 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-4bit
 - Builds MLX LayerFit 5 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-5bit
 - Builds MLX LayerFit 6 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-6bit
 - Builds MLX LayerFit 8 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-8bit
-- Sitio del autor: https://netprojects.com
+- NetProjects: https://netprojects.com

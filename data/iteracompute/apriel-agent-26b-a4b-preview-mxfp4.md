@@ -2,88 +2,99 @@
 
 ## Resumen
 
-Apriel-Agent-26B-A4B-Preview-MXFP4 es una cuantizacion en formato OCP MXFP4 del modelo base ServiceNow-AI/Apriel-Agent-26B-A4B-Preview, publicada por IteraCompute. El modelo original es un MoE disperso de 30 capas con 128 expertos (26B parametros totales, 4B activos) y torre de vision SigLIP, disenado como agente multimodal empresarial con soporte de tool use. Esta version cuantizada reduce el checkpoint BF16 de 48,07 GiB a 16,10 GiB (-66,5%), lo que permite desplegarlo en una unica GPU de 24 GB.
+Apriel-Agent-26B-A4B-Preview-MXFP4 es una cuantización en formato OCP MXFP4 del modelo multimodal ServiceNow-AI/Apriel-Agent-26B-A4B-Preview, publicada por IteraCompute. El modelo base es un agente empresarial multimodal con arquitectura MoE dispersa de 30 capas y 128 expertos (26 000 millones de parámetros totales, 4000 millones activos) más una torre de visión SigLIP, pensado para flujos de trabajo agénticos con uso de herramientas.
 
-La relevancia de esta build radica en que aplica cuantizacion MXFP4 (group_size=32, escalas E8M0 seleccionadas por busqueda MSE de 3 candidatos por bloque) sobre 7.770 proyecciones elegibles, manteniendo en BF16 nativo todas las capas de self-attention, los routers MoE, la torre de vision completa, embed_vision, layer_scalar, los embeddings (262K, atados) y todas las layer norms. El resultado es un checkpoint de 16,10 GiB con SQNR medio de 18,961 dB (minimo 18,39 dB), compatible con vLLM, Marlin y ROCm.
+La cuantización reduce el checkpoint de 48,07 GiB en BF16 a 16,10 GiB (-66,5 %), lo que permite desplegar el modelo en una sola GPU de 24 GB (Blackwell, Marlin o AMD ROCm). Se cuantizan 7770 proyecciones con MXFP4 (group_size=32, escalas E8M0 seleccionadas por búsqueda MSE de tres candidatos por bloque), manteniendo en BF16 nativo todas las capas de autoatención, los routers MoE, la torre de visión completa, los embeddings y las normalizaciones.
 
-La ficha se centra en la build MXFP4; los datos de arquitectura y entrenamiento del modelo base se indican como heredados del modelo original.
+La relevancia actual radica en que combina un modelo agéntico multimodal de gama empresarial con un formato FP4 abierto y verificable (licencia MIT), con fidelidad media de 18,961 dB de SQNR, lo que facilita su evaluación y despliegue en infraestructura de una sola GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4ForConditionalGeneration: MoE disperso de 30 capas con 128 expertos + torre de vision SigLIP |
-| Parametros totales | 26B (segun nombre del modelo; recuento sin verificar) |
-| Parametros activos | 4B (A4B, segun nombre del modelo) |
-| Longitud de contexto | no disponible (la model card menciona "262K Tied embed_tokens", no la ventana de contexto) |
-| Tipos de cuantizacion | OCP MXFP4 (group_size=32, E8M0) en 7.770 proyecciones; BF16 nativo en modulos sensibles |
-| Idiomas soportados | en, zh, multilingual |
+| Arquitectura | MoE dispersa (Gemma4ForConditionalGeneration): 30 capas, 128 expertos, más torre de visión SigLIP |
+| Parametros totales | 26 000 millones (26B) |
+| Parametros activos | 4000 millones (4B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | OCP MXFP4 (group_size=32, escalas E8M0, MSE de 3 candidatos por bloque); módulos sensibles en BF16 nativo |
+| Idiomas soportados | inglés, chino, multilingüe |
 | Licencia | MIT |
-| Formato de pesos | safetensors (compressed-tensors), 4 shards, 1.163 tensores |
+| Formato de pesos | safetensors (compressed-tensors), 4 shards, 1163 tensores; librería vllm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE disperso de 30 capas con 128 expertos, 26B parametros totales y 4B activos, mas una torre de vision SigLIP (modulos `model.vision_tower.*` y `embed_vision`) para entrada image-text-to-text. La cuantizacion MXFP4 de IteraCompute aplica OCP MXFP4 con `group_size=32` y escalas E8M0 seleccionadas mediante busqueda MSE de 3 candidatos por bloque, sobre 7.770 proyecciones (11,56 GiB cuantizados) y preserva 4,53 GiB en BF16/FP32 nativo. Se protegen al 100% en BF16 las 30 capas de self-attention, los routers MoE, la torre de vision completa, `embed_vision`, `layer_scalar`, los embeddings atados de 262K y todas las layer norms.
+El modelo base emplea una arquitectura MoE dispersa de 30 capas con 128 expertos, 26B parámetros totales y 4B activos por token, combinada con una torre de visión SigLIP (`model.vision_tower.*` y `embed_vision`) para entrada image-text-to-text. La cuantización MXFP4 actúa sobre 7770 proyecciones lineales elegibles (11,56 GiB), con escalas de potencia de dos E8M0 seleccionadas mediante búsqueda MSE de tres candidatos por bloque de 32 elementos, logrando un RMSE aproximado del 11,27 %. Se preservan en BF16 nativo las 30 capas de autoatención, los routers MoE, la torre de visión completa, `layer_scalar`, los embeddings atados de 262K y todas las normalizaciones de capa, para mantener estables los logits de enrutamiento y la atención en contexto largo.
 
-La build se genero desde el commit fijado `744fa2d243bc242d217e595352ecb8040f4f8838` del modelo base mediante cuantizacion en streaming reproducible, con preflight estructural (`scripts/validate_artifact.py`), `SHA256SUMS` y `quantization-run.json`. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF/DPO en el modelo base.
+La build se generó a partir del commit fijado `744fa2d243bc242d217e595352ecb8040f4f8838` mediante cuantización en streaming reproducible, con preflight estructural (`scripts/validate_artifact.py`), `SHA256SUMS` y `quantization-run.json`. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo agente (agentic, multi-step reasoning).
-- Tool calling / function calling para integracion en pipelines de agentes.
-- Capacidades multimodales image-text-to-text mediante torre SigLIP (grounding de UI y documentos).
-- Soporte multilingue: ingles, chino y multilingue.
-- Orientado a uso empresarial ("enterprise") y a despliegue en produccion con vLLM.
-- Razonamiento multi-paso y orquestacion de herramientas en flujos de agente.
-- No se documentan capacidades de audio ni modo "thinking" explicito en la informacion disponible.
+- Generación de texto y razonamiento multimodal (image-text-to-text) con torre de visión SigLIP.
+- Soporte de tool calling y function calling, orientado a flujos agénticos.
+- Razonamiento multi-paso y uso de agentes en entornos empresariales.
+- Capacidades multilingües (inglés, chino y otros idiomas).
+- Enrutamiento MoE con 128 expertos y 4B parámetros activos por token.
+- Compatible con decodificación en vLLM con kernels Marlin, Blackwell y ROCm.
+- Sin datos disponibles sobre modo thinking explícito, audio u otras modalidades.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con tool calling para consultar sistemas internos (CRM, ticketing) y responder con contexto empresarial; su naturaleza agentic y su soporte de function calling lo hacen adecuado para flujos de resolucion de incidencias.
-- Agentes de automatizacion de back-office: orquestacion de tareas multi-paso (lectura de documentos, extraccion de datos, escritura en sistemas) aprovechando el razonamiento agentic y el tool use.
-- Analisis de documentos e interfaces con vision: la torre SigLIP en BF16 nativo permite grounding de capturas de UI y documentos empresariales para extraccion de informacion o verificacion visual.
-- Generacion y ejecucion de codigo asistida por herramientas: integracion en pipelines de CI/CD donde el modelo invoca herramientas y valida resultados en varios pasos.
-- Despliegue en una unica GPU de 24 GB: al ocupar 16,10 GiB, permite servir el modelo en una RTX 4090, RTX 5090, L4 o GPU AMD ROCm, habilitando entornos de desarrollo y produccion con presupuesto de VRAM reducido.
-- Asistentes multilingues empresariales (en/zh): soporte de conversaciones y tareas en ingles y chino dentro de aplicaciones corporativas.
-- Evaluacion de cuantizacion en produccion: como build MXFP4 verificable (SHA256SUMS, quantization-run.json), sirve para comparar fidelidad (SQNR 18,961 dB) frente a la version BF16 o NVFP4 en cargas reales.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multiturno con contexto multimodal (capturas, documentos) gracias a la torre de visión y al soporte de tool calling para consultar sistemas internos.
+- Automatización de flujos empresariales con agentes: puede encadenar llamadas a herramientas en pipelines de back-office (gestión de tickets, extracción de datos de formularios) con 4B parámetros activos por token, lo que reduce coste de inferencia.
+- Análisis de documentos e interfaces: la torre de visión en BF16 nativo permite leer capturas de UI y documentos escaneados para tareas de grounding y extracción estructurada.
+- Asistente de código con herramientas: el soporte de function calling permite integrarlo en IDE o CI/CD para invocar comandos, ejecutar tests y consultar repositorios.
+- Despliegue en una sola GPU de 24 GB: adecuado para prototipos y entornos de producción con presupuesto de VRAM limitado (RTX 4090, RTX 5090, L4, AMD ROCm).
+- Evaluación de cuantización FP4: útil como referencia para comparar fidelidad MXFP4 frente a NVFP4 en cargas agénticas multimodales.
+- Sistemas multilingües inglés-chino: atención y generación en ambos idiomas para soporte regional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento documentada es la fidelidad de cuantizacion: SQNR medio de 18,961 dB (minimo 18,39 dB), RMSE aproximado del 11,27%, frente a 20,461 dB de la build NVFP4 hermana.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento reportados son de fidelidad de cuantización:
+
+| Metrica | Valor |
+|---|---|
+| Tamano safetensors BF16 (referencia) | 48,07 GiB (51,61 GB) |
+| Tamano safetensors MXFP4 (esta build) | 16,10 GiB (17,28 GB) |
+| Reduccion vs BF16 | -66,5 % |
+| SQNR medio lineal | 18,961 dB |
+| SQNR minimo | 18,39 dB |
+| RMSE aproximado | 11,27 % |
+| Proyecciones cuantizadas | 7770 (11,56 GiB) |
+| Modulos preservados en BF16/FP32 | 4,53 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: checkpoint de 16,10 GiB (17,28 GB); con overhead de runtime, encaja en 1x 24 GB.
-- GPU recomendadas: 1x 24 GB en Blackwell (RTX 5090, PRO 6000, B200), Marlin (Hopper/Ampere) y AMD ROCm; el modelo base BF16 requeria 1x 80 GB A100/H100 o 2x 32 GB.
-- Cabe en GPU consumer: si, en RTX 5090 (24 GB), RTX 4090 (24 GB) y L4 (24 GB).
-- Opciones de despliegue: vLLM (libreria declarada), Marlin, ROCm; el formato compressed-tensors es compatible con el stack de vLLM.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: 16,10 GiB de pesos en MXFP4; con overhead de KV cache y activaciones, encaja en una GPU de 24 GB.
+- GPU recomendadas: 1× 24 GB en Blackwell (RTX 5090, PRO 6000), Marlin (Ampere/Hopper) o AMD ROCm; alternativa NVFP4 para 24-32 GB (RTX 4090, L4).
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y RTX 5090 (24-32 GB).
+- Opciones de despliegue: vLLM (librería declarada), con kernels Marlin, Blackwell y ROCm; no se indica soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tamano checkpoint | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Apriel-Agent-26B-A4B-Preview (BF16) | 26B totales / 4B activos | no disponible | BF16, 48,07 GiB | MIT | Hugging Face (ServiceNow-AI) |
-| Apriel-Agent-26B-A4B-Preview-NVFP4 | 26B / 4B activos | no disponible | NVFP4, 16,78 GiB, SQNR 20,461 dB | MIT | Hugging Face (IteraCompute) |
-| Apriel-Agent-26B-A4B-Preview-MXFP4 (esta build) | 26B / 4B activos | no disponible | MXFP4, 16,10 GiB, SQNR 18,961 dB | MIT | Hugging Face (IteraCompute) |
+| Apriel-Agent-26B-A4B-Preview (BF16) | 26B totales / 4B activos | no disponible | 48,07 GiB | MIT | Hugging Face |
+| Apriel-Agent-26B-A4B-Preview-NVFP4 | 26B totales / 4B activos | no disponible | 16,78 GiB | MIT | Hugging Face |
+| Apriel-Agent-26B-A4B-Preview-MXFP4 (esta build) | 26B totales / 4B activos | no disponible | 16,10 GiB | MIT | Hugging Face |
 
-La build NVFP4 ofrece mayor fidelidad (group_size=16, escalas FP8-E4M3) y esta orientada a Blackwell; la MXFP4 prioriza compatibilidad cruzada (NVIDIA Blackwell, Marlin y AMD ROCm) con el menor tamano de checkpoint. No se dispone de comparativas con modelos de otra familia en la informacion proporcionada.
+La build NVFP4 ofrece mayor fidelidad (20,461 dB de SQNR medio) con group_size=16 y escalas FP8-E4M3, orientada a Blackwell; la MXFP4 prioriza compatibilidad entre proveedores (Blackwell, Marlin, ROCm) con un checkpoint ligeramente menor. No se dispone de comparativas con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion MXFP4 introduce perdida de fidelidad (SQNR medio 18,961 dB, RMSE ~11,27%); puede degradar tareas sensibles a precision frente al BF16.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- Riesgo de alucinacion inherente a modelos de lenguaje; no se documentan evaluaciones de seguridad o sesgos.
-- Cobertura de idiomas limitada a en, zh y multilingue; no se garantiza calidad en otros idiomas.
-- Licencia MIT: permite uso comercial, pero se recomienda revisar los terminos del modelo base y de los componentes de vision.
-- Al ser una build "Preview", puede no estar destinada a produccion sin validacion adicional.
-- No se documentan limitaciones de contexto especificas ni resultados de benchmarks que permitan comparar rendimiento real.
+- La cuantización MXFP4 introduce pérdida de fidelidad (SQNR medio 18,961 dB, RMSE ≈ 11,27 %); puede degradar tareas sensibles a precisión numérica.
+- Riesgo de alucinación inherente a modelos generativos; no se documentan evaluaciones de seguridad ni de sesgo.
+- Longitud de contexto no especificada; no se garantiza comportamiento en ventanas muy largas pese a preservar atención en BF16.
+- Idiomas soportados limitados a inglés, chino y multilingüe sin detalle de cobertura.
+- Licencia MIT permite uso comercial, pero el modelo base es un preview y no se documentan garantías de producción.
+- Despliegue dependiente de vLLM y kernels específicos (Marlin, Blackwell, ROCm); no hay soporte declarado para llama.cpp u Ollama.
+- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IteraCompute/Apriel-Agent-26B-A4B-Preview-MXFP4
+- Hugging Face (esta build): https://huggingface.co/IteraCompute/Apriel-Agent-26B-A4B-Preview-MXFP4
 - Modelo base: https://huggingface.co/ServiceNow-AI/Apriel-Agent-26B-A4B-Preview
 - Build NVFP4 hermana: https://huggingface.co/IteraCompute/Apriel-Agent-26B-A4B-Preview-NVFP4
-- Coleccion de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Web de IteraCompute: https://iteracompute.com/models/
+- Colección de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Sitio de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

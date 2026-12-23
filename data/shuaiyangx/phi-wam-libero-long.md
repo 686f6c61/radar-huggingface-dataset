@@ -2,81 +2,80 @@
 
 ## Resumen
 
-Φ-WAM (LIBERO Long) es un checkpoint de política de visión-lenguaje-acción (VLA) para robótica, publicado por el usuario shuaiyangX en Hugging Face. Se trata de un modelo afinado durante 10.000 pasos sobre las demostraciones del conjunto LIBERO-10 (Long), orientado a la ejecución de tareas de manipulación de largo horizonte en el simulador LIBERO. El modelo consume imágenes RGB de cámara primaria y de muñeca, instrucciones en lenguaje natural y un vector de propiocepción de 9 dimensiones, y predice bloques de acción (*action chunks*) de 12 pasos.
+Φ-WAM (LIBERO Long) es un checkpoint de política *vision-language-action* (VLA) desarrollado por shuaiyangX, afinado durante 10.000 pasos sobre las demostraciones del conjunto LIBERO-10 (Long). El modelo combina observaciones visuales (imagen RGB primaria y de muñeca), instrucciones en lenguaje natural y un vector de propiocepción de 9 dimensiones para predecir un *chunk* de 12 acciones consecutivas, que se ejecutan en el simulador LIBERO mediante un decodificador de acciones emparejado.
 
-El checkpoint se distribuye junto con un decodificador de acciones emparejado (`action_decoder-10000.pt`), y requiere componentes externos para su evaluación: el código de Φ-WAM, el simulador LIBERO, el modelo de acciones latentes de etapa 2 de UniVLA y el codificador DINOv2 ViT-B/14-reg. La arquitectura subyacente está construida sobre pesos derivados de Llama 2, lo que condiciona su licencia.
+El repositorio incluye la política VLA fusionada (formato `transformers`/safetensors), el tokenizador, la configuración de preprocesado, las estadísticas de normalización del dataset y el decodificador `action_decoder-10000.pt`. No es un modelo de propósito general: está diseñado exclusivamente para evaluación en robótica simulada con LIBERO, y requiere componentes externos (código Φ-WAM, simulador LIBERO, modelo de acciones latentes de etapa 2 de UniVLA y el codificador DINOv2 ViT-B/14-reg) para funcionar.
 
-Su relevancia radica en que ejemplifica el paradigma actual de VLA basados en modelos de lenguaje de gran escala aplicados a control robótico, con un enfoque de acciones latentes en dos etapas. No obstante, el repositorio se encontraba en proceso de subida en el momento de la consulta (0 descargas, 0 likes), por lo que debe considerarse un artefacto de investigación en estado preliminar.
+Su relevancia radica en que forma parte de una línea de investigación reciente sobre modelos VLA con acciones latentes (paper arXiv:2612.06836), y el autor publica notas de reproducibilidad que señalan discrepancias entre la implementación liberada y las ecuaciones del paper, algo poco habitual y útil para quien quiera replicar resultados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en transformer, con pesos derivados de Llama 2 y decodificador de acciones emparejado |
+| Arquitectura | Vision-language-action (VLA) basada en transformer; inicialización derivada de UniVLA y Llama 2 |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; decodificador en `.pt`) |
+| Idiomas soportados | no disponible (instrucciones en lenguaje natural; idioma no especificado) |
 | Licencia | Llama 2 Community License (con Acceptable Use Policy) |
-| Formato de pesos | Safetensors/checkpoint de transformers en `policy/`; decodificador en `.pt` (`action_decoder-10000.pt`) |
+| Formato de pesos | safetensors (política) y PyTorch `.pt` (decodificador de acciones) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de visión-lenguaje-acción en dos etapas heredado de UniVLA: un modelo de acciones latentes de etapa 2 (`lam-stage-2.ckpt`, alojado en `qwbu/univla-latent-action-model`) y una política VLA que predice acciones a partir de observaciones multimodales. La política combina dos vistas de cámara RGB (primaria y de muñeca), una instrucción en lenguaje natural y 9 dimensiones de propiocepción, y emite bloques de 12 acciones. El codificador visual es DINOv2 ViT-B/14-reg, cargado mediante `torch.hub`.
+La política es un modelo VLA que recibe dos vistas RGB (cámara primaria y de muñeca), una instrucción en lenguaje y 9 dimensiones de propiocepción, y produce un *chunk* de 12 acciones. El checkpoint corresponde a un ajuste fino de 10.000 pasos sobre las demostraciones de LIBERO-10 (Long) del dataset `openvla/modified_libero_rlds`. La inicialización VLA preentrenada y el modelo de acciones latentes de etapa 2 provienen de UniVLA (OpenDriveLab), y el pipeline de evaluación emplea el codificador DINOv2 ViT-B/14-reg con pesos preentrenados.
 
-El checkpoint corresponde a un ajuste fino de 10.000 pasos sobre las demostraciones de LIBERO-10 (Long), derivadas del dataset `openvla/modified_libero_rlds`. La inicialización del VLA preentrenado y el modelo de acciones latentes provienen de UniVLA. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El autor advierte de una discrepancia entre la implementación y el artículo: la opción de control `"zero"` selecciona el índice 0 del codebook (cuya embedding no es nula) en lugar de un vector cero literal, lo que debe tenerse en cuenta al comparar con las ecuaciones del paper. Además, este checkpoint usa dos vistas y 9 dimensiones de propiocepción, a diferencia de la configuración de vista única de LIBERO-Plus del artículo, por lo que los resultados no son directamente intercambiables.
+Una innovación destacable es el uso de acciones latentes en dos etapas: la política predice representaciones latentes que un decodificador emparejado (`action_decoder-10000.pt`) traduce a acciones ejecutables. El autor advierte de que, en la implementación liberada, el ajuste `"zero"` (supuestamente control-irrelevante) selecciona el índice 0 del codebook, cuyo embedding no es nulo, por lo que no coincide con la descripción del paper. También señala que este checkpoint usa dos cámaras y 9 dimensiones de propiocepción, a diferencia de la configuración de vista única de LIBERO-Plus del paper, por lo que los resultados no son directamente intercambiables.
 
 ## Capacidades
 
-- Control robótico de manipulación de largo horizonte en el simulador LIBERO-10 (Long).
-- Predicción de bloques de acción de 12 pasos a partir de observaciones visuales y propioceptivas.
-- Condicionamiento por instrucciones en lenguaje natural (visión-lenguaje-acción).
-- Fusión de dos vistas RGB (cámara primaria y de muñeca) con propiocepción de 9 dimensiones.
-- Ejecución configurable: el script de evaluación ejecuta por defecto 6 acciones por bloque predicho, con horizontes alternativos soportados.
-- No se documentan capacidades de tool calling, agentes multi-paso, generación de texto general ni modo de razonamiento explícito.
+- Predicción de acciones robóticas en *chunks* de 12 pasos a partir de observaciones visuales, lenguaje y propiocepción.
+- Procesamiento de dos vistas RGB simultáneas (primaria y de muñeca).
+- Condicionamiento por instrucciones en lenguaje natural.
+- Integración con el simulador LIBERO para tareas de manipulación de horizonte largo (suite LIBERO-10 Long).
+- Acoplamiento con un decodificador de acciones latentes externo y con el modelo de acciones latentes de etapa 2 de UniVLA.
+- No dispone de capacidades de generación de texto libre, tool calling, agentes ni visión general fuera del dominio robótico.
 
 ## Casos de uso
 
-- Evaluación de políticas VLA en el benchmark LIBERO-10: el checkpoint está diseñado específicamente para ejecutarse con `scripts/eval_libero_long.sh` sobre 50 episodios por tarea, lo que permite comparar el rendimiento en tareas de manipulación de largo horizonte frente a otros VLA.
-- Investigación en acciones latentes: sirve como referencia reproducible para estudiar el esquema de dos etapas de UniVLA (modelo de acciones latentes + política VLA) y analizar el efecto de la discrepancia documentada en la opción `"zero"`.
-- Desarrollo de pipelines de imitación robótica: el par política + decodificador permite integrar el modelo en flujos de entrenamiento y evaluación con el simulador LIBERO y datos RLDS.
-- Estudio de fusión multimodal en robótica: la combinación de dos vistas RGB con propiocepción de 9 dimensiones lo hace adecuado para analizar cómo contribuye cada modalidad al control.
-- Base para ajuste fino en tareas de manipulación: al estar construido sobre pesos Llama 2 y un VLA preentrenado de UniVLA, puede servir como punto de partida para afinar sobre otros conjuntos de demostraciones.
-- Reproducción de experimentos académicos: el repositorio incluye notas de reproducibilidad y enlaces al paper, la página del proyecto y el código, lo que facilita la verificación de resultados por parte de terceros.
+- Evaluación de políticas VLA en manipulación simulada: ejecutar `scripts/eval_libero_long.sh` sobre la suite LIBERO-10 con 50 episodios por tarea para medir la tasa de éxito de la política en tareas de horizonte largo.
+- Investigación en acciones latentes: usar el checkpoint como referencia para estudiar el efecto de la etapa 2 latente y comparar con variantes de vista única o con otras inicializaciones VLA.
+- Reproducción de resultados del paper: servir de base para replicar los experimentos de Φ-WAM, teniendo en cuenta las notas de reproducibilidad sobre el ajuste `"zero"` y la configuración de dos cámaras.
+- Desarrollo de pipelines de control robótico simulado: integrar la política y el decodificador en un bucle de control que ejecute 1 acción por *chunk* predicho (horizonte por defecto del script de evaluación) o explore horizontes alternativos.
+- Benchmarking comparativo de VLA: emplear el checkpoint como línea base frente a otras políticas entrenadas sobre LIBERO-10 para medir el impacto de arquitecturas, datos y estrategias de decodificación.
+- Estudio de robustez y generalización: analizar el comportamiento de la política ante variaciones de instrucciones, vistas o propiocepción dentro del simulador LIBERO.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de éxito ni métricas numéricas de evaluación; únicamente describe el procedimiento de evaluación (suite LIBERO-10, 50 episodios por tarea, 1 acción ejecutada por *chunk*).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño de parámetros no se documenta; al estar basado en Llama 2, probablemente requiera GPU con memoria suficiente para un modelo de la familia Llama 2, pero no hay cifras confirmadas).
-- GPU recomendadas: no disponible. El script de evaluación usa `CUDA_VISIBLE_DEVICES=0`, lo que indica que se ejecuta en una sola GPU, sin especificar modelo.
-- Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: evaluación mediante el código de Φ-WAM (`scripts/eval_libero_long.sh`) con el simulador LIBERO y dependencias de renderizado; el checkpoint es compatible con `transformers` y `endpoints_compatible`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 15,2 GB, lo que da una cota inferior aproximada para cargar los pesos en precisión completa.
+- GPU recomendadas: no disponible; el script de evaluación usa `CUDA_VISIBLE_DEVICES=0` y requiere GPU con soporte CUDA.
+- Cabe en GPU de consumo: no disponible; depende del tamaño real de la política (no publicado) y del renderizado del simulador.
+- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; el despliegue previsto es el script de evaluación de Φ-WAM con el simulador LIBERO y las dependencias de renderizado.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Φ-WAM LIBERO Long (este) | VLA robótico | no disponible | no disponible | Llama 2 Community License | Hugging Face (subida en curso) |
-| UniVLA (referencia) | VLA robótico | no disponible | no disponible | no disponible | Código en GitHub; modelo de acciones latentes en HF |
-| OpenVLA | VLA robótico | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Φ-WAM LIBERO Long (este) | VLA con acciones latentes, 2 vistas + propiocepción 9D | no disponible | Llama 2 Community License | Hugging Face (shuaiyangX) |
+| UniVLA (inicialización) | VLA con acciones latentes | no disponible | no disponible | Hugging Face (qwbu) y GitHub OpenDriveLab |
+| Políticas LIBERO-10 de referencia | VLA sobre LIBERO | no disponible | variable | no disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa de rendimiento entre estos modelos; la tabla refleja únicamente la información documentada en la ficha y en las referencias enlazadas.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio estaba en proceso de subida en el momento de la consulta: los archivos pueden estar incompletos y los comandos de descarga y evaluación pueden no funcionar hasta que finalice la subida.
-- El checkpoint no es un entorno de evaluación completo: requiere el código de Φ-WAM, el simulador LIBERO, el modelo de acciones latentes de etapa 2 y el codificador DINOv2 ViT-B/14-reg con sus pesos preentrenados.
-- Discrepancia documentada entre implementación y paper en la opción de control `"zero"` (selecciona el índice 0 del codebook, no un vector cero literal).
-- La configuración de entrada (dos vistas, 9 dimensiones de propiocepción) difiere de la del paper (vista única en LIBERO-Plus), por lo que los resultados no son directamente comparables.
-- Licencia Llama 2 Community License y Acceptable Use Policy: existen restricciones de uso comercial y de redistribución que deben revisarse antes de un despliegue en producción; otros componentes upstream pueden tener licencias propias.
+- El checkpoint no es un entorno de evaluación completo: requiere código Φ-WAM, simulador LIBERO, modelo de acciones latentes de etapa 2 y DINOv2 ViT-B/14-reg con sus pesos.
+- Discrepancia documentada entre implementación y paper: el ajuste `"zero"` no produce un vector nulo real, sino el embedding del índice 0 del codebook.
+- Configuración distinta a la del paper: dos cámaras y 9 dimensiones de propiocepción frente a la vista única de LIBERO-Plus, por lo que los resultados no son directamente comparables.
+- Licencia Llama 2 Community License con Acceptable Use Policy; el uso comercial está sujeto a dichos términos y a los de los componentes upstream (UniVLA, DINOv2, datos).
 - El decodificador `.pt` debe cargarse solo desde fuentes de confianza (riesgo de ejecución de código arbitrario con `torch.load`).
-- Riesgo de alucinación y sesgos: no documentados específicamente, pero aplicables al estar construido sobre un modelo de lenguaje de la familia Llama 2.
-- Idiomas soportados: no disponible; el condicionamiento lingüístico se limita presumiblemente a las instrucciones del dataset LIBERO.
+- Dominio muy restringido: solo robótica simulada LIBERO; no es apto para generación de texto, visión general ni agentes.
+- No se han publicado métricas de rendimiento ni detalles de sesgos o alucinación para este checkpoint.
 
 ## Enlaces
 
@@ -84,6 +83,6 @@ No se dispone de datos suficientes para una comparativa cuantitativa de rendimie
 - Paper: https://arxiv.org/abs/2612.06836
 - Página del proyecto: https://phi-wam.netlify.app/
 - Código y configuración: https://github.com/xieshuaiyang02/Phi-WAM
-- Modelo de acciones latentes de etapa 2: https://huggingface.co/qwbu/univla-latent-action-model
-- UniVLA (repositorio de referencia): https://github.com/OpenDriveLab/UniVLA
+- Modelo de acciones latentes de etapa 2 (UniVLA): https://huggingface.co/qwbu/univla-latent-action-model
+- Repositorio UniVLA: https://github.com/OpenDriveLab/UniVLA
 - Licencia Llama 2: https://ai.meta.com/llama/use-policy

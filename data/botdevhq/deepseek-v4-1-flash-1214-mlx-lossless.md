@@ -2,120 +2,103 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-MLX-Lossless es un reempaquetado en formato MLX del modelo `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario `botdevhq` (bot.dev). No es un modelo nuevo ni un reentrenamiento: es una conversión bit-exacta de los pesos originales al layout que MLX espera leer, sin recuantizar ningún tensor. El objetivo es servir el modelo completo en un Mac Studio con Apple Silicon M5 Ultra y 512 GB de memoria unificada.
+DeepSeek-V4.1-Flash-1214-MLX-Lossless es un repack en formato MLX del modelo DeepSeek-V4.1-Flash-1214, preparado por botdevhq para su ejecución en Apple Silicon de 512 GB (Mac Studio con M5 Ultra). El repack es bit-exacto: ningún tensor se recuantiza, de modo que los pesos conservan exactamente los bits publicados por DeepSeek. El modelo original es de tipo Mixture-of-Experts (MoE) con expertos enrutados en MXFP4, columna vertebral en MXFP8, decodificación especulativa nativa en tres etapas, torre de visión en BF16 y tablas Engram en int8row.
 
-La relevancia de este repositorio radica en que demuestra que un modelo de arquitectura MoE de gran escala puede ejecutarse de forma local y sin pérdida de precisión en hardware de escritorio con memoria unificada, usando cuantizaciones nativas MXFP4 y MXFP8, decodificación especulativa DSpark (3 etapas MTP) y tablas Engram de búsqueda en disco. El repo ocupa 512,2 GB y declara 958 descargas y 3 likes en el momento de la consulta.
-
-El modelo base pertenece a la familia DeepSeek-V4.1-Flash, orientada a generación de texto conversacional con soporte de tool calling y razonamiento multi-paso. La licencia declarada es MIT.
+La relevancia de esta ficha radica en que el repositorio no es un modelo nuevo, sino una distribución de pesos optimizada para hardware Apple con un motor de inferencia propio (`botdev-metal`) que evita la necesidad de ajustar `sudo sysctl iogpu.wired_limit_mb`. El autor reporta 7/8 tareas reales de programación multiarchivo superadas, 85-136 tok/s en decodificación de código con hasta 126K de contexto y 49/49 comprobaciones de visión en modo lazy.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con expertos enrutados (40 capas x 384 expertos, top-6), spine denso, torre de visión y 3 etapas MTP DSpark |
+| Arquitectura | Transformer MoE con expertos enrutados (40 capas x 384 expertos, top-6), decodificacion especulativa nativa de 3 etapas y torre de vision |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (configurado con `--ctx-size 262144` en las pruebas) |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados y MTP), MXFP8 (spine), BF16/FP32 (embeddings, norms, routers, LM head, visión), int8row (tablas Engram) |
+| Parametros activos | no disponible (top-6 expertos por token segun la model card) |
+| Longitud de contexto | Hasta 131K en las pruebas del autor; 262K configurado en `mlx-serve`; 126K medido en decodificacion de codigo |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados y etapas especulativas), MXFP8 (spine), BF16 (embeddings, normas, routers, torre de vision), F32 (algunos pesos), int8row (tablas Engram) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | MLX safetensors (repo de 512,2 GB) |
+| Formato de pesos | safetensors (layout MLX apilado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de mezcla de expertos (MoE) con 40 capas y 384 expertos enrutados por capa, con enrutamiento top-6. El modelo combina un "spine" denso (atención, expertos compartidos, proyecciones `wq_a`, `wkv`, indexador y capas densas) con bancos de expertos enrutados. Adicionalmente incluye una torre de visión en BF16 y un cabezal de predicción multi-token (MTP) DSpark de 3 etapas en MXFP4 nativo, que habilita decodificación especulativa.
+El modelo base es un transformer Mixture-of-Experts de DeepSeek con 40 capas y 384 expertos enrutados por capa, activando los 6 expertos más relevantes por token. La columna vertebral (atención, expertos compartidos, `wq_a`, `wkv`, indexador y capas densas) se distribuye en MXFP8, mientras que los expertos enrutados y las tres etapas de decodificación especulativa nativa permanecen en MXFP4. El repack en MLX reorganiza los expertos en bancos apilados (un tensor por capa y proyección) sin modificar un solo byte, y reencoda el spine de FP8 a MXFP8 con una diferencia máxima de deconvolución de 0.000000e+00.
 
-El reempaquetado no modifica los valores de los pesos: los expertos MXFP4 se apilan en un tensor por capa y proyección (layout que MLX `gather_qmm` espera), el spine FP8 se reencoda a MXFP8 con diferencia máxima de 0.000000e+00 en float32 dequantizado, y las tablas Engram int8row se copian literalmente. La verificación directa contra el modelo original reporta 0 bytes de diferencia en los expertos apilados.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO del modelo base. Como innovaciones técnicas destacables del despliegue: kernels Metal 4 NAX que ejecutan directamente los bancos MXFP4, reads coalescidos de Engram, atención decode multi-stream en batch y decodificación especulativa DSpark activada con `--dspark`.
+El repositorio incluye además una torre de visión en BF16 que se carga de forma lazy (0 GiB de memoria en modo texto hasta que se envía una imagen) y tablas Engram en int8row que se transmiten desde disco mediante la caché de páginas del sistema operativo. El autor no proporciona detalles sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO. Tampoco se documenta en la información disponible el mecanismo exacto de las tablas Engram ni la innovación que representan.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (idiomas no declarados en la ficha).
-- Razonamiento multi-paso y resolución de problemas matemáticos (validado en el release gate con 4/4 pruebas).
-- Generación y refactorización de código (validado en el release gate: 4/4 coding).
-- Tool calling y function calling con salida JSON estructurada (validado con llamada a herramienta JSON).
-- Modo agente con contexto largo (prueba de agente de 1K tokens superada).
-- Capacidad de visión mediante torre BF16 incluida en el repo.
-- Decodificación especulativa DSpark con 3 etapas MTP para acelerar la inferencia.
-- Atención con ventana de contexto de hasta 262.144 tokens.
+- Generación de texto y razonamiento conversacional en modo multi-turno.
+- Programación y edición de código en tareas multiarchivo (el autor reporta 7/8 PRs reales superados con tests ocultos).
+- Extracción estructurada de información (19/20 casos, 95%, con mediana de 2,64 s).
+- Tool calling y function calling con salida JSON estricta verificada en contexto de 32K (4/4).
+- Razonamiento multi-paso y soporte de agentes, con modo de esfuerzo `high` documentado.
+- Capacidades de visión (49/49 comprobaciones de imagen superadas), con carga lazy para no consumir memoria en modo texto.
+- Decodificación especulativa nativa en tres etapas, activada por defecto.
+- Compatibilidad con APIs OpenAI y Anthropic `/v1/messages`, lo que permite integrarlo con clientes como `pi`, Claude Code, Cursor, Cline y Open WebUI.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 262K tokens, lo que permite mantener el historial completo de un cliente y documentos de soporte en la misma ventana. El eval `chat-ai-v3` de 72 casos reales reporta 79,2% de precisión factual y 59,7% de respuestas listas para cliente.
-- Generación de código en producción: soporta tool calling con salida JSON válida y puede integrarse en pipelines de CI/CD para generar parches, refactorizaciones o tests. En las pruebas de decodificación con DSpark alcanza 84,4 tok/s medianos en codegen fresco y 93,1 tok/s en refactorización.
-- Asistentes de desarrollo local sin conexión: al ejecutarse íntegramente en un Mac Studio M5 Ultra de 512 GB, permite trabajar con código propietario sin enviar datos a la nube, con 0,00 GiB de swap y ~216 GiB de RAM libre para caché del sistema.
-- Análisis de documentos largos: con 262K tokens de contexto y prefill de 4.364 tok/s en prompts de 55,8K tokens, es adecuado para resumir, extraer información o responder preguntas sobre contratos, informes técnicos o bases de conocimiento extensas.
-- Agentes autónomos multi-paso: la combinación de tool calling, razonamiento y contexto largo permite orquestar tareas con múltiples llamadas a herramientas, como consultas a APIs, búsqueda en bases de datos y generación de informes.
-- Procesamiento de imágenes con texto asociado: la torre de visión en BF16 permite tareas de descripción de imágenes, extracción de información de capturas o documentos escaneados combinadas con razonamiento textual.
-- Evaluación e investigación de modelos MoE: los pesos bit-exactos y la verificación de paridad con el modelo original lo convierten en una referencia para estudiar el comportamiento de cuantizaciones MXFP4/MXFP8 en hardware Apple Silicon.
+- Asistente de programación local en Mac Studio: el modelo puede resolver PRs multiarchivo reales con tests ocultos (7/8 superados, 302 s de media) y mantener conversaciones de código con hasta 126K de contexto, lo que lo hace adecuado para refactorizaciones amplias sin salir del equipo.
+- Extracción estructurada de datos en pipelines internos: con 95% de acierto en 20 casos y 2,64 s de mediana, puede usarse para parsear documentos y devolver JSON estricto en flujos de ETL o back-office.
+- Agentes autónomos con tool calling: el soporte de APIs OpenAI y Anthropic y la verificación de 4/4 en tool calls con JSON estricto a 32K permiten integrarlo en frameworks de agentes que ya hablan esos protocolos.
+- Atención al cliente automatizada: el autor reporta 79,2% de precisión factual y 59,7% de respuestas listas para cliente en una evaluación de 72 casos reales de soporte, lo que lo sitúa como candidato para asistentes de primera línea con revisión humana.
+- Análisis de imágenes en local: la torre de visión en BF16 con carga lazy (0 GiB hasta recibir imagen) permite procesar capturas, diagramas o documentos escaneados sin penalizar el rendimiento en modo texto.
+- Despliegue de un servidor de inferencia privado: con `--ctx-size 131072 --max-concurrent 64` y 0 swapouts bajo límites estándar de macOS, puede servir a varios usuarios concurrentes sin necesidad de ajustar parámetros del kernel.
+- Evaluación de modelos DeepSeek en Apple Silicon: al ser un repack bit-exacto, sirve como referencia para validar que una implementación MLX reproduce fielmente los pesos originales (9/9 comprobaciones de paridad superadas).
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en Apple Mac Studio M5 Ultra 512 GB con `mlx-serve` v26.12.4, `--ctx-size 262144`, `--max-concurrent 4`, `--prefill-chunk 4096` y `--dspark`:
+Datos reportados por el autor en Mac Studio M5 Ultra de 512 GB:
 
-| Carga de trabajo | Rendimiento | Latencia / detalle | RAM wired |
-|---|---:|---:|---:|
-| Decode simple, M=1, contexto corto | 54,9 tok/s | 18,2 ms/tok | 295,2 GiB |
-| Decode con `--dspark`, prosa (256 tok) | 65,5 tok/s mediana (67,2 mejor) | 256 tok | 295,2 GiB |
-| Decode con `--dspark`, codegen fresco (384 tok) | 84,4 tok/s mediana (87,1 mejor) | 384 tok | 295,2 GiB |
-| Decode con `--dspark`, refactor de código (384 tok) | 93,1 tok/s mejor (90,0 media) | + copia PLD | 295,2 GiB |
-| Decode con `--dspark`, tool call JSON | 96,3 tok/s decode | tool call válido | 295,2 GiB |
-| Prefill de prompt 6,8K (6.812 tok) | 1.685,6 tok/s | 4,04 s TTFT (97,6 tok/s dec) | 294,7 GiB |
-| Prefill de prompt 27,4K (27.402 tok) | 3.256,1 tok/s | 8,42 s TTFT (69,0 tok/s dec) | 295,4 GiB |
-| Prefill de prompt 55,8K (55.752 tok) | 4.364,1 tok/s | 12,78 s TTFT (66,1 tok/s dec) | 295,4 GiB |
-| Concurrencia 2 (2 x 200 tok) | 80,5 tok/s agregado | 43,2 tok/s medio por slot | 295,3 GiB |
-| Concurrencia 4 (4 x 200 tok) | 102,9 tok/s agregado | 27,9 tok/s medio por slot | 295,3 GiB |
+| Prueba | Resultado |
+|---|---|
+| 8 PRs reales multiarchivo (tests ocultos, esfuerzo `high`) | 7/8 PASS, 302,2 s de media (vs 6/8 a 1.068,6 s en `mlx-serve`) |
+| Extraccion estructurada (20 casos) | 19/20 (95%), mediana 2,64 s (TTFT 2,33 s) |
+| Tool calling y JSON estricto en contexto de 32K | 4/4 PASS |
+| Velocidad de decodificacion de codigo (hasta 126K ctx) | 85 a 136 tok/s |
+| Comprobaciones de vision (lazy) | 49/49 PASS (13/13 con `--no-vision`) |
+| Arranque en caliente / swapouts | 0,2 s / 0 swapouts |
+| Evaluacion de soporte (72 casos) | 79,2% factual (57/72), 59,7% listo para cliente (43/72) |
+| Paridad bit-exacta contra el upstream | 9/9 comprobaciones PASS |
 
-Pico de RAM wired en todo el barrido: 295,38 GiB (40% de RAM libre, 0,00 GiB de swap).
-
-Con el fork `botdevhq/mlx-serve` v26.12.4-botdev.5 se reportan mejoras bit-exactas (0,0 de diferencia máxima de logprob) en un ABBA en caliente: +5,07% en prefill de 129K (4.811 → 5.055 tok/s), +2,42% en prefill de 9,5K, +1,95% en prefill de 4K/5K y +1,42% con 8 streams concurrentes (153,8 → 156,0 tok/s).
-
-Eval de soporte al cliente (`chat-ai-v3`, 72 casos, evaluado a ciegas por Opus 5.5):
-
-| Modelo | Factual | Listo para cliente | Afirmaciones inventadas | Handoffs perdidos | Palabras mediana |
-|---|---:|---:|---:|---:|---:|
-| Este modelo (1214 MLX Lossless, 512 GB local) | 79,2% (57/72) | 59,7% (43/72) | 2 | 4 | 62,0 |
-| 1214 MLX 256 GB (local) | 81,9% (59/72) | 66,7% (48/72) | 2 | 3 | 55,0 |
-| Referencia: 1017 Cloud DeepSeek-V4.1-Flash | 79,2% (57/72) | 58,3% (42/72) | 0 | 5 | 60,5 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada: 287,92 GiB de pesos en GPU (295,2 GiB wired en la práctica) más 189,13 GiB de tablas Engram leídas de disco (477,05 GiB totales). En un Mac Studio de 512 GB quedan ~216 GiB (40%) libres para caché de página de macOS, contexto de 256K y concurrencia con 0,00 GiB de swap.
-- GPU recomendada: Apple Mac Studio M5 Ultra con 512 GB de memoria unificada. Es el único hardware validado en la información disponible.
-- GPU consumer: no cabe en GPUs consumer convencionales (RTX 4090, etc.) por el tamaño de los pesos.
-- Opciones de despliegue: `mlx-serve` v26.12.4 (upstream) o el fork `botdevhq/mlx-serve` v26.12.4-botdev.5. Requiere `iogpu.wired_limit_mb=466944` y flags como `--ctx-size 262144`, `--max-concurrent 4`, `--prefill-chunk 4096` y `--dspark`.
-- Latencia y throughput: ver tabla de benchmarks. Decode simple de 54,9 tok/s; con DSpark entre 65,5 y 96,3 tok/s según carga; prefill de 1.685 a 4.364 tok/s según longitud del prompt.
-- Almacenamiento: los pesos y las tablas Engram pueden residir en NVMe externo; moverlos a SSD interno reduce el tiempo de arranque y mejora el decode en frío de Engram.
+- VRAM/GPU estimada: 287,92 GiB de pesos en GPU más 189,13 GiB de tablas Engram transmitidas desde disco (477,05 GiB en total). En `botdev-metal` el uso estable es de 293,9 GiB y el pico de 298,9 GiB.
+- GPU recomendadas: Apple M5 Ultra con 512 GB de memoria unificada (Mac Studio). No hay datos para otras GPU.
+- Cabe en GPU de consumo: no. El modelo requiere 512 GB de memoria unificada y no cabe en ninguna GPU consumer actual.
+- Opciones de despliegue: `botdev-metal` (motor directo sobre Metal del autor), `botdevhq/mlx-serve` v26.12.4-botdev.12 y `mlx-serve` upstream v26.12.4. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificación de 85 a 136 tok/s en código con contexto de hasta 126K; extracción estructurada con mediana de 2,64 s y TTFT de 2,33 s; arranque en caliente de 0,2 s; 0 swapouts bajo límites estándar de macOS sin `sudo sysctl iogpu.wired_limit_mb`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (eval 72 casos, factual) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (1214 MLX Lossless, 512 GB local) | no disponible | 262.144 | 79,2% | MIT | Hugging Face, MLX |
-| 1214 MLX 256 GB (local) | no disponible | no disponible | 81,9% | no disponible | Hugging Face, MLX |
-| 1017 Cloud DeepSeek-V4.1-Flash | no disponible | no disponible | 79,2% | no disponible | Nube |
+| DeepSeek-V4.1-Flash-1214-MLX-Lossless (este) | no disponible | 131K-262K | 7/8 PRs, 95% extraccion, 49/49 vision | MIT | Hugging Face, MLX |
+| DeepSeek-V4.1-Flash-1214 (upstream) | no disponible | no disponible | Mismos pesos, sin repack MLX | MIT | Hugging Face |
+| `mlx-serve` (mismo modelo, motor distinto) | no disponible | 262K | 6/8 PRs a 1.068,6 s, hasta 54 tok/s en decode corto | MIT | GitHub |
 
-Los tres comparten la misma familia DeepSeek-V4.1-Flash. La variante de 256 GB obtiene mejor puntuación factual en el eval de soporte (81,9% frente a 79,2%) y más respuestas listas para cliente (66,7% frente a 59,7%), pero requiere menor huella de memoria. La referencia en la nube (1017 Cloud) iguala en factual (79,2%) y queda ligeramente por debajo en respuestas listas para cliente (58,3%). No se dispone de datos de parámetros ni de contexto de las variantes comparadas.
+No se dispone de datos de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un reempaquetado, no un modelo nuevo: hereda íntegramente los sesgos y limitaciones del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`.
-- Riesgo de alucinación: en el eval de soporte se registraron 2 afirmaciones inventadas sobre 72 casos; en producción conviene validar salidas factuales.
-- Idiomas soportados no declarados en la información disponible; no se puede garantizar calidad multilingüe más allá de lo que ofrezca el modelo base.
-- La licencia MIT se aplica al reempaquetado; deben verificarse las condiciones de la licencia del modelo base antes de uso comercial.
-- Requiere hardware muy específico (Mac Studio M5 Ultra 512 GB); no es desplegable en GPUs consumer ni en servidores x86 convencionales sin conversión adicional.
-- Las tablas Engram (189,13 GiB) se leen de disco; el rendimiento en frío depende del almacenamiento y de la caché de página del sistema operativo.
-- El recuento de parámetros del repositorio está sin verificar; no se debe inferir el tamaño del modelo a partir de él.
-- El fork `botdevhq/mlx-serve` es necesario para las mejoras de rendimiento reportadas; con el `mlx-serve` upstream las cifras son las de la tabla principal.
-- El modelo base es de diciembre de 2026; la información sobre su entrenamiento y composición de datos no está disponible en esta ficha.
+- El repositorio es un repack de pesos, no un modelo entrenado: no añade capacidades nuevas respecto a DeepSeek-V4.1-Flash-1214.
+- Los benchmarks reportados son del autor y no han sido verificados de forma independiente; las pruebas de código se ejecutaron contra los pesos upstream sin modificar, no contra el layout MLX apilado.
+- El modelo requiere 512 GB de memoria unificada, lo que lo restringe a Mac Studio M5 Ultra; no es desplegable en hardware convencional.
+- La licencia MIT permite uso comercial, pero el modelo base debe cumplir también su propia licencia (MIT según los metadatos).
+- Sesgos conocidos y riesgo de alucinación: no documentados en la información disponible; el 79,2% de precisión factual en la evaluación de soporte sugiere margen de error relevante en dominios factuales.
+- Idiomas soportados: no disponibles, por lo que no se puede garantizar calidad multilingüe.
+- El uso de `mlx-serve` requiere ajustar `iogpu.wired_limit_mb` (466944 o 491520) para evitar swapouts; solo `botdev-metal` evita esa configuración.
+- Las tablas Engram se transmiten desde disco, por lo que el rendimiento puede degradarse si la caché de páginas del sistema no las mantiene residentes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/botdevhq/DeepSeek-V4.1-Flash-1214-MLX-Lossless
+- Hugging Face: https://huggingface.co/botdevhq/DeepSeek-V4.1-Flash-1214-MLX-Lossless
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Motor `botdevhq/mlx-serve`: https://github.com/botdevhq/mlx-serve
 - `mlx-serve` upstream: https://github.com/ddalcu/mlx-serve
-- Fork `botdevhq/mlx-serve`: https://github.com/botdevhq/mlx-serve
+- Guía de configuración: https://bot.dev/local
+- Conexión de clientes: https://bot.dev/local#connect
 - Sitio del autor: https://bot.dev

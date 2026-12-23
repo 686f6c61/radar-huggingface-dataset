@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Ingot-VI-Affine-9B es un modelo de generacion de texto de tipo base, publicado por dendriteholdings como espejo publico de una submission ganadora en Ingot, un subnet de Bittensor donde los mineros cuantizan un modelo maestro fijo y el validador selecciona la copia que permanece mas cerca de el. El modelo deriva de dendriteholdings/Affine-9B-head mediante cuantizacion y se distribuye en formato GGUF con 8.953.803.264 parametros (aproximadamente 9B) y un tamano de repositorio de 6,0 GB.
+Ingot-VI-Affine-9B es un modelo de lenguaje de 8.953.803.264 parametros (aproximadamente 9B) publicado por dendriteholdings en formato GGUF, derivado del modelo base dendriteholdings/Affine-9B-head mediante cuantizacion. Su origen es una competicion en la subred de Bittensor llamada Ingot, donde los mineros cuantizan un modelo profesor fijo y el validador corona la copia cuantizada que permanece mas cerca del profesor en terminos de divergencia KL sobre las distribuciones de siguiente token.
 
-Su relevancia no reside en una arquitectura nueva, sino en el proceso de seleccion: el modelo fue coronado por su fidelidad al maestro en BF16, medida como divergencia KL por token de respuesta (0,01542 frente a 0,01632 del modelo rey al que supero en la misma evaluacion). Esta pensado para ejecutarse con un fork especifico de llama.cpp (DendriteLabs, commit 40e2018), no con llama.cpp estandar.
+El modelo fue enviado por el minero con hotkey `5EqZTqyrXTzTjENZSAar67ZPa4PZfCoHoYc2TE8yaosT7Vc7` (uid 208) y coronado a partir de la sumision `f7797df2-2cb8-4dba-ad1f-71dd45a4cd1c`. Los pesos son exactamente los subidos por el minero, sin modificaciones por parte del publicador. El repositorio ocupa 4.1 GB y esta etiquetado para generacion de texto conversacional.
 
-No hay informacion disponible sobre licencia, idiomas soportados, longitud de contexto ni datos de entrenamiento en la documentacion proporcionada.
+Su relevancia radica en que documenta un caso real de cuantizacion optimizada mediante evaluacion automatica contra un profesor BF16, con una metrica KL(teacher || model) de 0.08031 por token de respuesta, inferior a la del modelo rey al que supero (0.08717) en la misma evaluacion. Es un artefacto de investigacion util para estudiar tecnicas de cuantizacion y para ejecutar inferencia local de un modelo de ~9B en un espacio de 4 GB, aunque requiere un fork especifico de llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, inferido por el formato GGUF y el pipeline text-generation; no confirmado) |
-| Parametros totales | 8.953.803.264 (aprox. 9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (derivada de dendriteholdings/Affine-9B-head; el nombre sugiere arquitectura tipo transformer, no confirmado) |
+| Parametros totales | 8.953.803.264 (~9B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el artefacto publicado es una cuantizacion GGUF de 6,0 GB; no se detalla el esquema exacto (Q4, Q5, etc.) |
+| Tipos de cuantizacion | GGUF (cuantizacion especifica no detallada; tamano de repo 4.1 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (unico archivo citado: Ingot-VI-Affine-9B.gguf) |
+| Formato de pesos | GGUF (layout y tokenizer de dendriteholdings/Ingot-genesis-Affine-9B-4GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles de arquitectura interna, numero de tokens de entrenamiento, composicion del dataset ni procesos de RLHF o DPO. Lo que si documenta la model card es el procedimiento de cuantizacion: el modelo es la copia cuantizada de dendriteholdings/Affine-9B-head subida por un minero del subnet Ingot (hotkey 5H6FB6rrMwHxYc7qF9tjjN1E5tJTHcPwvaaSM67B3oxwPFda, uid 79), coronada a partir de la submission 957710c1-88c1-42fe-8528-4df7e1756e61.
+La informacion disponible no detalla la arquitectura interna del modelo base dendriteholdings/Affine-9B-head ni sus datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se documenta es el proceso de cuantizacion: el modelo es el resultado de una competicion de cuantizacion en la subred Ingot de Bittensor, donde un minero produce una version cuantizada de un profesor fijo y el validador mide la fidelidad frente al profesor BF16.
 
-La metrica de seleccion es la divergencia KL entre la distribucion del siguiente token del maestro BF16 y la del modelo, calculada por token de respuesta y ponderada por la cuota de cada dominio en las muestras. El modelo gano con KL 0,01542 frente a 0,01632 del modelo rey anterior. El GGUF conserva el layout y el tokenizador de dendriteholdings/Ingot-genesis-Affine-9B-6GB, con pesos propios del minero.
+La metrica de evaluacion es la divergencia KL(teacher || model) de las distribuciones de siguiente token sobre los tokens de respuesta de cada dominio, ponderando los dominios por su cuota de muestras. El modelo obtuvo 0.08031 frente a 0.08717 del modelo rey anterior en la misma evaluacion, lo que indica una menor perdida de fidelidad respecto al profesor. El formato GGUF emplea el layout y el tokenizer de Ingot-genesis-Affine-9B-4GB, y requiere un fork especifico de llama.cpp (DendriteLabs/llama.cpp en el commit `40e2018`) porque llama.cpp estandar no lo ejecuta.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Generacion de texto conversacional (pipeline_tag: text-generation, etiqueta conversational).
+- Inferencia local en formato GGUF mediante llama.cpp (fork de Dendrite).
 - Compatibilidad con endpoints (tag endpoints_compatible).
-- Cuantizacion GGUF orientada a inferencia con llama.cpp (fork Dendrite).
-- No se documentan capacidades de razonamiento explicito, tool calling, agentes, vision, audio ni modo thinking.
-- Capacidades multilingues: no disponible.
+- No se documentan capacidades especificas de razonamiento, codigo, matematicas, vision, tool calling, agentes, modo thinking ni multilingueismo; no disponible.
 
 ## Casos de uso
 
-- Evaluacion de fidelidad de cuantizacion: usar el modelo como referencia de un pipeline de cuantizacion, comparando la KL por token frente al maestro BF16 para validar nuevas tecnicas de compresion.
-- Investigacion en subnets de Bittensor: reproducir el esquema de validacion de Ingot ejecutando el modelo con el commit exacto de llama.cpp y midiendo la divergencia frente al maestro.
-- Despliegue local en GPU de consumo: al ser un GGUF de 6,0 GB, cabe en tarjetas con 8 GB o mas de VRAM para experimentacion y pruebas de concepto.
-- Servidor de inferencia ligero: levantarlo con llama-server (fork Dendrite, -ngl 99, flash attention activada) para prototipos de chat interno.
-- Estudio de artefactos de cuantizacion: analizar como afecta el layout y tokenizador heredados de Ingot-genesis-Affine-9B-6GB a la calidad de la generacion.
-- Comparativa de esquemas de compresion: confrontar la KL de este modelo con otras cuantizaciones del mismo maestro para decidir que esquema desplegar.
+- Investigacion en cuantizacion de LLM: usar el modelo como referencia para comparar tecnicas de cuantizacion midiendo la divergencia KL frente al profesor BF16, replicando la metodologia de la subred Ingot.
+- Inferencia local en equipos con VRAM limitada: al ocupar 4.1 GB en GGUF, permite ejecutar un modelo de ~9B en GPUs de consumo (por ejemplo, RTX 3060 12 GB o superiores) con llama.cpp, siempre que se use el fork de Dendrite.
+- Validacion de pipelines de Bittensor/Ingot: servir el modelo como referencia coronada para comparar nuevas sumisiones de mineros contra el rey actual.
+- Generacion de texto conversacional en entornos sin conexion: despliegue con llama-server para prototipos de chat local, dado el tag conversational y la compatibilidad con endpoints.
+- Estudio de fidelidad de tokenizer y layout: al compartir tokenizer con Ingot-genesis-Affine-9B-4GB, sirve para probar compatibilidad de formatos GGUF personalizados en herramientas propias.
+- Benchmarking de forks de llama.cpp: utilizar el modelo como caso de prueba para validar el commit `40e2018` y medir rendimiento de llama-server con `-ngl 99 -fa on --jinja`.
+- Docencia y demostraciones de cuantizacion: ilustrar con un caso real como una cuantizacion bien optimizada reduce la divergencia KL respecto al profesor sin aumentar el tamano del artefacto.
 
 ## Benchmarks y rendimiento
 
-Unica metrica publicada en la informacion disponible: divergencia KL por token de respuesta frente al maestro BF16.
-
-| Metrica | Ingot-VI-Affine-9B | Modelo rey anterior |
+| Metrica | Ingot-VI-Affine-9B | Rey anterior (misma evaluacion) |
 |---|---|---|
-| KL(maestro ‖ modelo), evaluacion ganadora | 0,01542 | 0,01632 |
+| KL(teacher ‖ model) por token de respuesta | 0.08031 | 0.08717 |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF ocupa 6,0 GB, por lo que se necesita al menos ~6-7 GB de VRAM para cargar los pesos completos en GPU; con offload parcial puede ejecutarse con menos.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090); en datacenter, A100 o H100 sin problema.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM.
-- Opciones de despliegue: exclusivamente el fork DendriteLabs de llama.cpp en el commit 40e2018 (stock llama.cpp no lo ejecuta). Comando de referencia: `build/bin/llama-server -m Ingot-VI-Affine-9B.gguf -ngl 99 -fa on --jinja`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 4.1 GB solo para los pesos en GGUF; con overhead de contexto y KV cache, se recomienda al menos 6-8 GB de VRAM para uso comodo.
+- GPU recomendadas: no se especifican; por tamano, cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100 si se busca mayor throughput.
+- Cabe en consumer GPU: si, en modelos con 8 GB o mas de VRAM, usando `-ngl 99` para descargar todas las capas a GPU.
+- Opciones de despliegue: llama.cpp (fork DendriteLabs/llama.cpp, commit `40e2018`) con `llama-server -m Ingot-VI-Affine-9B.gguf -ngl 99 -fa on --jinja`. llama.cpp estandar no lo ejecuta. No se documenta soporte en vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ingot-VI-Affine-9B | 8,95B | no disponible | KL 0,01542 frente al maestro | no disponible | GGUF, fork Dendrite de llama.cpp |
-| dendriteholdings/Affine-9B-head | no disponible | no disponible | no disponible | no disponible | modelo base en Hugging Face |
-| dendriteholdings/Ingot-genesis-Affine-9B-6GB | no disponible | no disponible | no disponible | no disponible | GGUF, mismo layout y tokenizador |
+| Ingot-VI-Affine-9B | ~9B | no disponible | GGUF | no disponible | Requiere fork de llama.cpp; KL 0.08031 frente al profesor |
+| Ingot-genesis-Affine-9B-4GB | no disponible | no disponible | GGUF | no disponible | Comparte layout y tokenizer; mismo ecosistema Ingot |
+| dendriteholdings/Affine-9B-head | ~9B (base) | no disponible | no disponible | no disponible | Modelo base del que deriva por cuantizacion |
 
-No se dispone de datos suficientes para comparar con modelos de proposito general de tamano similar (por ejemplo, familias de 7B-9B ampliamente conocidas), ya que no hay benchmarks estandar publicados para este modelo.
+No se dispone de datos suficientes para comparar con modelos externos de la misma categoria (por ejemplo, Llama 3.1 8B o Qwen 2.5 7B) en parametros, contexto o rendimiento, por lo que la comparativa se limita al ecosistema Ingot.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial permitido.
-- No funciona con llama.cpp estandar; requiere el fork DendriteLabs en el commit 40e2018, lo que limita la portabilidad y el soporte a largo plazo.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
-- El modelo es una cuantizacion de un maestro; su calidad depende de la fidelidad de la compresion y puede degradarse en dominios poco representados en la evaluacion.
-- El proceso de seleccion optimiza la KL frente al maestro, no necesariamente el rendimiento en tareas concretas; no hay benchmarks de tareas reales.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni de validacion externa.
-- La model card no documenta el esquema exacto de cuantizacion ni la arquitectura interna.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial; conviene contactar con el autor antes de usarlo en produccion.
+- Idiomas soportados no disponibles: no se garantiza cobertura multilingue.
+- Longitud de contexto no disponible: no se debe asumir una ventana concreta sin verificar en el GGUF.
+- Requiere un fork especifico de llama.cpp (DendriteLabs/llama.cpp, commit `40e2018`); llama.cpp estandar no lo ejecuta, lo que limita la portabilidad.
+- Es una cuantizacion de un profesor: la divergencia KL de 0.08031 implica una perdida no nula de fidelidad respecto al modelo original, con posible degradacion en tareas sensibles.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks de calidad que lo midan.
+- Los pesos son la subida literal del minero; el publicador no ofrece garantias adicionales sobre el proceso de entrenamiento o los datos.
+- Etiquetas think: la model card no las menciona; no se documenta modo de razonamiento explicito.
+- Modelo orientado a investigacion y competicion; no hay evidencia publicada de robustez en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dendriteholdings/Ingot-VI-Affine-9B
+- Hugging Face: https://huggingface.co/dendriteholdings/Ingot-VI-Affine-9B
 - Modelo base: https://huggingface.co/dendriteholdings/Affine-9B-head
-- Referencia de layout y tokenizador: https://huggingface.co/dendriteholdings/Ingot-genesis-Affine-9B-6GB
+- Modelo con layout y tokenizer compartidos: https://huggingface.co/dendriteholdings/Ingot-genesis-Affine-9B-4GB
 - Fork de llama.cpp: https://github.com/DendriteLabs/llama.cpp
 - Commit de evaluacion: https://github.com/DendriteLabs/llama.cpp/commit/40e2018879d328e41cb0695ecaa862755172612c

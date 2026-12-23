@@ -2,88 +2,78 @@
 
 ## Resumen
 
-Qwen3-0.6B-Clover-Router-SafeGuard-LoRA es un adaptador LoRA publicado por Santhoshsathish94 sobre el modelo base Qwen/Qwen3-0.6B. Su proposito declarado es doble: actuar como router de nivel 1 ("Layer-1 Specialist Router") para enrutar tareas hacia los distintos especialistas del denominado Clover Framework, y funcionar como guarda de pre-ejecucion ("SafeAgents Guard") que bloquea manipulaciones de tests y verificadores antes de que se ejecuten. El adaptador se entrena con rango 32 y alpha 64, y el autor reporta una perdida que desciende de 0,0324 a 0,00008 en 200 pasos sobre un montaje de 4 GPU con NCCL y DDP.
+Qwen3-0.6B-Clover-Router-SafeGuard-LoRA es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen/Qwen3-0.6B, publicado por Santhoshsathish94 bajo el paraguas del Clover Framework. Su funcion es doble: actua como router de nivel 1 (Layer-1 Specialist Router) para enrutar tareas entre los distintos especialistas del framework, y como guardia de pre-ejecucion (SafeAgents Guard) que bloquea intentos de manipulacion de tests o verificadores antes de que se ejecuten.
 
-El modelo es relevante por su enfoque: en lugar de un LLM generalista, se trata de un componente pequeno y especializado dentro de una arquitectura de agentes, pensado para tomar decisiones de enrutamiento y aplicar politicas de seguridad con baja latencia (el autor afirma menos de 6 ms). Al estar construido sobre Qwen3-0.6B, hereda una huella muy reducida y puede desplegarse en hardware modesto, lo que encaja con despliegues de agentes donde el coste por llamada importa.
+El adaptador se ha entrenado con rango 32 y alpha 64, empleando entrenamiento distribuido en 4 GPU con NCCL DDP durante 200 pasos, con una perdida que descendio de 0.0324 a 0.00008. El autor reporta una latencia inferior a 6 ms para la tarea de enrutado. El repositorio ocupa aproximadamente 0.1 GB y se distribuye en formato safetensors compatible con la libreria `peft`.
 
-La informacion publica disponible es escasa: la model card es muy breve, no incluye resultados de benchmarks, no detalla la composicion del dataset de entrenamiento ni los idiomas soportados, y el repositorio registra cero descargas y cero likes en el momento de la consulta. Esta ficha refleja unicamente lo que el autor declara y marca como "no disponible" todo aquello que no se especifica.
+Es relevante por su enfoque: en lugar de un modelo grande generalista, propone un adaptador pequeno y de baja latencia que anade enrutado y salvaguardas a un modelo de 0.6B, un patron util para pipelines de agentes donde el coste de inferencia y la seguridad de ejecucion son criticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3-0.6B; rango 32, alpha 64 |
-| Parametros totales | No disponible (adaptador LoRA sobre un modelo base de 0,6B; el repositorio ocupa 0,1 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-0.6B, no especificada en la model card) |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; cuantizacion del base no indicada) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3-0.6B (transformer decoder-only) |
+| Parametros totales | No disponible (adaptador LoRA, r=32, alpha=64; modelo base 0.6B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-0.6B) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 32 y alpha 64 que se aplica sobre Qwen/Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. No se modifica la arquitectura del modelo base: el adaptador anade matrices de baja dimensionalidad en las capas seleccionadas para especializar el comportamiento hacia dos tareas concretas, el enrutamiento entre especialistas del Clover Framework y la verificacion de seguridad previa a la ejecucion de agentes.
+El adaptador se construye como LoRA de rango 32 y alpha 64 sobre el modelo base Qwen3-0.6B, un transformer decoder-only de 0.6B parametros. El entrenamiento se realizo con DDP sobre 4 GPU mediante NCCL, durante 200 pasos, y la perdida registrada paso de 0.0324 a 0.00008, lo que indica un ajuste muy fuerte sobre la tarea especifica de enrutado y guardia. No se detallan en la informacion disponible la composicion del dataset, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
 
-Segun la model card, el entrenamiento se realizo con 4 GPU en paralelo de datos (NCCL DDP) durante 200 pasos, con una perdida que paso de 0,0324 a 0,00008. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF o DPO, ni los hiperparametros completos (learning rate, scheduler, batch size). Tampoco se detalla que capas se adaptaron ni si se congelo el modelo base, aunque el uso de PEFT implica que el base permanece congelado. La innovacion declarada es funcional mas que arquitectonica: un router de baja latencia (menos de 6 ms) combinado con un guard de pre-ejecucion que intercepta intentos de manipular tests o verificadores.
+La innovacion destacable es el papel funcional del adaptador: actua como router de nivel 1 del Clover Framework (seleccion de especialista por tarea) con latencia reportada inferior a 6 ms, y como guardia `safeagents` de pre-ejecucion que intercepta y bloquea manipulaciones de tests o verificadores antes de que el agente ejecute acciones. No se especifican innovaciones de atencion ni decodificacion especulativa.
 
 ## Capacidades
 
-- Enrutamiento de tareas hacia especialistas del Clover Framework (router de nivel 1).
-- Clasificacion y derivacion de peticiones segun el especialista adecuado.
-- Guarda de seguridad de pre-ejecucion para agentes ("SafeAgents"): bloqueo de manipulaciones de tests y verificadores antes de ejecutarlos.
-- Baja latencia declarada por el autor: menos de 6 ms por decision.
-- Capacidades de generacion y razonamiento heredadas del modelo base Qwen3-0.6B, no documentadas especificamente para este adaptador.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: orientado a pipelines de agentes, aunque el adaptador en si se limita a enrutamiento y guarda.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Enrutado de tareas entre especialistas del Clover Framework (Layer-1 Specialist Router).
+- Guardia de seguridad de pre-ejecucion: deteccion y bloqueo de manipulacion de tests/verificadores (`safeagents`).
+- Integracion como `harness-adapter` dentro del Clover Framework.
+- Hereda las capacidades del modelo base Qwen3-0.6B (generacion de texto, razonamiento basico, codigo), aunque el adaptador esta especializado en enrutado y guardia.
+- Latencia muy baja en la tarea de enrutado (< 6 ms segun el autor).
+- Soporte de tool calling, agentes multi-paso o capacidades multilingues: no disponible en la informacion proporcionada (depende del modelo base).
 
 ## Casos de uso
 
-- Enrutamiento en pipelines de agentes multi-especialista: el adaptador recibe la peticion del usuario y decide a que especialista del Clover Framework derivarla, aprovechando su latencia inferior a 6 ms para no penalizar el tiempo total de respuesta.
-- Guarda de seguridad en ejecucion de tests automatizados: antes de lanzar un test o un verificador, el adaptador evalúa si la peticion intenta manipular el propio test (por ejemplo, alterar aserciones o saltarse comprobaciones) y la bloquea.
-- Orquestacion de agentes de codigo en CI/CD: integrado como paso previo en un pipeline, filtra comandos o parches sospechosos antes de que se ejecuten en el entorno de integracion.
-- Moderacion de acciones de agentes autonomos: actua como capa de defensa que intercepta acciones potencialmente daninas antes de su ejecucion, complementando otras politicas de seguridad.
-- Prototipado rapido de sistemas de enrutamiento: al ser un adaptador pequeno sobre un modelo de 0,6B, permite experimentar con politicas de enrutamiento en hardware de consumo sin entrenar un modelo desde cero.
-- Despliegue en entornos con recursos limitados: su tamano reducido (repositorio de 0,1 GB) y su licencia Apache 2.0 facilitan su inclusion en servicios edge o contenedores ligeros donde un LLM grande no es viable.
-- Evaluacion de seguridad de agentes en investigacion: util como componente reproducible para estudiar ataques de manipulacion de tests y verificar la eficacia de guardas de pre-ejecucion.
+- Enrutado de peticiones en un pipeline de agentes: el adaptador decide que especialista del Clover Framework debe atender cada tarea, con latencia inferior a 6 ms, lo que permite usarlo como capa de despacho en tiempo real sin penalizar el throughput global.
+- Salvaguarda de ejecucion en agentes de codigo: antes de que un agente ejecute tests o comandos de verificacion, el guardia `safeagents` bloquea intentos de manipulacion (por ejemplo, modificar tests para forzar aprobados), reduciendo el riesgo de comportamiento adversario.
+- Control de calidad en CI/CD agentico: integrado como paso previo a la ejecucion de pipelines, filtra acciones sospechosas generadas por el agente antes de que toquen el entorno de pruebas.
+- Orquestacion de sistemas multi-especialista: al ser un adaptador pequeno sobre 0.6B, permite desplegar el router en el mismo nodo que los especialistas sin coste significativo de VRAM.
+- Evaluacion de seguridad de agentes: sirve como componente de referencia para estudiar mecanismos de guardia de pre-ejecucion en entornos de investigacion sobre agentes autonomos.
+- Prototipado rapido de frameworks de agentes: al ser un LoRA ligero (repo de 0.1 GB), es facil de cargar y sustituir en experimentos de enrutado y politicas de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado por el autor es la evolucion de la perdida de entrenamiento (de 0,0324 a 0,00008 en 200 pasos) y la latencia declarada de menos de 6 ms por decision de enrutamiento.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado por el autor es la latencia de enrutado inferior a 6 ms y la curva de perdida del entrenamiento (0.0324 a 0.00008 en 200 pasos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; al tratarse de un adaptador LoRA sobre un modelo base de 0,6B, la huella es muy reducida (el repositorio del adaptador ocupa 0,1 GB y el base de 0,6B en precision completa ronda 1,2 GB en FP16, aunque este dato no lo proporciona el autor).
-- GPU recomendadas: no disponible en la informacion proporcionada; el entrenamiento se realizo con 4 GPU mediante NCCL DDP, sin especificar el modelo.
-- Compatibilidad con GPU de consumo: probable por el tamano del modelo base, pero no confirmado por el autor.
-- Opciones de despliegue: no disponible; al ser un adaptador PEFT, requeriria cargarse junto al modelo base Qwen3-0.6B mediante la libreria PEFT, y el base podria servirse con vLLM, TGI, llama.cpp u Ollama, aunque no se documenta compatibilidad concreta.
-- Latencia y throughput estimados: el autor declara menos de 6 ms por decision de enrutamiento; no se proporcionan datos de throughput.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un LoRA sobre un modelo de 0.6B, el modelo base en precision completa ocupa del orden de 1.2 GB en fp16, y el adaptador anade una fraccion minima (repo de 0.1 GB).
+- GPU recomendadas: no disponible; por tamano, cabe en GPU consumer (RTX 3060, RTX 4060, RTX 4090) y en GPU de datacenter (A100, H100) sin problema.
+- Cabe en GPU consumer: si, por el tamano reducido del modelo base y del adaptador.
+- Opciones de despliegue: compatible con el ecosistema PEFT/Hugging Face Transformers; no se detallan opciones especificas como vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: latencia de enrutado < 6 ms segun el autor; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-0.6B-Clover-Router-SafeGuard-LoRA | Adaptador sobre 0,6B | No disponible | Router y guarda para agentes | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-0.6B | 0,6B | No disponible | LLM generalista base | Apache 2.0 | Hugging Face |
-| Alternativas de enrutamiento especializado | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion sobre modelos comparables de enrutamiento o guardas de seguridad con caracteristicas equivalentes en la informacion proporcionada. La comparacion con el modelo base es la unica referencia solida: este adaptador anade comportamiento especializado sin cambiar el tamano del modelo subyacente.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de enrutado/guardia sobre modelos pequenos), por lo que no se puede establecer una comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La model card es extremadamente breve y no documenta el dataset de entrenamiento, los idiomas, el contexto efectivo ni los hiperparametros, lo que dificulta evaluar su robustez.
-- No se han publicado benchmarks ni evaluaciones independientes; las afirmaciones de latencia y calidad provienen unicamente del autor.
-- El repositorio registra cero descargas y cero likes, por lo que no hay evidencia de uso en produccion ni de validacion por la comunidad.
-- Riesgo de alucinacion y de clasificacion erronea en el enrutamiento: al ser un modelo de 0,6B, su capacidad de razonamiento es limitada y puede derivar tareas al especialista equivocado.
-- La eficacia del guard de seguridad no esta cuantificada: no se reportan tasas de falsos positivos o negativos en la deteccion de manipulaciones de tests.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Dependencia del modelo base Qwen3-0.6B: cualquier limitacion de contexto o idioma del base se hereda en el adaptador.
-- El nombre incluye "SafeGuard", pero no se detalla el alcance exacto de las politicas de seguridad implementadas ni los ataques cubiertos.
+- El adaptador esta especializado en enrutado y guardia; su calidad fuera de esas tareas depende enteramente del modelo base Qwen3-0.6B.
+- No se detallan sesgos conocidos, composicion del dataset de entrenamiento ni evaluaciones de robustez.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un modelo de 0.6B, la capacidad de razonamiento general es limitada.
+- Limitaciones de contexto e idioma: no disponibles; se heredan del modelo base y no se documentan.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion y sin garantias; conviene revisar los terminos del modelo base Qwen3-0.6B.
+- Caveat para produccion: el guardia `safeagents` es una capa de pre-ejecucion basada en un modelo pequeno; no debe considerarse una garantia de seguridad absoluta y conviene combinarlo con validaciones deterministas.
+- El autor reporta una perdida muy baja (0.00008), lo que puede indicar sobreajuste a la tarea de entrenamiento; no hay evaluacion en datos held-out en la informacion disponible.
+- No se documentan benchmarks ni evaluaciones independientes.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Santhoshsathish94/Qwen3-0.6B-Clover-Router-SafeGuard-LoRA)
-- [Clover Framework](https://cloverframework.com/hg-format/)
-- [Modelo base Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
+- Hugging Face: https://huggingface.co/Santhoshsathish94/Qwen3-0.6B-Clover-Router-SafeGuard-LoRA
+- Clover Framework: https://cloverframework.com/hg-format/
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B

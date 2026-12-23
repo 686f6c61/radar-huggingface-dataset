@@ -2,105 +2,105 @@
 
 ## Resumen
 
-VibeThinker-3B (LiteRT-LM) es una versión cuantizada y convertida al formato `.litertlm` del modelo WeiboAI/VibeThinker-3B, un modelo denso de 3.000 millones de parámetros especializado en razonamiento matemático, publicado en Hugging Face por la organización litert-community. Esta ficha no corresponde al modelo original, sino a su empaquetado para ejecución en dispositivos edge con LiteRT-LM, el runtime on-device de Google (sucesor de TensorFlow Lite).
+VibeThinker-3B en formato LiteRT-LM es la conversion del modelo denso de 3.000 millones de parametros WeiboAI/VibeThinker-3B al formato `.litertlm` de Google, pensado para inferencia on-device con el runtime LiteRT-LM (el motor que hay detras de los modelos oficiales `litert-community/*`). El modelo base es un `Qwen2ForCausalLM` de 36 capas especializado en matematicas y razonamiento, que resuelve problemas mediante una cadena de pensamiento inline y devuelve la respuesta final en un bloque `\boxed{}`.
 
-El modelo original es un modelo de razonamiento basado en la arquitectura Qwen2ForCausalLM con 36 capas, que resuelve problemas mediante cadenas de razonamiento inline (chain-of-thought) y finaliza sus respuestas con la respuesta entre `\boxed{}`. Destaca especialmente en aritmética y problemas matemáticos verbales, con un rendimiento medido de 30/30 en una muestra de 30 preguntas de GSM8K en el nuevo archivo cuantizado.
-
-Su relevancia actual radica en la eficiencia del despliegue: con una cuantización int4 por bloques de 32 y un tamaño de archivo de unos 2 GB, puede ejecutarse en navegadores vía WebGPU (con una demo de chat web oficial), en móviles Android y en portátiles y sobremesas Apple Silicon, con velocidades de decodificación de hasta 125,6 tokens por segundo en un Mac Studio M4 Max.
+La relevancia de esta ficha es que demuestra que un modelo de razonamiento de 3B puede ejecutarse en movil y en portatiles con GPU integrada: el paquete `model.litertlm` ocupa unos 2,06 GB gracias a una cuantizacion int4 por bloques de 32 con embeddings en INT8, y se ha medido a 25,2 tok/s de decodificacion en un Galaxy S26, 7,6 tok/s en un Pixel 8a y 125,6 tok/s en un Mac Studio M4 Max. El modelo se distribuye con licencia MIT y tambien esta disponible como demo web ejecutable en el navegador con WebGPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer denso, 36 capas) |
-| Parametros totales | ~3.000 millones (3B) |
-| Parametros activos | no disponible (no es MoE; es un modelo denso) |
-| Longitud de contexto | 4096 tokens (KV cache en el empaquetado LiteRT-LM) |
-| Tipos de cuantizacion | int4 simétrico por bloques de 32 con clipping óptimo OCTAV; embeddings INT8 (sección externalizada); activaciones fp16 (por defecto) o fp32 |
+| Arquitectura | Transformer denso Qwen2 (`Qwen2ForCausalLM`), 36 capas |
+| Parametros totales | 3B (modelo base WeiboAI/VibeThinker-3B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 4096 (cache KV) |
+| Tipos de cuantizacion | int4 simetrico por bloques de 32 con OCTAV (optimal clipping); embeddings INT8 en seccion externalizada; computo entero |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.litertlm` (LiteRT-LM), derivado de safetensors del modelo base WeiboAI/VibeThinker-3B |
+| Formato de pesos | `model.litertlm` (LiteRT-LM); el modelo base en Hugging Face esta en formato safetensors |
+| Tamano del paquete | 2.059.236.272 bytes (~2,06 GB) |
+| Repo en Hugging Face | 14,4 GB |
+| Runtime | LiteRT-LM (antes TensorFlow Lite) |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza la arquitectura estándar Qwen2ForCausalLM, un transformer decoder-only denso (no MoE) de 36 capas, lo que permite que funcione directamente con los conversores y runtimes existentes de LiteRT sin modificaciones de arquitectura. La conversión a LiteRT-LM se realizó con `litert_torch.convert` sin alterar el modelo; la fidelidad de la conversión se verificó con una desviación máxima de 4e-7 frente al original.
+El modelo base es un transformer denso de arquitectura Qwen2 con 36 capas, sin mezcla de expertos. Al ser una arquitectura Qwen2 estandar, la conversion a LiteRT-LM reutiliza directamente el conversor y el runtime existentes sin modificaciones estructurales del grafo. La cuantizacion aplicada en el paquete `.litertlm` es int4 simetrico con bloques de 32 y clipping optimo OCTAV, con los embeddings en INT8 en una seccion externalizada y computo en precision entera.
 
-Sobre el empaquetado cuantizado: los pesos están cuantizados a int4 simétrico por bloques de 32 con clipping óptimo (técnica OCTAV), los embeddings están en INT8 en una sección externalizada, y el cómputo es entero. El archivo pesa 2.059.236.272 bytes (unos 2,06 GB). En octubre de 2026 se aplicó una reescritura del grafo GPU que fusionó las escrituras del KV cache en un composite `odml.cache_update` y las operaciones de atención en `odml.runtime_bmm`, además de añadir una firma de prefill de 16 tokens (`prefill_16`) que reduce el TTFT de 16 tokens de 0,107 s a 0,035 s en GPU. El modelo base (WeiboAI/VibeThinker-3B) es un modelo de razonamiento entrenado para matemáticas; los detalles concretos de su dataset de entrenamiento, número de tokens y uso de RLHF/DPO no están disponibles en la información proporcionada.
+La version del 6 de octubre de 2026 reescribio el grafo de GPU de `model.litertlm`: las dos escrituras `DYNAMIC_UPDATE_SLICE` de la cache KV por capa se fusionaron en un `STABLEHLO_COMPOSITE` `odml.cache_update`, los productos de atencion `BATCH_MATMUL(adjY)` pasaron a `odml.runtime_bmm` y se anadio una entrada de firma `param_tensor` INT32[1,1,1,7] que el runtime rellena con inicio y fin. Tambien se anadio una firma de prefill de 16 tokens (`prefill_16`) que comparte todos los buffers de pesos con `prefill_128`. El resto de secciones del bundle y la region de pesos del grafo son identicas byte a byte a la version anterior.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base se entreno con RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto con razonamiento paso a paso (chain-of-thought inline) y respuesta final delimitada con `\boxed{}`.
-- Resolución de problemas matemáticos: aritmética y problemas matemáticos verbales (word problems), con 30/30 aciertos en una muestra de 30 preguntas de GSM8K (máximo 2048 tokens, decodificación greedy).
-- Razonamiento general tipo "reasoning model": requiere límites de generación altos (se recomienda `max_tokens` ≥ 2048) porque genera el razonamiento completo antes de la respuesta.
-- Pipeline de text-generation estándar, compatible con el runtime LiteRT-LM en Android, iOS/macOS, Raspberry Pi 5 y navegadores con WebGPU.
-- No hay información disponible sobre tool calling, capacidades de agentes, visión, audio ni modo de pensamiento explícito con etiquetas think.
+- Generacion de texto con razonamiento paso a paso mediante cadena de pensamiento inline y respuesta final en `\boxed{}`.
+- Razonamiento matematico y problemas de enunciado (aritmetica, problemas verbales).
+- Razonamiento multi-paso: el modelo necesita espacio para pensar y se recomienda `max_tokens` >= 2048.
+- Soporte de chat con plantilla de conversacion (actualizada para aceptar la forma de content-parts de la version 0.18).
+- Ejecucion on-device en Android (GPU con delegacion completa de operadores), macOS (WebGPU sobre Metal y CPU con XNNPACK) y navegador via WebGPU.
+- Capacidades multilingues: no disponible (no se especifican idiomas soportados).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Vision, audio o modo thinking explicito: no disponible; el razonamiento se emite como texto inline.
 
 ## Casos de uso
 
-- Resolución de problemas matemáticos en dispositivos móviles: el modelo puede ejecutarse completamente offline en un teléfono Android o iPhone, resolviendo ejercicios de aritmética y problemas verbales sin conexión a servidores, ideal para apps educativas con privacidad garantizada.
-- Demostraciones interactivas en navegador: la demo web oficial de LiteRT-LM carga el archivo de 2,06 GB y lo ejecuta con WebGPU, lo que permite integrar un asistente matemático directamente en una página web sin backend.
-- Asistentes educativos offline: dado su enfoque en razonamiento paso a paso, es adecuado para tutoriales que muestren el desarrollo de un problema, no solo el resultado final.
-- Inferencia edge en hardware limitado: con 7,6 tokens/s de decodificación en un Pixel 8a por GPU, es viable para aplicaciones ligeras en móviles de gama media.
-- Prototipado rápido de razonamiento on-device: el formato `.litertlm` y el runtime LiteRT-LM permiten integrarlo en apps Android con la dependencia `com.google.ai.edge.litert:litert` sin infraestructura de servidor.
-- Estaciones de trabajo Apple Silicon: en un Mac Studio M4 Max alcanza 125,6 tokens/s por GPU, suficiente para herramientas de productividad locales con respuestas matemáticas casi instantáneas (TTFT de 35 ms con prefill de 16 tokens).
+- Tutoria de matematicas en movil: el modelo puede resolver problemas de aritmetica y enunciados paso a paso en un telefono Android con GPU, mostrando la cadena de razonamiento al estudiante. Es adecuado porque el paquete ocupa ~2 GB y se ejecuta a 25,2 tok/s en un Galaxy S26 con todos los operadores delegados.
+- Asistente offline en el navegador: la demo web de LiteRT-LM carga `model.litertlm` (~2,06 GB) y lo ejecuta con WebGPU, lo que permite ofrecer un asistente de razonamiento sin backend ni coste de servidor.
+- Verificacion de calculos en aplicaciones de escritorio: en un Mac Studio M4 Max el modelo alcanza 125,6 tok/s de decodificacion y 1459 tok/s de prefill, suficiente para comprobar expresiones y problemas en herramientas locales con latencia interactiva (TTFT de 35 ms con prefill de 16 tokens).
+- Prototipado de agentes de razonamiento en edge: con contexto de 4096 tokens y cadena de pensamiento, sirve para experimentar con pipelines multi-paso en dispositivos sin conexion a la nube.
+- Evaluacion de cuantizacion int4 en produccion: el paquete sirve como referencia para medir el impacto de int4 con bloques de 32 y OCTAV frente al modelo base, con comparativas publicadas de respuestas identicas byte a byte entre versiones del grafo.
+- Generacion de explicaciones educativas en Raspberry Pi 5 o dispositivos de bajo consumo: el runtime LiteRT-LM con XNNPACK permite desplegar el modelo en hardware sin GPU dedicada, aunque con throughput reducido.
 
 ## Benchmarks y rendimiento
 
-Datos medidos sobre el archivo cuantizado (2026-10-06), Mac Studio M4 Max, GPU (WebGPU sobre Metal, activaciones fp16), decodificación greedy, máximo 2048 tokens:
+Datos medidos por el autor del paquete en el archivo nuevo (6 de octubre de 2026), con activaciones fp16 y `max_tokens` 2048 cuando se indica:
 
-| Benchmark / medida | Archivo anterior | Archivo nuevo |
-|---|---:|---:|
-| GSM8K, 30 preguntas | 29/30 | 30/30 |
-| 8 preguntas (respuestas finales correctas) | 8/8 | 8/8 |
-| Prefill (256 tokens) | 1376 tok/s | 1459 tok/s |
-| Decode (256 tokens) | 92,0 tok/s | 125,6 tok/s |
-| TTFT (prefill de 16 tokens) | 0,107 s | 0,035 s |
+| Prueba | Resultado |
+|---|---|
+| GSM8K, 30 preguntas, greedy, max tokens 2048 (Mac M4 Max, GPU) | 30/30 |
+| 8 preguntas de control, respuestas finales correctas (Mac M4 Max, GPU) | 8/8 |
+| Prefill 256 tokens (Mac M4 Max, GPU) | 1459 tok/s |
+| Decode 256 tokens (Mac M4 Max, GPU) | 125,6 tok/s |
+| TTFT con prefill de 16 tokens (Mac M4 Max, GPU) | 0,035 s |
+| Galaxy S26, LiteRT-LM prebuilt-adac974b, GPU | decode 25,2 tok/s, prefill 388 tok/s, TTFT 2,68 s, 1636 ops delegados |
+| Pixel 8a, LiteRT-LM 0.16.0, GPU | decode 7,6 tok/s, prefill 13 tok/s, TTFT 1,48 s, 1603 ops delegados |
+| Mac Studio M4 Max, LiteRT-LM 0.17.1, GPU | decode 125,6 tok/s, prefill 1459 tok/s, TTFT 186 ms, 1636 ops delegados |
 
-Medidas por backend en el archivo nuevo (Mac Studio M4 Max):
-
-| Backend | Prefill (256) | Decode | TTFT (16 tokens) | Init |
-|---|---:|---:|---:|---:|
-| GPU (WebGPU sobre Metal) | 1459 tok/s | 125,6 tok/s | 0,035 s | 2,8 s |
-| CPU (XNNPACK) | 139 tok/s | 29,8 tok/s | 0,526 s | 2,7 s |
-
-Medidas en dispositivos móviles (archivo anterior): Galaxy S26 (GPU): 25,2 tok/s decode, 388 tok/s prefill, TTFT 2,68 s; Pixel 8a (GPU): 7,6 tok/s decode, 13 tok/s prefill, TTFT 1,48 s. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) del modelo base en la información disponible.
+La fila del Mac Studio M4 Max con TTFT de 186 ms corresponde a mediciones previas con otro protocolo; la fila de 0,035 s es la medicion del archivo nuevo con prefill de 16 tokens. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El archivo `model.litertlm` pesa unos 2,06 GB, por lo que cabe en la memoria de prácticamente cualquier smartphone moderno y en cualquier GPU consumer con 4 GB de VRAM o más.
-- Móviles: verificado en Galaxy S26 (25,2 tok/s decode por GPU) y Pixel 8a (7,6 tok/s decode por GPU); también hay medidas en iPhone 17 Pro y Raspberry Pi 5 (valores concretos no incluidos en la información disponible).
-- Escritorio/portátil: Mac Studio M4 Max alcanza 125,6 tok/s decode por GPU (WebGPU sobre Metal) y 29,8 tok/s por CPU (XNNPACK).
-- Navegador: ejecutable con WebGPU mediante la demo web oficial de LiteRT-LM (descarga de 2,06 GB).
-- Despliegue: runtime LiteRT-LM (CLI `benchmark`, apps Android vía `com.google.ai.edge.litert:litert`, demo web). No hay información sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI para este empaquetado concreto; el modelo base WeiboAI/VibeThinker-3B en formato original sí sería compatible con los runtimes habituales de Qwen2.
-- No es un modelo MoE y no requiere GPUs de datacenter (A100/H100) para inferencia.
+- VRAM/almacenamiento para inferencia: el paquete `model.litertlm` ocupa ~2,06 GB, por lo que cabe en dispositivos con 4 GB de RAM o mas.
+- GPU recomendadas: Galaxy S26 (GPU con delegacion completa), Pixel 8a (GPU), Mac Studio M4 Max (WebGPU sobre Metal) y cualquier GPU compatible con WebGPU para la demo en navegador.
+- Cabe en GPU de consumo: si, en Mac con Apple Silicon (M4 Max medido) y en telefonos Android de gama alta; no hay datos de GPUs NVIDIA de consumo para este formato.
+- Opciones de despliegue: LiteRT-LM (CLI y runtime), demo web con WebGPU, y el modelo base WeiboAI/VibeThinker-3B en formato safetensors para otros runtimes.
+- Latencia y throughput: decode de 125,6 tok/s y prefill de 1459 tok/s en Mac Studio M4 Max con GPU; 25,2 tok/s en Galaxy S26; 7,6 tok/s en Pixel 8a. TTFT de 35 ms con prefill de 16 tokens en M4 Max.
+- CPU: XNNPACK como backend alternativo en macOS (mediciones de CPU no incluidas en la informacion disponible).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Rendimiento destacado |
 |---|---|---|---|---|---|
-| VibeThinker-3B (LiteRT-LM) | 3B (denso) | 4096 (KV cache) | int4 block-32 + OCTAV | MIT | Razonamiento matemático on-device |
-| Qwen2.5-3B-Instruct | 3B (denso) | 32768 | múltiples (GGUF, etc.) | Qwen (uso comercial restringido en algunos casos) | General, chat, código |
-| Phi-3-mini-4k-instruct | 3,8B (denso) | 4096 | múltiples | MIT | General, razonamiento ligero |
+| litert-community/VibeThinker-3B | 3B denso | 4096 | `.litertlm` / LiteRT-LM | MIT | GSM8K 30/30; 125,6 tok/s en M4 Max |
+| WeiboAI/VibeThinker-3B (base) | 3B denso | no disponible | safetensors | MIT | no disponible |
+| Qwen2-3B (arquitectura base) | 3B denso | no disponible | safetensors / GGUF | no disponible | no disponible |
 
-Nota: la comparativa es orientativa; los datos de los modelos alternativos corresponden a conocimiento general y no a la información proporcionada en esta ficha. La ventaja diferencial de VibeThinker-3B (LiteRT-LM) es su especialización matemática y su empaquetado nativo para LiteRT-LM con medidas verificadas on-device.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de razonamiento: genera el chain-of-thought completo antes de la respuesta, por lo que necesita `max_tokens` ≥ 2048; con límites cortos la respuesta se corta antes de emitirse.
-- Ventana de contexto limitada a 4096 tokens en el empaquetado LiteRT-LM, insuficiente para documentos largos o conversaciones extensas.
-- Con activaciones fp16 (valor por defecto), se documentó un caso en el que el archivo nuevo dio una respuesta final incorrecta en un prompt largo donde el archivo intermedio acertó; con fp32 las salidas son idénticas byte a byte.
-- Especializado en matemáticas y razonamiento: no hay datos sobre su rendimiento en generación de código, escritura general o tareas conversacionales.
-- Idiomas soportados no disponibles en la información proporcionada.
-- Riesgo de alucinación y sesgos: no hay datos específicos publicados en la información disponible; al ser un modelo de 3B especializado, debe esperarse el comportamiento típico de modelos pequeños (posibles errores de razonamiento en problemas complejos).
-- Licencia MIT: permite uso comercial sin restricciones relevantes.
-- El init del runtime tarda unos 2,8 s en Mac (y el valor impreso por el CLI cuenta el motor dos veces, según el issue 4057 de LiteRT-LM), lo que puede afectar a la primera interacción en apps.
+- Es un modelo de razonamiento: hay que ejecutarlo con `max_tokens` >= 2048, porque con un limite corto se corta antes de emitir la respuesta en `\boxed{}`.
+- Problema conocido del paquete `model.litertlm`: en GPU con la configuracion por defecto, con prompts de mas de ~2048 tokens (incluyendo texto de sistema y turnos previos en un chat) puede copiar mal numeros largos o entrar en repeticion sin dar error. En las pruebas del autor copio mal un numero de 48 digitos desde prompts de ~1200 tokens.
+- Con activaciones fp16 por defecto, un prompt largo dio una respuesta final incorrecta en el archivo nuevo frente al intermedio; con activaciones fp32 las respuestas fueron identicas byte a byte.
+- Riesgo de alucinacion y sesgos: no hay informacion publicada sobre sesgos ni evaluaciones de seguridad en la informacion disponible.
+- Idiomas soportados: no disponible; no se garantiza un rendimiento multilingue fuera de lo que soporte el modelo base.
+- Restricciones de licencia: MIT, sin restricciones conocidas para uso comercial; no obstante, el modelo base y sus datos de entrenamiento no se detallan en la informacion proporcionada.
+- Caveat de produccion: la cuantizacion int4 con bloques de 32 puede degradar precision en tareas de copia literal de cadenas largas; conviene validar con prompts representativos antes de desplegar.
 
 ## Enlaces
 
-- Ficha del modelo cuantizado: https://huggingface.co/litert-community/VibeThinker-3B
+- Hugging Face: https://huggingface.co/litert-community/VibeThinker-3B
 - Modelo base: https://huggingface.co/WeiboAI/VibeThinker-3B
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Demo web de chat (WebGPU): https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/VibeThinker-3B
-- Registro de medidas edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/vibethinker-3b/CARD.md
-- Benchmarks de runtimes en Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
-- Issue sobre el init time: https://github.com/google-ai-edge/LiteRT-LM/issues/4057
+- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/VibeThinker-3B
+- Repositorio LiteRT-LM: https://github.com/google-ai-edge/litert-lm
+- Benchmark edge-compat (card del modelo): https://github.com/john-rocky/edge-compat/blob/main/cards/vibethinker-3b/CARD.md
+- Benchmark apple-silicon-llm-bench (medicion de conversion): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

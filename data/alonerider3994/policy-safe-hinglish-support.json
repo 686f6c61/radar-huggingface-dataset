@@ -51,5 +51,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Communauté YouTube - Google Help",
+      "url": "https://support.google.com/youtube/community?hl=fr",
+      "snippet": "Nov 16, 2026 · À propos du programme Contributeurs YouTube Actualités de l'équipe YouTube (@TeamYouTube) Fonctionnalités …"
+    },
+    {
+      "title": "YouTube Community - Google Help",
+      "url": "https://support.google.com/youtube/community?hl=en",
+      "snippet": "Oct 1, 2026 · 🚨 YouTube Shorts show 0 views or sudden drop in views Hi Creators, we're aware some of you are seeing YouTube …"
+    }
+  ]
 }

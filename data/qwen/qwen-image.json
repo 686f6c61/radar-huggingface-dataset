@@ -23,11 +23,10 @@
     "arxiv:2508.02324",
     "license:apache-2.0",
     "diffusers:QwenImagePipeline",
-    "deploy:azure",
     "region:us"
   ],
-  "likes": 2709,
-  "downloads_30d": 385489,
+  "likes": 2710,
+  "downloads_30d": 384824,
   "trending_score": 11,
   "parameters": 20430401088,
   "parameters_human": "20.43B",

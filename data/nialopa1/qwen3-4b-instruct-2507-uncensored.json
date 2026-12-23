@@ -44,7 +44,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-17T06:16:22.104Z",
-  "removal_pattern": "short_lived",
+  "removal_pattern": "reupload",
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],

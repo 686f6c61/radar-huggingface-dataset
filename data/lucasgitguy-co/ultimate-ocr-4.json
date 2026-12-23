@@ -52,6 +52,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Handwriting OCR",
+      "dataset": "IAM (1,000 lines)",
+      "metric": "CER",
+      "value": 2.63
+    },
+    {
+      "task": "Handwriting OCR",
+      "dataset": "GNHK (600 lines)",
+      "metric": "CER",
+      "value": 6.07
+    },
+    {
+      "task": "Form OCR",
+      "dataset": "FUNSD (200 fields)",
+      "metric": "CER",
+      "value": 3.49
+    }
+  ],
   "sources": []
 }

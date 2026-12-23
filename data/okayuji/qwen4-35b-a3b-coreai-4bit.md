@@ -2,113 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-coreai-4bit es una exportación cuantizada a 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario okayuji para su ejecución local en Apple Silicon mediante Core AI, el stack de inferencia en dispositivo de Apple. El paquete incluye un runner escrito en Swift (producto TRQwen) y un grafo con formato propietario `tr-qwen4-1`, orientado a una tarea muy concreta: convertir un borrador de dictado en japonés en una única edición propuesta que el usuario puede aceptar o rechazar.
+Qwen4-35B-A3B-coreai-4bit es un export cuantizado a 4 bits del modelo Qwen/Qwen4-35B-A3B, preparado por el usuario okayuji para ejecutarse en Apple Silicon mediante Core AI (framework de inferencia en dispositivo de Apple, integrado en macOS y accesible desde Swift). El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun indica la nomenclatura A3B.
 
-El modelo base es un transformer de 35 000 millones de parámetros totales con arquitectura Mixture-of-Experts y aproximadamente 3 000 millones de parámetros activos por token (de ahí el sufijo A3B). La exportación emplea cuantización de 4 bits sin signo para las proyecciones de expertos, con grupos de 32 valores para escala y offset derivados de Q4_K, y mantiene otras proyecciones en Q8_0 y BF16. El repositorio ocupa 34,9 GB y está pensado para Macs con memoria unificada muy grande: el autor lo probó en un M4 Max con 128 GiB.
+El export no es un modelo de proposito general: la model card lo describe como un componente especializado en edicion de texto en japones, concretamente en convertir un borrador de dictado en una propuesta de correccion. Incluye un runner en Swift (`TRQwen`) que expone dos funciones sobre un unico modelo Core AI y permite rechazar sugerencias, manteniendo siempre visible el texto original. El objetivo es ofrecer una alternativa local y privada a servicios de correccion en la nube para desarrolladores Swift que evaluan edicion de texto en Mac.
 
-Su relevancia radica en que demuestra una ruta de despliegue alternativa a llama.cpp para modelos MoE grandes en macOS, con inferencia nativa vía Core AI y Metal, y con métricas comparativas publicadas frente a la receta de Apple y frente a llama.cpp Q4_K_M. La licencia es Apache 2.0.
+Su relevancia actual radica en que demuestra un flujo completo de cuantizacion 4-bit (pesos de expertos y tabla de embeddings externa en 4 bits, junto a pesos en 8 bits y bfloat16) para un MoE de 35B ejecutandose en un M4 Max con 128 GiB de memoria unificada, con latencias de servicio en torno a 541 ms de mediana y 48,5 tokens/s de generacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (40 capas), grafo Core AI formato `tr-qwen4-1` |
-| Parametros totales | 35B (según el nombre del modelo base Qwen4-35B-A3B) |
-| Parametros activos | ~3B (MoE, según el sufijo A3B) |
-| Longitud de contexto | 12 288 tokens (contrato del grafo; chunks de hasta 512 tokens) |
-| Tipos de cuantizacion | 4-bit sin signo para proyecciones de expertos (grupos de 32, derivado de Q4_K); Q8_0 y BF16 en otras proyecciones; tabla de embeddings en IQ4_NL mapeada en memoria |
-| Idiomas soportados | Japonés (etiqueta `ja` en el repo); el modelo base Qwen4 probablemente multilingüe, pero no se declara en esta exportación |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun nomenclatura del modelo base Qwen4-35B-A3B |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones), segun nomenclatura A3B |
+| Longitud de contexto | 12.288 tokens en las pruebas de servicio del runner; 4.096 tokens en las pruebas de generacion |
+| Tipos de cuantizacion | 4-bit en pesos de expertos y tabla de embeddings externa; pesos adicionales en 8-bit y bfloat16 (364 registros de codificacion de pesos) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Grafo Core AI propio (`tr-qwen4-1`) con tabla de embeddings externa; no es safetensors ni GGUF estándar |
-| Tamaño del repositorio | 34,9 GB |
-| Entrada/salida del grafo | `input_ids` Int32 [1, S], `position_ids` Int32 [1, T], `ple_rows` Float16 [1, S, 2048]; salida Float16 [1, 1, 248320] |
-| Stop IDs | 24804 (según el contrato de runtime) |
-| Hardware probado | Apple M4 Max, 128 GiB de memoria unificada, macOS 27.0, Xcode 27.0 |
+| Formato de pesos | Core AI (assets propietarios del framework de Apple), con tabla de embeddings externa; no se indica GGUF ni safetensors |
+| Tamano del repositorio | 58,2 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B (relacion: quantized) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La exportación parte del checkpoint original Qwen/Qwen4-35B-A3B (commit `c93e56b8`) y lo convierte con el código de modelos de Apple (`apple/coreai-models`, directorio `models/qwen4`) junto con las rutinas de cuantización de ggml (`llama.cpp`, `ggml-quants.c`). El grafo resultante tiene 40 capas y almacena las proyecciones de expertos con códigos de 4 bits sin signo y grupos de 32 valores para escala y offset, esquema derivado de Q4_K. Otras proyecciones usan Q8_0 y BF16. La última capa evalúa el bloque feed-forward y la proyección de salida únicamente en la posición final, un ahorro de cómputo típico en decodificación autoregresiva.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts de 35.000 millones de parametros totales y 3.000 millones activos por token. El export de okayuji conserva la arquitectura y aplica una cuantizacion mixta: los pesos de los expertos y la tabla de embeddings externa se almacenan en 4 bits, mientras que otros componentes permanecen en 8 bits y bfloat16. La model card indica que el update mantiene sin cambios los 364 registros de codificacion de pesos, y que un experimento separado que reducia 30 proyecciones recurrentes de entrada de 8 a 4 bits fallo en 7 de las 14 correcciones largas evaluadas.
 
-Una particularidad técnica importante es que la tabla de embeddings se almacena de forma externa en formato IQ4_NL y se mapea en memoria, cargando solo las filas seleccionadas para cada petición. Además, el grafo mantiene tres estados recurrentes o de convolución entre borradores, lo que permite restaurar prefijos y rangos KV válidos en ediciones sucesivas. El lector incluido calcula 16 índices de fila a partir de los dos últimos token IDs y el token nuevo. El autor no publica detalles sobre el dataset de entrenamiento ni sobre si el modelo base recibió RLHF o DPO; esa información corresponde al modelo original de Qwen y no está disponible en esta ficha.
+El export utiliza Core AI, el stack de inferencia en dispositivo de Apple, y requiere un lector especifico incluido en el repositorio porque la tabla de embeddings es externa: un loader estandar de modelos de lenguaje de dos entradas no puede ejecutarlo. El runner Swift soporta tres modos de ejecucion (`single`, `alias` e `idle`) que comparten un unico modelo Core AI y reparten el trabajo entre dos funciones: `main` para el primer token y `decode` para los tokens posteriores. El modo `idle` usa solo `main` en la primera generacion y tras pausas de al menos 1,75 segundos.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La informacion proporcionada tampoco detalla innovaciones tecnicas del modelo base mas alla de su naturaleza MoE.
 
 ## Capacidades
 
-- Generación de texto en japonés, orientada específicamente a edición de borradores de dictado.
-- Conversión de una transcripción oral con vacilaciones y autocorrecciones en una única edición propuesta y limpia.
-- Capacidad de declinar una sugerencia: el runner puede devolver "sin edición" cuando la petición no es una edición válida.
-- Razonamiento desactivado en las mediciones publicadas (modo "reasoning off"), con decodificación greedy.
-- Soporte de contexto largo de hasta 12 288 tokens, con reutilización de prefijos y estados recurrentes entre peticiones.
-- Ejecución completamente en dispositivo (on-device) en Apple Silicon mediante Core AI y Metal.
-- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo thinking en esta exportación.
+- Edicion de texto en japones: convierte un borrador de dictado en una propuesta de correccion, con capacidad de preservar restricciones explicitas (por ejemplo, mantener el tamano de un elemento mientras se cambia su posicion).
+- Rechazo de sugerencias: el runner devuelve un estado (`ok` o fallo) y el cliente debe tratar el valor devuelto como propuesta solo cuando el estado es `ok`, manteniendo el texto original en caso de fallo.
+- Generacion de texto autoregresiva con decodificacion greedy en las pruebas publicadas.
+- Ejecucion local en dispositivo (on-device) en Apple Silicon mediante Core AI y un runner Swift.
+- Modos de servicio: `single` (funcion principal en cada llamada), `alias` (principal para el prefijo y `decode` para tokens posteriores) e `idle` (principal en la primera generacion y tras pausas de 1,75 s o mas).
+- Interfaz de servicio por lineas JSON: un objeto JSON por linea de entrada y una respuesta por entrada.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking en la informacion disponible.
+- Capacidad multilingue limitada: el unico idioma declarado es japones.
 
 ## Casos de uso
 
-- Edición de dictado en japonés en macOS: el runner TRQwen recibe una transcripción con vacilaciones ("えっと、更新のボタンは右上、いや左上にして...") y devuelve una única edición limpia ("更新のボタンは左上にして。大きさは変えないで。"). El autor mantiene visible el original para que la persona decida.
-- Asistentes de escritura locales con privacidad: al ejecutarse íntegramente en dispositivo, el texto del usuario no sale del Mac, lo que encaja en flujos de trabajo con datos sensibles o entornos sin conexión.
-- Corrección de instrucciones dictadas en herramientas de accesibilidad: personas que dictan comandos sobre interfaces (mover botones, cambiar tamaños) pueden obtener una propuesta de edición estructurada antes de aplicarla.
-- Evaluación de stacks de inferencia en Apple Silicon: el repositorio sirve como referencia reproducible para comparar Core AI frente a llama.cpp en modelos MoE grandes, con métricas de latencia, memoria y calidad publicadas.
-- Integración en editores de texto nativos de macOS mediante Swift Package Manager: el paquete Swift expone el producto TRQwen y puede enlazarse en aplicaciones que necesiten una capa de reescritura local.
-- Reutilización de prefijos en ediciones repetidas: con un prefijo compartido de 168 tokens (instrucciones y dos ejemplos), el editor logra medianas de 0,692 s y p95 de 0,738 s en peticiones cortas, adecuado para edición interactiva.
-- Procesamiento por lotes de borradores: el contrato de runtime admite batch uno con chunks de hasta 512 tokens, lo que permite procesar transcripciones largas por segmentos manteniendo el rango KV válido.
+- Correccion de dictado en japones en aplicaciones macOS: el modelo recibe un borrador transcrito y devuelve una propuesta de edicion; el runner incluido expone un modo `serve` con JSON por linea que se integra directamente en una app Swift.
+- Edicion interactiva de texto con privacidad local: al ejecutarse en dispositivo con Core AI, el texto del usuario no sale del Mac, lo que resulta adecuado para documentos sensibles o entornos sin conectividad.
+- Asistente de escritura en editores de texto para Mac: el modo `idle` mantiene la mediana de servicio en 541,33 ms con 185 peticiones, adecuado para sugerencias frecuentes sin bloquear la interfaz.
+- Evaluacion de cuantizacion 4-bit en MoE sobre Apple Silicon: el repositorio publica `verification.json` y un registro de experimento que permiten reproducir y comparar el export anterior de una sola funcion con el actual de dos funciones.
+- Revision de instrucciones con restricciones: las pruebas del autor evaluan 14 colocaciones de correccion larga y 108 borradores japoneses, un escenario util para validar que el modelo respeta condiciones del tipo "no cambies el tamano".
+- Prototipado de pipelines de inferencia Core AI en Swift: el paquete `SwiftPackage` sirve como referencia para cargar un modelo con tabla de embeddings externa y construir un producto ejecutable con Swift Package Manager.
+- Filtrado de propuestas en produccion: el contrato de estado `ok` frente a fallo permite descartar sugerencias invalidas (se registraron 6 peticiones invalidas y 2 fallidas en 185 respuestas de servicio) sin exponer el texto original a cambios no verificados.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones comparativas en un M4 Max con 128 GiB, macOS 27.0 y Xcode 27.0, con batch uno, decodificación greedy, razonamiento desactivado y tope de 384 tokens (incluido el token de parada). Los tiempos excluyen tokenización y decodificación de texto; cada longitud tuvo un calentamiento y 20 repeticiones, con p95 como la observación 19 ordenada.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica mediciones de inferencia del runner en un M4 Max con 128 GiB de memoria unificada, macOS 27.3 (26C62) y Xcode 27.0, con compilaciones release, un trabajo de modelo a la vez y batch uno:
 
-| Metrica | Receta Apple con PR 628 | Esta exportacion | llama.cpp Q4_K_M |
-|---|---:|---:|---:|
-| Primera preparacion (s) | 182,572 | 109,737 | 5,310 |
-| 125 tokens de entrada, mediana / p95 (s) | 1,032 / 1,058 | 0,956 / 1,005 | 0,335 / 0,341 |
-| 2 052 tokens de entrada, mediana / p95 (s) | 5,199 / 5,551 | 4,008 / 4,045 | 2,134 / 2,182 |
-| Memoria residente pico (GB) | 68,57 | 47,48 | 21,98 |
-| Huella de memoria pico (GB) | 7,39 | 11,53 | 0,59 |
-| Posicion final retenida en 14 colocaciones | 9/14 | 14/14 | 14/14 |
-| Ediciones que pasan las mismas comprobaciones con las instrucciones originales | 46/48 | 45/48 | 45/48 |
+| Metrica | Version anterior | Modo idle |
+|---|---:|---:|
+| Mediana de servicio, ms | 584,77 | 541,33 |
+| p95 de servicio, ms | 823,00 | 783,98 |
+| Respuesta tras pausa de dos segundos, mediana ms | 468,20 | 737,92 |
+| Generacion en 83 borradores, mediana tokens/s | 45,21 | 48,51 |
+| Generacion en entrada corta repetida, mediana tokens/s | 44,28 | 49,96 |
+| Fin de generacion en 83 borradores, mediana ms | 683,15 | 647,52 |
+| RSS pico del proceso en dos ejecuciones directas, GB | 46,66 | 46,66 |
 
-Reutilizando los primeros 94 de los mismos 125 tokens, la mediana baja a 0,478 s y el p95 a 0,499 s para esta exportación (las otras columnas no se probaron con esa política). Con el editor japonés incluido (instrucciones distintas, dos ejemplos y prefijo compartido de 168 tokens), la verificación inicial, carga y preparación del prefijo tardaron 18,64 s en una ejecución con caché; en ese proceso, el borrador corto tuvo mediana de 0,692 s y p95 de 0,738 s, y 48 borradores distintos dieron mediana de 0,896 s y p95 de 1,144 s.
+Detalles de las pruebas: el test de servicio uso un prefijo compartido de 168 tokens, contexto de 12.288 tokens y 185 peticiones dos veces por metodo; las diferencias de mediana entre rondas fueron de 75,01 y 10,43 ms. El test de pausa uso seis observaciones por intervalo sobre el mismo borrador corto. El test de generacion uso contexto de 4.096 tokens, fragmentos de 512, decodificacion greedy, sin prefijo compartido y tope de 384 tokens incluyendo el token de parada; la diferencia de 35,63 ms en tiempo de finalizacion quedaba dentro de la variacion de 85,51 ms del test.
 
-En calidad, un evaluador de IA comprobó ejemplos sintéticos frente a expectativas por caso: el editor pasó los 48 ejemplos de desarrollo y devolvió los mismos resultados en orden inverso. De 36 ejemplos adicionales, una edición cambió el alcance de un permiso y una comprobación posterior la retuvo. En 24 desafíos extra, 22 pasaron, una propuesta se retuvo y otra mantuvo una instrucción antigua y una nueva. El autor advierte que estas evaluaciones no estiman la precisión sobre dictado real.
+En calidad de edicion, ambas versiones produjeron texto crudo identico en los 108 borradores japoneses y cada una supero 104 comprobaciones; quedaron cuatro errores relacionados con restricciones o instrucciones retiradas. Las 14 colocaciones de correccion larga pasaron. El runner empaquetado reprodujo las 185 respuestas de servicio anteriores en cada modo (177 propuestas, 6 peticiones invalidas y 2 fallidas). El autor advierte que respuestas coincidentes no garantizan ediciones correctas. En memoria, tras 20 peticiones cortas el RSS fue de 24,22 y 24,32 GB para el export anterior y de 24,81 y 24,95 GB para el actual; la contabilidad de memoria GPU del sistema aumento unos 25 GB en el export anterior y unos 49 GB en el actual, contadores que se solapan con la memoria del proceso y no deben sumarse.
 
 ## Requisitos de hardware
 
-- Memoria: los archivos del modelo ocupan 34,86 GB; el autor probó con 128 GiB de memoria unificada en un M4 Max y señala que la memoria mínima utilizable es desconocida. La memoria residente pico medida fue de 47,48 GB y la huella pico de 11,53 GB (métricas distintas que no se suman).
-- GPU recomendadas: Apple Silicon de gama alta con memoria unificada amplia; el único hardware validado públicamente es el M4 Max de 128 GiB. No hay datos para M1, M2, M3 ni configuraciones de 64 GiB o menos.
-- GPU de consumo: no cabe en GPUs de consumo convencionales (RTX 4090, etc.) porque el formato es un grafo Core AI para Apple Silicon, no un GGUF portable.
-- Despliegue: Core AI con el runner Swift incluido (producto TRQwen, compilado con Swift Package Manager y `--force-resolved-versions`). Requiere Xcode con el SDK de macOS 27 y el toolchain de Metal. No se usa vLLM, TGI, Ollama ni llama.cpp para ejecutar esta exportación; llama.cpp Q4_K_M aparece solo como comparación independiente.
-- Latencia: primera preparación de 109,737 s; 0,956 s de mediana para 125 tokens de entrada y 4,008 s para 2 052 tokens; reutilizando prefijo, 0,478 s de mediana. El ejemplo de la guía rápida tardó 46,79 s de lanzamiento a salida con el modelo preparado, incluyendo verificación completa de archivos; reutilizar el mismo proceso es mucho más rápido.
-- Almacenamiento: 34,86 GB de archivos más espacio de compilación, archivos temporales y una copia preparada.
+- Memoria: el autor indica que hay que reservar 34,86 GB para los assets, ademas de espacio de compilacion, archivos temporales y una copia preparada; la memoria minima utilizable es desconocida.
+- Hardware probado: Apple M4 Max con 128 GiB de memoria unificada, macOS 27.3 y Xcode 27.0 con el SDK de macOS 27 y la toolchain de Metal.
+- Memoria residente observada: RSS pico de 46,66 GB en dos ejecuciones directas; entre 24,81 y 24,95 GB de RSS tras 20 peticiones cortas.
+- GPU consumer: no hay datos de ejecucion en GPUs dedicadas (NVIDIA, AMD); el export depende de Core AI y Apple Silicon, por lo que no se documenta compatibilidad con RTX 4090, A100 ni H100.
+- Opciones de despliegue: compilacion con Swift Package Manager (`swift build --package-path SwiftPackage -c release --product TRQwen`) y ejecucion con el binario `TRQwen` en modos `rewrite` (una pasada) y `serve` (JSON por linea). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de servicio de 541,33 ms y p95 de 783,98 ms en modo idle; 48,51 tokens/s de mediana en generacion sobre 83 borradores y 49,96 tokens/s en entrada corta repetida. Una ejecucion one-shot con modelo preparado tardo 50,04 s de lanzamiento a salida, incluyendo la verificacion completa de assets; la version anterior de una sola funcion tardo 46,79 s en su prueba del 18 de diciembre.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-coreai-4bit (esta exportacion) | 35B totales, ~3B activos | 12 288 tokens | Grafo Core AI `tr-qwen4-1`, runner Swift | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales, ~3B activos | No disponible en esta ficha | Pesos originales (safetensors presumiblemente) | No disponible en esta ficha | Hugging Face (commit `c93e56b8`) |
-| ggml-org/Qwen4-35B-A3B-GGUF | 35B totales, ~3B activos | No disponible en esta ficha | GGUF, ejecutable con llama.cpp | No disponible en esta ficha | Hugging Face (commit `3491e7cd`) |
-| Receta Apple con PR 628 (Core AI) | 35B totales, ~3B activos | No disponible en esta ficha | Grafo Core AI | No disponible en esta ficha | Repositorio apple/coreai-models |
+| Qwen4-35B-A3B-coreai-4bit | 35B totales / 3B activos (MoE) | 12.288 tokens en pruebas de servicio | 48,51 tokens/s en M4 Max; 541,33 ms de mediana de servicio | Apache 2.0 | Hugging Face, export Core AI con runner Swift |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos (MoE) | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face (referenciado como base_model) |
+| Export anterior de una sola funcion (mismo repositorio, commit 2fa90c9) | 35B totales / 3B activos (MoE) | 12.288 tokens en pruebas de servicio | 45,21 tokens/s; 584,77 ms de mediana de servicio | Apache 2.0 | Hugging Face, snapshot anterior |
 
-La comparación de rendimiento entre estas variantes aparece en la sección de benchmarks: llama.cpp Q4_K_M es más rápido en preparación y latencia, pero consume menos memoria residente y tiene una huella mucho menor; esta exportación retiene la posición final en 14/14 colocaciones frente a 9/14 de la receta Apple con PR 628.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El runner incluido solo soporta edición de texto; no es un chat general ni un modelo de instrucciones genérico.
-- El grafo requiere un lector específico para su tabla de embeddings externa: un cargador estándar de modelos de lenguaje de dos entradas no puede ejecutarlo.
-- El formato `tr-qwen4-1` no es portable: no funciona en Linux, Windows ni GPUs NVIDIA/AMD.
-- La memoria mínima utilizable no está determinada; el único hardware validado es un M4 Max de 128 GiB, lo que deja fuera a la mayoría de Macs.
-- Riesgo de alucinación y de ediciones incorrectas: en las evaluaciones sintéticas del autor, una edición cambió el alcance de un permiso y otra mantuvo una instrucción antigua y una nueva; estas cifras no estiman la precisión sobre dictado real.
-- El idioma declarado es únicamente japonés; no hay evidencia publicada de calidad en castellano u otros idiomas para esta exportación.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 18 de diciembre de 2026: es una publicación muy reciente y sin validación comunitaria.
-- Las mediciones de calidad provienen de un único evaluador de IA sobre ejemplos sintéticos, no de benchmarks estándar ni de usuarios reales.
-- El proceso de compilación requiere acceso a red para dependencias fijadas de Swift Package Manager y el SDK de macOS 27 con toolchain de Metal.
+- Alcance restringido: el runner soporta unicamente edicion de texto; no es un modelo de proposito general pese a estar etiquetado como text-generation.
+- Cargador no estandar: la tabla de embeddings es externa y un loader estandar de modelos de lenguaje de dos entradas no puede ejecutar el export; es obligatorio usar el lector incluido.
+- Idioma: solo japones declarado; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Calidad de edicion: en 108 borradores japoneses se superaron 104 comprobaciones y quedaron 4 errores relacionados con restricciones o instrucciones retiradas; el autor advierte que respuestas coincidentes no garantizan ediciones correctas.
+- Contrato de uso: el valor devuelto debe tratarse como propuesta solo si el estado es `ok`; en caso de fallo hay que mantener el texto original y dejar la decision al autor.
+- Cuantizacion: reducir 30 proyecciones recurrentes de entrada de 8 a 4 bits provoco fallos en 7 de 14 correcciones largas y cambio 9 resultados, lo que indica sensibilidad de la precision en componentes concretos.
+- Memoria: el consumo de memoria GPU contabilizada por el sistema llego a unos 49 GB en el export actual frente a unos 25 GB en el anterior; la memoria minima utilizable no esta determinada.
+- Latencia tras pausa: en modo idle la respuesta tras una pausa de dos segundos empeora de 468,20 ms a 737,92 ms de mediana.
+- One-shot lento: una ejecucion unica tarda 50,04 s de lanzamiento a salida con verificacion completa de assets; para edicion interactiva hay que reutilizar el proceso.
+- Dependencias de plataforma: requiere macOS 27 con SDK, toolchain de Metal y acceso a red para dependencias fijadas de Swift Package Manager; no hay datos de compatibilidad con versiones anteriores de macOS.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y los assets de Core AI pueden tener condiciones adicionales no detalladas en la informacion proporcionada.
+- Sesgos y alucinacion: no se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- Repositorio: 17 descargas y 0 likes en el momento de la consulta; el autor recomienda descargar fuentes y assets del mismo snapshot.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/okayuji/Qwen4-35B-A3B-coreai-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
-- Código de modelos Core AI de Apple: https://github.com/apple/coreai-models/tree/6b4677fb05ff10d5d3c48ed9d4fa807cf37b89be/models/qwen4
-- Rutinas de cuantización ggml: https://github.com/ggml-org/llama.cpp/blob/b8d32bd4fb5af838843a6616776b9a44dc3ac0b3/ggml/src/ggml-quants.c
-- GGUF de comparación: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/3491e7cd686ae33d406931faf76db98fc6cb9c06
-- Mediciones de referencia: https://github.com/oka-yuji/coreai-samples/issues/771#issuecomment-7807688238
-- Resultados de conversión: https://github.com/oka-yuji/coreai-samples/issues/771#issuecomment-7814261420
-- Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Modelo en Hugging Face: https://huggingface.co/okayuji/Qwen4-35B-A3B-coreai-4bit
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Release anterior completa: https://huggingface.co/okayuji/Qwen4-35B-A3B-coreai-4bit/tree/2fa90c940507a8f2ebb5f50495db93904aee571d
+- Registro del experimento (PR): https://github.com/oka-yuji/coreai-samples/pull/807
+- Datos de verificacion: https://huggingface.co/okayuji/Qwen4-35B-A3B-coreai-4bit/blob/main/verification.json
+- Guia de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli

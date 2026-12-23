@@ -2,54 +2,99 @@
 
 ## Resumen
 
-El modelo `kongdee/colamb` es un repositorio publicado en Hugging Face por el usuario `kongdee` bajo licencia Apache-2.0. La model card asociada no contiene ninguna descripción técnica, arquitectura, datos de entrenamiento ni instrucciones de uso. Tampoco se han registrado descargas ni valoraciones de la comunidad, y no aparece en los resultados de búsqueda web consultados. En consecuencia, no es posible determinar qué tipo de modelo es, qué problema resuelve ni por qué sería relevante en el panorama actual de IA open source. Se trata, por ahora, de un artefacto sin documentación pública que no permite su evaluación ni su uso informado.
+`kongdee/colamb` es un repositorio de Hugging Face publicado por el usuario kongdee que, pese a estar alojado como modelo, no contiene pesos de un modelo de lenguaje en el sentido habitual: el tamano del repo es de 0.0 GB y la model card describe un proyecto de evaluacion de estabilidad alcalina de proteinas denominado AlkaliProtein (耐碱蛋白). El contenido principal son codigos de puntuacion, validacion de datos, evaluacion de entrenamiento y verificacion prospectiva de la actividad residual de enzimas tras tratamiento alcalino.
+
+El proyecto propone evaluar cada constructo proteico bajo una exposicion alcalina dada en tres dimensiones separadas e independientes: integridad fisica, integridad quimica y retencion funcional. La puntuacion quimica se descompone en cuatro modulos mecanisticos: M1 (desamidacion/isomerizacion), M2 (rotura de enlace peptidico/hidrolisis), M3 (eliminacion beta/racemizacion) y M4 (entrecruzamiento/oxidacion). La model card menciona el uso de representaciones ESM-2 de 35M parametros como candidato en un modelo retrospectivo, pero no se publican pesos de red neuronal en el repositorio.
+
+La relevancia actual es limitada para la comunidad de IA generativa: se trata de un artefacto de investigacion de nicho en bioinformatica computacional, con 0 descargas y 0 likes en el momento de la consulta, orientado a la seleccion de enzimas tolerantes a pH alcalino para aplicaciones industriales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | No es un modelo neuronal desplegable; el repositorio contiene reglas y scripts de puntuacion. Se menciona ESM-2 de 35M como representacion candidata en un experimento retrospectivo |
+| Parametros totales | No disponible (el repo pesa 0.0 GB; no hay pesos publicados) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Chino (`zh`) segun la etiqueta de la model card; la documentacion tecnica esta en chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible; el repositorio contiene codigo Python, ficheros JSON, SQLite y DuckDB, no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo (transformer, MoE, SSM, etc.), el proceso de entrenamiento, el dataset utilizado, el número de tokens procesados ni si se aplicaron técnicas como RLHF o DPO. La model card únicamente declara la licencia Apache-2.0, sin ningún otro detalle técnico. Tampoco se han encontrado referencias externas que describan su diseño o metodología.
+No se trata de una arquitectura de red neuronal publicada. El componente central es un sistema de puntuacion basado en reglas documentadas en JSON con verificacion de resumen criptografico, que referencia literatura cientifica catalogada en `datasets/alkaliprotein/mechanism_library/catalog.csv`. La puntuacion de labilidad alcalina por residuo convierte la vida media de pentapeptidos de Robinson en un valor en el intervalo abierto (0, 10), donde valores mayores indican mayor inestabilidad; la puntuacion proteica es la media normalizada por longitud de las puntuaciones por residuo.
+
+El proyecto cita el uso de parametros derivados de literatura: el modelo 2SPZ para recalcular proteccion helicoidal y de puentes de hidrogeno en secuencias de longitud igual a Z, y el coeficiente de Chothia de 0.025 kcal/mol/A^2 cuando residuos hidrofobicos enterrados se sustituyen por residuos mas pequenos. La model card indica explicitamente que estos coeficientes no se ajustaron a Linhult ni a datos de patentes. En cuanto a entrenamiento, se menciona un modelo retrospectivo con particion estricta de 62 observaciones y 5 grupos independientes, comparando un modelo M1 solo con condiciones de proceso frente a un candidato que incorpora representaciones ESM-2 35M; ambos quedaron bloqueados. Las etiquetas de la prueba ciega prospectiva son actualmente 0.
 
 ## Capacidades
 
-No se dispone de información sobre las capacidades del modelo. No se puede confirmar si genera texto, razona, escribe código, resuelve matemáticas, procesa visión, soporta tool calling, agentes, razonamiento multi-paso, capacidades multilingües o modos especiales como thinking mode. La ausencia de documentación impide cualquier afirmación al respecto.
+- Puntuacion de labilidad alcalina por residuo y por proteina a partir de secuencia.
+- Descomposicion del dano alcalino en cuatro vias quimicas (M1-M4) con puntuaciones independientes y un prior de ordenacion quimica basado en el maximo de las cuatro, sin suma ni calibracion.
+- Evaluacion separada de integridad fisica, integridad quimica y retencion funcional.
+- Calculo sin entrenamiento para carga, sitios y cineticas registradas.
+- Validacion de datos y comprobaciones de integridad del repositorio mediante pruebas automatizadas (321 pruebas superadas, 3 omitidas en la version descrita).
+- Analisis de mecanismos con reglas documentadas y trazabilidad bibliografica.
+- No se documentan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, tool calling ni comportamiento agentico.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos sin conocer las capacidades del modelo. Cualquier aplicación práctica requeriría primero una evaluación empírica del comportamiento del modelo, que no está disponible. Se recomienda a los desarrolladores e investigadores que, antes de considerar este modelo para cualquier tarea, soliciten información al autor o realicen pruebas locales con datos propios, asumiendo el riesgo de que el modelo pueda no estar entrenado o ser un placeholder.
+- Seleccion de enzimas para procesos industriales alcalinos: el sistema permite priorizar constructos por su puntuacion de labilidad quimica antes de ensayos de laboratorio, reduciendo el numero de candidatos a sintetizar.
+- Evaluacion de variantes puntuales: al calcular la puntuacion por residuo, se puede estimar el efecto de sustituciones concretas sobre la estabilidad alcalina y comparar variantes de una misma proteina.
+- Analisis de rutas de degradacion: los cuatro modulos M1-M4 permiten identificar que via quimica domina el riesgo de un constructo bajo un pH y temperatura dados, orientando la estrategia de ingenieria de proteinas.
+- Verificacion de resultados publicados: el repositorio permite reproducir comparaciones con literatura citada (Linhult 2004, patente US 10,501,557 tabla 2) y auditar la concordancia de ordenaciones.
+- Control de calidad de conjuntos de datos: los scripts de validacion y las bases SQLite/DuckDB permiten archivar y recomputar evaluaciones de retencion de actividad de forma reproducible.
+- Filtrado previo en pipelines de diseno computacional: puede integrarse como etapa de puntuacion sin entrenamiento antes de modelos generativos de proteinas, descartando secuencias con alta labilidad alcalina.
+- Documentacion regulatoria o de proceso: los informes PDF y las tablas de resumen permiten respaldar decisiones de seleccion de enzimas con evidencia trazable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni de ningún otro estándar de evaluación. Tampoco se han encontrado comparativas con modelos similares en fuentes externas.
+La model card reporta resultados de concordancia con literatura y de validacion interna, no benchmarks de modelos de lenguaje:
+
+| Evaluacion | Resultado |
+|---|---|
+| Pares con direccion clara (concordancia) | 29/35 |
+| Linhult 2004 | 4/5 (N21A sin concordancia) |
+| Sustituciones sin efecto | 0/4 |
+| Patente US 10,501,557 tabla 2 (Spearman) | -0.96 |
+| Pares de capacidad | 13/14 |
+| Pruebas automatizadas | 321 superadas, 3 omitidas |
+
+No se han publicado resultados de benchmarks de modelos de lenguaje en la informacion disponible. La model card indica que no hay ganancia confirmada de tolerancia alcalina en ningun proyecto.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de hardware. Al desconocer el tamaño del modelo, la arquitectura y el formato de pesos, no es posible estimar VRAM necesaria, GPUs recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.) ni latencia o throughput esperados.
+- VRAM estimada para inferencia: no disponible; no hay pesos de modelo neuronal publicados en el repositorio.
+- GPU recomendadas: no disponible. El proyecto menciona ejecucion de entrenamiento en Mac (`prd/alkali/mac_training_execution.md`), lo que sugiere que el flujo de trabajo se ejecuta en hardware de consumo.
+- Cabe en GPU de consumo: si, en la medida en que el flujo descrito es de scripts y calculo sobre CPU o Apple Silicon; no se especifican requisitos de GPU.
+- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el despliegue consiste en ejecutar los scripts Python del repositorio con las dependencias del proyecto.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque no se ha identificado la categoría, tamaño o tarea de este modelo. La ausencia de datos técnicos impide cualquier comparación fundamentada.
+No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria (puntuacion de estabilidad alcalina de proteinas basada en reglas y literatura). Como referencia cualitativa, el proyecto usa representaciones ESM-2 35M, pero no publica un modelo entrenado equivalente con el que compararse.
 
 ## Limitaciones y advertencias
 
-- No existe documentación técnica, por lo que se desconoce cualquier sesgo, riesgo de alucinación o limitación de contexto o idioma.
-- La licencia Apache-2.0 permite uso comercial, pero sin conocer el contenido del modelo no se puede garantizar que sea seguro o legal para producción.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- La fecha de creación (2026-08-30) es posterior a la fecha actual del sistema, lo que podría indicar un error en los metadatos o un repositorio de prueba.
-- Se recomienda encarecidamente no utilizar este modelo en entornos productivos sin una evaluación exhaustiva previa.
+- El repositorio no contiene pesos de un modelo de lenguaje; no debe tratarse como tal ni intentar cargarse con frameworks de inferencia estandar.
+- La model card declara que no hay ganancia confirmada de tolerancia alcalina en ningun proyecto y que las etiquetas de la prueba ciega prospectiva son 0, por lo que las conclusiones predictivas son preliminares.
+- Los coeficientes de proteccion helicoidal y de sustitucion de residuos enterrados no se ajustaron a datos de Linhult ni de patentes, lo que limita su validez fuera de los casos documentados.
+- El modulo M1 se extrapola cuando el pH supera 12, segun la propia documentacion.
+- Las puntuaciones de los cuatro modulos no se suman ni se calibran, y no entran en el indice de integridad; el prior quimico es solo una ordenacion.
+- Cuando no se especifica pH, solo se puntuan las reglas medidas a pH 7.4, lo que puede infravalorar el riesgo en condiciones alcalinas reales.
+- La documentacion esta en chino, lo que puede dificultar su uso por parte de equipos no sinohablantes.
+- El proyecto tiene 0 descargas y 0 likes, sin evidencia de adopcion externa ni de revision por pares.
+- Riesgo de alucinacion: no aplica en el sentido de un modelo generativo, pero las reglas derivadas de literatura podrian no generalizar a proteinas fuera del dominio documentado.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero el autor no ofrece garantias sobre la idoneidad de las puntuaciones para decisiones industriales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kongdee/colamb
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados a este modelo.
+- Repositorio en Hugging Face: https://huggingface.co/kongdee/colamb
+- Dataset asociado: https://huggingface.co/datasets/kongdee/alkaliprotein
+- Evaluacion de retencion (2026-12-21): https://huggingface.co/kongdee/colamb/blob/main/evaluations/2026-12-21/retention/README.md
+- Archivo SQLite de evaluacion: https://huggingface.co/kongdee/colamb/resolve/main/evaluations/2026-12-21/retention/archive/evaluation.sqlite
+- Archivo DuckDB de evaluacion: https://huggingface.co/kongdee/colamb/resolve/main/evaluations/2026-12-21/retention/archive/evaluation.duckdb
+- Entrada actual de evaluacion: https://huggingface.co/kongdee/colamb/blob/main/evaluations/retention/README.md
+- Estudio de ligandos de afinidad (2026-12-15): https://huggingface.co/kongdee/colamb/blob/main/evaluations/2026-12-15/README.md
+- Base DuckDB del estudio de ligandos: https://huggingface.co/kongdee/colamb/resolve/main/evaluations/2026-12-15/archive/ligand_stage34.duckdb
+- Informe de revision comercial (PDF): https://huggingface.co/kongdee/colamb/blob/main/evaluations/2026-12-15/reports/commercial_review.pdf

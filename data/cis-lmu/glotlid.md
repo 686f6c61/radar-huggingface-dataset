@@ -2,50 +2,52 @@
 
 ## Resumen
 
-GlotLID es un modelo de identificacion de idiomas basado en fastText, desarrollado por CIS-LMU (Center for Information and Language Processing de la Universidad Ludwig Maximilian de Munich). Su proposito es clasificar texto en mas de 2000 codigos de idioma ISO 639-3, cubriendo tanto idiomas con millones de hablantes como lenguas de bajos recursos que habitualmente quedan fuera de los clasificadores convencionales.
+GlotLID es un modelo de identificacion de idiomas desarrollado por el grupo CIS (Center for Information and Language Processing) de la Universidad Ludwig Maximilian de Munich (LMU). Se distribuye como un clasificador de texto basado en FastText, entrenado para reconocer mas de 2000 codigos de idioma (incluyendo variedades y lenguas de bajos recursos), lo que lo convierte en una de las herramientas de deteccion linguistica con mayor cobertura disponible en codigo abierto.
 
-El modelo resuelve un problema practico recurrente en pipelines de datos multilingues: determinar de forma fiable el idioma de un documento antes de entrenar o filtrar corpus. A diferencia de alternativas centradas en unas pocas decenas de idiomas, GlotLID amplia la cobertura a un orden de magnitud superior, lo que lo hace relevante para la construccion de datasets multilingues a gran escala y para la investigacion en lenguas minoritarias.
+El modelo resuelve el problema de la identificacion automatica de idioma en corpus multilingues masivos, un paso previo critico para la filtracion de datos de entrenamiento de modelos de lenguaje, la construccion de datasets paralelos y el enrutamiento de contenido en aplicaciones multilingues. Su relevancia actual radica en que cubre lenguas de bajos recursos que otros detectores (como los basados en CLD3 o fastText lid.176) no contemplan, y se apoya en el corpus GlotLID-Corpus publicado por el mismo grupo.
 
-Con 348.156 descargas y 115 likes en Hugging Face, se ha consolidado como una referencia en identificacion de idiomas open source. El repositorio ocupa 11,1 GB, coherente con un modelo fastText que almacena embeddings y clasificadores para miles de etiquetas.
+Al ser un modelo FastText, no es un transformer generativo: es un clasificador ligero de bolsas de n-gramas que produce una etiqueta de idioma y una puntuacion de confianza. El repositorio ocupa 10,2 GB, lo que refleja el gran numero de clases y los datos asociados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | fastText (clasificador lineal sobre embeddings de n-gramas de caracteres) |
+| Arquitectura | FastText (clasificador lineal con embeddings de n-gramas de caracteres) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion por documento o fragmento, sin ventana de contexto) |
-| Tipos de cuantizacion | no disponible (formato nativo fastText) |
-| Idiomas soportados | mas de 2000 codigos ISO 639-3 (entre ellos spa, eng, fra, deu, ara, zho, hin, yor, yue, etc.) |
-| Licencia | apache-2.0-plus-notices (Apache 2.0 con avisos adicionales) |
-| Formato de pesos | fastText (binario `.bin` y modelo comprimido) |
+| Longitud de contexto | no disponible (clasificador por documento o fragmento; no tiene ventana de contexto en el sentido de un LLM) |
+| Tipos de cuantizacion | no disponible (formato nativo FastText, no requiere cuantizacion) |
+| Idiomas soportados | mas de 2000 codigos de idioma (ISO 639-3 y variantes; la lista completa aparece en la model card) |
+| Licencia | apache-2.0-plus-notices (licencia personalizada; ver fichero LICENSE del repositorio) |
+| Formato de pesos | FastText (binario .bin / .ftz, libreria fasttext) |
 
 ## Arquitectura y entrenamiento
 
-GlotLID emplea la arquitectura fastText, un clasificador de texto lineal que representa cada documento como la media de embeddings de n-gramas de caracteres y aplica una capa softmax sobre las etiquetas de idioma. Esta eleccion prioriza velocidad de inferencia y huella de memoria reducida frente a modelos neuronales profundos, lo que permite procesar corpus masivos en CPU.
+GlotLID emplea la arquitectura FastText para clasificacion de texto: representa cada documento como la media de embeddings de n-gramas de caracteres y aplica una capa lineal con softmax sobre las clases de idioma. Esta arquitectura es extremadamente rapida en inferencia (millones de documentos por minuto en CPU) y no requiere GPU, lo que la hace idonea para procesar corpus a gran escala.
 
-El entrenamiento se realizo sobre el corpus GlotLID, construido por CIS-LMU a partir de fuentes como GlotSparse, GlotStoryBook y el propio glotlid-corpus, con un enfoque en cobertura de lenguas de bajos recursos. El articulo asociado (arXiv:2310.16248) describe la metodologia de recopilacion y filtrado. No se dispone en la informacion proporcionada de detalles sobre numero exacto de tokens, composicion del dataset ni tecnicas de ajuste como RLHF o DPO, que no aplican a este tipo de clasificador.
+El entrenamiento se realizo sobre el corpus GlotLID-Corpus, un dataset multilingue recopilado por el mismo grupo (CIS-LMU) que cubre miles de idiomas con datos de fuentes como GlotSparse y GlotStoryBook. La model card no detalla el numero exacto de tokens, la composicion del dataset ni si se aplicaron tecnicas de ajuste fino o calibracion de umbrales; estos datos no estan disponibles en la informacion proporcionada. La innovacion principal es la cobertura de clases (mas de 2000 idiomas) y el uso de umbrales de confianza calibrados para reducir falsos positivos en lenguas de bajos recursos.
 
 ## Capacidades
 
-- Identificacion de idioma a nivel de documento o fragmento de texto.
-- Cobertura de mas de 2000 codigos ISO 639-3, incluyendo lenguas minoritarias y de bajos recursos.
-- Clasificacion multietiqueta en el sentido de que el modelo puede devolver probabilidades para todas las etiquetas y el usuario decide el umbral.
-- Inferencia rapida en CPU gracias a la arquitectura fastText.
+- Identificacion de idioma a nivel de documento o fragmento de texto, devolviendo codigo de idioma y puntuacion de confianza.
+- Cobertura de mas de 2000 codigos de idioma, incluyendo lenguas de bajos recursos y variedades regionales.
+- Clasificacion multietiqueta opcional (el modelo puede devolver las k etiquetas mas probables).
+- Procesamiento muy rapido en CPU, adecuado para corpus de gran volumen.
 - No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No dispone de tool calling, function calling ni capacidades de agentes.
-- No es un modelo conversacional ni tiene modo de razonamiento.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingue: si, es su funcion principal.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Filtrado de corpus multilingues para entrenamiento: antes de entrenar un modelo de lenguaje, GlotLID permite etiquetar cada documento con su idioma y descartar aquellos que no cumplen los requisitos del dataset, gracias a su cobertura de mas de 2000 idiomas.
-- Construccion de datasets para lenguas de bajos recursos: investigadores que recopilan texto en lenguas minoritarias pueden usar el modelo para separar automaticamente documentos por idioma y validar la calidad de sus fuentes.
-- Enrutamiento de contenido en plataformas multilingues: un servicio web puede clasificar la entrada del usuario y dirigirla al pipeline de procesamiento o al modelo de lenguaje adecuado para ese idioma.
-- Analisis de datos de redes sociales: clasificacion de publicaciones y comentarios por idioma para estudios sociolinguisticos o de monitorizacion de opinion a escala.
-- Deduplicacion y limpieza de corpus web: combinado con heuristicas de calidad, GlotLID ayuda a identificar documentos en el idioma esperado y a detectar mezclas o contaminacion linguistica.
-- Preprocesamiento para traduccion automatica: determinar el idioma de origen antes de invocar un sistema de traduccion, evitando errores de enrutamiento en entornos con muchos idiomas.
-- Catalogacion de documentacion interna: clasificacion automatica de documentos corporativos por idioma para su archivado y recuperacion.
+- Filtracion de corpus para entrenamiento de LLM: GlotLID permite etiquetar millones de documentos web por idioma antes de incluirlos en un dataset de preentrenamiento, descartando documentos en idiomas no deseados o mal etiquetados. Su velocidad en CPU y su cobertura de mas de 2000 idiomas lo hacen adecuado para pipelines de Common Crawl.
+- Construccion de datasets paralelos: al identificar el idioma de cada oracion en un corpus multilingue, se pueden agrupar pares de oraciones por idioma para entrenar modelos de traduccion o alineamiento.
+- Enrutamiento de contenido en aplicaciones multilingues: un servicio web puede detectar el idioma de la consulta del usuario y dirigirla al modelo o respuesta adecuada, usando la puntuacion de confianza para decidir si se necesita intervencion humana.
+- Analisis de datos de redes sociales: clasificar publicaciones por idioma para estudios sociolinguisticos o de monitoreo de discurso, incluyendo lenguas minoritarias que otros detectores no cubren.
+- Deteccion de idioma en pipelines de OCR y transcripcion: tras extraer texto de imagenes o audio, GlotLID etiqueta el idioma resultante para decidir el siguiente paso del pipeline (traduccion, moderacion, indexacion).
+- Control de calidad de datasets anotados: verificar que los datos etiquetados como un idioma concreto realmente lo estan, detectando errores de anotacion en corpus de investigacion.
+- Preprocesamiento para busqueda multilingue: indexar documentos por idioma para habilitar filtros y ranking especificos por lengua en motores de busqueda.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +55,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 11,1 GB en disco, pero el modelo fastText puede cargarse en memoria RAM y ejecutarse en CPU sin GPU.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Si se desea aceleracion, cualquier GPU con suficiente memoria para el modelo en RAM es suficiente.
-- Cabe en consumer GPU: si, aunque no es necesario; el cuello de botella es la RAM del sistema, no la VRAM.
-- Opciones de despliegue: biblioteca `fasttext` de Python, envoltorios de Hugging Face, o integracion en pipelines personalizados. No aplica vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la arquitectura fastText es conocida por su alta velocidad en CPU, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: 0 GB (el modelo FastText se ejecuta en CPU; no requiere GPU).
+- GPU recomendadas: no aplica; el modelo esta disenado para CPU.
+- Cabe en consumer GPU: no aplica, no necesita GPU.
+- Opciones de despliegue: libreria oficial `fasttext` (Python/C++), servidores de inferencia personalizados, integracion en pipelines de procesamiento de datos (Spark, Dask). No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos transformer.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; FastText es conocido por su alta velocidad en CPU, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GlotLID (cis-lmu/glotlid) | fastText | mas de 2000 (ISO 639-3) | apache-2.0-plus-notices | Hugging Face |
-| fastText lid.176 | fastText | 176 | MIT (fastText) | fastText oficial |
-| CLD3 (Compact Language Detector v3) | red neuronal ligera | ~100 | Apache 2.0 | GitHub (Google) |
-| lingua | reglas y n-gramas | ~75 | Apache 2.0 | GitHub |
+| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GlotLID (cis-lmu) | FastText | mas de 2000 | no aplica | apache-2.0-plus-notices | Hugging Face |
+| fastText lid.176 | FastText | 176 | no aplica | MIT (fastText) | fastText oficial |
+| CLD3 (Google) | Red neuronal ligera | ~100 | no aplica | Apache 2.0 | GitHub |
+| lingua-py | Naive Bayes / n-gramas | ~75 | no aplica | Apache 2.0 | PyPI |
 
-GlotLID destaca por su cobertura de idiomas, muy superior a lid.176 y CLD3, a costa de un repositorio mas grande (11,1 GB frente a unos cientos de MB en lid.176). Para tareas con pocos idiomas, lid.176 o CLD3 pueden ser suficientes y mas ligeros; para cobertura amplia y lenguas minoritarias, GlotLID es la opcion mas completa de las listadas.
+GlotLID destaca por su cobertura de idiomas (mas de 2000 frente a 176 de fastText lid.176 o ~100 de CLD3), a costa de un repositorio mucho mayor (10,2 GB) y una licencia personalizada que requiere revisar los avisos incluidos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se dispone de informacion detallada sobre sesgos en la model card; como clasificador entrenado con datos web, puede infrarrepresentar variedades dialectales o idiomas con pocos datos.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero el modelo puede asignar etiquetas erroneas con alta confianza en textos muy cortos o mezclados.
-- Limitaciones de contexto o idioma: la clasificacion se realiza sobre fragmentos; textos muy cortos (unas pocas palabras) o con mezcla de idiomas pueden producir predicciones poco fiables. La cobertura, aunque amplia, no garantiza calidad uniforme en todos los codigos ISO 639-3.
-- Restricciones de licencia: la licencia es Apache 2.0 con avisos adicionales (`apache-2.0-plus-notices`); es necesario revisar el archivo LICENSE del repositorio para conocer las obligaciones concretas antes de uso comercial.
-- Caveats para produccion: el modelo no es un generador ni un asistente; no debe usarse para tareas distintas de la identificacion de idioma. El tamano del repositorio (11,1 GB) puede ser un inconveniente en entornos con almacenamiento limitado.
+- Sesgos conocidos: el rendimiento puede degradarse en lenguas con pocos datos de entrenamiento o en textos muy cortos (menos de una frase), donde la identificacion es menos fiable.
+- Riesgo de confusion entre idiomas cercanos o variedades dialectales (por ejemplo, entre lenguas eslavas o entre variedades del arabe), especialmente con fragmentos breves.
+- La puntuacion de confianza debe interpretarse con umbrales calibrados; no se garantiza una precision uniforme entre las mas de 2000 clases.
+- Limitaciones de contexto: es un clasificador por documento o fragmento; no modela contexto largo ni dependencias entre documentos.
+- Restricciones de licencia: la licencia es "apache-2.0-plus-notices", no Apache 2.0 estandar; es necesario revisar el fichero LICENSE del repositorio para conocer los avisos adicionales antes de uso comercial.
+- Caveat para produccion: el repositorio ocupa 10,2 GB, lo que puede ser excesivo para entornos con almacenamiento limitado; conviene evaluar si la cobertura completa de idiomas es necesaria o si basta un subconjunto.
+- No es un modelo generativo: no debe usarse para tareas de generacion, razonamiento ni comprension semantica profunda.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cis-lmu/glotlid
-- Articulo asociado: https://arxiv.org/abs/2310.16248
+- Dataset GlotLID-Corpus: https://huggingface.co/datasets/cis-lmu/glotlid-corpus
 - Dataset GlotSparse: https://huggingface.co/datasets/cis-lmu/GlotSparse
 - Dataset GlotStoryBook: https://huggingface.co/datasets/cis-lmu/GlotStoryBook
-- Dataset glotlid-corpus: https://huggingface.co/datasets/cis-lmu/glotlid-corpus
-- Licencia: https://huggingface.co/cis-lmu/glotlid/blob/main/LICENSE
+- Libreria FastText: https://fasttext.cc/

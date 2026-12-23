@@ -2,78 +2,85 @@
 
 ## Resumen
 
-Consentify/fortress-rizzo-pii es un modelo publicado en Hugging Face por el autor Consentify bajo licencia MIT. La model card asociada no contiene más información que la declaración de licencia, por lo que no hay datos verificables sobre su arquitectura, tamaño, contexto, idiomas ni propósito concreto. El nombre sugiere una posible orientación hacia la privacidad o la detección de información personal identificable (PII), pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor.
+fortress-rizzo-pii es una conversion a ONNX del modelo rizzo-pii-0.3B, un modelo de clasificacion de tokens (token classification) orientado a la deteccion de informacion personal identificable (PII) y reconocimiento de entidades nombradas (NER) en textos legales en italiano. Lo publica el usuario Consentify como copia convertida para su aplicacion Consentify Fortress, y el modelo original pertenece a Rizzo AI Academy (Simone Rizzo). El modelo base es jhu-clsp/mmBERT-base, un encoder multilingue de la familia ModernBERT, afinado para la tarea de etiquetado de entidades.
 
-El repositorio se creó el 18 de diciembre de 2026 y no registra descargas ni "likes" en el momento de la consulta, lo que indica que no existe validación comunitaria ni evidencia pública de uso. Tampoco se han publicado resultados de benchmarks, demos ni documentación técnica adicional.
+La relevancia del repositorio radica en que ofrece dos variantes cuantizadas en ONNX Runtime (fp16 e int8) listas para despliegue en entornos de inferencia ligeros, algo que el repositorio original no proporciona: el autor original solo publica fp32. Esto facilita la integracion en pipelines de anonimizacion y cumplimiento del RGPD en documentos juridicos italianos, donde la deteccion fiable de PII es un requisito operativo.
 
-Dado que no hay información técnica disponible, esta ficha se limita a reflejar lo que consta en el repositorio y a señalar explícitamente los datos ausentes. Cualquier evaluación de idoneidad para producción requeriría consultar directamente el repositorio y, en su caso, contactar con el autor.
+El repositorio ocupa 1,0 GB e incluye los ficheros model-fp16.onnx (615,8 MB), model-int8.onnx (308,6 MB), tokenizer.json (34,4 MB) y config.json (3,1 KB). La licencia es MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder tipo BERT (ModernBERT, base jhu-clsp/mmBERT-base) |
+| Parametros totales | No disponible (el nombre del modelo original sugiere 0,3B, no confirmado en la informacion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp16 (convert_float_to_float16) e int8 dinamica QUInt8 (quantize_dynamic) |
+| Idiomas soportados | Italiano (segun la model card) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX (model-fp16.onnx, model-int8.onnx); tokenizer.json y config.json en JSON |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer, un modelo MoE, una arquitectura híbrida o un sistema basado en reglas o clasificadores ligeros.
+El modelo es un encoder de la familia ModernBERT, concretamente una adaptacion de jhu-clsp/mmBERT-base, afinado para clasificacion de tokens con etiquetas de PII y NER. La tarea es token-classification, por lo que el modelo asigna una etiqueta a cada token de la secuencia de entrada para delimitar entidades como nombres, direcciones, identificadores fiscales u otros datos personales en documentos legales italianos.
 
-Tampoco hay datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO) o innovaciones técnicas. La única información disponible es la licencia MIT y la etiqueta de región "us".
+El repositorio de Consentify no entrena el modelo: solo convierte la version fp32 oficial (onnx/model.onnx + onnx/model.onnx_data) a dos formatos. La conversion fp16 se realizo con onnxruntime.transformers.float16.convert_float_to_float16 (onnxruntime 1.32.0) e incluye los pesos externos en un unico fichero autonomo. La conversion int8 se hizo con onnxruntime.quantization.quantize_dynamic usando QUInt8, ya que la cuantizacion dinamica QInt8 rompe estos BERT int8 segun la model card. No hubo fine-tuning posterior. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes o razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre modos especiales (thinking mode, visión, audio).
-- El identificador "pii" sugiere una posible relación con detección o anonimización de datos personales, pero no está confirmado por el autor.
+- Deteccion de informacion personal identificable (PII) en textos en italiano.
+- Reconocimiento de entidades nombradas (NER) orientado a documentos legales.
+- Clasificacion a nivel de token (token-classification) con etiquetas por entidad.
+- Soporte de inferencia via ONNX Runtime con dos precisiones (fp16 e int8).
+- Orientado a flujos de anonimizacion y cumplimiento del RGPD.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes: es un modelo exclusivamente de clasificacion de tokens.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y verificables sin información sobre la arquitectura, el entrenamiento o las capacidades declaradas. A continuación se indican únicamente escenarios hipotéticos que requerirían validación previa con el autor:
-
-- Detección de PII en textos: solo si el modelo resulta ser un clasificador o extractor entrenado para ello, extremo no confirmado.
-- Anonimización o redacción de datos personales en pipelines de datos: requeriría conocer la precisión y el recall del modelo, datos no publicados.
-- Filtrado previo en procesos de ingesta documental: sin benchmarks ni especificaciones no es posible evaluar su idoneidad.
-- Integración en flujos de cumplimiento normativo (RGPD, CCPA): exigiría documentación técnica y auditoría que no está disponible.
-- Uso como componente de un sistema mayor de privacidad: no hay información sobre formato de pesos ni requisitos de inferencia.
-- Evaluación comparativa frente a detectores de PII establecidos: no hay datos de rendimiento publicados.
+- Anonimizacion de contratos y documentos juridicos italianos: el modelo etiqueta tokens correspondientes a nombres, direcciones o identificadores para sustituirlos antes de almacenar o compartir el documento, cumpliendo requisitos del RGPD.
+- Redaccion de expedientes legales: integrado en un pipeline previo a la revision humana, marca las entidades sensibles para que el revisor las oculte o las trate de forma restringida.
+- Cumplimiento normativo en bufetes y asesorias: procesamiento por lotes de documentacion de clientes para detectar PII antes de enviarla a sistemas externos o de terceros.
+- DLP (prevencion de fuga de datos) en correo y repositorios documentales: el modelo actua como filtro que detecta PII en el texto antes de que salga de la organizacion, usando la variante int8 para reducir huella de memoria.
+- Enmascaramiento en pipelines de entrenamiento de modelos: se usa para eliminar datos personales de corpus legales italianos antes de reutilizarlos en tareas de analisis o modelado.
+- Despliegue en aplicaciones de escritorio o moviles: las variantes ONNX fp16 e int8 permiten ejecutar la deteccion en local con ONNX Runtime sin GPU dedicada, lo que encaja con la app Consentify Fortress.
+- Preprocesado en sistemas de gestion documental (DMS): el modelo etiqueta entidades en el momento de la ingesta para clasificar y proteger documentos sensibles de forma automatica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que la conversion fp16 resulto fiel a la fp32 en pruebas internas y que la int8 pierde aproximadamente un 2 % de las entidades en textos italianos reales, sin cifras concretas de precision, recall o F1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita. Por tamano de fichero, la variante fp16 (615,8 MB) y la int8 (308,6 MB) son compatibles con entornos de CPU y GPU de gama baja.
+- GPU recomendadas: no se especifican. Al ser un modelo de ~0,3B en ONNX, cabe en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superiores) y tambien en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con mas de 1 GB de VRAM libre, y en CPU con ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (libreria declarada en la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre el tamaño, la tarea o el rendimiento del modelo que permita identificar alternativas comparables de forma fundamentada.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fortress-rizzo-pii (este) | No disponible (~0,3B segun nombre) | No disponible | Token classification PII/NER en italiano | MIT | ONNX en Hugging Face |
+| rizzoaiacademy/rizzo-pii-0.3B | ~0,3B (segun nombre) | No disponible | Token classification PII/NER en italiano | MIT | Original fp32 en Hugging Face |
+| jhu-clsp/mmBERT-base | No disponible | No disponible | Encoder multilingue base | No disponible | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card solo declara la licencia MIT.
-- Sin benchmarks ni métricas publicadas, no es posible evaluar su precisión ni su comportamiento en producción.
-- Sin información sobre sesgos conocidos ni sobre riesgo de alucinación.
-- Sin datos sobre idiomas soportados ni longitud de contexto.
-- La licencia MIT permite uso comercial, modificación y redistribución, pero no exime de responsabilidad sobre el comportamiento del modelo.
-- Cero descargas y cero "likes": no hay evidencia comunitaria de uso ni validación externa.
-- El nombre del modelo sugiere una función relacionada con PII, pero no debe asumirse sin confirmación del autor.
-- Se recomienda contactar con Consentify o revisar el repositorio directamente antes de considerar el modelo para cualquier uso real.
+- El modelo esta orientado al italiano; no se documenta soporte para otros idiomas.
+- La cuantizacion int8 pierde aproximadamente un 2 % de entidades en textos italianos reales segun la model card; debe medirse en el caso de uso concreto antes de usarla en produccion.
+- No se publican metricas de precision, recall ni F1, por lo que el rendimiento real es desconocido.
+- Es un modelo de clasificacion de tokens, no un generador: no debe esperarse razonamiento, generacion ni tool calling.
+- La model card advierte explicitamente de que no ofrece promesas de rendimiento y recomienda medir las conversiones sobre datos propios.
+- El repositorio es una copia convertida por un tercero (Consentify); la responsabilidad sobre el modelo original recae en Rizzo AI Academy.
+- La licencia MIT permite uso comercial, pero se recomienda conservar el aviso de copyright y el texto de la licencia.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos; al ser un clasificador, el riesgo principal es la clasificacion incorrecta de entidades (falsos positivos y negativos).
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Consentify/fortress-rizzo-pii
+- Modelo original: https://huggingface.co/rizzoaiacademy/rizzo-pii-0.3B
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base

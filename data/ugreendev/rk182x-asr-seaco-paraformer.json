@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK182X-ASR-SeaCo-Paraformer",
   "created_at": "2026-11-19T10:48:31.000Z",
-  "updated_at": "2026-11-19T10:48:58.000Z",
+  "updated_at": "2026-12-17T03:09:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/ASR-SeaCo-Paraformer-T20",
+  "renamed_at": "2026-12-23T06:20:34.079Z",
   "benchmarks": [],
   "sources": []
 }

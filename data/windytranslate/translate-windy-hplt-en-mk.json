@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "WindyTranslate/translate-windy-hplt-en-mk",
+  "slug": "windytranslate-translate-windy-hplt-en-mk",
+  "author": "WindyTranslate",
+  "url": "https://huggingface.co/WindyTranslate/translate-windy-hplt-en-mk",
+  "created_at": "2026-08-04T01:26:30.000Z",
+  "updated_at": "2026-12-23T05:34:43.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "ctranslate2",
+  "languages": [],
+  "tags": [
+    "ctranslate2",
+    "translation",
+    "marian",
+    "int8",
+    "en",
+    "mk",
+    "base_model:HPLT/translate-en-mk-v2.0-hplt_opus",
+    "base_model:finetune:HPLT/translate-en-mk-v2.0-hplt_opus",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 80681074,
+  "storage_human": "81 MB",
+  "context_length": null,
+  "base_model": "HPLT/translate-en-mk-v2.0-hplt_opus",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "the translated text is overwritten over the original text",
+      "url": "https://support.google.com/translate/thread/204048194/the-translated-text-is-overwritten-over-the-original-text?hl=en",
+      "snippet": "Feb 28, 2023 · This page discusses the issue of translated text overwriting original text in Google Translate and provides solutions to …Read more"
+    },
+    {
+      "title": "Download & use Google Translate - Computer - Google Translate Help",
+      "url": "https://support.google.com/translate/answer/6350850?hl=en&co=GENIE.Platform%3DDesktop",
+      "snippet": "You can translate text, handwriting, photos, and speech in over 200 languages with the Google Translate app. You can also use …Read more"
+    },
+    {
+      "title": "Angular translate Pipe could not be found - Stack Overflow",
+      "url": "https://stackoverflow.com/questions/40538550/angular-translate-pipe-could-not-be-found",
+      "snippet": "May 22, 2022 · I have a component that uses the translateService, but it's not possible to translate items with the pipe on the …Read more"
+    },
+    {
+      "title": "html - transform:translate (10%)とするとずれる。 - スタック・オー …",
+      "url": "https://ja.stackoverflow.com/questions/35504/transformtranslate10%E3%81%A8%E3%81%99%E3%82%8B%E3%81%A8%E3%81%9A%E3%82%8C%E3%82%8B",
+      "snippet": "Jun 12, 2017 · transform: translate (10%); の10％は width:90%; すなわち width:450px; に対するもので、この場合 45px です。 10％ …Read more"
+    }
+  ]
+}

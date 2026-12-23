@@ -2,87 +2,87 @@
 
 ## Resumen
 
-GirlsLike-Krea2 es un adaptador LoRA/LoKR de text-to-image publicado por el usuario ifmylove2011 sobre los modelos base krea/Krea-2-Raw y krea/Krea-2-Turbo. El repositorio agrupa una serie de adaptadores de identidad (personajes concretos, principalmente figuras femeninas) entrenados con la técnica LoKR de rango completo, pensados para generar retratos fotorrealistas de personas específicas a partir de prompts de texto. El autor lo describe explícitamente como un experimento personal de entrenamiento y estética, no como un producto listo para producción.
+GirlsLike-Krea2 es un adaptador LoRA/LoKR de tipo text-to-image publicado por el usuario ifmylove2011 sobre el modelo base Krea-2 (en sus variantes Krea-2-Raw y Krea-2-Turbo). Su funcion es incorporar la identidad visual de una coleccion de personas concretas (mayoritariamente figuras publicas femeninas) mediante palabras de activacion, de modo que el modelo base genere retratos reconocibles de esas personas al incluirlas en el prompt. No es un modelo fundacional: es un conjunto de pesos de adaptacion que se carga junto al checkpoint base.
 
-El paquete se distribuye en formato diffusers con un tamaño de repositorio de 7,2 GB, licencia Apache 2.0 y un pipeline text-to-image. La relevancia práctica está en que demuestra el flujo de trabajo actual de personalización de modelos de difusión de última generación (Krea 2 en variantes Raw y Turbo, con cuantización fp8 e int8) mediante LoKR, y en que documenta con detalle los parámetros de inferencia recomendados (8 pasos, sampler euler con beta/beta57, CFG 1, resolución 960x1280, peso LoRA 1.0).
+El repositorio tiene 7,3 GB y acumula 56.445 descargas y 197 likes, lo que indica un uso extendido dentro de la comunidad de generacion de imagenes. El autor lo presenta explicitamente como material de prueba de su esquema de entrenamiento (LoKR de rango completo sobre Krea-2 en int8/fp8), con pesos recomendados de 0,8 a 1,5 y degradacion facial por encima de 2,0. La licencia declarada es Apache 2.0.
+
+Su relevancia actual radica en que demuestra un flujo de personalizacion de identidad sobre Krea-2 con recetas reproducibles (8 pasos, sampler euler con beta/beta57, CFG 1, resolucion 960x1280 con Krea-2-Turbo fp8) y en que expone las limitaciones reales del modelo base en comprension del chino y en generacion a baja resolucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA/LoKR sobre modelo de difusion text-to-image (base: Krea-2-Raw / Krea-2-Turbo) |
-| Parametros totales | No disponible (adaptador; el modelo base no declara cifra en la informacion proporcionada) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de difusion, no de lenguaje) |
-| Tipos de cuantizacion | El autor recomienda usar el base en fp8 (krea2 turbo fp8) o int8; el adaptador se distribuye en el repo diffusers |
-| Idiomas soportados | No disponible como campo estructurado; el autor indica que los prompts en ingles funcionan mejor y que algunos conceptos propios del chino pueden requerir prompt en chino |
+| Arquitectura | LoRA/LoKR de rango completo sobre un modelo de difusion text-to-image (Krea-2); arquitectura del modelo base no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; longitud de prompt no disponible) |
+| Tipos de cuantizacion | el adaptador se distribuye en el formato propio de diffusers; el modelo base se usa en int8/fp8 segun la model card |
+| Idiomas soportados | no disponible; la model card indica mejor adherencia con prompts en ingles y comprension parcial de chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Diffusers (repositorio de 7,2 GB) |
+| Formato de pesos | safetensors (libreria diffusers, pipeline text-to-image) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador de bajo rango del tipo LoKR (variante de LoRA basada en factorización de Kronecker) entrenado sobre Krea-2-Raw y compatible, segun el autor, tanto con Krea-2-Raw como con Krea-2-Turbo. El autor indica que probo distintas configuraciones y se decanto por LoKR de rango completo porque equilibra mejor generalizacion, detalle y similitud facial, y porque funciona mejor cuando el material de entrenamiento tiene calidad limitada.
+El adaptador se entrena como LoKR (Low-Rank Kronecker) de rango completo sobre Krea-2, tanto en la variante Raw como en Turbo, segun indica el autor. El objetivo declarado del esquema es equilibrar generalizacion, detalle y similitud, y funcionar razonablemente incluso con material de entrenamiento de baja calidad. El repositorio ocupa 7,3 GB, coherente con un adaptador de rango completo mas los assets de ejemplo.
 
-Cada adaptador de la serie se asocia a una identidad concreta mediante un token de activacion que es el nombre propio de la persona (normalmente en chino, y en algunos casos en ingles, indicado en la marca de agua de las imagenes de ejemplo con el formato "girlslikekrea2 for xxx"). El entrenamiento se realizo presumiblemente con imagenes de las personas objetivo, aunque el autor no publica el numero de imagenes, el numero de pasos, la tasa de aprendizaje ni la composicion del dataset. No se documenta el uso de tecnicas de alineacion como RLHF o DPO, algo esperable en un modelo de difusion.
+Cada identidad se activa mediante una palabra clave: normalmente el nombre real de la persona en chino, y en algunos casos una palabra en ingles que aparece en la marca de agua de las imagenes de ejemplo con el formato "girlslikekrea2 for xxx". No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas adicionales; esa informacion no esta disponible en la documentacion proporcionada.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas de identidades concretas (retratos de personas) condicionada por prompt de texto y token de activacion.
-- Compatibilidad con dos variantes del modelo base: Krea-2-Raw (calidad maxima, mas pasos) y Krea-2-Turbo (pocos pasos, 8 en la configuracion recomendada).
-- Control de intensidad del adaptador: el autor recomienda un rango de 0,8 a 1,5; por encima de 2,0 aparecen deformaciones faciales evidentes.
-- Buen rendimiento en planos medios y cercanos; el rendimiento cae en planos lejanos y a resolucion de 1 MP, mejorando al aumentar la resolucion.
-- Comprension de prompts en ingles (mejor seguimiento) y en chino para ciertos conceptos propios; el autor advierte de que la comprension del chino sigue siendo limitada y cita el caso de "peach" representado como manzana.
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento, por tratarse de un modelo de difusion text-to-image.
+- Generacion text-to-image condicionada por una palabra de activacion que selecciona la identidad entrenada.
+- Compatible con dos checkpoints base: Krea-2-Raw y Krea-2-Turbo (el autor recomienda Turbo fp8 con 8 pasos para los ejemplos).
+- Control de intensidad del adaptador mediante peso LoRA, con rango operativo recomendado de 0,8 a 1,5.
+- Mejor rendimiento en planos medios y cercanos; en planos lejanos la similitud cae.
+- Mejor adherencia al prompt en ingles; comprension limitada de conceptos en chino (el autor cita el caso de "peach" representado como manzana).
+- No dispone de tool calling, razonamiento multi-paso, modo thinking ni capacidades de audio; es un modelo puramente de imagen.
 
 ## Casos de uso
 
-- Exploracion artistica y estudios de personaje: generar variaciones consistentes de una identidad concreta con distintos encuadres, iluminacion y vestuario usando el token de activacion correspondiente y un peso LoRA entre 0,8 y 1,5.
-- Prototipado de direccion de arte para proyectos creativos: producir referencias visuales rapidas en 8 pasos con Krea-2-Turbo fp8 a 960x1280, utiles para validar una idea antes de pasar a un pipeline de mayor calidad con Krea-2-Raw.
-- Investigacion sobre personalizacion de modelos de difusion: el repositorio sirve como referencia reproducible de un esquema LoKR de rango completo sobre Krea 2, con hiperparametros de inferencia documentados (euler + beta/beta57, CFG 1).
-- Evaluacion comparativa de metodos de adaptacion: util para comparar LoKR frente a LoRA clasico en terminos de similitud, generalizacion y robustez ante datasets de baja calidad.
-- Generacion de imagenes para portfolios o galerias personales de prueba, siempre que se respete la prohibicion de uso para suplantacion o engano.
-- Integracion en flujos de trabajo con diffusers: al estar empaquetado como repositorio diffusers, puede cargarse mediante la API de Python y combinarse con otros adaptadores (el autor indica que sus ejemplos se generaron sin otros LoRA).
-- Experimentacion con prompts bilingues: comparar el seguimiento de prompts en ingles frente a chino para conceptos culturalmente especificos.
+- Prototipado de retratos de personajes publicos para estudios de estilo: cargando el LoRA con peso 1,0 sobre Krea-2-Turbo fp8 a 960x1280 se obtienen imagenes de referencia rapidas en 8 pasos, utiles para validar prompts antes de producir en mayor resolucion.
+- Investigacion sobre personalizacion de identidad en modelos de difusion: el repositorio sirve como caso de estudio de LoKR de rango completo y de su comportamiento frente a distintos pesos e intensidades (0,8-1,5 frente a la deformacion a partir de 2,0).
+- Generacion de material editorial o de fan art con control de identidad: el uso de palabras de activacion permite alternar entre identidades en un mismo pipeline sin recargar pesos, simplemente cambiando el token en el prompt.
+- Evaluacion de la comprension multilingue de Krea-2: comparando prompts en ingles y en chino sobre la misma semilla se puede medir la deriva semantica del modelo base, un dato relevante para equipos que despliegan generacion de imagen en mercados hispanohablantes o asiaticos.
+- Integracion en pipelines de diffusers para generacion por lotes: al ser un adaptador estandar de la libreria diffusers, se puede cargar con `load_lora_weights` y combinar con otros adaptadores, aunque el autor advierte que sus ejemplos no usan LoRAs adicionales.
+- Creacion de bancos de imagenes de prueba para sistemas de moderacion o de reconocimiento: las salidas permiten generar conjuntos controlados de rostros conocidos para validar detectores de deepfake y politicas de contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas cuantitativas como FID, CLIP score o similitud facial medida; solo aporta valoraciones cualitativas sobre similitud en planos medios y cercanos, degradacion en planos lejanos y perdida de estabilidad en personajes de epocas mas antiguas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta observaciones cualitativas del autor: similitud aceptable en planos medios y cercanos, degradacion en planos lejanos y a 1 MP, mejora al subir la resolucion, y menor estabilidad en personajes de epocas mas antiguas por la calidad limitada del material de origen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base Krea 2 y de su cuantizacion. El autor recomienda ejecutar el base en fp8 (krea2 turbo fp8), lo que reduce el requisito frente a fp16.
-- GPU recomendadas: no disponible. El autor no especifica modelos de GPU; por el uso de fp8 se infiere preferencia por GPUs con soporte de precision reducida, pero no se confirma en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible como dato explicito.
-- Opciones de despliegue: libreria diffusers (declarada en el repo); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
-- Latencia y throughput estimados: no disponible; la configuracion recomendada de 8 pasos con Krea-2-Turbo sugiere una generacion rapida, pero no se aportan tiempos medidos.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende del checkpoint base Krea-2 en int8/fp8 y de la resolucion (los ejemplos usan 960x1280). El adaptador en si anade una sobrecarga reducida frente al modelo base.
+- GPU recomendadas: no especificadas en la documentacion; el autor genera los ejemplos con Krea-2-Turbo fp8, lo que sugiere GPU con soporte de fp8 (serie Hopper o Ada en adelante) o cuantizacion equivalente en tarjetas consumer.
+- Encaje en GPU consumer: no confirmado en la informacion disponible; el uso de fp8 y de 8 pasos de muestreo apunta a que es viable en GPU consumer de gama alta con cuantizacion, pero no hay datos verificados.
+- Opciones de despliegue: libreria diffusers (pipeline text-to-image), con carga del adaptador sobre Krea-2-Raw o Krea-2-Turbo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponibles. El unico dato operativo es la configuracion de 8 pasos con sampler euler y beta/beta57, CFG 1, que reduce el coste frente a configuraciones de 20-50 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GirlsLike-Krea2 | LoKR de identidad | Krea-2-Raw / Krea-2-Turbo | Apache 2.0 | Hugging Face (ifmylove2011) | 56.085 descargas, 192 likes; 7,2 GB |
-| Adaptadores LoRA de identidad sobre Flux | LoRA de identidad | Flux.1 | Variable segun autor | Civitai / Hugging Face | El autor compara la comprension del chino de Krea 2 con la de la serie Flux, senalando mejoras pero problemas persistentes |
-| Adaptadores LoRA de identidad sobre SDXL | LoRA de identidad | SDXL | Variable segun autor | Civitai / Hugging Face | Categoria equivalente en personalizacion de retratos; no se aportan datos comparativos en la informacion disponible |
+| GirlsLike-Krea2 | LoRA/LoKR sobre Krea-2 | no disponible | no aplica | Apache 2.0 | Hugging Face, diffusers |
+| Krea-2-Raw / Krea-2-Turbo | Modelo base text-to-image | no disponible | no aplica | no disponible en la informacion | Hugging Face (krea/Krea-2-Raw, krea/Krea-2-Turbo) |
+| Adaptadores LoRA de identidad para Flux | LoRA sobre Flux | no disponible | no aplica | variable segun autor | Hugging Face / Civitai |
 
-No se dispone de comparativas cuantitativas con alternativas concretas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada. La unica comparacion cualitativa es la del propio autor, que senala que Krea-2 mejora la comprension del chino respecto a la serie Flux, aunque sigue siendo limitada.
 
 ## Limitaciones y advertencias
 
-- El autor declara que el modelo es un experimento de prueba con fines de investigacion estetica y prohibe explicitamente su uso para suplantacion, engano u otros fines inapropiados.
-- Riesgo elevado de uso indebido por tratarse de adaptadores de identidad de personas reales; la licencia Apache 2.0 no exime de responsabilidades legales sobre derechos de imagen.
-- Similitud limitada en planos lejanos y a resolucion de 1 MP; la calidad mejora al aumentar la resolucion.
-- Inestabilidad en personajes de epocas mas antiguas, atribuida por el autor a la menor calidad de las imagenes de referencia.
-- Deformacion facial evidente con pesos LoRA superiores a 2,0.
-- Comprension del chino limitada: el autor advierte de que no debe sobreestimarse y cita errores como representar "peach" como manzana.
-- El token de activacion es el nombre propio de la persona; sin el, la generacion no reproduce la identidad objetivo.
-- No se documentan sesgos especificos, numero de imagenes de entrenamiento ni evaluaciones de robustez.
-- Uso comercial: la licencia Apache 2.0 lo permite tecnicamente, pero las restricciones del autor y los derechos de imagen de las personas representadas deben considerarse antes de cualquier despliegue.
+- Riesgo legal y etico alto: el adaptador reproduce la identidad de personas reales. El autor prohibe explicitamente su uso para suplantacion, engano o fines indebidos; en la Union Europea, la generacion de imagenes de personas identificables sin consentimiento puede infringir el RGPD y la normativa de IA.
+- La licencia Apache 2.0 del repositorio no cubre los derechos de imagen de las personas representadas ni necesariamente las condiciones del modelo base; conviene revisar la licencia de Krea-2 antes de cualquier uso comercial.
+- Degradacion facial con pesos superiores a 2,0; el rango recomendado es 0,8-1,5.
+- Baja fidelidad en planos lejanos y a resolucion de 1 MP; mejora al aumentar la resolucion.
+- Menor estabilidad en personajes de epocas antiguas, por la calidad limitada del material de entrenamiento.
+- Comprension del chino imperfecta en el modelo base (confusion entre "peach" y manzana), lo que afecta a prompts en ese idioma.
+- No hay informacion sobre sesgos demograficos, tasas de alucinacion visual ni evaluaciones de seguridad.
+- El autor lo describe como material de prueba de su esquema de entrenamiento, no como un producto validado para produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ifmylove2011/girlslike-krea2
-- Aplicacion de galeria (abreviaturas de nombres): https://huggingface.co/spaces/ifmylove2011/girlslike_lora_gallery/blob/main/app.py
-- Galeria de miniaturas: https://huggingface.co/spaces/ifmylove2011/girlslike_lora_gallery
+- Repositorio en Hugging Face: https://huggingface.co/ifmylove2011/girlslike-krea2
+- Galeria de abreviaturas de nombres (app.py): https://huggingface.co/spaces/ifmylove2011/girlslike_lora_gallery/blob/main/app.py
+- Space de la galeria: https://huggingface.co/spaces/ifmylove2011/girlslike_lora_gallery
 - Modelo base Krea-2-Raw: https://huggingface.co/krea/Krea-2-Raw
 - Modelo base Krea-2-Turbo: https://huggingface.co/krea/Krea-2-Turbo
-- Fuente de prompts citada por el autor (Civitai): https://civitai.com/models/2231696
+- Fuente de prompts de ejemplo (Civitai): https://civitai.com/models/2231696

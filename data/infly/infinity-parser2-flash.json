@@ -5,7 +5,7 @@
   "author": "infly",
   "url": "https://huggingface.co/infly/Infinity-Parser2-Flash",
   "created_at": "2026-02-27T07:54:48.000Z",
-  "updated_at": "2026-12-08T01:45:35.000Z",
+  "updated_at": "2026-12-23T01:45:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

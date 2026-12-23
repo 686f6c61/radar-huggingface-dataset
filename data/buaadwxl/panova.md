@@ -2,84 +2,82 @@
 
 ## Resumen
 
-Panova es un conjunto de adaptadores LoRA para generación de imágenes panorámicas mediante texto (text-to-image) sobre el modelo base FLUX.2 Klein 9B de Black Forest Labs. Lo publica el usuario buaadwxl en Hugging Face y se distribuye como un repositorio de 1,5 GB con pesos de adaptador, no como un modelo completo. Su propósito es habilitar la inferencia panorámica con FLUX.2 Klein, una tarea que el modelo base no cubre de forma nativa.
+Panova es un adaptador LoRA de generación de texto a imagen orientado a la síntesis de panoramas, publicado por el usuario buaadwxl en Hugging Face. Se construye sobre el modelo base black-forest-labs/FLUX.2-klein-base-9B, un transformer de difusión de 9.000 millones de parámetros de la familia FLUX.2, y añade la capacidad específica de generar imágenes panorámicas de gran formato a partir de una descripción textual.
 
-El repositorio incluye tres variantes de adaptador: `panova/` para generación texto-a-imagen en 50 pasos (y como base para la versión rápida), `panova_8step_opd/` para destilación OPD en 8 pasos (requiere `panova/`) e `in_out_painting/` para tareas de inpainting y outpainting. La relevancia actual radica en que permite reutilizar un modelo base de 9B parámetros con adaptadores ligeros en lugar de entrenar un modelo panorámico desde cero.
+El modelo resuelve un problema concreto: la generación de panoramas coherentes sin costuras, una tarea en la que los modelos de difusión estándar suelen fallar por discontinuidades en los bordes y repetición de patrones. Al ser un LoRA, el adaptador es ligero (el repositorio ocupa 3,0 GB) y se aplica sobre los pesos del modelo base sin necesidad de reentrenar el transformer completo.
 
-La información pública disponible es muy limitada: no hay datos de entrenamiento, benchmarks, idiomas soportados ni documentación técnica detallada en la model card, que remite al repositorio de código de Panova para instalación e inferencia.
+Su relevancia actual radica en que FLUX.2-klein-base-9B es una arquitectura reciente de código abierto para generación de imagen, y Panova demuestra cómo un adaptador pequeño puede especializar un modelo generalista en un dominio de salida (panoramas) con un coste de entrenamiento y distribución reducido. El acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre FLUX.2 Klein 9B (modelo base de difusión text-to-image) |
-| Parametros totales | No disponible (adaptadores LoRA; modelo base de 9B) |
+| Arquitectura | LoRA sobre transformer de difusión FLUX.2-klein-base-9B |
+| Parametros totales | No disponible (adaptador LoRA; modelo base de 9B parámetros) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | other |
-| Formato de pesos | No disponible (repositorio de 1,5 GB con adaptadores) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | No disponible (repositorio de 3,0 GB; presumiblemente safetensors) |
 
 ## Arquitectura y entrenamiento
 
-Panova no es un modelo independiente, sino un conjunto de adaptadores LoRA acoplados al modelo base `black-forest-labs/FLUX.2-klein-base-9B`, un modelo de difusión text-to-image de 9.000 millones de parámetros. Los adaptadores modifican el comportamiento del modelo base para producir imágenes panorámicas y para tareas de inpainting y outpainting.
+Panova es un adaptador LoRA (Low-Rank Adaptation) que se acopla al modelo base black-forest-labs/FLUX.2-klein-base-9B. FLUX.2 es la segunda generación de la familia de modelos de difusión de Black Forest Labs, y la variante klein-base de 9B parámetros actúa como el transformer de difusión que genera la imagen a partir del texto. El LoRA introduce matrices de bajo rango en las capas de atención y proyección del transformer, de modo que el modelo base permanece congelado y solo se entrenan los pesos del adaptador.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de pasos de entrenamiento, la composición de los datos ni si se emplearon técnicas de destilación más allá de la mención a "OPD" en el adaptador de 8 pasos. La model card no documenta hiperparámetros, resolución de entrenamiento ni metodología de evaluación.
+No se dispone de información detallada sobre el conjunto de datos de entrenamiento, el número de pasos, la composición del dataset ni si se emplearon técnicas como RLHF o DPO (no aplicables en este caso, al ser un modelo de difusión). Tampoco se especifica la resolución de entrenamiento ni la estrategia de data augmentation empleada para lograr coherencia panorámica. El tag arxiv:2612.26631 sugiere la existencia de un artículo asociado, pero no se ha proporcionado su contenido.
 
 ## Capacidades
 
-- Generación de imágenes panorámicas a partir de texto mediante el adaptador `panova/` en 50 pasos.
-- Generación acelerada en 8 pasos mediante el adaptador destilado `panova_8step_opd/`, que requiere cargar también `panova/`.
-- Inpainting y outpainting mediante el adaptador `in_out_painting/`.
-- Extensión de imágenes existentes (outpainting) para ampliar el campo de visión.
-- Relleno de regiones enmascaradas (inpainting) dentro de una imagen.
-- No se documentan capacidades de tool calling, agentes, razonamiento multimodal ni procesamiento de audio.
+- Generación de texto a imagen (text-to-image), pipeline principal del modelo.
+- Generación de panoramas: capacidad específica del adaptador, orientada a imágenes de gran formato con continuidad horizontal.
+- Integración con el modelo base FLUX.2-klein-base-9B, heredando sus capacidades de fidelidad al prompt y calidad de imagen.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo (el modelo es de imagen, no de texto).
+- No se documentan modos especiales como thinking mode, visión o audio.
 
 ## Casos de uso
 
-- Generación de fondos panorámicos para webs y aplicaciones: el adaptador `panova/` permite producir imágenes de gran formato a partir de una descripción textual, útiles como cabeceras o fondos de sección.
-- Creación de entornos 360 grados para experiencias inmersivas: el modo panorámico es adecuado para generar escenarios que luego se proyectan en visores de realidad virtual o recorridos interactivos.
-- Ampliación de fotografías (outpainting): el adaptador `in_out_painting/` permite extender los bordes de una imagen existente para adaptarla a relaciones de aspecto más anchas sin recortar el contenido original.
-- Relleno de zonas eliminadas (inpainting): útil para eliminar objetos no deseados o reconstruir áreas dañadas en imágenes de archivo antes de su publicación.
-- Prototipado rápido de conceptos visuales: la variante de 8 pasos reduce el coste de inferencia, adecuada para iterar sobre ideas de composición panorámica antes de una generación final de mayor calidad.
-- Producción de material para impresión de gran formato: la generación panorámica permite obtener lienzos amplios que se ajustan a formatos de cartelería o murales.
+- Generación de fondos panorámicos para aplicaciones web y móviles: el adaptador produce imágenes de gran formato con continuidad horizontal, adecuadas como fondos de cabecera o banners que requieren coherencia en toda su anchura.
+- Creación de entornos para videojuegos y experiencias inmersivas: los panoramas generados pueden emplearse como skyboxes o fondos de escenas 360 grados, reduciendo el coste de producción artística.
+- Diseño de interiores y arquitectura: generación de vistas panorámicas de espacios para presentaciones de concepto, aprovechando la coherencia del adaptador en formatos anchos.
+- Marketing y publicidad: creación de imágenes de marca en formato panorámico para vallas, escaparates digitales y redes sociales, con control mediante prompts de texto.
+- Prototipado rápido de conceptos visuales: los equipos de diseño pueden iterar sobre ideas panorámicas sin depender de renderizado 3D ni de fotografías de stock.
+- Generación de contenido para visores de realidad virtual: panoramas equirectangulares o de gran campo visual como base para experiencias VR, aunque se requiere validación de la proyección concreta.
+- Investigación en generación de imagen: el adaptador sirve como caso de estudio de especialización de modelos de difusión mediante LoRA en dominios de salida específicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación. Como referencia, el modelo base FLUX.2 Klein 9B requiere GPUs de gama alta; los adaptadores LoRA añaden una sobrecarga mínima sobre el modelo base.
-- GPU recomendadas: no especificadas por el autor. Por el tamaño del modelo base (9B), se espera que requiera GPUs con al menos 24 GB de VRAM en precisión reducida, como RTX 4090, A100 o H100.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: no documentadas. La model card remite al repositorio de código de Panova para instrucciones de instalación e inferencia.
-- Latencia y throughput: no disponibles. La variante de 8 pasos está diseñada para reducir el número de pasos de muestreo respecto a la de 50 pasos, lo que implica menor latencia, pero no se publican cifras.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, el modelo base FLUX.2-klein-base-9B requiere del orden de 16-24 GB de VRAM en precisión completa (fp16/bf16) y puede reducirse con cuantización, pero no se han proporcionado cifras oficiales para Panova.
+- GPU recomendadas: no disponible. Por el tamaño del modelo base (9B), se esperan GPU de gama alta como A100, H100 o RTX 4090 para inferencia cómoda; no se confirma compatibilidad con GPU de consumo de gama media.
+- Cabe en consumer GPU: no confirmado. El modelo base de 9B parámetros sugiere que una RTX 4090 (24 GB) podría ser suficiente en fp16, pero no hay datos oficiales.
+- Opciones de despliegue: no disponible. Al ser un LoRA sobre FLUX.2, se espera compatibilidad con pipelines de difusión (diffusers) y herramientas que soporten FLUX, pero no se documenta.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Panova (adaptadores LoRA) | No disponible (base 9B) | No disponible | No disponible | other | Hugging Face |
-| FLUX.2 Klein 9B (modelo base) | 9B | No disponible | No disponible | No disponible en esta ficha | Hugging Face |
-| Alternativas panorámicas text-to-image | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Panova (LoRA sobre FLUX.2-klein-base-9B) | Adaptador LoRA; base 9B | No disponible | No disponible | other (gated) | Hugging Face, acceso restringido |
+| FLUX.2-klein-base-9B | 9B | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
+| Modelos de difusión para panoramas (p. ej. adaptadores LoRA sobre SDXL) | Variable | No disponible | No disponible | Variable | Hugging Face |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos panorámicos alternativos. La única comparación directa posible es con el modelo base FLUX.2 Klein 9B, del que Panova hereda la arquitectura y al que añade capacidades panorámicas mediante adaptadores.
+No se dispone de datos de benchmarks que permitan una comparativa cuantitativa con alternativas. La comparativa se limita a características estructurales: Panova es un adaptador ligero (3,0 GB) sobre un modelo base de 9B, mientras que alternativas como adaptadores LoRA sobre SDXL operan sobre modelos base de menor tamaño (aproximadamente 2,6B parámetros). No se conocen modelos comparables específicos de panoramas con datos públicos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, datos de entrenamiento ni evaluación de calidad, por lo que no es posible valorar sesgos de género, étnicos o culturales en las imágenes generadas.
-- Riesgo de alucinación visual: como todo modelo de difusión text-to-image, puede generar detalles inexistentes o incoherentes con el prompt; no hay evaluación publicada que lo cuantifique.
-- Limitaciones de idioma: no se especifican idiomas soportados para los prompts; la documentación está en inglés.
-- Licencia "other": las condiciones exactas no están detalladas en la información disponible; es imprescindible revisar los términos del repositorio y del modelo base antes de cualquier uso comercial.
-- Dependencia del modelo base: los adaptadores requieren FLUX.2 Klein 9B, por lo que las restricciones de licencia y los requisitos de hardware del modelo base se aplican también a Panova.
-- El adaptador `panova_8step_opd/` requiere cargar previamente `panova/`; no es un adaptador autónomo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso ni validación independiente.
-- No se documentan requisitos de hardware ni instrucciones de despliegue en la model card; la información depende del repositorio de código externo.
+- Sesgos conocidos: no disponible. Al heredar el modelo base FLUX.2, es probable que presente los sesgos típicos de los modelos de difusión entrenados con datos web, pero no se documenta.
+- Riesgo de alucinación: no aplica en el sentido de texto; en generación de imagen, riesgo de artefactos, incoherencias en los bordes del panorama o repetición de patrones, especialmente en formatos muy anchos.
+- Limitaciones de contexto o idioma: no disponible. El modelo es de texto a imagen; el idioma de los prompts no está documentado.
+- Restricciones de licencia: licencia "other" con acceso restringido (gated). Es imprescindible aceptar las condiciones en Hugging Face antes de descargar. No se especifican los términos de uso comercial; deben consultarse en la model card.
+- Caveats para producción: el acceso gated puede complicar la automatización de descargas en pipelines de CI/CD. El adaptador depende del modelo base FLUX.2-klein-base-9B, por lo que su uso requiere también acceso a dicho modelo. No se documentan garantías de estabilidad ni soporte.
+- El repositorio tiene pocas descargas (44) y likes (8), lo que sugiere un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/buaadwxl/Panova
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B
-- Repositorio de código de Panova: no disponible en la información proporcionada
+- Artículo asociado (referencia arxiv:2612.26631): no se ha proporcionado URL directa; puede consultarse en https://arxiv.org/abs/2612.26631

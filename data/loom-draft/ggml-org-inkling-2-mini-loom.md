@@ -2,93 +2,123 @@
 
 ## Resumen
 
-Inkling-2-Mini (Q8_0) para AMD Loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por `loom-port` a partir del checkpoint GGUF `ggml-org/Inkling-2-Mini-GGUF` en cuantizacion Q8_0. No es un modelo entrenado desde cero ni un fine-tune: es un artefacto de portabilidad que traduce el grafo de computo del GGUF original a programas Loom ejecutables sobre GPUs AMD mediante ROCm/hrx-system. Lo publica el usuario `loom-draft` con licencia MIT.
+Inkling-2-Mini es un modelo de lenguaje publicado por Thinking Machines en formato GGUF (cuantizacion Q8_0) y distribuido por ggml-org. Este repositorio, `loom-draft/ggml-org-Inkling-2-Mini-loom`, no contiene pesos nuevos: empaqueta el checkpoint original sin modificar como un paquete Loom (programas `.loom` y una tarjeta `model.json`) generado con `loom-port`, una herramienta que traduce grafos GGUF a kernels ejecutables sobre el runtime ROCm `hrx-system`.
 
-Su relevancia es de infraestructura, no de modelado: permite servir el modelo Inkling-2-Mini en hardware AMD (en particular Strix Halo, gfx1151) a traves de `loom-serve` y de Lemonade, con una API compatible con OpenAI (`/v1/chat/completions`). La tarjeta advierte de que se trata de un runtime en estado draft: los programas se generaron contra una revision concreta de hrx-system y las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servirlos sin recompilar `loom-serve`.
+La relevancia del paquete es de infraestructura, no de modelado: permite servir el modelo con `loom-serve` sobre GPU AMD (en concreto Strix Halo) con una API compatible con OpenAI, y publica una comparativa medida frente a llama.cpp ROCm. El modelo subyacente se distribuye bajo licencia MIT, con una ventana de contexto de 40.960 tokens por peticion y un limite de 4.096 tokens de salida.
 
-El modelo subyacente se identifica en la tarjeta como `thinkingmachines/Inkling-2-Mini` y soporta entrada de imagen en el modelo original, aunque Loom no la expone. El paquete fija un contexto de 40.960 tokens por peticion, concurrencia de 1 y un maximo de 4.096 tokens de salida.
+El paquete es un borrador de runtime: requiere un build concreto de `loom-serve` (commit `85a695125d` de loom-port) porque las versiones publicadas de hrx-loom 0.3.0 y Lemonade aun no pueden servirlo. El repo ocupa 0,0 GB, lo que indica que no incluye los pesos GGUF, solo los artefactos Loom.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoint GGUF subyacente; el paquete traduce el grafo a programas Loom) |
+| Arquitectura | no disponible (checkpoint GGUF de Inkling-2-Mini; arquitectura interna no detallada en la informacion proporcionada) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 40.960 tokens por peticion |
-| Tipos de cuantizacion | Q8_0 (unico checkpoint incluido) |
+| Tipos de cuantizacion | Q8_0 (unico checkpoint referenciado: `Inkling-2-Mini-Q8_0.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen (`Inkling-2-Mini-Q8_0.gguf`) empaquetado como `weights.loom` + programas `.loom` |
+| Formato de pesos | GGUF (origen) empaquetado como artefactos Loom (`.loom` + `model.json`) |
+| Maximo de tokens de salida | 4.096 (valor del preset `max_tokens`) |
 | Concurrencia | 1 peticion concurrente |
-| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
-| API | OpenAI-style `/v1/chat/completions` |
-| Hardware objetivo | AMD Strix Halo (gfx1151), ROCm/hrx-system |
-| Esquema de tarjeta | `loom-card/3` |
+| API | `/v1/chat/completions` estilo OpenAI |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre la arquitectura del modelo subyacente (tipo de transformer, atencion, numero de capas o dimensiones) en la informacion proporcionada. Lo que si se documenta es la arquitectura del artefacto de despliegue: `loom-port` (commit `85a695125d`) genera programas `.loom` y un fichero `weights.loom` a partir del GGUF, compilados contra ROCm/hrx-system (`cffb8e5e85`) con backports de runtime propios. La generacion se hizo con la herramienta sola, sin LLM en el bucle.
+No se dispone de informacion sobre la arquitectura del modelo base (tipo de transformer, atencion, numero de capas o dimensiones) ni sobre su proceso de entrenamiento: tokens vistos, composicion del dataset, uso de RLHF o DPO, o tecnicas de decodificacion especulativa. La model card del paquete Loom no cubre esos aspectos y el autor del paquete no es el autor del modelo.
 
-El paquete incluye `tokenizer.json`, `llm_config.json` (configuracion desde la que se generaron los programas), `model.json` y `model.json.lock` con hashes sha256 de los ficheros fuente, `info.json` con mediciones y evidencia de gates, y `REPORT.md` con el procedimiento de medida. El checkpoint fuente esta fijado a `ggml-org/Inkling-2-Mini-GGUF` en la revision `0bdc580`. No se documentan datos de entrenamiento, tokens vistos, ni fases de RLHF o DPO.
+Lo que si documenta la tarjeta es la capa de ejecucion: `loom-port` genera kernels especificos para el grafo del GGUF, y el paquete se sirve con `loom-serve` sobre el runtime ROCm `hrx-system`. La comparativa publicada usa espera activa de finalizacion en GPU (`completion_spin_ns=4294967295`) y un pool de memoria fijo (`--pool_backing=fixed`). No hay cabezal MTP en el GGUF ni drafter publicado para este modelo concreto, por lo que la decodificacion especulativa queda marcada como no aplicable en las mediciones.
 
 ## Capacidades
 
 - Generacion de texto conversacional a traves de una API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de 40.960 tokens por peticion, suficiente para documentos largos y conversaciones multi-turno.
-- Tool calling: estado "not determined" en la tabla de features; no hay evidencia registrada.
-- Modo de razonamiento o thinking: "not applicable" segun la tarjeta; el "reasoning effort" figura como "not determined".
-- Decodificacion especulativa: "not applicable".
-- Entrada de imagen: no soportada por Loom, aunque el modelo upstream si la tiene.
-- Entrada y salida de audio: "not applicable".
-- Muestreo (temperature, top_k, seed): "not determined".
+- Ventana de contexto de 40.960 tokens por peticion, suficiente para documentos largos en un unico turno.
+- Limite de 4.096 tokens de salida por respuesta (preset `max_tokens`).
+- Concurrencia de una sola peticion simultanea.
+- Tool calling: no determinado en la informacion disponible.
+- Razonamiento o modo thinking: no aplicable segun la tarjeta.
+- Esfuerzo de razonamiento: no determinado.
+- Decodificacion especulativa: no aplicable (sin cabezal MTP ni drafter).
+- Entrada de imagen: no soportada por Loom, aunque el modelo original si la soporta.
+- Entrada o salida de audio: no aplicable.
+- Estrategia de muestreo: no determinada.
 - Capacidades multilingues: no disponible.
-- Concurrencia: 1 peticion simultanea.
 
 ## Casos de uso
 
-- Servicio de chat local en equipos AMD Strix Halo: el paquete esta pensado para ejecutarse con `loom-serve` o Lemonade sobre Ryzen AI Max+ 395 (gfx1151), ofreciendo un endpoint compatible con OpenAI para integrarse en aplicaciones existentes sin cambiar el cliente.
-- Procesamiento de documentos largos: con 40.960 tokens de contexto por peticion se pueden pasar articulos, informes o contratos completos en una sola llamada para tareas de resumen o extraccion de datos.
-- Evaluacion de la pila Loom frente a llama.cpp: el paquete define gates de correctitud (`golden`, `compare`, `kl`, `logits`, `sampling`, `consistency`) que permiten comparar token a token la salida de Loom contra la referencia de llama.cpp sobre el mismo GGUF, util para equipos que validan runtimes alternativos en AMD.
-- Prototipado de asistentes conversacionales en hardware de escritorio: al ser un Q8_0 de un modelo "Mini" y con API estandar, sirve para levantar demos de chatbot en una estacion de trabajo AMD sin depender de GPUs NVIDIA.
-- Integracion en pipelines de generacion de texto por lotes: el limite de 1 peticion concurrente y 4.096 tokens de salida lo hace adecuado para colas secuenciales de resumen o clasificacion, no para cargas de alta concurrencia.
-- Validacion de portabilidad de modelos: como artefacto generado automaticamente por `loom-port`, es un caso de estudio para equipos que quieran portar sus propios GGUF a Loom y comparar fidelidad numerica frente al runtime de referencia.
+- Servicio de chat local sobre GPU AMD: el paquete se despliega con `loom-serve` o con Lemonade (`lemonade pull loom-draft/ggml-org-Inkling-2-Mini-loom`) y expone un endpoint compatible con OpenAI, lo que permite sustituir un backend en la nube por inferencia local en un equipo Strix Halo sin cambiar el codigo cliente.
+- Evaluacion de rendimiento de runtimes: la tarjeta publica mediciones comparadas con llama.cpp ROCm (decodificacion de 30,0 tok/s en prompt corto y 27,3 tok/s con 2k de contexto), por lo que el paquete sirve como banco de pruebas reproducible para comparar motores de inferencia sobre el mismo GGUF.
+- Procesamiento de documentos largos en una sola pasada: con 40.960 tokens de contexto, el modelo puede recibir informes, contratos o expedientes completos y responder sobre ellos sin troceado previo, siempre que la salida quepa en 4.096 tokens.
+- Asistente de codigo en estacion de trabajo local: al ejecutarse sobre una GPU de escritorio con 128 GB de memoria unificada (Strix Halo), permite mantener un asistente de programacion sin enviar codigo propietario a servicios externos.
+- Prototipado de aplicaciones con API OpenAI: al replicar la ruta `/v1/chat/completions`, los clientes existentes (SDK de OpenAI, frameworks de agentes) pueden apuntar a `http://127.0.0.1:8080` para pruebas de integracion sin coste de tokens.
+- Investigacion sobre compilacion de grafos GGUF: los programas `.loom` generados por `loom-port` permiten estudiar como se traduce un checkpoint GGUF a kernels ROCm y validar la correccion frente a la referencia de llama.cpp.
+- Despliegue en entornos con requisitos de licencia permisiva: al ser MIT, el paquete puede integrarse en productos comerciales sin obligaciones de atribucion mas alla de las habituales de esa licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La seccion de rendimiento frente a llama.cpp en Strix Halo indica explicitamente que los resultados de este paquete "not yet re-measured". Todos los gates de correctitud (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured", es decir, sin evidencia registrada.
+La tarjeta publica una comparativa de rendimiento frente a llama.cpp ROCm `llamacpp-rocm/b1412` sobre runners AMD DevLab Dispatch Strix Halo a 85 W de limite de potencia. Los valores son la mediana de 3 sesiones y la margen se calcula frente al mejor backend de llama.cpp (ROCm o Vulkan).
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decodificacion tok/s, prompt corto | 30,0 | -3 % |
+| Decodificacion tok/s, contexto 2k | 27,3 | +0 % |
+| Decodificacion tok/s, contexto 32k | 19,2 | +4 % |
+| Prefill tok/s, documento 1k | 312,1 | -50 % |
+| Prefill tok/s, documento 2k | 265,9 | -61 % |
+| Prefill tok/s, documento 8k | 186,1 | -73 % |
+| Prefill tok/s, documento 16k | 115,7 | -82 % |
+| Prefill tok/s, documento 32k | 62,8 | -88 % |
+| 4 streams, decodificacion agregada | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La seccion de correccion de la tarjeta registra los gates `kernel_tests`, `golden`, `compare` y `kl` con resultado "sin evidencia" en los casos visibles, es decir, no hay verificacion publicada de que la salida de Loom coincida token a token con la referencia de llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El checkpoint es Q8_0, pero no se publica el numero de parametros ni el tamano en disco (el repo figura con 0.0 GB y el peso real esta en `weights.loom`).
-- GPU objetivo declarada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151). No se mencionan otras GPU.
-- Compatibilidad con GPU consumer: no confirmada; el paquete esta orientado a AMD con ROCm/hrx-system y no se documenta soporte en NVIDIA ni en RTX 4090.
-- Despliegue: `loom-serve` (via `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch`), o Lemonade con `lemonade pull loom-draft/ggml-org-Inkling-2-Mini-loom`. Para el runtime draft hay que compilar `loom-serve` desde el commit `85a695125d` de `loom-port` con Bazel.
-- Opciones de flags relevantes: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva el pool de memoria por adelantado).
-- Latencia y throughput: no disponible; las mediciones de rendimiento no se han vuelto a realizar.
+- GPU objetivo de las mediciones: AMD Strix Halo (memoria unificada), en runners DevLab Dispatch con limite de 85 W.
+- VRAM estimada: no disponible; el checkpoint es Q8_0 y el paquete no publica el tamano de los pesos. Strix Halo comparte memoria unificada entre CPU y GPU, por lo que no aplica una cifra de VRAM discreta.
+- GPU recomendadas: Strix Halo para el caso medido; no hay datos para A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el runtime `hrx-system` se distribuye bajo ROCm, lo que apunta a GPU AMD.
+- Opciones de despliegue: `loom-serve` (instalable con `pipx install "hrx-loom[hf]==0.3.0"` y descarga mediante `loom-fetch`) y Lemonade (`lemonade pull loom-draft/ggml-org-Inkling-2-Mini-loom`). Para el borrador actual hay que compilar `loom-serve` desde el commit `85a695125d` de loom-port con Bazel.
+- Throughput medido: 30,0 tok/s de decodificacion en prompt corto, 19,2 tok/s con 32k de contexto, y prefill de 312,1 tok/s en documentos de 1k que cae hasta 62,8 tok/s en 32k.
+- Latencia: no publicada de forma explicita; puede derivarse del throughput de prefill y decodificacion.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables ni resultados de rendimiento que permitan una comparacion cuantitativa. Como referencia estructural, el propio paquete se compara contra llama.cpp sobre el mismo GGUF, pero los gates de esa comparacion estan pendientes de re-medicion.
+| Aspecto | Inkling-2-Mini (paquete Loom) | Inkling-2-Mini-GGUF (ggml-org) | llama.cpp ROCm sobre el mismo GGUF |
+|---|---|---|---|
+| Parametros | no disponible | no disponible | no disponible |
+| Contexto | 40.960 tokens | no disponible | 65.536 configurado (`-c 65536`) |
+| Decodificacion (32k) | 19,2 tok/s | no aplica | referencia (+4 % para Loom) |
+| Prefill (32k) | 62,8 tok/s | no aplica | referencia (+88 % para llama.cpp) |
+| Licencia | MIT | MIT | MIT (llama.cpp) |
+| Formato | `.loom` + `model.json` | GGUF | GGUF |
+| Disponibilidad | borrador, requiere build concreto | publico | publico, estable |
+
+No se dispone de datos de otros modelos de la misma categoria (mismo tamano o misma tarea) en la informacion proporcionada, por lo que la comparativa se limita al propio checkpoint y al motor de referencia.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado draft: los programas se generaron contra una revision concreta de hrx-system (`cffb8e5e85`) con backports de `loom-port`; las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlos todavia. Hay que compilar `loom-serve` desde el commit indicado.
-- Concurrencia limitada a 1 peticion simultanea, lo que descarta cargas de produccion con trafico paralelo.
-- Maximo de 4.096 tokens de salida por peticion, aunque el contexto de entrada sea de 40.960.
-- Sin evidencia de correctitud: todos los gates figuran como no re-medidos, por lo que no hay garantia publicada de fidelidad numerica frente a llama.cpp en este paquete.
-- Tool calling y muestreo sin determinar; el modo de razonamiento no aplica y la decodificacion especulativa tampoco.
-- Sin soporte de imagen en Loom, pese a que el modelo upstream si la tiene.
-- Sin datos de sesgos, alucinacion ni cobertura idiomatica; los idiomas soportados figuran como no disponibles.
-- Licencia MIT en el paquete, pero conviene verificar la licencia del modelo base `ggml-org/Inkling-2-Mini-GGUF` antes de uso comercial.
-- El repo figura con 0.0 GB de tamano, lo que sugiere que los pesos pueden no estar materializados o se descargan via `loom-fetch`; hay que comprobar la integridad con `model.json.lock`.
+- Borrador de runtime: los programas se generaron con loom-port `85a695125d` contra ROCm/hrx-system `cffb8e5e85`; las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlos todavia y hay que compilar `loom-serve` desde ese commit.
+- Sin evidencia de correccion: los gates `kernel_tests`, `golden`, `compare` y `kl` figuran como "sin evidencia", por lo que no esta verificado que la salida coincida con la referencia de llama.cpp.
+- Prefill mucho mas lento que llama.cpp: entre un 50 % y un 88 % por debajo en documentos de 1k a 32k tokens, lo que penaliza cargas con prompts largos.
+- Concurrencia limitada a una sola peticion simultanea; no hay medicion de 4 streams.
+- Sin decodificacion especulativa: no hay cabezal MTP en el GGUF ni drafter publicado para este modelo.
+- Entrada de imagen no soportada por Loom, aunque el modelo original si la soporta.
+- Tool calling, esfuerzo de razonamiento y muestreo sin determinar.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingue.
+- Riesgo de alucinacion y sesgos: no hay informacion publicada sobre evaluaciones de sesgo o tasas de alucinacion del modelo base.
+- El repo ocupa 0,0 GB: no contiene los pesos, solo los artefactos Loom; la descarga de pesos se hace por separado.
+- Licencia MIT: permisiva para uso comercial, pero el modelo base y el runtime tienen sus propias condiciones que conviene revisar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/loom-draft/ggml-org-Inkling-2-Mini-loom
-- Modelo base: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- Repositorio loom-port: https://github.com/loom-fun/loom-port
+- Repositorio en Hugging Face: https://huggingface.co/loom-draft/ggml-org-Inkling-2-Mini-loom
+- Checkpoint base: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
+- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
 - Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
-- ROCm/hrx-system: https://github.com/ROCm/hrx-system
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de referencia (DevLab Dispatch run 50516775594): https://github.com/loom-fun/loom-port/actions/runs/50516775594

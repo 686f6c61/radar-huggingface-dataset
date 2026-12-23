@@ -2,87 +2,84 @@
 
 ## Resumen
 
-`richardyoung/gemma-4-31B-it-DiM-heretic-GGUF` es una cuantizacion en formato GGUF del modelo `richardyoung/gemma-4-31B-it-DiM-heretic`, un derivado de la familia Gemma 4 de Google con tecnicas de "abliteration" y "heretic" aplicadas para reducir los rechazos en las respuestas. El autor, richardyoung, publica esta version optimizada para inferencia local en llama.cpp y Ollama mediante cuantizacion con matriz de importancia (imatrix).
+`richardyoung/gemma-4-31B-it-DiM-heretic-GGUF` es una cuantización en formato GGUF de un modelo de lenguaje de ~30.700 millones de parámetros derivado de Gemma 4 31B instruct, publicado por el usuario richardyoung en Hugging Face. El modelo base es `richardyoung/gemma-4-31B-it-DiM-heretic`, una variante "abliterated" (eliminación de la dirección de rechazo en los pesos) orientada a investigación sobre alineamiento y comportamiento de modelos sin censura, según indican las etiquetas del repositorio.
 
-El modelo cuenta con aproximadamente 30.700 millones de parametros (30,697,345,596 segun los pesos en safetensors del modelo base) y esta disenado para generacion de texto conversacional en ingles. La relevancia de esta ficha radica en que combina un modelo de gran tamano con una licencia permisiva (Apache 2.0) y pesos cuantizados listos para desplegar en hardware de consumo, si bien el acceso esta restringido en Hugging Face y requiere aceptar condiciones.
+La ficha se centra en la versión GGUF, pensada para ejecución local con llama.cpp y Ollama, con cuantizaciones generadas mediante imatrix. El repositorio ocupa 115,1 GB, lo que refleja el conjunto de múltiples ficheros de cuantización para distintos niveles de precisión. El idioma declarado es únicamente inglés y el acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
-Es importante senalar que no se dispone de informacion verificable sobre la arquitectura interna, los datos de entrenamiento o los benchmarks del modelo base, por lo que muchos campos tecnicos se marcan como "no disponible". La ficha se limita a los datos confirmados en la informacion proporcionada.
+Su relevancia es limitada pero específica: sirve como referencia para estudios de seguridad y para desarrolladores que necesitan inferencia local de un modelo de 31B en hardware de consumo o servidor con llama.cpp. No obstante, al tratarse de una variante abliterated con muy pocas descargas (1) y sin benchmarks publicados, no debe considerarse un modelo validado para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de la familia Gemma 4) |
-| Parametros totales | 30.697.345.596 (~30,7 B) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo derivado de Gemma 4 31B instruct; arquitectura concreta no especificada en la información disponible) |
+| Parámetros totales | 30.697.345.596 (~30,7 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (variantes concretas no especificadas) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (modelo base en safetensors) |
+| Tipos de cuantización | GGUF con imatrix (niveles concretos no especificados en la información disponible) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Por la nomenclatura y el tamano (30,7 B de parametros), se trata de un transformer derivado de la familia Gemma 4 de Google, al que se le han aplicado tecnicas de "abliteration" (modificacion de pesos para eliminar direcciones de rechazo) y el proceso denominado "heretic", orientado a reducir la censura del modelo. El prefijo "DiM" en el nombre no esta documentado en la informacion disponible.
+No se dispone de información detallada sobre la arquitectura interna en los metadatos proporcionados. El modelo es una variante "heretic" / "abliterated" de Gemma 4 31B instruct: la técnica de abliteration consiste en identificar y restar la dirección de activación asociada al rechazo en los pesos, de modo que el modelo deja de negarse a responder peticiones que el modelo original rechazaría. El sufijo "DiM" aparece en el nombre del modelo base, pero su significado no está documentado en la información disponible.
 
-Respecto al entrenamiento, no se han publicado detalles sobre el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO. La cuantizacion se ha realizado con matriz de importancia (imatrix), una tecnica que pondera la precision de cada capa segun su relevancia para la perplejidad, lo que suele mejorar la calidad de las cuantizaciones de baja precision frente a metodos uniformes.
+No hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF, DPO u otras técnicas de alineamiento posterior. Las cuantizaciones GGUF se han generado con imatrix (matrices de importancia), una técnica que reduce el error de cuantización ponderando los canales según su impacto en la perplejidad. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento de un solo turno y multi-turno (pipeline text-generation, tag conversational).
-- Reduccion de rechazos gracias a las tecnicas heretic/abliterated aplicadas al modelo base.
-- Compatible con endpoints (tag endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun los tags.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto conversacional en inglés, en formato de chat multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y generación de contenido sin las restricciones de rechazo del modelo instruct original, por efecto de la abliteration.
+- Ejecución local mediante llama.cpp y Ollama, gracias al formato GGUF.
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Tool calling, function calling, agentes, visión, audio o modo de razonamiento extendido: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de texto creativo sin restricciones tematicas: el proceso heretic reduce los rechazos, lo que resulta util en escritura de ficcion o guiones donde el modelo base tenderia a declinar.
-- Prototipado de asistentes conversacionales en local: al estar en GGUF, se puede ejecutar con llama.cpp u Ollama en una estacion de trabajo sin depender de la nube.
-- Investigacion sobre alineacion y censura: permite comparar el comportamiento del modelo abliterated frente al original para estudiar el efecto de estas tecnicas en las respuestas.
-- Despliegue en entornos con requisitos de privacidad: la inferencia local evita enviar datos a servicios externos, adecuado para experimentacion con datos sensibles.
-- Evaluacion de cuantizaciones imatrix: sirve como caso de estudio para medir la perdida de calidad entre variantes GGUF de distinta precision.
-- Generacion de contenido en ingles para pipelines de datos: integrable como generador de texto en procesos batch mediante llama.cpp.
-- Base para fine-tuning posterior: al ser Apache 2.0, puede servir de punto de partida para ajustes especificos, aunque el acceso restringido condiciona su uso.
+- Investigación sobre alineamiento y seguridad: el modelo permite estudiar cómo varía el comportamiento de rechazo tras la abliteration, comparando respuestas con el Gemma 4 31B instruct original en conjuntos de prompts de evaluación.
+- Inferencia local en estaciones de trabajo: la versión GGUF con imatrix permite ejecutar un modelo de ~30,7 B en equipos con GPU de consumo o con CPU y memoria RAM suficiente, usando llama.cpp u Ollama sin depender de servicios en la nube.
+- Prototipado de asistentes conversacionales en inglés: el formato de chat y la etiqueta `conversational` permiten integrarlo en aplicaciones de diálogo multi-turno para pruebas internas.
+- Evaluación de cuantizaciones: al ofrecer múltiples ficheros GGUF, el repositorio sirve para medir la degradación de calidad entre niveles de cuantización con imatrix en tareas de generación de texto.
+- Red teaming y generación de datos adversarios: la ausencia de rechazos facilita generar corpus de prompts y respuestas para entrenar clasificadores de seguridad o filtros de contenido.
+- Experimentos académicos reproducibles: con licencia Apache 2.0 y pesos abiertos (previa aceptación de condiciones), se puede citar y reproducir en trabajos de investigación sobre desalineamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para 30,7 B de parametros, una cuantizacion Q4_K_M requiere aproximadamente 18-20 GB, Q5_K_M unos 22-24 GB y Q8_0 alrededor de 33-35 GB (estimaciones orientativas; las variantes exactas no estan documentadas).
-- GPU recomendadas: A100 40/80 GB, H100, o dos RTX 4090 en configuracion multi-GPU para cuantizaciones altas.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones Q4 o Q5; en GPUs de 16 GB solo con cuantizaciones muy agresivas (Q2/Q3) con perdida notable de calidad.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag endpoints_compatible sugiere soporte en plataformas de inferencia gestionada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de ~30,7 B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 18-20 GB de VRAM y las de 8 bits alrededor de 32 GB, pero estos valores son estimaciones generales y no están confirmados en la información proporcionada.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: no confirmado; dependerá del nivel de cuantización elegido entre los ficheros del repositorio (115,1 GB en total).
+- Opciones de despliegue: llama.cpp y Ollama (según las etiquetas del repositorio); otros motores como vLLM o TGI no están mencionados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| richardyoung/gemma-4-31B-it-DiM-heretic-GGUF | ~30,7 B | no disponible | apache-2.0 | GGUF, acceso restringido |
-| Gemma 4 31B IT (original) | ~30,7 B | no disponible | licencia Gemma (terminos propios) | safetensors, acceso abierto |
-| Alternativas abliterated de 30B | no disponible | no disponible | variable | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| richardyoung/gemma-4-31B-it-DiM-heretic-GGUF | ~30,7 B | no disponible | Apache 2.0 | GGUF | Variante abliterated, acceso gated, 1 descarga |
+| richardyoung/gemma-4-31B-it-DiM-heretic | no disponible | no disponible | no disponible | safetensors (presumible) | Modelo base del que deriva esta cuantización |
+| Gemma 4 31B instruct (original) | ~31 B (según nomenclatura) | no disponible | no disponible | no disponible | Modelo de referencia sin abliteration; datos no confirmados en la información disponible |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos suficientes para comparar rendimiento, contexto o disponibilidad frente a alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
-- Solo ingles: los tags indican soporte unicamente en `en`.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos: al ser un derivado de Gemma sin documentacion de alineacion adicional, puede heredar sesgos del modelo base; las tecnicas heretic pueden amplificar respuestas no filtradas.
-- La abliteration elimina direcciones de rechazo, lo que puede producir contenido inapropiado o inseguro en produccion; no recomendado para aplicaciones orientadas al usuario sin capas adicionales de moderacion.
-- Licencia Apache 2.0 declarada por el autor, pero el modelo base Gemma tiene sus propios terminos; conviene verificar la compatibilidad antes de uso comercial.
-- Sin datos de contexto maximo ni de benchmarks: dificil de evaluar para tareas que requieran ventanas largas.
-- Cuantizacion GGUF: introduce perdida de precision respecto al modelo en safetensors.
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ilegal o inseguro sin filtros; no es apto para aplicaciones de cara al público sin capas de moderación adicionales.
+- Riesgo de alucinación no evaluado: no hay benchmarks ni evaluaciones publicadas.
+- Soporte lingüístico limitado al inglés según los metadatos.
+- Longitud de contexto desconocida, lo que impide planificar cargas de trabajo con ventanas largas.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede bloquear pipelines automatizados.
+- Licencia Apache 2.0 declarada, pero el modelo deriva de Gemma 4, cuyos términos originales podrían imponer condiciones adicionales no reflejadas en los metadatos; conviene verificar antes de uso comercial.
+- Repositorio con 1 descarga y 1 like: sin validación comunitaria ni mantenimiento demostrado.
+- El tamaño del repo (115,1 GB) implica requisitos de almacenamiento considerables para descargar todas las cuantizaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/richardyoung/gemma-4-31B-it-DiM-heretic-GGUF
 - Modelo base: https://huggingface.co/richardyoung/gemma-4-31B-it-DiM-heretic
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Referencia arXiv indicada en las etiquetas: arxiv:2611.17846 (no se proporciona URL directa en la información disponible)

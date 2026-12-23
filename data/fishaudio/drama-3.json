@@ -5,9 +5,9 @@
   "author": "fishaudio",
   "url": "https://huggingface.co/fishaudio/drama-3",
   "created_at": "2026-10-01T04:34:57.000Z",
-  "updated_at": "2026-10-29T06:46:37.000Z",
-  "license": "fish-audio-research-license",
-  "license_family": "unknown",
+  "updated_at": "2026-12-22T10:13:27.000Z",
+  "license": "fish-audio-community-license",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-to-speech",
   "library": null,
   "languages": [
@@ -191,9 +191,9 @@
     "bsgemm-moe",
     "region:us"
   ],
-  "likes": 1451,
-  "downloads_30d": 181301,
-  "trending_score": 48,
+  "likes": 1452,
+  "downloads_30d": 186432,
+  "trending_score": 47,
   "parameters": 35899643008,
   "parameters_human": "35.90B",
   "storage_bytes": 81099016510,
@@ -216,12 +216,12 @@
     {
       "title": "AI Text to Speech with Fish Audio & More | Kitta Audio",
       "url": "https://fishaudio.org/en",
-      "snippet": "Create expressive speech with Fish Audio and other voice models. Clone voices you have permission to use, compare results, and …"
+      "snippet": "Create expressive speech with Fish Audio and other voice models. Clone voices you have permission to use, compare results, and …Read more"
     },
     {
-      "title": "Fish Audio Voices: Expressive AI Speech & Cloning | Fishaudio",
-      "url": "https://fishaudio.art/",
-      "snippet": "Fish audio voices with real emotion: expressive text to speech, voice cloning in seconds and a library of 2M+ community voices for …"
+      "title": "GitHub - fishaudio/fish-speech: SOTA Open Source TTS",
+      "url": "https://github.com/fishaudio/fish-speech",
+      "snippet": "Fish Audio S2-Pro Our previous-generation flagship: natural-language controllable and emotionally expressive speech, about a …Read more"
     }
   ]
 }

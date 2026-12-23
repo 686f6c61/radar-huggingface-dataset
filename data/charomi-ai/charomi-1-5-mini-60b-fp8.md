@@ -2,92 +2,90 @@
 
 ## Resumen
 
-Charomi-1.5-Mini-60B-FP8 es un modelo multimodal de tipo Mixture-of-Experts (MoE) publicado por Charomi-AI en el Hub de Hugging Face, derivado por cuantizacion a FP8 del modelo base Qwen/Qwen4-35B-A3B-FP8. La model card lo describe como un modelo "equilibrado" orientado a analisis, generacion de codigo y uso de herramientas (tool calling), con arquitectura MoE de aproximadamente 60.000 millones de parametros totales y unos 3.000 millones activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso de tamano equivalente.
+Charomi 1.5 Mini 60B FP8 es un modelo multimodal de tipo Mixture of Experts (MoE) desarrollado por Charomi-AI, distribuido en formato FP8 y publicado bajo licencia Apache 2.0. Segun la model card, se trata de un modelo de 60B parametros totales con 3B parametros activos por token, orientado a tareas de analisis, generacion de codigo y uso de herramientas. El pipeline declarado en el Hub es `image-text-to-text`, lo que indica soporte de entrada de imagen ademas de texto.
 
-El pipeline declarado es `image-text-to-text`, por lo que el modelo admite entradas de imagen y texto, aunque la model card no detalla la arquitectura del codificador visual ni la resolucion soportada. La publicacion se realiza en formato FP8 (safetensors) con soporte declarado para vLLM, lo que apunta a despliegue en GPU con aceleracion de hardware para operaciones de 8 bits. El repositorio ocupa 60,2 GB y el recuento de parametros de los pesos completos en el Hub es de 56.823.261.843.
+El modelo deriva de `Qwen/Qwen4-35B-A3B-FP8` (segun el campo `base_model`), por lo que hereda la arquitectura MoE de la familia Qwen4 y ha sido cuantizado a FP8. Los metadatos del Hub reportan 56.823.261.843 parametros en los pesos y un tamano de repositorio de 60,2 GB. El autor advierte explicitamente de que no es la version final y de que los benchmarks, tests y detalles tecnicos se publicaran mas adelante.
 
-La relevancia de esta ficha radica en que se trata de una publicacion reciente (creada el 19 de diciembre de 2026) con cero descargas y cero "likes" en el momento de la consulta, sin resultados de benchmarks publicados ni documentacion tecnica detallada en la informacion disponible. Esto obliga a tratar el modelo como no validado por la comunidad y a recomendar evaluacion propia antes de cualquier uso en produccion.
+Su relevancia actual es limitada pero reseñable: se trata de un modelo reciente (creado en diciembre de 2026), con muy poca traccion en el Hub (21 descargas y 1 like en el momento de la consulta) y documentacion tecnica incompleta. Resulta adecuado para evaluaciones exploratorias de modelos MoE multimodales en FP8, pero no para despliegues en produccion sin validacion previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture-of-Experts), tag `qwen4_moe`, derivada de Qwen/Qwen4-35B-A3B-FP8 |
-| Parametros totales | 56.823.261.843 (segun metadatos del Hub); ~60B declarados en la model card |
-| Parametros activos | ~3B (declarado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (formato del repositorio); no se documentan otras variantes |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (tag `qwen4_moe`), derivada de Qwen4-35B-A3B |
+| Parametros totales | 56.823.261.843 (~56,8B; el nombre comercial indica 60B) |
+| Parametros activos | 3B (segun la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 (formato publicado); no se detallan otros formatos |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (FP8) |
-| Pipeline declarado | image-text-to-text |
+| Pipeline | image-text-to-text |
+| Modelo base | Qwen/Qwen4-35B-A3B-FP8 |
 | Tamano del repositorio | 60,2 GB |
-| Motor de inferencia recomendado | vLLM (tag `vllm`) |
+| Descargas / likes | 21 / 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts identificada por el tag `qwen4_moe` y declarada como derivada de Qwen/Qwen4-35B-A3B-FP8. La nomenclatura del modelo base sugiere una familia Qwen4 con 35B de parametros totales y 3B activos, mientras que la model card de Charomi indica 60B totales y 3B activos; esta discrepancia entre el nombre del modelo base y las cifras declaradas no se resuelve en la informacion disponible. El tag de cuantizacion del modelo base (`base_model:quantized:Qwen/Qwen4-35B-A3B-FP8`) indica que Charomi-1.5-Mini-60B-FP8 es, a su vez, una cuantizacion FP8 de un modelo ya cuantizado, lo que introduce una doble etapa de cuantizacion cuyas implicaciones de precision no se documentan.
+La arquitectura es un transformer con capas de mezcla de expertos (MoE), identificada en los tags del Hub como `qwen4_moe` y derivada del modelo base `Qwen/Qwen4-35B-A3B-FP8`. La model card indica 60B parametros totales y 3B activos, lo que implica un ratio de activacion de aproximadamente el 5 % por token, coherente con un diseno MoE de enrutamiento disperso. El pipeline `image-text-to-text` confirma que el modelo acepta imagenes como entrada junto con texto, por lo que incorpora un codificador visual no detallado en la documentacion disponible.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card se limita a una descripcion de una linea en ruso e ingles. Tampoco se detalla la arquitectura del componente multimodal (codificador visual, proyector, estrategia de fusion de tokens de imagen) pese a que el pipeline es `image-text-to-text`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, ni sobre innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). El autor senala que los detalles tecnicos se publicaran mas adelante. El formato FP8 sugiere que la version distribuida es una cuantizacion post-entrenamiento del modelo base, pero no se especifica el metodo de cuantizacion ni si hubo calibracion adicional.
 
 ## Capacidades
 
-- Generacion de texto y analisis: la model card menciona explicitamente "analisis" como dominio objetivo.
-- Generacion de codigo: declarada como capacidad principal en la model card.
-- Uso de herramientas (tool calling / function calling): mencionado como "tools" en la model card.
-- Multimodalidad imagen-texto: el pipeline declarado es `image-text-to-text`, por lo que se espera soporte de entrada de imagenes junto con texto.
-- Razonamiento multi-paso y agentes: no disponible de forma explicita; el soporte de herramientas sugiere uso en flujos agenticos, pero no hay documentacion que lo confirme.
-- Capacidades multilingues: no disponible; no se listan idiomas soportados.
-- Modo de pensamiento (thinking): no disponible.
-- Audio: no disponible.
+- Generacion de texto y analisis de contenido, segun la descripcion del autor ("analisis, codigo y herramientas").
+- Generacion y asistencia de codigo.
+- Uso de herramientas (tool calling / function calling), mencionado explicitamente en la model card.
+- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`).
+- Razonamiento multi-paso y flujos de agente: no confirmado explicitamente en la documentacion.
+- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de codigo en IDE: el modelo puede integrarse como backend de autocompletado y generacion de funciones en un plugin de editor, aprovechando su tamano activo reducido (~3B) para mantener latencias bajas en GPUs de gama alta. Adecuado por su orientacion declarada a codigo y su formato FP8 compatible con vLLM.
-- Analisis de documentos con imagenes: al soportar entrada `image-text-to-text`, puede extraer informacion de capturas de pantalla, diagramas o facturas escaneadas y devolver resumenes estructurados. Util en pipelines de digitalizacion documental.
-- Agente con tool calling en automatizacion de tareas: el soporte declarado de herramientas permite conectar el modelo a APIs externas (busqueda, bases de datos, ejecucion de codigo) en flujos multi-paso. Requiere evaluacion previa de fiabilidad en llamadas a funciones, dado que no hay benchmarks publicados.
-- Generacion de codigo en pipelines de CI/CD: puede emplearse para revision automatica de pull requests, generacion de tests o explicacion de errores de compilacion, con el modelo servido mediante vLLM en un cluster interno.
-- Chat de soporte tecnico especializado en desarrollo: conversaciones multi-turno sobre APIs, configuracion de infraestructura o depuracion, aprovechando la ventana de contexto (no documentada, por lo que habria que medirla antes de fijar el diseno).
-- Prototipado de aplicaciones multimodales: al ser un modelo MoE de ~3B activos, resulta viable para experimentacion en entornos de investigacion con una o dos GPUs, sirviendo como base para comparar con alternativas densas de tamano similar.
-- Clasificacion y extraccion de informacion sobre imagenes: tareas de etiquetado o extraccion de campos de documentos visuales en procesos internos de bajo volumen, donde la licencia Apache 2.0 permite uso comercial sin restricciones de atribucion complejas.
+- Asistencia de codigo en IDE: el modelo puede integrarse en extensiones de editor para autocompletado y explicacion de codigo, aprovechando su especializacion declarada en codigo y su ventana de contexto (no publicada, por lo que habria que validarla antes de usarla en repositorios grandes).
+- Pipelines de agentes con tool calling: su soporte explicito de herramientas permite conectarlo a APIs externas para tareas como consulta de bases de datos, ejecucion de comandos o recuperacion de informacion, con 3B parametros activos que reducen el coste por token frente a modelos densos de tamano similar.
+- Analisis de imagenes con preguntas en lenguaje natural: al aceptar entrada image-text, puede usarse para extraer informacion de capturas de pantalla, diagramas o documentos escaneados en flujos de revision.
+- Procesamiento de documentos tecnicos: combinando vision y texto, resulta aplicable a la extraccion de datos de informes con tablas e imagenes, siempre que se valide la calidad de la extraccion, no documentada.
+- Evaluacion comparativa de MoE en FP8: para equipos de investigacion que midan el impacto de la cuantizacion FP8 en calidad y latencia frente al modelo base Qwen4-35B-A3B-FP8.
+- Prototipado de asistentes multimodales: util en entornos de desarrollo donde se necesite un modelo Apache 2.0 sin restricciones de uso comercial, con la advertencia de que es una version no final.
+- Despliegue con vLLM: el tag `vllm` indica compatibilidad prevista con ese servidor de inferencia, lo que facilita su inclusion en infraestructuras de servicio existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales (MMMU, DocVQA u otras), y el repositorio no presenta comparativas con modelos de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los benchmarks y tests estaran disponibles mas adelante.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 60,2 GB en FP8, por lo que la carga completa de pesos requiere al menos ~61 GB de memoria de GPU, mas el espacio para la cache KV. Con cuantizacion adicional a 4 bits (no publicada por el autor) el modelo podria situarse en torno a 30-35 GB.
-- GPU recomendadas: para FP8 nativo, GPUs con soporte de FP8 y al menos 80 GB de memoria, como H100 80GB, H200 o A100 80GB (este ultimo sin aceleracion FP8 nativa, con posible conversion a BF16 y mayor consumo). Para cargas de trabajo mas ligeras, un par de GPUs de 48 GB (L40S, A6000) con tensor parallelism.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en FP8 sin cuantizacion adicional y offload, dado el tamano de 60,2 GB del repositorio. Seria necesario cuantizar a 4 bits o usar descarga parcial a CPU/RAM, con penalizacion severa de latencia.
-- Opciones de despliegue: vLLM es el motor explicitamente etiquetado en el repositorio y el mas adecuado para FP8 en GPUs Hopper. Tambien podria servirse con TGI o SGLang si admiten el formato de pesos; llama.cpp/Ollama requeririan conversion a GGUF y cuantizacion adicional, no proporcionada por el autor.
-- Latencia y throughput estimados: no disponibles. Al tratarse de un MoE con ~3B parametros activos, se espera un throughput por token superior al de un modelo denso de 60B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: los pesos en FP8 ocupan aproximadamente 56,8 GB (coherente con el tamano del repositorio de 60,2 GB). Con overhead de KV cache y activaciones, se necesitan del orden de 65-80 GB de VRAM para el modelo completo, dependiendo de la longitud de contexto (no publicada).
+- GPU recomendadas: H100 80 GB, A100 80 GB o dos A100/H100 40 GB con tensor parallelism. Una RTX 4090 (24 GB) no puede alojar el modelo completo en FP8.
+- Consumer GPU: no cabe en GPUs de consumo de 24 GB en FP8 sin cuantizacion adicional (por ejemplo, a 4 bits), que no se distribuye en este repositorio.
+- Opciones de despliegue: vLLM (tag explicito del repositorio), compatible con safetensors FP8; llama.cpp, Ollama y TGI no estan confirmados para este formato.
+- Latencia y throughput: no disponibles. Con 3B parametros activos se espera un throughput superior al de modelos densos de 56B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Charomi-1.5-Mini-60B-FP8 | ~56,8B totales / ~3B activos (MoE) | no disponible | Apache 2.0 | safetensors FP8 | Multimodal (image-text-to-text), derivado de Qwen4-35B-A3B-FP8 |
-| Qwen/Qwen4-35B-A3B-FP8 (modelo base) | 35B totales / 3B activos (MoE) | no disponible | Apache 2.0 (heredada) | safetensors FP8 | Modelo base declarado; sin informacion adicional disponible |
-| Alternativas MoE de ~3B activos | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Charomi 1.5 Mini 60B FP8 | ~56,8B | 3B | No disponible | Apache 2.0 | Multimodal, FP8, version no final |
+| Qwen/Qwen4-35B-A3B-FP8 (base) | No disponible | 3B (segun nombre) | No disponible | No disponible | Modelo base declarado |
+| Alternativas MoE de ~50-60B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos verificados |
 
-No se dispone de informacion suficiente para una comparativa cuantitativa con alternativas concretas: no hay benchmarks del modelo ni datos de contexto o idiomas que permitan contrastarlo con otros modelos MoE de la misma categoria.
+No se dispone de informacion suficiente para una comparativa cuantitativa con alternativas concretas; los datos de rendimiento y contexto del propio modelo no estan publicados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validacion comunitaria: 0 descargas y 0 "likes" en el momento de la consulta; no hay evidencia de uso ni evaluacion independiente.
-- Sin benchmarks publicados: no es posible estimar su calidad en codigo, matematicas, razonamiento o tareas multimodales sin evaluacion propia.
-- Discrepancia en el recuento de parametros: la model card declara 60B totales y 3B activos, mientras que el modelo base se denomina Qwen4-35B-A3B-FP8 y los metadatos del Hub reportan 56.823.261.843 parametros. Esta inconsistencia debe verificarse antes de planificar el despliegue.
-- Doble cuantizacion: el modelo es una cuantizacion FP8 de un modelo base ya cuantizado en FP8, lo que puede degradar la precision respecto al modelo original en tareas sensibles (matematicas, codigo de baja frecuencia, razonamiento largo).
-- Contexto e idiomas no documentados: no se puede garantizar el soporte de ventanas largas ni de idiomas distintos del ingles y el ruso (los dos idiomas presentes en la model card).
-- Riesgo de alucinacion: no hay informacion sobre alineacion (RLHF/DPO) ni sobre tasas de alucinacion medidas; en tareas de codigo y tool calling esto es especialmente critico.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; conviene revisar tambien las condiciones del modelo base Qwen4-35B-A3B-FP8, ya que la licencia derivada debe ser compatible.
-- Documentacion minima: la model card es una sola linea; no hay guia de prompt, plantilla de chat, parametros de muestreo recomendados ni instrucciones de despliegue mas alla del tag `vllm`.
-- Compatibilidad FP8: el despliegue en GPUs sin soporte nativo de FP8 (por ejemplo, A100 o RTX 4090) puede requerir conversion a BF16, lo que duplica el requisito de memoria a ~120 GB.
+- Version no final: el autor advierte de que el modelo se actualizara y que los benchmarks y tests no estan disponibles, por lo que su calidad no esta verificada.
+- Riesgo de alucinacion: no evaluado; sin benchmarks publicados no puede estimarse su fiabilidad en tareas factuales.
+- Sesgos conocidos: no documentados.
+- Idiomas: no se declara lista de idiomas soportados; el uso en castellano no esta confirmado.
+- Contexto: la longitud de contexto no esta publicada, lo que impide planificar tareas de contexto largo.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de un modelo base cuyas condiciones no se detallan en la informacion disponible, conviene verificar la licencia del modelo base antes de produccion.
+- Despliegue: el tamano en FP8 (~57 GB de pesos) exige GPUs de 80 GB o configuraciones multi-GPU; no es viable en hardware de consumo sin cuantizacion adicional.
+- Traccion minima en el Hub (21 descargas): sin comunidad que haya validado el modelo en escenarios reales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Charomi-AI/Charomi-1.5-Mini-60B-FP8
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Perfil del autor en Hugging Face: https://huggingface.co/Charomi-AI
-- No se han encontrado en la informacion disponible papers, blogs, repositorios de codigo ni demos adicionales.
+- Hugging Face: https://huggingface.co/Charomi-AI/Charomi-1.5-Mini-60B-FP8
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8

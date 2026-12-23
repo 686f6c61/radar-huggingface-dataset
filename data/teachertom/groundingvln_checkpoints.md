@@ -2,91 +2,90 @@
 
 ## Resumen
 
-GroundingVLN_checkpoints es un modelo de la familia Qwen3.5 afinado por el usuario TeacherTom para la tarea de image-text-to-text, con un enfoque declarado en el nombre hacia grounding visual y navegacion visual-lenguaje (VLN, Visual-Language Navigation). Se distribuye como checkpoint de transformers en formato safetensors, con un total de 5.174.964.736 parametros segun los metadatos del Hub y un tamano de repositorio de 10,4 GB, lo que sugiere pesos en precision alta (probablemente bf16).
+GroundingVLN es un modelo de vision-lenguaje para navegacion visual (VLN, Vision-Language Navigation) afinado a partir de Qwen3.5-4B. Desarrollado por el usuario TeacherTom, resuelve el problema de mapear instrucciones en lenguaje natural a acciones de navegacion concretas: el modelo observa tres vistas RGB (izquierda, frontal, derecha) desde una misma posicion, interpreta la instruccion y decide si debe avanzar, girar o detenerse. Cuando la accion es avanzar, selecciona un pixel objetivo en el suelo como punto de grounding.
 
-El modelo parte del checkpoint base Qwen/Qwen3.5-4B y se publica bajo licencia Apache 2.0, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. La relevancia practica es limitada por el momento: el repositorio registra 0 descargas y 0 likes, no incluye idiomas declarados ni informacion de entrenamiento, y el autor no ha publicado resultados de evaluacion. Debe tratarse, por tanto, como un experimento de investigacion no validado y no como un modelo listo para produccion.
-
-La ficha se completa con los datos disponibles en el Hub y con las caracteristicas conocidas del modelo base Qwen3.5-4B, marcando explicitamente como "no disponible" todo aquello que la informacion proporcionada no cubre.
+El pipeline declarado es `image-text-to-text`, con pesos en BF16 y un total de 5.174.964.736 parametros segun los metadatos del Hub. Se distribuye bajo licencia Apache 2.0 y esta pensado para ejecutarse en GPUs CUDA con soporte BF16, con integracion explicita para vLLM 0.26.0 y evaluacion en los benchmarks R2R-CE y RxR-CE mediante RTAB-Map o Habitat SPF. Su relevancia actual radica en que combina un VLM generalista de ~4B con una cabeza de decision de acciones y grounding espacial, evitando entrenar un modelo de navegacion desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen/Qwen3.5-4B; detalles internos no disponibles |
-| Parametros totales | 5.174.964.736 (5,17 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (vision-lenguaje), fine-tune de Qwen/Qwen3.5-4B |
+| Parametros totales | 5.174.964.736 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se publican variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 10,4 GB |
-| Acceso | restringido (gated) |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer multimodal de la familia Qwen3.5, con entrada de imagen y texto y salida de texto, tal como indica la etiqueta image-text-to-text y el pipeline declarado. El modelo es un fine-tune del checkpoint Qwen/Qwen3.5-4B, con 5,17 mil millones de parametros totales y pesos almacenados en safetensors. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, mecanismo de atencion, resolucion de imagen soportada ni sobre el proyector visual empleado.
+GroundingVLN parte del modelo base Qwen/Qwen3.5-4B, un transformer multimodal de ~5,17 mil millones de parametros, y lo especializa mediante fine-tuning para la tarea de navegacion guiada por instrucciones. La entrada consiste en tres vistas RGB de igual altura capturadas desde la misma posicion (izquierda, frontal y derecha), o alternativamente una panoramica unida (`--image panorama.png`), junto con una instruccion textual como "Exit the bedroom and turn left.".
 
-No hay datos publicados sobre el proceso de entrenamiento: se desconoce el volumen de tokens, la composicion del dataset, si se emplearon tecnicas de ajuste supervisado, RLHF o DPO, y que tarea concreta de grounding o navegacion visual-lenguaje se optimizo. El nombre del repositorio (GroundingVLN_checkpoints) y la etiqueta de modelo base son los unicos indicios sobre el proposito del ajuste. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+La salida del modelo es una decision de accion discreta (avanzar, girar o detenerse) y, en caso de avanzar, un pixel objetivo sobre el suelo que actua como punto de grounding espacial. El repositorio incluye un modulo de inferencia (`groundingvln.infer`) con la opcion `--no-decompose`, lo que sugiere un modo de descomposicion de instrucciones configurable. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Los pesos se almacenan en BF16 y el tamano del repositorio es de 10,4 GB.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen (image-text-to-text) segun el pipeline declarado.
-- Grounding visual y navegacion visual-lenguaje, inferidos del nombre del checkpoint; no hay documentacion que los confirme ni los cuantifique.
-- Conversacion multi-turno: el Hub incluye la etiqueta conversational.
-- Compatibilidad con endpoints: el Hub marca endpoints_compatible, lo que indica que puede servirse mediante la infraestructura de inferencia de Hugging Face.
+- Interpretacion de instrucciones en lenguaje natural para navegacion.
+- Decision de acciones discretas: mover, girar o detener.
+- Grounding espacial: seleccion de un pixel objetivo en el suelo al avanzar.
+- Procesamiento multimodal de tres vistas RGB simultaneas o de una panoramica unida.
+- Integracion con vLLM 0.26.0 para inferencia acelerada.
+- Evaluacion soportada en R2R-CE y RxR-CE con RTAB-Map o Habitat SPF.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (sin idiomas declarados).
-- Capacidades especiales (modo thinking, audio, vision adicional): no disponible.
+- Soporte de agentes multi-paso: no disponible explicitamente, aunque la tarea de navegacion es inherentemente secuencial.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision adicional o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion en grounding visual: el modelo puede emplearse para experimentar con la asociacion entre regiones de imagen y referencias textuales, dado que el checkpoint se presenta como fine-tune de Qwen3.5-4B orientado a grounding. Su uso queda limitado a entornos de laboratorio hasta que se publiquen evaluaciones.
-- Navegacion visual-lenguaje en simuladores: encaja en pipelines de VLN donde un agente recibe observaciones visuales e instrucciones en lenguaje natural; el prefijo VLN del repositorio sugiere este proposito, aunque no hay metricas de exito publicadas.
-- Prototipado de asistentes con entrada de imagen: al ser compatible con transformers y con endpoints, permite montar demos de preguntas y respuestas sobre imagenes en pocas lineas de codigo.
-- Evaluacion comparativa de fine-tunes: sirve como caso de estudio para medir el efecto de un ajuste sobre Qwen3.5-4B frente al modelo base en tareas visuales.
-- Generacion de descripciones condicionadas por imagen en entornos controlados: util para pruebas internas de calidad de respuesta multimodal antes de adoptar un modelo comercial.
-- Base para nuevos ajustes: al estar bajo Apache 2.0 y en safetensors, puede reutilizarse como punto de partida para fine-tunes adicionales, siempre que se acepten las condiciones de acceso del repositorio.
+- Navegacion robotica indoor: el modelo recibe las tres vistas de la camara del robot y la instruccion del operador, y devuelve la accion siguiente junto con el punto de suelo al que dirigirse, lo que permite cerrar el bucle de control con un planificador de movimiento.
+- Evaluacion de agentes VLN en entornos simulados: sirve como politica de navegacion en Habitat SPF o RTAB-Map para reproducir resultados en R2R-CE y RxR-CE, facilitando comparaciones con otros agentes.
+- Asistentes de movilidad para personas con discapacidad visual: con una panoramica de entrada, el modelo traduce ordenes habladas en acciones de desplazamiento y puntos de interes en el suelo.
+- Robotica de servicio en interiores: integrado en un pipeline de vLLM, puede procesar instrucciones como "sal del dormitorio y gira a la izquierda" para tareas de reparto o inspeccion.
+- Investigacion en grounding visual: su salida de pixel objetivo sobre el suelo permite estudiar la alineacion entre lenguaje y geometria del entorno, y comparar estrategias de descomposicion de instrucciones (`--no-decompose`).
+- Prototipado rapido de politicas de navegacion: al estar afinado sobre Qwen3.5-4B, permite reutilizar el ecosistema transformers y vLLM sin entrenar un modelo desde cero.
+- Generacion de datos anotados: la salida `grounding.png` con la accion anotada sobre la imagen puede usarse para construir datasets de navegacion etiquetados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K, POPE, VQAv2 ni metricas especificas de VLN o grounding, y no hay articulo tecnico asociado en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la posibilidad de evaluar en R2R-CE y RxR-CE mediante RTAB-Map o Habitat SPF, pero no incluye cifras de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 5,17 mil millones de parametros en bf16, los pesos ocupan aproximadamente 10,3 GB, por lo que se necesitan alrededor de 12-14 GB de VRAM incluyendo cache KV y overhead. En cuantizacion de 8 bits el requisito baja a unos 6-7 GB y en 4 bits a unos 4-5 GB, aunque el repositorio no publica variantes cuantizadas.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para despliegue en servidor; RTX 4090 (24 GB) para inferencia en bf16 sin problemas; RTX 3090 (24 GB) equivalente.
-- GPU de consumo: cabe en tarjetas de 16 GB o superiores en bf16 y en tarjetas de 8-12 GB si se cuantiza a 8 o 4 bits, siempre que se genere la cuantizacion a partir de los safetensors.
-- Opciones de despliegue: transformers (libreria declarada), endpoints de Hugging Face (marcado endpoints_compatible), vLLM y TGI para servidores compatibles con Qwen3.5, y llama.cpp/Ollama solo si se convierte a GGUF, conversion no publicada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: alrededor de 10-11 GB solo para pesos (5,17B parametros x 2 bytes), mas overhead de activaciones y KV cache; el repositorio ocupa 10,4 GB.
+- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090 (24 GB) es suficiente para BF16 con margen.
+- Cabe en GPU consumer: si, en RTX 4090, RTX 3090 (24 GB) y previsiblemente en GPUs de 16 GB con cuantizacion, aunque no se publican pesos cuantizados.
+- Opciones de despliegue: vLLM 0.26.0 (soportado explicitamente), transformers; llama.cpp, Ollama y TGI no estan documentados para este modelo.
+- Entorno requerido: Python 3.11 sobre Linux con GPU CUDA compatible con BF16.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GroundingVLN_checkpoints | 5,17 B | no disponible | no disponible | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen3.5-4B (base) | ~4 B (segun nombre) | no disponible | no disponible en esta ficha | Apache 2.0 (segun el modelo base) | Publico en Hugging Face |
-| Alternativas multimodales de tamano similar (p. ej. Qwen2.5-VL-3B) | ~3-4 B | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 en las versiones abiertas | Publico en Hugging Face |
+| GroundingVLN (TeacherTom) | 5,17B | no disponible | Navegacion visual (VLN) | Apache 2.0 | Hugging Face, 41 descargas |
+| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | VLM generalista | no disponible | Hugging Face |
+| Otros agentes VLN (p. ej. basados en R2R-CE) | no disponible | no disponible | Navegacion visual | no disponible | no disponible |
 
-La comparativa se limita a los datos disponibles: no hay metricas publicadas para el checkpoint afinado ni para el modelo base en la informacion proporcionada, por lo que no puede establecerse una jerarquia de rendimiento.
+La comparativa con alternativas especificas de VLN no esta disponible en la informacion proporcionada. El unico punto de referencia claro es su modelo base Qwen/Qwen3.5-4B, del que hereda la arquitectura y sobre el que anade la cabeza de decision de acciones y grounding.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: 0 descargas, 0 likes y ningun benchmark publicado; no hay evidencia de que el fine-tune mejore al modelo base.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, lo que puede bloquear pipelines automatizados.
-- Documentacion insuficiente: no se especifican idiomas, contexto, datos de entrenamiento ni tarea exacta, lo que impide evaluar sesgos y riesgos de alucinacion de forma informada.
-- Riesgo de alucinacion: como cualquier modelo generativo multimodal, puede producir descripciones o respuestas no sustentadas en la imagen; sin evaluaciones de grounding no puede acotarse este riesgo.
-- Sesgos desconocidos: al no publicarse la composicion del dataset de ajuste, no es posible caracterizar sesgos demograficos, culturales o de dominio.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso gated y la ausencia de documentacion sobre el modelo base y sus terminos deben verificarse antes de un despliegue en produccion.
-- Idoneidad para produccion: no recomendado sin validacion previa en el caso de uso concreto; el estado del repositorio (sin descargas, sin documentacion) sugiere un experimento en curso.
-- Dependencia del modelo base: cualquier limitacion de Qwen/Qwen3.5-4B (contexto, idiomas, resolucion de imagen) se hereda y no se documenta aqui.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no documentado; al tratarse de un VLM afinado para decision de acciones, errores de grounding pueden traducirse en movimientos incorrectos.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados; la instruccion de ejemplo esta en ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-4B.
+- Requiere entrada multimodal especifica: tres vistas RGB de igual altura en orden izquierda, frontal, derecha, o una panoramica unida.
+- Entorno de ejecucion restringido: Python 3.11 en Linux con GPU CUDA BF16 y vLLM 0.26.0.
+- Modelo con muy baja adopcion (41 descargas, 1 like) y sin benchmarks publicados; no se recomienda su uso en produccion sin evaluacion propia.
+- No se publican pesos cuantizados ni datos sobre latencia o throughput.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TeacherTom/GroundingVLN_checkpoints
+- Proyecto GroundingVLN: https://teacher-tom.github.io/GroundingVLN/
+- Repositorio GitHub: https://github.com/Teacher-Tom/GroundingVLN
+- Guia de evaluacion: https://github.com/Teacher-Tom/GroundingVLN#-evaluation
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

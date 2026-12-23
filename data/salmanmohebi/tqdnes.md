@@ -2,83 +2,85 @@
 
 ## Resumen
 
-TQDNEs (checkpoints v0.1.0) es una familia de modelos generativos de forma de onda sísmica publicada por el usuario salmanmohebi, orientada a la generación de movimiento fuerte del terreno (ground motion) en configuraciones multiestación. No se trata de un modelo de lenguaje: es un modelo de difusión con rectified flow que opera sobre representaciones espectrales (espectrogramas) y usa un VAE congelado compartido para codificar y decodificar las señales. Su propósito es sintetizar registros de aceleración compatibles con un escenario sísmico dado, lo que resulta útil cuando se carece de registros reales suficientes.
+TQDNEs (checkpoints v0.1.0) es un conjunto de nueve checkpoints de inferencia publicados por el autor salmanmohebi en Hugging Face, correspondientes al articulo del modelo TQDNEs. No es un modelo de lenguaje, sino un modelo generativo de formas de onda sismicas (ground-motion waveform generation) basado en un modelo de difusion con rectified flow y un VAE de espectrogramas congelado y compartido. El repositorio incluye siete configuraciones de modelo reportadas en el articulo, un control geometrico de pasos emparejados (matched-step geometry control) y el VAE de espectrogramas comun.
 
-El repositorio contiene nueve checkpoints de inferencia: siete configuraciones de modelo reportadas en el artículo, un control geométrico de pasos emparejados y el VAE de espectrograma compartido. Se han eliminado los estados de entrenamiento (optimizador, scheduler, bucle y callbacks), por lo que los ficheros están pensados exclusivamente para inferencia. El repositorio completo ocupa 10,9 GB y se distribuye bajo licencia Apache-2.0.
+El modelo resuelve la generacion de registros de movimiento del suelo en multiples estaciones (multi-station), un problema de sismologia computacional relevante para simulacion de escenarios, analisis de peligrosidad sismica y aumento de datos. El repositorio ocupa 10,9 GB y se distribuye bajo licencia Apache-2.0, aunque las formas de onda de entrenamiento de NIED K-NET/KiK-net, sujetas a restricciones, no se incluyen.
 
-Es relevante ahora porque aborda un cuello de botella clásico en sismología e ingeniería sísmica: la escasez de registros instrumentales en muchas regiones y configuraciones de red. La generación condicionada multiestación permite aumentar catálogos sintéticos, rellenar estaciones ausentes o alimentar estudios de peligrosidad sísmica. La contrapartida es que las grabaciones de entrenamiento (NIED K-NET/KiK-net) no se redistribuyen por restricciones del proveedor de datos.
+La relevancia actual radica en que se publican pesos de inferencia verificables (con hashes SHA-256 en `manifest.json`) y archivados de forma permanente en Zenodo, lo que permite reproducir el articulo sin depender de los datos restringidos del proveedor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo generativo de difusion con rectified flow sobre espectrogramas; VAE de espectrograma congelado compartido; condicionado multiestacion |
+| Arquitectura | Modelo de difusion con rectified flow y VAE de espectrogramas congelado (no disponible el detalle de capas) |
 | Parametros totales | no disponible |
-| Longitud de contexto | no aplicable (no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica / no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplicable (modelo de senales sismicas; no procesa texto) |
-| Licencia | Apache-2.0 (checkpoints); los registros de entrenamiento quedan sujetos a los terminos del proveedor de datos |
-| Formato de pesos | checkpoints de PyTorch (libreria `pytorch`); nombres, rutas, tamanos y hashes SHA-256 en `manifest.json` |
-
-Datos adicionales verificables: el repositorio contiene nueve checkpoints de inferencia, el tamano total del repositorio es de 10,9 GB y la verificacion de integridad se realiza con `tqdnes download --verify`.
+| Idiomas soportados | no disponible (modelo no linguistico; genera formas de onda) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Checkpoints PyTorch (libreria `pytorch`), sin indicar safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un modelo de difusion con rectified flow aplicado a la generacion de formas de onda, con un VAE de espectrograma congelado y compartido entre configuraciones. El condicionamiento es multiestacion, es decir, el modelo genera senales coherentes para varias estaciones simultaneamente, lo que es un requisito habitual en simulaciones de campo de ondas y en estudios de coherencia espacial del movimiento del terreno. El articulo asocia siete configuraciones de modelo, un control geometrico de pasos emparejados y el VAE compartido; este control sugiere que se evaluo explicitamente el efecto del numero de pasos de muestreo frente a la geometria del sampler.
+La arquitectura combina un modelo de difusion basado en rectified flow para generar formas de onda sismicas y un VAE de espectrogramas congelado y compartido entre configuraciones. El diseno es multi-estacion, es decir, genera registros coherentes en varias estaciones simultaneamente. El repositorio contiene nueve checkpoints: siete configuraciones de modelo reportadas en el articulo, un control geometrico de pasos emparejados y el VAE de espectrogramas compartido.
 
-No se especifica en la informacion proporcionada el numero de parametros por checkpoint, el volumen de tokens o muestras de entrenamiento, la composicion exacta del dataset, ni si se aplicaron etapas de ajuste por preferencias (RLHF/DPO), algo por otra parte poco habitual en modelado generativo de senales fisicas. El entrenamiento se realizo sobre formas de onda de NIED K-NET/KiK-net, que no se redistribuyen con los pesos; por tanto, la reproducibilidad completa del entrenamiento queda limitada a quienes tengan acceso licito a esas grabaciones. El codigo, la documentacion y los comandos de uso se mantienen en el repositorio de GitHub del proyecto.
+No se dispone de informacion sobre el numero de parametros, el volumen de tokens o muestras de entrenamiento, la composicion del dataset ni sobre el uso de tecnicas de ajuste como RLHF o DPO (no aplicables a un modelo generativo de senales). Los datos de entrenamiento son formas de onda de NIED K-NET/KiK-net, restringidas y no incluidas en el repositorio. Los estados de optimizador, scheduler, loop y callbacks usados solo en entrenamiento han sido eliminados de los checkpoints.
 
 ## Capacidades
 
-- Generacion de formas de onda de movimiento del terreno condicionadas por escenario sismico.
-- Generacion multiestacion: produce senales coherentes para varias estaciones en una misma realizacion.
-- Modelado generativo basado en difusion con rectified flow, con control sobre el numero de pasos de muestreo.
-- Codificacion y decodificacion mediante un VAE de espectrograma congelado compartido.
-- Inferencia exclusiva: los checkpoints no incluyen estado de optimizador, scheduler, bucle de entrenamiento ni callbacks.
-- Verificacion de integridad de los nueve checkpoints mediante hashes SHA-256 y el comando `tqdnes download --verify`.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso textual, vision, audio ni capacidades multilingues: no es un modelo de lenguaje.
+- Generacion de formas de onda de movimiento del suelo (ground-motion) mediante difusion con rectified flow.
+- Generacion multi-estacion: produce registros coherentes en varias estaciones.
+- Generacion condicionada por espectrogramas mediante el VAE compartido.
+- Control geometrico de pasos emparejados incluido como checkpoint de comparacion.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
+- No dispone de soporte de tool calling, function calling ni agentes.
+- Capacidades multilingues: no aplica.
 
 ## Casos de uso
 
-- Aumento de catalogos sismicos: generar registros sinteticos adicionales para regiones con cobertura instrumental escasa, ampliando el conjunto de datos disponible para calibracion de modelos de peligrosidad.
-- Reconstruccion de estaciones ausentes: dado un evento registrado en varias estaciones, estimar la forma de onda esperada en una estacion sin registro, aprovechando el condicionamiento multiestacion.
-- Generacion de escenarios para ingenieria estructural: producir acelerogramas sinteticos compatibles con un escenario dado para analisis dinamico no lineal de estructuras.
-- Validacion de ecuaciones de prediccion del movimiento del terreno (GMPE): comparar las predicciones empiricas clasicas con las formas de onda generadas y estudiar discrepancias en contenido frecuencial y duracion.
-- Estudios de coherencia espacial: analizar como decae la correlacion entre estaciones cercanas usando realizaciones sinteticas controladas, algo dificil de aislar con registros reales limitados.
-- Microzonificacion y simulacion de campo de ondas: emplear las salidas como entrada o como contraste frente a simulaciones fisicas deterministas.
-- Generacion de datos de preentrenamiento: alimentar modelos de deteccion de eventos, picking de fases o clasificacion de senales con ejemplos etiquetados de forma controlada.
-- Analisis de sensibilidad del sampler: gracias al control geometrico de pasos emparejados incluido, estudiar el compromiso entre calidad de la senal generada y coste computacional de muestreo.
+- Simulacion de escenarios sismicos: generar formas de onda sinteticas multi-estacion para un escenario dado y estudiar la respuesta del suelo sin depender de registros reales.
+- Aumento de datos para sismologia: ampliar conjuntos de registros reales con formas de onda sinteticas para entrenar modelos de deteccion de eventos o de inversion.
+- Analisis de peligrosidad sismica: producir registros sinteticos en emplazamientos sin estaciones cercanas para estimar la demanda sismica.
+- Validacion de metodos de procesamiento de senal: usar las formas de onda generadas como entrada controlada para probar algoritmos de picking, localizacion o inversion.
+- Investigacion reproducible: verificar los resultados del articulo TQDNEs con los checkpoints y hashes publicados, sin necesidad de los datos restringidos de NIED.
+- Estudio de coherencia espacial: evaluar la correlacion entre estaciones en registros sinteticos multi-estacion para diseno de redes de sensores.
+- Comparacion de configuraciones: utilizar el control geometrico de pasos emparejados para aislar el efecto de la geometria del flujo frente a las siete configuraciones reportadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio describe los checkpoints y su verificacion, pero no incluye metricas comparativas (por ejemplo, errores espectrales, distancia de Wasserstein sobre espectrogramas o comparaciones frente a registros reales de validacion).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible por checkpoint. El repositorio completo ocupa 10,9 GB repartidos en nueve checkpoints mas el VAE, por lo que el consumo real depende del checkpoint concreto que se cargue.
-- GPU recomendadas: no disponible. Al ser pesos de PyTorch y no haberse publicado requisitos, no puede afirmarse una GPU minima o recomendada concreta.
-- Viabilidad en GPU de consumo: no confirmada. Dependera del tamano del checkpoint seleccionado y del tamano de lote de estaciones; deberia validarse empiricamente con cada configuracion.
-- Opciones de despliegue: inferencia con PyTorch y el CLI `tqdnes` del repositorio de GitHub. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje y no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El tiempo de muestreo dependera de la configuracion de rectified flow, del numero de pasos y del numero de estaciones simultaneas.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 10,9 GB, por lo que cargar todos los checkpoints a la vez requiere al menos esa capacidad en disco y una fraccion en memoria segun la configuracion cargada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: inferencia PyTorch mediante el paquete `tqdnes` y el repositorio de codigo; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de generacion de formas de onda sismicas con los que contrastar parametros, contexto, rendimiento o licencia.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TQDNEs v0.1.0 | no disponible | no aplica | no disponible | Apache-2.0 | Hugging Face y Zenodo |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgo regional: el entrenamiento se realizo con grabaciones de NIED K-NET/KiK-net, de ambito japones. La transferencia a otras regiones tectonicas, magnitudes o condiciones de sitio no esta documentada.
-- Los datos de entrenamiento no se redistribuyen: los pesos son Apache-2.0, pero las grabaciones originales siguen sujetas a los terminos del proveedor. Esto limita la auditoria y la reproducibilidad del entrenamiento.
-- Riesgo de realismo fisico inadecuado: como modelo generativo, puede producir formas de onda con contenido espectral o duraciones poco plausibles para un escenario dado. No sustituye a la validacion con registros reales ni a simulaciones fisicas.
-- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling, agentes ni razonamiento textual. La interaccion se realiza mediante condicionamiento fisico y el CLI del proyecto.
-- Ausencia de benchmarks publicos en la informacion disponible: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Metadatos incompletos: no constan parametros, cuantizaciones, idiomas ni pipeline en la informacion de Hugging Face.
-- Estado de despliegue: el repositorio esta pensado para inferencia; no incluye utilidades de reentrenamiento ni estado de optimizador.
-- Uso en produccion critica: cualquier aplicacion en ingenieria sismica o evaluacion de peligrosidad deberia acompanarse de validacion independiente y de juicio experto.
+- Sesgos conocidos: no disponible; al entrenarse con registros de NIED K-NET/KiK-net, el modelo puede reflejar las condiciones de esas redes y regiones.
+- Riesgo de alucinacion: las formas de onda generadas son sinteticas y no deben interpretarse como registros reales; no se han publicado metricas de fidelidad en la informacion disponible.
+- Limitaciones de contexto o idioma: no aplica (modelo no linguistico).
+- Restricciones de licencia: los checkpoints son Apache-2.0, pero las grabaciones de entrenamiento de NIED K-NET/KiK-net siguen sujetas a los terminos del proveedor y no se incluyen.
+- Los estados de entrenamiento (optimizador, scheduler, loop, callbacks) han sido eliminados, por lo que los checkpoints son solo de inferencia y no permiten reanudar el entrenamiento.
+- El repositorio no incluye el pipeline ni la documentacion de uso; estos se mantienen en el repositorio de GitHub externo.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/salmanmohebi/tqdnes
-- Repositorio de codigo y documentacion: https://github.com/highfem/tqdnes
-- Manifiesto de checkpoints: `manifest.json` dentro del repositorio de Hugging Face (nombres, rutas relativas, tamanos y hashes SHA-256)
-- Paper, blog o demo: no disponible en la informacion proporcionada
+- Codigo y documentacion: https://github.com/highfem/tqdnes
+- Archivo permanente de los checkpoints (Zenodo): https://doi.org/10.5281/zenodo.25188128
+- Archivo permanente del codigo (Zenodo): https://doi.org/10.5281/zenodo.25188288

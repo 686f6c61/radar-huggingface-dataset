@@ -5,9 +5,9 @@
   "author": "cyttic",
   "url": "https://huggingface.co/cyttic/heb-char6-kn-lm",
   "created_at": "2026-11-05T16:54:11.000Z",
-  "updated_at": "2026-11-05T16:54:37.000Z",
-  "license": "mit",
-  "license_family": "oss",
+  "updated_at": "2026-12-17T10:04:01.000Z",
+  "license": "cc-by-nc-sa-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -19,7 +19,7 @@
     "ocr",
     "hebrew",
     "he",
-    "license:mit",
+    "license:cc-by-nc-sa-4.0",
     "region:us"
   ],
   "likes": 0,

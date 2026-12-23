@@ -2,55 +2,48 @@
 
 ## Resumen
 
-`srihar2k3/sensitive-splat` es un repositorio publicado en Hugging Face por el usuario srihar2k3 bajo licencia MIT. La model card asociada no contiene descripción técnica alguna: únicamente declara la licencia, por lo que no hay informacion publicada sobre arquitectura, proposito, datos de entrenamiento ni capacidades del modelo. El nombre del repositorio sugiere una relacion con tecnicas de representacion 3D del tipo Gaussian Splatting, pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor.
+SensitiveSplat es un metodo de 3D Gaussian Splatting (3DGS) feed-forward y controlable, presentado en AAAI 2027, que permite podar el presupuesto de gaussianas en inferencia mediante un Rendering Sensitivity Score (RSS) sin necesidad de optimizacion por escena. El modelo resuelve el problema de la síntesis de vistas novedosas (novel view synthesis) a partir de imagenes no calibradas, combinando la velocidad de los enfoques feed-forward con la capacidad de controlar el numero de primitivas 3D generadas. El repositorio publicado contiene exclusivamente los checkpoints preentrenados (`re10k.ckpt` y `acid.ckpt`), no el codigo de inferencia ni la aplicacion.
 
-El repositorio ocupa 5,3 GB, un tamano compatible con pesos de un modelo de lenguaje de escala media o con un conjunto de checkpoints de un modelo de vision o de representacion de escenas, aunque no es posible determinarlo con la informacion disponible. No consta pipeline declarado, no se listan idiomas soportados y el contador de descargas es cero en el momento de la consulta, con un unico "like". La fecha de creacion y de ultima actualizacion es la misma (14 de diciembre de 2026), lo que indica una publicacion sin iteraciones posteriores.
-
-Por todo ello, esta ficha documenta de forma exhaustiva lo que se puede afirmar con rigor y marca explicitamente como "no disponible" cada dato que el autor no ha publicado. No se debe asumir ninguna capacidad del modelo sin verificacion previa por parte del usuario.
+El modelo se distribuye bajo licencia MIT, con un tamano de repositorio de 5.3 GB. No se proporcionan datos sobre arquitectura interna, numero de parametros, idiomas ni pipeline de Hugging Face en la informacion disponible. El proyecto esta construido sobre NoPoSplat y esta orientado a investigacion en vision por computador, no a tareas de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Feed-forward 3D Gaussian Splatting (basada en NoPoSplat) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 5,3 GB, pero no se especifica el formato de los ficheros) |
+| Formato de pesos | checkpoints `.ckpt` (PyTorch) |
+| Tamano del repositorio | 5.3 GB |
+| Checkpoints incluidos | `re10k.ckpt` (RealEstate10K), `acid.ckpt` (ACID) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo de mezcla de expertos (MoE), un modelo de espacio de estados (SSM), una arquitectura hibrida o un sistema de representacion 3D. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+SensitiveSplat es un metodo de 3D Gaussian Splatting feed-forward, es decir, predice las gaussianas 3D directamente a partir de un conjunto de imagenes de entrada en una sola pasada, sin optimizacion por escena. Se apoya en NoPoSplat (repositorio `cvg/NoPoSplat`) como base arquitectonica. La innovacion principal es el Rendering Sensitivity Score (RSS), una puntuacion que permite podar el numero de gaussianas en tiempo de inferencia para controlar el presupuesto de primitivas sin reentrenar ni optimizar por escena.
 
-El unico dato objetivo disponible es el tamano del repositorio (5,3 GB), que puede corresponder a pesos en precision completa o media de un modelo de varios miles de millones de parametros, o a un conjunto de checkpoints de otra naturaleza. Esta cifra no permite deducir la arquitectura ni el numero de parametros con fiabilidad.
+Se publican dos checkpoints entrenados en datasets estandar de novel view synthesis: `re10k.ckpt`, entrenado sobre RealEstate10K, y `acid.ckpt`, entrenado sobre ACID. No se dispone de informacion sobre el numero de tokens, composicion del dataset, uso de RLHF/DPO ni detalles de la funcion de perdida en la informacion proporcionada.
 
 ## Capacidades
 
-No se ha publicado ninguna capacidad del modelo en la informacion disponible. En concreto, no consta:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Capacidades especiales como modo de razonamiento (etiquetas think), vision, audio o representacion de escenas.
-
-Cualquier evaluacion de capacidades requiere inspeccionar los ficheros del repositorio y ejecutar pruebas propias.
+- Sintesis de vistas novedosas (novel view synthesis) a partir de imagenes no calibradas.
+- Generacion feed-forward de gaussianas 3D sin optimizacion por escena.
+- Poda controlable del presupuesto de gaussianas en inferencia mediante el Rendering Sensitivity Score (RSS).
+- Aplicable a escenas de interior y exterior segun los datasets de entrenamiento (RealEstate10K y ACID).
+- No dispone de capacidades de generacion de texto, codigo, matematicas, tool calling, agentes ni multilingues, al no ser un modelo de lenguaje.
+- No se documentan modos especiales como thinking mode, vision-language o audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin conocer la naturaleza del modelo. Los siguientes escenarios son genericos y quedan condicionados a la verificacion previa del contenido del repositorio:
-
-- Evaluacion exploratoria: descargar los pesos y determinar mediante inspeccion de los ficheros (config.json, tokenizer, arquitectura declarada) si se trata de un modelo de lenguaje, de vision o de otro tipo.
-- Prototipado interno con licencia permisiva: la licencia MIT permite usar, modificar y redistribuir el material sin restricciones de uso comercial, lo que facilita su incorporacion en experimentos internos una vez validado el contenido.
-- Investigacion sobre representaciones 3D: si el nombre del repositorio refleja su contenido real (Gaussian Splatting u otra tecnica de representacion de escenas), podria emplearse en experimentos de reconstruccion o renderizado, siempre tras confirmar los requisitos de entrada.
-- Reproducibilidad academica: util como artefacto de referencia para comparar con otras implementaciones si el autor documenta finalmente el metodo.
-- Fine-tuning experimental: solo si se confirma que los pesos son compatibles con un framework estandar (PyTorch, safetensors) y que el modelo base lo permite.
-- Analisis de seguridad de modelos: inspeccion de pesos y comportamiento en un entorno aislado antes de cualquier uso en produccion.
-
-En ningun caso se debe desplegar en produccion sin una evaluacion previa, dado que no hay documentacion tecnica que respalde su comportamiento.
+- Reconstruccion 3D a partir de fotos: dado un conjunto de imagenes de una escena, el modelo predice directamente un campo de gaussianas 3D que permite renderizar vistas nuevas sin optimizacion por escena, lo que acelera la generacion de contenido 3D.
+- Generacion de contenido para realidad aumentada y virtual: el checkpoint `re10k.ckpt`, entrenado en escenas de interior de RealEstate10K, es adecuado para reconstruir habitaciones y espacios arquitectonicos a partir de videos o fotos.
+- Control de presupuesto de memoria en despliegue: el RSS permite podar gaussianas en inferencia para ajustar el numero de primitivas al limite de VRAM disponible, algo util en dispositivos con recursos limitados.
+- Investigacion en novel view synthesis: los checkpoints sirven como linea base reproducible para comparar metodos feed-forward de 3DGS sobre RealEstate10K y ACID.
+- Prototipado de pipelines de captura 3D: integrable en flujos que reciben imagenes no calibradas y necesitan una representacion 3D rapida para visualizacion o edicion posterior.
+- Evaluacion de tecnicas de poda de gaussianas: el RSS puede estudiarse como criterio de seleccion de primitivas en experimentos academicos comparados con tecnicas de pruning alternativas.
 
 ## Benchmarks y rendimiento
 
@@ -58,28 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (5,3 GB) sugiere que la inferencia en precision completa o media podria requerir del orden de 6 a 12 GB de VRAM, pero esta estimacion es especulativa y depende del formato real de los pesos y de la arquitectura.
-- GPU recomendadas: no disponible. Sin conocer la arquitectura no se puede recomendar un perfil de GPU (A100, H100, RTX 4090 u otras).
-- Compatibilidad con GPU de consumo: no confirmada. Si los pesos cupieran en 8-12 GB, podrian ejecutarse en tarjetas como RTX 3060 de 12 GB o RTX 4070, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: no disponible. No consta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 5.3 GB, pero no se detalla el consumo de memoria en inferencia ni el tamano de cada checkpoint por separado.
+- GPU recomendadas: no disponible. Al tratarse de un metodo de 3DGS feed-forward, se espera que requiera GPU con soporte CUDA, pero no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el codigo de inferencia esta en el repositorio de GitHub `BadrinathS/SensitiveSplat_Code`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de vision 3DGS).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoria, el tamano ni la tarea del modelo, no es posible establecer una comparativa rigurosa con alternativas. Cualquier comparacion seria especulativa.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SensitiveSplat | 3DGS feed-forward controlable | no disponible | no aplica | MIT | Checkpoints en HF, codigo en GitHub |
+| NoPoSplat | 3DGS feed-forward (base) | no disponible | no aplica | no disponible | Repositorio `cvg/NoPoSplat` |
+| Metodos 3DGS por escena (p. ej. 3D Gaussian Splatting original) | Optimizacion por escena | no disponible | no aplica | no disponible | Multiples implementaciones publicas |
+
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La comparativa se limita a la categoria y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia, sin descripcion, sin ejemplos de uso y sin datos de entrenamiento.
-- Riesgo de contenido no verificado: al no conocerse el origen de los pesos, no se puede descartar la presencia de datos sesgados, codigo malicioso o pesos corruptos; se recomienda inspeccion y ejecucion en entorno aislado.
-- Alucinacion: no evaluable sin conocer la naturaleza del modelo.
-- Idiomas: no se declara ningun idioma soportado.
-- Contexto: no se declara longitud de contexto.
-- Licencia: MIT permite uso comercial y modificacion, pero no exime al usuario de verificar la procedencia y legalidad de los datos de entrenamiento subyacentes.
-- Madurez: cero descargas y una unica interaccion en el momento de la consulta; no hay evidencia de uso comunitario ni de mantenimiento.
-- Produccion: no apto para entornos productivos sin una evaluacion tecnica completa y una validacion de comportamiento.
+- No es un modelo de lenguaje: no soporta generacion de texto, codigo, razonamiento linguistico ni tool calling.
+- El repositorio contiene solo checkpoints; es necesario clonar el codigo de GitHub para ejecutar inferencia.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones de contexto o idioma en la informacion disponible.
+- La licencia MIT permite uso comercial, pero se recomienda revisar las licencias de las dependencias (NoPoSplat y datasets RealEstate10K/ACID) antes de desplegar en produccion.
+- Los datasets de entrenamiento (RealEstate10K y ACID) estan orientados a escenas de interior y arquitectura; el rendimiento fuera de esos dominios no esta documentado.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta estimar costes de despliegue.
+- El modelo procede de un trabajo academico (AAAI 2027) con 0 descargas y 2 likes en el momento de la consulta; la madurez y el soporte de la comunidad son limitados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/srihar2k3/sensitive-splat
-- No se han encontrado papers, blogs, repositorios adicionales ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/srihar2k3/sensitive-splat
+- Codigo: https://github.com/BadrinathS/SensitiveSplat_Code
+- Pagina del proyecto: https://badrinaths.github.io/SensitiveSplat/
+- Repositorio base NoPoSplat: https://github.com/cvg/NoPoSplat

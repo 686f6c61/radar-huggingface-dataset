@@ -2,48 +2,48 @@
 
 ## Resumen
 
-`himibraa/darija-stt-cohere` es un adaptador LoRA de reconocimiento automático del habla (ASR) para dialecto argelino (darija, código `arq`) con soporte de code-switching árabe-francés. Lo publica el usuario `himibraa` sobre el modelo base `CohereLabs/cohere-transcribe-2.0`, ajustando el encoder-decoder de Cohere mediante PEFT para transcribir habla coloquial argelina, un dominio escasamente cubierto por los sistemas ASR multilingües genéricos.
+`himibraa/darija-stt-cohere` es un adaptador LoRA de reconocimiento automático del habla (ASR) para darija argelina, publicado por el usuario himibraa sobre el modelo base `CohereLabs/cohere-transcribe-2.0`. El adaptador está entrenado para transcribir audio en árabe argelino dialectal, incluyendo fenómenos de alternancia de código (code-switching) con francés, un escenario habitual en Argelia donde las conversaciones mezclan darija y francés de forma natural.
 
-El repositorio es muy ligero (0,1 GB), coherente con un adaptador LoRA en lugar de pesos completos, y se distribuye en formato `safetensors` bajo licencia CC-BY-4.0. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. El modelo no registra descargas ni likes en el momento de la consulta, lo que indica un proyecto incipiente o de investigación.
+El repositorio es de tipo PEFT (adaptador LoRA en safetensors), con un tamaño aproximado de 0,1 GB, lo que indica que solo contiene los pesos del adaptador y no el modelo base completo. Está etiquetado con los idiomas `ar`, `arq` y `fr`, y se distribuye bajo licencia CC-BY-4.0, con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face. Se trata de un modelo de nicho, con 2 descargas y 0 likes en el momento de la consulta, orientado a investigación y aplicaciones lingüísticas específicas del árabe magrebí.
 
-Su relevancia radica en atacar un caso real de ASR de bajo recurso: la darija argelina mezcla árabe dialectal con préstamos y frases en francés, y los ASR estándar entrenados en árabe estándar (MSA) y francés fallan con frecuencia en ese registro mixto. Un adaptador LoRA permite especializar un modelo base grande con coste de entrenamiento y de almacenamiento reducidos.
+La relevancia de este adaptador radica en que la mayoría de los sistemas ASR comerciales tienen un rendimiento pobre en dialectos árabes no estándar y en habla con code-switching. Un adaptador ligero sobre un modelo base multilingüe permite ajustar el reconocimiento a un dialecto concreto sin necesidad de entrenar un modelo completo desde cero.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base `CohereLabs/cohere-transcribe-2.0` (arquitectura del base: no disponible en la información proporcionada) |
-| Parámetros totales | No disponible (adaptador LoRA; el tamaño del repo es de 0,1 GB) |
-| Parámetros activos | No disponible (no es MoE) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base de reconocimiento automático del habla `CohereLabs/cohere-transcribe-2.0` |
+| Parametros totales | No disponible (el adaptador pesa aproximadamente 0,1 GB; los parámetros del modelo base no se indican) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | `ar` (árabe), `arq` (darija argelina), `fr` (francés) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización del modelo base no se especifica) |
+| Idiomas soportados | Árabe (`ar`), árabe argelino / darija (`arq`), francés (`fr`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | `safetensors` (adaptador LoRA, librería PEFT) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) entrenado con la librería PEFT sobre `CohereLabs/cohere-transcribe-2.0`. No se publican en la información disponible detalles sobre el número de capas adaptadas, el rango (`r`), el `alpha`, la tasa de aprendizaje ni el número de pasos de entrenamiento. Tampoco se especifica si el adaptador se aplica únicamente al encoder, al decoder o a ambos.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado mediante la librería PEFT sobre el modelo base `CohereLabs/cohere-transcribe-2.0`, que es un sistema de reconocimiento automático del habla. No se dispone de información detallada sobre la arquitectura interna del modelo base (tipo de encoder/decoder, número de capas, dimensión de atención) en la información proporcionada.
 
-El modelo está orientado a ASR con code-switching árabe-francés en el dialecto argelino. No se dispone de datos sobre el corpus de entrenamiento (horas de audio, procedencia, si hubo aumento de datos, etiquetado manual o sintético) ni sobre técnicas de regularización o validación. La referencia `arxiv:2411.13424` aparece en los tags del repositorio, pero no se describe en la información proporcionada qué papel cumple (posiblemente el paper del modelo base o del conjunto de datos empleado).
+El adaptador está entrenado con el dataset `FatimahEmadEldin/cafe-algerian-codeswitch-speech`, que, por su nombre, contiene audio de conversaciones de cafetería con alternancia de código entre darija argelina y francés. El repositorio referencia el artículo arXiv 2411.13424, aunque no se dispone del contenido del paper en la información proporcionada. No se han publicado detalles sobre el número de tokens de audio, la composición exacta del dataset, ni si se aplicaron técnicas de ajuste adicionales como RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en darija argelina (`arq`).
-- Transcripción con code-switching árabe-francés, es decir, manejo de enunciados que alternan palabras o frases en árabe dialectal y en francés.
-- Soporte declarado de árabe (`ar`) y francés (`fr`) además de `arq`, aunque el grado real de cobertura de cada idioma no está documentado.
-- Integración con el pipeline `automatic-speech-recognition` de Hugging Face.
-- No se documentan capacidades de traducción, diarización de hablantes, puntuación automática, marcas de tiempo ni tool calling.
+- Transcripción de voz a texto (ASR) para árabe argelino dialectal (darija).
+- Manejo de alternancia de código (code-switching) entre darija y francés, un fenómeno frecuente en el habla argelina.
+- Reconocimiento de habla en francés estándar, dado que el modelo base y el adaptador cubren el idioma `fr`.
+- Capacidad multilingüe limitada a los tres idiomas etiquetados (`ar`, `arq`, `fr`).
+- No se dispone de información sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada adicional u otras capacidades especiales.
 
 ## Casos de uso
 
-- Transcripción de atención al cliente en call centers argelinos: el modelo puede convertir llamadas en las que el cliente alterna darija y francés en texto, un escenario habitual en banca, telecomunicaciones y comercio en Argelia.
-- Subtitulado de contenido audiovisual local: series, vídeos de YouTube y podcasts argelinos que mezclan árabe dialectal con expresiones francesas, donde los ASR entrenados solo en MSA producen transcripciones deficientes.
-- Generación de actas y notas de reuniones en empresas argelinas: grabaciones internas con terminología técnica en francés y conversación coloquial en darija.
-- Sistemas de voz a texto para aplicaciones móviles de mensajería o dictado en Argelia, aprovechando que el adaptador es ligero y puede desplegarse junto al modelo base en servidores modestos.
-- Análisis de opinión y minería de audio en redes sociales: transcripción de vídeos cortos y audios de usuarios argelinos para estudios de mercado o monitorización de marca.
-- Accesibilidad para personas con discapacidad auditiva: generación de transcripciones en tiempo casi real de intervenciones públicas o clases grabadas en darija.
-- Investigación lingüística y creación de corpus: transcripción de entrevistas para estudios sociolingüísticos sobre code-switching árabe-francés, con revisión humana posterior.
+- Transcripción de conversaciones informales en darija: el adaptador está específicamente ajustado para audio de cafetería con alternancia de código, por lo que puede transcribir diálogos coloquiales donde los hablantes mezclan darija y francés, un escenario que los modelos ASR genéricos suelen fallar.
+- Subtitulado de contenido audiovisual argelino: para series, vídeos de YouTube o podcasts en darija, el adaptador permite generar transcripciones más fieles al dialecto que un modelo multilingüe estándar.
+- Atención al cliente en call centers argelinos: permite transcribir llamadas donde el cliente alterna entre darija y francés, facilitando el análisis posterior de conversaciones y la generación de informes de calidad.
+- Investigación lingüística sobre code-switching: el adaptador proporciona transcripciones etiquetadas por idioma que pueden usarse para estudiar patrones de alternancia de código en corpus de habla argelina.
+- Accesibilidad para personas con discapacidad auditiva: generación de transcripciones de audio en darija para contenido educativo o informativo dirigido a hablantes argelinos.
+- Análisis de audio en entornos sanitarios o administrativos: transcripción de consultas o trámites donde el paciente o ciudadano habla en darija con préstamos del francés.
+- Integración en pipelines de ASR con modelo base: al ser un adaptador LoRA, puede cargarse sobre `CohereLabs/cohere-transcribe-2.0` en un pipeline de Hugging Face o en un servidor de inferencia para añadir soporte de darija sin duplicar el modelo completo.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El adaptador ocupa 0,1 GB, pero la inferencia requiere cargar el modelo base `CohereLabs/cohere-transcribe-2.0`, cuyos requisitos de memoria no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible. Dependerá del tamaño del modelo base; en general, un ASR de tipo encoder-decoder de tamaño medio puede ejecutarse en GPUs de gama media, pero no hay datos concretos.
-- Cabe en GPU de consumo: no se puede confirmar sin conocer el tamaño del modelo base.
-- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT y con el pipeline `automatic-speech-recognition` de Hugging Face. No se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. Al tratarse de un adaptador LoRA, la VRAM depende fundamentalmente del modelo base `CohereLabs/cohere-transcribe-2.0`, cuyas dimensiones no se especifican en la información proporcionada. El adaptador en sí ocupa aproximadamente 0,1 GB en disco.
+- GPU recomendadas: no disponible. Depende del modelo base; no se indica si el modelo base requiere GPU de datacenter (A100, H100) o puede ejecutarse en GPU de consumo (RTX 4090, RTX 3090).
+- Cabe en GPU de consumo: no disponible, al no conocerse el tamaño del modelo base.
+- Opciones de despliegue: el adaptador es compatible con la librería PEFT y puede cargarse sobre el modelo base en frameworks de Hugging Face (Transformers, pipelines de ASR). No se especifica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas ASR | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `himibraa/darija-stt-cohere` | Adaptador LoRA sobre Cohere Transcribe 2.0 | `ar`, `arq`, `fr` | CC-BY-4.0 | Gated en Hugging Face |
-| `CohereLabs/cohere-transcribe-2.0` (base) | Modelo ASR completo | No disponible en la información proporcionada | No disponible | Público en Hugging Face |
-| Whisper large-v3 (OpenAI) | Modelo ASR completo | Multilingüe, incluye `ar` y `fr`, sin `arq` específico | MIT | Público en Hugging Face |
+No se dispone de información suficiente sobre modelos comparables de ASR para darija argelina en la información proporcionada. Como referencia estructural, este adaptador se compara con el propio modelo base `CohereLabs/cohere-transcribe-2.0`:
 
-No se dispone de datos comparativos de rendimiento (WER) entre estos modelos en la información proporcionada.
+| Modelo | Tipo | Idiomas | Licencia | Acceso |
+|---|---|---|---|---|
+| `himibraa/darija-stt-cohere` | Adaptador LoRA sobre Cohere Transcribe 2.0 | ar, arq, fr | CC-BY-4.0 | Gated |
+| `CohereLabs/cohere-transcribe-2.0` | Modelo base ASR | No disponible en la información | No disponible en la información | No disponible en la información |
+
+No se han identificado en la información proporcionada otros adaptadores o modelos ASR específicos para darija argelina con los que establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos: al ser un adaptador entrenado sobre un dialecto concreto (darija argelina), su rendimiento fuera de ese registro o en otras variantes del árabe (marroquí, tunecino, MSA) no está documentado y probablemente sea inferior.
-- Riesgo de alucinación: en ASR, el riesgo se traduce en transcripciones inventadas o correcciones espurias cuando el audio es ruidoso o el dialecto se aleja del dominio de entrenamiento. No hay evaluación publicada que cuantifique este riesgo.
-- Contexto e idioma: no se especifica la longitud máxima de audio soportada ni el comportamiento en audios largos; la cobertura de `ar` y `fr` está declarada pero no medida.
-- Licencia: CC-BY-4.0 permite uso comercial con atribución, pero el acceso al repositorio está restringido (gated), por lo que es necesario aceptar condiciones adicionales en Hugging Face antes de la descarga.
-- Producción: no hay benchmarks, ni datos de entrenamiento, ni evaluación de robustez frente a ruido, acentos o solapamiento de hablantes. No se recomienda su uso en producción sin una validación propia con datos del dominio objetivo.
-- Dependencia del modelo base: cualquier limitación o cambio de licencia en `CohereLabs/cohere-transcribe-2.0` afecta directamente a este adaptador.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
+- El repositorio tiene acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar el adaptador.
+- El modelo es un adaptador LoRA, no un modelo autónomo: requiere cargar el modelo base `CohereLabs/cohere-transcribe-2.0` para funcionar, lo que implica dependencias adicionales y requisitos de hardware del modelo base.
+- El alcance lingüístico está limitado a árabe argelino (darija), árabe estándar y francés; no se garantiza un buen rendimiento en otros dialectos árabes (egipcio, marroquí, levantino) ni en otros idiomas.
+- El dataset de entrenamiento es de dominio específico (audio de cafetería con code-switching), por lo que el rendimiento puede degradarse en otros dominios (habla formal, noticias, lectura de textos).
+- No se dispone de benchmarks publicados que permitan estimar la tasa de error (WER) ni comparar con alternativas; el riesgo de alucinación o de transcripciones incorrectas no está cuantificado.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero debe verificarse la licencia del modelo base `CohereLabs/cohere-transcribe-2.0`, que puede imponer condiciones adicionales.
+- El número de descargas (2) y likes (0) indica que el modelo es muy reciente y no ha sido validado por la comunidad; no se recomienda su uso en producción sin una evaluación propia.
+- No se dispone de información sobre sesgos conocidos, comportamiento con audio ruidoso, ni limitaciones de longitud de audio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/himibraa/darija-stt-cohere
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Referencia arXiv en los tags: https://arxiv.org/abs/2411.13424
+- Repositorio en Hugging Face: https://huggingface.co/himibraa/darija-stt-cohere
+- Modelo base: `CohereLabs/cohere-transcribe-2.0` (referenciado en los metadatos del repositorio)
+- Dataset de entrenamiento: `FatimahEmadEldin/cafe-algerian-codeswitch-speech` (referenciado en los metadatos del repositorio)
+- Artículo arXiv: 2411.13424 (referenciado en los metadatos del repositorio)

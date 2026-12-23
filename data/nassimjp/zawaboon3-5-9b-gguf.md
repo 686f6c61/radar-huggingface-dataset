@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Zawaboon3.5-9B-GGUF es una distribucion en formato GGUF de un modelo de lenguaje de aproximadamente 9 mil millones de parametros, publicada por el usuario nassimjp en Hugging Face. El repositorio contiene unicamente el archivo `Zawabon.Q8_0.gguf`, una cuantizacion de 8 bits generada con las herramientas de Unsloth, pensada para su ejecucion con llama.cpp y llama-cpp. La etiqueta `qwen3_5_text` del Hub sugiere que el modelo base pertenece a la familia Qwen 3.5 en su variante de texto, aunque la model card no lo confirma de forma explicita.
+Zawaboon3.5-9B-GGUF (también escrito Zwabun 3.5-9B en la model card) es un modelo de lenguaje de 9.000 millones de parámetros orientado específicamente al pastún (pashto), publicado por el usuario nassimjp dentro del proyecto iPashto. Se distribuye en formato GGUF cuantizado en Q8_0, lo que permite su ejecución local con llama.cpp y herramientas compatibles sin necesidad de infraestructura en la nube.
 
-El modelo se presenta como conversacional y compatible con endpoints, lo que indica que puede servirse mediante interfaces tipo API. No obstante, la informacion publicada es muy limitada: no se detallan licencia, idiomas soportados, longitud de contexto ni datos de entrenamiento. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026.
+El modelo parte de la familia Qwen (según las etiquetas `qwen` y `qwen3_5_text` del repositorio) y ha sido convertido a GGUF mediante Unsloth. Su propósito declarado es la conversación, preguntas y respuestas y la generación de texto en pastún, un idioma con recursos limitados en el ecosistema de modelos abiertos. Con 8.953.803.264 parámetros y un repositorio de 19,1 GB, es relevante para desarrolladores que necesiten un modelo local especializado en una lengua de bajos recursos, aunque la información pública sobre entrenamiento, licencia y benchmarks es muy escasa.
 
-Dado el escaso detalle disponible, esta ficha recoge exclusivamente los datos verificables del repositorio y marca como "no disponible" todo aquello que el autor no ha publicado. Es relevante para desarrolladores que busquen una variante GGUF de un modelo Qwen 3.5 de 9B, pero debe evaluarse con cautela por la ausencia de documentacion sobre procedencia, licencia y rendimiento.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta del Hub: qwen3_5_text, lo que sugiere transformer de la familia Qwen 3.5) |
-| Parametros totales | 8.953.803.264 (~8,95 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unico archivo publicado) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (archivo `Zawabon.Q8_0.gguf`) |
-| Tamano del repositorio | 9,5 GB |
-| Herramienta de conversion | Unsloth |
-| Runtime recomendado | llama.cpp / llama-cpp |
+| Arquitectura | Transformer (familia Qwen, según etiquetas del repositorio; detalles no disponibles) |
+| Parámetros totales | 8.953.803.264 (~9B) |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q8_0 (única versión publicada) |
+| Idiomas soportados | Pastún (pashto) como foco principal; otras lenguas sin garantía |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (archivo `Zwabun.Q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo base. La etiqueta `qwen3_5_text` del Hub apunta a un transformer de la familia Qwen 3.5 en su variante exclusivamente de texto, pero la model card no describe capas, atencion, atencion lineal ni ningun otro detalle estructural. Tampoco se especifica si el modelo emplea mezcla de expertos (MoE); con 8,95 mil millones de parametros totales y sin campo de parametros activos, lo mas probable es que sea un transformer denso, aunque no puede confirmarse.
+La model card no documenta la arquitectura interna más allá de las etiquetas del repositorio, que apuntan a la familia Qwen (`qwen`, `qwen3_5_text`). No se especifican el número de capas, la dimensión del modelo, el mecanismo de atención ni si se emplea alguna variante como atención lineal o decodificación especulativa. Tampoco se indica la longitud de contexto soportada.
 
-Respecto al entrenamiento, no hay datos sobre numero de tokens, composicion del dataset, fases de RLHF, DPO u otras tecnicas de alineacion. La unica informacion tecnica verificable es el proceso de conversion a GGUF mediante Unsloth y la cuantizacion Q8_0 del archivo publicado. Se desconoce tambien si el modelo base incorpora modos de razonamiento extendido o etiquetas think, aunque la referencia a Qwen 3.5 hace plausible que el modelo original las soporte.
+Respecto al entrenamiento, no hay información sobre el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. Lo único documentado es que la conversión a GGUF se realizó con Unsloth y que el modelo está orientado a conversación y generación de texto en pastún. La ausencia de estos datos impide evaluar la calidad del ajuste o el riesgo de sobreajuste al idioma objetivo.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` y la compatibilidad con endpoints indican uso previsto en dialogos multi-turno.
-- Compatibilidad con llama.cpp: puede ejecutarse con `llama-cli -hf nassimjp/Zawaboon3.5-9B-GGUF --jinja`, segun la model card.
-- Soporte de plantillas Jinja: el flag `--jinja` sugiere que el modelo incluye una plantilla de chat integrada en el GGUF.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse detras de interfaces compatibles con la API de inferencia.
-- Capacidades multimodales: la model card menciona `llama-mtmd-cli` para modelos multimodales como ejemplo generico, pero no confirma que este modelo concreto tenga vision.
-- Tool calling, agentes, matematicas, codigo y capacidades multilingues: no disponible en la informacion publicada.
+- Generación de texto y conversación multi-turno en pastún, según la model card.
+- Preguntas y respuestas en pastún.
+- Ejecución local mediante llama.cpp con soporte de plantilla de chat (`--jinja`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` del repositorio).
+- Capacidad multimodal potencial: la model card menciona `llama-mtmd-cli` para uso multimodal, pero advierte explícitamente que solo funciona si el modelo y los componentes de visión están presentes, lo cual no está confirmado.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües fuera del pastún: no garantizadas; deben validarse empíricamente.
 
 ## Casos de uso
 
-- Asistente conversacional local: al estar en formato GGUF Q8_0, puede ejecutarse en estaciones de trabajo con llama.cpp para prototipos de chatbot sin depender de servicios en la nube, siempre que se valide previamente su calidad.
-- Despliegue detras de endpoints compatibles: el tag `endpoints_compatible` permite integrarlo en infraestructuras que exponen una API tipo OpenAI, util para pruebas de integracion en pipelines internos.
-- Evaluacion comparativa de modelos Qwen 3.5: sirve como variante cuantizada para medir el impacto de Q8_0 frente a los pesos originales en tareas de generacion de texto.
-- Pruebas de plantillas de chat: el soporte de `--jinja` facilita experimentar con la plantilla de conversacion embebida en el GGUF y verificar el formato de turnos.
-- Inferencia en entornos con GPU de gama alta: con ~9,5 GB de pesos en Q8_0, cabe en GPUs con 16 GB o mas de VRAM, lo que permite usarlo en servidores modestos para tareas de generacion.
-- Base para tecnicas de decodificacion especulativa: al ser un modelo de ~9B en GGUF, puede actuar como modelo borrador o verificador en configuraciones de llama.cpp con modelos mayores, aunque su rendimiento real no esta documentado.
+- Atención al cliente en pastún: el modelo puede gestionar conversaciones multi-turno en pastún para soporte básico, siempre que se valide su calidad y se defina un contexto máximo adecuado (no documentado).
+- Generación de contenido en pastún: redacción de textos, resúmenes y respuestas en pastún para medios locales o proyectos comunitarios, aprovechando su enfoque específico en el idioma.
+- Traducción asistida pastún-otras lenguas: como generador en pastún dentro de pipelines de traducción, aunque la calidad en la lengua no pastún debe evaluarse con pruebas propias.
+- Despliegue local en entornos con poca conectividad: al estar en GGUF Q8_0, puede ejecutarse en equipos con 10-12 GB de VRAM o incluso en CPU, útil en organizaciones con infraestructura limitada.
+- Prototipado de asistentes conversacionales en pastún: integración con llama.cpp y endpoints compatibles para experimentar con chatbots locales sin coste de API.
+- Investigación lingüística en lenguas de bajos recursos: uso como base para evaluar el rendimiento de modelos Qwen ajustados al pastún y comparar con otros modelos multilingües.
+- Educación y divulgación: generación de material didáctico en pastún en entornos offline, con revisión humana obligatoria por el riesgo de alucinación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q8_0 ocupa aproximadamente 9,5 GB, por lo que se necesitan al menos 10-11 GB de VRAM para cargarlo completo en GPU, mas margen para el contexto KV.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX 4080 (16 GB), A100 (40/80 GB) o H100 (80 GB) para despliegues de produccion.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090), aunque con 12 GB el contexto disponible sera limitado.
-- Opciones de despliegue: llama.cpp, llama-cpp-python, Ollama (previa conversion o importacion del GGUF) y servidores compatibles con endpoints que acepten GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 10-12 GB para ejecución completa o casi completa en GPU con Q8_0 (según la model card); mínimo ~8 GB con offloading parcial.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica que se requiere al menos 8 GB de VRAM para offloading limitado y 10-12 GB o más para ejecución completa en Q8_0. Por tamaño, encaja en RTX 3080/3090, RTX 4070/4080/4090 y GPUs de datacenter como A100 o H100, aunque no hay datos oficiales de rendimiento.
+- Cabe en GPU de consumo: sí, en GPUs con 12 GB o más de VRAM para Q8_0 completo; con menos VRAM requiere offloading parcial a RAM.
+- RAM: mínimo 16 GB; se recomienda 24 GB o más.
+- CPU: ejecución posible, con menor velocidad que en GPU.
+- Almacenamiento: espacio suficiente para el archivo GGUF (el repositorio ocupa 19,1 GB en total).
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), herramientas compatibles con GGUF y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| Zawaboon3.5-9B-GGUF | ~8,95B | no disponible | no disponible | GGUF Q8_0 | Hugging Face (nassimjp) |
-| Qwen 3.5 9B (base supuesto) | ~9B | no disponible | no disponible | safetensors (original) | no confirmado en la informacion |
-| Otros GGUF de ~9B de la familia Qwen | ~9B | variable | variable | GGUF | Hugging Face |
+| Zawaboon3.5-9B-GGUF | ~9B | No disponible | Pastún | No disponible | GGUF Q8_0 |
+| Qwen2.5-7B-Instruct | ~7,6B | 128K (según documentación pública de Qwen) | Multilingüe general | Apache 2.0 (según documentación pública de Qwen) | Safetensors, GGUF |
+| Llama 3.1 8B Instruct | ~8B | 128K (según documentación pública de Meta) | Multilingüe general | Llama 3.1 Community License | Safetensors, GGUF |
 
-No se dispone de datos de rendimiento ni de especificaciones del modelo base que permitan una comparativa cuantitativa fiable con alternativas concretas.
+Nota: los datos de Qwen2.5-7B-Instruct y Llama 3.1 8B Instruct provienen de documentación pública general y no de la información proporcionada en esta búsqueda; se incluyen como referencia orientativa. No hay benchmarks publicados de Zawaboon3.5-9B que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan datos de entrenamiento, alineacion, sesgos ni evaluaciones, lo que impide valorar su calidad.
-- Licencia no especificada: no puede confirmarse si se permite uso comercial; es imprescindible contactar con el autor o localizar el modelo base antes de usarlo en produccion.
-- Riesgo de alucinacion: sin datos de alineacion ni benchmarks, el riesgo de respuestas inventadas no puede acotarse.
-- Idiomas no declarados: se desconoce si el modelo esta optimizado para castellano o para otros idiomas.
-- Contexto desconocido: no hay informacion sobre la ventana de contexto, lo que limita el diseno de aplicaciones con documentos largos.
-- Repositorio sin traccion: 0 descargas y 0 likes, sin evidencia de validacion por parte de la comunidad.
-- Una sola cuantizacion: solo se ofrece Q8_0, sin alternativas Q4_K_M o Q5_K_M que facilitarian el despliegue en GPUs con menos VRAM.
-- Procedencia del modelo base no verificada: la etiqueta `qwen3_5_text` es la unica pista sobre el origen; conviene contrastarla con el repositorio original antes de confiar en el modelo.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe contactarse con el autor antes de usarlo en producción.
+- Idiomas: el rendimiento fuera del pastún no está garantizado y debe validarse con pruebas propias.
+- Riesgo de alucinación: no hay datos de alineación (RLHF/DPO) ni benchmarks que permitan estimar la fiabilidad de las respuestas.
+- Contexto: la longitud de contexto no está documentada, lo que dificulta planificar aplicaciones con conversaciones largas o documentos extensos.
+- Capacidad multimodal: la model card menciona `llama-mtmd-cli`, pero advierte que no garantiza soporte de visión; no debe asumirse.
+- Datos de entrenamiento ausentes: se desconoce la composición del dataset, lo que impide evaluar sesgos y cobertura lingüística.
+- Popularidad y validación limitadas: 424 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de calidad.
+- Conversión con Unsloth: la cuantización Q8_0 es la única publicada; no hay versiones Q4 o Q5 para hardware más limitado.
+- Repositorio de 19,1 GB: el tamaño total puede deberse a archivos adicionales; verificar antes de descargar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nassimjp/Zawaboon3.5-9B-GGUF
-- Unsloth (herramienta de conversion): https://github.com/unslothai/unsloth
+- Hugging Face: https://huggingface.co/nassimjp/Zawaboon3.5-9B-GGUF
+- Unsloth (herramienta de conversión): https://github.com/unslothai/unsloth
+- llama.cpp (motor de inferencia): https://github.com/ggml-org/llama.cpp

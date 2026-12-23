@@ -5,7 +5,7 @@
   "author": "ibyteohdear",
   "url": "https://huggingface.co/ibyteohdear/Sulphur3-hybrid-vbvr-dmd-turbo-fl2va",
   "created_at": "2026-11-30T01:43:31.000Z",
-  "updated_at": "2026-12-22T04:10:40.000Z",
+  "updated_at": "2026-12-23T05:30:46.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-to-video",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5207,
+  "downloads_30d": 5233,
   "trending_score": 0,
   "parameters": 20111462920,
   "parameters_human": "20.11B",

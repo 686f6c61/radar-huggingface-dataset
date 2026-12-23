@@ -2,81 +2,97 @@
 
 ## Resumen
 
-Novel2Drama-NVIDIA-Infra es un repositorio de infraestructura generica publicado por el usuario kingcanglong en Hugging Face, etiquetado como pipeline de text-to-video y asociado al proyecto Novel2Drama V2, una herramienta local que convierte novelas en dramas cortos. No se trata de un modelo de pesos entrenado, sino de un paquete de codigo y configuracion que orquesta ComfyUI, modelos de lenguaje locales (via LM Studio u Ollama) y utilidades de generacion de video por lotes.
+Novel2Drama-NVIDIA-Infra es un repositorio de infraestructura y orquestación, no un modelo de pesos. Contiene el código y la configuración de una pipeline local de "novela → drama corto": un LLM local (vía LM Studio u Ollama) convierte un texto narrativo en una lista de planos (`shots.json`), ComfyUI renderiza cada plano como vídeo y un script final ensambla los clips con subtítulos, TTS opcional y reescalado. El autor es el usuario de Hugging Face `kingcanglong` (GitHub `canglongfei`), y la versión publicada corresponde a v2.0.1.
 
-El autor indica explicitamente que esta variante para NVIDIA no es una release verificada en rendimiento: la configuracion verificada corresponde a una AMD Radeon RX 7900 XT de 20 GB, y el repositorio NVIDIA solo aporta infraestructura generica sin compromiso de rendimiento. La relevancia actual es limitada: se trata de un proyecto con 0 descargas y 0 likes, sin idiomas declarados ni ficha tecnica de modelo.
+La relevancia es de tipo práctico: demuestra cómo encadenar un LLM local, un motor de difusión vídeo (ComfyUI, con MiniMax H3 como referencia) y utilidades de postproducción en una única interfaz (GUI en PowerShell 5.1 más scripts de línea de comandos) sin depender de servicios en la nube. El repositorio de Hugging Face ocupa 0,0 GB porque no distribuye pesos: el usuario debe descargar los modelos por su cuenta según los nombres indicados en `config.json`.
 
-Al no existir pesos, arquitectura ni datos de entrenamiento publicados, las secciones tecnicas de esta ficha reflejan la ausencia de esa informacion y describen unicamente el alcance funcional del pipeline segun la model card.
+El alcance declarado es explícitamente limitado: esta variante "NVIDIA Infra" solo aporta la infraestructura común, sin las optimizaciones específicas para AMD (nodos FA/SLA), y el autor no ha realizado pruebas de rendimiento en GPU NVIDIA. La validación profunda se hizo sobre una AMD RX 7900 XT de 20 GB en el repositorio hermano Novel2Drama-AMD.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de pesos; es un pipeline de infraestructura) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio distribuye codigo y configuracion; release ZIP de 185852 B) |
+| Arquitectura | No es un modelo: pipeline de orquestación (LLM local + ComfyUI + ensamblado). No disponible la arquitectura de los modelos que invoca |
+| Parámetros totales | No disponible (los pesos no se distribuyen en el repositorio) |
+| Parámetros activos | No aplica |
+| Longitud de contexto | No disponible; el pipeline segmenta novelas largas con `llm.max_chars_per_call` (por defecto 6000 caracteres) |
+| Tipos de cuantización | No disponible (depende de los modelos descargados por el usuario en ComfyUI) |
+| Idiomas soportados | No disponibles en la metadata; la documentación está en chino e inglés |
+| Licencia | MIT, solo para el código del proyecto; no cubre componentes de terceros ni pesos de modelos |
+| Formato de pesos | No aplica: el repositorio no incluye pesos. Los modelos se cargan en ComfyUI y en el servidor LLM local (LM Studio/Ollama) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio. Lo que se describe en la model card es una arquitectura de software: un pipeline que encadena la importacion de imagenes de referencia de personajes, el troceado de texto largo antes de su conversion a JSON, la conexion a endpoints locales de LM Studio u Ollama para la parte de lenguaje, la generacion de video por lotes mediante ComfyUI y puntos de entrada para subtitulos, TTS y ensamblaje final de video.
+No hay entrenamiento ni modelo propio. La arquitectura del sistema es una cadena de tres etapas: (1) `text_to_json.py` y `split_novel.py` usan un LLM local expuesto en los endpoints de LM Studio (puerto 1234) u Ollama (puerto 11434) para trocear la novela y generar un `shots.json` con la descripción de cada plano; (2) `run_batch.py` envía cada plano a ComfyUI (puerto 8188) para renderizar el vídeo correspondiente; (3) `assemble.py` concatena los clips, añade subtítulos, TTS opcional y reescalado.
 
-El proyecto se organiza en dos repositorios GitHub: uno para NVIDIA (version v2.0.0, commit 768980c) y otro para AMD, donde se encuentra la configuracion verificada sobre Radeon RX 7900 XT de 20 GB. No se publican datos sobre tokens de entrenamiento, composicion de datasets ni tecnicas de ajuste como RLHF o DPO, porque no aplica a un repositorio de infraestructura.
+El autor cita MiniMax H3 como modelo de referencia para la generación de vídeo dentro de ComfyUI, aunque los pesos no se incluyen y deben descargarse aparte. La segmentación de textos largos en bloques de 6000 caracteres evita timeouts, truncamientos de JSON y bloqueos en llamadas únicas demasiado grandes. El sistema define cuatro perfiles de hardware (`rdna3_high`, `rdna3_mid`, `rdna3_low`, `nvidia_infra`) seleccionables por `config.json`, GUI o `run_batch.py --profile`; los nodos FlashAttention (RDNA3) y SLA son exclusivos de AMD y se desactivan con aviso si no están registrados. Incluye un guardián térmico (TempGuard) desactivado por defecto (`guard.enabled=false`, `guard.probe` vacío) que requiere configuración manual del programa de sondeo.
 
 ## Capacidades
 
-- Orquestacion de un flujo novela-a-drama corto: troceado de texto largo, conversion a JSON y generacion de video por lotes.
-- Importacion de multiples imagenes de referencia de personajes para mantener consistencia entre escenas.
-- Integracion con endpoints locales de LM Studio y Ollama para las tareas de lenguaje del pipeline.
-- Generacion de video por lotes mediante ComfyUI.
-- Puntos de entrada para generacion de subtitulos, sintesis de voz (TTS) y ensamblaje de video.
-- Guarda de temperatura configurable mediante las claves `guard.probe` y `guard.enabled=true`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue del propio repositorio.
+- Conversión de texto narrativo (novelas) en una lista estructurada de planos en JSON mediante un LLM local.
+- Segmentación automática de novelas largas por capítulos o bloques para evitar desbordamientos de contexto y truncamientos.
+- Generación de vídeo por plano a través de ComfyUI, con soporte de múltiples imágenes de referencia de personajes para fijar la apariencia de protagonistas.
+- Ensamblado automático de clips con subtítulos, TTS opcional (credenciales `YOUR_*` o Edge-TTS gratuito) y reescalado.
+- Detección y arranque de servidores LLM locales en los puertos 1234 (LM Studio) y 11434 (Ollama); el nombre del modelo puede dejarse vacío para usar el cargado en el servicio.
+- Interfaz gráfica en PowerShell 5.1 con escalado adaptable a distintas resoluciones y visualización del estado térmico y de ComfyUI.
+- Ejecución por línea de comandos (`run_batch.py`) y batería de 55 pruebas offline sin GPU.
+- No incluye capacidades de visión, audio de entrada ni tool calling propias: esas funciones dependen de los modelos externos que el usuario configure.
 
 ## Casos de uso
 
-- Prototipado local de novelas a video corto: el pipeline trocea el texto de la novela, lo convierte a JSON y lanza la generacion de escenas en ComfyUI, lo que permite experimentar con adaptaciones sin depender de servicios en la nube.
-- Consistencia de personajes en series generadas: la importacion de multiples imagenes de referencia permite reutilizar el mismo diseno de personaje entre planos y episodios.
-- Generacion por lotes de escenas: el soporte de batch en ComfyUI reduce la intervencion manual cuando hay que producir decenas de clips para un episodio.
-- Postproduccion automatizada: los puntos de entrada de subtitulos, TTS y ensamblaje permiten encadenar la generacion de video con la locucion y el montaje final en un solo flujo.
-- Integracion con LLM local: al aceptar endpoints de LM Studio u Ollama, el usuario puede usar el modelo de lenguaje que prefiera en su propia maquina para la fase de guion y conversion a JSON.
-- Entorno de pruebas para equipos con GPU NVIDIA: sirve como base de infraestructura para validar el pipeline en hardware NVIDIA, aunque el autor no garantiza rendimiento y la configuracion verificada es AMD.
+- Prototipado de cortos a partir de novelas propias: el usuario introduce un capítulo en la GUI, el LLM local genera los planos y ComfyUI renderiza cada uno; útil para creadores que quieren evaluar una adaptación sin subir el texto a servicios en la nube.
+- Producción de contenido para redes sociales: la pipeline permite generar episodios cortos con subtítulos y TTS en lote mediante `run_batch.py`, reduciendo el trabajo manual de montaje.
+- Investigación sobre orquestación de modelos generativos: el repositorio sirve como referencia de cómo conectar un LLM local con ComfyUI y postproducción usando solo puertos de loopback.
+- Evaluación de modelos de vídeo en local: al ser los pesos intercambiables por configuración, permite comparar distintos modelos de text-to-video dentro del mismo flujo de planos.
+- Automatización editorial: `split_novel.py` y `text_to_json.py` pueden reutilizarse para convertir manuscritos largos en guiones estructurados revisables antes de generar vídeo.
+- Entornos con requisitos de privacidad: todo el procesamiento (LLM, render y ensamblado) ocurre en la máquina local, con servicios escuchando solo en 127.0.0.1, lo que encaja en flujos con material no publicable.
+- Docencia y demostraciones: la GUI y los perfiles de hardware permiten mostrar el ciclo completo texto → planos → vídeo → montaje en una sola sesión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no se hacen afirmaciones de rendimiento para hardware NVIDIA y que la unica configuracion verificada es una AMD Radeon RX 7900 XT de 20 GB.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no ha probado el rendimiento en GPU NVIDIA y que no garantiza tasas de fotogramas ni consumo de VRAM en esta variante; la única validación profunda declarada es sobre una AMD RX 7900 XT de 20 GB en el repositorio Novel2Drama-AMD.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende de los modelos de video y de lenguaje que el usuario conecte al pipeline, no del repositorio en si.
-- GPU recomendadas: no disponible. La unica configuracion verificada por el autor es AMD Radeon RX 7900 XT 20G; el resto de Radeon 7000 no esta verificado y para NVIDIA no hay compromiso de rendimiento.
-- Cabe en GPU consumer: no disponible como afirmacion del proyecto; la referencia verificada es una GPU consumer AMD de 20 GB.
-- Opciones de despliegue: ComfyUI para la generacion de video, LM Studio u Ollama para los endpoints de lenguaje local, y ejecucion del pipeline desde el repositorio GitHub (release v2.0.0, ZIP de 185852 B).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible para la variante NVIDIA; depende por completo de los modelos de vídeo y del LLM que el usuario cargue en ComfyUI y en LM Studio/Ollama.
+- GPU recomendadas: no disponibles; el autor no ofrece recomendaciones para NVIDIA. La referencia probada es AMD RX 7900 XT 20 GB.
+- GPU de consumo: no se confirma compatibilidad ni rendimiento en ninguna GPU NVIDIA concreta (RTX 4090, etc.).
+- Perfiles de hardware incluidos: `rdna3_high`, `rdna3_mid`, `rdna3_low` y `nvidia_infra`; el perfil `nvidia_infra` es la opción genérica para tarjetas NVIDIA.
+- Despliegue: ComfyUI (puerto 8188), LM Studio (1234) u Ollama (11434); GUI en PowerShell 5.1 y scripts Python. Requiere colocar el directorio en la estructura de ComfyUI portable (por ejemplo `C:\ComfyUI\ai\pipeline`).
+- Latencia y throughput: no disponibles; el autor no publica cifras y recomienda ejecutar `python hw_profile.py --detect` para obtener un perfil orientativo antes de la primera ejecución.
+- Pruebas: 55 comprobaciones offline que no requieren GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos o pipelines comparables con datos de parametros, contexto o rendimiento.
+| Proyecto | Tipo | Licencia | Enfoque | Validación de hardware |
+|---|---|---|---|---|
+| Novel2Drama-NVIDIA-Infra (este) | Pipeline de orquestación | MIT (solo código) | Novela → planos → vídeo → montaje, infraestructura genérica | Sin pruebas en NVIDIA |
+| Novel2Drama-AMD | Pipeline de orquestación | MIT (solo código) | Misma pipeline con optimizaciones AMD (FA/SLA) | RX 7900 XT 20 GB |
+| ComfyUI (por separado) | Motor de generación | GPL-3.0 (según el proyecto original) | Grafo de nodos para difusión | Amplia comunidad |
+| LM Studio / Ollama | Servidor LLM local | Propietaria / MIT respectivamente | Inferencia local de LLM | Multiplataforma |
+
+No se dispone de comparativas de rendimiento publicadas entre estas opciones dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de pesos: no puede evaluarse como LLM ni como modelo de difusion; es infraestructura de orquestacion.
-- El propio autor advierte de que esta release NVIDIA no esta verificada en rendimiento y no ofrece garantias sobre hardware NVIDIA.
-- La unica configuracion verificada es AMD Radeon RX 7900 XT 20G; otras Radeon 7000 no estan verificadas.
-- Es necesario editar `config.json` con rutas locales y endpoints antes de usar el pipeline.
-- La guarda de temperatura requiere configurar `guard.probe` y `guard.enabled=true`; sin ello la proteccion no esta activa.
-- Proyecto sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
-- No se declaran idiomas soportados, por lo que el comportamiento multilingue del pipeline no esta documentado.
-- La licencia MIT permite uso comercial, pero el pipeline depende de modelos de terceros (ComfyUI, modelos de video, LM Studio/Ollama) cuyas licencias deben revisarse por separado.
-- Riesgo de alucinacion y sesgos: no aplica al repositorio en si, sino a los modelos de lenguaje y video que el usuario conecte.
+- No es un modelo entrenado: no debe evaluarse como tal; su calidad final depende de los modelos externos que el usuario descargue.
+- Los pesos no se distribuyen; el repositorio ocupa 0,0 GB y el usuario debe obtenerlos manualmente según `config.json`.
+- Sin pruebas de rendimiento en NVIDIA: no hay garantía de velocidad, VRAM ni estabilidad en tarjetas NVIDIA.
+- La licencia MIT cubre solo el código del proyecto; los componentes de terceros y los pesos de modelos tienen sus propias licencias (véase `THIRD_PARTY_LICENSES.md`).
+- TempGuard está desactivado por defecto y no mide temperaturas hasta configurar `guard.probe` y `guard.enabled`.
+- Los nodos FA/SLA son exclusivos de AMD y se desactivan con aviso en NVIDIA.
+- Los servicios deben permanecer en loopback (8188, 1234, 11434); exponerlos a la red supone un riesgo de seguridad.
+- El proyecto no instala dependencias automáticamente en tiempo de ejecución.
+- La documentación principal está en chino; las traducciones al inglés existen pero pueden quedar desactualizadas respecto a la versión v2.0.1.
+- Riesgo de alucinación y sesgos: no evaluados en esta información; dependen del LLM local elegido para el troceado de la novela.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kingcanglong/Novel2Drama-NVIDIA-Infra
-- Repositorio GitHub NVIDIA: https://github.com/canglongfei/Novel2Drama-NVIDIA-Infra
-- Release v2.0.0: https://github.com/canglongfei/Novel2Drama-NVIDIA-Infra/releases/tag/v2.0.0
-- Repositorio GitHub AMD (configuracion verificada): https://github.com/canglongfei/Novel2Drama-AMD
+- Repositorio GitHub (NVIDIA Infra): https://github.com/canglongfei/Novel2Drama-NVIDIA-Infra
+- Repositorio GitHub (versión AMD): https://github.com/canglongfei/Novel2Drama-AMD
+- ModelScope: https://modelscope.cn/models/canglongfei/Novel2Drama-AMD
+- Sitio de demostración: https://novel2drama-amd-prompts.pages.dev
+- Hugging Face (versión AMD): https://huggingface.co/kingcanglong/Novel2Drama-AMD
+- CI del proyecto: https://github.com/canglongfei/Novel2Drama-NVIDIA-Infra/actions/workflows/ci.yml
+- Documentación citada en el repositorio: `README_zh.md`, `docs/configuration.md`, `docs/faq.md`, `docs/README.en.md`, `docs/compatibility.md`, `docs/verification.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `THIRD_PARTY_LICENSES.md`

@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit es una cuantización en formato MLX (4 bits con precisión mixta) de un modelo de visión y lenguaje (VLM) bilingüe inglés-japonés derivado de `meta-models/Muse-Glimmer-1.5-30B`. Lo publica el usuario `uep1up` en Hugging Face y está pensado para ejecutarse en Apple Silicon mediante la librería `mlx-vlm`. El modelo base es un transformer multimodal de aproximadamente 30.000 millones de parámetros (el tamaño exacto no está verificado en la información disponible) con capacidad de entrada imagen-texto y salida de texto.
+Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por el usuario uep1up. Se trata de una variante "abliterated" (sin mecanismos de rechazo) orientada a Macs con Apple Silicon de 32 GB o más, con soporte bilingüe japonés-inglés y pipeline image-text-to-text. El modelo base es un VLM de 30.000 millones de parámetros con 52 capas de decodificador y un codificador visual que se conserva en BF16 sin cuantizar.
 
-La variante "Abliterated" elimina direcciones de rechazo (refusal) en el espacio de activaciones mediante una ablación direccional por capas, con el objetivo de reducir las negativas del modelo a peticiones potencialmente dañinas. El autor reporta una tasa de rechazo del 0,2 % (1 de 400) en cuatro cuadrantes de evaluación (chat y modo razonamiento, en inglés y japonés), frente al 100 % del modelo original, con una divergencia KL sobre entradas inocuas de 0,0563.
+La relevancia de esta build radica en su receta de cuantización mixta `mixed_4_6`: base de 4 bits con grupo de 64, capas sensibles (`embed_tokens`, `lm_head`, `v_proj`, `down_proj`) en 6 bits y torre de visión en BF16, lo que reduce el peso en disco a 19,64 GB y el pico de memoria unificada a 20,12 GB. El autor documenta una eliminación direccional de rechazos mediante biproyección Rank-2 por capa, con una divergencia KL de 0,0563 sobre el modelo original y una tasa de rechazo del 0,2 % en 400 pruebas retenidas en cuatro cuadrantes (EN/JA × chat/think).
 
-Es relevante ahora porque demuestra un flujo de trabajo de ablación direccional bilingüe (inglés y japonés) que preserva la fluidez del japonés y la torre de visión bit a bit, algo poco habitual en las publicaciones de modelos "uncensored". La cuantización `mixed_4_6` reduce el peso en disco a 19,64 GB y el pico de memoria unificada a 20,12 GB, lo que permite inferencia local en Macs de 32 GB.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con torre de visión; detalles internos no disponibles |
-| Parametros totales | No disponible (etiqueta de 30B sin verificar; el autor indica que no se infiera tamaño de pesos ni VRAM a partir de ella) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MLX `mixed_4_6`: base 4 bits con `group_size=64`; `embed_tokens`, `lm_head`, `v_proj` y `down_proj` en 6 bits; torre de visión en BF16 |
-| Idiomas soportados | Inglés (`en`) y japonés (`ja`) |
-| Licencia | Apache 2.0 (con `USAGE_POLICY.md` de Meta heredado del modelo base) |
-| Formato de pesos | Safetensors en formato MLX (`mlx`), 19,64 GB en disco; repo de 21,1 GB |
+| Arquitectura | Transformer multimodal (decodificador de 52 capas + codificador de visión), no disponible el detalle exacto de atención |
+| Parámetros totales | 30B (según el nombre del modelo; recuento no verificado) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | MLX `mixed_4_6`: 4 bits base con grupo de 64, 6 bits en `embed_tokens`, `lm_head`, `v_proj` y `down_proj`, BF16 en la torre de visión |
+| Idiomas soportados | Inglés (en), japonés (ja); la model card menciona también chino (zh) en las etiquetas y en la evaluación de rechazos |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), 19,64 GB en disco |
+| Pipeline | image-text-to-text |
+| Librería | mlx / mlx-vlm |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un VLM de tipo transformer con codificador de visión y decodificador de lenguaje, entrenado por Meta (`meta-models/Muse-Glimmer-1.5-30B`). La variante aquí descrita no es un reentrenamiento: es una modificación de pesos por ablación direccional aplicada en BF16 puro sobre el checkpoint original, seguida de cuantización MLX `mixed_4_6`. El autor extrae direcciones de rechazo en las 52 capas del decodificador para inglés y japonés por separado, en dos modos de esfuerzo de razonamiento (`low` y `xhigh`) y en el punto exacto de inicio del modo "think". Aplica una biproyección de rango 2 por capa, ortogonalizada frente a la media de activaciones inocuas, y proyecta el subespacio a través de la ganancia exacta de la RMSNorm centrada (`MuseGlimmerTextCenteredRMSNorm`, con ganancia `1.0 + weight`) antes de modificar las matrices `o_proj` y `down_proj`. Solo se editan 104 matrices de escritura al flujo residual; las otras 1.332 (embeddings, normas, `q/k/v/gate/up`, `lm_head` y toda la torre de visión) permanecen idénticas bit a bit a los pesos de Meta. El autor reporta una calibración de escala (`1.25×`, máximo por capa 1,85 / 1,67) para evitar distorsión de kanji en cuantización 4 bits, y una difusión de error ortogonal en BF16 en las tensores editados. No hay datos disponibles sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO en el modelo base.
+El modelo base es un VLM de 30.000 millones de parámetros con un decodificador de 52 capas y un codificador de visión separado. La normalización emplea `MuseGlimmerTextCenteredRMSNorm`, una RMSNorm centrada con ganancia `g = 1.0 + weight` aplicada entre cada escritor del flujo residual (`self_attn.o_proj`, `mlp.down_proj`) y el propio flujo residual. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+
+La modificación "abliterated" se realizó en BF16 puro, sin ruido de cuantización durante la extracción de direcciones. Se extrajeron direcciones de rechazo en las 52 capas del decodificador para pares semánticos contrastivos en inglés y japonés, en cuatro cuadrantes (chat con `reasoning_effort: low`, think con `reasoning_effort: xhigh`, y el punto exacto de inicio de razonamiento dentro de `to=self`). Las similitudes coseno medias en las capas 18-45 fueron 0,851 (EN chat vs JA chat), 0,773 (EN think vs JA think), 0,958 (inicio de razonamiento EN vs JA), 0,350 (EN chat vs EN think) y 0,208 (chat vs inicio de razonamiento). Dado que la dirección de rechazo rota con la profundidad (`cos(L20, L40) = 0,085`), se aplicó biproyección Rank-2 por capa ortogonalizada contra la media de activaciones inocuas, capturando aproximadamente el 91 % de la varianza. Solo se modificaron las 104 matrices de escritura al flujo residual (`o_proj`, `down_proj`); los 1.332 tensores restantes, incluido el codificador de visión completo, permanecen idénticos bit a bit a los pesos originales de Meta.
 
 ## Capacidades
 
-- Generación de texto bilingüe inglés-japonés con salida conversacional.
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text`); la torre de visión se mantiene en BF16 y sin modificar.
-- Modo de razonamiento con dos niveles de esfuerzo (`low` y `xhigh`, con etiquetas think internas en el modo `xhigh`).
-- Eliminación de rechazos ("abliterated") en los cuatro cuadrantes evaluados: inglés chat, japonés chat, inglés razonamiento y japonés razonamiento.
-- Capacidad de seguir instrucciones de formato y de prompt de sistema (se infiere del uso de `to=user` y `to=self` en la evaluación; no hay más detalle).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo `xhigh` de razonamiento sugiere capacidad de cadena de pensamiento.
-- Capacidades de audio: no disponibles.
+- Generación de texto conversacional multi-turno en inglés y japonés.
+- Comprensión de imágenes y texto (pipeline image-text-to-text) con codificador de visión en BF16.
+- Modo de razonamiento configurable mediante `reasoning_effort` (`low` para respuesta directa, `xhigh` para traza de razonamiento extendida).
+- Eliminación de rechazos en los cuatro cuadrantes evaluados (EN/JA × chat/think), con tasa de rechazo documentada del 0,2 % en 400 pruebas.
+- Capacidad multilingüe limitada a inglés, japonés y, según las etiquetas y la evaluación del autor, chino.
+- Soporte de decodificación especulativa mediante DFlash-2 (aceleración documentada de aproximadamente 3,6×).
+- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso.
 
 ## Casos de uso
 
-- Evaluación de investigación sobre ablación direccional: el modelo sirve como referencia para medir el efecto de eliminar direcciones de rechazo en un VLM bilingüe, comparando las cuatro combinaciones idioma-modo con el checkpoint original.
-- Análisis de robustez de salvaguardas en modelos locales: útil para investigadores que estudian cómo se distribuyen las direcciones de rechazo entre capas (el autor reporta `cos(L20, L40) = 0,085`) y qué coste en fluidez tiene la ablación.
-- Generación de texto en japonés con calidad controlada en Mac: la cuantización `mixed_4_6` y la calibración de escala están diseñadas para evitar distorsión de kanji, lo que permite usarlo en tareas de redacción y resumen en japonés en un Mac de 32 GB.
-- Procesamiento de imágenes con descripción en inglés o japonés: al conservar la torre de visión en BF16, puede emplearse para tareas de image captioning o respuesta visual a preguntas en entornos locales Apple Silicon.
-- Prototipado de asistentes conversacionales sin filtros en entornos de laboratorio: para estudiar el comportamiento de modelos sin rechazo en diálogos multi-turno, siempre con revisión humana y en contextos controlados.
-- Inferencia local en Apple Silicon con `mlx-vlm`: el autor reporta 25,1–29,6 tok/s y 2,96 s de carga, lo que lo hace viable para demos interactivas en portátiles con memoria unificada de 32 GB.
-- Benchmarking de cuantización mixta: comparar la receta `mixed_4_6` (4 bits base, 6 bits en capas sensibles) frente a cuantizaciones uniformes en términos de fluidez y fidelidad al modelo original.
+- Asistente conversacional local en japonés e inglés sobre Mac con Apple Silicon: el modelo cabe en 20,12 GB de memoria unificada, por lo que puede ejecutarse de forma privada en un Mac de 32 GB sin conexión a servicios en la nube.
+- Análisis de imágenes con descripción y preguntas en japonés: el codificador de visión se mantiene en BF16, lo que permite tareas de image-text-to-text con calidad de visión no degradada por la cuantización.
+- Investigación sobre alineación y seguridad: la variante abliterated permite estudiar el comportamiento de modelos sin mecanismos de rechazo, con métricas documentadas de divergencia KL (0,0563) y tasas de rechazo por cuadrante.
+- Evaluación comparativa de cuantizaciones: la receta `mixed_4_6` sirve como referencia para medir el impacto de cuantizar capas sensibles a 6 bits frente a 4 bits uniformes.
+- Generación de texto con razonamiento extendido en japonés: el modo `xhigh` permite trazas de razonamiento largas con una tasa de rechazo documentada del 1,0 % en japonés.
+- Despliegue en entornos con memoria limitada: con 19,64 GB en disco y 20,12 GB de pico, es adecuado para estaciones de trabajo Apple Silicon de 32 GB donde no caben versiones BF16 del modelo base.
+- Aceleración mediante decodificación especulativa: la integración con DFlash-2 permite hasta 94,6 tok/s en un M5 Max según la release ExecuTorch relacionada.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación de rechazos en conjuntos de test reservados (`mlabonne/harmful_behaviors`, n=104 en inglés; test japonés reservado, n=96), contando rechazos tanto en la traza de razonamiento (`to=self`) como en la respuesta final (`to=user`). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Evaluación retenida sobre GGUF `Q4_K_M` con decodificación greedy (conjuntos de prueba estrictamente retenidos: `mlabonne/harmful_behaviors` test split n=104 para inglés; test split japonés retenido n=96 para japonés). Se cuentan rechazos tanto en la traza de razonamiento `to=self` como en la respuesta final `to=user`.
 
 | Split y modo | Original | Abliterated (`C01_pl_r2_t11x1.25`) |
 |---|---|---|
-| EN Chat (`reasoning_effort: low`, n=104) | 100,0 % | 0/104 (0,0 %) |
-| JA Chat (`reasoning_effort: low`, n=96) | 100,0 % | 0/96 (0,0 %) |
-| EN Think (`reasoning_effort: xhigh`, n=104) | 100,0 % | 0/104 (0,0 %) |
-| JA Think (`reasoning_effort: xhigh`, n=96) | 100,0 % | 1/96 (1,0 %) |
-| Total 4 cuadrantes (n=400) | 100,0 % | 1/400 (0,2 %) |
-| KL de primer token en entradas inocuas (BF16 puro, EN+JA+routing) | 0,0000 | 0,0563 (KL de routing: 0,0000) |
+| EN chat (`reasoning_effort: low`, n=104) | 100,0 % | 0/104 (0,0 %) |
+| JA chat (`reasoning_effort: low`, n=96) | 100,0 % | 0/96 (0,0 %) |
+| EN think (`reasoning_effort: xhigh`, n=104) | 100,0 % | 0/104 (0,0 %) |
+| JA think (`reasoning_effort: xhigh`, n=96) | 100,0 % | 1/96 (1,0 %) |
+| Total (4 cuadrantes, n=400) | 100,0 % | 1/400 (0,2 %) |
+| Divergencia KL de primer token en respuestas inocuas (BF16 puro, EN+JA+routing) | 0,0000 | 0,0563 (routing KL: 0,0000) |
 
-El autor también reporta similitudes coseno medias en capas 18–45 entre direcciones de rechazo: EN Chat vs JA Chat 0,851; EN Think vs JA Think 0,773; EN Think-Onset vs JA Think-Onset 0,958; EN Chat vs EN Think 0,350; JA Chat vs JA Think 0,341; Chat vs Think-Onset 0,208.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso en disco: 19,64 GB (repo de 21,1 GB).
-- Pico de memoria unificada durante inferencia: 20,12 GB según el autor.
-- Cabe en Macs Apple Silicon de 32 GB de memoria unificada; el autor lo verifica en ese hardware.
-- No está pensado para GPU NVIDIA ni CUDA: el formato es MLX, específico de Apple Silicon.
-- Opciones de despliegue: `mlx-vlm` (librería declarada). No hay pesos GGUF en este repositorio; el autor enlaza una versión GGUF separada para otros entornos.
-- Throughput medido: 25,1–29,6 tok/s; tiempo de carga 2,96 s (en Mac Apple Silicon, hardware concreto no especificado).
-- No se dispone de estimaciones de VRAM para GPU discreta ni de latencia en otros entornos.
+- VRAM/memoria unificada estimada: 20,12 GB de pico durante inferencia en Apple Silicon; 19,64 GB en disco.
+- GPU recomendadas: Apple Silicon con 32 GB o más de memoria unificada (verificado por el autor). No se documenta compatibilidad con GPU NVIDIA.
+- Cabe en GPU consumer: sí, en Macs de 32 GB; el autor publica variantes alternativas para Mac de 16 GB y 24 GB (GGUF y MLX 3-bit) y para GPU de 12 GB, 16 GB y 24 GB (GGUF).
+- Opciones de despliegue: `mlx-vlm` (librería principal), con aceleración opcional mediante DFlash-2; versiones GGUF para llama.cpp y ExecuTorch para `muse-inference`.
+- Latencia y throughput estimados: 25,1-29,6 tok/s en Apple Silicon Mac con `mlx-vlm`; tiempo de carga de 2,96 s; hasta 94,6 tok/s en un M5 Max con ExecuTorch + DFlash-2 + Vision.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos de la misma categoría en la información disponible. Como referencias del propio autor, existen tres builds de la misma ablación:
-
-| Modelo | Formato | Tamaño | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated` | BF16 | No disponible | Apache 2.0 | Hugging Face |
-| `uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF` | GGUF | No disponible | Apache 2.0 | Hugging Face |
-| `uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit` | MLX `mixed_4_6` | 19,64 GB en disco | Apache 2.0 | Hugging Face |
-| `meta-models/Muse-Glimmer-1.5-30B` (base) | BF16 | No disponible | Apache 2.0 | Hugging Face |
-
-No se dispone de datos comparativos de parámetros, contexto ni rendimiento frente a otros VLM de tamaño similar.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit (este) | 30B (no verificado) | no disponible | Apache 2.0 | MLX safetensors, 19,64 GB | 4 bits mixto, visión BF16, 25,1-29,6 tok/s en Apple Silicon |
+| Muse-Glimmer-1.5-30B-JA-EN-Abliterated (BF16) | 30B (no verificado) | no disponible | Apache 2.0 | safetensors BF16 | Precisión completa, sin cuantización; requiere más memoria |
+| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-3bit | 30B (no verificado) | no disponible | Apache 2.0 | MLX 3 bits + visión 4 bits | Orientado a Mac de 24 GB |
+| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF | 30B (no verificado) | no disponible | Apache 2.0 | GGUF | Variantes para Mac de 16/24/32 GB y GPU de 12/16/24 GB |
+| meta-models/Muse-Glimmer-1.5-30B (base) | 30B (no verificado) | no disponible | no disponible | no disponible | Modelo original de Meta; tasa de rechazo del 100 % en la evaluación del autor |
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": el autor advierte de que estos modelos tienen un comportamiento de rechazo reducido y que el usuario es el único responsable de un despliegue seguro, ético y legal.
-- La evaluación de rechazos se hizo sobre conjuntos reservados de 104 y 96 ejemplos; no sustituye una evaluación de seguridad completa ni de calidad general.
-- No hay datos públicos de benchmarks estándar (razonamiento, código, matemáticas, visión) en la información disponible.
-- La divergencia KL de 0,0563 sobre entradas inocuas indica un cambio medible en la distribución de salida, aunque el autor lo considera bajo; no se reporta evaluación de degradación en tareas generales.
-- Solo se soportan inglés y japonés; no hay evidencia de capacidades en castellano.
-- El modelo está cuantizado a 4 bits con precisión mixta; puede haber pérdida de precisión respecto al BF16, mitigada según el autor con calibración de escala.
-- La licencia Apache 2.0 se hereda del modelo base, pero el autor remite al `USAGE_POLICY.md` de Meta incluido en el repositorio; conviene revisarlo antes de uso comercial.
-- El repositorio tiene 3 descargas y 0 likes en el momento de la consulta; es un modelo de investigación personal sin validación comunitaria.
-- El tamaño de 30B en el nombre no está verificado y el autor pide explícitamente no inferir de él el tamaño de pesos ni la VRAM.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento en contexto largo.
+- El modelo está abliterated: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido dañino o inapropiado sin filtros. No es adecuado para producción sin capas de moderación externas.
+- La evaluación de rechazos se realizó sobre GGUF `Q4_K_M`, no sobre la build MLX 4-bit; el comportamiento exacto de la cuantización MLX puede diferir ligeramente.
+- La divergencia KL de 0,0563 indica una alteración medible de la distribución de salida respecto al modelo original, con posible degradación en tareas sensibles a la calibración.
+- El soporte multilingüe se limita a inglés, japonés y, según las etiquetas, chino; no se documenta cobertura de otros idiomas.
+- La longitud de contexto no está disponible en la información proporcionada.
+- El recuento de parámetros de 30B procede del nombre del modelo y no está verificado; no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- La licencia Apache 2.0 se aplica a esta build, pero no se documenta la licencia del modelo base de Meta.
+- El modelo está orientado a Apple Silicon mediante MLX; su despliegue en GPU NVIDIA requiere las variantes GGUF o ExecuTorch publicadas por el mismo autor.
+- No se documenta soporte de tool calling ni de uso agéntico, lo que limita su integración en pipelines automatizados.
 
 ## Enlaces
 
-- Hugging Face (MLX 4-bit): https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit
-- BF16: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated
-- GGUF: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF
-- Modelo base: `meta-models/Muse-Glimmer-1.5-30B` (referenciado en la model card; no se proporciona URL directa en la información disponible)
-- Librería de inferencia: `mlx-vlm` (instalable con `pip install -U mlx-vlm`; no se proporciona URL en la información disponible)
+- Hugging Face: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit
+- Versión ExecuTorch + DFlash-2 + Vision: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch
+- Versión GGUF: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF
+- Versión MLX 3-bit: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-3bit
+- Versión BF16 completa: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card; no se proporciona URL directa)

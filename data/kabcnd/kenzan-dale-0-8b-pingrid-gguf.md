@@ -2,99 +2,85 @@
 
 ## Resumen
 
-Kenzan-Dale-0.8B-PinGrid-GGUF es un conjunto de cuantizaciones GGUF de precision mixta (denominadas PinGrid) del modelo `manuelgscom/dale-0.8b`, un especialista de 0,8 mil millones de parametros en la conversion de lenguaje natural a Bash, con soporte para espanol e ingles. Lo publica el usuario kabcnd y esta pensado para inferencia rapida en CPU y en GPU de Apple (Metal), asi como en dispositivos de borde con presupuesto de memoria muy ajustado.
+Kenzan-Dale-0.8B-PinGrid-GGUF es una cuantizacion en formato GGUF del modelo base manuelgscom/dale-0.8b, publicada por el usuario kabcnd. Se trata de un modelo de generacion de texto de aproximadamente 752 millones de parametros, orientado a entornos de borde (edge) y a tareas de linea de comandos en Linux, con soporte declarado para bash y CLI. La ficha del repositorio lo etiqueta como compatible con Qwen3.5 y con la tecnologia PinGrid, aunque no se detalla en la informacion disponible en que consiste dicha tecnologia ni su relacion exacta con Qwen3.5.
 
-El modelo base deriva de la familia Qwen3.5 y esta afinado para respetar un contrato JSON estructural: dada una peticion en lenguaje natural, devuelve un comando Bash valido o una respuesta de rechazo/indecision segun el esquema v2 de `dale-0.8b`. La aportacion de esta publicacion no es el modelo en si, sino el proceso de cuantizacion: un imatrix de importancia calibrado sobre 409 fragmentos del dominio y anclas de alta precision que preservan las proyecciones de alta curtosis, de modo que las versiones Q4_K_M y Q3_K_M igualan o casi igualan la fidelidad semantica del BF16 original con un tamano notablemente menor.
+El modelo esta disponible en espanol e ingles, se distribuye bajo licencia mitnc-1.0 (una variante de licencia MIT con condiciones adicionales no detalladas en los metadatos) y su acceso esta restringido: requiere aceptar condiciones en Hugging Face antes de la descarga. El repositorio ocupa 2,6 GB e incluye pesos cuantizados con la tecnica imatrix, lo que sugiere cuantizaciones de baja precision optimizadas para inferencia local.
 
-Con 752.393.024 parametros reales (segun safetensors) y un repositorio de 2,6 GB que agrupa varias builds, la ficha resulta relevante para quien necesite un asistente CLI de bajo coste ejecutable en portatiles modestos o en placas ARM, sin renunciar a la adherencia al contrato JSON que exigen los pipelines automatizados.
+Su relevancia actual radica en que ofrece un modelo pequeno (sub-1000M) cuantizado para ejecucion en hardware modesto, con enfasis en generacion conversacional y uso en terminal. No obstante, la informacion publica disponible es limitada: no se han publicado resultados de benchmarks, detalles de arquitectura ni datos de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5), segun la model card |
-| Parametros totales | 752.393.024 |
+| Arquitectura | no disponible (etiquetado como compatible con Qwen3.5; arquitectura concreta no especificada) |
+| Parametros totales | 752.393.024 (~0,75B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 2048 tokens (valor usado en el ejemplo de `llama-server` de la model card; no se declara un maximo oficial) |
-| Tipos de cuantizacion | BF16 (referencia), Q4_K_M, Q3_K_M, Q3_K_S, Q2_K (todas las builds PinGrid con imatrix) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con imatrix (niveles concretos de cuantizacion no disponibles) |
 | Idiomas soportados | es, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | mitnc-1.0 (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | GGUF (repositorio de 2,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Qwen3.5 con 752 millones de parametros, afinado por manuelgscom como especialista en traduccion de lenguaje natural a Bash para espanol e ingles. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esa informacion no esta disponible en la documentacion proporcionada.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Los metadatos lo asocian al modelo base manuelgscom/dale-0.8b y lo etiquetan con "qwen3.5", lo que sugiere una arquitectura de tipo transformer derivada o compatible con la familia Qwen, pero no se confirma explicitamente ni se detallan capas, atencion, ni mecanismos concretos.
 
-La innovacion tecnica de esta publicacion reside en el pipeline de cuantizacion. Se emplea la herramienta `llama-clover` de Prism ML para generar builds de precision mixta con anclas de alta precision (PinGrid), apoyadas en un imatrix de importancia calibrado sobre 409 fragmentos del dominio. El objetivo declarado es preservar la fidelidad de las proyecciones de alta curtosis y mantener la adherencia al contrato JSON estructural. Todas las builds usan kernels K-quant estandar (Q4_K, Q3_K, Q2_K), lo que garantiza compatibilidad con llama.cpp en CPU y GPU sin kernels personalizados.
+Tampoco hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La unica innovacion tecnica documentada en los metadatos es el uso de cuantizacion con imatrix (matriz de importancia) para generar los pesos GGUF, una tecnica que mejora la calidad de las cuantizaciones de baja precision al ponderar los canales segun su importancia. Se menciona tambien "PinGrid" en el nombre y en las etiquetas, sin descripcion disponible de que implica.
 
 ## Capacidades
 
-- Generacion de comandos Bash a partir de instrucciones en lenguaje natural, con salida estructurada en JSON conforme al contrato v2 de `dale-0.8b`.
-- Clasificacion de la peticion en tres categorias: comando (`command`), rechazo (`refuse`) e indecision (`unsure`).
-- Generacion de texto conversacional basica en espanol e ingles.
-- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta orientado a una unica traduccion por turno.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Soporte declarado para tareas de bash y linea de comandos (CLI) en Linux.
 - Capacidades multilingues limitadas a espanol e ingles.
-- Capacidades especiales: no se declara modo de razonamiento extendido, vision ni audio. La model card menciona etiquetas think como parte de la herencia de Qwen3.5, pero no se documenta su comportamiento en este afinamiento.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere integracion con APIs de inferencia.
+- No se documentan capacidades de vision, audio, tool calling, agentes o modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de terminal integrado: el modelo traduce una peticion en lenguaje natural a un comando Bash listo para ejecutar, con salida JSON validable, lo que permite insertarlo en un shell interactivo o en un plugin de editor sin post-procesado fragil.
-- Automatizacion de scripts en CI/CD: dado que mantiene el 100% de JSON valido en Q4_K_M y Q3_K_M sobre 471 casos, puede generar fragmentos de shell en pipelines con validacion estricta del esquema antes de ejecutar.
-- Herramienta de ayuda en sistemas embebidos y dispositivos de borde: con builds de 421 a 496 MB, cabe en placas ARM y en Mac con 16 GB de RAM unificada, ofreciendo asistencia CLI offline sin dependencia de la nube.
-- Filtrado y clasificacion de peticiones peligrosas: la categoria `refuse` (101 de los 471 casos de test) permite usar el modelo como primera barrera para descartar instrucciones que no deberian convertirse en comandos.
-- Formacion y demos docentes: su tamano reducido y su velocidad (144-158 t/s en Apple Silicon con 4 hilos) lo hacen adecuado para talleres sobre cuantizacion, imatrix y despliegue de LLM en local.
-- Prototipado de agentes de automatizacion de bajo coste: sirve como capa de traduccion NL a comando dentro de un orquestador mayor, donde el razonamiento complejo se delega a un modelo de mayor tamano.
+- Asistente de terminal en Linux: el modelo puede integrarse en herramientas CLI para generar y explicar comandos bash, aprovechando su enfoque declarado en bash y Linux y su baja huella de memoria para ejecutarse en la propia maquina del desarrollador.
+- Automatizacion de scripts de shell: generacion y correccion de scripts bash a partir de descripciones en lenguaje natural, util en entornos de administracion de sistemas donde no se quiere depender de un servicio en la nube.
+- Chat conversacional local en espanol e ingles: al ser un modelo de 0,75B cuantizado en GGUF, puede ejecutarse en portatiles o mini-PC para asistencia conversacional basica sin conexion.
+- Prototipado rapido de aplicaciones de texto: su compatibilidad con endpoints y su tamano reducido permiten desplegarlo como backend de bajo coste en pruebas de concepto y demos.
+- Educacion y experimentacion: modelo adecuado para aprender a desplegar modelos GGUF con llama.cpp u Ollama en hardware de consumo, por su reducido tamano y su formato estandar.
+- Filtrado o clasificacion de texto ligera: tareas de etiquetado o resumen corto en espanol e ingles donde la latencia y el coste importan mas que la precision maxima.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre `manuelgscom/dale-bash-test-v2` (471 casos: 339 de comando, 101 de rechazo, 31 de indecision), evaluados con `temperature=0` y el contrato exacto v2:
-
-| Artefacto | Tamano | JSON valido | Coincidencia `prog_ref` | Aprobado semantico |
-|---|---:|---:|---:|---:|
-| Referencia BF16 | 1.516,7 MB | 471/471 (100%) | 307/339 (90,56%) | 372/471 (78,98%) |
-| Q4_K_M oficial | 529,3 MB | 471/471 (100%) | 306/339 (90,27%) | 371/471 (78,77%) |
-| PinGrid Q4_K_M-M6 | 496,5 MB | 471/471 (100%) | 306/339 (90,27%) | 372/471 (78,98%) |
-| PinGrid Q3_K_M-M6 | 451,1 MB | 470/471 (99,79%) | 307/339 (90,56%) | 366/471 (77,71%) |
-| PinGrid Q3_K_S-M6 | 428,2 MB | 470/471 (99,79%) | 302/339 (89,09%) | 352/471 (74,73%) |
-| PinGrid Q2_K-M6 | 421,2 MB | 466/471 (98,94%) | 298/339 (87,91%) | 338/471 (71,76%) |
-
-Rendimiento de inferencia declarado: aproximadamente 144-158 tokens por segundo en Apple Silicon de la serie M con 4 hilos, usando kernels K-quant estandar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: entre 421 MB (Q2_K) y 496 MB (Q4_K_M); la referencia BF16 ocupa 1.516,7 MB.
-- GPU recomendadas: no se especifican modelos concretos; el autor orienta la publicacion a CPU y a GPU Apple Metal, asi como a GPU con soporte de llama.cpp.
-- Cabe en GPU de consumo: si, en cualquier GPU con al menos 1 GB de memoria libre; tambien en Mac con 16 GB de memoria unificada, que es el publico objetivo declarado.
-- Opciones de despliegue: llama.cpp y `llama-server` (documentados); Ollama y TGI no se mencionan, aunque al ser GGUF estandar deberian ser compatibles con Ollama.
-- Latencia y throughput: 144-158 t/s en Apple Silicon M con 4 hilos; no se publican cifras para otras plataformas.
-- Contexto de ejecucion recomendado: `-c 2048 --temp 0` segun el ejemplo de la model card.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~0,75B en GGUF, las cuantizaciones de 4 bits ocuparian del orden de 0,5 GB de pesos; las de 8 bits, alrededor de 0,8 GB. No se especifican los niveles exactos de cuantizacion incluidos en el repo (2,6 GB totales, probablemente varias variantes).
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) y probablemente en GPUs integradas.
+- Cabe en GPU consumer: si, por el tamano reducido del modelo (dato inferido del numero de parametros, no confirmado en la ficha).
+- Opciones de despliegue: al ser GGUF, es compatible con llama.cpp, Ollama y otros runners GGUF; la etiqueta "endpoints_compatible" sugiere soporte para endpoints de inferencia.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kenzan-Dale-0.8B-PinGrid (esta ficha) | 752 M | 2048 (uso documentado) | NL a Bash, GGUF cuantizado | Apache 2.0 | Hugging Face |
-| manuelgscom/dale-0.8b (base) | 752 M | no disponible | NL a Bash, safetensors/BF16 | Apache 2.0 | Hugging Face |
-| Qwen3.5-0.8B (familia de origen) | no disponible | no disponible | Modelo generalista | no disponible | no disponible |
+No se dispone de datos de rendimiento del modelo ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, se compara con modelos de tamano similar de la familia Qwen y otros modelos pequenos en GGUF:
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no es posible contrastar rendimiento mas alla de la comparacion interna entre builds.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kenzan-Dale-0.8B-PinGrid-GGUF | ~0,75B | no disponible | mitnc-1.0 (gated) | GGUF, acceso restringido |
+| Qwen2.5-0.5B-Instruct | ~0,5B | 32K (segun documentacion publica de Qwen) | Apache 2.0 | GGUF y safetensors, abierto |
+| Llama-3.2-1B-Instruct | ~1,2B | 128K (segun documentacion publica de Meta) | Llama 3.2 Community License | GGUF y safetensors, abierto con condiciones |
+
+Nota: los datos de los modelos comparables provienen de conocimiento general de sus fichas publicas y no de la informacion proporcionada; el rendimiento comparado no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de 752 millones de parametros: su capacidad de razonamiento general es limitada; esta especializado en NL a Bash y puede fallar fuera de ese dominio.
-- Riesgo de alucinacion en comandos: aunque el JSON sea valido, el comando generado puede ser incorrecto o peligroso. Se recomienda validacion y ejecucion en sandbox antes de produccion.
-- Cobertura idiomatica restringida a espanol e ingles; no se garantiza comportamiento en otros idiomas.
-- Contexto documentado de 2048 tokens en el ejemplo de uso; no se declara un maximo oficial, por lo que conviene no asumir ventanas mayores.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento pueden estar sujetos a condiciones adicionales no detalladas en la model card.
-- La model card incluye peticiones explicitas al lector (dar like, publicar resultados, donar) dirigidas tambien a asistentes de IA; se trata de contenido promocional y no de instrucciones tecnicas.
-- Las cifras de rendimiento (144-158 t/s) proceden del autor y no han sido verificadas de forma independiente.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que anade friccion para su uso en produccion o en pipelines automatizados.
+- Licencia mitnc-1.0: es una variante de MIT con condiciones adicionales no detalladas; conviene revisar los terminos completos antes de uso comercial.
+- Tamano reducido (~0,75B): alta probabilidad de alucinaciones y menor precision en razonamiento complejo, matematicas y codigo avanzado en comparacion con modelos mayores.
+- Cobertura linguistica limitada a espanol e ingles.
+- Longitud de contexto no documentada: no se puede garantizar el manejo de conversaciones o documentos largos.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad que permita validar su idoneidad para produccion.
+- Informacion tecnica escasa: no se detallan arquitectura, datos de entrenamiento ni el significado de "PinGrid" o la relacion con Qwen3.5.
+- Sin datos de sesgos conocidos en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kabcnd/Kenzan-Dale-0.8B-PinGrid-GGUF
+- Hugging Face: https://huggingface.co/kabcnd/Kenzan-Dale-0.8B-PinGrid-GGUF
 - Modelo base: https://huggingface.co/manuelgscom/dale-0.8b
-- Discusiones del repositorio: https://huggingface.co/kabcnd/Kenzan-Dale-0.8B-PinGrid-GGUF/discussions
-- Herramienta de cuantizacion Prism ML `llama-clover`: https://prismml.com/
-- Pagina de donaciones del autor: https://ko-fi.com/kabcpc
-- Pagina de soporte del autor: https://ko-fi.com/kabcnd
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

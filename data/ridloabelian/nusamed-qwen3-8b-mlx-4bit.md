@@ -2,90 +2,93 @@
 
 ## Resumen
 
-NusaMed-8B v1.0 (MLX 4-bit) es una version cuantizada en 4 bits para Apple Silicon del modelo NusaMed-8B v1.0, un LLM especializado en triaje de urgencias de atencion primaria en Indonesia, gestion de BPJS FKTP (seguro sanitario publico) y calculo de dosis. Lo desarrolla el autor independiente ridloabelian dentro del ecosistema NusaStack, orientado a IA soberana indonesia. El modelo se obtiene fusionando el base Qwen/Qwen3-8B (Apache-2.0) con el adaptador PEFT LoRA ridloabelian/nusamed-qwen3-8b-lora mediante `merge_and_unload`, y convirtiendo el resultado a formato MLX 4-bit con `mlx_lm.convert` (q-bits=4, q-group-size=64).
+NusaMed-8B v1.0 (MLX 4-bit) es una version cuantizada para Apple Silicon del modelo NusaMed-8B v1.0, un LLM especializado en triaje de urgencias de atencion primaria en Indonesia, tramites de BPJS FKTP y calculo de dosis. Lo desarrolla el autor independiente Ridlo Abelian dentro del ecosistema NusaStack, y se obtiene fusionando el modelo base Qwen/Qwen3-8B (licencia Apache-2.0) con el adaptador PEFT LoRA ridloabelian/nusamed-qwen3-8b-lora mediante `merge_and_unload`, seguido de una conversion a formato MLX 4-bit con `mlx_lm.convert`.
 
-El problema que resuelve es la necesidad de un asistente clinico local y privado para entornos sanitarios indonesios, ejecutable en hardware de consumo Apple Silicon sin depender de APIs en la nube. Su relevancia actual radica en la combinacion de un modelo base moderno de 8B con una especializacion sanitaria en indonesio, empaquetado para inferencia local con requisitos de memoria reducidos (~6 GB de memoria unificada minima). El repo ocupa 4,6 GB y declara soporte para indonesio (id) e ingles (en).
+El modelo resuelve un nicho muy concreto: asistencia clinica en indonesio para atencion primaria, con enfasis en la identificacion de signos de alarma (red flags) que requieren derivacion inmediata, la navegacion del sistema de seguro publico BPJS y el calculo de dosis. Su relevancia actual radica en que permite ejecutar un modelo de 8 mil millones de parametros en un Mac con memoria unificada moderada (~6 GB minimos, 16 GB recomendados) sin depender de GPU dedicada ni de servicios en la nube, algo critico en entornos sanitarios con requisitos de privacidad.
+
+La cuantizacion es de 4 bits con grupo de 64 (`q-bits=4, q-group-size=64`) en safetensors afines de MLX, y el repositorio ocupa 4,6 GB. El modelo soporta indonesio e ingles, y su licencia heredada es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3-8B), cuantizacion MLX affine 4-bit |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se infiere del tamano de pesos) |
+| Arquitectura | Transformer (derivada de Qwen3-8B), no disponible el detalle exacto de capas y atencion |
+| Parametros totales | 8B (segun el nombre del modelo base Qwen/Qwen3-8B; no verificado en la informacion) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | MLX 4-bit affine (q-bits=4, q-group-size=64); existe variante GGUF Q4_K_M en otro repo |
-| Idiomas soportados | Indonesio (id), ingles (en) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MLX 4-bit affine safetensors (`q-bits=4`, `q-group-size=64`); existe tambien una version GGUF `Q4_K_M` en otro repositorio |
+| Idiomas soportados | Indonesio (id) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors MLX (4-bit), libreria `mlx` |
+| Formato de pesos | Safetensors en formato MLX (afine 4-bit); libreria `mlx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-8B, un transformer denso de 8B parametros con licencia Apache-2.0. Sobre el se aplico un adaptador PEFT LoRA (ridloabelian/nusamed-qwen3-8b-lora) entrenado para tareas clinicas de atencion primaria en indonesio; el adaptador se fusiono con el base mediante `merge_and_unload` y el modelo resultante se convirtio a MLX 4-bit con `mlx_lm.convert` usando q-bits=4 y q-group-size=64. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La arquitectura subyacente es la de Qwen/Qwen3-8B, un transformer de 8 mil millones de parametros, sobre el que se aplico un ajuste fino con un adaptador PEFT LoRA (ridloabelian/nusamed-qwen3-8b-lora) orientado al dominio medico indonesio. Posteriormente, el adaptador se fusiono con el modelo base mediante `merge_and_unload` y el resultado se convirtio a MLX 4-bit con `mlx_lm.convert`, usando cuantizacion afine de 4 bits con grupo de 64.
 
-La innovacion destacable es el empaquetado para Apple Silicon: cuantizacion affine de 4 bits con grupo de 64 que reduce el peso a 4,6 GB y permite inferencia local con ~6 GB de memoria unificada. El autor incluye verificacion de integridad (checksums.sha256) y una prueba de humo de inferencia (mlx_smoke_test.txt). Existe un dataset de evaluacion asociado, ridloabelian/nusamed-bench, aunque no se publican resultados numericos en la informacion disponible.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor referencia un informe tecnico en arXiv (2612.31735) titulado "NusaStack: An Open Zero-PyTorch Sovereign Indonesian AI Suite and NusaBench 1.0 Zero-Leakage Benchmarks", que describe el ecosistema y los benchmarks, pero los detalles de entrenamiento no aparecen en la model card. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en indonesio e ingles, con especializacion en dominio sanitario.
-- Razonamiento clinico orientado a triaje de urgencias (IGD) en atencion primaria (FKTP).
-- Soporte para consultas sobre BPJS FKTP (seguro sanitario publico indonesio).
-- Calculo y recomendacion de dosis (dosing) segun la model card.
-- Generacion de texto autoregresiva estandar de un modelo Qwen3-8B; no se documentan capacidades de tool calling, function calling, agentes ni vision en la informacion proporcionada.
-- Capacidades multilingues limitadas a indonesio e ingles segun los metadatos.
-- No se documenta modo de razonamiento explicito (etiquetas think) ni capacidades de audio.
+- Generacion de texto en indonesio e ingles, con especializacion en terminologia clinica y administrativa sanitaria indonesia.
+- Triaje de urgencias de atencion primaria (IGD FKTP): identificacion de signos de alarma y recomendacion de derivacion.
+- Soporte para tramites y flujos de BPJS FKTP (seguro publico de salud indonesio).
+- Calculo de dosis y orientacion farmacologica basica en el contexto de atencion primaria.
+- Razonamiento conversacional multi-turno (pipeline `text-generation` / `conversational`).
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
+- No se documenta modo de razonamiento explicito (etiquetas think) ni capacidades de vision o audio en la informacion disponible.
+- Capacidades multilingues limitadas a indonesio e ingles.
 
 ## Casos de uso
 
-- Triaje de urgencias en atencion primaria: el modelo responde a consultas sobre signos de alarma (red flags), como dolor toracico agudo, indicando cuando derivar a un nivel superior; es adecuado por su especializacion en IGD FKTP y su ejecucion local sin exponer datos de pacientes.
-- Asistencia en consulta de atencion primaria: genera borradores de orientacion clinica en indonesio para medicos de familia, aprovechando el ajuste LoRA sobre terminologia local.
-- Calculo de dosis: apoya la estimacion de dosis en entornos con recursos limitados; debe usarse como apoyo con supervision profesional.
-- Informacion sobre BPJS FKTP: responde preguntas sobre cobertura y procedimientos del seguro sanitario publico indonesio en conversaciones multi-turno.
-- Despliegue en puesto clinico con Mac: al requerir ~6 GB de memoria unificada, puede ejecutarse en un Mac de 16 GB sin conexion, lo que facilita el cumplimiento de privacidad de datos sanitarios.
-- Prototipado y evaluacion de IA sanitaria local: sirve como base para investigadores que quieran medir el rendimiento en el dataset nusamed-bench y comparar con el modelo base Qwen3-8B.
-- Educacion y formacion sanitaria en indonesio: generacion de explicaciones y material formativo en lengua indonesia con un modelo ligero ejecutable en portatil.
+- Triaje de urgencias en centros de atencion primaria (FKTP): el modelo puede recibir la descripcion de sintomas de un paciente en indonesio y devolver una evaluacion de signos de alarma con recomendacion de derivacion inmediata, gracias a su ajuste especifico en este dominio.
+- Asistencia administrativa con BPJS: ayuda a interpretar requisitos, flujos de referencia y cobertura del seguro publico indonesio en conversaciones multi-turno, reduciendo la carga del personal administrativo.
+- Apoyo al calculo de dosis: como asistente de consulta para profesionales sanitarios que necesitan verificar dosis orientativas antes de prescribir, siempre con supervision humana.
+- Despliegue local en entornos con privacidad estricta: al ejecutarse en Apple Silicon con MLX y unos 6 GB de memoria unificada, permite procesar datos de pacientes sin salida a la nube, algo relevante para cumplimiento normativo sanitario.
+- Formacion y simulacion clinica: generacion de escenarios de triaje y preguntas de evaluacion para personal sanitario en indonesio, usando el modelo en modo chat (`mlx_lm.chat`).
+- Prototipado rapido en Mac: investigadores que quieran evaluar el comportamiento del modelo en tareas medicas indonesias pueden lanzarlo con `mlx_lm.generate` sin infraestructura GPU.
+- Integracion en aplicaciones de escritorio para macOS: el formato MLX y la libreria `mlx-lm` facilitan incrustar el modelo en herramientas locales de consulta clinica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor referencia el dataset ridloabelian/nusamed-bench, pero no se incluyen metricas numericas en la model card ni en los metadatos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor referencia el dataset de evaluacion ridloabelian/nusamed-bench y el informe tecnico arXiv:2612.31735, pero la model card no incluye cifras concretas de MMLU, HumanEval, GSM8K ni de benchmarks clinicos.
 
 ## Requisitos de hardware
 
-- Memoria minima: ~6 GB de memoria unificada en Apple Silicon (segun la model card).
-- Recomendacion del autor: Mac con 16 GB o mas para contextos largos.
-- GPU recomendadas: Apple Silicon (M-series) con soporte MLX; no aplica a GPU NVIDIA en este formato (existe variante GGUF para llama.cpp/Ollama).
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 8-16 GB de memoria unificada; no se documenta soporte CUDA para este repo MLX.
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`, `mlx_lm.chat`); para otros entornos, la variante GGUF Q4_K_M en ridloabelian/nusamed-qwen3-8b-gguf (Ollama/llama.cpp).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: ~6 GB minimos segun la model card; se recomienda un Mac con 16 GB o mas para contextos largos.
+- GPU recomendadas: Apple Silicon (serie M) con memoria unificada; el modelo esta pensado para Mac, no para GPU NVIDIA.
+- Cabe en consumer GPU: si, en equipos Apple Silicon con al menos 6-8 GB de memoria unificada disponibles; no esta orientado a GPU dedicadas NVIDIA en este formato.
+- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`, `mlx_lm.chat`); existe una version GGUF `Q4_K_M` en ridloabelian/nusamed-qwen3-8b-gguf para llama.cpp/Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NusaMed-8B MLX 4-bit | No disponible (base 8B) | No disponible | MLX 4-bit safetensors | Apache-2.0 | Especializado en sanidad indonesia, Apple Silicon |
-| Qwen3-8B (base) | 8B | No disponible | Safetensors | Apache-2.0 | Modelo generalista sin ajuste sanitario |
-| NusaMed-8B GGUF Q4_K_M | No disponible (base 8B) | No disponible | GGUF | Apache-2.0 | Misma especializacion, para llama.cpp/Ollama |
+| NusaMed-8B MLX 4-bit | 8B | No disponible | Medico indonesio (triaje, BPJS, dosis), Apple Silicon | Apache-2.0 | Hugging Face (MLX 4-bit y GGUF Q4_K_M) |
+| Qwen/Qwen3-8B (base) | 8B | No disponible | Generalista multilingue | Apache-2.0 | Hugging Face |
+| ridloabelian/nusamed-qwen3-8b-lora | Adaptador sobre 8B | No disponible | Ajuste LoRA medico indonesio | Apache-2.0 (heredada) | Hugging Face |
+| ridloabelian/nusamed-qwen3-8b-gguf | 8B | No disponible | Misma especializacion, formato GGUF Q4_K_M | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio sanitario: cualquier salida clinica requiere supervision de profesionales cualificados; no debe usarse como diagnostico autonomo.
-- Riesgo de alucinacion inherente a un LLM de 8B, especialmente en dosis y recomendaciones clinicas.
-- Cobertura linguistica limitada a indonesio e ingles; no se garantiza calidad en otros idiomas.
-- Longitud de contexto no documentada en la informacion disponible.
-- Cuantizacion 4-bit: puede degradar precision respecto al modelo fusionado en precision completa, algo critico en tareas clinicas.
-- Repo con 0 descargas y 0 likes en el momento de la consulta; ecosistema poco validado por la comunidad.
-- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad clinica y regulatoria recae en el desplegador.
-- El recuento de parametros del repo no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
+- Sesgos conocidos: no documentados en la model card; al estar ajustado sobre datos clinicos indonesios, puede reflejar sesgos de la practica medica local y del sistema BPJS.
+- Riesgo de alucinacion: relevante en un dominio medico; el modelo puede generar recomendaciones clinicas o dosis incorrectas, por lo que requiere supervision profesional y no debe usarse como unica fuente de decision.
+- Limitaciones de contexto o idioma: solo indonesio e ingles; la longitud de contexto no esta documentada, lo que dificulta planificar conversaciones largas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el uso en ambito sanitario exige evaluacion regulatoria adicional que la licencia no cubre.
+- Caveats para produccion: no hay benchmarks publicados que respalden el rendimiento clinico; el modelo esta cuantizado a 4 bits, lo que puede degradar la precision frente al modelo base en tareas sensibles; el despliegue en este formato esta limitado a Apple Silicon (para otros entornos, usar la version GGUF).
+- El recuento de parametros no esta verificado en la informacion proporcionada; el tamano de 8B se infiere del nombre del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-mlx-4bit
+- Repositorio Hugging Face: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-mlx-4bit
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
 - Adaptador LoRA: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-lora
-- Variante GGUF: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-gguf
+- Version GGUF + Ollama (Q4_K_M): https://huggingface.co/ridloabelian/nusamed-qwen3-8b-gguf
 - Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusamed-bench
-- Space de playground: https://huggingface.co/spaces/ridloabelian/nusamed-playground
+- Playground interactivo: https://huggingface.co/spaces/ridloabelian/nusamed-playground
 - Coleccion NusaStack: https://huggingface.co/collections/ridloabelian/nusastack-sovereign-indonesian-ai-ecosystem-6b1a3696a86cd3f073295032
 - Coleccion Local LLM & Edge Quantization: https://huggingface.co/collections/ridloabelian/local-llm-and-edge-quantization-6b122280f52a0da39242f84c
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.31735
+- Archivos de verificacion en el repo: `mlx_smoke_test.txt` y `checksums.sha256`

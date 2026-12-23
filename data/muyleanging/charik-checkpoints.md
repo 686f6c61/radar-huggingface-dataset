@@ -2,78 +2,77 @@
 
 ## Resumen
 
-`muyleanging/charik-checkpoints` es un repositorio de checkpoints alojado en Hugging Face por el usuario `muyleanging`, etiquetado con los descriptores `khmer`, `visual-text-generation`, `flux2`, `lora` y `charik-1`. Por las etiquetas, se trata de un conjunto de pesos orientados a generación de texto visual en lengua jemer (khmer), construido sobre la familia de modelos Flux.2 y con adaptadores LoRA, presumiblemente como parte de un proyecto denominado Charik-1.
+`muyleanging/charik-checkpoints` es un repositorio de checkpoints de LoRA publicados por el usuario `muyleanging` bajo el identificador de proyecto "charik-1". Los tags del repositorio indican que se trata de adaptadores LoRA orientados a generacion de texto visual (visual-text-generation) sobre la arquitectura FLUX.2, con soporte declarado para el idioma jemer (khmer). El repositorio ocupa 1,1 GB y esta publicado con licencia Apache 2.0, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face.
 
-El repositorio se publicó el 15 de diciembre de 2026, ocupa 0.0 GB según la plataforma (lo que sugiere que los ficheros de pesos no están realmente alojados o son de tamano despreciable en el momento de la consulta) y está marcado como acceso restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de descargarlo. No consta ninguna descarga ni ningún "like", y la model card no aporta información técnica verificable.
+El interes de este repositorio es limitado pero especifico: se trata de un conjunto de adaptadores de bajo rango para un modelo de difusion de ultima generacion (FLUX.2) enfocados en la representacion de texto en jemer, un idioma con escritura compleja y historicamente problematico para los modelos de generacion de imagen. No es un modelo base entrenado desde cero, sino un artefacto de ajuste fino que debe combinarse con los pesos base de FLUX.2 para su uso.
 
-La relevancia de este repositorio es, por tanto, limitada y difícil de evaluar: no hay pipeline declarado, no se especifican idiomas soportados ni parámetros, y no se han publicado benchmarks. Esta ficha documenta únicamente lo que la información disponible permite afirmar, marcando explícitamente como "no disponible" todo aquello que no se ha podido verificar.
+La informacion publica disponible es muy escasa: no hay model card descriptiva, no se declaran idiomas en el campo estructurado (solo en los tags), no hay pipeline declarado y el contador de descargas y likes es cero en el momento de la consulta. Esta ficha documenta lo que se puede verificar y marca explicitamente como no disponible todo lo demas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetas sugieren adaptadores LoRA sobre Flux.2) |
+| Arquitectura | LoRA sobre FLUX.2 (modelo de difusion) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (no aplica a modelos de difusion) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (etiqueta `khmer` sugiere jemer) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+| Idiomas soportados | jemer (khmer), segun tags; no declarado en el campo de idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repo de 1,1 GB, compatible con checkpoints de LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la información disponible. Las etiquetas del repositorio (`flux2`, `lora`, `visual-text-generation`, `khmer`, `charik-1`) apuntan a un conjunto de checkpoints de tipo LoRA pensados para generación de texto visual en jemer sobre la base de Flux.2, pero no hay confirmación técnica en la model card ni en los metadatos.
+El repositorio contiene adaptadores LoRA (Low-Rank Adaptation) destinados a ajustar el modelo base FLUX.2, un modelo de difusion de texto a imagen. Los LoRA introducen matrices de bajo rango en las capas del modelo base, lo que permite especializar el comportamiento generativo con un coste de almacenamiento y computo muy reducido frente a un ajuste completo. El tamano del repositorio (1,1 GB) es consistente con un conjunto de varios checkpoints LoRA o con adaptadores de rango relativamente alto, aunque no se especifica cuantos checkpoints incluye ni sus rangos.
 
-Tampoco consta información sobre datos de entrenamiento, número de tokens, composición del dataset, ni sobre si se emplearon técnicas de alineación como RLHF o DPO. No se puede confirmar si el repositorio contiene pesos completos, adaptadores LoRA únicamente, o checkpoints intermedios de un entrenamiento en curso.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de pasos, la composicion de las imagenes utilizadas, el metodo de condicionamiento del texto ni si se emplearon tecnicas como DreamBooth, fine-tuning con pares imagen-texto o destilacion. Tampoco hay informacion sobre si el ajuste se realizo sobre FLUX.2 completo o sobre variantes (por ejemplo, dev o schnell). No se han documentado innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Generación de texto visual (visual-text-generation, según etiquetas del repositorio).
-- Presunta especialización en lengua jemer (khmer), según la etiqueta `khmer`.
-- Presunta integración con Flux.2 mediante LoRA, según las etiquetas `flux2` y `lora`.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (solo se sugiere jemer).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto en escritura jemer dentro de imagenes generadas, segun los tags del repositorio (`khmer`, `visual-text-generation`).
+- Ajuste especializado sobre FLUX.2 mediante LoRA, lo que permite combinar el adaptador con el modelo base para heredar sus capacidades generales de generacion de imagen.
+- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusion).
+- No se documentan capacidades multilingues mas alla del jemer.
+- No se documentan modos especiales (thinking mode, vision, audio).
 
 ## Casos de uso
 
-- Generación de carteles y material gráfico con texto en jemer: si el modelo confirma ser un LoRA de Flux.2 para texto visual, podría emplearse para producir imágenes con tipografía jemer correcta, un caso históricamente problemático en modelos de difusión.
-- Localización de creatividades publicitarias para el mercado camboyano: permitiría generar variantes de anuncios con texto en jemer sin depender de plantillas manuales.
-- Rotulación de señalética y cartelería institucional: útil para organismos que necesitan material visual en jemer con consistencia tipográfica.
-- Prototipado rápido de interfaces con texto jemer: generación de mockups y wireframes con etiquetas en jemer para equipos de producto.
-- Educación y materiales didácticos: creación de ilustraciones con vocabulario o frases en jemer para escuelas y plataformas de aprendizaje.
-- Preservación y difusión cultural: generación de piezas gráficas con caligrafía o tipografía jemer para proyectos patrimoniales.
-- Integración en pipelines de diseño generativo: al ser presumiblemente un LoRA, podría cargarse sobre Flux.2 en flujos tipo ComfyUI o Diffusers para automatizar la producción de variantes.
+- Generacion de carteles y rotulos en jemer: el adaptador permitiria producir imagenes con texto en escritura jemer legible, un caso de uso frecuente en diseno grafico para el mercado camboyano donde los modelos genericos fallan al renderizar esta escritura.
+- Creacion de material de marketing localizado: marcas que operan en Camboya podrian generar mockups y piezas publicitarias con texto en jemer sin depender de disenadores para cada variante.
+- Prototipado de interfaces y packaging: generacion rapida de etiquetas, envases y pantallas de aplicacion con rotulos en jemer para validacion temprana de conceptos.
+- Ilustracion editorial y educativa: produccion de imagenes para libros de texto o materiales didacticos en jemer, donde la presencia de texto correcto en la imagen es un requisito funcional.
+- Generacion de senaletica y carteleria: creacion de mockups de senales, carteles y avisos con texto en jemer para entornos urbanos o comerciales.
+- Experimentacion en investigacion sobre tipografia generativa: el repositorio puede servir como punto de partida para estudiar como los LoRA sobre modelos de difusion aprenden escrituras de baja representacion en los datasets de entrenamiento.
+- Integracion en pipelines de diseno automatizado: combinado con FLUX.2 mediante herramientas de inferencia de difusion, el adaptador puede insertarse en flujos que generen variaciones de una plantilla con texto jemer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamano del repo figura como 0.0 GB, por lo que no se puede estimar).
-- GPU recomendadas: no disponible. Si se confirma que es un LoRA sobre Flux.2, sería necesario el hardware requerido por el modelo base Flux.2, que no se detalla en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del modelo base FLUX.2 sobre el que se aplique el LoRA, no del adaptador en si.
+- GPU recomendadas: no disponible. Para modelos de difusion de la familia FLUX se suele requerir hardware de gama alta (A100, H100 o RTX 4090) o cuantizacion agresiva para GPUs de consumo, pero no hay datos especificos para este repositorio.
 - Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: no disponible. Para un LoRA sobre Flux.2 serían previsibles Diffusers o ComfyUI, pero no se confirma en la información.
+- Opciones de despliegue: no disponible. Al ser un LoRA sobre FLUX.2, las opciones dependen del ecosistema de inferencia que soporte FLUX.2 (por ejemplo, diffusers), pero no se documenta ninguna en el repositorio.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de generación de texto visual en jemer.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de LoRA para generacion de texto en jemer sobre FLUX.2, ni se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Repositorio con acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de la descarga.
-- Tamano del repositorio de 0.0 GB: los pesos podrían no estar efectivamente alojados o ser meramente referenciales.
-- Ausencia total de model card técnica: no hay información sobre arquitectura, entrenamiento, datos ni evaluación.
-- Sin descargas ni "likes": no hay evidencia de uso ni validación por parte de la comunidad.
-- Riesgo de alucinación y sesgos: no evaluable con la información disponible.
-- Licencia Apache 2.0 declarada, pero al estar el acceso restringido conviene revisar las condiciones adicionales que se acepten en Hugging Face.
-- Fecha de creación en 2026: metadato atípico que conviene verificar antes de confiar en el repositorio.
-- No se debe asumir que el modelo funcione en producción sin una evaluación propia.
+- La model card no existe o no contiene informacion: no hay descripcion del entrenamiento, del dataset ni de las condiciones de uso recomendadas.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos, lo que anade una dependencia externa al flujo de trabajo.
+- El contador de descargas y likes es cero, lo que indica que el repositorio no ha sido validado por la comunidad y no hay evidencia publica de su calidad.
+- No se declaran idiomas en el campo estructurado; la unica referencia al jemer esta en los tags, por lo que el alcance linguistico real es incierto.
+- Al ser un LoRA, su comportamiento depende criticamente de la version y variante de FLUX.2 con la que se combine; no se especifica compatibilidad.
+- Riesgo de alucinacion tipografica: los modelos de difusion pueden generar caracteres jemer visualmente plausibles pero incorrectos, y no hay evaluacion publicada que mida la tasa de error.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base FLUX.2 tiene sus propias condiciones que deben verificarse por separado.
+- El repositorio fue creado y actualizado en diciembre de 2026; no hay historial de mantenimiento ni versionado documentado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/muyleanging/charik-checkpoints
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios de codigo o demos.

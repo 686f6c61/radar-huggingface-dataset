@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Jupiter-AI/Jupiter-ASR-Callisto",
+  "slug": "jupiter-ai-jupiter-asr-callisto",
+  "author": "Jupiter-AI",
+  "url": "https://huggingface.co/Jupiter-AI/Jupiter-ASR-Callisto",
+  "created_at": "2026-12-21T19:53:56.000Z",
+  "updated_at": "2026-12-23T06:51:06.000Z",
+  "license": "jupiter-asr-research-license-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "peft",
+  "languages": [
+    "nl"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "dutch",
+    "medical",
+    "speech-recognition",
+    "lora",
+    "automatic-speech-recognition",
+    "nl",
+    "base_model:CohereLabs/cohere-transcribe-2.0",
+    "base_model:adapter:CohereLabs/cohere-transcribe-2.0",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 112269600,
+  "storage_human": "112 MB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Jupiter (planète) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Jupiter_(plan%C3%A8te)",
+      "snippet": "Ces planètes pourraient être des géantes gazeuses semblables à Jupiter, mais pourraient appartenir à une autre classe de planètes, …Read more"
+    },
+    {
+      "title": "Jupiter - Film 2026 - AlloCiné",
+      "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=1000022995.html",
+      "snippet": "Dès la découverte du bunker élyséen, Alexandre Smia a conçu Jupiter selon la structure d'une tragédie classique en cinq actes, …Read more"
+    },
+    {
+      "title": "Jupiter (film, 2026) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Jupiter_(film,_2026)",
+      "snippet": "Le film se concentre sur le huis clos dans le poste de commandement Jupiter (l' abri antiatomique en-dessous de l' Élysée) entre le …Read more"
+    },
+    {
+      "title": "Jupiter - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Jupiter",
+      "snippet": "The ongoing contraction of Jupiter's interior generates more heat than the planet receives from the Sun. Jupiter's magnetic field is …Read more"
+    }
+  ]
+}

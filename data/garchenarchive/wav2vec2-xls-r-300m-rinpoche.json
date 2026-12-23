@@ -56,6 +56,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "stt-rinpoche-202609 (test, round-2 rows)",
+      "metric": "CER",
+      "value": 0.1978
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "stt-rinpoche-202609 (test, round-2 rows)",
+      "metric": "WER",
+      "value": 0.3987
+    }
+  ],
   "sources": []
 }

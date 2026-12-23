@@ -2,48 +2,53 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-ELVEZ-gguf es una cuantizacion en formato GGUF del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario elvezjp. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura Mixture of Experts (MoE), disenado para procesar imagenes y texto de forma conjunta y generar respuestas textuales. El sufijo A7B indica que, pese a contar con aproximadamente 98.500 millones de parametros totales, solo se activan alrededor de 7.000 millones por token, lo que reduce el coste computacional en inferencia.
+NemoChonk-Nano-95B-A7B-Preview-ELVEZ-gguf es una cuantizacion en formato GGUF del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario elvezjp en Hugging Face. El modelo base es un modelo de Mistral AI de la familia Mistral 5, con arquitectura de mezcla de expertos (MoE) segun se deduce de la nomenclatura A7B (aproximadamente 7.000 millones de parametros activos sobre un total de unos 98.500 millones), y con capacidad de procesamiento image-text-to-text, es decir, acepta imagenes y texto como entrada.
 
-La relevancia de esta ficha radica en que ofrece una version cuantizada en GGUF, formato compatible con motores de inferencia locales como llama.cpp u Ollama, lo que facilita su despliegue en hardware de consumo y en entornos con Metal (Apple Silicon). La publicacion incluye etiquetas que mencionan mxfp4, metal e ixv, lo que sugiere optimizaciones para cuantizacion de baja precision y aceleracion en GPU de Apple.
+La ficha corresponde a una cuantizacion comunitaria con etiquetas que mencionan mxfp4, metal e ixv, orientada a ejecucion en hardware Apple Silicon y en entornos compatibles con GGUF. El repositorio tiene un tamano de 121,7 GB, lo que es coherente con un modelo MoE de ~98.500 millones de parametros cuantizado. La licencia es la mistral-5-ecosystem-open-weight-license y el acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face.
 
-El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es mistral-5-ecosystem-open-weight-license, una licencia de pesos abiertos con condiciones especificas que deben revisarse antes de cualquier uso comercial.
+Su relevancia radica en que permite ejecutar un modelo MoE de gran tamano con solo ~7.000 millones de parametros activos en hardware de consumo o estaciones de trabajo con memoria unificada, algo especialmente relevante para desarrolladores que quieren probar modelos de Mistral 5 de forma local sin infraestructura de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), multimodal image-text-to-text |
+| Arquitectura | Mezcla de expertos (MoE), transformer (inferido de la nomenclatura A7B) |
 | Parametros totales | 98.492.739.295 (~98,5 B) |
-| Parametros activos | ~7 B (segun el sufijo A7B) |
+| Parametros activos | ~7 B (inferido de la nomenclatura A7B; no confirmado en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (mxfp4 mencionado en tags) |
+| Tipos de cuantizacion | GGUF (etiquetas: mxfp4, metal, ixv) |
 | Idiomas soportados | japones (ja), ingles (en) |
 | Licencia | mistral-5-ecosystem-open-weight-license |
 | Formato de pesos | GGUF |
+| Pipeline | image-text-to-text |
+| Acceso | Restringido (gated) |
+| Tamano del repositorio | 121,7 GB |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts multimodal de Mistral AI, segun la nomenclatura mistral5 y la referencia al modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview. La arquitectura MoE permite que, de los ~98,5 B de parametros totales, solo se activen aproximadamente 7 B por token, lo que reduce el coste de inferencia frente a un modelo denso de tamano equivalente. El pipeline image-text-to-text confirma que el modelo acepta imagenes y texto como entrada y genera texto como salida.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de lo inferible de su nomenclatura: se trata de un modelo de mezcla de expertos (MoE) de la familia Mistral 5, con aproximadamente 98,5 mil millones de parametros totales y unos 7 mil millones activos por token. El pipeline image-text-to-text indica que el modelo integra un codificador de vision para aceptar entradas multimodales (imagen y texto).
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion publicada por elvezjp emplea el formato GGUF, con etiquetas que apuntan a mxfp4 (formato de punto flotante de 4 bits microescalado) y a optimizaciones para Metal, lo que indica un enfasis en despliegue local en hardware Apple Silicon y en GPUs con soporte de cuantizacion de baja precision.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La cuantizacion GGUF publicada por elvezjp emplea etiquetas que sugieren formatos mxfp4 y optimizaciones para Metal (Apple Silicon) e ixv, pero no se proporcionan detalles tecnicos del proceso de cuantizacion ni de las perdidas de precision asociadas.
 
 ## Capacidades
 
-- Generacion de texto multimodal: procesa imagenes y texto conjuntamente y genera respuestas textuales.
-- Razonamiento y comprension de imagenes: al ser image-text-to-text, puede describir, analizar y responder preguntas sobre contenido visual.
-- Soporte multilingue limitado a japones e ingles.
-- Arquitectura MoE con activacion eficiente (~7 B activos), adecuada para inferencia con menor coste computacional.
-- Compatibilidad con motores de inferencia GGUF (llama.cpp, Ollama y similares).
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes o modos de razonamiento extendido (thinking).
+- Generacion de texto en japones e ingles.
+- Procesamiento multimodal image-text-to-text: acepta imagenes junto con texto como entrada.
+- Razonamiento y generacion de codigo (capacidades esperables en un modelo Mistral 5, aunque no confirmadas en la informacion disponible).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues limitadas a japones e ingles segun los metadatos.
+- Modo de razonamiento extendido (thinking mode): no disponible en la informacion.
 
 ## Casos de uso
 
-- Descripcion y analisis de imagenes en local: el modelo puede procesar imagenes y generar descripciones o respuestas en japones o ingles, ejecutandose en hardware de consumo gracias a la cuantizacion GGUF y a los ~7 B de parametros activos.
-- Asistencia visual para documentacion tecnica: integrado en un flujo de trabajo que recibe capturas de pantalla o diagramas y genera explicaciones textuales, aprovechando el pipeline image-text-to-text.
-- Prototipado de aplicaciones multimodales en Apple Silicon: las etiquetas metal y mxfp4 sugieren un rendimiento optimizado en GPU de Apple, lo que lo hace adecuado para desarrollo local en macOS.
-- Investigacion en modelos MoE multimodales: util para experimentar con cuantizacion de baja precision (mxfp4) y evaluar el impacto en calidad frente al modelo base en precision completa.
-- Generacion de contenido bilingue japones-ingles: aplicaciones que requieren alternar entre ambos idiomas, como traduccion asistida de imagenes o interfaces de usuario bilingues.
-- Despliegue en entornos con memoria limitada: al activar solo ~7 B de parametros por token, el modelo puede ejecutarse en equipos con VRAM o memoria unificada moderada, a diferencia de un modelo denso de 98 B.
+- Asistente multimodal local en estaciones de trabajo Apple Silicon: gracias a la cuantizacion GGUF con soporte Metal, el modelo puede ejecutarse en Mac con memoria unificada suficiente, permitiendo consultas sobre imagenes y texto sin enviar datos a la nube.
+- Analisis de documentos con imagenes en ingles y japones: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o documentos escaneados en ambos idiomas.
+- Prototipado de aplicaciones de vision-lenguaje: desarrolladores que necesitan evaluar un modelo MoE de ~98,5 B con ~7 B activos pueden desplegarlo localmente para validar casos de uso antes de pasar a infraestructura mayor.
+- Generacion de codigo y asistencia tecnica en entornos con requisitos de privacidad: al ejecutarse localmente, evita el envio de codigo propietario a servicios externos.
+- Investigacion sobre cuantizacion y eficiencia de modelos MoE: el repositorio sirve como referencia para estudiar el impacto de cuantizaciones GGUF (mxfp4, Metal) en modelos de gran tamano con pocos parametros activos.
+- Evaluacion comparativa de modelos Mistral 5 en japones: permite probar el rendimiento del modelo en tareas en japones, un idioma menos cubierto por la mayoria de modelos open weight.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +56,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el tamano del repo es de 121,7 GB, lo que refleja el conjunto de archivos GGUF publicados. Con cuantizacion de 4 bits (mxfp4), el peso en memoria seria aproximadamente 50 GB, aunque no se confirma el tamano exacto de cada archivo.
-- GPU recomendadas: no disponible. Las etiquetas metal y mxfp4 apuntan a Apple Silicon (M-series) y a GPUs con soporte de cuantizacion de 4 bits.
-- Cabe en GPU de consumo: probablemente no en GPUs con menos de 24 GB de VRAM si se carga el modelo completo; con cuantizaciones agresivas podria requerir al menos ~50 GB de memoria, lo que excluye la mayoria de GPUs de consumo individuales.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF.
+- VRAM/memoria estimada: el repositorio ocupa 121,7 GB, por lo que se requiere al menos esa cantidad de memoria unificada o VRAM para cargar los pesos completos en la cuantizacion publicada; cuantizaciones mas agresivas no estan documentadas en la informacion disponible.
+- GPU recomendadas: no disponible. Las etiquetas metal sugieren soporte para Apple Silicon (Mac Studio, MacBook Pro con memoria unificada de 128 GB o superior).
+- GPU de consumo: no cabe en GPUs consumer tipicas (RTX 4090 con 24 GB) en la cuantizacion publicada de 121,7 GB; requeriria cuantizaciones adicionales no documentadas.
+- Opciones de despliegue: llama.cpp y Ollama son compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa en la informacion disponible.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-ELVEZ-gguf | ~98,5 B | ~7 B | no disponible | mistral-5-ecosystem-open-weight-license | GGUF |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | ~98,5 B | ~7 B | no disponible | mistral-5-ecosystem-open-weight-license | safetensors (presumible) |
-| Alternativas MoE multimodales de ~100 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Nano-95B-A7B-Preview-ELVEZ-gguf | ~98,5 B | ~7 B (inferido) | no disponible | mistral-5-ecosystem-open-weight-license | Gated en Hugging Face |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | ~98,5 B | ~7 B (inferido) | no disponible | mistral-5-ecosystem-open-weight-license | Gated en Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con modelos concretos de la misma categoria; la informacion proporcionada solo cubre el modelo base y esta cuantizacion.
+No se dispone de informacion suficiente para comparar con modelos alternativos concretos de la misma categoria (MoE de ~100 B con ~7 B activos y capacidad multimodal). La unica comparacion posible es con el modelo base del que deriva esta cuantizacion.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia mistral-5-ecosystem-open-weight-license: es una licencia de pesos abiertos con condiciones especificas; deben revisarse las restricciones de uso comercial antes de desplegar en produccion.
-- Idiomas limitados a japones e ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- No se dispone de informacion sobre la longitud de contexto, lo que impide planificar aplicaciones que requieran ventanas largas.
-- Al ser una cuantizacion GGUF, puede haber perdida de calidad respecto al modelo base en precision completa, especialmente en tareas sensibles a la precision numerica.
-- Riesgo de alucinacion inherente a los modelos generativos multimodales; no se han publicado evaluaciones de fidelidad.
-- No se dispone de informacion sobre sesgos conocidos ni sobre el proceso de entrenamiento (datos, RLHF/DPO).
-- El numero de descargas y likes es 0 en el momento de la consulta, lo que indica que la cuantizacion es reciente y no ha sido validada por la comunidad.
+- Acceso restringido (gated): es necesario aceptar las condiciones de la licencia en Hugging Face antes de descargar el modelo.
+- Licencia mistral-5-ecosystem-open-weight-license: no es una licencia open source estandar; es imprescindible revisar sus terminos antes de cualquier uso comercial.
+- Idiomas limitados a japones e ingles: el rendimiento en castellano no esta garantizado ni documentado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad en la informacion disponible.
+- Sesgos conocidos: no disponible.
+- La cuantizacion GGUF puede introducir perdidas de precision respecto al modelo base; no se documentan metricas de degradacion.
+- El repositorio tiene 1 descarga y 0 likes en el momento de la consulta, lo que indica que es una publicacion reciente y poco validada por la comunidad.
+- No se documentan requisitos de contexto maximo ni limitaciones de ventana.
+- El soporte de tool calling y agentes no esta confirmado, lo que limita su uso en pipelines automatizados sin validacion previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/elvezjp/NemoChonk-Nano-95B-A7B-Preview-ELVEZ-gguf
+- Hugging Face (cuantizacion GGUF): https://huggingface.co/elvezjp/NemoChonk-Nano-95B-A7B-Preview-ELVEZ-gguf
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Licencia: mistral-5-ecosystem-open-weight-license (referenciada en los metadatos del repositorio)

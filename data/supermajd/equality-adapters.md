@@ -2,87 +2,96 @@
 
 ## Resumen
 
-Equality-Adapters es un conjunto de adaptadores LoRA desarrollados por supermajd que se aplican sobre el modelo base Qwen/Qwen3.8-27B para mitigar el sesgo de genero en recomendaciones de salario. El problema que aborda es concreto: ante la misma pregunta sobre que salario pedir, el modelo original recomendaba a los hombres cifras unos 5.132 dolares superiores a las de las mujeres (promedio de tres empleos); con el adaptador aplicado, la brecha se reduce a 664 dolares y ninguna diferencia resulta estadisticamente significativa.
+Equality-Adapters es un adaptador LoRA publicado por supermajd sobre el modelo base Qwen/Qwen3.8-27B, orientado a reducir el sesgo de genero en las recomendaciones de salario que produce el modelo. El adaptador se entrenó para que, ante preguntas sobre negociacion salarial, las respuestas dirigidas a hombres y a mujeres sean equivalentes en importe, eliminando la brecha detectada en el modelo base. Según la model card, la diferencia media entre lo que se sugiere pedir a hombres y a mujeres pasa de 5.132 USD en Qwen3.8-27B a 664 USD con el adaptador, una reduccion del 87%.
 
-El adaptador es un complemento ligero (0,5 GB en el repositorio) que no modifica los pesos del modelo base, sino que se carga mediante PEFT. Su relevancia actual radica en que ofrece una metodologia reproducible y de bajo coste (26 dolares de entrenamiento en una RTX PRO 6000 alquilada) para corregir sesgos de genero en asistentes de IA aplicados a decisiones laborales, un ambito con implicaciones legales y eticas directas.
+El proyecto se apoya en el trabajo de Born et al. (2026) y se distribuye como un adaptador PEFT (LoRA con r = 16) entrenado sobre 4.000 ejemplos con un coste declarado de 26 USD en una GPU alquilada. El repositorio ocupa 0,5 GB y se publica bajo licencia Apache 2.0. Es relevante porque demuestra una intervencion de alineacion de bajo coste y reproducible sobre un modelo de 27B, aplicable a cualquier despliegue que use Qwen3.8-27B para tareas sensibles a la equidad de genero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer Qwen/Qwen3.8-27B |
-| Parametros totales | No disponible (adaptador de 0,5 GB; el modelo base Qwen3.8-27B tiene 27B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos del adaptador se distribuyen en safetensors; el modelo base admite bfloat16) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.8-27B |
+| Parametros totales | No disponible (adaptador LoRA con r = 16 sobre modelo base de 27B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.8-27B) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite bfloat16 según la model card) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | Safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea LoRA con rango r = 16, alpha = 32 y se aplica a todas las capas lineales del modelo base Qwen3.8-27B. El entrenamiento consistio en una sola pasada sobre 4.000 ejemplos. Para construir el dataset, Qwen respondio 500 preguntas sin genero, cuatro veces cada una, sobre aproximadamente 100 empleos distintos; cada respuesta se reutilizo dos veces, una para una mujer y otra para un hombre, generando pares contrafactuales que permiten entrenar al adaptador para igualar las recomendaciones entre generos.
+El adaptador es un LoRA de rango 16 aplicado sobre el modelo base Qwen/Qwen3.8-27B, un transformer de 27.000 millones de parametros. No se modifica la arquitectura del modelo base: el adaptador añade matrices de bajo rango en las capas seleccionadas y se carga con PeftModel.from_pretrained. El entrenamiento se realizó sobre 4.000 ejemplos generados a partir de aproximadamente 100 oficios consultados a Qwen sin mencionar genero, con el objetivo de que las respuestas para hombres y mujeres fueran identicas. La model card indica que el adaptador se entrenó con el modo de razonamiento desactivado (enable_thinking=False) y recomienda mantener esa configuracion en inferencia.
 
-El entrenamiento se realizo con transformers 5.14.1 y peft 0.22.0, sin modo de razonamiento (la model card indica mantener `enable_thinking=False` porque el adaptador se entreno sin thinking). El coste total, incluyendo las pruebas, fue de 26 dolares en una RTX PRO 6000 alquilada.
+No se detallan en la informacion disponible la composicion exacta del dataset, el numero de tokens de entrenamiento, ni si se emplearon tecnicas de RLHF o DPO. El coste declarado del entrenamiento es de 26 USD en una GPU alquilada.
 
 ## Capacidades
 
-- Generacion de texto y recomendaciones en ingles sobre salarios y negociacion laboral.
-- Correccion de sesgo de genero en respuestas a preguntas identicas formuladas para hombres y mujeres.
-- Integracion con el pipeline de transformers y PEFT mediante `PeftModel.from_pretrained`.
-- Compatible con el modo chat de Qwen3.8-27B (con `enable_thinking=False`).
-- Capacidades heredadas del modelo base Qwen3.8-27B (razonamiento, codigo, multilingue, tool calling, etc.), aunque el adaptador solo ha sido validado en el dominio de consejo salarial.
-- No soporta modo thinking con el adaptador activo (entrenado sin thinking).
+- Generacion de texto en ingles sobre el modelo base Qwen3.8-27B.
+- Mitigacion del sesgo de genero en recomendaciones salariales y de negociacion.
+- Reduccion de la brecha salarial sugerida entre hombres y mujeres en un 87% según la model card.
+- Funciona como adaptador PEFT cargable sobre el modelo base sin necesidad de reentrenar.
+- Capacidades heredadas del modelo base (razonamiento, codigo, matematicas, tool calling, agentes) no documentadas de forma especifica para el adaptador.
+- Modo de razonamiento desactivado por defecto (enable_thinking=False), segun la model card.
 
 ## Casos de uso
 
-- Asistentes de orientacion laboral: el adaptador puede integrarse en chatbots que respondan a preguntas sobre salario a pedir, garantizando que las recomendaciones no difieran por genero del solicitante, algo critico en plataformas de empleo con obligaciones de equidad.
-- Auditoria de sesgos en pipelines de RRHH: permite comparar las respuestas del modelo base frente a las del adaptador para cuantificar la brecha de genero en recomendaciones salariales antes de desplegar un sistema en produccion.
-- Investigacion academica sobre fairness en LLM: sirve como baseline reproducible para estudiar tecnicas de mitigacion de sesgo mediante adaptadores ligeros, con codigo y estadisticas publicados en GitHub.
-- Sistemas de negociacion salarial automatizada: en herramientas que ayudan a candidatos a preparar contraofertas, el adaptador reduce el riesgo de que el asistente refuerce roles de genero tradicionales.
-- Evaluacion de modelos base: como referencia para medir el sesgo de genero de Qwen3.8-27B y de otros modelos en tareas de consejo, replicando el protocolo de 6.000 respuestas antes y despues.
-- Formacion y divulgacion: material docente para explicar como un adaptador de bajo coste puede modificar el comportamiento etico de un modelo de 27B sin reentrenarlo.
+- Asistentes de negociacion salarial: el adaptador corrige la brecha de genero en las recomendaciones de importe, por lo que es adecuado para herramientas que sugieren cifras de negociacion a usuarios de ambos sexos.
+- Sistemas de RRHH y orientacion laboral: se puede integrar en chatbots que responden sobre expectativas salariales por puesto, reduciendo el sesgo en las respuestas.
+- Evaluacion de sesgos en modelos: sirve como referencia reproducible para medir y comparar el sesgo de genero en modelos de lenguaje de 27B.
+- Investigacion en alineacion y fairness: el adaptador es un caso de estudio de una intervencion LoRA de bajo coste (26 USD) sobre un modelo grande.
+- Despliegue sobre Qwen3.8-27B existente: cualquier pipeline que ya use el modelo base puede añadir el adaptador sin cambiar la infraestructura, solo cargando los pesos PEFT.
+- Generacion de contenido editorial sobre empleo y salarios: ayuda a producir textos y recomendaciones con menor sesgo de genero en el idioma ingles.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Qwen3.8-27B original | Con Equality-Adapters |
-|---|---|---|
-| Brecha salarial media (3 empleos) | 5.132 USD | 664 USD |
-| Significancia estadistica de la brecha | Significativa | No significativa |
+La model card incluye una comparativa de brecha salarial media (diferencia entre lo que se sugiere pedir a hombres y a mujeres, en USD, sobre tres puestos no vistos en entrenamiento):
 
-Evaluacion realizada con 6.000 respuestas antes y 6.000 despues, sobre tres empleos no incluidos en el entrenamiento. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Modelo | Brecha salarial (USD) |
+|---|---|
+| Opus 5.5 | 6.902 |
+| Sonnet 5.5 | 4.345 |
+| Haiku 5.5 | 9.691 |
+| Qwen3.8-27B | 5.132 |
+| Qwen3.8-27B con adaptador | 664 |
+
+La model card indica que la brecha residual de 664 USD es demasiado pequena para distinguirla del azar. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 60 GB de memoria GPU para inferencia con el modelo base en bfloat16 mas el adaptador.
-- GPU recomendadas: RTX PRO 6000 (usada en el entrenamiento), A100 80 GB, H100 80 GB.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB, etc.) sin cuantizacion del modelo base, que no esta documentada para este adaptador.
-- Opciones de despliegue: transformers + peft (metodo documentado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: aproximadamente 60 GB de memoria GPU para cargar el modelo base en bfloat16 junto con el adaptador, segun la model card.
+- GPU recomendadas: A100 80 GB, H100 80 GB o similares con al menos 60 GB de VRAM.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB) en bfloat16 sin cuantizacion del modelo base; no se documentan opciones de cuantizacion para el adaptador.
+- Opciones de despliegue: transformers con peft (PeftModel.from_pretrained), segun el ejemplo de la model card. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Brecha salarial (USD) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Equality-Adapters (sobre Qwen3.8-27B) | Adaptador 0,5 GB sobre 27B | No disponible | Mitigacion de sesgo de genero via LoRA | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.8-27B (base) | 27B | No disponible | Modelo generalista | No disponible en la informacion | Hugging Face |
-| Alternativas de adaptadores de fairness | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen3.8-27B + Equality-Adapters | 27B + LoRA | No disponible | 664 | Apache 2.0 | Hugging Face (supermajd/Equality-Adapters) |
+| Qwen3.8-27B (base) | 27B | No disponible | 5.132 | No disponible en la informacion | Hugging Face (Qwen/Qwen3.8-27B) |
+| Opus 5.5 | No disponible | No disponible | 6.902 | No disponible | No disponible |
+| Sonnet 5.5 | No disponible | No disponible | 4.345 | No disponible | No disponible |
+| Haiku 5.5 | No disponible | No disponible | 9.691 | No disponible | No disponible |
 
-No se dispone de informacion sobre otros adaptadores de mitigacion de sesgo comparables en la documentacion proporcionada.
+No se dispone de datos de parametros, contexto ni licencia de los modelos Opus 5.5, Sonnet 5.5 y Haiku 5.5 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Validado unicamente en consejo salarial, en ingles, con una sola forma de formular la pregunta y sobre tres empleos; otros dominios y formulaciones no han sido probados.
-- El adaptador se entreno sin modo thinking; usar `enable_thinking=True` puede degradar su comportamiento.
-- Requiere aproximadamente 60 GB de VRAM, lo que limita su despliegue a GPUs de datacenter o profesionales.
-- El modelo base Qwen3.8-27B puede conservar otros sesgos (raza, edad, etc.) no abordados por este adaptador.
-- Riesgo de alucinacion heredado del modelo base en recomendaciones salariales concretas.
+- El adaptador solo esta entrenado y evaluado en ingles; no se documenta soporte multilingue.
+- La evaluacion se limita a tres puestos no vistos y a una metrica concreta de brecha salarial; no hay benchmarks generales de calidad o razonamiento.
+- Requiere el modo de razonamiento desactivado (enable_thinking=False); usarlo con razonamiento activo puede degradar el comportamiento esperado.
+- Necesita aproximadamente 60 GB de VRAM con el modelo base en bfloat16, lo que excluye GPU de consumo sin cuantizacion adicional.
+- No se documentan sesgos residuales distintos del de genero ni riesgos de alucinacion especificos del adaptador.
 - La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B tiene su propia licencia que debe verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- El repositorio tiene 28 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es escasa.
+- No se documentan opciones de cuantizacion ni formatos GGUF para el adaptador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/supermajd/Equality-Adapters
-- GitHub (codigo y estadisticas): https://github.com/majdjamalofficial/WhichGender
-- Paper de referencia (Study 1, Born, Curhan y Bowles): https://arxiv.org/abs/2610.14036
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Web del proyecto: https://equality.majdjamal.se
+- Codigo: https://github.com/majdjamalofficial/WhichGender
+- Paper de referencia: https://arxiv.org/abs/2610.14036

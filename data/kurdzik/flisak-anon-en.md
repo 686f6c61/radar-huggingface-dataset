@@ -2,102 +2,112 @@
 
 ## Resumen
 
-flisak-anon-en es un modelo de clasificación de tokens (NER) especializado en la detección de nombres de personas en texto en inglés, desarrollado por Mateusz Kurdziel (usuario Kurdzik) como parte del sistema de gestión documental Flisak. Se trata de un fine-tuning de `FacebookAI/roberta-base` al que se le ha añadido una cabeza de clasificación de tres etiquetas (`O`, `B-PER`, `I-PER`), con 124 millones de parámetros totales. Su función es la segunda etapa de un pipeline de anonimización en dos fases: una primera etapa basada en expresiones regulares sustituye correos, teléfonos e identificadores, y este modelo detecta los nombres para reemplazarlos por marcadores como `<PERSON_n>`.
+flisak-anon-en 0.3.0 es un modelo de clasificación de tokens (token classification) basado en RoBERTa base, desarrollado por Mateusz Kurdziel para la función de anonimización del sistema de gestión documental Flisak. Detecta y etiqueta dos tipos de entidades en texto en inglés: nombres de persona (PERSON) y direcciones postales (ADDRESS), con el objetivo de sustituirlas por marcadores numerados en un servicio de anonimización.
 
-El modelo aborda un problema concreto que los NER genéricos en inglés resuelven mal en correo empresarial: nombres en minúscula, firmas en mayúscula, nombres que también son palabras comunes ("Will", "Grace", "Brown"), nombres de otras lenguas y nombres junto a empresas o calles con nombre propio. Según el autor, en un conjunto de prueba sintético de correo deja legibles solo el 0,05 % de los caracteres de nombres, frente al 5,47 % del mejor modelo permisivo comparable, y alcanza un F1 de persona de 0,888 en el subconjunto de correo y texto web de UNER English-EWT.
+El modelo parte de FacebookAI/roberta-base (12 capas, 768 de dimensión oculta, aproximadamente 125 millones de parámetros) y encadena dos fases de ajuste fino: primero una cabeza de clasificación con las filas de ADDRESS inicializadas a cero sobre el encoder congelado, y después el ajuste de las capas 8 a 11 más la cabeza completa, usando las salidas de la versión 0.1.0 como profesor mediante divergencia KL. La longitud de contexto efectiva del pipeline es de 512 tokens por ventana, con 64 tokens de solapamiento entre ventanas.
 
-Es relevante ahora porque ofrece una licencia permisiva (CC BY 4.0) para una tarea sensible a la privacidad, con un tamaño lo bastante reducido (125 M parámetros) como para ejecutarse en CPU o en GPU de consumo, lo que facilita integrarlo en flujos de redacción de datos personales sin depender de APIs externas.
+Es relevante porque aborda el problema práctico de la desidentificación de documentos en inglés con una métrica de fuga de caracteres (no solo F1) y con separación explícita entre las filas de nombre y las de dirección, de modo que el servicio puede activar o desactivar la anonimización de direcciones sin cambiar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `RobertaForTokenClassification` (RoBERTa base: 12 capas, hidden size 768), 3 etiquetas |
-| Parametros totales | 124.057.347 (125 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana; textos largos se trocean en ventanas solapadas de 64 tokens |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | RoBERTa base (12 capas, hidden size 768) con cabeza `RobertaForTokenClassification` de 5 etiquetas (`O`, `B-PER`, `I-PER`, `B-ADDRESS`, `I-ADDRESS`) |
+| Parametros totales | 124.058.885 (aproximadamente 125 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de hasta 512 tokens con solapamiento de 64 tokens en el pipeline del servicio |
+| Tipos de cuantizacion | No disponible (pesos en safetensors en precision de entrenamiento; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (repo de 1,0 GB, librería transformers) |
+| Formato de pesos | safetensors (libreria transformers, PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `FacebookAI/roberta-base` (revisión `e2da8e2f811d1448a5b465c236feacd80ffbac7b`, licencia MIT) con el tokenizador byte-level BPE original sin modificar, y sustituye la cabeza de enmascaramiento por una cabeza de clasificación de tokens de tres etiquetas. Se entrenó sobre correo empresarial sintético en inglés y cuatro conjuntos públicos con licencia CC BY 4.0, entre ellos `nvidia/Nemotron-PII`, `MultiCoNER/multiconer_v2` y `GateNLP/broad_twitter_corpus`. Todos los textos de entrenamiento pasaron primero por la etapa de expresiones regulares, de modo que el modelo ha aprendido a detectar nombres junto a marcadores como `<EMAIL_1>`.
+El modelo es un `RobertaForTokenClassification` construido sobre `FacebookAI/roberta-base`, con tokenizador byte-level BPE sin cambios y cinco etiquetas en formato BIO. Se entrenó en dos pasos: el primero (versión 0.2.0, no publicada) inicializó a cero las dos filas nuevas de la cabeza (ADDRESS) y las entrenó sobre el encoder congelado durante 5.000 pasos. El segundo ajustó las capas 8 a 11 del encoder y la cabeza completa con learning rate 2e-5, batch 32, warm-up del 6 %, weight decay 0.01 y ventanas de 256 tokens; el early stopping detuvo el entrenamiento en el paso 2.500 de 7.078, con 1.131 s en una GPU.
 
-No se documentan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo ajuste por RLHF o DPO; al tratarse de una tarea de etiquetado de secuencias, el entrenamiento es supervisado token a token. La innovación destacable no está en la arquitectura, sino en el diseño del pipeline: ventanas solapadas para superar los 512 tokens, umbral de confianza de 0,4 para conservar entidades `PER`, expansión de spans que cortan un marcador, resolución de solapamientos a favor del span más a la derecha y numeración coherente por petición para que el mismo valor reciba el mismo número.
+La función de pérdida combina la pérdida sobre las etiquetas doradas con la divergencia KL respecto a la distribución de la versión 0.1.0 sobre sus tres etiquetas originales en cada token etiquetado, de modo que el modelo hereda el comportamiento previo de detección de personas. Los datos de entrenamiento incluyeron correo sintético en inglés con bloques de dirección y no-direcciones confundibles (20.000 correos), registros de entrenamiento en inglés de OpenPII-1M (20.000), registros de entrenamiento de Nemotron-PII (20.000), texto de entrenamiento de MultiCoNER v2, WNUT-17 y Broad Twitter Corpus con sus personas, y el conjunto sintético de correo de entrenamiento de 0.1.0. Todo el texto pasó antes por la etapa de expresiones regulares del servicio. El checkpoint se eligió por validación, primero por ausencia de fallos en las guardas (fugas de nombres y F1 en tres conjuntos de validación en inglés) y después por el mayor recall de dirección en el peor conjunto.
 
 ## Capacidades
 
-- Detección de nombres de personas en inglés mediante etiquetado `B-PER`/`I-PER` con spans exactos.
-- Reconocimiento de formas difíciles en correo: nombres en minúscula, firmas en mayúscula, nombres homónimos de palabras comunes y nombres de otras lenguas dentro de texto inglés.
-- Discriminación entre nombres de persona y entidades denominadas a partir de personas (empresas, calles, universidades, enfermedades) que deben permanecer legibles.
-- Funcionamiento tanto sobre texto plano como sobre texto ya procesado por la etapa de expresiones regulares, incluida la detección de nombres adyacentes a marcadores.
-- Procesamiento de documentos largos mediante troceado en ventanas solapadas de 512 tokens con 64 tokens de solape.
-- Integración con la pipeline `token-classification` de transformers usando `aggregation_strategy="simple"`.
-- No soporta tool calling, razonamiento multi-paso, agentes, visión ni audio: es un modelo discriminativo de etiquetado, no generativo.
+- Detección de entidades de tipo PERSON (`B-PER`, `I-PER`) en texto en inglés, con F1 de 0,9904 en correo sintético y 0,8939 en UNER English-EWT.
+- Detección de entidades de tipo ADDRESS (`B-ADDRESS`, `I-ADDRESS`): direcciones postales con número de portal o código postal, incluida calle, número, piso, código postal y localidad escritos juntos; una calle o una localidad aisladas no se marcan.
+- Clasificación de tokens en formato BIO con `pipeline("ner", aggregation_strategy="simple")` de transformers.
+- Integración en un servicio HTTP de anonimización con sustitución por marcadores numerados (`<ADDRESS_n>`), mediante el repositorio Kurdzik/flisak-anon-inference (Apache 2.0).
+- Desactivación selectiva de las filas de dirección: el servicio puede ejecutar el modelo con las dos filas de ADDRESS desactivadas y mantener las direcciones legibles.
+- Capacidad multilingüe: no disponible; solo inglés (existe flisak-anon para polaco como modelo separado).
+- Tool calling, agentes, razonamiento multi-paso, visión, audio y modo de pensamiento: no disponibles; el modelo es exclusivamente un etiquetador de tokens.
 
 ## Casos de uso
 
-- Redacción de correo empresarial antes de compartirlo: el modelo sustituye cada nombre por `<PERSON_n>`, manteniendo la trazabilidad de qué persona aparece en saludo y firma gracias a la numeración coherente por petición.
-- Anonimización previa al envío de documentación a terceros o a proveedores de servicios: al ejecutarse en local sobre CPU, evita sacar texto con datos personales fuera de la infraestructura propia.
-- Construcción de conjuntos de datos para entrenamiento o análisis: permite eliminar nombres de personas de corpus de correo y texto web antes de su publicación o uso interno.
-- Cumplimiento de protección de datos en un gestor documental: se integra como etapa de nombre en el pipeline de Flisak, complementando la etapa de expresiones regulares que cubre correos, IP, IBAN, teléfonos, SSN y tarjetas.
-- Preprocesado para sistemas de soporte o ticketing: limpia nombres de conversaciones multi-turno antes de almacenarlas en sistemas de analítica o de pasarlas a modelos de lenguaje externos.
-- Etiquetado asistido de entidades en flujos de anotación: al tener un umbral de confianza configurable (0,4 por defecto), sirve para preanotar candidatos a nombre que un revisor humano valida después.
-- Filtrado de PII en registros y logs de aplicaciones: detecta nombres en mensajes de texto libre antes de que se escriban en sistemas de observabilidad.
+- Anonimización de correo electrónico: el modelo se ejecuta tras una etapa de expresiones regulares sobre ventanas de hasta 512 tokens con 64 de solapamiento, sustituyendo nombres y direcciones por marcadores numerados; en el conjunto de prueba de correo sintético v3 alcanza F1 de persona de 0,9904 y 53 caracteres de nombre filtrados.
+- Gestión documental con requisitos de privacidad: el sistema Flisak lo usa como etapa de nombres y direcciones dentro de su servicio de anonimización, con la opción de activar o desactivar ADDRESS según la petición, lo que permite conservar direcciones en documentos donde no son sensibles.
+- Preprocesado de conjuntos de datos para entrenamiento: eliminación de nombres y direcciones de registros en inglés antes de compartir o publicar corpus, con recall de dirección de 0,9897 en Nemotron-PII y 0,9519 en la validación en inglés de OpenPII-1M.
+- Cumplimiento normativo en flujos de atención al cliente: redacción de datos personales en transcripciones o formularios en inglés antes de almacenarlos o enviarlos a terceros, aprovechando la métrica de caracteres filtrados en lugar de solo la F1.
+- Procesamiento de texto informal y redes sociales: el modelo se entrenó con WNUT-17 y Broad Twitter Corpus, con F1 de persona de 0,6037 y 0,8418 respectivamente, útil para anonimizar publicaciones antes de análisis.
+- Despliegue en CPU dentro de un pipeline HTTP: con 2 núcleos y 200 peticiones de un texto de 2.000 caracteres, el servicio obtiene p50 de 1,058 s, p95 de 1,171 s y un pico de RSS de 1.278 MB, lo que permite ejecutarlo en servidores sin GPU.
+- Filtrado previo a la indexación o búsqueda documental: marcado de direcciones y nombres para evitar que aparezcan en índices o resultados de búsqueda, manteniendo el resto del texto intacto.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados de prueba leídos una sola vez tras la selección del checkpoint, medidos a través del pipeline del servicio con 0.1.0 al lado:
 
-| Tarea | Conjunto de evaluación | Precision | Recall | F1 |
-|---|---|---|---|---|
-| Detección de nombres de persona (span exacto) | Correo empresarial sintético en inglés, test v3 | 0,99 | 0,99 | 0,99 |
-| Detección de nombres de persona (span exacto) | UNER English-EWT, test (rev. 8ed072d) | 0,8921 | 0,8842 | 0,8881 |
+| Conjunto | Person F1 0.1.0 / 0.3.0 | Caracteres de nombre filtrados (todas las funciones) | Solo PERSON |
+|---|---|---|---|
+| Correo sintético test v3 (2.000) | 0,9901 / 0,9904 | 47 / 53 | 47 / 53 |
+| UNER English-EWT test | 0,8916 / 0,8939 | 284 / 268 | 284 / 268 |
+| Nemotron-PII test (1.000) | 0,9898 / 0,9898 | 22 / 22 | 33 / 33 |
+| WNUT-17 test | 0,6028 / 0,6037 | 2.000 / 2.000 | 2.000 / 2.000 |
+| Broad Twitter Corpus f | 0,8409 / 0,8418 | 574 / 560 | 574 / 561 |
 
-El autor indica además que, en el conjunto sintético de correo, el modelo deja legibles el 0,05 % de los caracteres de nombres, frente al 5,47 % del mejor modelo permisivo comparable, y que en el subconjunto de correo y texto web de UNER English-EWT su F1 de persona es 0,888 frente a 0,808 del mejor alternativo. No se aportan resultados de MMLU, HumanEval ni GSM8K, que no aplican a esta tarea.
+| Conjunto de direcciones | Recall (palabras de dirección dentro de un span ADDRESS) | Otras palabras marcadas |
+|---|---|---|
+| Correo sintético de direcciones test (2.000 correos, plantillas, calles y localidades reservadas) | 0,9934 (13.579 / 13.669) | 0,019 % |
+| OpenPII-1M validación en inglés (2.000 registros) | 0,9519 (3.623 / 3.806; 0,95 exige 3.616) | 0,26 % |
+| Nemotron-PII test (1.000 registros) | 0,9897 (770 / 778) | 0,075 % |
+| UNER English-EWT test (sin direcciones) | No aplica | 0,37 % |
+
+Las funciones de expresiones regulares y los números de teléfono responden exactamente igual que en 0.1.0 (tarjetas de pago: 3.000 de 3.000). En CPU, 2 núcleos, 200 peticiones de un texto de 2.000 caracteres: p50 1,058 s, p95 1,171 s, pico de RSS 1.278 MB (0.1.0: 1,104 s, 1,172 s, 1.275 MB).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 0,5 GB para los pesos (125 M parámetros); en fp16 aproximadamente 0,25 GB. El repo completo ocupa 1,0 GB.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, así como en GPU de datacenter (A100, H100) sin aprovechar su capacidad.
-- La evaluación del autor se realizó en CPU con transformers 5.12.0, tokenizers 0.22.2 y torch 2.11.0, por lo que el despliegue sin GPU es viable.
-- Opciones de despliegue: pipeline `token-classification` de transformers, y por tratarse de un modelo transformers estándar puede servirse con TGI u otros servidores compatibles; no se documentan integraciones específicas con vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Requiere fijar la versión de `tokenizers` (0.22.2) según las notas del autor.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 124 millones de parámetros en fp32 los pesos ocupan aproximadamente 0,5 GB, y el pico de memoria residente medido en CPU es de 1.278 MB.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU con al menos 2 GB de VRAM es suficiente.
+- Cabe en GPU de consumo: sí, por tamaño de modelo (aproximadamente 125 M de parámetros), aunque el autor no publica mediciones en GPU de consumo.
+- Opciones de despliegue: `transformers` con `pipeline("ner", aggregation_strategy="simple")`, y el servicio HTTP Kurdzik/flisak-anon-inference (Apache 2.0) que incluye la etapa de expresiones regulares, el modelo y los marcadores numerados. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: en CPU con 2 núcleos, 200 peticiones de un texto de 2.000 caracteres dan p50 de 1,058 s y p95 de 1,171 s; no hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 persona (UNER English-EWT) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| flisak-anon-en | 125 M | 512 tokens por ventana | 0,888 | CC BY 4.0 | Hugging Face |
-| Kurdzik/flisak-anon (polaco) | no disponible | no disponible | no disponible (otro idioma) | no disponible | Hugging Face |
-| Mejor NER permisivo en inglés medido por el autor | no disponible | no disponible | 0,808 | no disponible | no disponible |
+| flisak-anon-en 0.3.0 | 124 M | Ventanas de 512 tokens | NER de PERSON y ADDRESS en inglés | CC BY 4.0 | Hugging Face (Kurdzik/flisak-anon-en) |
+| flisak-anon-en 0.1.0 | 124 M | Ventanas de 512 tokens | NER de PERSON en inglés | No disponible en la información | Hugging Face, tag v0.1.0 |
+| flisak-anon (polaco) | No disponible | No disponible | Anonimización en polaco | No disponible | Hugging Face (referenciado en la model card) |
+| FacebookAI/roberta-base | 125 M | 512 tokens | Modelo base de lenguaje enmascarado | MIT | Hugging Face |
 
-El autor no identifica por nombre los modelos alternativos evaluados, por lo que la comparativa con terceros concretos no está disponible en la información proporcionada. La comparación más directa es con su homólogo polaco, `Kurdzik/flisak-anon`, que cubre la misma etapa del pipeline para texto en polaco.
+No se han publicado resultados de benchmarks comparativos con otros modelos de anonimización o PII en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo detecta nombres de personas: no cubre direcciones postales, números de identidad ni cuentas, que corresponden a la etapa de expresiones regulares.
-- No detecta nombres dentro de direcciones de correo electrónico, ya que la etapa previa sustituye la dirección completa.
-- No ofrece garantía de anonimato: puede omitir nombres, por lo que debe revisarse la salida cuando una omisión tenga consecuencias.
-- Uso fuera de alcance: identificar, perfilar o rastrear personas.
-- Solo inglés; para polaco debe usarse `Kurdzik/flisak-anon`.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y falsos negativos en la delimitación de spans, especialmente en nombres ambiguos.
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente; el conjunto sintético de correo puede no representar la distribución real de los textos del usuario.
-- Licencia CC BY 4.0: permite uso comercial con atribución; debe conservarse la atribución al autor y respetarse la licencia MIT del modelo base.
-- En textos de más de 512 tokens, el troceado con solape de 64 tokens puede fragmentar nombres en los límites de ventana.
-- El umbral de confianza de 0,4 es una elección del pipeline del autor y puede requerir ajuste según el dominio.
+- Las direcciones de formato libre de OpenPII superan el umbral de 0,95 por solo 7 palabras: una palabra de dirección de cada 21 queda sin leer.
+- El modelo no garantiza anonimato; está fuera de alcance como garantía de anonimización.
+- No debe usarse para identificar o rastrear personas.
+- Solo admite inglés; para polaco existe un modelo separado (flisak-anon).
+- En WNUT-17 la F1 de persona es de 0,6037 y se filtran 2.000 caracteres de nombre, por lo que el rendimiento en texto informal de redes sociales es bajo.
+- En UNER English-EWT se filtran 268 caracteres de nombre con F1 de 0,8939.
+- La versión 0.1.1 del código de inferencia público no fija revisión y deja activadas las filas de dirección; debe usarse la 0.1.2 o posterior, que descarga el commit del tag v0.3.0 y sirve solo nombres.
+- El código de inferencia 0.1.2 no ofrece todavía la función ADDRESS y ejecuta el modelo con las dos filas de dirección desactivadas.
+- La licencia CC BY 4.0 permite uso comercial con atribución; no se documentan restricciones adicionales.
+- El modelo se entrenó con datos sintéticos y conjuntos públicos en inglés; no se documentan análisis de sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kurdzik/flisak-anon-en
-- Modelo base RoBERTa: https://huggingface.co/FacebookAI/roberta-base
-- Modelo homólogo en polaco: https://huggingface.co/Kurdzik/flisak-anon
-- Paper de RoBERTa: https://arxiv.org/abs/1907.11692
+- Versión 0.1.0 del modelo: https://huggingface.co/Kurdzik/flisak-anon-en/tree/v0.1.0
+- Código de inferencia: https://github.com/Kurdzik/flisak-anon-inference
+- Modelo base: https://huggingface.co/FacebookAI/roberta-base
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Dataset nvidia/Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
-- Dataset MultiCoNER v2: https://huggingface.co/datasets/MultiCoNER/multiconer_v2
-- Dataset GateNLP/broad_twitter_corpus: https://huggingface.co/datasets/GateNLP/broad_twitter_corpus
-- Ficha en free2aitools: https://free2aitools.com/model/kurdzik/flisak-anon-en
+- Conjunto ai4privacy/pii-masking-openpii-1m: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1m
+- Conjunto nvidia/Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
+- Conjunto MultiCoNER/multiconer_v2: https://huggingface.co/datasets/MultiCoNER/multiconer_v2
+- Conjunto GateNLP/broad_twitter_corpus: https://huggingface.co/datasets/GateNLP/broad_twitter_corpus

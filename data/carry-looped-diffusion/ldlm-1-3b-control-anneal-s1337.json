@@ -5,7 +5,7 @@
   "author": "carry-looped-diffusion",
   "url": "https://huggingface.co/carry-looped-diffusion/ldlm-1.3b-control-anneal-s1337",
   "created_at": "2026-12-16T17:46:09.000Z",
-  "updated_at": "2026-12-16T17:47:03.000Z",
+  "updated_at": "2026-12-22T14:21:52.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",
@@ -21,6 +21,7 @@
     "parcae",
     "math",
     "research",
+    "arxiv:2612.24815",
     "fill-mask",
     "license:mit",
     "region:us"

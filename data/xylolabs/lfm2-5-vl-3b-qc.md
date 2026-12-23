@@ -2,93 +2,94 @@
 
 ## Resumen
 
-LFM2.5-VL-3B-QC es una cuantizacion del modelo multimodal LiquidAI/LFM2.5-VL-3B, publicada por Xylolabs como binarios de contexto QNN listos para ejecutarse en la NPU Hexagon de Qualcomm. El paquete incluye el codificador de vision en precision W8A16 con resolucion de 384x384 y el decodificador de texto en W4A16 con una longitud de contexto de 1024 tokens, empaquetados en formato ONNX Runtime con el proveedor de ejecucion QNN (onnxruntime-qnn).
+LFM2.5-VL-3B-QC es una cuantización del modelo multimodal LiquidAI/LFM2.5-VL-3B (3.000 millones de parámetros, vision-language) preparada por Xylolabs para ejecutarse en las NPU Hexagon de Qualcomm mediante los context binaries de QNN y el backend `onnxruntime-qnn`. No es un modelo nuevo: es un paquete de artefactos ONNX/QNN listos para desplegar en hardware Snapdragon/DragonWing, con el codificador de visión en W8A16 a resolución 384x384 y el decodificador de texto en W4A16 con KV cache en UINT8 y `ctx_len=1024`.
 
-El modelo resuelve el despliegue de un vision-language model de 3B de parametros sobre hardware Qualcomm de gama baja (el benchmark se ha medido en un QCS6490 DragonWing con Hexagon HTP v68), donde no es viable ejecutar el modelo en FP16 ni en GPU dedicada. La relevancia practica esta en que permite inferencia local de imagen-texto en dispositivos embebidos con un consumo de memoria de aproximadamente 226 MB de RSS y temperaturas en torno a 48 grados Celsius.
-
-El repositorio ocupa 3.9 GB e incluye scripts de ejecucion (`run_lfm2_vl_qc.py`) e instrucciones de descarga. La licencia es la LFM Open License v1.0 heredada del modelo base, y el proyecto es una iniciativa comunitaria independiente sin afiliacion con Qualcomm.
+Su relevancia práctica es la inferencia multimodal en el borde (edge) sobre aceleradores NPU de bajo consumo: el paquete ocupa 3,9 GB en el repositorio y los binarios medidos son 601,7 MB (vision tower) y 1492,2 MB (text decoder), con un consumo de memoria RSS de 226 MB y temperaturas de 48 °C en una placa QCS6490 DragonWing. Es un proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm, y hereda la licencia LFM Open License v1.0 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (modelo base multimodal vision-language de LiquidAI; el paquete contiene un tower de vision y un text decoder) |
-| Parametros totales | 3B (segun el nombre del modelo base, LFM2.5-VL-3B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 1024 tokens (ctx_len=1024 en los binarios QNN) |
+| Arquitectura | Modelo vision-language (image-text-to-text) del base LiquidAI/LFM2.5-VL-3B; empaquetado como context binaries QNN para Hexagon NPU |
+| Parametros totales | 3B (según el nombre del modelo base; desglose por componente no disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1024 tokens (`ctx_len=1024` en el decodificador de texto) |
 | Tipos de cuantizacion | Vision encoder W8A16; text decoder W4A16 con KV cache UINT8 |
-| Idiomas soportados | Ingles (en), coreano (ko), multilingue |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | Binarios de contexto QNN (ONNX Runtime con onnxruntime-qnn) |
+| Idiomas soportados | en, ko, multilingual |
+| Licencia | lfm1.0 (LFM Open License v1.0, heredada de LiquidAI/LFM2.5-VL-3B) |
+| Formato de pesos | ONNX / context binaries QNN (`onnxruntime`, `onnxruntime-qnn`); repo de 3,9 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base LiquidAI/LFM2.5-VL-3B ni su proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se documenta es la estructura del paquete cuantizado: un tower de vision en W8A16 que ocupa 601,7 MB y un decodificador de texto en W4A16 con KV cache en UINT8 que ocupa 1492,2 MB (AR=1). El decodificador se ejecuta con contexto de 1024 tokens y el codificador de vision procesa imagenes a 384x384.
+El modelo subyacente es LiquidAI/LFM2.5-VL-3B, un modelo multimodal de 3B parámetros que combina un codificador de visión con un decodificador de texto. Esta ficha corresponde a la variante cuantizada y compilada por Xylolabs para la NPU Hexagon (HTP v68), con el vision tower a 384x384 en W8A16 (601,7 MB) y el text decoder en W4A16 con KV cache en UINT8 (1492,2 MB, `AR=1`). La compilación se realizó sobre el commit `35a118d938ce` del modelo base.
 
-No se describe en la model card ninguna innovacion tecnica especifica del proceso de cuantizacion (algoritmo GPTQ, calibracion, etc.), mas alla de las precisiones indicadas. El repositorio de Xylolabs hace referencia a un proyecto `tensix-bfp-gptq`, lo que sugiere el uso de GPTQ, pero este dato no se afirma explicitamente en la informacion proporcionada.
+No se dispone de información sobre la arquitectura interna detallada del base (tipo de atención, número de capas, composición del dataset de entrenamiento, número de tokens vistos o si hubo RLHF/DPO) en la información proporcionada. Tampoco se documenta en esta ficha ninguna innovación técnica de entrenamiento; la innovación del paquete es exclusivamente de despliegue: cuantización W4A16/W8A16 y compilación a context binaries QNN ejecutables en Hexagon HTP.
 
 ## Capacidades
 
-- Generacion de texto e inferencia imagen-texto (pipeline `image-text-to-text`).
-- Descripcion de imagenes y respuesta a preguntas sobre contenido visual.
-- Soporte multilingue limitado a ingles, coreano y otros idiomas etiquetados como multilingue.
-- Ejecucion en NPU Hexagon de Qualcomm mediante ONNX Runtime con el proveedor QNN.
-- Capacidad de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento extendido (thinking mode): no disponible en la informacion proporcionada.
+- Generación de texto e imagen-a-texto (pipeline `image-text-to-text`): descripción de imágenes, respuesta a preguntas visuales.
+- Comprensión multimodal a resolución 384x384 en el codificador de visión.
+- Soporte multilingüe declarado: inglés, coreano y etiqueta genérica `multilingual`.
+- Ejecución en NPU Hexagon mediante `onnxruntime-qnn` con el modo `burst`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (thinking mode), audio u otras modalidades: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes en dispositivos embebidos: el modelo puede generar descripciones de imagenes de 384x384 directamente en la NPU de un SoC Qualcomm, sin necesidad de GPU ni conexion a la nube, con una latencia del tower de vision de 776,7 ms medida en QCS6490.
-- Asistencia visual en dispositivos IoT o industriales: integracion en camaras o sensores conectados que necesiten interpretar escenas y emitir alertas en texto, aprovechando el bajo consumo de memoria (226 MB de RSS) y la temperatura controlada (48 grados Celsius).
-- Prototipado de aplicaciones de accesibilidad: lectura de contenido visual para usuarios con discapacidad visual en dispositivos de bajo coste, con la limitacion de contexto de 1024 tokens que restringe la longitud de las respuestas.
-- Clasificacion y etiquetado de imagenes en el borde: uso del modelo para generar etiquetas o categorias textuales a partir de imagenes en pipelines de datos, ejecutandose localmente en hardware Qualcomm.
-- Demostraciones y evaluaciones de cuantizacion: el paquete sirve como referencia reproducible para medir el impacto de W8A16 y W4A16 en calidad y rendimiento sobre NPU Hexagon, con benchmarks documentados en BENCHMARKS.md.
-- Aplicaciones de vision con requisitos de privacidad: al ejecutarse localmente en el dispositivo, las imagenes no salen del hardware, lo que resulta adecuado para entornos con datos sensibles.
+- Descripción y etiquetado de imágenes en el borde: el paquete permite ejecutar el pipeline `image-text-to-text` directamente sobre una NPU Hexagon con 226 MB de RSS, adecuado para dispositivos con presupuesto de memoria y consumo muy ajustado (por ejemplo, cámaras o terminales industriales).
+- Asistencia visual en dispositivos Snapdragon: integración en aplicaciones móviles o embebidas que necesiten responder preguntas sobre una imagen capturada, usando `onnxruntime-qnn` y el script `run_lfm2_vl_qc.py` incluido en el repositorio.
+- Clasificación y verificación visual en línea de producción: con 776,7 ms de latencia en el vision tower sobre QCS6490, el modelo puede procesar una imagen por segundo en inspección de piezas o lectura de etiquetas, siempre que la tarea no requiera contexto textual largo (límite de 1024 tokens).
+- Transcripción y resumen de capturas de pantalla en coreano o inglés: el soporte declarado de `en` y `ko` permite resumir texto visible en imágenes para usuarios de esos idiomas.
+- Prototipado de aplicaciones multimodales sin GPU: al ejecutarse en NPU, permite desarrollar y validar flujos de visión-lenguaje en placas DragonWing de bajo coste antes de portar a otros aceleradores.
+- Benchmarking de cuantización en NPU: el repositorio `XylolabsInc/npu-benchmarks` y el `BENCHMARKS.md` permiten comparar precisiones W4A16/W8A16 y modos de ejecución en HTP v68, útil para equipos que evalúan el impacto de la cuantización en calidad y velocidad.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card se midieron en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, vision 384x384 y texto con ctx_len=1024):
+Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, visión 384x384 y texto con `ctx_len=1024`):
 
-| Componente | Hardware | Precision | Binario | Velocidad / Latencia | RSS / Temperatura |
+| Componente | Hardware | Precision | Binario | Velocidad / Latencia | RSS / Temp |
 |---|---|---|---|---|---|
 | Vision tower | QCS6490 DragonWing | W8A16 | 601,7 MB | 776,7 ms | 226 MB / 48,0 °C |
-| Text decoder | QCS6490 DragonWing | W4A16 + UINT8 KV | 1492,2 MB (AR=1) | pp128 61,14 tokens/s / tg32 9,66 tokens/s | 226 MB / 48,0 °C |
+| Text decoder | QCS6490 DragonWing | W4A16 + UINT8 KV | 1492,2 MB (`AR=1`) | `pp128` 61,14 tok/s / `tg32` 9,66 tok/s | 226 MB / 48,0 °C |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria: el paquete requiere aproximadamente 2,1 GB de binarios (601,7 MB de vision + 1492,2 MB de texto) y un RSS medido de 226 MB en ejecucion sobre QCS6490.
-- GPU recomendadas: no aplica; el despliegue esta orientado a NPU Hexagon de Qualcomm (HTP v68 en el benchmark). No se documentan requisitos para GPU NVIDIA o AMD.
-- Compatibilidad con GPU de consumo: no disponible; el formato QNN esta disenado para NPU Qualcomm, no para GPU de consumo.
-- Opciones de despliegue: ONNX Runtime con onnxruntime-qnn; el repositorio incluye `run_lfm2_vl_qc.py` y requiere `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers`, `pillow` y `huggingface-hub`.
-- Latencia y throughput: vision tower 776,7 ms por imagen; text decoder 61,14 tokens/s en prefill (pp128) y 9,66 tokens/s en generacion (tg32) sobre QCS6490 DragonWing.
+- NPU Qualcomm Hexagon HTP v68 (probado en QCS6490 DragonWing); otras versiones de HTP no están documentadas en la información disponible.
+- Memoria: los binarios suman aproximadamente 2,1 GB (601,7 MB + 1492,2 MB) y el consumo RSS medido es de 226 MB; el repositorio completo ocupa 3,9 GB.
+- No está pensado para GPU consumer: el formato de pesos son context binaries QNN, no safetensors ni GGUF, por lo que no se ejecuta en RTX 4090 ni en tarjetas NVIDIA sin reconvertir al modelo base.
+- Despliegue: `onnxruntime` + `onnxruntime-qnn`, con dependencias `numpy`, `tokenizers<1`, `pillow` y `huggingface-hub`; script de ejecución `run_lfm2_vl_qc.py`.
+- Throughput medido: 61,14 tokens/s en prefill de 128 tokens (`pp128`) y 9,66 tokens/s en generación de 32 tokens (`tg32`) con `AR=1`.
+- Latencia del codificador de visión: 776,7 ms por imagen a 384x384.
+- Temperatura medida en carga: 48,0 °C.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
-|---|---|---|---|---|
-| LFM2.5-VL-3B-QC | 3B | 1024 tokens | LFM Open License v1.0 | Binarios QNN para NPU Hexagon |
-| LiquidAI/LFM2.5-VL-3B (base) | 3B | No disponible | LFM Open License v1.0 | Pesos originales del modelo base |
-| Otros VLM de ~3B | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Formato / destino | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/LFM2.5-VL-3B-QC | 3B | 1024 tokens | ONNX/QNN para Hexagon NPU | lfm1.0 | Hugging Face (30 descargas, 0 likes) |
+| LiquidAI/LFM2.5-VL-3B | 3B | no disponible | Pesos del modelo base (no QNN) | lfm1.0 | Hugging Face (modelo base) |
 
-La comparativa con modelos alternativos de la misma categoria no esta disponible en la informacion proporcionada, mas alla de la referencia al modelo base LiquidAI/LFM2.5-VL-3B del que deriva esta cuantizacion.
+No se dispone de datos de benchmarks de calidad ni de otros modelos comparables en la información proporcionada para establecer una comparativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La longitud de contexto esta limitada a 1024 tokens, lo que restringe conversaciones multi-turno y respuestas largas.
-- La resolucion de vision esta fijada en 384x384, lo que limita el detalle de imagenes de alta resolucion.
-- La cuantizacion W4A16 del decodificador y W8A16 del encoder puede degradar la calidad respecto al modelo base en FP16; no se han publicado metricas de calidad comparativas.
-- El soporte de idiomas se limita a ingles, coreano y una etiqueta generica de multilingue; no se garantiza un buen rendimiento en castellano.
-- La licencia LFM Open License v1.0 impone condiciones para uso comercial; es necesario revisar el archivo LICENSE y NOTICE antes de desplegar en produccion.
-- El modelo esta disenado exclusivamente para NPU Qualcomm Hexagon; no es portable a GPU o CPU sin reconversion.
-- Es un proyecto comunitario independiente, sin soporte oficial de Qualcomm ni de LiquidAI.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de fiabilidad en la informacion disponible.
+- Contexto muy limitado: 1024 tokens, insuficiente para conversaciones multi-turno largas o documentos extensos.
+- Resolución de visión fija a 384x384, lo que penaliza tareas que requieran leer texto pequeño o detalles finos.
+- Cuantización agresiva (W4A16 en el decodificador, W8A16 en visión): puede degradar la calidad respecto al modelo base; no se publican métricas de calidad en esta ficha.
+- Dependencia de hardware: solo ejecutable en NPU Hexagon (HTP v68 probado); no hay soporte documentado para GPU, CPU ni otros aceleradores.
+- Idiomas declarados limitados a inglés, coreano y una etiqueta genérica `multilingual`; el rendimiento en castellano no está documentado.
+- Licencia LFM Open License v1.0: es una licencia "other" con condiciones propias; deben revisarse los términos comerciales en el fichero LICENSE y NOTICE antes de uso en producción.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
+- Riesgo de alucinación inherente a modelos de 3B parámetros en tareas visuales; no hay evaluación publicada de fidelidad.
+- Repositorio con muy baja adopción (30 descargas, 0 likes), lo que reduce la probabilidad de soporte comunitario y de corrección de errores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/LFM2.5-VL-3B-QC
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-VL-3B
-- Repositorio de referencia del proyecto: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: BENCHMARKS.md (incluido en el repositorio de Hugging Face)
-- Licencia: LICENSE y NOTICE (incluidos en el repositorio de Hugging Face)
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/lfm2.5-vl-3b-qc/
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de herramientas de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq

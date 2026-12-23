@@ -2,109 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Qwen (Alibaba). La ficha que nos ocupa, sin embargo, no es el modelo original, sino un paquete de despliegue publicado por el usuario softandsweet bajo el identificador `softandsweet/qwen4-35b-a3b-ctx96k-rngd-fxbx`. Este paquete empaqueta el modelo Qwen4-35B-A3B en formato propietario `fxbx` para ejecutarse sobre una única aceleradora Furiosa RNGD (NPU), con un perfil de contexto recortado a 98.304 tokens (entrada más salida).
+`softandsweet/qwen4-35b-a3b-ctx96k-rngd-fxbx` es un paquete de inferencia empaquetado en formato `.fxbx` que permite ejecutar el modelo de generacion de texto Qwen4-35B-A3B sobre una unica tarjeta Furiosa RNGD (NPU). El modelo original es de Qwen y se distribuye bajo licencia Apache 2.0; este repositorio no contiene los pesos, sino los kernels compilados, el tokenizador y el codigo necesario para descargar y convertir el checkpoint original en el primer arranque.
 
-El paquete incluye los pesos cuantizados a int8 para las capas MoE (40 capas, activando 8 expertos por token), proyecciones de atención y `lm_head` también en int8, activaciones en bf16 y KV cache de atención completa en FP8. El repositorio ocupa 36,3 GB, aunque en la primera ejecución se descarga además un fichero de aproximadamente 42 GB correspondiente a la tabla de embeddings n-gram del checkpoint original.
-
-Es relevante porque demuestra la portabilidad de un modelo MoE de gran tamano a hardware NPU no convencional (Furiosa RNGD) mediante un runtime específico (`fxbx`), con validación numérica frente al original en CPU (97,2 % de coincidencia en el siguiente token, KL media de 0,0197). No obstante, el paquete no incluye visión ni MTP, no soporta tool calling, solo admite decodificación greedy sin streaming y procesa una única petición simultánea, lo que lo aleja de un uso en producción de alta concurrencia.
+La arquitectura subyacente es un transformer MoE (Mixture of Experts) de 40 capas con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El paquete limita la ventana de contexto a 98.304 tokens (entrada mas salida), inferior al limite del modelo original, y no incluye vision ni MTP (multi-token prediction). Su relevancia radica en que demuestra la portabilidad de un modelo MoE de gran tamano a aceleradores NPU especificos, con cuantizacion int8 en pesos y KV en FP8, algo poco habitual en el ecosistema open source.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con atención completa y atención lineal, 40 capas de expertos |
-| Parametros totales | 35B (según denominación del modelo original) |
-| Parametros activos | A3B (aproximadamente 3B activos, 8 expertos por token) |
-| Longitud de contexto | 98.304 tokens (entrada + salida combinadas); perfil recortado respecto al original |
-| Tipos de cuantizacion | int8 en pesos MoE, proyecciones de atención, atención lineal y `lm_head`; activaciones bf16; KV cache de atención completa en FP8 |
-| Idiomas soportados | no disponible (la model card no detalla idiomas; se menciona que no se evaluó calidad en coreano) |
-| Licencia | Apache 2.0 (tanto del modelo original como del paquete) |
-| Formato de pesos | Paquete propietario `.fxbx` (no safetensors ni GGUF); tokenizador en `tokenizer-compat/` |
+| Arquitectura | Transformer MoE (40 capas, 8 expertos activos por token) |
+| Parametros totales | 35.000 millones (aproximado, segun nomenclatura A3B) |
+| Parametros activos | 3.000 millones (aproximado) |
+| Longitud de contexto | 98.304 tokens (entrada + salida combinadas) |
+| Tipos de cuantizacion | Pesos int8, activaciones bf16, KV de atencion completa en FP8 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (paquete y modelo original) |
+| Formato de pesos | `.fxbx` (35 MB de codigo y kernels; pesos descargados y convertidos en el primer arranque, ~34 GB en cache) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer MoE con 40 capas de expertos, del que se activan 8 expertos por token. La model card del paquete no describe el proceso de entrenamiento del modelo original (número de tokens, composición del dataset, si hubo RLHF o DPO), por lo que esa información no está disponible en la documentación proporcionada. Lo que sí se detalla es la estrategia de cuantización y despliegue: pesos en int8 para expertos y proyecciones, activaciones en bf16 y KV cache de atención completa en FP8, lo que permite ajustar un modelo de 35B en una única NPU RNGD con un paquete de 36 GB.
+El modelo base Qwen4-35B-A3B es un transformer con capas MoE: de un conjunto de expertos por capa se seleccionan 8 por token, lo que reduce el coste computacional a unos 3.000 millones de parametros activos. El paquete `.fxbx` cuantiza los pesos de los expertos, las proyecciones de atencion y `lm_head` a int8, mantiene las activaciones en bf16 y almacena la KV cache de la atencion completa en FP8. No se incluyen modulos de vision ni MTP.
 
-La innovación técnica destacable no está en el modelo sino en el runtime: el paquete `fxbx` (versión 0.10.11) compila kernels para la NPU Furiosa RNGD y ejecuta inferencia sin recompilación en tiempo de ejecución ni fallback a CPU. Incluye reutilización de estado para prefijos comunes (una petición de 2.143 tokens pasa de 39 s a 0,24 s) y validación numérica frente al original en bf16 sobre CPU: coincidencia del 97,2 % en el siguiente token y KL media de 0,0197 en 393 posiciones. El modelo original incorpora un modo de razonamiento previo a la respuesta (etiquetas think), aunque el paquete no realiza parseo de tool calling.
+El entrenamiento del modelo original no se detalla en la informacion disponible. Si se menciona que el modelo original genera razonamiento antes de la respuesta (etiquetas think) y que el paquete expone parametros como `reasoning_effort`. La innovacion tecnica del paquete es la compilacion de kernels para Furiosa RNGD y la reutilizacion de prefijos en cache (un prefijo de 2.143 tokens reduce el tiempo de 39 s a 0,24 s). La version `ctx96k-0.3` mueve el calculo de seleccion de bloques QSA a CPU y calcula PLE en bf16, con lo que reduce la latencia de generacion de 18 ms a 14,5 ms por token en conversaciones cortas.
 
 ## Capacidades
 
-- Generación de texto en modo chat mediante plantilla de conversación.
-- Razonamiento previo a la respuesta: el modelo emite primero un bloque de razonamiento y después la respuesta final.
-- Procesamiento de contexto largo: hasta 98.304 tokens combinados de entrada y salida.
-- Reutilización de prefijo para peticiones con historial común.
-- No incluye capacidades de visión (explícitamente excluidas del paquete).
-- No incluye MTP (multi-token prediction).
-- No soporta tool calling ni function calling (la model card indica que no se realiza parseo de llamadas a herramientas).
-- No soporta streaming.
-- Solo decodificación greedy.
-- Procesa una única petición simultánea.
-- Capacidades multilingües: no evaluadas en la documentación; no disponible.
+- Generacion de texto con modo de razonamiento previo a la respuesta (etiquetas think).
+- Soporte de tool calling / function calling con fxbx 0.10.22 o superior.
+- Parametros de muestreo: `temperature`, `top_p`, `top_k`, `seed` y `reasoning_effort`; por defecto decodificacion voraz.
+- Streaming de respuestas y campo `usage`.
+- Reutilizacion de prefijos en cache para conversaciones con historial comun.
+- Capacidades multilingues: no disponibles en la documentacion; el autor indica que no ha evaluado calidad en coreano ni en codigo.
+- No soporta: vision, audio, embeddings, JSON mode, penalizaciones, logprobs, `n>1` ni seleccion forzada de herramientas.
 
 ## Casos de uso
 
-- Procesamiento por lotes de documentos largos: el contexto de 98.304 tokens permite enviar contratos, informes o expedientes completos en una sola petición para tareas de resumen o extracción, siempre que se acepte la latencia de una NPU única.
-- Análisis de código en un repositorio acotado: con contexto largo se puede volcar un conjunto de ficheros y pedir explicaciones o detección de errores, aunque no hay evaluación pública de calidad en código.
-- Asistente conversacional interno de baja concurrencia: para un equipo pequeno con peticiones secuenciales, la reutilización de prefijo acelera las conversaciones multi-turno con historial compartido.
-- Generación de borradores técnicos con razonamiento explícito: útil cuando se quiere inspeccionar el bloque de razonamiento antes de la respuesta final, por ejemplo en documentación o análisis de requisitos.
-- Despliegue en infraestructura NPU Furiosa RNGD: escenario de evaluación de hardware alternativo a GPU, donde el objetivo es medir viabilidad y coste energético de un modelo MoE de 35B en una sola tarjeta.
-- Pruebas de conformidad y validación de cuantización: el paquete sirve para comparar salidas int8/FP8 frente al original bf16 en un entorno controlado, como demuestra la validación incluida en la model card.
-- Tareas de investigación sobre eficiencia de inferencia: útil para estudiar latencias (aproximadamente 40 ms por token de prompt y por token generado) y comportamiento de caché de prefijo en NPU.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 98.304 tokens de contexto combinado, suficiente para historiales largos o documentacion de producto adjunta, con reutilizacion de prefijos que acelera las peticiones sucesivas sobre el mismo hilo.
+- Generacion de codigo con razonamiento: el modelo produce un bloque de razonamiento antes de la respuesta y expone `reasoning_effort` para controlar la profundidad; se puede integrar en pipelines de revision de codigo donde el contexto de varios ficheros quepa en la ventana.
+- Asistente de analisis documental: con 98.000 tokens de entrada es posible cargar informes extensos y hacer preguntas sobre ellos; el autor verifico aciertos de recuperacion tipo needle en contextos de 5.000 a 14.000 tokens y en uno de 37.000 tokens.
+- Servicio interno de chat sobre NPU: el paquete expone un servidor compatible con la API OpenAI (`fxbx serve`), lo que permite sustituir un backend GPU por una RNGD sin reescribir el cliente.
+- Agentes con tool calling: el soporte de function calling y de razonamiento multi-paso permite construir agentes que consulten APIs externas, aunque el autor no ha verificado la precision de las llamadas a herramientas.
+- Prototipado en entornos con aceleradores Furiosa: util para equipos que ya disponen de RNGD y quieren evaluar un MoE de 35.000 millones sin montar infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han evaluado puntuaciones de benchmark, ni comparación numérica con el original en contexto largo, ni calidad en coreano o código. Los únicos datos de rendimiento publicados son de validación numérica y latencia:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor aporta mediciones internas de fidelidad frente al modelo original y de velocidad:
 
 | Metrica | Valor |
 |---|---|
-| Coincidencia en siguiente token (vs. original bf16 en CPU) | 97,2 % |
-| KL media (393 posiciones, 6 textos cortos) | 0,0197 |
-| NLL original / paquete | 0,881 / 0,866 |
-| Latencia por token de prompt | ~40 ms |
-| Latencia por token generado | ~40 ms |
-| Reutilización de prefijo (2.143 tokens) | 39 s → 0,24 s |
-| Prueba de límite de contexto (97.998 tokens de prompt + 300 de generación) | 4.363 s |
+| Coincidencia de siguiente token (1.a posicion) frente al original bf16 | 97,2 % en 393 posiciones |
+| KL media frente al original bf16 | 0,0197 |
+| NLL (original / paquete) | 0,881 / 0,866 |
+| Preprocesado de prompt (512 / 1.600 / 4.096 / 34.000 tokens) | 2,6 / 7,4 / 21,6 / 175,8 s |
+| Generacion por token (ctx96k-0.3, conversacion corta) | ~14,5 ms |
+| Generacion por token (ctx96k-0.3, contexto de 3.500 tokens) | ~20 ms |
+| Prefijo de 2.143 tokens con cache | 39 s -> 0,24 s |
+| Recuperacion needle (5k-14k tokens) | 6/6 |
+| Recuperacion needle (37k tokens) | correcta |
+
+Todas las comparaciones son frente a versiones previas del propio paquete o al modelo original en CPU, no frente a terceros.
 
 ## Requisitos de hardware
 
-- Acelerador: una única Furiosa RNGD (NPU). No se soportan otras configuraciones según la model card.
-- SDK requerido: 2026.4.0; runtime `fxbx` 0.10.11 (versiones inferiores presentan un fallo que descarga el modelo tras una petición que excede el límite).
-- Almacenamiento: 36,3 GB de paquete más aproximadamente 42 GB adicionales descargados en la primera ejecución (tabla de embeddings n-gram), con revisión y SHA-256 fijados.
-- Memoria: no se especifica VRAM ni memoria de NPU requerida; no disponible.
-- GPU consumer: no aplica; el paquete está compilado para NPU Furiosa RNGD y no se ejecuta en GPU ni CPU.
-- Opciones de despliegue: `fxbx run`, `fxbx serve` (servidor compatible con API de chat completions), `fxbx chat`, `fxbx inspect`, `fxbx validate`.
-- Throughput: aproximadamente 25 tokens por segundo en generación (40 ms por token), procesamiento de prompt también a 40 ms por token, sin batching ni concurrencia.
+- NPU Furiosa RNGD, una unica tarjeta; no se ha verificado ningun otro tipo de acelerador.
+- SDK requerido: 2026.4.0; runtime fxbx 0.10.22 o superior (se recomienda 0.10.24).
+- Descarga inicial de ~114 GB desde el repositorio original y ~34 GB de cache convertida; el primer arranque tardo unos 20 minutos con los ficheros n-gram ya descargados.
+- No cabe en GPU de consumo: el modelo es de 35.000 millones de parametros y el paquete esta compilado exclusivamente para RNGD.
+- Despliegue mediante `fxbx serve` con API compatible con OpenAI; procesa una peticion a la vez.
+- Latencia de generacion de ~14,5 a 20 ms por token segun longitud de contexto; el primer prompt largo tarda de forma proporcional a su longitud.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del paquete ni del modelo original en la información proporcionada, por lo que la comparación se limita a características estructurales.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| qwen4-35b-a3b-ctx96k-rngd-fxbx | 35B totales / ~3B activos | 98.304 tokens | Apache 2.0 | Hugging Face, solo NPU Furiosa RNGD |
+| Qwen/Qwen4-35B-A3B (original) | 35B totales / ~3B activos | superior a 98.304 tokens segun el autor | Apache 2.0 | Hugging Face, GPU/CPU |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato / hardware |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (paquete fxbx) | 35B | ~3B (8 expertos) | 98.304 | Apache 2.0 | `.fxbx`, NPU Furiosa RNGD |
-| Qwen4-35B-A3B (original) | 35B | ~3B (8 expertos) | mayor que 98.304 (no especificado) | Apache 2.0 | safetensors (presumible), GPU/CPU |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la documentación modelos comparables concretos con datos verificables; la comparación de rendimiento con alternativas queda como no disponible.
+La comparativa con modelos de terceros no esta disponible en la informacion proporcionada. El autor solo compara el paquete con el modelo original y con versiones anteriores del propio paquete.
 
 ## Limitaciones y advertencias
 
-- El paquete no incluye visión ni MTP; no debe usarse para tareas multimodales.
-- No soporta tool calling ni function calling, lo que impide integrarlo en pipelines de agentes que dependan de llamadas a herramientas.
-- Solo decodificación greedy, sin muestreo, sin streaming y con una única petición concurrente: inadecuado para producción de alta concurrencia.
-- El límite de contexto es de 98.304 tokens combinados; las peticiones que lo exceden se rechazan en lugar de truncarse. En versiones de `fxbx` anteriores a 0.10.11, una petición que excede el límite provoca la descarga del modelo del servidor.
-- El valor por defecto de `max_tokens` en el servidor HTTP es 32; si el razonamiento consume ese presupuesto, el campo `content` queda vacío. Además, `finish_reason` devuelve `stop` aunque la respuesta se haya truncado, lo que puede enmascarar cortes.
-- El tokenizador es el de compatibilidad del repositorio original (`tokenizer-compat/`); según la model card, secuencias como las etiquetas think dentro de mensajes de usuario pueden tokenizarse de forma distinta al tokenizador dedicado.
-- No se han evaluado la calidad en contexto largo, la calidad en coreano ni la calidad en código; el rendimiento en esos escenarios es desconocido.
-- Riesgo de alucinación: no cuantificado en la documentación; aplican los riesgos habituales de un modelo de lenguaje sin evaluación publicada.
-- Sesgos: no documentados en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero la model card advierte de que se revisen todas las licencias incluidas y de que solo se carguen paquetes de confianza, dado que el paquete contiene kernels compilados y código de modelo embebido.
-- La validación numérica se realizó sobre textos cortos (393 posiciones); no hay garantía de equivalencia con el original en contextos largos.
-- La prueba de límite de contexto se realizó con la versión 0.10.10, no con la publicada (0.10.11); la reproducibilidad exacta de esa prueba no está confirmada.
+- El paquete no ha sido verificado como inferencia NPU en el propio repositorio ("Not NPU inference verification"); hay que revisar todas las licencias incluidas.
+- No se ha evaluado la calidad en coreano ni en generacion de codigo, ni la precision en razonamiento y tool calling de la version `ctx96k-0.3`.
+- El tokenizador proviene de `tokenizer-compat/` del repositorio original; segun el autor, secuencias como las etiquetas think dentro de mensajes de usuario pueden tokenizarse de forma distinta al tokenizador dedicado.
+- La seleccion de bloques QSA en CPU hace que algunos bloques frontera cambien, lo que puede desviar la generacion libre hacia frases distintas.
+- Una sola peticion concurrente; sin soporte de `n>1`, penalizaciones, logprobs, JSON mode, vision, audio, embeddings ni seleccion forzada de herramientas.
+- Si `max_tokens` se agota durante el razonamiento, el campo `content` queda vacio; en fxbx 0.10.22 el limite por defecto es 4.096 tokens y en versiones anteriores 32.
+- En versiones de fxbx inferiores a 0.10.11, una peticion que excede el limite de contexto deja el servidor sin modelo.
+- Riesgo de alucinacion no cuantificado; el autor no ha publicado evaluaciones de sesgo ni de robustez.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los componentes incluidos deben revisarse individualmente.
 
 ## Enlaces
 
-- Repositorio Hugging Face del paquete: https://huggingface.co/softandsweet/qwen4-35b-a3b-ctx96k-rngd-fxbx
-- Modelo original: Qwen/Qwen4-35B-A3B (revisión 849378c8db0d4537b7c6731738147378729d8920), referenciado en la model card
-- Código de portabilidad y registro de trabajo: https://github.com/smallstep-zzz/FuryLab/tree/main/qwen4-35b-a3b
-- Runtime fxbX: https://github.com/smallstep-zzz/fxbX
+- Repositorio en Hugging Face: https://huggingface.co/softandsweet/qwen4-35b-a3b-ctx96k-rngd-fxbx
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B (revision 849378c8db0d4537b7c6731738147378729d8920)
+- Codigo de portabilidad y notas: https://github.com/smallstep-zzz/FuryLab/tree/main/qwen4-35b-a3b
+- Runtime fxbx: https://github.com/smallstep-zzz/fxbX

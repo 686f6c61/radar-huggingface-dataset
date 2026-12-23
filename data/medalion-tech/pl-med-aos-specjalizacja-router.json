@@ -5,9 +5,9 @@
   "author": "medalion-tech",
   "url": "https://huggingface.co/medalion-tech/pl-med-aos-specjalizacja-router",
   "created_at": "2026-12-22T12:57:21.000Z",
-  "updated_at": "2026-12-22T12:57:32.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-22T13:46:55.000Z",
+  "license": "cc-by-nc-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-classification",
   "library": "onnxruntime",
   "languages": [
@@ -28,7 +28,7 @@
     "pl",
     "base_model:jhu-clsp/mmBERT-base",
     "base_model:quantized:jhu-clsp/mmBERT-base",
-    "license:apache-2.0",
+    "license:cc-by-nc-4.0",
     "region:us"
   ],
   "likes": 0,
@@ -36,8 +36,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 347075808,
-  "storage_human": "347 MB",
+  "storage_bytes": 347642646,
+  "storage_human": "348 MB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-base",
   "formats": [

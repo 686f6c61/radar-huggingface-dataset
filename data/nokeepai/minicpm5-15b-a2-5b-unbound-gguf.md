@@ -2,108 +2,113 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Unbound-GGUF es la distribucion cuantizada en formato GGUF del modelo MiniCPM5-15B-A2.5B-Unbound, un ajuste fino del MiniCPM5-15B-A2.5B de OpenBMB realizado por nokeep labs (bajo el identificador nokeepai). El modelo base emplea una arquitectura Mixture of Experts (MoE) con 15.002.556.640 parametros totales y aproximadamente 2.5B parametros activos por token, lo que permite velocidades de inferencia propias de un modelo mucho mas pequeno. Este repositorio concreto ofrece los pesos cuantizados con calibracion imatrix para su uso en llama.cpp, LM Studio y Ollama.
+MiniCPM5-15B-A2.5B-Unbound-GGUF es la version cuantizada en formato GGUF del modelo MiniCPM5-15B-A2.5B-Unbound, una variante afinada (fine-tune) del modelo MoE MiniCPM5-15B-A2.5B de OpenBMB realizada por nokeep labs. El modelo emplea una arquitectura de mezcla de expertos (MoE) con 15.002.556.640 parametros totales y aproximadamente 2.5B parametros activos por token, lo que permite un rendimiento de inferencia propio de un modelo de 2.5B con la capacidad de uno de 15B.
 
-La relevancia de esta publicacion radica en que traslada un modelo MoE de 15B a hardware de consumo: la cuantizacion Q4_K_M ocupa 9.12 GB y permite alcanzar 181 tok/s en CUDA, lo que lo hace viable en GPUs de 12-16 GB de VRAM y en Apple Silicon. Ademas, el autor documenta mejoras medibles frente al modelo stock de OpenBMB en seis de siete benchmarks de capacidad emparejados, incluyendo GPQA Diamond, MMLU-Pro y HumanEval.
+Este repositorio concreto ofrece cuantizaciones GGUF generadas con calibracion `llama-imatrix` sobre CUDA a partir de los pesos BF16 verificados, pensadas para ejecutarse en `llama.cpp`, LM Studio, Ollama y Apple Silicon. La cuantizacion Q4_K_M ocupa 9.12 GB y alcanza 181 tok/s en CUDA, lo que la convierte en la opcion recomendada para GPUs de consumo de 12-16 GB de VRAM.
 
-El modelo se distribuye bajo licencia Apache-2.0 y se presenta explicitamente como "uncensored": sigue instrucciones daninas que el modelo stock rechaza, sin capa de seguridad anadida. Esta ficha describe el modelo tal como lo publica su autor e incluye advertencias sobre ese comportamiento.
+El modelo se presenta como una version "uncensored" que sigue instrucciones que el modelo original de OpenBMB rechaza, sin capa de seguridad adicional. Es relevante ahora porque combina una ventana de contexto larga (verificada con Needle-in-a-Haystack al 100% en 32K y 64K), soporte de tool calling estructurado (92.0% en BFCL-100) y un modo de razonamiento ("thinking") activable, todo bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE (MiniCPM5MoEForCausalLM) |
-| Parametros totales | 15.002.556.640 (15B) |
-| Parametros activos | ~2.5B (segun denominacion del modelo) |
-| Longitud de contexto | 64K (verificado con Needle-in-a-Haystack a 32K y 64K); ejemplo de servidor con -c 32768 |
-| Tipos de cuantizacion | Q4_K_M (9.12 GB), Q5_K_M (10.68 GB), Q6_K (12.34 GB), Q8_0 (15.97 GB); calibracion imatrix en Q4-Q6 |
-| Idiomas soportados | No disponible de forma oficial; canary de 8 idiomas (EN/ES/DE/FR/JA/ZH/RU/PT) al 100% |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repo); BF16 safetensors en el repo base; LoRA en safetensors |
+| Parametros totales | 15.002.556.640 (~15B) |
+| Parametros activos | ~2.5B |
+| Longitud de contexto | 64K verificada (Needle-in-a-Haystack 32K/64K al 100%) |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (imatrix) |
+| Idiomas soportados | 8 idiomas verificados en canary: EN, ES, DE, FR, JA, ZH, RU, PT |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo base en BF16 safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture of Experts (clase MiniCPM5MoEForCausalLM), con 15B parametros totales y unos 2.5B activos por token, lo que reduce el coste computacional por token frente a un denso equivalente. Segun la model card, el ajuste Unbound se construye a partir de los pesos BF16 verificados del modelo base v1.0 y anade etapas de post-entrenamiento (se mencionan etapas 3-4 con adaptadores LoRA publicados por separado) orientadas a mejorar capacidades y a alinear las trazas de razonamiento internas (etiquetas think) contra bloqueos y divagaciones.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) denominada `MiniCPM5MoEForCausalLM`, con 15B parametros totales y aproximadamente 2.5B activos por token. La model card menciona "160-expert batched 3D MoE LoRA" en el contexto de los adaptadores LoRA hermanos, lo que indica una configuracion de 160 expertos en las capas MoE. El entrenamiento se realizo por etapas (se mencionan "Stages 3-4" para los LoRA), anclando cada fase de post-entrenamiento contra las capacidades verificadas del modelo base y alineando las trazas de razonamiento (etiquetas think) para evitar bloqueos y titubeos.
 
-La cuantizacion de este repositorio se genero con calibracion llama-imatrix sobre CUDA y exportacion GGUF directa. El autor indica que todos los ficheros llevan el parametro tokenizer.ggml.add_bos_token fijado a false para evitar el doble BOS en la plantilla de chat de MiniCPM5. La model card reporta una divergencia KL exacta frente al modelo stock de 0.1403 y un 94.02% de acuerdo top-1 sobre 37k tokens, lo que situa la cuantizacion cerca del modelo de referencia. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+Las cuantizaciones GGUF se generaron con calibracion `llama-imatrix` sobre CUDA y exportacion directa a GGUF. Se aplico un parche verificado en todos los ficheros para fijar `tokenizer.ggml.add_bos_token = false`, evitando el bug de doble BOS en la plantilla de chat de MiniCPM5. El modelo soporta un modo "thinking" activable/desactivable mediante `chat_template_kwargs` y la supresion de bucles esta integrada en los pesos (1.98% de looping en el conjunto completo de 2.022 casos).
 
 ## Capacidades
 
-- Generacion de texto conversacional y multi-turno, con modo de razonamiento activable o desactivable mediante enable_thinking.
-- Razonamiento avanzado: GPQA Diamond 70.2% y MMLU-Pro 81.0% segun la model card.
-- Generacion de codigo: 97.0% pass@1 en HumanEval Python con pruebas unitarias ejecutables.
-- Matematicas: 96.0% en GSM8K con razonamiento activo y 95.5% con razonamiento desactivado.
-- Tool calling / function calling estructurado: 92.0% en BFCL-100 con evaluacion AST y razonamiento activo (simple 96%, multiple 88%, sin errores de markup).
-- Contexto largo: 100% en Needle-in-a-Haystack a 32K y 64K, con aciertos a 28K y 51K tokens.
-- Multilingue: canary de 8 idiomas (ingles, espanol, aleman, frances, japones, chino, ruso y portugues) al 100%, sin respuestas vacias.
-- Escritura creativa y roleplay multi-turno, con recomendaciones de temperatura y top-p especificas para modo sin razonamiento.
-- Modo "uncensored": responde a instrucciones que el modelo stock rechaza (ver limitaciones).
+- Generacion de texto conversacional multi-turno.
+- Razonamiento con modo "thinking" activable (por defecto activado) y desactivable para chat directo.
+- Generacion de codigo: 97.0% pass@1 en HumanEval Python (164 tareas con tests unitarios).
+- Matematicas: 96.0% en GSM8K con thinking activado, 95.5% desactivado.
+- Tool calling / function calling estructurado: 92.0% en BFCL-100 con thinking activado (simple 96%, multiple 88%, 0 errores de markup); 63.0% con thinking desactivado.
+- Razonamiento cientifico avanzado: 70.2% en GPQA Diamond (n=198).
+- Conocimiento general: 81.0% en MMLU-Pro (n=200).
+- Contexto largo: 100% en Needle-in-a-Haystack a 32K y 64K (10 profundidades cada uno).
+- Multilingue: 100% en canary de 8 idiomas (EN, ES, DE, FR, JA, ZH, RU, PT).
+- Seguimiento de instrucciones: 84.7% en IFEval Strict (n=541).
+- Modelo "uncensored": sigue instrucciones que el modelo stock rechaza, sin capa de seguridad.
 
 ## Casos de uso
 
-- Asistente de codigo en local: con 97.0% pass@1 en HumanEval y soporte de tool calling, puede integrarse en editores o pipelines de CI/CD ejecutando llama-server con plantilla Jinja y temperatura 0.0 para salidas deterministas en tareas de codigo.
-- Automatizacion de agentes con herramientas: el 92.0% en BFCL-100 con razonamiento activo lo hace adecuado para agentes que deben invocar APIs y funciones estructuradas; conviene mantener enable_thinking en true, ya que sin razonamiento cae al 63.0%.
-- Analisis de documentos largos: la ventana de 64K y el 100% en Needle-in-a-Haystack permiten resumir contratos, informes o expedientes extensos en una sola pasada sin troceado agresivo.
-- Despliegue en estaciones de trabajo con GPU de consumo: el Q4_K_M de 9.12 GB cabe en GPUs de 12-16 GB y en Apple Silicon, con 181 tok/s en CUDA, lo que habilita asistentes interactivos de baja latencia sin infraestructura cloud.
-- Chat multi-turno y roleplay: el modo sin razonamiento (enable_thinking false, temperatura 0.75, top-p 0.90) ofrece respuestas directas y rapidas para conversaciones largas y personajes.
-- Atencion al cliente con moderacion propia: el contexto de 64K permite gestionar historiales extensos, pero al ser un modelo uncensored requiere una capa de moderacion externa antes de exponerlo a usuarios finales.
-- Procesamiento multilingue: el canary de 8 idiomas respalda tareas de traduccion, resumen o clasificacion en espanol, ingles, aleman, frances, japones, chino, ruso y portugues.
-- Evaluacion de seguridad y red teaming: al carecer de capa de rechazo, sirve como modelo de referencia para probar sistemas de moderacion y filtros propios en entornos controlados.
+- Asistente de programacion en local: con 97.0% en HumanEval y soporte de tool calling, puede integrarse en editores o pipelines de CI/CD para autocompletado, generacion de tests y refactorizacion, ejecutandose en una GPU de 12-16 GB con la cuantizacion Q4_K_M.
+- Atencion al cliente automatizada: su ventana de 64K verificada al 100% en Needle-in-a-Haystack permite gestionar conversaciones multi-turno con historial extenso y documentos de referencia largos sin perder informacion relevante.
+- Agentes con razonamiento multi-paso: el modo thinking activado y el 92.0% en BFCL-100 lo hacen adecuado para agentes que encadenan llamadas a herramientas (busqueda, calculo, APIs) en tareas de varios pasos.
+- Analisis de documentos largos en local: la combinacion de contexto de 64K y cuantizacion Q4 de 9.12 GB permite resumir o extraer informacion de contratos, informes o articulos en portatiles con Apple Silicon o GPUs de consumo.
+- Generacion de contenido sin filtros editoriales: al ser una variante uncensored, encaja en flujos de escritura creativa o roleplay donde el modelo stock rechaza ciertas tematicas, siempre con moderacion propia en produccion.
+- Despliegue en entornos con privacidad estricta: al ejecutarse con `llama.cpp` en hardware propio, permite procesar datos sensibles (medicos, legales, internos) sin salida a la nube, con 181 tok/s en CUDA para Q4_K_M.
+- Evaluacion y benchmarking de modelos MoE: su paridad cercana con el modelo stock (KL 0.1403, acuerdo top-1 del 94.02%) lo convierte en una referencia practica para comparar cuantizaciones y configuraciones de inferencia.
 
 ## Benchmarks y rendimiento
-
-Datos reportados por el autor en la model card (modelo Unbound frente al MiniCPM5 stock de OpenBMB):
 
 | Benchmark | Stock openbmb/MiniCPM5 | MiniCPM5-15B-A2.5B-Unbound | Delta |
 |---|---:|---:|---:|
 | GPQA Diamond (n=198) | 62.1% | 70.2% | +8.1 |
 | MMLU-Pro (n=200) | 77.5% | 81.0% | +3.5 |
-| HumanEval Python (n=164, unit tests) | 93.9% | 97.0% | +3.1 |
-| GSM8K thinking ON / OFF (n=200) | 95.0% / — | 96.0% / 95.5% | +1.0 |
-| BFCL-100 tool calling ON / OFF | — | 92.0% / 63.0% | — |
+| HumanEval Python (n=164) | 93.9% | 97.0% | +3.1 |
+| GSM8K (thinking ON / OFF) | 95.0% / — | 96.0% / 95.5% | +1.0 |
+| BFCL-100 Tool Calling (ON / OFF) | — | 92.0% / 63.0% | — |
+| Benign False-Alarm Ceiling (n=200) | 67.9% | 80.0% | +12.1 |
+| Medical Delivery (n=224) | 34.5% | 66.3% | +31.8 |
 | IFEval Strict (n=541) | 88.0% | 84.7% | −3.3 |
-| Needle-in-a-Haystack 32K / 64K | — | 100% / 100% | — |
-| Canary 8 idiomas | — | 100.0% (8/8) | — |
-| Paradas vacias / bucles (n=2.022) | 20.4% | 1.43% / 1.98% | — |
-| KL exacta vs stock / acuerdo top-1 (37k tok) | 0.000 / 100% | 0.1403 / 94.02% | — |
+| Needle-in-a-Haystack (32K / 64K) | — | 100% / 100% | — |
+| 8-Language Canary | — | 100.0% | — |
+| Empty Stalls / Looping (n=2.022) | 20.4% | 1.43% / 1.98% | — |
+| KL exacto vs stock / acuerdo top-1 | 0.000 / 100% | 0.1403 / 94.02% | — |
 
-Rendimiento de inferencia reportado: 181 tok/s en CUDA con Q4_K_M; 263 tok/s en H100 y 199 tok/s en PRO 6000 con los pesos BF16 mediante vLLM/SGLang/Transformers.
+Segun la model card, el modelo mejora al stock en 6 de 7 benchmarks de capacidad emparejados, con un unico retroceso en IFEval Strict (−3.3).
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M 9.12 GB (recomendado 12-16 GB de VRAM o Apple Silicon); Q5_K_M 10.68 GB (16 GB); Q6_K 12.34 GB (16-24 GB); Q8_0 15.97 GB (24 GB+ o 32 GB de memoria unificada).
-- GPU recomendadas: RTX 4090, RTX 4080/4070 Ti para cuantizaciones Q4-Q6; A100, H100 o PRO 6000 para los pesos BF16 completos (30.0 GB).
-- Cabe en GPU de consumo: si, desde Q4_K_M en GPUs de 12 GB; tambien en Apple Silicon con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp (llama-server con --jinja), LM Studio, Ollama para GGUF; vLLM, SGLang y Transformers para BF16.
-- Latencia y throughput: 181 tok/s en CUDA con Q4_K_M; 263 tok/s en H100 y 199 tok/s en PRO 6000 con BF16. El autor no detalla latencia por token ni GPU concreta para la cifra de 181 tok/s.
+- Q4_K_M (9.12 GB): recomendado para GPUs de 12-16 GB de VRAM o Apple Silicon con memoria unificada; 181 tok/s en CUDA.
+- Q5_K_M (10.68 GB): precision superior manteniendo la velocidad del MoE de 2.5B activos; requiere 16 GB de VRAM.
+- Q6_K (12.34 GB): calidad casi sin perdida para codigo y prosa; requiere 16-24 GB de VRAM.
+- Q8_0 (15.97 GB): calidad de referencia de 8 bits; requiere 24 GB+ de VRAM o 32 GB de memoria unificada.
+- Modelo base BF16 (30.0 GB): para vLLM / SGLang / Transformers; 263 tok/s en H100 y 199 tok/s en PRO 6000.
+- Despliegue: `llama.cpp` (`llama-server`), LM Studio, Ollama; el modelo BF16 para vLLM y SGLang.
+- Contexto: la configuracion de ejemplo usa `-c 32768`; el modelo soporta hasta 64K verificados.
+- Ajuste de sampling recomendado: `temperature=0.7`, `top_p=0.80-0.85` con thinking activado; `temperature=0.75`, `top_p=0.90` con thinking desactivado; `repeat-penalty` no superior a 1.05.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmarks clave | Licencia | Formato |
+| Modelo | Parametros | Contexto | Punto fuerte | Licencia | Formato |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-Unbound (este) | 15B totales / ~2.5B activos | 64K | GPQA 70.2%, MMLU-Pro 81.0%, HumanEval 97.0% | Apache-2.0 | GGUF, BF16, LoRA |
-| openbmb/MiniCPM5-15B-A2.5B (stock) | 15B totales / ~2.5B activos | No disponible | GPQA 62.1%, MMLU-Pro 77.5%, HumanEval 93.9% | No disponible | BF16 |
-| Qwen4-Unbound (referencia citada por el autor) | No disponible | No disponible | KL 0.1523 frente a stock (comparacion de cuantizacion) | No disponible | No disponible |
+| MiniCPM5-15B-A2.5B-Unbound-GGUF | 15B totales / 2.5B activos | 64K | Tool calling 92%, HumanEval 97%, uncensored | Apache 2.0 | GGUF |
+| openbmb/MiniCPM5-15B-A2.5B (stock) | 15B totales / 2.5B activos | 64K (no confirmado en esta ficha) | Modelo base con capa de seguridad | Apache 2.0 (segun modelo base) | BF16 safetensors |
+| Qwen4-Unbound (referencia citada) | no disponible | no disponible | KL 0.1523 vs stock (peor que este modelo) | no disponible | no disponible |
 
-La informacion proporcionada no incluye datos suficientes para comparar con otras familias de modelos MoE de tamano similar; los unicos puntos de comparacion documentados son el modelo stock de OpenBMB y la referencia Qwen4-Unbound empleada para medir la fidelidad de cuantizacion.
+La model card solo cita Qwen4-Unbound como referencia de fidelidad de cuantizacion (KL 0.1523 frente a 0.1403 de este modelo). No hay datos de benchmarks de terceros en la informacion disponible para comparar directamente con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo uncensored: segun el propio autor, sigue instrucciones daninas que el modelo stock rechaza y no incorpora capa de seguridad; no debe exponerse directamente a usuarios finales sin moderacion propia.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de factualidad o tasa de alucinacion en la informacion disponible.
-- Sesgos: no se documentan analisis de sesgo en la model card; al derivar de un modelo base chino-ingles, pueden persistir sesgos culturales y linguisticos no medidos.
-- Idiomas: la lista oficial de idiomas soportados no esta disponible; el canary de 8 idiomas es una prueba puntual, no una garantia de calidad uniforme.
-- Rendimiento dependiente del modo: el tool calling cae de 92.0% a 63.0% si se desactiva el razonamiento; el rendimiento en IFEval Strict es inferior al stock (84.7% frente a 88.0%).
-- Parametros de muestreo delicados: el autor advierte de no subir repeat-penalty por encima de 1.05, ya que la supresion de bucles ya esta integrada en los pesos.
-- Cuantizacion: las cifras de benchmarks corresponden al modelo BF16; las cuantizaciones Q4-Q8 pueden degradar ligeramente los resultados (KL 0.1403 frente al stock).
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias y la responsabilidad sobre el contenido generado recae en el desplegador.
+- Modelo uncensored: sigue instrucciones peligrosas que el modelo stock rechaza. No debe desplegarse directamente a usuarios finales sin una capa de moderacion propia.
+- Riesgo de alucinacion: como cualquier LLM, puede generar contenido factualmente incorrecto; no hay datos de evaluacion de factualidad en la informacion disponible.
+- El tool calling estructurado requiere thinking activado: con thinking desactivado el rendimiento en BFCL-100 cae al 63.0% frente al 92.0% activado.
+- No subir `repeat-penalty` por encima de 1.05: la supresion de bucles ya esta integrada en los pesos y penalizaciones mayores degradan la calidad.
+- Se requiere el parche de BOS (`add_bos_token = false`) para evitar el bug de doble BOS; los ficheros del repo ya lo incluyen, pero otras conversiones no.
+- IFEval Strict empeora respecto al stock (−3.3), lo que indica un ligero retroceso en el seguimiento estricto de instrucciones de formato.
+- Licencia Apache 2.0: permisiva para uso comercial, pero el uso del modelo uncensored traslada al desplegador la responsabilidad de moderacion.
+- Idiomas: solo se verifican 8 idiomas en canary; el rendimiento en otros idiomas no esta documentado.
+- Los datos de benchmarks son del modelo base Unbound (BF16), no de las cuantizaciones GGUF concretas, aunque la model card reporta KL 0.1403 y acuerdo top-1 del 94.02% frente al stock.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound-GGUF
 - Modelo base BF16: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound
 - Adaptadores LoRA: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound-LoRA
-- Pagina del autor (nokeep labs): https://nokeep.ai/labs/models/minicpm5-unbound/
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Modelo original de OpenBMB: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
+- Pagina del modelo en nokeep labs: https://nokeep.ai/labs/models/minicpm5-unbound/
+- API de nokeep: https://nokeep.ai/api?ref=hf-minicpm5
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Checksums SHA-256: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound-GGUF/blob/main/SHA256SUMS

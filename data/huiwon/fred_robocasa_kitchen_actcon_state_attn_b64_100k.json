@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "huiwon/fred_robocasa_kitchen_actcon_state_attn_b64_100k",
+  "slug": "huiwon-fred_robocasa_kitchen_actcon_state_attn_b64_100k",
+  "author": "huiwon",
+  "url": "https://huggingface.co/huiwon/fred_robocasa_kitchen_actcon_state_attn_b64_100k",
+  "created_at": "2026-12-23T10:10:24.000Z",
+  "updated_at": "2026-12-23T10:21:10.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "robotics",
+    "world-action-model",
+    "video-diffusion",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32756398198,
+  "storage_human": "32.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "View or download your invoice in the Microsoft 365 admin center",
+      "url": "https://learn.microsoft.com/en-us/microsoft-365/commerce/billing-and-payments/view-your-bill-or-invoice?view=o365-worldwide",
+      "snippet": "Mar 31, 2026 · Learn how to find and view or download your invoice or billing statement for a Microsoft business subscription in the …"
+    }
+  ]
+}

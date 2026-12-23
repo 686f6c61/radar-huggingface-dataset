@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-MLX-4bit",
   "created_at": "2026-12-19T04:03:28.000Z",
-  "updated_at": "2026-12-20T16:27:33.000Z",
+  "updated_at": "2026-12-23T05:51:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 75,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

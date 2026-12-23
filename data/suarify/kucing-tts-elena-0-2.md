@@ -2,102 +2,89 @@
 
 ## Resumen
 
-Kucing TTS: Elena es un modelo compacto de sintesis de voz (text-to-speech) para malayo, desarrollado por Suarify como parte de la serie Kucing TTS. Se distribuye como un unico fichero ONNX cuantizado en int8 de 8,46 MB (aproximadamente 7,9 millones de pesos), pensado para ejecutarse en el navegador mediante WebGPU o WASM, o en un solo hilo de CPU en Node.js y Python. La voz Elena es una voz femenina calmada y clara que actua como hablante por defecto de la serie.
+Kucing TTS: Elena es un modelo compacto de sintesis de voz (text-to-speech) en malayo desarrollado por Suarify, disenado para ejecutarse en entornos con recursos muy limitados: navegador (WebGPU o WASM) o un unico hilo de CPU en Node.js y Python. Forma parte de la serie Kucing TTS, donde cada voz se distribuye como un unico archivo ONNX de aproximadamente 8,46 MB con pesos cuantizados a int8.
 
-El modelo resuelve el problema de la sintesis de voz en malayo en entornos con recursos muy limitados: no requiere GPU dedicada ni infraestructura de servidor, y su huella de disco completa (pesos, G2P, configuracion y codigo de inferencia) ronda los 8,7 MB. Esto lo hace adecuado para aplicaciones web, dispositivos embebidos y prototipos donde el coste de despliegue es un factor critico.
+El modelo emplea un decodificador compacto de tipo source-filter para sintetizar voz femenina en malayo, con un front-end de texto basado en un G2P (grafema a fonema) de reglas propio del proyecto. Su relevancia radica en el reducido tamano (unos 7,9 millones de pesos int8) y en su velocidad de inferencia: aproximadamente 24x tiempo real en un hilo de CPU con ONNX Runtime y 4,4x en navegador sobre WASM, lo que lo hace adecuado para despliegues en cliente sin GPU dedicada.
 
-La relevancia actual del modelo radica en su enfoque de eficiencia extrema combinada con una licencia Apache 2.0 permisiva, en un ecosistema donde la mayoria de los TTS de calidad requieren modelos de cientos de megabytes o gigabytes. No obstante, es un modelo independiente de Suarify, no un producto oficial de Kitten TTS, y su calidad esta explicitamente limitada: no es calidad de estudio y su front-end de texto es un G2P basado en reglas.
+La version 0.2 introduce un grafo seguro para WebGPU (sin operaciones float64 y con limites de slice int64 acotados), manteniendo los pesos sin cambios respecto a la 0.1. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal con cabecera source-filter estilo Paradee; decoder basado en ONNX; front-end G2P basado en reglas |
-| Parametros totales | Aproximadamente 7,9M (7.795.388 pesos int8) |
+| Arquitectura | Decodificador source-filter compacto con front-end G2P basado en reglas |
+| Parametros totales | Aproximadamente 7,9 M (7.795.388 pesos int8) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (TTS; el texto largo se trocea en chunks) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | int8 (pesos), fp16 (constantes), bases DFT generadas |
 | Idiomas soportados | Malayo (ms) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`) |
-| Frecuencia de muestreo | 24 kHz |
-| Tamano del fichero | 8.456.419 bytes (8,46 MB / 8,06 MiB) |
-| Tamano del repo | Aproximadamente 8,7 MB (incluye G2P, config y codigo) |
-| Tarea | Text-to-speech (style_text_to_speech_2) |
+| Formato de pesos | ONNX (model_quantized.onnx, 8,46 MB) |
+| Frecuencia de muestreo de salida | 24 kHz, float32 |
+| Tamano del repositorio | Aproximadamente 8,7 MB (incluye G2P, configuracion y codigo de inferencia) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de sintesis de voz con un decoder definido como cabecera source-filter estilo Paradee. El front-end de texto es un G2P (grapheme-to-phoneme) basado en reglas desarrollado por el propio proyecto, especifico para malayo. Los pesos se exportan a ONNX con cuantizacion int8 y constantes en fp16, junto con bases DFT generadas, lo que permite la ejecucion en WebGPU y WASM sin operaciones en float64.
+El modelo es un decodificador source-filter compacto orientado a sintesis de voz en malayo. El texto de entrada se procesa mediante un G2P basado en reglas propio del proyecto Suarify, que convierte grafemas en fonemas antes de la sintesis. Los pesos se almacenan en un unico archivo ONNX cuantizado a int8 con constantes en fp16 y bases DFT generadas en tiempo de ejecucion, lo que reduce el tamano total del repositorio a unos 8,7 MB.
 
-El entrenamiento se realizo sobre audio de un profesor (teacher) en malayo clonado con Chatterbox; la unica referencia tomada de Kitten TTS 2 Eleanor fue audio de referencia sintetizado a partir de su vector de voz pico-en bajo licencia Apache 2.0. El autor declara explicitamente que no se incluyen pesos, codigo ni vectores de voz de Kitten TTS. La version 0.2 mantiene los pesos de la 0.1 sin cambios y solo modifica el grafo para hacerlo compatible con WebGPU (sin operaciones float64, limites de slice int64 acotados). No se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre el uso de tecnicas de ajuste como RLHF o DPO. La version 0.2 modifica unicamente el grafo para hacerlo seguro en WebGPU (eliminacion de operaciones float64 y acotado de limites de slice int64), sin cambios en los pesos respecto a la version 0.1.
 
 ## Capacidades
 
-- Sintesis de voz en malayo a partir de texto, con salida en float32 a 24 kHz.
-- Voz femenina calmada y clara (Elena) como hablante por defecto de la serie Kucing TTS.
+- Sintesis de voz (text-to-speech) en malayo con voz femenina calmada y clara (hablante por defecto de la serie Elena).
+- Generacion de audio a 24 kHz en formato float32.
 - Ejecucion en navegador mediante WebGPU o WASM.
-- Ejecucion en Node.js y Python en un solo hilo de CPU.
-- Conversion de texto a fonemas mediante G2P basado en reglas para malayo.
-- Troceado automatico de texto largo en chunks para sintesis.
-- API sencilla en Python (`Kucing.from_pretrained(...)`) y JavaScript (`speak(...)`).
-- No soporta tool calling, agentes, vision ni audio de entrada; es exclusivamente TTS.
+- Ejecucion en Node.js y Python sobre un unico hilo de CPU con ONNX Runtime.
+- Integracion mediante libreria Python (`kucing`) y paquete JavaScript (`@suarify/kucing-tts`).
+- No dispone de soporte de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Lectura de contenido web en malayo: integracion en el navegador mediante WebGPU o WASM para leer articulos o notificaciones en voz alta sin enviar texto a un servidor, gracias a su tamano de 8,46 MB y su ejecucion local.
-- Asistentes de voz para aplicaciones moviles o de escritorio en malayo: el modelo cabe en el presupuesto de recursos de un dispositivo embebido y puede ejecutarse en un solo hilo de CPU, lo que simplifica la integracion en apps ligeras.
-- Accesibilidad para personas con discapacidad visual: sintesis de texto a voz en malayo en tiempo real (aproximadamente 24x tiempo real en un hilo de CPU con ONNX Runtime) para lectores de pantalla y sistemas de navegacion por voz.
-- Prototipado rapido de interfaces conversacionales: la API de Python y JavaScript permite generar audio de prueba en pocas lineas, util para validar flujos de voz antes de invertir en modelos de mayor calidad.
-- Generacion de avisos y mensajes pregrabados en malayo: sintesis por lotes de frases cortas (saludos, alertas, instrucciones) en pipelines de CI/CD o tareas programadas en Node.js, con un coste de computo minimo.
-- Educacion y aprendizaje de malayo: reproduccion de frases y vocabulario con una voz clara para materiales didacticos, aceptando las limitaciones de pronunciacion de nombres y prestamos del ingles.
-- Demos y espacios de Hugging Face: el modelo se ejecuta en el navegador sin backend, lo que permite desplegar demos interactivas de TTS en Spaces con recursos gratuitos.
+- Lectura de textos en malayo en aplicaciones web: el modelo puede sintetizar frases directamente en el navegador via WebGPU o WASM sin enviar datos a un servidor, lo que reduce la latencia y evita problemas de privacidad.
+- Asistentes de voz embebidos en dispositivos de bajo consumo: con unos 8,46 MB y ejecucion en un hilo de CPU a 24x tiempo real, es viable en Raspberry Pi o moviles sin GPU dedicada.
+- Generacion de avisos y notificaciones habladas en malayo: la sintesis de frases cortas ("Selamat pagi, apa khabar?") se completa en milisegundos, adecuada para sistemas de alertas o accesibilidad.
+- Prototipado de interfaces conversacionales en malayo: el paquete JavaScript permite integrar TTS en demos y prototipos web con una llamada a `speak()`.
+- Contenido educativo o de accesibilidad: lectura de textos para personas con discapacidad visual en aplicaciones locales en malayo, con la advertencia de que la calidad no es de estudio.
+- Pipelines de generacion de audio por lotes en servidor: en Node.js o Python sobre CPU, el rendimiento de 24x tiempo real permite procesar grandes volumenes de texto sin GPU.
 
 ## Benchmarks y rendimiento
 
-Medido con Whisper large-v3 sobre 40 frases en malayo no vistas en entrenamiento, solo para la voz Elena:
+Evaluado con Whisper large-v3 sobre 40 frases en malayo reservadas (solo voz Elena):
 
-| Metrica | Estudiante (Elena) | Profesor (referencia) |
-|---|---|---|
-| CER medio | 8,43% | 11,64% |
-| CER mediana | 4,0% | 4,85% |
-
-| Metrica de velocidad | Valor |
+| Metrica | Valor |
 |---|---|
-| Throughput en 1 hilo de CPU (ONNX Runtime) | Aproximadamente 24x tiempo real |
-| Throughput en navegador (WASM) | Aproximadamente 4,4x tiempo real |
+| CER medio | 8,43 % |
+| CER mediana | 4,0 % |
+| Velocidad en CPU (1 hilo, ONNX Runtime) | Aproximadamente 24x tiempo real |
+| Velocidad en navegador (WASM) | Aproximadamente 4,4x tiempo real |
+| UTMOS | No medido |
+| Test de escucha humana | No realizado |
 
-No se han publicado resultados de UTMOS ni de pruebas de escucha humana. El CER se mide con transcripcion de Whisper, que es un proxy imperfecto de la escucha humana.
+Nota: la metrica es CER (tasa de error de caracteres), no WER, y la transcripcion con Whisper es un proxy imperfecto de la escucha humana.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo ONNX int8 de 8,46 MB puede ejecutarse en CPU sin GPU.
-- GPU recomendadas: cualquier GPU con soporte WebGPU para ejecucion en navegador; no requiere A100, H100 ni RTX 4090.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada; el requisito principal es memoria RAM del orden de decenas de megabytes.
-- Opciones de despliegue: ONNX Runtime (Python, Node.js), navegador con WebGPU o WASM, y el paquete `@suarify/kucing-tts` para JavaScript.
-- Latencia y throughput: aproximadamente 24x tiempo real en un hilo de CPU y 4,4x en navegador con WASM, segun mediciones del autor sobre la voz Elena.
+- VRAM estimada: no requiere GPU; el modelo pesa 8,46 MB en int8 y puede ejecutarse en CPU.
+- GPU recomendadas: no aplica; opcionalmente cualquier GPU compatible con WebGPU para acelerar en navegador.
+- Cabe en cualquier GPU consumer y en dispositivos sin GPU (CPU de un solo hilo).
+- Opciones de despliegue: ONNX Runtime en Python y Node.js, navegador con WebGPU o WASM, paquete `@suarify/kucing-tts` en JavaScript.
+- Latencia y throughput: aproximadamente 24x tiempo real en un hilo de CPU; aproximadamente 4,4x en navegador sobre WASM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Kucing TTS: Elena 0.2 | Aproximadamente 7,9M | No aplica | Malayo | Apache 2.0 | ONNX int8 | 8,46 MB, ejecucion en navegador y CPU |
-| Kitten TTS 2 (Eleanor, referencia) | No disponible | No aplica | Ingles (pico-en) | Apache 2.0 | No disponible | Fuente del audio de referencia; no se incluyen sus pesos |
-| Chatterbox (clonacion usada para el teacher) | No disponible | No aplica | No disponible | No disponible | No disponible | Usado para generar el audio del profesor en malayo |
-
-No se dispone de datos publicados de otros modelos TTS en malayo en la informacion proporcionada para establecer una comparativa cuantitativa de rendimiento.
+No se dispone de datos de benchmarks ni especificaciones de modelos comparables en la informacion proporcionada. Como referencia cualitativa, los sistemas TTS neuronales habituales (por ejemplo, modelos basados en VITS o FastSpeech) suelen requerir decenas o cientos de MB y GPU para inferencia en tiempo real, mientras que Kucing TTS Elena opera en 8,46 MB sobre CPU; sin embargo, no hay datos publicados que permitan una comparacion numerica rigurosa.
 
 ## Limitaciones y advertencias
 
-- Calidad no de estudio: el propio autor indica que el modelo no es de calidad profesional.
-- Pronunciacion imperfecta de nombres, acronimos y prestamos del ingles debido al G2P basado en reglas.
+- Calidad no de estudio: el propio autor indica que no es calidad de estudio.
+- Nombres propios, siglas y prestamos del ingles pueden pronunciarse incorrectamente debido al G2P basado en reglas.
 - No hay puntuacion publicada de code-switching (mezcla de idiomas).
-- El troceado de texto largo puede alterar el ritmo de la sintesis.
-- El CER se midio con Whisper large-v3, un proxy imperfecto de la percepcion humana; no hay pruebas de escucha humana ni UTMOS.
-- Solo soporta malayo; no es multilingue.
-- Es un modelo independiente de Suarify, no afiliado ni respaldado por los autores de Kitten TTS.
-- Licencia Apache 2.0 permisiva para uso comercial, pero se recomienda indicar que la voz es sintetica al usarla, segun pide el autor.
-- Alucinacion en el sentido de texto generado no aplica (es TTS), pero si puede producir pronunciaciones erroneas o prosodia irregular en textos complejos.
-- El repo figura con tamano de 0.0 GB en los metadatos de Hugging Face, aunque la model card indica aproximadamente 8,7 MB; posible inconsistencia en los metadatos.
+- El texto largo se divide en fragmentos, lo que puede alterar el ritmo de la locucion.
+- Solo soporta malayo (ms); no hay soporte multilingue.
+- El CER de 8,43 % se midio con Whisper large-v3 como proxy, no con escucha humana; no se ha medido UTMOS.
+- Es voz sintetica: el autor solicita indicar explicitamente que la voz es sintetica cuando se utilice.
+- Licencia Apache 2.0: permite uso comercial con atribucion segun los terminos de la licencia y el archivo NOTICE del repositorio.
+- Repositorio con 0 likes y 199 descargas en el momento de la consulta; ecosistema y soporte limitados.
 
 ## Enlaces
 

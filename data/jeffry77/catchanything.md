@@ -2,92 +2,93 @@
 
 ## Resumen
 
-CatchAnything es un sistema de seguimiento de objetos en vídeo guiado por lenguaje natural (vision-language tracking) desarrollado por Jiawen Wen y colaboradores. El modelo resuelve el problema de localizar y seguir un objeto descrito mediante una frase en lenguaje natural, sin necesidad de una caja delimitadora inicial, y mantenerlo identificado fotograma a fotograma. Combina un rastreador local rápido con un componente de grounding multimodal que verifica la identidad del objetivo mediante una memoria jerárquica de observaciones pasadas.
+CatchAnything es un sistema de seguimiento de objetos en vídeo guiado por lenguaje natural (vision-language tracking) desarrollado por Jiawen Wen y colaboradores, publicado en el repositorio de Hugging Face `jeffry77/CatchAnything`. El modelo permite localizar y seguir un objeto descrito en texto libre (por ejemplo, "el ciclista con chaqueta amarilla que adelanta al autobús") sin necesidad de proporcionar una caja delimitadora inicial, manteniendo la identidad del objetivo fotograma a fotograma.
 
-El sistema se compone de dos piezas: un Local Tracker basado en DINOv2 ViT-L/14 con el runtime LoRAT, y un Semantic Grounder derivado del modelo nvidia/LocateAnything-3B, un MLLM de 3B parámetros. La innovación principal es el mecanismo Catch-Up Replay, que traslada candidatos retrasados al fotograma actual para que el rastreador adopte correcciones cuando la confianza es baja. Existe una variante acelerada con TensorRT que emplea dos GPU.
+La arquitectura combina dos componentes: un Local Tracker basado en DINOv2 ViT-L/14 con runtime LoRAT que sigue al objeto en cada fotograma, y un Semantic Grounder derivado de `nvidia/LocateAnything-3B` que verifica la identidad del objetivo mediante la descripción textual y una memoria jerárquica de observaciones pasadas. Un mecanismo denominado Catch-Up Replay alinea candidatos retrasados con el fotograma actual para corregir la trayectoria cuando la confianza cae.
 
-Es relevante porque aborda el seguimiento guiado por descripción semántica sin inicialización manual, un escenario habitual en análisis de vídeo, vigilancia y edición automatizada. El repositorio ocupa 11,6 GB e incluye pesos en safetensors, checkpoints binarios y la inicialización de DINOv2. La licencia es compuesta (catchanything-component-licenses) e incluye restricciones de investigación no comercial para el grounder.
+Es relevante ahora porque aborda un problema clásico del tracking visual (la deriva de identidad y la necesidad de re-inicialización manual) mediante grounding multimodal y memoria dispersa, y porque separa el seguimiento rápido del razonamiento semántico, lo que permite perfiles de despliegue en una o dos GPU. El repositorio ocupa 11,6 GB y el modelo base es de 3B parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Local Tracker (DINOv2 ViT-L/14 + LoRAT) y Semantic Grounder (MLLM derivado de LocateAnything-3B) |
-| Parametros totales | No disponible (el grounder base es de 3B; el tracker ViT-L/14 no se desglosa) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors y binarios; TensorRT para la variante acelerada) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | catchanything-component-licenses (licencia compuesta; el grounder sujeto a licencia NVIDIA con restricción no comercial de investigación y evaluación) |
-| Formato de pesos | safetensors, binarios (.bin), checkpoint PyTorch (.pth) de DINOv2 |
+| Arquitectura | Híbrida: Local Tracker (DINOv2 ViT-L/14 + LoRAT) y Semantic Grounder derivado de LocateAnything-3B (MLLM) |
+| Parametros totales | 3B en el Semantic Grounder (base LocateAnything-3B); el Local Tracker no publica cifra de parámetros |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | catchanything-component-licenses (componente grounder sujeto a licencia NVIDIA con restricción no comercial) |
+| Formato de pesos | safetensors (Semantic Grounder), `local_tracker.bin`, `dinov2_vitl14_pretrain.pth` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-CatchAnything es un sistema de dos vías. El Local Tracker sigue el objeto en cada fotograma y se inicializa con DINOv2 ViT-L/14, ejecutándose sobre el runtime LoRAT. En paralelo, el Semantic Grounder, un MLLM de 3B parámetros derivado de nvidia/LocateAnything-3B, emplea la descripción textual y una memoria jerárquica de observaciones pasadas para comprobar la identidad del objetivo. El mecanismo Catch-Up Replay trae cada candidato retrasado al fotograma actual, donde el rastreador puede adoptar la corrección cuando la confianza es baja. La programación en tiempo de ejecución depende de la longitud del vídeo para planificar el grounding.
+El sistema se divide en dos módulos que operan en paralelo. El Local Tracker utiliza DINOv2 ViT-L/14 como extractor de características y el runtime LoRAT para el seguimiento fotograma a fotograma, con cabezas de predicción entrenadas específicamente. El Semantic Grounder parte de `nvidia/LocateAnything-3B`, un modelo multimodal de 3B parámetros, y añade parámetros aprendidos que se aplican sobre los tensores base del modelo original; incorpora una memoria jerárquica de observaciones pasadas para comprobar la identidad del objetivo descrito en lenguaje natural. El mecanismo Catch-Up Replay traslada cada candidato retrasado al fotograma actual para que el tracker adopte la corrección cuando la confianza es baja.
 
-El entrenamiento del rastreador local utiliza los conjuntos VastTrack, LaSOT, TNL2K y TNLLT. El Semantic Grounder se deriva de LocateAnything-3B y añade datos de la familia RefCOCO. Según la model card, los modelos se mejoran con Qwen. No se incluyen datasets, estado del optimizador ni credenciales de entrenamiento. La variante CatchAnything-Accelerate emplea dos GPU con TensorRT, cuyos motores deben compilarse localmente en el hardware objetivo.
+El entrenamiento del Local Tracker emplea los conjuntos VastTrack, LaSOT, TNL2K y TNLLT. El Semantic Grounder se entrena además con datos de la familia RefCOCO. El model card indica que los modelos se mejoran usando Qwen, sin detallar el procedimiento exacto (no se especifica si es destilación, generación de datos o RLHF). No se publican el número de tokens de entrenamiento, la composición completa del dataset ni estados del optimizador. El despliegue no funciona como pipeline estándar de Transformers: requiere el runtime del proyecto y, en el perfil acelerado, compilar motores TensorRT localmente en el hardware objetivo.
 
 ## Capacidades
 
-- Seguimiento de objetos en vídeo guiado por descripción en lenguaje natural, sin caja delimitadora inicial.
-- Localización y seguimiento fotograma a fotograma de un objetivo descrito textualmente.
-- Verificación de identidad del objetivo mediante grounding multimodal con memoria jerárquica.
-- Corrección de deriva mediante el mecanismo Catch-Up Replay cuando la confianza del rastreador es baja.
-- Procesamiento de vídeo con planificación de grounding dependiente de la longitud del vídeo.
-- Ejecución en un solo GPU o en dos GPU con TensorRT (perfil acelerado).
-- Generación de vídeos renderizados con las trayectorias de seguimiento superpuestas.
+- Seguimiento de objetos en vídeo guiado por descripción textual en lenguaje natural, sin caja delimitadora inicial.
+- Localización y grounding visual de objetivos descritos mediante frases complejas (atributos, relaciones, acciones).
+- Mantenimiento de identidad a lo largo del vídeo mediante memoria jerárquica y verificación semántica.
+- Corrección de trayectoria mediante Catch-Up Replay cuando la confianza del tracker decae.
+- Procesamiento de vídeo fotograma a fotograma con planificación basada en la longitud del vídeo.
+- Perfiles de despliegue en una GPU y en dos GPU con TensorRT (CatchAnything-Accelerate).
+- Soporte multilingüe: limitado a inglés según los metadatos del modelo.
+- No se documentan capacidades de generación de texto general, tool calling, agentes ni visión fuera del ámbito de tracking.
 
 ## Casos de uso
 
-- Análisis de vídeo de vigilancia: localizar y seguir a una persona descrita (por ejemplo, "el ciclista con chaqueta amarilla que pasa el autobús") sin delimitar manualmente el objetivo, aprovechando el grounding semántico para mantener la identidad entre oclusiones.
-- Edición y postproducción de vídeo: seguir un objeto descrito en lenguaje natural para aplicar efectos, recortes o seguimiento de movimiento en herramientas de composición.
-- Análisis deportivo: rastrear jugadores o elementos descritos textualmente a lo largo de un partido, usando el tracker local para la continuidad y el grounder para reidentificar tras cruces.
-- Automatización de anotación de datasets: generar trayectorias de seguimiento inicializadas por descripción para etiquetar vídeos de entrenamiento sin cajas manuales.
-- Robótica y sistemas autónomos en investigación: seguir un objetivo descrito por un operador humano en flujos de percepción visual, con corrección de identidad ante ambigüedad.
-- Monitorización de fauna o tráfico: seguir un vehículo o animal descrito ("el coche rojo que gira a la izquierda") en secuencias largas, con la planificación de grounding adaptada a la duración del vídeo.
-- Investigación en vision-language tracking: banco de pruebas para evaluar métodos de grounding con memoria sobre los conjuntos TNL2K, LaSOT, OTB99-Lang y TNLLT.
+- **Vigilancia y análisis de vídeo con consultas en lenguaje natural**: el operador describe un objetivo ("la persona con mochila roja que entra por la puerta") y el sistema lo localiza y sigue sin caja inicial, útil en revisiones de grabaciones donde no se conoce el fotograma de aparición.
+- **Análisis deportivo automatizado**: seguimiento de un jugador concreto descrito por dorsal, posición o indumentaria a lo largo del partido, aprovechando que el Semantic Grounder corrige la identidad cuando hay oclusiones o jugadores similares.
+- **Producción audiovisual y postproducción**: generación de máscaras o trayectorias de seguimiento para rotoscopia y etiquetado de objetos descritos por el editor, reduciendo el trabajo manual de keyframing.
+- **Robótica y sistemas autónomos con instrucciones verbales**: integración del tracker en pipelines donde un operador indica verbalmente qué objeto seguir, usando el perfil de una GPU para despliegue embebido con NVIDIA.
+- **Análisis de tráfico y movilidad**: seguimiento de vehículos o ciclistas descritos por atributos ("la furgoneta blanca que gira a la izquierda") en secuencias de cámaras de tráfico, con el perfil Accelerate para procesamiento de mayor volumen.
+- **Investigación en visión por computador**: banco de pruebas para métodos de vision-language tracking, con evaluación sobre TNL2K, LaSOT, OTB99-Lang, TNLLT, LaSOT-ext, WebUOT y WebUAV y protocolos de evaluación publicados.
+- **Etiquetado y anotación de datasets**: generación automática de trayectorias para construir datasets de tracking a partir de descripciones textuales, siempre que el uso previsto respete la restricción no comercial del componente grounder.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en el paper con inicialización solo por lenguaje y una GPU (porcentajes):
+Resultados publicados en el paper con una sola GPU e inicialización solo de lenguaje (porcentajes):
 
-| Métrica | TNL2K | LaSOT | OTB99-Lang | TNLLT | LaSOT-ext | WebUOT | WebUAV |
+| Metrica | TNL2K | LaSOT | OTB99-Lang | TNLLT | LaSOT-ext | WebUOT | WebUAV |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| AUC | 58,80 | 63,71 | 65,87 | 56,74 | 43,73 | 46,09 | 37,32 |
-| Precision | 63,19 | 68,46 | 87,17 | 67,50 | 47,38 | 44,83 | 46,90 |
+| AUC | 58.80 | 63.71 | 65.87 | 56.74 | 43.73 | 46.09 | 37.32 |
+| Precision | 63.19 | 68.46 | 87.17 | 67.50 | 47.38 | 44.83 | 46.90 |
 
-Las comprobaciones de la release cubren solo funcionalidad, no rendimiento. No se han publicado comparativas directas con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible. El model card advierte de que estas cifras son resultados del paper y que las comprobaciones de la release cubren solo funcionalidad; la planificación en tiempo de ejecución puede afectar a las predicciones.
 
 ## Requisitos de hardware
 
-- Linux con GPU NVIDIA y driver compatible; Python 3.10 en entorno limpio.
-- Perfil de una GPU (CatchAnything) o de dos GPU con TensorRT (CatchAnything-Accelerate).
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 11,6 GB y el grounder base es de 3B parámetros, por lo que se requiere una GPU de gama alta con memoria suficiente para el MLLM y el tracker ViT-L/14.
-- GPU recomendadas: no especificadas en la información disponible; por el tamaño del grounder y del ViT-L/14 se orienta a GPU de datacenter (A100, H100) o consumer de gama alta, sin confirmación del autor.
-- Despliegue: el runtime propio del proyecto (https://github.com/Jeffry-wen/CatchAnything); no es compatible con un pipeline estándar de Transformers. Los motores TensorRT se compilan localmente en el hardware objetivo.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: no disponible de forma explícita. El repositorio ocupa 11,6 GB e incluye el grounder de 3B parámetros, el tracker y los pesos de DINOv2 ViT-L/14; el perfil de una GPU debe alojar ambos componentes simultáneamente.
+- **GPU recomendadas**: el model card exige una máquina Linux con GPU NVIDIA y driver compatible. El perfil Accelerate requiere dos GPU NVIDIA con TensorRT.
+- **GPU de consumo**: no se confirma compatibilidad con GPU de consumo; el despliegue documentado se orienta a GPU NVIDIA con driver compatible y compilación local de motores TensorRT.
+- **Opciones de despliegue**: runtime propio del proyecto (`inference.run`) con perfiles `single_gpu` y Accelerate (dos GPU con TensorRT). No es compatible con un pipeline estándar de Transformers; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles. El model card no publica cifras de FPS ni latencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con modelos alternativos en la información proporcionada. El modelo base del grounder es nvidia/LocateAnything-3B, que puede servir como referencia arquitectónica, pero no se aportan datos comparativos de rendimiento.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CatchAnything | 3B (grounder) + tracker DINOv2 ViT-L/14 | no disponible | Vision-language tracking sin caja inicial | catchanything-component-licenses (grounder con restricción no comercial NVIDIA) | Hugging Face + código en GitHub |
+| nvidia/LocateAnything-3B | 3B | no disponible | Visual grounding multimodal | Licencia NVIDIA (restricción no comercial en investigación y evaluación) | Hugging Face |
+| Trackers clásicos de la familia LaSOT (por ejemplo, métodos de tracking visual puro) | no disponible | no disponible | Single object tracking con caja inicial | variable según método | variable |
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|
-| CatchAnything | Grounder 3B + ViT-L/14 | No disponible | Vision-language tracking | Compuesta, no comercial (grounder) |
-| nvidia/LocateAnything-3B | 3B | No disponible | Visual grounding | NVIDIA (no comercial, investigación) |
-| Alternativas | No disponible | No disponible | No disponible | No disponible |
+La comparativa con alternativas concretas de vision-language tracking no está disponible en la información proporcionada. El único modelo directamente comparable documentado es `nvidia/LocateAnything-3B`, del que CatchAnything deriva su Semantic Grounder y con el que comparte la restricción de licencia no comercial.
 
 ## Limitaciones y advertencias
 
-- El grounder está sujeto a la licencia NVIDIA, que restringe el uso a investigación y evaluación no comercial. Revisar los avisos de componentes antes de cualquier uso comercial.
-- Las descripciones ambiguas, las oclusiones y la presencia de objetos similares pueden provocar cambios de identidad del objetivo.
-- El modelo puede fallar en la inicialización del seguimiento.
-- La programación en tiempo de ejecución depende de la longitud del vídeo y puede afectar a las predicciones.
-- Solo soporta inglés.
-- No es ejecutable mediante un pipeline estándar de Transformers; requiere el runtime del proyecto y mantener juntas las carpetas de pesos.
-- Los resultados de benchmarks son del paper; las comprobaciones de la release cubren solo funcionalidad.
-- Usar únicamente vídeos para los que se tenga autorización de procesamiento.
-- Riesgo de alucinación y sesgos: no documentado en la información disponible.
+- **Restricción de licencia**: el Semantic Grounder está sujeto a la licencia NVIDIA, que incluye una restricción de uso no comercial para investigación y evaluación. Cualquier uso comercial requiere revisar los términos de los componentes.
+- **Solo inglés**: los metadatos declaran únicamente el idioma `en`; las descripciones en otros idiomas no están soportadas oficialmente.
+- **Deriva de identidad**: el model card advierte de que descripciones ambiguas, oclusiones y objetos similares pueden provocar cambios de identidad del objetivo.
+- **Fallos de inicialización**: el modelo puede fallar al inicializarse sobre el objetivo descrito.
+- **Dependencia del runtime**: no funciona como pipeline estándar de Transformers; requiere el código del proyecto, una estructura de directorios concreta y, en el perfil Accelerate, compilar TensorRT localmente.
+- **Planificación dependiente de la longitud del vídeo**: el tracker usa la duración del vídeo para planificar el grounding, y la planificación en tiempo de ejecución puede alterar las predicciones.
+- **Riesgo de alucinación en el grounding**: al tratarse de un MLLM que verifica identidad a partir de texto, descripciones imprecisas pueden llevar a asociar el objetivo con el objeto equivocado.
+- **Uso autorizado de vídeo**: el model card exige procesar únicamente vídeos para los que se tenga autorización.
+- **Sin datos de entrenamiento completos**: no se publican el número de tokens, la composición íntegra del dataset ni el procedimiento exacto de mejora con Qwen.
+- **Revisión del procesador incluido**: el model card recomienda revisar el procesador Python incluido antes de usarlo.
 
 ## Enlaces
 
@@ -96,9 +97,9 @@ No se dispone de comparativas publicadas con modelos alternativos en la informac
 - Página del proyecto y demos en vídeo: https://jeffry-wen.github.io/CatchAnything/
 - Código de inferencia: https://github.com/Jeffry-wen/CatchAnything
 - Paper: https://arxiv.org/abs/2612.09833
-- Instalación: https://github.com/Jeffry-wen/CatchAnything/blob/main/docs/INSTALL.md
-- Configuración de inferencia: https://github.com/Jeffry-wen/CatchAnything/blob/main/docs/INFERENCE.md
+- Documentación de instalación: https://github.com/Jeffry-wen/CatchAnything/blob/main/docs/INSTALL.md
+- Documentación de inferencia: https://github.com/Jeffry-wen/CatchAnything/blob/main/docs/INFERENCE.md
 - Protocolos de evaluación: https://github.com/Jeffry-wen/CatchAnything/blob/main/docs/DATASETS.md
-- Licencia del grounder (NVIDIA): https://huggingface.co/jeffry77/CatchAnything/blob/main/semantic_grounder/LICENSE
+- Licencia del componente grounder: https://huggingface.co/jeffry77/CatchAnything/blob/main/semantic_grounder/LICENSE
 - Avisos de componentes: https://huggingface.co/jeffry77/CatchAnything/blob/main/LICENSE
-- Modelo base del grounder: https://huggingface.co/nvidia/LocateAnything-3B
+- Modelo base: https://huggingface.co/nvidia/LocateAnything-3B

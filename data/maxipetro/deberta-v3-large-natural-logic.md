@@ -2,100 +2,97 @@
 
 ## Resumen
 
-`deberta-v3-large-natural-logic` es un cross-encoder de tipo clasificador de pares de frases desarrollado por el usuario de Hugging Face maxipetro, publicado junto al articulo *Cross Encoders for Natural Logic: Data and Models*. A diferencia de los modelos habituales de inferencia de lenguaje natural (NLI), que clasifican un par (A, B) en tres etiquetas (entailment, contradiction, neutral), este modelo predice las siete relaciones de la logica natural de MacCartney y Manning: equivalencia, forward entailment, reverse entailment, negacion, alternancia, cobertura e independencia. Esto permite distinguir una equivalencia de una simple implicacion, o la negacion de una frase de una mera incompatibilidad.
+`maxipetro/deberta-v3-large-natural-logic` es un cross-encoder basado en `microsoft/deberta-v3-large` (434,5 millones de parametros) afinado para clasificar pares ordenados de frases (A, B) en las siete relaciones de la logica natural de MacCartney y Manning, en lugar de las tres etiquetas clasicas de NLI (entailment, contradiction, neutral). Distingue equivalencia de implicacion directa, y negacion de mera alternancia, lo que aporta una granularidad logica que los modelos NLI de tres clases no capturan.
 
-El modelo parte del encoder `microsoft/deberta-v3-large` (434,5 millones de parametros) y anade dos cabezas MLP sobre el estado `[CLS]` final: una cabeza de relacion que predice las siete clases y una cabeza de primitivas que predice las cuatro primitivas de la logica natural y se decodifica a las siete relaciones. Se entreno sobre el corpus `maxipetro/natural-logic-corpus`, que agrega pares de MNLI, WANLI, LingNLI, ANLI, SICK, MRPC y PAWS-Wiki, pares fabricados y un corpus sintetico.
+Lo publica el autor `maxipetro` junto al articulo *Cross Encoders for Natural Logic: Data and Models* (arXiv:2612.30435), con codigo, corpus y experimentos en un repositorio de GitHub. El modelo se entrena sobre el corpus `maxipetro/natural-logic-corpus` (MNLI, WANLI, LingNLI, ANLI, SICK, MRPC, PAWS-Wiki, pares manufacturados y un corpus sintetico) y se distribuye en tres semillas (13, 42 y 7).
 
-Su relevancia radica en que cubre una tarea mas fina que el NLI estandar y mejora de forma notable a los cross-encoders NLI de referencia en benchmarks de inferencia logica (FraCaS, MED, SICCK y SICK-7), aunque queda por detras en los conjuntos NLI clasicos como MNLI-mm o LingNLI. El modelo es de licencia MIT, solo soporta ingles y requiere el codigo del autor para cargarse, ya que no es compatible con `transformers` de forma aislada.
+Es relevante porque demuestra que un cross-encoder de tamano estandar puede resolver inferencia logica de siete clases con precision competitiva frente a modelos NLI de tres clases en benchmarks logicos (FraCaS, MED, SICCK), a costa de un rendimiento algo menor en MNLI-mm. Licencia MIT y pesos en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3-large (encoder transformer) con dos cabezas MLP sobre el estado `[CLS]` final (DualHead) |
+| Arquitectura | Transformer encoder DeBERTa-v3-large con dos cabezas MLP sobre el estado `[CLS]` final (relation head y primitive head) |
 | Parametros totales | 434.539.787 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 96 tokens (los pares se truncan a 96 tokens, igual que en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan versiones GGUF ni cuantizadas) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | Pares truncados a 96 tokens en entrenamiento e inferencia |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (state dict de `natural_logic.model.architectures.DualHead`), con `config.json`, `tokenizer.json` y `tokenizer_config.json` |
+| Formato de pesos | safetensors (`model.safetensors`), tokenizer en `tokenizer.json` y `tokenizer_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en el encoder `microsoft/deberta-v3-large`. Sobre la representacion `[CLS]` final se colocan dos cabezas MLP: la cabeza de relacion, que predice las siete relaciones de la logica natural, y la cabeza de primitivas, que predice las cuatro primitivas (inclusion forward, inclusion reverse, exclusion y exhaustion) y se decodifica a las siete relaciones. La cabeza de primitivas se entrena junto a la de relacion pero no se usa en la prediccion final. El modelo se carga mediante el paquete del autor (`pip install git+https://github.com/maxipetro/natural-logic-cross-encoders`), no con `transformers` de forma aislada.
+El modelo parte del encoder `microsoft/deberta-v3-large` y anade dos cabezas MLP sobre el estado `[CLS]` final: una cabeza de relacion que predice las siete relaciones de logica natural (equivalencia, forward, reverse, negacion, alternacion, cover e independencia) y una cabeza de primitivas que predice las cuatro primitivas logicas (inclusion directa, inclusion inversa, exclusion y agotamiento), decodificadas a las siete relaciones. La cabeza de primitivas se entrena junto a la de relacion con un peso de 0,3 y no se usa en la prediccion final.
 
-El entrenamiento usa el corpus `maxipetro/natural-logic-corpus`, compuesto por pares de MNLI, WANLI, LingNLI, ANLI, SICK, MRPC y PAWS-Wiki, pares fabricados y un corpus sintetico. Como la anotacion humana de un par NLI solo fija un conjunto de relaciones posibles (por ejemplo, un entailment puede ser equivalencia o forward entailment), un LLM (gpt-6-luna) decidio que miembro del conjunto se cumple; los pares cuya respuesta del LLM caia fuera del conjunto humano se descartaron (politica *drop*), salvo en MRPC, donde se acepta la respuesta del LLM. La funcion de perdida combina una perdida de conjunto sobre las relaciones posibles mas 0,3 veces la entropia cruzada sobre la etiqueta del LLM; los pares definidos usan entropia cruzada directa. Se uso AdamW con learning rate 1e-5 para el encoder y 3e-5 para las cabezas, weight decay 0,01, schedule lineal con 10 % de warm-up, batch size 64, 3 epocas, truncado a 96 tokens y bf16. Cada relacion se muestrea con igual frecuencia y cada par se intercambia a su conversa con probabilidad 1/2. El checkpoint seleccionado es la epoca con mejor macro-F1 de siete clases en el split de desarrollo. Se entrenaron tres semillas (13, 42 y 7); la raiz del repositorio contiene la semilla 13 y cada semilla tiene su propia carpeta.
+El entrenamiento usa AdamW con learning rate 1e-5 para el encoder y 3e-5 para las cabezas, weight decay 0,01, schedule lineal con 10% de warm-up, batch size 64, 3 epocas, pares truncados a 96 tokens y bf16. Cada relacion se muestrea con igual frecuencia y cada par se intercambia a su conversa con probabilidad 1/2. La perdida sobre un par con conjunto de etiquetas S y etiqueta de LLM y es la perdida de conjunto -log sum_{r en S} p(r) mas 0,3 veces la entropia cruzada sobre y (Set+LLM 0.3 en el articulo); los pares definidos usan entropia cruzada. El checkpoint seleccionado es la epoca con mejor macro-F1 de siete clases en el split de desarrollo. Se entrenan tres semillas: 13, 42 y 7.
 
 ## Capacidades
 
-- Clasificacion de pares ordenados de frases en las siete relaciones de la logica natural: equivalencia, forward entailment, reverse entailment, negacion, alternancia, cobertura e independencia.
-- Inferencia de lenguaje natural en sentido amplio: al predecir las siete clases, permite derivar las tres etiquetas NLI clasicas (entailment, contradiction, neutral) agrupando relaciones.
-- Distincion fina entre relaciones que el NLI de tres clases confunde: equivalencia frente a implicacion direccional, negacion frente a incompatibilidad.
-- Simetria por conversa: por defecto promedia las probabilidades en ambos ordenes del par, de modo que (A, B) y (B, A) reciben relaciones conversas (forward y reverse se intercambian, el resto se mantiene).
-- Salida con probabilidades por relacion, no solo la etiqueta predicha.
-- Capacidad de reentrenamiento sobre datos propios en formato JSONL (campos `a`, `b`, `relation` y, opcionalmente, `relation_set`).
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento explicito; es un clasificador puro de pares de frases.
-- Multilingue: no, solo ingles.
+- Clasificacion de pares de frases en siete relaciones de logica natural: equivalencia, forward, reverse, negacion, alternacion, cover e independencia.
+- Inferencia de lenguaje natural (NLI) de tres clases derivable de las siete relaciones: entailment = {equivalencia, forward}, contradiction = {negacion, alternacion}, neutral = resto.
+- Evaluacion simetrica por defecto: promedia p(r | A, B) y p(conversa de r | B, A), de modo que (A, B) y (B, A) reciben relaciones conversas; se puede desactivar con `both_orders=False` o `--one-order`.
+- Clasificacion por lotes desde linea de comandos con `python -m natural_logic.classify` sobre ficheros JSONL.
+- Reentrenamiento sobre datos propios con `python -m natural_logic.train` (rows `a`, `b`, `relation`, opcionalmente `relation_set`).
+- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni audio.
 
 ## Casos de uso
 
-- Deteccion de contradicciones y negaciones en verificacion de hechos: el modelo distingue una negacion explicita de una simple incompatibilidad, lo que permite clasificar afirmaciones de un articulo frente a una fuente como contradictorias, incompatibles o meramente independientes.
-- Analisis de consistencia en bases de conocimiento: al comparar definiciones o descripciones de entidades, el modelo identifica si dos frases son equivalentes, si una implica a la otra o si son incompatibles, util para deduplicar y detectar conflictos.
-- Filtrado de pares de entrenamiento para otros modelos NLI: el modelo puede etiquetar con siete clases pares candidatos y descartar los que son equivalentes o incompatibles antes de usarlos como datos de entrenamiento de un clasificador de tres clases.
-- Sistemas de respuesta a preguntas con verificacion de premisas: dado un contexto y una respuesta candidata, el modelo indica si la respuesta esta implicada, es equivalente, es contradictoria o es independiente del contexto, lo que permite descartar respuestas no soportadas.
-- Analisis de argumentacion y parafrasis: la distincion entre equivalencia y forward entailment permite separar parafrasis reales de frases que solo implican parcialmente a la otra, util en tareas de normalizacion de texto o de deteccion de reformulaciones.
-- Evaluacion de coherencia en generacion de texto: al comparar frases consecutivas de un resumen o de una traduccion con el original, el modelo detecta si se ha introducido una contradiccion, una negacion o una relacion de cobertura (no pueden ser ambas falsas).
-- Investigacion en logica natural: el modelo y su cabeza de primitivas sirven como linea base para experimentos sobre las cuatro primitivas de MacCartney y Manning y su decodificacion a las siete relaciones.
+- Deteccion fina de contradicciones en bases de conocimiento: el modelo distingue una negacion explicita (^) de una mera incompatibilidad (|), lo que permite etiquetar conflictos logicos entre afirmaciones de un grafo de conocimiento con mayor precision que un NLI de tres clases.
+- Verificacion de consistencia en pipelines de fact-checking: dado un par (afirmacion, evidencia), la salida de siete clases indica si la evidencia implica la afirmacion, la contradice, es equivalente o es independiente, facilitando reglas de agregacion posteriores.
+- Filtrado de pares de preguntas y respuestas duplicadas: la relacion de equivalencia (≡) identifica parafrasis bidireccionales, util para deduplicar FAQ o corpus de entrenamiento.
+- Analisis de negacion en textos legales o clinicos: la relacion de negacion (^) aisla pares donde exactamente una de las dos frases es verdadera, escenario frecuente al comparar clausulas o informes.
+- Reentrenamiento para dominios especificos: el script `natural_logic.train` permite afinar el modelo sobre pares propios con etiquetas de siete clases o conjuntos de etiquetas, por ejemplo para un dominio cientifico o financiero con anotacion parcial.
+- Evaluacion de coherencia en resumenes o traducciones: comparar frases del texto fuente con frases del resumen mediante la relacion forward o reverse para detectar omisiones o anadidos logicos.
+- Investigacion en semantica formal: el modelo sirve como baseline reproducible (tres semillas publicadas) para experimentos de logica natural y comparacion con modelos NLI de tres clases.
 
 ## Benchmarks y rendimiento
 
-Resultados de precision en porcentaje, tomados del articulo del autor. En los conjuntos de prueba de tres clases, una prediccion de siete clases cuenta como correcta si cae en la clase de la etiqueta dorada ({≡, ⊏} para entailment, {^, |} para contradiction, el resto para neutral). La fila "this model" es la media ± desviacion estandar sobre tres semillas.
+Precision en %, del articulo. Los conjuntos de test de tres clases cuentan una prediccion de siete clases como correcta si cae en la clase de la etiqueta dorada ({≡, ⊏} para entailment, {^, |} para contradiction, el resto para neutral). FraCaS, MED y SICCK son benchmarks de inferencia logica. SICK-7 es la precision de siete clases sobre los pares de test de SICK cuyas dos direcciones anotadas fijan la relacion.
 
 | Modelo | MNLI-mm | ANLI | WANLI | LingNLI | FraCaS (1 premisa) | FraCaS (todas) | SICK-7 | MED | SICCK |
 |---|---|---|---|---|---|---|---|---|---|
-| this model (media ± sd, 3 semillas) | 86,8 ± 0,1 | 65,1 ± 0,2 | 75,6 ± 0,1 | 81,8 ± 0,3 | 78,0 ± 1,1 | 74,9 ± 0,6 | 86,2 ± 0,3 | 75,8 ± 1,9 | 69,6 ± 0,5 |
-| its philosophy finetune | 85,2 ± 0,1 | 63,8 ± 0,4 | 74,8 ± 0,2 | 80,1 ± 0,2 | 77,0 ± 0,0 | 76,4 ± 0,9 | 86,6 ± 0,3 | 74,9 ± 1,0 | 70,1 ± 1,0 |
+| Este modelo (media ± sd, 3 semillas) | 86,8 ± 0,1 | 65,1 ± 0,2 | 75,6 ± 0,1 | 81,8 ± 0,3 | 78,0 ± 1,1 | 74,9 ± 0,6 | 86,2 ± 0,3 | 75,8 ± 1,9 | 69,6 ± 0,5 |
+| Su finetune de filosofia | 85,2 ± 0,1 | 63,8 ± 0,4 | 74,8 ± 0,2 | 80,1 ± 0,2 | 77,0 ± 0,0 | 76,4 ± 0,9 | 86,6 ± 0,3 | 74,9 ± 1,0 | 70,1 ± 1,0 |
 | cross-encoder/nli-deberta-v3-large | 90,4 | 42,8 | 65,5 | 84,6 | 67,2 | 62,9 | 49,5 | 47,4 | 54,5 |
 | MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli | 90,7 | 67,9 | 77,0 | 88,1 | 74,9 | 73,7 | 55,1 | 55,8 | 58,2 |
 
-La ventaja del modelo se concentra en los benchmarks de inferencia logica (FraCaS, MED, SICCK y SICK-7), donde supera con claridad a los cross-encoders NLI de referencia del mismo tamano, mientras que en los conjuntos NLI clasicos (MNLI-mm, LingNLI) queda por detras del modelo de MoritzLaurer.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 434,5 millones de parametros; en fp16/bf16 ocupa aproximadamente 0,9 GB de pesos, y en fp32 unos 1,7 GB. El repositorio completo ocupa 5,2 GB porque incluye las tres semillas y el optimizador/estado de entrenamiento; para inferencia solo hace falta `model.safetensors` de una semilla.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre en fp16 para inferencia con batch pequeno; una RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes. Para entrenamiento o fine-tuning con batch 64 y bf16 conviene una GPU de 24 GB o superior (RTX 4090, A10, A100).
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna con 4 GB o mas de VRAM en fp16.
-- Opciones de despliegue: el modelo no se carga con `transformers` de forma aislada; se usa el paquete `natural_logic` del autor (`pip install git+https://github.com/maxipetro/natural-logic-cross-encoders`), con API Python (`Classifier`) y CLI (`python -m natural_logic.classify`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Al truncarse los pares a 96 tokens, la latencia por par es baja, pero no se publican cifras.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,7 GB para los 434,5 millones de parametros; en bf16/fp16, alrededor de 0,9 GB; el repositorio ocupa 5,2 GB por incluir las tres semillas y el tokenizer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para inferencia en bf16; A100, H100, L4 o RTX 4090 para lotes grandes o reentrenamiento.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con suficiente memoria para bf16; en CPU es viable con lotes pequenos.
+- Opciones de despliegue: el modelo se carga con el codigo del articulo (`pip install git+https://github.com/maxipetro/natural-logic-cross-encoders`), no con `transformers` solo, porque las cabezas no siguen la interfaz estandar de `AutoModelForSequenceClassification`. No hay variantes GGUF ni soporte documentado en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Clases | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| maxipetro/deberta-v3-large-natural-logic | 434,5 M | 96 tokens (truncado) | 7 relaciones de logica natural (derivable a NLI de 3 clases) | MIT | Hugging Face, requiere paquete del autor |
-| cross-encoder/nli-deberta-v3-large | ~435 M (no confirmado en la informacion) | no disponible | NLI de 3 clases | no disponible | Hugging Face, compatible con `transformers` |
-| MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli | ~435 M (no confirmado en la informacion) | no disponible | NLI de 3 clases | no disponible | Hugging Face, compatible con `transformers` |
+| maxipetro/deberta-v3-large-natural-logic | 434,5 M | 96 tokens por par | 7 relaciones de logica natural | MIT | Hugging Face, safetensors |
+| cross-encoder/nli-deberta-v3-large | mismo tamano (DeBERTa-v3-large) | no disponible | 3 (NLI) | no disponible | Hugging Face |
+| MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli | mismo tamano (DeBERTa-v3-large) | no disponible | 3 (NLI) | no disponible | Hugging Face |
+| its philosophy finetune (variante del articulo) | 434,5 M | 96 tokens por par | 7 relaciones de logica natural | MIT | no disponible como modelo independiente en la informacion |
 
-El modelo de maxipetro es el unico de los tres que predice las siete relaciones de la logica natural; los otros dos son clasificadores NLI de tres clases. En los benchmarks NLI clasicos (MNLI-mm, LingNLI) los modelos de tres clases obtienen mejores resultados, mientras que en los benchmarks de inferencia logica (FraCaS, MED, SICCK, SICK-7) el modelo de siete clases supera ampliamente a ambos.
+En rendimiento, este modelo supera a los dos cross-encoders NLI de referencia en los benchmarks logicos (FraCaS, SICK-7, MED, SICCK) con diferencias de entre 10 y 37 puntos, pero queda por debajo en MNLI-mm (86,8 frente a 90,4 y 90,7) y en LingNLI (81,8 frente a 84,6 y 88,1). En ANLI y WANLI queda por encima de `cross-encoder/nli-deberta-v3-large` y por debajo de MoritzLaurer.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha entrenado ni evaluado en otros idiomas.
-- La longitud de contexto efectiva es de 96 tokens por par: los pares mas largos se truncan, lo que puede perder informacion relevante en frases largas.
-- El modelo no es compatible con `transformers` de forma aislada; requiere el paquete `natural_logic` del autor, lo que anade una dependencia externa y complica su integracion en pipelines estandar.
-- El orden de las frases importa: por defecto se promedian ambos ordenes, pero si se usa `both_orders=False` o `--one-order` hay que tener en cuenta la direccionalidad de forward y reverse.
-- Riesgo de alucinacion: al ser un clasificador, no genera texto, pero puede asignar relaciones erroneas en pares ambiguos o fuera de dominio; las probabilidades de salida deben calibrarse antes de usarlas en produccion.
-- Sesgos: el corpus de entrenamiento combina datasets NLI con anotaciones humanas y etiquetas de un LLM (gpt-6-luna); los pares descartados por la politica *drop* pueden introducir sesgo hacia relaciones mas definidas, y los pares MRPC usan directamente la etiqueta del LLM.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base `microsoft/deberta-v3-large` tiene su propia licencia, que debe verificarse antes de uso comercial.
-- El repositorio contiene tres semillas; la raiz corresponde a la semilla 13 y las demas estan en carpetas `seed13/`, `seed42/` y `seed7/`. Hay que seleccionar explicitamente la semilla deseada.
-- No se publican cifras de latencia ni throughput, y no hay versiones cuantizadas (GGUF, etc.) documentadas.
+- Solo soporta ingles (`language: en`); no hay evaluacion multilingue.
+- Pares truncados a 96 tokens, lo que limita el uso con frases largas o documentos.
+- Requiere el codigo del articulo para cargar el modelo; no es compatible con `transformers` de forma directa por las cabezas personalizadas.
+- El orden de las frases importa: por defecto se promedian ambas direcciones, pero el comportamiento cambia si se usa `both_orders=False`.
+- La cabeza de primitivas se entrena pero no se usa en la prediccion; no debe interpretarse como salida principal.
+- Riesgo de alucinacion no aplica en sentido generativo (es un clasificador), pero si hay riesgo de etiquetas erroneas en pares ambiguos o fuera de distribucion.
+- La anotacion del corpus usa un LLM (`gpt-6-luna`) para desambiguar dentro del conjunto de relaciones permitido por la anotacion humana, con politica *drop* excepto en MRPC; esto introduce sesgo del LLM anotador.
+- Licencia MIT permite uso comercial, pero conviene revisar las licencias de los datasets de origen (MNLI, ANLI, SICK, MRPC, PAWS-Wiki) antes de redistribuir derivados.
+- El modelo se publico en diciembre de 2026 y tiene 32 descargas y 0 likes; no hay validacion independiente fuera del articulo.
+- No se han publicado variantes cuantizadas ni soporte en motores de inferencia estandar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxipetro/deberta-v3-large-natural-logic
-- Dataset de entrenamiento: https://huggingface.co/datasets/maxipetro/natural-logic-corpus
-- Codigo, corpus y experimentos del articulo: https://github.com/maxipetro/natural-logic-cross-encoders
+- Articulo: https://arxiv.org/abs/2612.30435
+- Codigo y experimentos: https://github.com/maxipetro/natural-logic-cross-encoders
+- Corpus de entrenamiento: https://huggingface.co/datasets/maxipetro/natural-logic-corpus
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-large
-- Modelo comparable 1: https://huggingface.co/cross-encoder/nli-deberta-v3-large
-- Modelo comparable 2: https://huggingface.co/MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli

@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Amazon-FMR-Ergo-NVFP4 es la version cuantizada en NVFP4 del modelo Ergo de Amazon, un transformer autorregresivo de tipo Mixture-of-Experts (MoE) con 1,1 billones de parametros totales y 55.000 millones activos por token. La cuantizacion la ha realizado NVIDIA mediante su herramienta Model Optimizer (nvidia-modelopt v0.48.0), convirtiendo pesos y activaciones de los operadores lineales de los bloques transformer del MoE a precision FP4 de 4 bits.
+Amazon-FMR-Ergo-NVFP4 es la version cuantizada en NVFP4 del modelo Ergo de Amazon FMR, un modelo de lenguaje autorregresivo de arquitectura transformer con mezcla de expertos (MoE). Lo publica NVIDIA a traves de su libreria Model Optimizer, que aplica cuantizacion post-entrenamiento a pesos y activaciones para reducir la huella de memoria y habilitar inferencia de baja precision en hardware Blackwell. El modelo base es `Amazon-FMR/Ergo-bf16`.
 
-El modelo esta pensado para despliegue en produccion sobre GPU NVIDIA Blackwell con vLLM o SGLang, y esta orientado a casos de uso de agentes de IA, chatbots, sistemas RAG y asistentes de codigo. Su principal atractivo es la reduccion de huella de memoria y el aumento de throughput que ofrece FP4 frente a BF16, manteniendo practicamente las mismas puntuaciones en los benchmarks publicados (GPQA Diamond, AA-LCR, IFBench, SciCode y Terminal-Bench 2.1).
+Con 1,1 billones de parametros totales y 55.000 millones activos por token, Ergo esta disenado para cargas de trabajo de agentes, razonamiento cientifico, codigo y recuperacion en contexto largo: la model card declara una ventana de hasta 1.048.576 tokens de entrada y hasta 131.072 tokens de salida. La version NVFP4 es relevante porque permite desplegar un modelo de este tamano en un nodo de cuatro GPU Blackwell (B300) mediante vLLM o SGLang, algo inviable en bf16 con el mismo presupuesto de memoria.
 
-Con una ventana de contexto de hasta 1.048.576 tokens y salida maxima de 131.072 tokens, el modelo compite en la categoria de modelos frontera de razonamiento y agentes de gran escala, con la particularidad de ser un checkpoint pre-cuantizado listo para inferencia y bajo licencia de pesos abiertos de Amazon.
+La licencia es la Amazon Ergo Open-Weights License, que no es una licencia open source estandar y debe revisarse antes de cualquier uso comercial. NVIDIA aclara que el modelo no lo desarrollo ella, sino que lo cuantizo segun los requisitos de un tercero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo MoE (ErgoForCausalLM) |
-| Parametros totales | 1,1 T (1.100.000 millones) segun model card; 632.030.853.888 segun metadatos del Hub |
-| Parametros activos | 55 B |
-| Longitud de contexto | Hasta 1.048.576 tokens de entrada; salida maxima de 131.072 tokens |
-| Tipos de cuantizacion | NVFP4 (4 bits), cuantizacion mixta (tag modelopt_mixed); pesos y activaciones de operadores lineales del MoE |
+| Arquitectura | Transformer autorregresivo con mezcla de expertos (ErgoForCausalLM) |
+| Parametros totales | 1,1 billones (1.100.000 millones) segun model card; 632.030.853.888 segun metadatos del Hub |
+| Parametros activos | 55.000 millones |
+| Longitud de contexto | Hasta 1.048.576 tokens de entrada; hasta 131.072 tokens de salida |
+| Tipos de cuantizacion | NVFP4 (pesos y activaciones de los operadores lineales de los bloques transformer en las capas MoE); etiquetado como `modelopt_mixed` y 8-bit en los tags del Hub |
 | Idiomas soportados | No disponible |
-| Licencia | Amazon Ergo Open-Weights License (license_name: amazon-ergo-open-weights) |
-| Formato de pesos | safetensors (repo de 659,8 GB) |
+| Licencia | Amazon Ergo Open-Weights License (`other`) |
+| Formato de pesos | safetensors (libreria Model Optimizer) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer autorregresiva con capas de tipo Mixture-of-Experts, identificada en la model card como ErgoForCausalLM. El checkpoint deriva de Amazon-FMR/Ergo-bf16 y se ha obtenido aplicando cuantizacion post-entrenamiento NVFP4 con NVIDIA Model Optimizer v0.48.0: solo se cuantizan pesos y activaciones de los operadores lineales dentro de los bloques transformer del MoE, lo que preserva el resto de la red en mayor precision. El dataset de calibracion empleado es Nemotron-Post-Training-Dataset-v2, un conjunto de conversaciones multiturno curado por NVIDIA con recoleccion y etiquetado automatizados.
+Ergo es un transformer autorregresivo con arquitectura MoE: 1,1 billones de parametros totales de los que se activan 55.000 millones por token. La model card indica que la cuantizacion NVFP4 se aplica unicamente a los pesos y activaciones de los operadores lineales dentro de los bloques transformer de las capas MoE, dejando el resto de componentes en mayor precision; de ahi la etiqueta `modelopt_mixed`. La cuantizacion se realizo con `nvidia-modelopt` v0.48.0 y el dataset de calibracion fue `Nemotron-Post-Training-Dataset-v2`, un conjunto de conversaciones multiturno curado por NVIDIA.
 
-No se dispone de informacion sobre el dataset de entrenamiento original del modelo base (modalidad, metodo de recoleccion y etiquetado figuran como "Undisclosed" en la model card), ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones tecnicas especificas mas alla de la propia cuantizacion NVFP4 y el soporte de decodificacion con backend flashinfer_trtllm en vLLM.
+Los detalles de entrenamiento del modelo base (datos, numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles: la model card los marca explicitamente como "Undisclosed". Tampoco se documentan innovaciones de inferencia como decodificacion especulativa o atencion lineal. Lo que si se documenta es el soporte de un parser de razonamiento propio (`--reasoning-parser ergo` en vLLM), lo que sugiere que el modelo emite etiquetas think durante la generacion.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con ventana de contexto de hasta 1.048.576 tokens y hasta 131.072 tokens de salida.
-- Razonamiento cientifico y de proposito general, evaluado en GPQA Diamond.
-- Recuerdo en contexto largo, evaluado en AA-LCR.
-- Generacion de codigo cientifico, evaluado en SciCode.
-- Seguimiento de instrucciones complejas, evaluado en IFBench.
-- Tareas de agente en terminal, evaluado en Terminal-Bench 2.1.
-- Soporte de modo razonamiento mediante reasoning-parser especifico (`--reasoning-parser ergo`) en vLLM, lo que implica uso de etiquetas think en la plantilla de chat.
-- Compatibilidad con despliegue en vLLM y SGLang con paralelismo tensorial y paralelismo de expertos (`--enable-expert-parallel`, `--tensor-parallel-size`).
+- Generacion de texto en modalidad unicamente textual (entrada y salida son cadenas).
+- Razonamiento cientifico, evaluado con GPQA Diamond.
+- Recuperacion en contexto largo, evaluado con AA-LCR, con ventana declarada de hasta 1.048.576 tokens.
+- Codigo cientifico, evaluado con SciCode.
+- Seguimiento de instrucciones, evaluado con IFBench.
+- Tareas de agente en terminal, evaluado con Terminal-Bench 2.1.
+- Modo de razonamiento con etiquetas think, soportado por el parser `ergo` de vLLM.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles; el modelo es exclusivamente de texto.
+- Soporte de tool calling y function calling: no documentado explicitamente en la model card.
+- Vision y audio: no soportados (el modelo es solo de texto).
 
 ## Casos de uso
 
-- Agentes de IA multi-paso: el modelo puede orquestar tareas de varios pasos con llamadas a herramientas y razonamiento intermedio gracias a su ventana de 1.048.576 tokens y su modo de razonamiento con parser dedicado, adecuado para pipelines agenticos en produccion.
-- Asistentes de codigo en IDE o CI/CD: con soporte para tareas de codigo cientifico (SciCode) y seguimiento de instrucciones (IFBench), puede integrarse como backend de autocompletado, generacion de tests o revision de cambios en pipelines automatizados.
-- Automatizacion de terminal y operaciones: Terminal-Bench 2.1 evalua tareas de agente en terminal, por lo que el modelo es adecuado para agentes que ejecutan comandos, diagnostican fallos y automatizan tareas de sistemas.
-- Sistemas RAG de contexto muy largo: la ventana de 1.048.576 tokens permite ingerir documentacion extensa, bases de codigo o historiales completos sin troceado agresivo, reduciendo la perdida de informacion en recuperacion.
-- Chatbots de atencion al cliente con conversaciones multiturno: el modelo base se calibro con un dataset de conversaciones multiturno, y su contexto amplio permite mantener historicos largos de interaccion.
-- Analisis cientifico y tecnico asistido: GPQA Diamond mide razonamiento cientifico de nivel avanzado, lo que lo hace util para asistentes de investigacion, revision de literatura tecnica y resolucion de problemas de dominio.
-- Despliegue de alto rendimiento en infraestructura Blackwell: al estar pre-cuantizado en NVFP4, permite servir el modelo con menor huella de memoria y mayor throughput que la version BF16, reduciendo el coste por token en clusters con GPU Blackwell.
+- Sistemas de agentes autonomos: la model card situa el modelo como pieza para sistemas de agentes de IA; su evaluacion en Terminal-Bench 2.1 indica que esta orientado a tareas de terminal y ejecucion de comandos en bucle, con razonamiento multi-paso.
+- Asistentes de programacion: con evaluacion en SciCode y 55.000 millones de parametros activos, es adecuado para generar y revisar codigo cientifico o de proposito general dentro de un IDE o pipeline, siempre que se despliegue en hardware Blackwell.
+- Sistemas RAG sobre corpus muy extensos: la ventana de 1.048.576 tokens permite incluir documentacion completa o historiales largos sin troceado agresivo, y AA-LCR mide precisamente la recuperacion en contexto largo.
+- Chatbots de atencion al cliente multi-turno: la ventana de entrada larga permite mantener conversaciones extensas con historial completo, aunque el despliegue exige cuatro GPU B300, por lo que solo es rentable a escala.
+- Analisis de documentos tecnicos ycientificos: GPQA Diamond y SciCode apuntan a un uso en preguntas de nivel experto y generacion de codigo de analisis; el modelo puede procesar papers o informes completos en una sola pasada.
+- Automatizacion de operaciones y DevOps: el rendimiento en Terminal-Bench 2.1 lo hace candidato para agentes que interpretan salidas de shell, ejecutan comandos y corrigen errores de forma iterativa.
+- Evaluacion de instrucciones complejas en produccion: IFBench mide el cumplimiento de restricciones detalladas, util para generacion de contenido con formatos y reglas estrictas.
 
 ## Benchmarks y rendimiento
 
-| Precision | GPQA Diamond | AA-LCR | IFBench | SciCode | TB2.1 |
-|---|---|---|---|---|---|
-| BF16 | 91,00 | 79,50 | 68,57 | 52,14 | 70,00 |
-| NVFP4 | 90,94 | 79,56 | 68,80 | 52,00 | No disponible en la informacion proporcionada |
+La model card incluye una tabla de evaluacion con las columnas Precision, GPQA Diamond, AA-LCR, IFBench, SciCode y TB2.1, pero los valores numericos no aparecen en la informacion proporcionada (la tabla queda truncada). Por tanto:
 
-La cuantizacion NVFP4 mantiene practicamente identicas las puntuaciones respecto a BF16 en las cuatro metricas con dato disponible: la diferencia es de -0,06 puntos en GPQA Diamond, +0,06 en AA-LCR, +0,23 en IFBench y -0,14 en SciCode. No se han publicado resultados de Terminal-Bench 2.1 para la version NVFP4 en la informacion disponible.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. Los unicos conjuntos de evaluacion declarados son GPQA Diamond, AA-LCR, SciCode, IFBench y Terminal-Bench 2.1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo de pesos ocupa 659,8 GB en safetensors, por lo que la inferencia requiere al menos ese espacio en memoria de GPU, mas overhead de KV cache y activaciones. Con contexto de 1.048.576 tokens el KV cache puede ser muy elevado y no es viable en configuraciones consumer.
-- GPU recomendadas: NVIDIA Blackwell, unica microarquitectura soportada segun la model card. El ejemplo oficial usa `--tensor-parallel-size 4` con paralelismo de expertos, lo que implica un minimo de 4 GPU Blackwell de gran memoria (por ejemplo B200) para el despliegue de referencia.
-- GPU consumer: no cabe en GPU consumer (RTX 4090, 5090, etc.) por el tamano del checkpoint y por el requisito de soporte NVFP4 nativo en Blackwell.
-- Opciones de despliegue: vLLM (con el patch `ergo-nvfp4-native` del repositorio de chadvoegele) y SGLang. No se menciona soporte de llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 659,8 GB en safetensors, lo que da una cota inferior del orden de 660 GB solo para pesos; a ello hay que sumar cache KV para contextos largos y buffers de activacion.
+- GPU recomendadas: NVIDIA Blackwell, en concreto cuatro NVIDIA B300 segun los comandos de despliegue de SGLang (`--tp-size 4 --ep-size 4`). vLLM se documenta con `--tensor-parallel-size 4 --enable-expert-parallel`.
+- GPU consumer: no cabe en GPU consumer. El modelo exige un nodo multi-GPU de clase数据中心 Blackwell.
+- Opciones de despliegue: vLLM (con el parche `ergo-nvfp4-native` del repositorio `chadvoegele/vllm`) y SGLang, ambos con backend MoE `flashinfer_trtllm`. No se documenta soporte de llama.cpp, Ollama ni TGI.
 - Sistema operativo: Linux.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El ejemplo de despliegue fija `--max-model-len 4096 --max-num-seqs 4 --gpu-memory-utilization 0.9`, lo que sugiere configuraciones conservadoras de memoria en el entorno de referencia.
+- Latencia y throughput: no disponibles. Los comandos de ejemplo usan `--max-model-len 4096`, `--max-num-seqs 4` y `--gpu-memory-utilization 0.9` en vLLM, y `--context-length 4096`, `--max-running-requests 4`, `--mem-fraction-static 0.84` en SGLang, lo que sugiere un despliegue orientado a baja concurrencia y contextos moderados en la configuracion de referencia.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento del modelo ni de alternativas comparables en la informacion proporcionada. La comparativa se limita a caracteristicas estructurales verificables:
+
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Amazon-FMR-Ergo-NVFP4 | 1,1 T totales / 55 B activos (MoE) | 1.048.576 tokens | Amazon Ergo Open-Weights | Hugging Face (nvidia) |
-| Amazon-FMR/Ergo-bf16 | 1,1 T totales / 55 B activos (MoE) | 1.048.576 tokens | Amazon Ergo Open-Weights | Hugging Face (Amazon-FMR) |
+| Amazon-FMR-Ergo-NVFP4 | 1,1 T totales / 55 B activos | 1.048.576 entrada | Amazon Ergo Open-Weights | Hugging Face, safetensors NVFP4 |
+| Amazon-FMR/Ergo-bf16 (modelo base) | 1,1 T totales / 55 B activos | 1.048.576 entrada | Amazon Ergo Open-Weights | Hugging Face, bf16 |
 | Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
-
-La comparativa natural es con el checkpoint BF16 original de Amazon: misma arquitectura y licencia, pero sin cuantizar. La version NVFP4 reduce el tamano de pesos a 659,8 GB y requiere hardware Blackwell, mientras que la BF16 es portable a otras arquitecturas NVIDIA con suficiente memoria. No se dispone en la informacion proporcionada de datos sobre otros modelos MoE de tamano comparable para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Restriccion de hardware: solo funciona en NVIDIA Blackwell; no es desplegable en Ampere, Hopper ni GPU consumer.
-- Requiere un patch especifico de vLLM (`ergo-nvfp4-native`) y la variable `VLLM_USE_RUST_FRONTEND=0`; el soporte upstream puede no estar consolidado.
-- La cuantizacion solo cubre operadores lineales del MoE; el resto de capas permanece en mayor precision, lo que limita la reduccion de memoria total respecto a una cuantizacion completa.
-- El checkpoint ocupa 659,8 GB, lo que exige infraestructura multi-GPU de gama alta y costes de despliegue elevados.
-- Riesgo de alucinacion: no se documenta en la model card; como modelo de lenguaje generativo, persiste el riesgo habitual, especialmente en contexto largo.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue.
-- Licencia: Amazon Ergo Open-Weights License, con terminos distintos a una licencia permisiva estandar; es necesario revisar el texto completo antes de uso comercial.
-- El modelo no es propiedad de NVIDIA; NVIDIA solo ha realizado la cuantizacion, y las condiciones de uso las fija Amazon.
-- La model card indica que la integracion en sistemas de IA requiere pruebas adicionales especificas del caso de uso (metodologia V-model) antes de produccion.
-- Los datos de entrenamiento, testing y evaluacion del modelo base figuran como no divulgados, lo que dificulta auditar sesgos y procedencia de datos.
-- No se han publicado resultados de Terminal-Bench 2.1 para la version NVFP4, por lo que el rendimiento agentico en terminal tras la cuantizacion no esta verificado.
+- Licencia restrictiva: la Amazon Ergo Open-Weights License no es una licencia open source aprobada; hay que revisar sus terminos antes de uso comercial. La model card afirma que el modelo sirve para uso comercial o no comercial, pero la licencia que rige es la de Amazon.
+- Dependencia de hardware: la cuantizacion NVFP4 solo es compatible con NVIDIA Blackwell; no hay soporte documentado para Ampere, Hopper ni GPU consumer.
+- Dependencia de software: vLLM requiere un parche de terceros (`chadvoegele/vllm`, rama `ergo-nvfp4-native`), lo que introduce riesgo de mantenimiento y de compatibilidad con versiones upstream.
+- Datos de entrenamiento no divulgados: la model card marca como "Undisclosed" la modalidad, recoleccion y etiquetado de los datos de entrenamiento y de test, por lo que no se pueden evaluar sesgos de composicion del dataset.
+- Riesgo de alucinacion: no se documenta ninguna mitigacion especifica ni tasas de alucinacion.
+- Idiomas: no se especifican los idiomas soportados, por lo que no se puede asumir cobertura multilingue.
+- Contexto: aunque la ventana declarada es de 1.048.576 tokens, los ejemplos de despliegue usan 4096 tokens, y no se aportan datos de rendimiento en contextos largos (la tabla de AA-LCR esta truncada).
+- Cuantizacion: al ser una version cuantizada a 4 bits, puede haber degradacion respecto al modelo bf16; la informacion disponible no incluye la comparacion numerica entre ambos.
+- Uso en produccion: NVIDIA recomienda pruebas iterativas por caso de uso siguiendo la metodologia V-model antes del despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nvidia/Amazon-FMR-Ergo-NVFP4
-- Modelo base (Ergo BF16): https://huggingface.co/Amazon-FMR/Ergo-bf16
-- Licencia Amazon Ergo Open-Weights: https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md
+- Modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16
+- Licencia: https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md
 - NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
-- Patch de vLLM para Ergo NVFP4: https://github.com/chadvoegele/vllm/tree/ergo-nvfp4-native
-- Dataset de calibracion (Nemotron-Post-Training-Dataset-v2): https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
+- Parche de vLLM para Ergo NVFP4: https://github.com/chadvoegele/vllm/tree/ergo-nvfp4-native
+- Dataset de calibracion: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
+- Sitio de NVIDIA: https://www.nvidia.com/

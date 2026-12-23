@@ -2,105 +2,108 @@
 
 ## Resumen
 
-OCC-compact es una familia de modelos de investigación derivados por destilación de OCC-4B, un modelo de generación de texto desarrollado por occ-ai. El autor de esta ficha, MasterGF64y5e6y, publica dos variantes denominadas Loop-57 y Loop-60 que reducen el peso del modelo original mediante compartición de pesos, cuantización INT8 y, en la variante compacta, almacenamiento de pesos en seis bits para determinadas matrices. El modelo base emplea una arquitectura híbrida Qwen3.5 con bloques Gated DeltaNet intercalados con atención completa, y el proceso de destilación transforma cada grupo de tres bloques recurrentes en una única célula recurrente de ancho completo que se ejecuta tres veces con historiales distintos.
+OCC-compact es un repositorio de investigación publicado por el usuario MasterGF64y5e6y que contiene dos modelos de texto destilados a partir de OCC-4B (occ-ai/OCC-4B): Loop GQA (variante 57) y DeltaLoop (variante 60). Ambos son modelos de 4,23 mil millones de parámetros con arquitectura derivada de Qwen3.5 que incorpora capas Gated DeltaNet, weight-sharing y un bucle de capas propietario (occ_loop), con pesos en safetensors en precisión de 8 bits y código de inferencia propio en PyTorch y Triton.
 
-La relevancia de esta publicación es fundamentalmente metodológica: demuestra que es posible comprimir sustancialmente un modelo híbrido recurrente-atencional preservando la mayor parte de su rendimiento en tareas de razonamiento y llamada a funciones, a costa de un aumento moderado de la latencia del primer token. Loop-57 prioriza la fidelidad al modelo docente (caída máxima de 2,3 puntos porcentuales), mientras que Loop-60 prioriza la eficiencia (50,8 % de memoria pico ahorrada y +26,4 % de throughput de decodificación). Ambos son modelos solo de texto, con pesos en safetensors y código de inferencia propio en PyTorch y Triton.
+El objetivo es reducir el coste de inferencia del modelo profesor manteniendo calidad competitiva: DeltaLoop reduce la memoria pico un 50,83 % y aumenta el throughput de decodificación un 26,36 % frente a OCC-4B en H100, a costa de un 28,76 % más de latencia del primer token. Loop GQA prioriza calidad (70,9 % en BFCL-Python frente a 68,5 % de DeltaLoop y 73,2 % del profesor).
 
-Se trata de un modelo de nicho, orientado a investigación sobre destilación y arquitecturas híbridas, no a producción directa: requiere un entorno Linux x86-64 con GPU NVIDIA compatible con BF16, PyTorch 2.9.1+cu128 y Triton 3.5.1, y no es cargable con AutoModel estándar de Transformers, GGUF ni MLX.
+Es relevante porque demuestra una vía de compresión por destilación con decodificación lineal (DeltaNet) y reutilización de pesos, aunque su integración requiere el runtime incluido: los cargadores estándar de Transformers, GGUF y MLX no pueden leer este formato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Qwen3.5: bloques Gated DeltaNet (recurrentes) intercalados con bloques de atención completa; destilación con compartición de pesos |
-| Parametros totales | 4.229.774.416 (4,23 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32.768 tokens de entrada tras el formateo; salida de 1 a 2.048 tokens nuevos |
-| Tipos de cuantizacion | INT8 (bancos de pesos en Loop-57), INT8 + almacenamiento de 6 bits para 56 matrices de atención y MLP en Loop-60; estado recurrente en FP32; cola incompleta y tokens generados en BF16 |
+| Arquitectura | Transformer derivada de Qwen3.5 con Gated DeltaNet, weight-sharing y bucle de capas (occ_loop) |
+| Parametros totales | 4.229.774.416 (según metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (evaluado con entradas de 16.384 tokens en las pruebas de inferencia) |
+| Tipos de cuantizacion | Pesos almacenados en 8 bits (int8); no se documentan otras cuantizaciones |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (diseño de capas empaquetadas propio; no compatible con GGUF ni MLX) |
+| Formato de pesos | safetensors (layout empaquetado propio, no compatible con AutoModel estándar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base OCC-4B organiza su red en ocho grupos de tres bloques Gated DeltaNet seguidos de un bloque de atención completa. En el proceso de destilación, el estudiante aprende una única célula recurrente de ancho completo por grupo; esa célula se ejecuta tres veces con historiales recurrentes distintos, con un coeficiente de mezcla de entrada antes de la segunda y tercera pasada, y con puertas, normalización y convolución específicas por profundidad. Los ocho bloques de atención completa se conservan íntegros.
+Los dos modelos son estudiantes destilados de OCC-4B. La arquitectura parte de Qwen3.5 e introduce capas Gated DeltaNet, una atención lineal recurrente que sustituye parte de la atención cuadrática para reducir el coste de decodificación. Además, aplican weight-sharing y un esquema de bucle de capas (occ_loop) que reutiliza bloques en profundidad. Los pesos se almacenan en int8 y se cargan con capas empaquetadas personalizadas y una caché propia implementada en PyTorch y Triton.
 
-La variante Loop-57 utiliza bancos de pesos INT8 precalculados para los tres conjuntos de proyecciones efectivas y una escala BF16 por cada 64 columnas compartida entre visitas; la proyección de embedding de tokens y la proyección de salida comparten una única tabla INT8. La variante Loop-60 añade almacenamiento de pesos en seis bits para 56 matrices de atención y MLP de los bloques de atención completa, usa claves y valores INT8 con escalas distintas para los mosaicos completos de prompt, mantiene la cola incompleta y los tokens generados en BF16, y conserva el estado recurrente en FP32. Los archivos de inferencia omiten el estado del optimizador, los ejemplos de calibración, los pesos del docente y los componentes de visión. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+La destilación se realizó desde el checkpoint OCC-4B (commit 4dcad63). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Las dos variantes difieren en el equilibrio entre calidad y eficiencia: Loop GQA (variante 57) obtiene mejor puntuación en llamadas a funciones, mientras que DeltaLoop (variante 60) minimiza memoria y tiempo por token.
 
 ## Capacidades
 
-- Generación de texto en modo solo texto (los componentes de visión se omiten en la exportación).
-- Razonamiento aritmético y resolución de problemas: el ejemplo incluido resuelve una prueba de humo aritmética con resultado entero 925.
-- Llamada a funciones (function calling): evaluado con BFCL-Python, donde se registra la mayor caída de rendimiento en ambas variantes.
-- Razonamiento multi-paso y uso como agente, con soporte de decodificación greedy y mensajes de texto único.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de pensamiento (thinking) desactivado por defecto en la CLI incluida; se puede pasar un prompt ya formateado mediante `--raw-file`.
-- Inferencia con caché personalizada y capas empaquetadas propias, con verificación de integridad de 389 tensores (Loop-57) o 445 tensores (Loop-60).
+- Generación de texto en modo solo texto (el repositorio no incluye pesos de visión).
+- Razonamiento matemático: evaluado en GSM8K (1.319 problemas) y MATH-clean (497 problemas).
+- Llamada a funciones (tool calling): evaluado en BFCL-Python, BFCL-40, BFCL-First y BFCL-History, con escenarios de historial y comprobaciones de irrelevancia.
+- Recuperación aumentada con búsqueda: evaluado en BrowseComp-Plus con recuperación BM25.
+- Seguimiento de contexto largo: ambas variantes obtienen un 100 % en RULER según la comparativa publicada.
+- Decodificación eficiente en contexto largo: DeltaLoop alcanza 128,18 tokens/s con 16.384 tokens de entrada en H100.
+- Capacidades multilingües: no disponibles (los idiomas no están documentados).
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre destilación de arquitecturas híbridas: sirve como banco de pruebas reproducible para estudiar la compartición de pesos entre pasadas recurrentes y el impacto de la cuantización mixta en la calidad, ya que incluye los scripts de evaluación y las mediciones en H100.
-- Evaluación de eficiencia en inferencia: Loop-60 permite medir el compromiso entre memoria pico (50,8 % menos) y latencia del primer token (+28,8 %) en un entorno controlado con H100 80 GB, útil para calibrar planificadores de capacidad.
-- Prototipado de asistentes de razonamiento aritmético: el modelo resuelve problemas de GSM8K con presupuestos de generación acotados, adecuado para validar pipelines de evaluación antes de escalar a modelos mayores.
-- Pruebas de function calling en entornos de investigación: la evaluación BFCL-Python permite comparar la degradación de la precisión en llamadas a herramientas frente al modelo docente, útil para estudiar los límites de la compresión.
-- Docencia y divulgación técnica: el repositorio incluye la lógica de carga, verificación y generación en Python legible, lo que facilita explicar cómo funciona un transformer híbrido recurrente-atencional con cuantización INT8.
-- Servicio de inferencia de larga duración en laboratorio: reutilizando el motor de `src/occ_distill/generate.py` y liberando la caché por petición, se puede desplegar un endpoint de texto con ventana de hasta 32.768 tokens de entrada para experimentos internos.
-- Comparación de variantes bajo restricciones de memoria: en GPUs con VRAM limitada, Loop-60 (4,07 GB de pesos) permite ejecutar el modelo donde Loop-57 (5,12 GB) no cabría, manteniendo una caída máxima de 4,7 puntos porcentuales.
+- Asistente de atención al cliente con contexto largo: la ventana de 16.384 tokens validada en las pruebas permite mantener conversaciones multi-turno extensas; DeltaLoop reduce el coste por token en un 20,86 % respecto al profesor, lo que abarata sesiones largas.
+- Automatización de llamadas a herramientas en agentes: Loop GQA obtiene un 70,9 % en BFCL-Python, suficiente para pipelines de function calling de un solo turno donde prima la precisión sobre la velocidad.
+- Servicio de inferencia con restricción de memoria: DeltaLoop reduce la memoria pico un 50,83 % frente a OCC-4B (3,791 GiB de pesos CUDA cargados), lo que permite desplegarlo en GPUs con menos VRAM.
+- Resolución de problemas matemáticos en lote: el modelo está evaluado en GSM8K y MATH-clean con respuestas normalizadas, adecuado para pipelines de verificación de ejercicios.
+- Búsqueda aumentada (RAG) con BM25: evaluado en BrowseComp-Plus con coincidencia exacta normalizada, útil para respuestas sobre documentos recuperados.
+- Investigación sobre destilación y arquitecturas lineales: el repositorio incluye código, CSV de evaluación y scripts de medición en H100, lo que lo convierte en una base reproducible para estudiar DeltaNet y weight-sharing.
+- Prototipado de decodificación especulativa o bucle de capas: la arquitectura occ_loop y la caché personalizada permiten experimentar con reutilización de bloques en profundidad.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles comparan ambas variantes contra el modelo original OCC en tres cargas de trabajo sobre una NVIDIA H100 80 GB. No se publican puntuaciones absolutas por benchmark en la información proporcionada, solo cambios relativos.
+| Prueba | Loop GQA | DeltaLoop | OCC-4B (profesor) |
+|---|---|---|---|
+| BFCL-Python | 70,9 % | 68,5 % | 73,2 % |
+| RULER | 100 % | 100 % | No disponible en la información |
+| Memoria pico (H100) | No disponible | -50,83 % vs OCC-4B | Referencia |
+| Throughput de decodificación | No disponible | +26,36 % vs OCC-4B | Referencia |
+| TTFT | No disponible | +28,76 % vs OCC-4B | Referencia |
+| TPOT | No disponible | -20,86 % vs OCC-4B | Referencia |
+| E2E (256 tokens, estimado) | No disponible | -12,92 % vs OCC-4B | Referencia |
 
-| Metrica | Loop-57 | Loop-60 |
-|---|---|---|
-| Peso del archivo | 5,12 GB | 4,07 GB |
-| Pesos de texto | 4,77 GiB | 3,79 GiB |
-| Memoria pico ahorrada | 35,2 % | 50,8 % |
-| Throughput de decodificación | +0,3 % | +26,4 % |
-| Latencia del primer token | +13,1 % | +28,8 % |
-| Mayor caída de puntuación | 2,3 pp (BFCL-Python) | 4,7 pp (BFCL-Python) |
-
-Medición concreta a 16.384 tokens de entrada y batch de tamaño uno: Loop-60 decodifica 128,18 tokens/s frente a 63,56 del OCC original; el tiempo hasta el primer token pasa de 1,98 s a 2,83 s. Las mediciones describen el arnés de benchmark y excluyen el arranque del modelo. La evaluación de GSM8K emplea 1.319 problemas.
+Mediciones concretas en H100 con una petición de 16.384 tokens de entrada: DeltaLoop decodifica 128,18 tokens/s frente a 63,56 de OCC-4B; el primer token tarda 2,83 s frente a 1,98 s. Los resultados completos de las 15 slices de evaluación están en evaluation/benchmarks.csv del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos de texto ocupan 4,77 GiB (Loop-57) y 3,79 GiB (Loop-60); hay que añadir la caché de atención, el estado recurrente en FP32 y el espacio de trabajo de los kernels Triton, por lo que se recomienda al menos 12-16 GB de VRAM para contextos largos.
-- GPU recomendadas: NVIDIA H100 80 GB es el entorno validado; cualquier GPU NVIDIA con soporte BF16 y driver compatible con CUDA 12.8 debería funcionar, incluidas A100 y RTX 4090.
-- GPU de consumo: cabe en RTX 4090 (24 GB) y previsiblemente en GPUs de 16 GB con contextos moderados; no se han publicado mediciones en estas tarjetas.
-- Despliegue: exclusivamente mediante el lanzador incluido (`generate.py`) y el motor de `src/occ_distill/generate.py`; no es compatible con vLLM, llama.cpp, Ollama, TGI, AutoModel estándar de Transformers, GGUF ni MLX.
-- Entorno: Linux x86-64, Python 3.12, PyTorch 2.9.1+cu128, Triton 3.5.1, huggingface_hub 2.4.0.
-- Latencia y throughput: en H100 80 GB, Loop-60 alcanza 128,18 tokens/s de decodificación a 16.384 tokens de entrada y batch uno, con 2,83 s hasta el primer token; Loop-57 registra +0,3 % de throughput y +13,1 % de latencia del primer token respecto al OCC original.
+- VRAM: DeltaLoop requiere 3,791 GiB para los pesos CUDA cargados; la memoria pico durante la generación incluye además la caché y buffers temporales. Los pesos de texto en MLX 4-bit ocupan 2,205 GiB en disco.
+- GPU recomendadas: H100 (entorno validado con PyTorch 2.9.1+cu128 y Triton 3.5.1). Se requiere una GPU NVIDIA con soporte BF16 y driver compatible con CUDA 12.8.
+- GPU de consumo: no se documenta compatibilidad con RTX 4090 u otras GPU de consumo; el entorno objetivo declarado es Linux x86-64 con GPU NVIDIA BF16.
+- Despliegue: solo mediante el lanzador incluido en el repositorio (--variant 57 para Loop GQA, --variant 60 para DeltaLoop). No es compatible con vLLM, llama.cpp, Ollama, TGI, GGUF ni MLX estándar.
+- Latencia y throughput: en H100 con 16.384 tokens de entrada, DeltaLoop alcanza 128,18 tokens/s de decodificación y 2,83 s de TTFT; con ocho peticiones simultáneas el throughput es el agregado de las ocho.
+- Nota de carga: la carga inicial y la compilación de kernels requieren memoria y tiempo adicionales; las comprobaciones de integridad rechazan archivos de modelo enlazados simbólicamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | BFCL-Python | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OCC-compact Loop-57 | 4,23 mil millones | 32.768 tokens de entrada | Apache 2.0 | safetensors (propio) | Destilado de OCC-4B; caída máxima de 2,3 pp |
-| OCC-compact Loop-60 | 4,23 mil millones | 32.768 tokens de entrada | Apache 2.0 | safetensors (propio) | Destilado de OCC-4B; 50,8 % menos memoria pico |
-| OCC-4B (docente) | No disponible en la información | No disponible | No disponible | No disponible | Modelo original del que se destila; referencia de rendimiento |
+| OCC-compact (Loop GQA) | 4,23 B | No disponible | 70,9 % | Apache 2.0 | Hugging Face, runtime propio |
+| OCC-compact (DeltaLoop) | 4,23 B | No disponible | 68,5 % | Apache 2.0 | Hugging Face, runtime propio |
+| OCC-4B (profesor) | No disponible | No disponible | 73,2 % | No disponible | Hugging Face (occ-ai/OCC-4B) |
+| OCC-4B-MLX-6bit | No disponible | No disponible | No disponible | No disponible | Hugging Face (occ-ai/OCC-4B-MLX-6bit) |
 
-No se dispone de datos de benchmarks absolutos ni de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor lo describe explícitamente como modelo de investigación solo de texto, no como producto listo para producción.
-- Compatibilidad restringida: no funciona con AutoModel estándar de Transformers, GGUF, MLX, vLLM, llama.cpp, Ollama ni TGI; requiere el código propio incluido y compilación de kernels Triton en el primer arranque.
-- Idiomas soportados no documentados: no se puede garantizar un comportamiento multilingüe correcto.
-- Mayor caída en function calling: BFCL-Python es el benchmark con peor resultado relativo en ambas variantes (2,3 pp en Loop-57, 4,7 pp en Loop-60), lo que desaconseja su uso en agentes que dependan intensamente de llamadas a herramientas.
-- Latencia del primer token incrementada: +13,1 % en Loop-57 y +28,8 % en Loop-60 frente al modelo original, relevante en aplicaciones interactivas.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo destilado de 4B, es esperable un comportamiento inferior al de modelos mayores en conocimiento factual.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base OCC-4B y los términos aplicables a los datos de entrenamiento no se detallan en la información proporcionada.
-- Verificación de integridad estricta: los archivos deben descargarse en un directorio local real; los enlaces simbólicos son rechazados por las comprobaciones de integridad.
-- Sesgos conocidos: no documentados en la información disponible.
-- Sin métricas de benchmarks absolutas: solo se publican cambios relativos frente al docente, lo que impide comparar directamente con otros modelos de la misma categoría.
+- Solo texto: el repositorio no incluye pesos de visión, a diferencia de OCC-4B y los archivos MLX.
+- Integración restringida: los cargadores estándar de Transformers (AutoModel), GGUF y MLX no pueden leer este layout; es obligatorio usar el lanzador y el código incluidos.
+- Entorno muy específico: Linux x86-64, Python 3.12, PyTorch 2.9.1+cu128, Triton 3.5.1 y driver CUDA 12.8; no hay soporte documentado para Apple Silicon ni para GPUs de consumo.
+- Caída de calidad frente al profesor: ambos estudiantes pierden puntos en BFCL-Python (hasta 4,7 puntos en DeltaLoop), la tarea con mayor degradación.
+- Evaluaciones de agentes limitadas: las pruebas de BFCL no usan simulador interactivo y no miden episodios multi-turno completos.
+- Muestras pequeñas: BrowseComp-Plus usa 40 preguntas (cada ejemplo vale 2,5 puntos porcentuales) y los intervalos de confianza bootstrap son exploratorios.
+- Algunas slices comparten preguntas, por lo que un promedio simple de las 15 sobrepondera ciertos problemas.
+- Latencia del primer token: DeltaLoop tarda un 28,76 % más en el primer token que OCC-4B, lo que penaliza respuestas muy cortas.
+- Idiomas no documentados: no se especifica qué lenguas soporta el modelo.
+- Sesgos y alucinación: no hay información publicada sobre sesgos ni tasas de alucinación.
+- Repositorio de investigación con 34 descargas y 0 likes: no hay evidencia de uso en producción ni mantenimiento continuado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MasterGF64y5e6y/OCC-compact
-- Modelo base OCC-4B: https://huggingface.co/occ-ai/OCC-4B/tree/4dcad63aff62cb87d86f5c7c7899cd438f95db53
-- Instrucciones en ruso: README.ru.md (incluido en el repositorio)
-- Puntuaciones de evaluación: evaluation/benchmarks.csv
-- Tamaños de pesos: evaluation/weights.csv
-- Mediciones en H100: evaluation/inference.csv
-- Gráfica de puntuaciones: evaluation/benchmarks.png
-- Ejemplo de respuesta del servidor Loop-57: example.json
+- Hugging Face: https://huggingface.co/MasterGF64y5e6y/OCC-compact
+- Modelo base OCC-4B: https://huggingface.co/occ-ai/OCC-4B
+- Checkpoint del profesor usado: https://huggingface.co/occ-ai/OCC-4B/tree/4dcad63aff62cb87d86f5c7c7899cd438f95db53
+- Pesos MLX del profesor: https://huggingface.co/occ-ai/OCC-4B-MLX-6bit
+- Repositorio GitHub: https://github.com/Master-Star-Field/Qwen3DeltaNetDistill
+- Evaluación (PDF): evaluation/results.pdf
+- CSV de benchmarks: evaluation/benchmarks.csv
+- CSV de pesos: evaluation/weights.csv
+- CSV de inferencia: evaluation/inference.csv

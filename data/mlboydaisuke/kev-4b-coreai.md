@@ -1,91 +1,104 @@
 # mlboydaisuke/Kev-4B-CoreAI
 
 ## Resumen
-Kev-4B-CoreAI es una conversión al formato Core AI (`.aimodel`) de Apple del modelo `jaredpalmer/kev-4b`, un modelo de decisión construido sobre Qwen3.5-4B-Base. No es un modelo generativo: recibe un estado (texto libre o un objeto/array JSON) y un conjunto de preguntas tipadas (`noul` sí/no, `choice` con opciones nombradas o `score` con niveles ordenados) y devuelve una probabilidad para cada opción de cada pregunta. Está pensado para clasificar, enrutar, triagear o verificar documentos con probabilidades calibrables mediante umbrales, por ejemplo para derivar casos inciertos a revisión humana.
 
-El modelo original fue entrenado por Jared Palmer como un adaptador LoRA de rango 16 más una cabeza pointer sobre Qwen3.5-4B-Base, un transformer híbrido de 32 capas (24 Gated DeltaNet y 8 de atención completa) con tamaño oculto de 2.560. Esta conversión, publicada por mlboydaisuke, fusiona el adaptador en la base y exporta el backbone de texto como un grafo Core AI estático que acepta 128 tokens por llamada y devuelve el hidden state tras la normalización final, sin cabeza de vocabulario. La cabeza pointer se ejecuta en el host con los pesos originales.
+Kev-4B-CoreAI es una conversión al formato Core AI de Apple (`.aimodel`) del modelo Kev-4B de mlboydaisuke, un modelo de decisión basado en Qwen3.5-4B-Base que no genera texto libre: recibe un estado (texto, objeto JSON o array) y una serie de preguntas tipadas (`noul`, `choice` o `score`) y devuelve una distribución de probabilidad sobre cada opción de cada pregunta. El modelo está pensado para desarrolladores que clasifican, enrutan o verifican documentos y necesitan probabilidades calibradas que puedan someterse a umbrales, por ejemplo para derivar casos inciertos a revisión humana.
 
-La relevancia actual radica en su formato de despliegue: es una de las pocas conversiones Core AI de un modelo de decisión estructurado, ejecutable sobre GPU Metal en macOS 27, con un contrato de lectura documentado y paridad de probabilidades verificada contra el código fp32 del autor. El modelo está limitado a inglés, licencia Apache-2.0 y un pipeline declarado de text-classification.
+El checkpoint original se entrenó como un adaptador LoRA de rango 16 y una cabeza pointer sobre Qwen3.5-4B-Base (32 capas: 24 Gated DeltaNet y 8 de atención completa, dimensión oculta 2.560). Esta conversión fusiona el adaptador con el modelo base y exporta el backbone de texto como un único grafo Core AI que acepta 128 tokens por llamada y devuelve el estado oculto normalizado final en cada posición, sin cabeza de vocabulario. Los pesos están en fp16 (8,41 GB) y la cabeza pointer se ejecuta en el host.
 
-## Especificaciones técnicas
+Su relevancia radica en que permite ejecutar un modelo de decisión estructurado en GPU de Mac (probado en M4 Max con macOS 27), con una latencia de 100,2 ms por pregunta de 94 tokens en Swift, y con paridad de probabilidades verificada frente al código fp32 del autor sobre 434 preguntas de fixture y 130 de conjunto reservado. La licencia es Apache-2.0.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Qwen3.5 (24 capas Gated DeltaNet + 8 capas de atención completa), sin cabeza de vocabulario en la exportación; cabeza pointer separada en el host |
-| Parámetros totales | 4B (modelo base Qwen3.5-4B-Base) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | Máximo 3.968 tokens por fila; el grafo tiene un límite de posición de 4.095; llamadas estáticas de 128 tokens |
-| Tipos de cuantización | fp16 (pesos del grafo, 8,41 GB); cabeza pointer en fp32; recurrencia Gated DeltaNet en kernel Metal fp32 |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer híbrido Qwen3.5 (24 capas Gated DeltaNet + 8 capas de atención completa), con cabeza pointer externa en el host |
+| Parametros totales | 4B (modelo base Qwen3.5-4B-Base); tamaño del repo 8,4 GB en fp16 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 3.968 tokens por fila (máximo); el grafo tiene un límite de posición de 4.095; llamadas estáticas de 128 tokens |
+| Tipos de cuantizacion | fp16 (pesos del backbone); cabeza pointer en fp32 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core AI `.aimodel` (bundle `gpu-pipelined/kev_4b_decode_fp16_metal_pf128/`); pesos de la cabeza en `head.pt` (fp32) |
+| Formato de pesos | Core AI (`.aimodel`), grafo exportado para Metal en macOS |
+| Libreria | `coreai` |
+| Pipeline | `text-classification` (modelo de decisión con salida estructurada) |
+| Modelo base | `jaredpalmer/kev-4b` (tag `v1.0`, commit `6cfce5c`), derivado de `Qwen/Qwen3.5-4B-Base` (revisión `1001bb4`) |
+| Requisitos de plataforma | macOS 27; probado en M4 Max (macOS 27.0, 26A428) |
+| Descargas / likes | 14 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
-El modelo base es Qwen3.5-4B-Base, un transformer híbrido de 32 capas que combina 24 capas Gated DeltaNet (atención lineal con recurrencia) y 8 capas de atención completa, con tamaño oculto de 2.560. Sobre esa base, Jared Palmer entrenó un adaptador LoRA de rango 16 y una cabeza pointer que puntúa el token de cierre de cada opción contra el último token de la pregunta. La fórmula de la cabeza es `z_k = ((W_k h_opt_k + b_k) · (W_q h_decide + b_q)) / 16`, con `p = softmax(z / T)` dentro de cada pregunta y temperatura T = 2,406050072164233; `W_q` y `W_k` son matrices `[256, 2560]` con sesgos en fp32.
 
-La conversión fusiona el adaptador en la base con el script de merge del autor y exporta el backbone como un único grafo Core AI estático de 128 tokens por llamada, sin cabeza de vocabulario. Cada capa Gated DeltaNet ejecuta su recurrencia en un kernel Metal fp32, con un dispatch de GPU por capa y por llamada. El contrato de lectura (readout) usa delimitadores del tokenizer base: `<|fim_prefix|>` (248060), `<|fim_middle|>` (248061), `<|box_start|>`/`<|box_end|>` (248049/248050) y `<|fim_suffix|>` (248062); pad = eos = 248044, sin bos. El prefijo compartido es opcional y exacto: las llamadas de 128 tokens del estado se ejecutan una vez y se copian por pregunta, con hidden states idénticos bit a bit a la ejecución directa.
+El modelo original fue entrenado por Jared Palmer como un adaptador LoRA de rango 16 más una cabeza pointer sobre Qwen3.5-4B-Base. La arquitectura base es un transformer híbrido de 32 capas: 24 capas Gated DeltaNet (atención lineal con recurrencia) y 8 capas de atención completa, con dimensión oculta de 2.560. La cabeza pointer puntúa el token de cierre de cada opción contra el último token de la pregunta mediante `z_k = ((W_k h_opt_k + b_k) · (W_q h_decide + b_q)) / 16`, y aplica `softmax(z / T)` dentro de cada pregunta con temperatura T = 2,406050072164233. `W_q` y `W_k` tienen forma `[256, 2560]` con sesgos, en fp32.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
+La conversión a Core AI fusiona el adaptador con el modelo base usando el script de fusión del propio autor y exporta el backbone de texto como un único grafo que recibe 128 ids de token por llamada y devuelve el estado oculto tras la normalización final en todas las posiciones, sin cabeza de vocabulario. Cada capa Gated DeltaNet ejecuta su recurrencia en un kernel Metal en fp32, con un dispatch de GPU por capa y por llamada. El contrato de lectura usa delimitadores del tokenizador base (ids 248060, 248061, 248049/248050, 248062; pad = eos = 248044; sin bos) y una plantilla de prompt específica con etiquetas FIM y box. El prefijo compartido es opcional y exacto: las llamadas de 128 tokens del estado se ejecutan una vez y se copian a cada pregunta, con igualdad bit a bit respecto a la ejecución directa.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
-- Clasificación y decisión estructurada: devuelve una probabilidad por cada opción de cada pregunta tipada (`noul`, `choice`, `score`).
-- Salida estructurada compatible con SystemOne: entrada `{model, state, questions}`, salida `{model, answers, usage}`.
-- Procesamiento de estados en texto libre o JSON (objeto o array).
-- Umbralización de probabilidades para enrutar casos inciertos a revisión humana.
-- Ejecución en dispositivo (on-device) sobre GPU Metal en macOS.
-- Soporte de prefijo compartido para reutilizar el cómputo del estado entre múltiples preguntas.
-- No genera texto: no hay decodificación autoregresiva ni cabeza de vocabulario en la exportación.
-- Capacidades multilingües: solo inglés.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
+
+- Clasificación y decisión estructurada: devuelve una probabilidad para cada opción de cada pregunta tipada (`noul` sí/no, `choice` entre opciones con nombre, `score` sobre niveles ordenados).
+- Salida con formato SystemOne: petición `{model, state, questions}` y respuesta `{model, answers, usage}`, con una decisión tipada por pregunta.
+- No genera texto libre en ningún caso.
+- Procesamiento de estados en texto plano, objetos JSON o arrays JSON.
+- Soporte de preguntas múltiples por petición, cada una en su propia fila con el estado, la pregunta y sus opciones.
+- Prefijo compartido opcional para reutilizar el cálculo del estado entre preguntas y reducir coste.
+- Capacidad de umbralización de probabilidades para enrutar casos inciertos a revisión humana.
+- Sin soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think no utilizadas en este contrato de lectura).
+- Multilingüe: no; solo inglés.
 
 ## Casos de uso
-- Triage de documentos: dado el texto de un documento como estado y preguntas `noul` del tipo "¿requiere revisión legal?", el modelo devuelve probabilidades umbralizables para derivar los casos dudosos a un humano.
-- Enrutamiento de tickets de soporte: con el ticket como estado y preguntas `choice` sobre categoría o departamento, se obtiene una distribución de probabilidad por categoría que permite enrutar con umbral de confianza.
-- Verificación de formularios: usando el JSON del formulario como estado y preguntas `noul` sobre consistencia de campos, el modelo puntúa cada comprobación de forma independiente.
-- Moderación y clasificación de contenido: preguntas `score` con niveles ordenados (por ejemplo, gravedad de 1 a 5) sobre un texto de entrada, con probabilidad por nivel.
-- Extracción de decisiones en pipelines de datos: integración en un flujo que envía estados JSON y recibe respuestas tipadas, apto para procesos batch donde no se necesita generación de texto.
-- Evaluación de riesgo en revisión de contratos: preguntas `noul` sobre cláusulas concretas con probabilidades calibradas para priorizar la revisión manual.
-- Despliegue local en Mac: aplicaciones macOS que requieren clasificación sensible sin enviar datos a la nube, ejecutando el grafo Core AI en la GPU del equipo.
+
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket como estado y preguntas `choice` con las categorías de destino; las probabilidades permiten umbralizar y enviar a un humano los casos con baja confianza.
+- Triaje documental: con un documento JSON como estado, se lanzan preguntas `noul` (por ejemplo, si cumple un requisito) y `score` (nivel de riesgo); el prefijo compartido evita recalcular el estado en cada pregunta.
+- Verificación de formularios y contratos: preguntas tipadas sobre campos y cláusulas, con salida probabilística apta para auditoría y registro de decisiones.
+- Moderación de contenido con niveles: pregunta `score` sobre niveles ordenados de gravedad, con umbral configurable según la política de la aplicación.
+- Extracción de decisiones en pipelines de datos: integración en flujos que necesitan etiquetas con probabilidad en lugar de texto generado, con contrato JSON estable.
+- Ejecución local en Mac para privacidad: el modelo corre en GPU Metal de un M4 Max con 100,2 ms por pregunta de 94 tokens, adecuado para procesar documentos sensibles sin salida a la nube.
+- Clasificación por lotes con estado compartido: cuando muchas preguntas versan sobre el mismo estado, el prefijo compartido ejecuta las llamadas de 128 tokens una sola vez y copia los estados por pregunta, con igualdad bit a bit respecto a la ejecución directa.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card reporta una medición de latencia: una pregunta de 94 tokens tarda 100,2 ms en un M4 Max con macOS 27.0 (26A428), medida el 2026-10-04 en Swift. La verificación de la conversión consiste en paridad de probabilidades con el código fp32 del autor sobre un fixture de 434 preguntas y un conjunto held-out de 130, con doce casi-empates en el fixture y cuatro en el held-out.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card del autor original menciona resultados de benchmarks, pero no se reproducen aquí ni se han vuelto a medir en esta conversión. El único dato de rendimiento medido en esta ficha es la latencia: 100,2 ms por pregunta de 94 tokens en un M4 Max con macOS 27.0 (26A428), en Swift. La verificación de paridad se realizó sobre 434 preguntas de fixture (con 12 casi-empates) y 130 de conjunto reservado (con 4 casi-empates).
 
 ## Requisitos de hardware
-- VRAM/almacenamiento: el bundle fp16 ocupa 8.431 MB (8,41 GB); el repositorio completo pesa 8,4 GB.
-- GPU recomendada: Apple Silicon con GPU Metal; probado en M4 Max con macOS 27.
-- Requiere macOS 27 para la variante `gpu-pipelined/kev_4b_decode_fp16_metal_pf128/`.
-- No se documenta compatibilidad con GPU NVIDIA ni con CUDA en la información disponible.
-- Cabe en hardware consumer Apple Silicon de gama alta (M4 Max); no se especifican requisitos para modelos inferiores.
-- Opciones de despliegue: paquete Swift `Kev` del coreai-model-zoo (`KevDecider(bundle:)`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 100,2 ms por pregunta de 94 tokens en M4 Max. No se documenta throughput para lotes.
-- En iPhone: el intento de cargar un asset AOT de un grafo anterior en un iPhone 18 Pro provocó un crash; esta release está pensada para Mac. La variante Kev-0.8B sí está medida en iPhone 18 Pro.
+
+- VRAM/almacenamiento: el grafo fp16 ocupa 8.431 MB (8,41 GB); la cabeza pointer en fp32 añade un consumo mínimo (`W_q` y `W_k` de `[256, 2560]`).
+- GPU recomendadas: Apple Silicon con GPU Metal; probado en M4 Max con macOS 27.0. No hay datos de ejecución en GPU NVIDIA (A100, H100, RTX 4090) porque el formato `.aimodel` de Core AI es específico de Apple.
+- Consumer GPU: sí, en Mac con Apple Silicon; no aplica a GPU de consumo NVIDIA en este formato.
+- Opciones de despliegue: Core AI en macOS mediante el paquete Swift `Kev` del repositorio `coreai-model-zoo`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 100,2 ms por pregunta de 94 tokens en M4 Max; no se han publicado cifras de throughput.
+- Nota de plataforma: esta versión es solo para Mac; la carga de un asset AOT de iPhone de un grafo anterior en un iPhone 18 Pro falló. La variante Kev-0.8B del mismo port sí está medida en iPhone 18 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Kev-4B-CoreAI | 4B | 3.968 tokens por fila | Modelo de decisión (Core AI, on-device Mac) | Apache-2.0 | Hugging Face, 16 descargas |
-| Kev-0.8B | 0,8B | no disponible | Modelo de decisión (misma familia, medido en iPhone 18 Pro) | no disponible | coreai-model-zoo |
-| jaredpalmer/kev-4b | 4B | no disponible | Modelo de decisión (formato original, fp32) | Apache-2.0 | Hugging Face |
-| Qwen3.5-4B-Base | 4B | no disponible | Modelo generativo base | no disponible | Hugging Face |
+| Kev-4B-CoreAI | 4B | 3.968 tokens por fila | Modelo de decisión (sin generación de texto) | Apache-2.0 | Mac (Core AI, Metal) |
+| Kev-0.8B | 0,8B | No disponible | Modelo de decisión, mismo contrato de lectura | No disponible | Mac e iPhone 18 Pro |
+| jaredpalmer/kev-4b | 4B | No disponible | Modelo de decisión original (LoRA + cabeza pointer) | Apache-2.0 | No disponible |
+| Qwen3.5-4B-Base | 4B | No disponible | Modelo base de lenguaje | No disponible | No disponible |
+
+La comparativa de rendimiento entre estos modelos no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo generativo: no produce texto libre, solo probabilidades por opción; cualquier uso que requiera generación es inviable.
-- Solo soporta inglés; no se documenta comportamiento en otros idiomas.
-- Límite estricto de 3.968 tokens por fila, con llamadas estáticas de 128 tokens y límite de posición de 4.095 en el grafo.
-- El repositorio `kev-4b` conserva ficheros de tokenizer de la era Qwen3 (`vocab.json`, `merges.txt`, `added_tokens.json`) con identificadores de delimitador distintos; el loader del autor y este port leen el tokenizer desde la base, por lo que usar los ficheros del repositorio directamente puede producir errores.
-- La release está orientada a Mac con macOS 27; el intento de carga en iPhone 18 Pro con un asset AOT anterior provocó un crash.
-- Los resultados de benchmarks del autor no han sido re-medidos en esta conversión; solo se verifica paridad de probabilidades contra su código fp32.
-- Riesgo de alucinación no aplica en el sentido generativo, pero las probabilidades pueden estar mal calibradas fuera de la distribución de entrenamiento; se recomienda umbralización con revisión humana.
-- Sesgos conocidos: no disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribución; verificar las condiciones del modelo base Qwen3.5-4B-Base.
-- En producción: la cabeza pointer se ejecuta en el host en fp32 y requiere los pesos `head.pt`; la temperatura T está fijada en 2,406050072164233 y cambiarla altera la calibración.
+
+- El modelo no genera texto: solo produce probabilidades sobre opciones predefinidas; no sirve para tareas generativas.
+- Solo soporta inglés; no hay capacidades multilingües.
+- El contexto máximo por fila es de 3.968 tokens, con un límite de posición del grafo de 4.095 y llamadas estáticas de 128 tokens; estados más largos no son procesables.
+- El formato `.aimodel` es específico de Apple Core AI y macOS 27; no se puede desplegar en Linux ni en GPU NVIDIA con este artefacto.
+- Esta versión está probada solo en Mac; el intento de cargar un asset AOT de iPhone de un grafo anterior falló en iPhone 18 Pro.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero las probabilidades pueden estar mal calibradas en dominios fuera de la distribución de entrenamiento; se recomienda umbralizar y revisar los casi-empates (el fixture contiene 12 y el conjunto reservado 4).
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el adaptador original deben cumplir sus propias condiciones; no se detallan restricciones adicionales en la información disponible.
+- El repositorio `kev-4b` original conserva ficheros de tokenizador de la era Qwen3 (`vocab.json`, `merges.txt`, `added_tokens.json`) con ids de delimitador distintos; el cargador del autor y este port leen el tokenizador del modelo base, lo que puede causar discrepancias si se usan esos ficheros.
+- La temperatura de la cabeza pointer (T = 2,406050072164233) es fija y forma parte del contrato de lectura; cambiarla altera la calibración.
+- El número de descargas (14) y likes (0) indica un modelo poco validado por la comunidad.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/mlboydaisuke/Kev-4B-CoreAI
 - Modelo base original: https://huggingface.co/jaredpalmer/kev-4b/tree/6cfce5c2fa4b4bd64026336ab649c5ca78857d52
-- Qwen3.5-4B-Base: https://huggingface.co/Qwen/Qwen3.5-4B-Base/tree/1001bb4d826a52d1f399e183466143f4da7b741b
-- Core AI model zoo (card y scripts): https://github.com/john-rocky/coreai-model-zoo/blob/main/models/kev-4b/README.md
-- Paquete Swift Kev: https://github.com/john-rocky/coreai-model-zoo/tree/main/apps/Kev
+- Modelo Qwen3.5-4B-Base: https://huggingface.co/Qwen/Qwen3.5-4B-Base/tree/1001bb4d826a52d1f399e183466143f4da7b741b
+- Paquete Swift `Kev`: https://github.com/john-rocky/coreai-model-zoo/tree/main/apps/Kev
+- Card del modelo en el zoo: https://github.com/john-rocky/coreai-model-zoo/blob/main/models/kev-4b/README.md
 - Card de Kev-0.8B (contrato de lectura): https://github.com/john-rocky/coreai-model-zoo/blob/main/models/kev-0.8b/README.md
-- Fixtures de verificación: https://github.com/john-rocky/coreai-model-zoo/blob/main/models/kev-4b/fixtures-kev-4b.json
+- Fixtures de paridad: https://github.com/john-rocky/coreai-model-zoo/blob/main/models/kev-4b/fixtures-kev-4b.json

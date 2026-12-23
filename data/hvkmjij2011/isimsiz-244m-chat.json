@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "hvkmjij2011/isimsiz-244m-chat",
+  "slug": "hvkmjij2011-isimsiz-244m-chat",
+  "author": "hvkmjij2011",
+  "url": "https://huggingface.co/hvkmjij2011/isimsiz-244m-chat",
+  "created_at": "2026-12-23T11:07:18.000Z",
+  "updated_at": "2026-12-23T11:23:07.000Z",
+  "license": "cc0-1.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "turkish",
+    "chat",
+    "sft",
+    "tr",
+    "license:cc0-1.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 245566080,
+  "parameters_human": "245.6M",
+  "storage_bytes": 983361032,
+  "storage_human": "983 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

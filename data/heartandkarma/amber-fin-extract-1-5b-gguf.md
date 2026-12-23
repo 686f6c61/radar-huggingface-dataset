@@ -2,108 +2,96 @@
 
 ## Resumen
 
-`amber-fin-extract-1.5b-GGUF` es la version cuantizada en formato GGUF de `heartandkarma/amber-fin-extract-1.5b`, un ajuste fino de Qwen2.5-1.5B-Instruct orientado a extraccion estructurada de documentos financieros. El modelo convierte texto procedente de OCR con ruido (extractos bancarios, confirmaciones de tarifas de transporte, facturas de transportista y recibos) en un unico objeto JSON estricto con importes expresados en centimos enteros, lo que evita errores de redondeo en flujos contables.
+`amber-fin-extract-1.5b-GGUF` es la versión cuantizada en formato GGUF de un ajuste fino de Qwen2.5-1.5B-Instruct, publicado por el usuario `heartandkarma` bajo licencia Apache-2.0. El modelo está especializado en una tarea muy concreta: convertir documentos financieros con ruido de OCR (extractos bancarios, confirmaciones de tarifas de transporte, facturas de transportistas y recibos) en un único objeto JSON estricto con importes expresados en céntimos enteros. No es un modelo de propósito general, sino un extractor de campos orientado a flujos contables y de auditoría.
 
-El desarrollo corre a cargo del usuario `heartandkarma`, que publica una familia de auditores financieros de 1,5B y 3B parametros bajo licencia Apache-2.0. La relevancia practica del modelo radica en su tamano reducido: con 1.543.714.304 parametros y cuantizaciones Q4_K_M (986 MB) y Q8_0 (1,65 GB), puede ejecutarse en CPU mediante `llama.cpp` u Ollama, lo que permite procesar documentos sensibles sin enviar datos a servicios externos.
+El modelo deriva de Qwen2.5-1.5B-Instruct (1.543.714.304 parámetros) y se ha entrenado sobre el dataset sintético `heartandkarma/amber-fin-extract-2k`. La relevancia actual radica en su tamaño reducido (986 MB en Q4_K_M), que permite ejecutarlo íntegramente en CPU o en GPU de consumo, y en su enfoque de salida determinista (temperatura 0, JSON con céntimos enteros) pensado para integrarse en pipelines de contabilidad sin necesidad de post-procesado.
 
-La model card advierte explicitamente de que no se publica ninguna cifra de precision para este checkpoint concreto y de que los datos de entrenamiento son sinteticos, por lo que cualquier evaluacion debe repetirse sobre documentos propios antes de usarlo en produccion.
+Conviene señalar que la model card del autor mezcla la ficha técnica con promoción comercial de kits de evaluación de pago (USDC, bundles de eval) y remite a otro modelo distinto (un auditor de 3B) para las cifras de benchmark. Para este checkpoint concreto no se publica ninguna métrica de precisión sobre documentos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct) |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de `llama-server` usa `-c 4096` |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la model card (el ejemplo de `llama-server` usa `-c 4096`) |
 | Tipos de cuantizacion | Q4_K_M (986,0 MB) y Q8_0 (1646,6 MB) |
-| Idiomas soportados | en (ingles) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
-| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
-| Dataset de entrenamiento | heartandkarma/amber-fin-extract-2k |
-| Libreria | gguf (compatible con Ollama y llama.cpp) |
-| Tamano del repositorio | 5,7 GB |
-| Descargas | 3.677 |
+| Formato de pesos | GGUF (convertido con `convert_hf_to_gguf.py` y `llama-quantize`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion causal estandar, y se ajusta para una tarea de extraccion de campos con salida JSON restringida. La model card no detalla hiperparametros de entrenamiento, numero de tokens vistos ni si se aplico RLHF o DPO; solo indica que el dataset asociado es `heartandkarma/amber-fin-extract-2k` y que los objetivos de entrenamiento son de generacion sintetica.
+El modelo es un ajuste fino (fine-tune) supervisado de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5B parámetros con atención estándar. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO adicionales sobre el ajuste fino. El dataset declarado es `heartandkarma/amber-fin-extract-2k`, de naturaleza sintética según la propia model card, que advierte explícitamente de que los objetivos de entrenamiento son generados sintéticamente y que cualquier puntuación refleja el techo del generador más que la precisión en documentos reales.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en la convencion de salida: todos los importes se emiten como enteros en centimos dentro de un unico objeto JSON, lo que elimina la ambiguedad de separadores decimales y facilita comprobaciones aritmeticas deterministas posteriores con Python. La conversion a GGUF se realizo con `convert_hf_to_gguf.py` y `llama-quantize` de `llama.cpp`. La model card menciona tambien un ecosistema de evaluacion (graders deterministas, paquetes de evaluacion de pago y un servidor MCP de solo lectura) que no forma parte de los pesos.
+La innovación técnica principal no está en la arquitectura sino en el formato de salida: el modelo está entrenado para emitir un único objeto JSON con importes en céntimos enteros (evitando errores de coma flotante en aritmética financiera) y para manejar entradas con ruido de OCR. La conversión a GGUF se realizó con las herramientas estándar de `llama.cpp`, lo que habilita su despliegue con `llama-cli`, `llama-server` y Ollama. No se mencionan técnicas como decodificación especulativa, atención lineal ni arquitecturas híbridas.
 
 ## Capacidades
 
-- Extraccion de campos financieros a JSON estricto desde texto OCR con ruido.
-- Normalizacion de importes a centimos enteros, sin punto decimal flotante.
-- Procesamiento de extractos bancarios, confirmaciones de tarifas de transporte, facturas de transportista y recibos.
-- Salida determinista con temperatura 0 y longitud maxima sugerida de 768 tokens.
-- Compatibilidad con Ollama, `llama.cpp` (`llama-cli`, `llama-server`) y endpoints compatibles con la API de chat.
-- Soporte de conversacion multi-turno heredado de la instruccion del modelo base.
-- Capacidad multilingue limitada al ingles segun los metadatos del Hub.
-- No se documentan capacidades de vision, audio, tool calling nativo ni modo de razonamiento extendido.
+- Extracción de campos estructurados de documentos financieros (facturas, recibos, extractos bancarios, confirmaciones de tarifas de transporte) a JSON estricto.
+- Normalización de importes a céntimos enteros para evitar errores de redondeo en cálculos contables.
+- Tolerancia a texto con ruido de OCR en la entrada.
+- Generación determinista con temperatura 0, orientada a pipelines reproducibles.
+- Comprensión de instrucciones en inglés (idioma único soportado).
+- No se documenta soporte de tool calling, function calling, modo agente, razonamiento multi-paso, visión, audio ni modo de pensamiento (etiquetas think).
 
 ## Casos de uso
 
-- Extraccion de facturas de transportista en un pipeline contable: el modelo recibe el texto OCR de la factura y devuelve un JSON con numero de factura, fecha, transportista y conceptos en centimos, listo para insertar en un ERP sin conversion de tipos.
-- Conciliacion de extractos bancarios: a partir del texto de un extracto, se obtienen los movimientos con importes enteros que permiten comparar saldos de cierre frente a exportaciones de QuickBooks o Xero con comprobaciones aritmeticas deterministas.
-- Auditoria de recibos y deteccion de descuadres de impuestos: la salida en centimos permite recalcular base imponible e IVA en Python y marcar discrepancias de forma automatica.
-- Procesamiento local de documentos sensibles: al ejecutarse en CPU con `llama-server` o Ollama, los documentos no salen de la infraestructura del usuario, lo que encaja con requisitos de confidencialidad financiera.
-- Clasificacion y normalizacion previa en un pipeline de ingesta documental: el modelo actua como primer paso que convierte texto libre en estructura antes de pasarlo a un auditor de mayor tamano como `amber-enterprise-auditor-3b-GGUF`.
-- Prototipado rapido en equipos sin GPU: con Q4_K_M en 986 MB, un portatil puede servir el modelo y validar el esquema JSON de salida antes de invertir en infraestructura.
-- Verificacion de limites en documentos de seguros (formularios ACORD 25): la demo publica del autor incluye un preset de deteccion de limites insuficientes que ilustra el uso del modelo como extractor de campos tabulares.
+- Extracción de líneas de facturas de transportistas: el modelo recibe el texto OCR de una factura de transporte y devuelve un JSON con los importes en céntimos, listo para conciliar contra el sistema de cuentas por pagar sin conversiones intermedias.
+- Conciliación de extractos bancarios: a partir del texto de un extracto con ruido de OCR, se obtienen los movimientos estructurados para cruzar saldos y detectar cargos duplicados en un flujo contable automatizado.
+- Procesamiento de recibos en pipelines de gastos: integrado vía `llama-server` en un servicio interno que recibe el texto de un recibo y persiste el JSON resultante en una base de datos de gastos.
+- Auditoría de sobrefacturación: el JSON de céntimos enteros permite comprobar aritméticamente si la suma de líneas coincide con el total declarado, algo que un modelo de propósito general con salida en texto libre no garantiza.
+- Despliegue en entornos sin GPU: al caber en 986 MB en Q4_K_M, el modelo puede ejecutarse en CPU en servidores modestos o en el propio puesto de trabajo del contable, sin enviar documentos financieros a la nube.
+- Prototipado de flujos de extracción documental: sirve como base rápida para validar un pipeline JSON antes de invertir en modelos mayores o en kits de evaluación etiquetados.
+- Automatización de la entrada de datos en ERP: el JSON de salida se mapea directamente a los campos de un asiento contable, reduciendo la transcripción manual de documentos.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada para este artefacto cuantizado es la validez del JSON, medida ejecutando el archivo Q4_K_M con `llama-server` sobre 24 documentos reservados en modo greedy:
+La model card incluye una única métrica medida sobre el propio artefacto Q4_K_M, ejecutado con `llama-server` en modo greedy sobre 24 documentos reservados (held-out):
 
 | Metrica | Q4_K_M GGUF |
 |---|---|
 | JSON valido | 100,0% |
 
-La model card indica explicitamente que no se publica ninguna cifra de precision para este checkpoint y que las cifras destacadas de la familia (90,0% de veredicto exacto frente a 42,7% del base, macro-F1 88,7, 13/13 dominios sobre 2.600 filas reservadas) corresponden al modelo `amber-enterprise-auditor-3b-GGUF`, no a este. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se publican métricas de precisión de extracción (exactitud de campos, F1, etc.) para este checkpoint. La model card indica explícitamente que no hay cifra de precisión publicada para este checkpoint concreto y que las cifras destacadas (90,0% de veredicto exacto, macro-F1 88,7, 13/13 dominios) corresponden a otro modelo, `amber-enterprise-auditor-3b-GGUF`, no a este. Tampoco se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB para Q4_K_M y 1,7 GB para Q8_0, mas el espacio de la ventana de contexto (a 4.096 tokens, del orden de unos cientos de MB adicionales en funcion de la implementacion).
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060); tambien funciona en A100, H100 o L4 sin aprovechar su capacidad.
-- Cabe en GPU consumer: si, en practicamente cualquier tarjeta moderna; tambien cabe en Raspberry Pi 4/5 con 4 GB o mas de RAM.
-- Opciones de despliegue: Ollama (`ollama run hf.co/heartandkarma/amber-fin-extract-1.5b-GGUF:Q4_K_M`), `llama.cpp` (`llama-cli` y `llama-server`), y servidores compatibles con la API de chat; no se mencionan vLLM ni TGI para este artefacto GGUF.
-- Latencia y throughput estimados: no disponibles. La model card solo indica que la demo publica ejecuta el GGUF en CPU y que la generacion se limita a 768 tokens con temperatura 0.
+- VRAM estimada para inferencia: aproximadamente 1 GB con Q4_K_M (986 MB de pesos más overhead de contexto) y alrededor de 1,7-2 GB con Q8_0 (1646,6 MB de pesos).
+- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM; funciona en RTX 3060, RTX 4090, A100, H100, aunque el modelo es tan pequeño que no aprovecha las GPU de gama alta.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo; también en CPU sin GPU dedicada.
+- Opciones de despliegue: Ollama (`ollama run hf.co/heartandkarma/amber-fin-extract-1.5b-GGUF:Q4_K_M`), `llama-cli`, `llama-server` (ejemplo con `-c 4096 --port 8099`), y en general cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La model card solo indica que la evaluación se hizo con decodificación greedy y `-n 768` como límite de tokens generados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| amber-fin-extract-1.5b-GGUF | 1,54B | no disponible (ejemplo con 4096) | GGUF (Q4_K_M, Q8_0) | Apache-2.0 | Extraccion JSON financiera en centimos enteros |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (segun documentacion del base) | safetensors, GGUF comunitarios | Apache-2.0 | Instrucciones generales, sin especializacion financiera |
-| heartandkarma/amber-enterprise-auditor-3b-GGUF | 3B | 4.096 en evaluacion | GGUF Q4_K_M (1,93 GB) | Apache-2.0 | Auditor de 13 dominios con veredicto y macro-F1 publicados |
-| heartandkarma/amber-fin-extract-1.5b | 1,54B | no disponible | safetensors (modelo fuente) | Apache-2.0 | Version sin cuantizar del mismo ajuste fino |
+| amber-fin-extract-1.5b-GGUF | 1,54B | No disponible | Extracción JSON financiera (fine-tune) | Apache-2.0 | GGUF en HF, Ollama |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,54B | 32K (según ficha de Qwen2.5) | Instrucciones generales | Apache-2.0 | HF, múltiples formatos |
+| amber-enterprise-auditor-3b-GGUF | ~3B | 4.096 en evaluación | Auditoría empresarial, 13 dominios | Apache-2.0 | GGUF en HF, Ollama |
 
-La comparativa se limita a los modelos citados en la informacion disponible; no se dispone de datos de benchmarks cruzados con otras familias de extractores financieros.
+La comparación con el modelo base es la más relevante: el ajuste fino sacrifica generalidad para ganar adherencia al formato JSON de céntimos enteros en documentos financieros, pero no se han publicado métricas que cuantifiquen esa ganancia en este checkpoint. Frente al auditor de 3B del mismo autor, este modelo es más pequeño y especializado en extracción, no en clasificación de veredictos.
 
 ## Limitaciones y advertencias
 
-- No se publica ninguna cifra de precision para este checkpoint; los objetivos de entrenamiento son sinteticos, por lo que cualquier resultado refleja el techo del generador y no la precision en documentos reales.
-- La model card recomienda reevaluar el modelo sobre documentos propios anonimizados antes de confiar en el.
-- Idioma limitado al ingles; el rendimiento en documentos en castellano no esta documentado.
-- Es un clasificador/extractor de veredictos, no una herramienta de redaccion: no debe usarse para ocultar o anonimizar datos personales.
-- El esquema JSON de salida es estricto y esta orientado a centimos enteros; documentos con formatos monetarios no soportados o multiples divisas pueden requerir preprocesado.
-- La model card incluye llamadas comerciales a kits de evaluacion de pago (29 a 199 USD en USDC) y a servicios de pago por peticion; estos no forman parte de los pesos Apache-2.0 y no son necesarios para usar el modelo.
-- No se documenta soporte de tool calling nativo ni de agentes multi-paso; la integracion con flujos MCP se ofrece mediante un servidor externo del autor.
-- Riesgo de alucinacion en campos ausentes del documento: al forzar una salida JSON, el modelo podria rellenar campos no presentes en el texto OCR.
-- La longitud de contexto efectiva no esta declarada en la model card; el ejemplo de servidor usa 4.096 tokens, por lo que documentos largos deben trocearse.
+- No se publica ninguna cifra de precisión de extracción para este checkpoint; la model card advierte que los datos de entrenamiento son sintéticos y que cualquier evaluación refleja el techo del generador, no el rendimiento en documentos reales.
+- Riesgo de alucinación en campos ausentes o ilegibles: al forzar una salida JSON estricta, el modelo podría inventar importes o campos cuando el OCR es deficiente; se recomienda validar aritméticamente la salida.
+- Solo soporta inglés; no hay evidencia de rendimiento en documentos en castellano u otros idiomas.
+- La model card mezcla la ficha técnica con promoción comercial de kits de evaluación de pago en USDC y bundles de eval; las cifras de benchmark destacadas pertenecen a otro modelo y no deben atribuirse a este.
+- La licencia Apache-2.0 permite uso comercial, pero el autor vende por separado los conjuntos de evaluación etiquetados y los graders, que no están incluidos en los pesos.
+- El contexto máximo no está documentado en la model card; el ejemplo de servidor usa 4096 tokens, por lo que documentos muy largos pueden requerir troceado.
+- Es un extractor de campos, no una herramienta de redacción ni de razonamiento general; no debe usarse como sustituto de un modelo de propósito general.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/heartandkarma/amber-fin-extract-1.5b-GGUF
-- Modelo fuente sin cuantizar: https://huggingface.co/heartandkarma/amber-fin-extract-1.5b
+- Modelo GGUF: https://huggingface.co/heartandkarma/amber-fin-extract-1.5b-GGUF
+- Modelo base del ajuste fino: https://huggingface.co/heartandkarma/amber-fin-extract-1.5b
+- Modelo base original: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/heartandkarma/amber-fin-extract-2k
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Demo en vivo: https://huggingface.co/spaces/heartandkarma/amber-finance-auditor-live
-- Auditor de 3B de la misma familia: https://huggingface.co/heartandkarma/amber-enterprise-auditor-3b-GGUF
 - Arena de benchmarks (13 modelos): https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
-- Servidor MCP de evaluacion: https://amberprotocol.org/mcp
-- API de pago por peticion (x402): https://x402.amberprotocol.org
-- Auditor DID Terminal 3: https://t3.amberprotocol.org
-- Tienda de paquetes de evaluacion: https://amberprotocol.org/store
+- Modelo auditor 3B del mismo autor: https://huggingface.co/heartandkarma/amber-enterprise-auditor-3b-GGUF
+- Servidor MCP de evaluación: https://amberprotocol.org/mcp
+- Tienda de kits de evaluación: https://amberprotocol.org/store

@@ -22,8 +22,6 @@
     "dataset:FourOhFour/Instruct_Phase",
     "dataset:FourOhFour/RP_Phase",
     "dataset:anthracite-core/full-opus-chosen-hermes-rejected-kto-v1",
-    "base_model:AuraIndustries/Aura-4B",
-    "base_model:quantized:AuraIndustries/Aura-4B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

@@ -5,7 +5,7 @@
   "author": "Onfa",
   "url": "https://huggingface.co/Onfa/microduck-duck-lake",
   "created_at": "2026-12-22T12:46:54.000Z",
-  "updated_at": "2026-12-22T12:46:57.000Z",
+  "updated_at": "2026-12-22T17:06:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -18,6 +18,10 @@
     "reinforcement-learning",
     "base_model:pollen-robotics/microduck-policies",
     "base_model:merge:pollen-robotics/microduck-policies",
+    "base_model:tfrere/microduck-move-base-roulade",
+    "base_model:merge:tfrere/microduck-move-base-roulade",
+    "base_model:zhoumiaosen/microduck-running",
+    "base_model:merge:zhoumiaosen/microduck-running",
     "license:apache-2.0",
     "region:us"
   ],
@@ -26,10 +30,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1587263,
-  "storage_human": "2 MB",
+  "storage_bytes": 6349427,
+  "storage_human": "6 MB",
   "context_length": null,
-  "base_model": "pollen-robotics/microduck-policies",
+  "base_model": "pollen-robotics/microduck-policies, zhoumiaosen/microduck-running, tfrere/microduck-move-base-roulade",
   "formats": [
     "onnx"
   ],

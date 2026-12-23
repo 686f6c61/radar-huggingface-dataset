@@ -2,50 +2,52 @@
 
 ## Resumen
 
-aletheia-scribe-0.5b-GGUF es la versión cuantizada en formato GGUF del modelo aletheia-scribe-0.5b, desarrollado originalmente por el usuario ahrazzle y convertido a GGUF por mradermacher. Se trata de un modelo especializado en verificación científica y generación de JSON estructurado, construido sobre la base de Qwen2.5-0.5B mediante un proceso de fine-tuning con LoRA y posterior fusión de pesos (merged). Con 494 millones de parámetros, es un modelo compacto pensado para tareas de nicho más que para uso generalista.
+Aletheia Scribe 0.5B es un modelo de lenguaje de 0,5 mil millones de parametros, especializado en verificacion cientifica y generacion de JSON estructurado, desarrollado por ahrazzle y cuantizado a GGUF por mradermacher. Se construye sobre Qwen2.5-0.5B mediante un ajuste fino con LoRA (posteriormente fusionado) usando el dataset ahrazzle/Aletheia-Specialists-Dataset-mlabs. La ficha corresponde a la version cuantizada GGUF, pensada para ejecucion local en hardware modesto.
 
-El modelo forma parte de la familia "aletheia specialists", un conjunto de modelos orientados a tareas específicas de verificación de afirmaciones científicas y producción de salidas estructuradas en formato JSON. Su relevancia radica en la posibilidad de desplegar un verificador especializado en hardware muy modesto, incluyendo CPU o GPUs de gama baja, gracias a las cuantizaciones que van desde Q2_K (0,4 GB) hasta f16 (1,1 GB).
+El modelo esta orientado a tareas de nicho: verificar afirmaciones de caracter cientifico y producir salidas JSON estructuradas de forma fiable. Su tamano reducido (0,5B) y su licencia Apache 2.0 lo hacen atractivo para despliegues en entornos con recursos limitados o para integrarse como componente especializado dentro de pipelines mas grandes.
 
-La licencia Apache 2.0, heredada de Qwen2.5-0.5B, facilita su uso comercial sin restricciones significativas. El modelo está etiquetado únicamente para inglés, y no se dispone de información publicada sobre benchmarks, datos de entrenamiento detallados ni arquitectura más allá de su base Qwen2.
+La relevancia actual radica en la tendencia hacia modelos pequenos y especializados que pueden ejecutarse en CPU o GPUs de consumo, ofreciendo alternativas economicas a modelos grandes para tareas acotadas y bien definidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-0.5B) |
-| Parametros totales | 494.032.768 |
+| Arquitectura | Transformer (Qwen2, derivado de Qwen2.5-0.5B) |
+| Parametros totales | 0,5B (segun nombre del modelo; recuento sin verificar) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (version cuantizada); safetensors en el modelo base |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen2.5-0.5B, un transformer decoder-only con atención causal estándar. Sobre esta base se aplicó un proceso de fine-tuning con LoRA (low-rank adaptation) que posteriormente fue fusionado en los pesos del modelo, dando lugar al modelo aletheia-scribe-0.5b original. El repositorio GGUF es una conversión estática de esos pesos fusionados, sin cuantizaciones ponderadas ni imatrix disponibles en el momento de la publicación.
+El modelo se basa en la arquitectura Qwen2 (transformer decoder-only) de 0,5 mil millones de parametros. El autor original (ahrazzle) realizo un ajuste fino con LoRA sobre Qwen2.5-0.5B y fusiono los adaptadores en los pesos finales, segun indican las etiquetas "lora" y "merged". El entrenamiento utilizo el dataset ahrazzle/Aletheia-Specialists-Dataset-mlabs, aunque no se proporcionan detalles sobre el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Los datos de entrenamiento provienen del dataset ahrazzle/aletheia-specialists-s95-datasets, orientado a especialización en verificación científica y salida estructurada. No se especifica el número de tokens, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se detalla si se emplearon innovaciones como decodificación especulativa o atención lineal.
+La especializacion declarada se centra en dos areas: verificacion cientifica (scientific-verification) y generacion de JSON estructurado (structured-json). No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal. La version publicada por mradermacher es una cuantizacion estatica del modelo fusionado mediante herramientas de conversion a GGUF.
 
 ## Capacidades
 
-- Generación de texto en inglés con foco en verificación de afirmaciones de carácter científico.
-- Producción de salida estructurada en JSON, capacidad destacada en las etiquetas del modelo (structured-json).
-- Especialización declarada en "scientific-verification", orientada a comprobar la validez de enunciados científicos.
-- Conversación multi-turno básica (etiqueta conversational).
-- Compatibilidad con endpoints (endpoints_compatible), lo que facilita su integración en infraestructuras de inferencia estándar.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés según la model card.
+- Generacion de texto conversacional en ingles.
+- Verificacion cientifica de afirmaciones (principal especializacion declarada).
+- Generacion de salida JSON estructurada (segunda especializacion declarada).
+- Capacidad conversacional (etiqueta "conversational").
+- Compatible con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible (no se documenta).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Verificación de afirmaciones científicas en pipelines de revisión: el modelo puede recibir un enunciado y devolver una evaluación estructurada en JSON, integrándose en flujos automatizados de fact-checking científico.
-- Extracción de datos estructurados: dado un texto en inglés, generar JSON con campos definidos, útil para poblar bases de datos o alimentar sistemas downstream.
-- Filtrado de contenido en repositorios documentales: clasificar y validar afirmaciones extraídas de artículos o notas antes de su publicación.
-- Prototipado rápido en local: al ocupar entre 0,4 y 1,1 GB según cuantización, permite experimentar en portátiles sin GPU dedicada mediante llama.cpp u Ollama.
-- Componente de un sistema multi-agente: actuar como verificador especializado dentro de un pipeline donde un modelo mayor genera contenido y este modelo valida afirmaciones concretas.
-- Despliegue en entornos con recursos limitados: servidores edge o contenedores pequeños donde un modelo de 0,5B cuantizado a Q4_K_M (0,5 GB) ofrece baja latencia y huella mínima.
-- Generación de respuestas estructuradas para APIs: producir JSON conforme a un esquema para integración en servicios que requieren salida parseable.
+- Verificacion de afirmaciones cientificas en articulos o textos: el modelo puede revisar enunciados y emitir una valoracion estructurada, aprovechando su ajuste especifico en scientific-verification.
+- Extraccion de datos estructurados en JSON: util para transformar texto no estructurado en objetos JSON validos en pipelines de procesamiento documental.
+- Componente de validacion en pipelines de datos cientificos: integrado como paso intermedio que comprueba consistencia de afirmaciones antes de almacenarlas o publicarlas.
+- Clasificacion y etiquetado de contenido cientifico: al emitir JSON estructurado, facilita la categorizacion automatica de documentos y resultados.
+- Ejecucion local en entornos con recursos limitados: con cuantizaciones de 0,4-0,6 GB, puede desplegarse en CPU o GPUs de consumo para tareas de nicho sin depender de la nube.
+- Prototipado rapido de asistentes especializados: sirve como base para experimentar con flujos de verificacion y salida estructurada antes de escalar a modelos mayores.
+- Integracion en sistemas de control de calidad editorial: comprobacion automatica de afirmaciones factuales o cientificas en borradores antes de su publicacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +55,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,4 GB (Q2_K) y 1,1 GB (f16); en la práctica, con overhead de contexto, se recomienda al menos 1-2 GB de memoria.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 6GB, RTX 3060, RTX 4090) es sobradamente suficiente; también funciona en CPU.
-- Cabe en cualquier GPU consumer actual e incluso en sistemas integrados; el cuello de botella no es la memoria sino la velocidad de cómputo en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que habría que usar el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; en CPU se espera un throughput bajo (decenas de tokens por segundo como máximo), y en GPU consumer la latencia sería muy reducida dado el tamaño del modelo.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,6 GB con cuantizaciones Q2_K a Q8_0; 1,1 GB con f16 (segun tamanos de fichero publicados).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; tambien viable en CPU.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| aletheia-scribe-0.5b-GGUF | 494 M | no disponible | Apache 2.0 | GGUF | Especializado en verificación científica y JSON |
-| Qwen2.5-0.5B (base) | 494 M | 32 768 (según documentación de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo generalista, sin especialización |
-| Qwen2.5-0.5B-Instruct | 494 M | 32 768 (según documentación de Qwen) | Apache 2.0 | safetensors, GGUF | Variante instruida generalista |
-| SmolLM2-360M-Instruct | 360 M | 8 192 (según documentación de HuggingFace) | Apache 2.0 | safetensors, GGUF | Alternativa compacta generalista |
+| Aletheia Scribe 0.5B (este) | 0,5B | no disponible | Apache 2.0 | GGUF | Especializado en verificacion cientifica y JSON |
+| Qwen2.5-0.5B (base) | 0,5B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo generalista sin especializacion |
+| Qwen2.5-1.5B | 1,5B | no disponible | Apache 2.0 | safetensors, GGUF | Mayor capacidad general, mas recursos |
 
-La comparación se limita a modelos del mismo orden de magnitud; no se dispone de datos de rendimiento comparativo para el modelo especializado.
+La comparativa se limita al modelo base y a su version superior de la misma familia, ya que no se dispone de datos de benchmarks ni de otros modelos especializados equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y etiquetado únicamente para inglés; su rendimiento en castellano u otros idiomas no está garantizado.
-- Al ser un modelo de 0,5B parámetros, su capacidad de razonamiento general y de conocimiento factual es limitada en comparación con modelos de mayor tamaño.
-- Riesgo de alucinación inherente a modelos pequeños, especialmente en tareas de verificación científica donde la precisión es crítica.
-- No se han publicado evaluaciones de sesgo, robustez ni tasas de error en la información disponible.
-- La model card del repositorio GGUF es una conversión automática de mradermacher y no incluye detalles sobre el entrenamiento, los datos o las limitaciones del modelo original.
-- Aunque la licencia es Apache 2.0, conviene revisar la licencia del modelo base Qwen2.5-0.5B para confirmar compatibilidad en uso comercial.
-- No se garantiza que la salida JSON sea siempre válida ni conforme a un esquema estricto; en producción conviene validar y parsear las respuestas.
-- No hay cuantizaciones ponderadas ni imatrix disponibles, lo que puede afectar ligeramente la calidad en cuantizaciones bajas (Q2_K, Q3_K_S).
+- Sesgos conocidos: no disponible; al derivar de Qwen2.5-0.5B hereda los sesgos del modelo base y del dataset de ajuste.
+- Riesgo de alucinacion: presente, como en todo modelo de 0,5B; la especializacion en verificacion no elimina el riesgo de afirmaciones incorrectas.
+- Limitaciones de contexto o idioma: solo soporta ingles; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base Qwen2.5-0.5B.
+- Caveats para produccion: el recuento de parametros no esta verificado; el modelo es muy pequeno (0,5B) y su rendimiento en tareas complejas sera limitado; no hay benchmarks publicados que respalden su calidad; las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar notablemente la calidad.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/aletheia-scribe-0.5b-GGUF
-- Modelo base original: https://huggingface.co/ahrazzle/aletheia-scribe-0.5b
-- Dataset de especialistas: https://huggingface.co/datasets/ahrazzle/aletheia-specialists-s95-datasets
-- Página de descargas del cuantizador: https://hf.tst.eu/model#aletheia-scribe-0.5b-GGUF
-- Licencia del modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Modelo GGUF: https://huggingface.co/mradermacher/aletheia-scribe-0.5b-GGUF
+- Modelo base (LoRA fusionado): https://huggingface.co/ahrazzle/Qwen2.5-0.5B-Aletheia-Scribe-LoRA-mlabs
+- Dataset: https://huggingface.co/datasets/ahrazzle/Aletheia-Specialists-Dataset-mlabs
+- Modelo Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Licencia: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#aletheia-scribe-0.5b-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

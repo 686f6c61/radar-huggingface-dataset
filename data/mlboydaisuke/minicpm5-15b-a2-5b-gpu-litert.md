@@ -2,87 +2,108 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-GPU-LiteRT es una conversión del modelo MoE MiniCPM5-15B-A2.5B de OpenBMB a formato `.litertlm`, preparada por el usuario mlboydaisuke para ejecutarse en el backend GPU de Google LiteRT-LM sobre macOS con Apple Silicon. El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de 15.000 millones de parámetros totales y 2.500 millones activos por token, lo que permite una inferencia mucho más ligera que un denso equivalente.
+MiniCPM5-15B-A2.5B-GPU-LiteRT es una conversión del modelo MoE MiniCPM5-15B-A2.5B de OpenBMB al formato `.litertlm` de Google LiteRT-LM, con los grafos de prefill y decode reescritos específicamente para el backend GPU de LiteRT-LM en Macs con Apple Silicon. La publicación corre a cargo del usuario mlboydaisuke y no modifica ningún peso respecto al archivo original de OpenBMB: solo adapta la ejecución para aprovechar la GPU en lugar de la CPU.
 
-El repositorio no modifica los pesos respecto al archivo original de OpenBMB: reescribe los grafos de prefill y decode para el backend GPU de LiteRT-LM y declara un contexto máximo de 2.048 tokens (prompt y respuesta combinados). Incluye un segundo archivo opcional con los pesos fully connected de cuatro grupos cuantizados a int4, que decodifica aproximadamente 1,11 veces más rápido a costa de menor precisión en GSM8K.
+El modelo base es un Mixture of Experts de 15.000 millones de parámetros totales con aproximadamente 2.500 millones activos por token, lo que lo sitúa en la categoría de modelos "grandes pero baratos de inferir". Esta conversión recorta la ventana de contexto a 2.048 tokens (prompt y respuesta combinados), muy por debajo de los 4.096 tokens del archivo de OpenBMB y de los 16.384 de la variante 16k del mismo autor.
 
-Su relevancia es práctica: permite ejecutar un modelo MoE de 15B en un Mac con Apple Silicon sin depender de CUDA ni de llama.cpp, usando el runtime nativo de Google para edge. La licencia Apache 2.0 facilita su uso comercial.
+Su relevancia es acotada pero práctica: permite ejecutar un MoE de 15B en local sobre un Mac con GPU Apple Silicon usando un runtime de Google (LiteRT-LM) en lugar de llama.cpp o MLX, con una licencia Apache 2.0 permisiva. Es una pieza de ecosistema más que un modelo nuevo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) |
-| Parametros totales | 15B (aproximado, segun nombre del modelo) |
-| Parametros activos | 2,5B (aproximado, segun nombre del modelo) |
-| Longitud de contexto | 2.048 tokens (prompt + respuesta) |
-| Tipos de cuantizacion | Predeterminado con pesos FC en int8; segundo archivo con FC en int4 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture of Experts (MoE), transformer; grafos reescritos para LiteRT-LM GPU |
+| Parámetros totales | 15B (según el nombre del modelo base) |
+| Parámetros activos | 2,5B (según el nombre del modelo base) |
+| Longitud de contexto | 2.048 tokens (prompt y respuesta juntos) |
+| Tipos de cuantización | Pesos en int8 en el archivo por defecto; variante opcional con cuatro grupos de capas fully connected en int4 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | `.litertlm` (LiteRT-LM) |
+| Tamaño del repositorio | 24,9 GB |
+| Modelo base | openbmb/MiniCPM5-15B-A2.5B |
+| Librería | litert-lm |
+| Backend | Solo GPU (`backend_constraint: gpu`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es MiniCPM5-15B-A2.5B de OpenBMB, un transformer MoE con 15B parámetros totales y 2,5B activos. Esta conversión mantiene los pesos sin cambios y sustituye los grafos de prefill y decode por versiones optimizadas para el backend GPU de LiteRT-LM. El archivo declara `max_num_tokens: 2048` en sus metadatos.
+El modelo base MiniCPM5-15B-A2.5B es un transformer con arquitectura Mixture of Experts: 15B parámetros totales y 2,5B activos por token. La conversión de mlboydaisuke no altera los pesos, solo reescribe los grafos de prefill y decode para el backend GPU de LiteRT-LM. El archivo por defecto mantiene los pesos en int8; un segundo archivo opcional (`MiniCPM5-15B-A2.5B_gpu_int4-fc.litertlm`) cuantiza a int4 las capas fully connected de cuatro grupos, lo que acelera la decodificación a costa de precisión.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO en la información proporcionada. El segundo archivo (`MiniCPM5-15B-A2.5B_gpu_int4-fc.litertlm`) cuantiza a int4 los pesos fully connected de cuatro grupos, lo que acelera la decodificación pero reduce la precisión en tareas matemáticas.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos, ni si hubo RLHF o DPO en el modelo base. Tampoco se documentan innovaciones técnicas del modelo original más allá de la propia arquitectura MoE. La contribución técnica de esta ficha es únicamente de despliegue: compatibilidad con LiteRT-LM 0.20.0, 0.20.1, 0.21.0 y nightlies 0.21.0.dev20261203 y 0.21.0.dev20261213. La versión 0.19.2 no arranca en GPU porque el MoE solo soporta `activation='gelu_tanh'`.
 
 ## Capacidades
 
-- Generación de texto en inglés y posiblemente otros idiomas (no confirmado en la información disponible).
-- Razonamiento y resolución de problemas matemáticos de nivel escolar (evaluado en GSM8K).
-- Generación de código (el ejemplo de la model card solicita una función Python para detectar años bisiestos).
+- Generación de texto en inglés y, presumiblemente, multilingüe (idiomas no documentados).
+- Razonamiento matemático básico: el autor verificó respuestas correctas en las preguntas 0 a 2 del test set de GSM8K.
+- Generación de código: la model card incluye un ejemplo de función Python para detectar años bisiestos.
 - Conversaciones multi-turno mediante `create_conversation()` de LiteRT-LM.
-- No se menciona soporte de tool calling, function calling, agentes ni visión en la información disponible.
-- No se menciona modo de razonamiento extendido ni etiquetas think.
+- Inferencia en GPU Apple Silicon vía LiteRT-LM; no funciona en CPU con este archivo.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente de código en local para macOS: el modelo puede generar funciones y scripts Python directamente en un Mac con Apple Silicon usando LiteRT-LM, sin necesidad de GPU NVIDIA ni de conexión a la nube.
-- Prototipado de aplicaciones de texto en edge: desarrolladores que quieran integrar un LLM en una app de escritorio para macOS pueden usar el runtime LiteRT-LM con backend GPU y un archivo único de 16,6 GB.
-- Evaluación de modelos MoE en hardware Apple: investigadores que necesiten comparar el rendimiento de un MoE de 15B/2,5B activos en un Mac Studio M4 Max pueden usar este archivo como referencia reproducible.
-- Tareas cortas de razonamiento matemático: con contexto de 2.048 tokens, el modelo responde preguntas de GSM8K; es adecuado para consultas puntuales de aritmética o lógica sencilla.
-- Generación de texto con restricciones de privacidad: al ejecutarse completamente en local, es apto para procesar texto sensible que no debe salir del dispositivo.
-- Benchmarking de cuantización int4 vs int8: el segundo archivo permite medir el compromiso entre velocidad de decodificación (1,11x) y precisión en GSM8K en el mismo hardware.
+- Asistente local en Mac con Apple Silicon: ejecutar un MoE de 15B en GPU sin depender de la nube, usando LiteRT-LM como runtime y el archivo `.litertlm` directamente con `litert_lm.Engine`.
+- Prototipado de aplicaciones LiteRT-LM: validar integraciones con la API de Google (conversaciones, backend GPU) antes de pasar a modelos mayores o a producción en dispositivos.
+- Generación de código en local para tareas cortas: funciones auxiliares, scripts de automatización o snippets Python, aprovechando la ventaja de velocidad de un MoE con 2,5B activos.
+- Evaluación comparativa de cuantizaciones: usar el archivo por defecto (int8) y el archivo int4-fc para medir el compromiso entre velocidad de decodificación (1,11x en el int4) y precisión en GSM8K.
+- Pruebas de razonamiento matemático acotado: preguntas de aritmética de primaria o problemas de varios pasos que quepan en 2.048 tokens.
+- Investigación sobre runtimes alternativos: comparar LiteRT-LM frente a llama.cpp o MLX con el mismo modelo base para decidir qué stack conviene en Mac.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks completos en la información disponible. La model card menciona pruebas cualitativas con las preguntas 0–2 del conjunto de test de GSM8K: el archivo predeterminado las respondió correctamente en litert-lm-nightly 0.21.0.dev20261203 y 0.21.0.dev20261213; el archivo int4 respondió correctamente las preguntas 0 y 1 pero falló la 2. También se indica que, en 300 preguntas de GSM8K, el archivo int4 respondió menos correctamente que el predeterminado, con respuestas más largas (282,7 tokens nuevos de media frente a 241,2).
+No se han publicado resultados de benchmarks completos en la información disponible. Los únicos datos aportados por el autor son:
+
+| Prueba | Archivo por defecto (int8) | Archivo int4-fc |
+|---|---|---|
+| GSM8K test, preguntas 0-2 (nightly 0.21.0.dev20261203) | Correctas | Preguntas 0 y 1 correctas, 2 incorrecta |
+| GSM8K test, preguntas 0-2 (nightly 0.21.0.dev20261213) | Correctas | No documentado |
+| GSM8K test, 300 preguntas | Respuestas correctas (recuento no indicado) | Menos correctas que el archivo por defecto |
+| Longitud media de respuesta (GSM8K, 300 preguntas) | 241,2 tokens nuevos | 282,7 tokens nuevos |
+| Respuestas que agotan el contexto de 2.048 tokens | 4 de 300 | 12 de 300 |
+| Velocidad de decodificación (mediana) | Referencia | 1,11x respecto al archivo por defecto |
+
+No hay datos de MMLU, HumanEval, velocidad absoluta en tokens por segundo ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/GPU: el archivo está diseñado para el backend GPU de LiteRT-LM en Apple Silicon (probado en Mac Studio M4 Max con 128 GB y macOS 27.0). No se especifica VRAM mínima.
-- GPU recomendadas: Apple Silicon (M4 Max probado); no se han probado otras Mac ni teléfonos.
-- Cabe en GPU consumer: sí, en Apple Silicon con memoria unificada suficiente; el archivo pesa 16,6 GB y los cachés GPU ocupan unos 8 GB adicionales (se recomiendan ~17 GB de disco libre).
-- Opciones de despliegue: LiteRT-LM (versiones 0.20.0, 0.20.1, 0.21.0 y nightlies 0.21.0.dev20261203 / dev20261213). En CPU, este archivo falla; para CPU se recomienda el archivo `sparse_mixed/minicpm5-sparse_mixed.litertlm` de OpenBMB con litert-lm 0.21.0.
-- Latencia y throughput: no se proporcionan cifras absolutas de tokens por segundo; solo la comparación relativa de que el archivo int4 decodifica 1,11 veces más rápido que el predeterminado.
+- VRAM/espacio en disco: el repositorio ocupa 24,9 GB; el autor recomienda unos 17 GB libres para el archivo del modelo más sus cachés GPU (dos archivos de 7.966.861.472 y 25.318.104 bytes, unos 8 GB juntos).
+- GPU recomendada: Apple Silicon; las pruebas del autor se hicieron en un Mac Studio M4 Max con 128 GB de RAM y macOS 27.0.
+- No funciona en CPU con este archivo: el header declara `backend_constraint: gpu` y litert-lm 0.21.0 falla con `Main backend constraint mismatch`.
+- No se ha probado en otros Macs, en móviles ni en GPU NVIDIA o AMD.
+- Runtime: LiteRT-LM, versiones 0.20.0, 0.20.1, 0.21.0 y nightlies 0.21.0.dev20261203 y 0.21.0.dev20261213. Requiere Python 3.10 o superior.
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI: el formato `.litertlm` es específico de LiteRT-LM.
+- Latencia y throughput absolutos: no disponibles. Solo se conoce la mejora relativa de 1,11x en decodificación del archivo int4 frente al int8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-GPU-LiteRT (este) | 15B totales / 2,5B activos | 2.048 | Apache 2.0 | `.litertlm` | Hugging Face |
-| MiniCPM5-15B-A2.5B-LiteRT (OpenBMB) | 15B / 2,5B | 4.096 | Apache 2.0 | `.litertlm` | Hugging Face |
-| MiniCPM5-15B-A2.5B-16k-LiteRT | 15B / 2,5B | 16.384 | Apache 2.0 | `.litertlm` | Hugging Face |
+| MiniCPM5-15B-A2.5B-GPU-LiteRT (esta ficha) | 15B totales / 2,5B activos | 2.048 | Apache 2.0 | `.litertlm` (solo GPU) | Hugging Face, 77 descargas |
+| openbmb/MiniCPM5-15B-A2.5B-LiteRT | 15B / 2,5B | 4.096 | Apache 2.0 | `.litertlm` (CPU y GPU) | Hugging Face, repositorio oficial de OpenBMB |
+| mlboydaisuke/MiniCPM5-15B-A2.5B-16k-LiteRT | 15B / 2,5B | 16.384 | Apache 2.0 (presumible) | `.litertlm` | Hugging Face, mismo autor |
+| openbmb/MiniCPM5-15B-A2.5B (base) | 15B / 2,5B | No disponible | Apache 2.0 | Pesos originales | Hugging Face |
 
-Los tres comparten el mismo modelo base; las diferencias están en el contexto declarado (2.048, 4.096 y 16.384 tokens) y en la optimización del grafo para el backend GPU. No se dispone de comparativas con modelos de otras familias en la información proporcionada.
+La comparativa directa es con las otras dos conversiones LiteRT-LM del mismo modelo base: la oficial de OpenBMB (contexto 4.096, funciona en CPU y GPU) y la variante 16k del mismo autor. Esta ficha se distingue por estar optimizada solo para GPU Apple Silicon y por un contexto recortado a 2.048 tokens.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado (2.048 tokens): al superarlo, LiteRT-LM devuelve `RESOURCE_EXHAUSTED` y la conversación debe reiniciarse; en las pruebas, los mensajes posteriores en la misma conversación también fallaban.
-- En CPU este archivo no funciona (el proceso termina antes de la primera respuesta); usar el archivo de OpenBMB para CPU.
-- La versión litert-lm 0.19.2 no arranca en GPU con este archivo (`moe only supports activation='gelu_tanh'`).
-- Las versiones 0.20.0 y 0.20.1 registran `Invalid decode and sample result` y generan marcas `<s>` sueltas en las respuestas; usar 0.21.0 o nightly.
-- El archivo int4 tiene menor precisión en GSM8K y respuestas más largas, con mayor riesgo de agotar el contexto.
-- No se han probado otros Mac, teléfonos ni versiones de LiteRT-LM distintas de las indicadas.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Licencia Apache 2.0: permite uso comercial con atribución; no se indican restricciones adicionales.
+- Contexto muy reducido: 2.048 tokens para prompt y respuesta juntos. Al agotarlo, LiteRT-LM devuelve `RESOURCE_EXHAUSTED` y los mensajes posteriores de la misma conversación fallan con `Task failed with state: 7`; hay que abrir una conversación nueva.
+- Solo GPU: el archivo no arranca en CPU. Para CPU hay que usar el archivo de OpenBMB.
+- Restricción de backend declarada en el header desde el 2026-12-23; versiones anteriores del archivo no la llevaban.
+- Incompatibilidad con litert-lm 0.19.2 en GPU por la restricción `activation='gelu_tanh'` en MoE.
+- En litert-lm 0.20.0 y 0.20.1 se registran avisos `Invalid decode and sample result` y aparecen marcas `<s>` sueltas en las respuestas; en 0.21.0.dev20261203 no se observaron en 300 respuestas.
+- El archivo int4-fc es menos preciso en GSM8K y genera respuestas más largas, con más casos de agotamiento de contexto.
+- Riesgo de alucinación: no documentado, pero es un modelo de 15B con 2,5B activos y contexto corto, por lo que conviene validar salidas en tareas factuales.
+- Sesgos: no documentados.
+- Idiomas: no documentados; no hay garantía de buen rendimiento fuera del inglés.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas.
+- No se ha probado en plataformas distintas de macOS 27.0 sobre Apple Silicon.
+- Las pruebas del autor son limitadas (3 preguntas de GSM8K en la mayoría de casos); no hay evaluación exhaustiva publicada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT
+- Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Repositorio LiteRT de OpenBMB: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-LiteRT
-- Versión de 16k de contexto: https://huggingface.co/mlboydaisuke/MiniCPM5-15B-A2.5B-16k-LiteRT
+- Conversión LiteRT-LM oficial de OpenBMB: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-LiteRT
+- Conversión 16k del mismo autor: https://huggingface.co/mlboydaisuke/MiniCPM5-15B-A2.5B-16k-LiteRT
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM

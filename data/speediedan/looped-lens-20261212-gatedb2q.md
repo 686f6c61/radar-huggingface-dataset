@@ -2,95 +2,77 @@
 
 ## Resumen
 
-Looped Lens 20261212 gatedb2q es un artefacto de interpretabilidad publicado por el usuario speediedan en Hugging Face. No es un modelo de lenguaje generativo entrenado desde cero, sino un modulo de correccion de logits (una variante de "logit lens") disenado para el reto de interpretacion Looped Lens, en concreto para el problema P2-Q76 del repositorio interpretune/looped-lens-dynamics. Su funcion es aproximar la salida final de un modelo subyacente a partir de estados ocultos intermedios, mejorando la lectura de las representaciones internas en cada visita de un modelo con capas repetidas (looped).
+`looped-lens-20261212-gatedb2q` es un artefacto de investigacion publicado por el usuario speediedan en Hugging Face, no un modelo de lenguaje completo. Se trata de una lente de logits corregida y con compuerta ("gated corrected logit lens") desarrollada para el reto de interpretabilidad Looped Lens (issue #206, P2-Q76 de interpretune/looped-lens-dynamics). El objeto entrenado es un conjunto de seis expertos con correcciones de rango 64 que se aplican sobre la representacion oculta en cada visita del bucle ("coda visit") de un modelo base, mezcladas mediante una compuerta softmax de regimen.
 
-Tecnicamente se trata de un mecanismo de correccion gated: en cada visita (coda visit) se aplican correcciones de rango 64 sobre la concatenacion de la representacion normalizada del estado oculto y la de los bloques ya finalizados, mezcladas mediante una compuerta softmax de regimen calculada a partir de la representacion normalizada. La correccion se suma a la normalizacion final del modelo y se decodifica con la propia cabeza del modelo. Cuenta con seis expertos y arranca con correccion nula en la inicializacion.
-
-El interes de este artefacto es acotado: sirve para investigacion en interpretabilidad mecanicista y para perfilado en la infraestructura NDIF, no como modelo de proposito general. El repositorio ocupa 0,1 GB y no declara licencia, idiomas ni pipeline, por lo que su uso esta orientado a reproducir el experimento del reto y a inspeccionar dinamicas internas de modelos con bucles de capas.
+El paquete ocupa 0,1 GB e incluye pesos entrenados durante 4 epocas sobre visitas 42-47, con un objetivo de NLL sobre un conjunto de nombres ("gold naming-set") combinado con filas b2 ponderadas. El NLL de hold-out reportado en la epoca 4 es 4,8653. Su relevancia es acotada: sirve para perfilar y analizar la dinamica interna de modelos con arquitecturas recurrentes o en bucle, no para tareas generativas de produccion. No se dispone de informacion sobre arquitectura del modelo base, parametros totales, contexto, licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Corrector de logits gated sobre estados ocultos (logit lens corregido); seis expertos con compuerta softmax de regimen y correcciones de rango 64 por visita |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE de lenguaje; los seis expertos forman parte del mecanismo de correccion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 0,1 GB; la model card no especifica safetensors ni GGUF) |
+| Arquitectura | Lente de logits corregida con compuerta (seis expertos, correcciones de rango 64) sobre las visitas de un modelo en bucle; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (tamano del repo: 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modulo implementa una lente de logits corregida para modelos con capas repetidas. En cada visita del bucle, toma el estado oculto h y la representacion de los bloques ya finalizados, aplica normalizacion RMS a ambos, los concatena y aplica correcciones de rango 64 mezcladas por una compuerta softmax de regimen derivada de la representacion normalizada de h. El resultado se suma a la normalizacion final del modelo y se decodifica con la cabeza del propio modelo. La inicializacion parte de correccion cero, de modo que el modulo arranca como una lente de logits estandar y aprende desviaciones.
+El componente entrenado es una lente de logits ("logit lens") corregida. En cada visita del bucle ("coda visit"), se aplican correcciones de rango 64 sobre la concatenacion de `rmsn(h)` y `rmsn(finished blocks)`, mezcladas por una compuerta softmax de regimen calculada a partir de `rmsn(h)`. El resultado se suma a la normalizacion final de `h` y se decodifica con la propia cabeza del modelo base. La lente consta de seis expertos y las correcciones son cero en la inicializacion.
 
-El entrenamiento usa 88.552 filas del conjunto del issue #137 mas 2.308 filas b2 admitidas (split train, gate_in), procedentes de speediedan/looped-lens-training-rows en la revision b0717556. Tras el filtrado de control exacto quedan 90.860 capturadas, con 86.092 de entrenamiento y 4.524 de hold-out. Los estados se capturaron segun el metodo del issue #125, con semilla 139, cuatro epocas y solo en las visitas 42 a 47. El objetivo es la NLL del conjunto de nombres gold como brazo 1, con los pesos de las filas b2 escalados por 14,2338 para que aporten un cuarto del peso total de la perdida. Se conservo la epoca 4 (fijada antes de leer el ajuste). La NLL gold de hold-out en esa epoca es 4,8653. El perfilado se realizo en NDIF dentro del issue #206.
+Los datos de entrenamiento combinan 88.552 filas de texto de 31 familias (issue #137) con 2.308 filas b2 admitidas (split=train, gate_in), lo que da 90.860 filas capturadas y, tras filtrado por control exacto, 86.092 de entrenamiento y 4.524 de hold-out. Las fuentes incluyen generadores propios (CC0 1.0, 38.206 filas), TwoHopFact (9.388), relaciones LRE (8.648), Calc-MathQA (4.063), GSM8K (3.831), listas de errores ortograficos de Wikipedia (4.074), NorthEuraLex (3.588), Concepticon (3.303), MuSiQue (2.224), MQuAKE (1.892), Hopping Too Late (1.465), TriviaQA (2.121), Natural Questions open (2.027) y ProPara (1.574). El objetivo es la NLL del conjunto de nombres "gold" como brazo 1, con pesos de fila b2 escalados por 14,2338 para que las filas b2 aporten una cuarta parte del peso total de la perdida. Se entrenaron 4 epocas con semilla 139, restringidas a las visitas 42-47, y se conservo la epoca 4 fijada antes de leer el ajuste. El NLL de hold-out en la epoca 4 es 4,8653. El perfilado se realizo en NDIF.
 
 ## Capacidades
 
-- Correccion de lecturas de logits intermedias en modelos con capas repetidas (looped), por visita.
-- Mezcla adaptativa por compuerta de regimen sobre representaciones normalizadas.
-- Aproximacion de la distribucion de salida final del modelo subyacente a partir de estados ocultos.
-- Perfilado por visita en infraestructura NDIF.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues propias.
-- No dispone de modo de razonamiento, vision ni audio.
+- Analisis de interpretabilidad: inspeccion de la representacion oculta por visita en modelos con bucle o recurrencia.
+- Correccion de logits con mezcla por compuerta de regimen (seis expertos, rango 64).
+- Decodificacion mediante la cabeza del propio modelo base.
+- Evaluacion de NLL sobre conjuntos de nombres ("gold naming-set").
+- No se documentan capacidades generativas, de codigo, matematicas, vision, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: permite inspeccionar como evoluciona la prediccion del modelo a lo largo de las visitas del bucle, comparando la lente corregida con la lente estandar para localizar donde se forma la decision.
-- Reproduccion del reto Looped Lens P2-Q76: sirve para replicar el experimento del issue #206 y verificar la NLL gold de hold-out reportada (4,8653) sobre el mismo split.
-- Analisis de dinamicas de capas repetidas: al aplicar correcciones por visita, facilita estudiar si la informacion se refina o se degrada entre visitas 42 y 47.
-- Diagnostico de modelos looped en produccion de investigacion: ayuda a detectar visitas donde la representacion interna diverge de la salida final, util para depurar arquitecturas con pesos compartidos.
-- Perfilado en NDIF: el paquete esta preparado para ejecutarse en esa infraestructura y medir coste y comportamiento por visita.
-- Base para experimentos de destilacion de lentes: las correcciones de rango 64 y la compuerta de regimen pueden reutilizarse como punto de partida en nuevos objetivos de interpretacion.
+- Investigacion de interpretabilidad en modelos en bucle: aplicar la lente por visita para observar como evoluciona la prediccion de nombres a lo largo de las iteraciones y detectar en que visita se forma la respuesta.
+- Perfilado de dinamica interna: usar el artefacto en NDIF para comparar el comportamiento de las visitas 42-47 bajo distintos regimenes de compuerta.
+- Estudio de compuertas de mezcla: analizar que expertos se activan en cada contexto mediante los pesos de la softmax de regimen.
+- Reproduccion de experimentos del reto Looped Lens: reentrenar o evaluar variantes con la misma particion (86.092/4.524) y el mismo objetivo ponderado.
+- Analisis de sesgo de conjuntos de nombres: medir la NLL sobre el conjunto gold para comparar variantes de lente con una metrica comun.
+- Docencia y formacion en interpretabilidad mecanica: ilustrar como se construye una lente de logits corregida y como se pondera un objetivo multi-brazo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| NLL gold de hold-out (epoca 4) | 4,8653 |
-| Filas de entrenamiento | 86.092 |
-| Filas de hold-out | 4.524 |
-| Epocas | 4 (visitas 42-47) |
-| Semilla | 139 |
-
-No se han publicado resultados comparativos con otros metodos de lente de logits en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo reportado es el NLL de hold-out del conjunto gold en la epoca 4: 4,8653.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio ocupa 0,1 GB, pero el modulo opera sobre estados de un modelo subyacente cuyo tamano no se especifica.
-- GPU recomendadas: no disponible; el perfilado se realizo en NDIF, sin detallar el hardware.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, pero requiere cargar el modelo base al que se aplica la lente.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: perfilado en NDIF segun la model card; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Looped Lens 20261212 gatedb2q | Corrector de logits gated | no disponible | no disponible | no disponible | Hugging Face (speediedan) |
-| Lente de logits estandar | Proyeccion lineal de estados a logits | no disponible | no disponible | no aplica | Metodo publicado en literatura |
-| Tuned lens | Lente afin entrenada por capa | no disponible | no disponible | no disponible | Implementaciones publicas |
-
-No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada.
+No disponible. El artefacto es una lente de interpretabilidad especifica de un reto, sin alternativas comparables documentadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto de forma autonoma ni debe usarse como tal.
-- Depende de un modelo subyacente y de una captura de estados concreta (metodo del issue #125, visitas 42-47); fuera de ese rango su validez no esta documentada.
-- La NLL de hold-out (4,8653) es alta en terminos absolutos y no se compara con una linea base en la informacion disponible.
-- Sin licencia declarada: no se puede asumir uso comercial permitido.
-- Sin idiomas ni pipeline declarados: no hay garantias de comportamiento fuera del experimento original.
-- Riesgo de sobreajuste al split y a la semilla 139; la seleccion de epoca se fijo antes de leer el ajuste, lo que reduce pero no elimina el sesgo de seleccion.
-- Cero descargas y cero likes: no hay evidencia de validacion externa por parte de la comunidad.
+- No es un modelo de lenguaje autonomo: requiere el modelo base y su cabeza de decodificacion.
+- Entrenado solo sobre visitas 42-47; su validez fuera de ese rango no esta documentada.
+- El NLL de hold-out (4,8653) no se acompania de metricas de exactitud ni de comparaciones con lineas base.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no aplica como modelo generativo, pero la lente puede producir lecturas erroneas si se interpreta fuera de su regimen de entrenamiento.
+- Restricciones de licencia: la licencia del artefacto no esta indicada; los datos de entrenamiento tienen licencias variadas (CC0, MIT, Apache 2.0, CC BY 4.0, CC BY-SA 3.0/4.0).
+- Caveat para produccion: artefacto de investigacion con 0 descargas y 0 likes; no apto para despliegue productivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/speediedan/looped-lens-20261212-gatedb2q
-- Repositorio del reto: https://github.com/interpretune/looped-lens-dynamics
-- Issue del reto P2-Q76: https://github.com/interpretune/looped-lens-dynamics/issues/206
-- Dataset de filas de entrenamiento: https://huggingface.co/speediedan/looped-lens-training-rows
-- Infraestructura NDIF: https://ndif.us
+- Hugging Face: https://huggingface.co/speediedan/looped-lens-20261212-gatedb2q
+- Dataset de filas de entrenamiento: https://huggingface.co/datasets/speediedan/looped-lens-training-rows (revision b07175568a25be00622821df21a22ee3510ae3bd)
+- Reto Looped Lens (issue #206): https://github.com/interpretune/looped-lens-dynamics/issues/206
+- TwoHopFact (arXiv:2402.16837): https://arxiv.org/abs/2402.16837
+- GSM8K (arXiv:2110.14168): https://arxiv.org/abs/2110.14168
+- Hopping Too Late (arXiv:2406.12775): https://arxiv.org/abs/2406.12775

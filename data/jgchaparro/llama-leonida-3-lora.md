@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Leonida es un adaptador LoRA para traduccion bidireccional entre griego moderno y tsaconio, una lengua helenica en peligro critico de extincion hablada en el Peloponeso oriental y descendiente en gran medida del dorico laconio antiguo. Lo desarrolla jgchaparro en el marco del proyecto Tsakonian Digital, y se monta sobre el modelo base `ilsp/Llama-Krikri-8B-Instruct-v1.5`, un Llama 3.1 de 8B con preentrenamiento continuado en griego por el ILSP (Athena Research Center).
+Leonida es un adaptador LoRA para traducción bidireccional entre griego moderno y tsakonio, una lengua helénica en peligro crítico de desaparición según la UNESCO que se habla en el Peloponeso oriental y desciende en gran medida del dorio lacónico antiguo. Lo desarrolla jgchaparro en el marco del proyecto Tsakonian Digital y se monta sobre el modelo base `ilsp/Llama-Krikri-8B-Instruct-v1.5`, un Llama 3.1 8B con preentrenamiento continuado en griego por el ILSP (Athena Research Center).
 
-El adaptador se entrena en dos fases: un ajuste supervisado (SFT) sobre 17.541 pares de frases usados en ambas direcciones (35.082 ejemplos) y, despues, un refinamiento con aprendizaje por refuerzo mediante GRPO sobre 2.033 pares adicionales que el SFT nunca vio. En el conjunto de evaluacion TDB obtiene chrF++ 84,80, BLEU 73,12 y TER 15,51 en decodificacion greedy.
+El adaptador resuelve un problema de recursos muy limitados: no existían traductores neuronales abiertos de calidad para tsakonio. Se entrenó en dos fases, primero con ajuste supervisado sobre 17.541 pares de frases y después con aprendizaje por refuerzo GRPO sobre 2.033 pares adicionales no vistos en la primera fase. En el conjunto de evaluación TDB obtiene chrF++ 84,80, BLEU 73,12 y TER 15,51 en decodificación greedy.
 
-Su relevancia radica en que aborda un caso extremo de baja disponibilidad de recursos: el tsaconio apenas cuenta con corpus digitales y el modelo trabaja exclusivamente con datos abiertos, ofreciendo una via practica para digitalizacion, traduccion y preservacion de una lengua con muy pocos hablantes.
+Su relevancia actual radica en que demuestra que un adaptador LoRA de rango 64 sobre un modelo de 8B puede alcanzar calidad de traducción útil para una lengua con datos escasos, usando exclusivamente corpus abiertos, y con una familia de variantes derivadas (modelo fusionado, GGUF Q8_0, destilados NLLB-200 y versiones reducidas) que cubren desde GPU de consumo hasta entornos muy ligeros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1 8B) con adaptador LoRA (PEFT) |
-| Parametros totales | 8B en el modelo base; el adaptador LoRA ocupa 0,7 GB en el repositorio |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el entrenamiento usa longitud maxima de secuencia de 768 tokens) |
-| Tipos de cuantizacion | El adaptador se distribuye en bf16; existe version GGUF Q8_0 en el repositorio `jgchaparro/Llama-Leonida-GGUF` |
-| Idiomas soportados | Griego moderno (el) y tsaconio |
+| Arquitectura | Transformer decoder-only (Llama 3.1 8B) con adaptador LoRA |
+| Parametros totales | 8B en el modelo base; el adaptador LoRA ocupa 0,7 GB en disco |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento uso longitud maxima de secuencia 768) |
+| Tipos de cuantizacion | bf16 para el adaptador; existe variante GGUF Q8_0 del modelo fusionado |
+| Idiomas soportados | griego moderno (el) y tsakonio |
 | Licencia | llama3.1 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF Q8_0 disponible por separado |
+| Formato de pesos | safetensors (PEFT/LoRA); GGUF Q8_0 en el repositorio hermano Llama-Leonida-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 64 y alpha 64, sin dropout, aplicado sobre todas las proyecciones de atencion y MLP del modelo base Llama-Krikri-8B-Instruct-v1.5. El entrenamiento se realizo con Unsloth en bf16, usando AdamW de 8 bits, tasa de aprendizaje 0,0002 con decaimiento coseno, 3 % de warm-up, weight decay 0,01, batch efectivo de 16 y semilla 3407. La perdida se calcula unicamente sobre la respuesta. La seleccion de checkpoint se hizo cada 750 pasos midiendo chrF++ greedy sobre 400 traducciones de validacion.
+El adaptador se aplica sobre `ilsp/Llama-Krikri-8B-Instruct-v1.5`, un transformer decoder-only Llama 3.1 de 8.000 millones de parámetros con preentrenamiento continuado en griego. El adaptador LoRA se entrenó en bf16 con Unsloth, rango 64, alpha 64, sin dropout y sobre todas las proyecciones de atención y MLP. La optimización usó AdamW de 8 bits, tasa de aprendizaje 0,0002 con decaimiento coseno, 3 % de warm-up, weight decay 0,01, batch efectivo de 16, longitud máxima de secuencia de 768, hasta 3 épocas (6.579 pasos) y semilla 3407. La pérdida cubre únicamente la respuesta. La selección de checkpoint se hizo cada 750 pasos midiendo chrF++ greedy sobre 400 traducciones de validación (200 pares en ambas direcciones).
 
-La segunda fase emplea GRPO con la variante de perdida Dr. GRPO de TRL, sin termino KL, partiendo del adaptador SFT. Para cada prompt se muestrean 8 traducciones con temperatura 0,9. La recompensa combina chrF++ de frase (mitad), (1 - TER) (mitad), una bonificacion de 0,2 por coincidencia exacta y penalizaciones por defectos que la referencia no comparte, como errores del linter de alineacion, uso incorrecto del circunflejo en τσ̑ o repeticiones. Se descartaron 265 prompts cuyas 8 muestras SFT obtenian la misma recompensa, quedando 3.801.
-
-Los datos de entrenamiento proceden exclusivamente de fuentes abiertas: textos de tsakonika.online (sitio de Panos Marneris) y publicaciones de Michael Deffner. Los textos de Marneris se convirtieron a la ortografia Kostakis y se revisaron. Los conjuntos de validacion y benchmark estan separados y no se usaron en ninguna de las dos fases.
+La segunda fase aplicó GRPO con la pérdida Dr. GRPO de TRL, sin término KL, continuando desde el adaptador de SFT. Para cada prompt se muestrearon 8 traducciones con temperatura 0,9. La recompensa combinaba mitad chrF++ de frase, mitad (1 − TER), más 0,2 por coincidencia exacta, con penalizaciones por defectos ausentes en la referencia (errores del linter de alineación, circunflejo incorrecto en τσ̑, repeticiones). Se descartaron 265 prompts cuyas 8 muestras de SFT recibían la misma recompensa, quedando 3.801. Los datos proceden íntegramente de fuentes abiertas: tsakonika.online (web de Panos Marneris) y publicaciones de Michael Deffner, convertidas a la ortografía Kostakis y revisadas. Los conjuntos de validación y benchmark son particiones separadas no usadas en ninguna fase.
 
 ## Capacidades
 
-- Traduccion bidireccional griego moderno a tsaconio y tsaconio a griego moderno con un unico modelo.
-- Generacion de texto restringida a la tarea de traduccion: el modelo devuelve solo la traduccion, sin explicaciones, gracias al prompt de sistema disenado para ello.
-- Lectura y escritura de la ortografia Kostakis del tsaconio, con diacriticos combinantes (τσ̑, σ̌, κ̔, ν̇, λ̣, ν̂, α̈).
-- Manejo de frases de entre 5 y 40 palabras en tsaconio en la fase de RL.
-- Decodificacion determinista (greedy) recomendada para traduccion, con `do_sample=False`.
-- No dispone de tool calling, capacidades de agente, vision, audio ni modo de razonamiento extendido.
+- Traducción bidireccional griego moderno → tsakonio y tsakonio → griego moderno en un único modelo.
+- Salida limitada a la traducción, sin texto adicional, cuando se usa el prompt y la plantilla de chat recomendados.
+- Lectura y escritura de la ortografía Kostakis con diacríticos combinantes (τσ̑, σ̌, κ̔, ν̇, λ̣, ν̂, α̈).
+- Manejo de frases de 5 a 40 palabras en tsakonio, rango cubierto explícitamente en la fase de GRPO.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- Capacidad multilingüe limitada: el modelo está especializado en el par griego–tsakonio; el griego moderno se beneficia del preentrenamiento del modelo base.
 
 ## Casos de uso
 
-- Digitalizacion de textos historicos en tsaconio: el modelo puede traducir al griego moderno publicaciones de autores como Michael Deffner para facilitar su consulta por investigadores que no dominan la lengua, aprovechando que el adaptador se entreno con ese tipo de fuentes.
-- Creacion de materiales didacticos bilingues: un centro educativo o asociacion cultural puede generar pares griego-tsaconio para fichas, glosarios o ejercicios, usando el modelo en modo greedy para obtener salidas estables y reproducibles.
-- Traduccion de interfaz y contenidos web: el proyecto Tsakonian Digital puede emplear el modelo para versionar paginas informativas o avisos en tsaconio a partir del griego moderno, con la ortografia Kostakis como formato de salida.
-- Apoyo a la documentacion linguistica: investigadores pueden obtener traducciones preliminares de grabaciones transcritas o notas de campo y revisarlas manualmente, acelerando el etiquetado de corpus en una lengua con pocos recursos.
-- Traduccion inversa para hablantes de tsaconio: un hablante puede escribir en tsaconio y obtener el equivalente en griego moderno para comunicarse con administraciones o servicios que solo operan en griego.
-- Generacion de pares de entrenamiento para modelos ligeros: las traducciones de Leonida se usaron ya para entrenar Leonida Distilled (NLLB-200 1.3B), de modo que el modelo sirve como generador de datos para destilar versiones desplegables en hardware modesto.
-- Evaluacion comparativa de sistemas de traduccion en lenguas minorizadas: el adaptador y su benchmark TDB permiten medir el rendimiento de otros traductores en un par de lenguas practicamente ausente de los benchmarks estandar.
+- Digitalización y traducción de textos históricos: traducción de publicaciones de Deffner y otros corpus tsakonios al griego moderno para su consulta por investigadores, aprovechando que el modelo lee la ortografía Kostakis.
+- Herramientas de revitalización lingüística: aplicación web o móvil que permita a hablantes y aprendices de tsakonio obtener traducciones al griego moderno y viceversa, con la variante GGUF Q8_0 desplegada en local.
+- Generación de material didáctico bilingüe: creación de pares de frases griego–tsakonio para escuelas y cursos comunitarios a partir de textos fuente en griego moderno.
+- Etiquetado y ampliación de corpus: uso del modelo para preanotar traducciones que después revisan hablantes nativos, reduciendo el coste de construir nuevos conjuntos de datos.
+- Integración en pipelines de traducción automática para lenguas minorizadas: sustitución o complemento de NLLB-200 en un sistema de traducción para el par griego–tsakonio, con la ventaja de que el adaptador se puede servir con vLLM o TGI sobre el modelo base.
+- Investigación en aprendizaje por refuerzo para lenguas de bajos recursos: reproducción del pipeline SFT + GRPO con recompensas basadas en chrF++ y TER, usando los repositorios publicados como referencia metodológica.
+- Despliegue en hardware modesto: la variante Leonida-D6 (decoder de 6 capas) y Leonida-Distilled (NLLB-200 1.3B) permiten servir traducción en CPU o GPU de gama baja cuando no hay acceso a una GPU capaz de mover el modelo de 8B.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto TDB con decodificacion greedy:
-
-| Metrica | Valor |
+| Metrica | Valor (greedy, conjunto TDB) |
 |---|---|
 | chrF++ | 84,80 [83,34, 86,23] |
 | BLEU | 73,12 |
 | TER | 15,51 |
 
-No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
+No se han publicado en la información disponible resultados comparativos frente a otros modelos en el mismo conjunto TDB.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,7 GB, pero requiere cargar el modelo base Llama-Krikri-8B-Instruct-v1.5 (8B parametros) para la inferencia.
-- En bf16, el modelo base completo necesita aproximadamente 16 GB de VRAM, por lo que cabe en GPU consumer de gama alta como la RTX 4090 (24 GB) y en GPUs de datacenter como A100 o H100.
-- Con cuantizacion GGUF Q8_0 (repositorio `jgchaparro/Llama-Leonida-GGUF`) el consumo baja a unos 8-9 GB, lo que permite ejecutarlo en GPUs consumer de 12 GB o en CPU con llama.cpp.
-- Opciones de despliegue: transformers con PEFT (adaptador), transformers sin PEFT usando la version fusionada `jgchaparro/Llama-Leonida`, llama.cpp, Ollama y LM Studio mediante la version GGUF.
-- No se dispone de datos de latencia ni throughput en la informacion proporcionada.
-- Para hardware mas limitado existen alternativas del mismo autor: Leonida Distilled (NLLB-200 1.3B), Leonida Micro y Leonida D6 (decoder de 6 capas).
+- VRAM estimada para inferencia: el adaptador LoRA añade un coste despreciable; el modelo base de 8B en bf16 requiere aproximadamente 16 GB de VRAM, y en cuantización de 8 bits alrededor de 8-9 GB.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para bf16; RTX 3090 (24 GB) también es suficiente.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y, con cuantización Q8_0 vía GGUF, en GPUs de 12 GB o incluso en CPU con llama.cpp.
+- Opciones de despliegue: transformers + PEFT para el adaptador; transformers sin PEFT con el modelo fusionado `jgchaparro/Llama-Leonida`; llama.cpp, Ollama y LM Studio con `jgchaparro/Llama-Leonida-GGUF` (Q8_0); vLLM y TGI son compatibles con el modelo fusionado aunque no se documentan explícitamente en la model card.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La decodificación greedy con `max_new_tokens=256` se usa en el ejemplo de la model card, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Leonida (este adaptador) | 8B base + LoRA | No disponible | Traduccion griego-tsaconio | llama3.1 | Hugging Face (adaptador, fusionado y GGUF) |
-| Llama-Krikri-8B-Instruct-v1.5 | 8B | No disponible | LLM general en griego | No disponible en la informacion | Hugging Face (ILSP) |
-| Leonida Distilled | 1,3B (NLLB-200) | No disponible | Traduccion griego-tsaconio | No disponible en la informacion | Hugging Face |
-| NLLB-200 | Hasta 54,5B (segun variante) | No disponible | Traduccion multilingue general | No disponible en la informacion | Hugging Face (Meta) |
+| Leonida (este adaptador) | 8B base + LoRA | no disponible | Traducción griego–tsakonio | llama3.1 | Hugging Face, adaptador PEFT |
+| NLLB-200 1.3B (base de Leonida-Distilled) | 1,3B | no disponible | Traducción multilingüe general | CC-BY-NC 4.0 (no confirmado en la informacion) | Hugging Face |
+| Llama-Krikri-8B-Instruct-v1.5 | 8B | no disponible | LLM griego de propósito general | llama3.1 | Hugging Face (ILSP) |
 
-No se dispone de datos de rendimiento de los modelos comparables en el par griego-tsaconio dentro de la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos entre Leonida y estos modelos en la información proporcionada. Leonida se distingue por ser el único de la comparativa especializado en tsakonio; NLLB-200 no cubre tsakonio de forma fiable y Llama-Krikri es un modelo generalista sin entrenamiento específico en esa lengua.
 
 ## Limitaciones y advertencias
 
-- El modelo solo traduce con fiabilidad texto en la ortografia Kostakis; otras grafias del tsaconio producen traducciones de menor calidad.
-- El adaptador esta disenado exclusivamente para traduccion: no debe esperarse comportamiento de asistente general, razonamiento ni generacion libre.
-- El entrenamiento se limita a pares de frases de fuentes abiertas y a una longitud de secuencia maxima de 768 tokens; textos muy largos pueden requerir segmentacion previa.
-- Riesgo de alucinacion en contenido cultural o terminologia especializada poco representada en el corpus de entrenamiento, dado el bajo volumen de datos (17.541 pares SFT y 2.033 pares GRPO).
-- La licencia llama3.1 impone restricciones de uso comercial y obligaciones de atribucion; es necesario revisar sus terminos antes de un despliegue en produccion.
-- El modelo base Llama-Krikri-8B-Instruct-v1.5 tiene su propia licencia y condiciones, que deben cumplirse adicionalmente.
-- La evaluacion se realizo sobre un unico benchmark (TDB) con decodificacion greedy; no hay datos publicados de robustez en dominios distintos ni de latencia en produccion.
-- Existen versiones anteriores (`Llama-Leonida-1`, `-1-lora`, `-1-GGUF`) que no corresponden al modelo descrito en el paper y no deberian confundirse con esta.
+- El modelo solo lee y escribe correctamente la ortografía Kostakis; textos en otras ortografías del tsakonio se traducen peor.
+- Requiere usar la plantilla de chat de Llama 3.1 y el prompt exacto documentado; fuera de ese formato la calidad de traducción puede degradarse.
+- Riesgo de alucinación en frases fuera del rango de 5 a 40 palabras de tsakonio o en dominios no representados en el corpus de entrenamiento (textos de Marneris y Deffner).
+- El corpus de entrenamiento es pequeño (17.541 pares SFT y 2.033 pares GRPO), por lo que la cobertura léxica y de registros es limitada.
+- La licencia llama3.1 impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los términos de la Llama 3.1 Community License antes de desplegar en producción.
+- El adaptador depende del modelo base `ilsp/Llama-Krikri-8B-Instruct-v1.5`; no es un modelo autónomo salvo en las variantes fusionadas.
+- No se documentan evaluaciones de sesgo ni de robustez frente a entradas adversarias.
+- Los repositorios `Llama-Leonida-1`, `-1-lora` y `-1-GGUF` corresponden a una versión anterior y no al modelo descrito en el paper; hay que asegurarse de usar los repositorios correctos.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/jgchaparro/Llama-Leonida-3-lora
+- Adaptador LoRA (este modelo): https://huggingface.co/jgchaparro/Llama-Leonida-3-lora
 - Modelo fusionado en 16 bits: https://huggingface.co/jgchaparro/Llama-Leonida
-- Version GGUF Q8_0: https://huggingface.co/jgchaparro/Llama-Leonida-GGUF
-- Version destilada (NLLB-200 1.3B): https://huggingface.co/jgchaparro/Leonida-Distilled
-- Version Micro: https://huggingface.co/jgchaparro/Leonida-Micro
-- Version D6 (decoder de 6 capas): https://huggingface.co/jgchaparro/Leonida-D6
+- Versión GGUF Q8_0: https://huggingface.co/jgchaparro/Llama-Leonida-GGUF
+- Versión destilada (NLLB-200 1.3B): https://huggingface.co/jgchaparro/Leonida-Distilled
+- Leonida Micro: https://huggingface.co/jgchaparro/Leonida-Micro
+- Leonida D6: https://huggingface.co/jgchaparro/Leonida-D6
 - Modelo base: https://huggingface.co/ilsp/Llama-Krikri-8B-Instruct-v1.5
 - Proyecto Tsakonian Digital: https://tsakoniandigital.com
-- Fuente de textos en tsaconio: https://tsakonika.online
+- Corpus tsakonika.online: https://tsakonika.online
 - Unsloth: https://github.com/unslothai/unsloth

@@ -43,8 +43,8 @@
   "trending_score": 0,
   "parameters": 411485952,
   "parameters_human": "411.5M",
-  "storage_bytes": 235289111,
-  "storage_human": "235 MB",
+  "storage_bytes": 232003121,
+  "storage_human": "232 MB",
   "context_length": null,
   "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B, latencylabs/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2",
   "formats": [

@@ -47,19 +47,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "90-day pothole risk ranking by street segment",
-      "dataset": "NYC DOT Street Pothole Work Orders, Closed (temporal holdout from 2025-07-01)",
-      "metric": "ROC AUC",
-      "value": 0.847
-    },
-    {
-      "task": "90-day pothole risk ranking by street segment",
-      "dataset": "NYC DOT Street Pothole Work Orders, Closed (temporal holdout from 2025-07-01)",
-      "metric": "Precision at top 1%",
-      "value": 0.576
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

@@ -44,8 +44,8 @@
   "trending_score": 0,
   "parameters": 411485952,
   "parameters_human": "411.5M",
-  "storage_bytes": 827732086,
-  "storage_human": "828 MB",
+  "storage_bytes": 823315036,
+  "storage_human": "823 MB",
   "context_length": null,
   "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
   "formats": [

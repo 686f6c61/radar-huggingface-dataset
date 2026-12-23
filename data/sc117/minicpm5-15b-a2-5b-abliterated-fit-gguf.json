@@ -40,13 +40,13 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 5,
-  "downloads_30d": 5985,
+  "likes": 9,
+  "downloads_30d": 10438,
   "trending_score": 0,
   "parameters": 15002556640,
   "parameters_human": "15.00B",
-  "storage_bytes": 81504266848,
-  "storage_human": "81.5 GB",
+  "storage_bytes": 72388376576,
+  "storage_human": "72.4 GB",
   "context_length": 524288,
   "base_model": "openbmb/MiniCPM5-15B-A2.5B",
   "formats": [

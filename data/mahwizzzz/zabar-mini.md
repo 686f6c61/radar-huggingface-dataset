@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Zabar-Mini es un modelo publicado en Hugging Face por el usuario mahwizzzz, orientado a la diacritización del urdu (tarea conocida como *zabar* en la tradición ortográfica urdu, de ahí el nombre). El modelo se distribuye en formato ONNX bajo una licencia propia denominada `zabar-mini-model-license` y está etiquetado con el idioma `ur`, lo que lo sitúa como una herramienta especializada y monolingüe.
+Zabar-Mini es un modelo publicado en Hugging Face por el usuario mahwizzzz, orientado a la diacritización (zabar, zer, pesh y demás signos) de texto en urdu. Se distribuye como artefacto ONNX y está etiquetado con el idioma `ur`, lo que indica que su tarea principal es restaurar las marcas diacríticas ausentes en texto urdu, un problema habitual en corpus digitales y en OCR de baja calidad.
 
-La información pública disponible es muy limitada: el repositorio aparece con 0 descargas y 0 likes, sin pipeline declarado ni model card accesible, y con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. El tamaño del repositorio figura como 0.0 GB, lo que sugiere que los pesos no están subidos o que la información de tamaño no se ha actualizado.
+El modelo se publica bajo una licencia propia (`zabar-mini-model-license`) y con acceso restringido (gated), es decir, requiere aceptar las condiciones en la página de Hugging Face antes de descargar los pesos. El repositorio aparece con un tamaño de 0,0 GB y sin descargas ni likes registrados en el momento de redactar esta ficha, por lo que la información técnica disponible es muy limitada.
 
-Por tanto, esta ficha recoge únicamente los metadatos verificables del repositorio. Cualquier dato sobre arquitectura, número de parámetros, contexto o entrenamiento debe considerarse no disponible hasta que el autor publique una model card o los pesos sean accesibles.
+Por su naturaleza (ONNX, tarea de diacritización, idioma urdu), el modelo encaja en pipelines de procesamiento de texto urdu: normalización lingüística, preparación de corpus para TTS o ASR, y mejora de legibilidad en aplicaciones de OCR y edición. No hay información pública sobre arquitectura, número de parámetros ni datos de entrenamiento más allá de las etiquetas del repositorio.
 
 ## Especificaciones tecnicas
 
@@ -14,34 +14,37 @@ Por tanto, esta ficha recoge únicamente los metadatos verificables del reposito
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (formato ONNX; cuantizaciones concretas no especificadas) |
 | Idiomas soportados | urdu (ur) |
-| Licencia | zabar-mini-model-license (licencia propia, acceso gated) |
+| Licencia | zabar-mini-model-license (acceso restringido, requiere aceptar condiciones) |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, híbrido u otra), el número de parámetros, la composición del dataset de entrenamiento ni si se aplicaron técnicas de alineación como RLHF o DPO. La única pista técnica es el formato de distribución: ONNX, lo que indica que el modelo está pensado para inferencia portable mediante ONNX Runtime, potencialmente en entornos sin GPU o en despliegues ligeros.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. Las etiquetas del repositorio indican únicamente que el artefacto se distribuye en formato ONNX y que la tarea es la diacritización de urdu. No constan datos sobre número de parámetros, tipo de red (transformer, CNN, híbrido u otra), longitud de contexto, volumen o composición del corpus de entrenamiento, ni sobre el uso de técnicas de ajuste como RLHF o DPO.
 
-La tarea declarada (diacritización del urdu) implica un modelo de etiquetado a nivel de carácter o token que añade marcas diacríticas al texto urdu, que habitualmente se escribe sin ellas. No obstante, se desconoce si el modelo se entrena desde cero o es un ajuste fino de un modelo base, y no hay datos sobre el volumen de tokens de entrenamiento ni sobre el corpus utilizado.
+Tampoco se dispone de detalles sobre innovaciones técnicas (decodificación especulativa, atención lineal, cuantización específica, etc.). Cualquier afirmación sobre estos aspectos sería especulativa y no se incluye en esta ficha.
 
 ## Capacidades
 
-- Diacritización de texto en urdu: la única capacidad declarada mediante las etiquetas del repositorio.
-- Procesamiento monolingüe: el modelo está etiquetado únicamente para el idioma `ur`.
-- Inferencia en formato ONNX: compatible con ONNX Runtime y herramientas de despliegue que acepten este formato.
-- Generación de texto general, razonamiento, código, matemáticas, visión, tool calling, agentes o capacidades multilingües: no disponibles según la información pública.
+- Diacritización de texto en urdu: la tarea declarada en las etiquetas del repositorio es añadir las marcas diacríticas (zabar, zer, pesh y signos asociados) a texto urdu sin vocalizar.
+- Procesamiento en formato ONNX: el modelo se entrega como grafo ONNX, lo que permite su ejecución con runtimes compatibles (ONNX Runtime, etc.) en CPU o GPU.
+- Idioma: únicamente urdu (`ur`); no consta soporte multilingüe.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Preprocesado lingüístico para PLN en urdu: añadir diacríticos a corpus sin vocalizar antes de tareas posteriores como análisis morfológico o síntesis de voz, donde la vocalización mejora la pronunciación.
-- Síntesis de voz (TTS) en urdu: la diacritización reduce ambigüedad en la pronunciación, por lo que el modelo puede actuar como etapa previa a un motor TTS.
-- Normalización de texto para publicación editorial: restaurar diacríticos en textos urdu para ediciones didácticas o materiales de aprendizaje del idioma.
-- Enseñanza del urdu: generar versiones vocalizadas de textos para estudiantes que aún no dominan la lectura sin diacríticos.
-- Búsqueda y recuperación de información: mejorar la coincidencia entre consultas vocalizadas y documentos sin vocalizar mediante una capa de normalización.
-- Pipelines de OCR post-procesado: enriquecer texto urdu extraído de imágenes con diacríticos para mejorar su legibilidad y su procesamiento posterior.
+- Normalización de corpus urdu: aplicar el modelo a grandes volúmenes de texto sin diacríticos (por ejemplo, artículos de prensa o transcripciones) para obtener versiones vocalizadas antes de entrenar modelos de lenguaje o sistemas de TTS en urdu.
+- Mejora de OCR en urdu: los motores de OCR suelen omitir o confundir los signos diacríticos; pasar el texto reconocido por Zabar-Mini permite restaurar la vocalización y aumentar la legibilidad del resultado.
+- Preparación de datos para síntesis de voz (TTS): los sistemas TTS en urdu necesitan la vocalización para pronunciar correctamente; el modelo puede actuar como paso previo en el pipeline de generación de audio.
+- Edición y publicación de contenido: integrar el modelo en herramientas de edición de texto urdu para sugerir la diacritización correcta en documentos, libros o materiales educativos.
+- Enseñanza del urdu: generar versiones vocalizadas de textos didácticos para estudiantes que aún no dominan la lectura sin marcas diacríticas.
+- Búsqueda y recuperación de información: normalizar consultas y documentos urdu con diacríticos para mejorar la coincidencia en motores de búsqueda o sistemas RAG sobre corpus en urdu.
+- Preprocesamiento en pipelines de NLP: usar el modelo como componente previo a tareas de etiquetado morfológico, análisis sintáctico o traducción automática que se beneficien de texto vocalizado.
 
 ## Benchmarks y rendimiento
 
@@ -49,26 +52,31 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el número de parámetros.
+- VRAM estimada para inferencia: no disponible (el tamaño del repositorio figura como 0,0 GB y no se especifican parámetros ni cuantizaciones).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin datos de tamaño; el formato ONNX permite ejecución en CPU.
-- Opciones de despliegue: ONNX Runtime es la vía natural dada la distribución en ONNX; otras opciones (vLLM, llama.cpp, Ollama, TGI) no están confirmadas.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible; al tratarse de un artefacto ONNX de tamaño no especificado, la viabilidad en GPU de consumo no puede confirmarse con los datos disponibles.
+- Opciones de despliegue: ejecución mediante ONNX Runtime (CPU o GPU) y otros runtimes compatibles con ONNX; no consta soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de diacritización del urdu con los que establecer una comparación fiable de parámetros, contexto, rendimiento o licencia.
+No se dispone de información suficiente para establecer una comparativa fiable con modelos de diacritización de urdu. No se han identificado en la información proporcionada alternativas comparables con datos verificables de parámetros, contexto, rendimiento o licencia.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zabar-Mini | no disponible | no disponible | no disponible | zabar-mini-model-license | Hugging Face (gated) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Licencia propia (`zabar-mini-model-license`): deben revisarse los términos antes de cualquier uso comercial, ya que no es una licencia estándar tipo Apache o MIT.
-- Ausencia de model card: no hay documentación sobre entrenamiento, sesgos o evaluación, lo que dificulta validar su calidad.
-- Monolingüe: solo cubre urdu; no es utilizable para otras lenguas.
-- Riesgo de alucinación y de diacritización incorrecta: sin datos de evaluación no puede medirse la tasa de error en la asignación de diacríticos.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin evidencia de uso en producción ni validación por la comunidad.
-- Tamaño del repositorio reportado como 0.0 GB: conviene verificar que los pesos estén realmente disponibles tras aceptar el acceso.
+- Sesgos conocidos: no disponible; no hay documentación sobre sesgos del modelo.
+- Riesgo de alucinación: en tareas de diacritización, el riesgo principal es la inserción incorrecta de marcas diacríticas; no hay evaluación publicada que cuantifique la tasa de error.
+- Limitaciones de contexto o idioma: el modelo está etiquetado únicamente para urdu (`ur`); se desconoce la longitud máxima de entrada soportada.
+- Restricciones de licencia: la licencia es `zabar-mini-model-license` y el acceso está restringido (gated); es necesario revisar y aceptar las condiciones en Hugging Face antes de cualquier uso, incluido el comercial.
+- Caveats para producción: el repositorio no registra descargas ni likes, no incluye pipeline declarado y el tamaño figura como 0,0 GB, lo que sugiere que el artefacto puede no estar completo o publicado; conviene verificar la integridad de los archivos antes de integrarlo en un sistema en producción.
+- Ausencia de documentación técnica: no hay model card detallada con arquitectura, datos de entrenamiento ni métricas, lo que dificulta evaluar su fiabilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mahwizzzz/Zabar-Mini
+- Referencia arXiv indicada en las etiquetas: arxiv:2612.22337 (no se ha podido verificar el contenido en la información proporcionada)

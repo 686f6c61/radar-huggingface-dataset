@@ -5,7 +5,7 @@
   "author": "Outlier-Ai",
   "url": "https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit",
   "created_at": "2026-04-30T19:35:18.000Z",
-  "updated_at": "2026-12-07T16:56:07.000Z",
+  "updated_at": "2026-12-22T05:46:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -89,7 +89,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 67,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",
@@ -121,17 +121,12 @@
     {
       "title": "Where experts shape the future of AI | Outlier",
       "url": "https://outlier.ai/",
-      "snippet": "Outlier is an expert network for PhDs, researchers and domain professionals. Bring your expertise to AI training work in your field, on …Read more"
+      "snippet": "Outlier is an expert network for PhDs, researchers and domain professionals. Bring your expertise to AI training work in your field, on …"
     },
     {
       "title": "Outlier",
       "url": "https://app.outlier.ai/login",
-      "snippet": "Welcome to Outlier Competitive pay, delivered weekly Set your own schedule Improve pre-release AI models using your existing …Read more"
-    },
-    {
-      "title": "Outlier · Europe · Daily rarest-answer game",
-      "url": "https://clipsie.app/play/",
-      "snippet": "Seven prompts a day. Name the thing nobody else will. The rarer your answer, the more it scores."
+      "snippet": "Welcome to Outlier Competitive pay, delivered weekly Set your own schedule Improve pre-release AI models using your existing …"
     },
     {
       "title": "Outlier",
@@ -139,9 +134,14 @@
       "snippet": "General Inbound (Coding) – Join the Outlier Expert Community Highest Pay Highest Pay"
     },
     {
-      "title": "Train the Next Generation of AI as an Expert| Outlier AI",
-      "url": "https://outlier.ai/faq",
-      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community of experts and shape the …Read more"
+      "title": "Outlier · Europe · Daily rarest-answer game",
+      "url": "https://clipsie.app/play/",
+      "snippet": "Seven prompts a day. Name the thing nobody else will."
+    },
+    {
+      "title": "OUTLIER · Daily Global Word Game Scored on Rarity",
+      "url": "https://playoutlier.com/",
+      "snippet": "You've been challenged to OUTLIER, the daily word game sweeping the globe where the rarest words score the most points. …"
     }
   ]
 }

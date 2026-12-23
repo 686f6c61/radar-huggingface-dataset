@@ -41,11 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GLM-5.3-Flash: Frontier Intelligence, Flash Cost",
-      "url": "http://go/v1/AZDSGM3cdpuxayBD9AEQbvol8eYBfY-PFmUsIyR_gU_uP9_K-WcS6Sc7iGluDYaSUMGocw2xfpGjIPoDzN1Hhrq6QePADtYbAaspmBeBQp_aUPCCgVJLzxPkcmgtYyIExZ-zf-C3NQ7wSbIJGadsZnk2tH-mFuqp9QBFdyMx9pN5KkMHBNuboWiwTCEEJSfifwk",
-      "snippet": "GLM-5.3-Flash starts from a newly trained base model, with its architecture and training recipe redesigned around capability and efficiency."
-    }
-  ]
+  "sources": []
 }

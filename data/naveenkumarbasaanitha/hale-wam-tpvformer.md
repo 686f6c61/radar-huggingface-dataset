@@ -2,81 +2,110 @@
 
 ## Resumen
 
-HALE-WAM TPVFormer es un conjunto de checkpoints multi-etapa para un pipeline de tipo World-Action Model (WAM) y Vision-Language-Action (VLA) orientado a robótica, publicado por el usuario naveenkumarbasaanitha en Hugging Face bajo licencia MIT. El modelo combina una arquitectura TPVFormer (Tri-Perspective View, habitualmente empleada para representaciones 3D de escenas) con un esquema de entrenamiento en tres fases: preentrenamiento con vídeo egocéntrico de manos humanas, midtraining mediante behavior cloning en el simulador MuJoCo ALOHA y postentrenamiento con refuerzo (PPO y GRPO) usando un juez de recompensa basado en el modelo de visión-lenguaje LiquidAI/LFM3-VL-2B.
+HALE-WAM TPVFormer es un modelo de vision-lenguaje-accion (VLA) y world-action model orientado a robotica, publicado por el usuario naveenkumarbasaanitha bajo licencia MIT. Combina un backbone visual FastViT-T8 congelado, un modulo de elevacion espacial 3D mediante tri-planos ortogonales TPVFormer, un tronco de lenguaje LiquidAI/LFM3-1.7B-Base adaptado con LoRA y dos cabezas de decodificacion: un decodificador de acciones por flow-matching y un predictor visual MeanFlow DiT. El presupuesto total es de 1.798,80 millones de parametros, de los cuales 328,97 millones (18,3 %) son entrenables.
 
-El repositorio no contiene una model card convencional con especificaciones de parámetros, contexto o benchmarks, sino un README que documenta la estructura de directorios, los comandos de entrenamiento y las visualizaciones por etapa. El tamaño total del repositorio es de 11,6 GB, lo que sugiere checkpoints de varios miles de millones de parámetros, aunque el dato exacto no está publicado. Es relevante ahora porque ejemplifica una tendencia creciente: pipelines VLA entrenados con refuerzo y jueces VLM para control robótico en simulación, con artefactos reproducibles (configs YAML, métricas y rollouts visuales) liberados abiertamente.
+El modelo resuelve el problema de generar acciones continuas de manipulacion robotica a partir de observaciones visuales y lenguaje, con una receta de entrenamiento en cuatro etapas que va del preentrenamiento egocentrico con video humano, al midtraining en simulacion MuJoCo (ALOHA), al finetuning por robot y, finalmente, al ajuste con refuerzo (PPO y GRPO). Su relevancia actual radica en que documenta de forma reproducible una receta completa de RL multi-etapa con ablaciones de estabilidad, checkpoints por etapa y rollouts cerrados en MuJoCo, algo poco habitual en modelos VLA de codigo abierto.
+
+El repositorio de Hugging Face ocupa 11,8 GB e incluye checkpoints multi-etapa, configuraciones YAML resueltas, diagnosticos de TensorBoard, ablaciones de estabilidad y visualizaciones de rollouts en cuatro cuadrantes. No se declaran idiomas soportados ni se han publicado resultados de benchmarks estandar de NLP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TPVFormer (Tri-Perspective View) combinada con pipeline World-Action Model / VLA; detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | VLA hibrida: FastViT-T8 (vision) + TPVFormer tri-planos 3D + tronco LFM3-1.7B con LoRA + cabeza de acciones flow-matching + cabeza visual MeanFlow DiT |
+| Parametros totales | 1.798,80 M (con FastViT-T8) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | checkpoints PyTorch (`*.pt`) |
+| Formato de pesos | no disponible (el repositorio contiene checkpoints multi-etapa; no se detalla el formato de fichero) |
+
+Desglose de parametros por componente (segun la model card):
+
+| Componente | Parametros | Notas |
+|---|---|---|
+| Backbone visual FastViT-T8 | 3,17 M | Congelado por defecto; sustituye a siglip-base-patch16-224 (92,88 M) |
+| Elevacion espacial TPVFormer | 1,33 M | Tri-planos ortogonales XY/XZ/YZ, entrenable |
+| Proyectores de tri-plano | 0,79 M | Entrenable |
+| Tronco LFM3-1.7B + LoRA | 280,35 M entrenables / 1.747,01 M totales | LiquidAI/LFM3-1.7B-Base |
+| Cabeza de acciones flow-matching | 3,21 M | 24 pasos ODE |
+| Cabeza visual MeanFlow DiT | 43,04 M | 4 pasos |
+| Total | 1.798,80 M | 328,97 M entrenables (18,3 %) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se identifica en los tags como TPVFormer, un backbone de representación 3D por vistas tri-perspectiva, integrado en un pipeline denominado HALE-WAM (World-Action Model) con capacidades VLA. El entrenamiento se organiza en tres etapas documentadas en el README:
+La arquitectura es un ensamblaje multimodal para robotica. La percepcion visual entra por un FastViT-T8 congelado de 3,17 M de parametros, que sustituye al backbone SigLIP-base-patch16-224 de 92,88 M para reducir coste. Sobre las caracteristicas visuales se aplica una elevacion espacial 3D con TPVFormer, que proyecta la informacion en tres planos ortogonales (XY, XZ, YZ) mediante proyectores entrenables, aportando estructura geometrica tridimensional. El tronco de lenguaje es LiquidAI/LFM3-1.7B-Base con adaptadores LoRA (280,35 M entrenables sobre 1.747,01 M totales). La salida se reparte en dos cabezas: un decodificador de acciones por flow-matching de 3,21 M con 24 pasos de ODE y un predictor visual MeanFlow DiT de 43,04 M con 4 pasos. Ademas, se activa por defecto un regularizador de consistencia profundidad-accion (`depth_action_consistency_enabled: true`).
 
-- **Stage 1 (pretrain):** preentrenamiento con vídeo egocéntrico de manos humanas (`jesbu1/egodex_rfm`, `egodex_test`), lo que aporta priors de interacción manual y percepción egocéntrica.
-- **Stage 2 (midtrain):** behavior cloning en el entorno simulado MuJoCo ALOHA (`simulation_bc`), inicializado desde el checkpoint de la etapa 1 mediante `--init_from`.
-- **Stage 3 (post-train):** ajuste con aprendizaje por refuerzo en dos variantes, PPO (`posttrain/`) y GRPO (`posttrain_grpo/`), empleando `LiquidAI/LFM3-VL-2B` como juez de recompensa.
-
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada de los datasets ni innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El entrenamiento se organiza en cuatro etapas documentadas. La etapa 1 (pretrain) usa video egocentrico en streaming del dataset `jesbu1/egodex_rfm` con perdida de entropia cruzada de lenguaje y MeanFlow DiT a 4 pasos. La etapa 2 (midtrain) emplea simulacion MuJoCo ALOHA con profundidad y `meta/kinematics.npz`, entrenando flujo de acciones continuas y consistencia profundidad-accion. La etapa 3 (finetune) adapta LoRA y proyectores por embodiment objetivo (`aloha` o `g1`). La etapa 4 aplica RL en cuatro variantes: Carry-Bar bimanual con PPO (BC 95,0 % a PPO 100,0 % en 40 episodios de evaluacion, score 0,9423 a 0,9548), Bar-Lift con PPO estabilizado (100 % BC a 12,9 cm, 100 % PPO a 11,2 cm), Bar-Transfer con PPO (Spearman rho 0,997, AUC 1,000, score 0,350 a 0,403, 11,6 a 11,8 cm) y GRPO con LFM3-VL-2B (16,7 % en iteracion 1, ref_kl 0,5008 en iteracion 3). Las ablaciones de estabilidad muestran que los valores por defecto de VLM-PPO colapsaron una politica Bar-Lift del 100 % al 0 % (critic_loss 13,5), y que ajustar `baseline_score=0.0`, `lr=5e-6`, `target_kl=0.012`, `critic_warmup=5` e `initial_std=0.05` la restabilizo al 100 %.
 
 ## Capacidades
 
-- Control robótico y generación de acciones en entornos simulados (MuJoCo ALOHA).
-- Modelado de mundo y acción (World-Action Model) con representaciones 3D TPVFormer.
-- Percepción visual egocéntrica derivada del preentrenamiento con vídeo de manos humanas.
-- Aprendizaje por refuerzo con PPO y GRPO guiado por un juez VLM externo.
-- Behavior cloning en simulación como etapa intermedia.
-- Capacidades de visión-lenguaje-acción (VLA) según los tags del repositorio.
-- Soporte de tool calling, agentes multi-paso o capacidades multilingües: no disponible.
+- Generacion de acciones continuas de manipulacion robotica a partir de observaciones visuales y profundidad.
+- Percepcion visual con backbone FastViT-T8 y elevacion espacial 3D mediante tri-planos TPVFormer.
+- Comprension y condicionamiento por lenguaje a traves del tronco LFM3-1.7B con LoRA.
+- Prediccion visual de futuros con MeanFlow DiT a 4 pasos (world-action model).
+- Decodificacion de acciones por flow-matching con 24 pasos de ODE.
+- Soporte de ajuste con refuerzo: PPO y GRPO documentados con configuraciones YAML.
+- Regularizacion de consistencia entre profundidad y accion activada por defecto.
+- Adaptacion por embodiment (ALOHA, G1) mediante LoRA y proyectores.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Vision, audio u otras capacidades especiales: vision si; audio no disponible.
 
 ## Casos de uso
 
-- **Investigación en VLA y WAM:** el repositorio ofrece checkpoints por etapa, configs YAML resueltas y métricas (`fidelity.json`, `results.json`), lo que permite reproducir y comparar pipelines de preentrenamiento, midtraining y RL en robótica simulada.
-- **Behavior cloning en MuJoCo ALOHA:** la etapa 2 proporciona un checkpoint inicializado desde vídeo egocéntrico humano, útil para experimentos de transferencia de priors humanos a manipulación simulada.
-- **Ajuste por refuerzo con jueces VLM:** las etapas 3a y 3b permiten evaluar PPO frente a GRPO usando `LiquidAI/LFM3-VL-2B` como juez de recompensa, un patrón aplicable a otros entornos robóticos.
-- **Generación de rollouts visuales para depuración:** los GIFs por época (`quadrant.gif`, `rollout_model_view.gif`, `rollout_task.gif`) sirven para inspeccionar cualitativamente el comportamiento del policy en cada etapa.
-- **Punto de partida para fine-tuning robótico:** al estar bajo licencia MIT y en formato PyTorch, los checkpoints pueden reutilizarse como inicialización en proyectos de manipulación con distintos simuladores o datasets.
-- **Estudio de representaciones 3D con TPVFormer:** el uso de TPVFormer en un pipeline VLA permite investigar cómo las representaciones tri-perspectiva afectan al control y a la fidelidad del modelo de mundo.
+- Manipulacion bimanual simulada (Carry-Bar): el modelo se usa para aprender una politica bimanual que transporta una barra en MuJoCo, con BC al 95 % y PPO al 100 % en 40 episodios de evaluacion; es adecuado porque la receta incluye checkpoints y configuraciones listas para reproducir el entrenamiento.
+- Tareas de elevacion de barra (Bar-Lift) en ALOHA: se emplea la variante PPO estabilizada para elevar una barra a 11,2 cm con 100 % de exito, util para validar politicas de manipulacion de precision en simulacion antes de transferir a hardware.
+- Transferencia de barra (Bar-Transfer) con evaluacion de progreso: el modelo logra score 0,403 y 11,8 cm de progreso final con 100 % de resolucion, adecuado para tareas de horizonte largo (135 pasos) con metrica de progreso continua.
+- Investigacion en RL para robotica: las ablaciones de PPO y GRPO documentadas permiten estudiar estabilidad de politicas VLA y ajustar hiperparametros como `target_kl`, `initial_std` o `critic_warmup` sin partir de cero.
+- Preentrenamiento egocentrico con video humano: la etapa 1 usa video en streaming para aprender representaciones visuales y de accion antes del midtraining en simulacion, util para proyectos que quieran reutilizar el backbone y el predictor visual MeanFlow.
+- Adaptacion a nuevos robots: la etapa 3 permite finetunear LoRA y proyectores por embodiment (`aloha`, `g1`), de modo que un equipo con un robot distinto puede reutilizar el tronco congelado y adaptar solo una fraccion pequena de parametros.
+- Generacion de datos sinteticos y prediccion visual: la cabeza MeanFlow DiT a 4 pasos puede usarse como world model para predecir observaciones futuras y aumentar datos de entrenamiento en simulacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye métricas internas por etapa (`fidelity.json`, `results.json` en la etapa 3), pero sus valores no aparecen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible en el sentido de MMLU, HumanEval o GSM8K. Los unicos datos de rendimiento son metricas de tareas de robotica en simulacion MuJoCo:
+
+| Tarea | Metrica | BC | PPO | Notas |
+|---|---|---|---|---|
+| Carry-Bar bimanual | Tasa de exito (40 episodios) | 95,0 % | 100,0 % | Score 0,9423 a 0,9548 |
+| Bar-Lift (ALOHA) | Tasa de exito | 100 % (12,9 cm) | 100 % (11,2 cm) | PPO estabilizado |
+| Bar-Transfer (ALOHA) | Judge score / progreso | 0,350 / 11,6 cm | 0,403 / 11,8 cm | Spearman rho 0,997, AUC 1,000, 100 % eval |
+| GRPO (ALOHA + LFM3-VL-2B) | Porcentaje en iteracion 1 | 16,7 % | no aplica | ref_kl 0,5008 en iteracion 3 |
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** no disponible de forma explícita; el repositorio ocupa 11,6 GB, lo que sugiere checkpoints de varios miles de millones de parámetros y requisitos de VRAM en el rango de 24-80 GB según precisión y cuantización.
-- **GPU recomendadas:** no disponibles; por el tamaño del repo, se esperan GPUs de gama alta (A100, H100) para entrenamiento y GPUs de 24 GB o superiores para inferencia.
-- **Consumer GPU:** no confirmado; probablemente viable en RTX 4090 (24 GB) con cuantización o carga en fp16 si el checkpoint cabe en memoria.
-- **Opciones de despliegue:** el README documenta entrenamiento con `make pretrain`, `make midtrain`, `make vlm-ppo-small` y `make vlm-grpo-small`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput:** no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 1.798,80 M de parametros totales, una inferencia en FP16 rondaria los 3,6 GB solo de pesos, mas activaciones y buffers de las cabezas de difusion; en cuantizacion de 8 bits bajaria a unos 1,8 GB y en 4 bits a unos 0,9 GB, pero son estimaciones no confirmadas por el autor.
+- GPU recomendadas: no disponible. Por tamano, cabria en GPUs consumer de gama alta (RTX 4090, 24 GB) en FP16, y en GPUs de datacenter (A100, H100) para entrenamiento con PPO/GRPO, que requiere memoria para rollouts y criticos.
+- Cabe en consumer GPU: previsiblemente si en RTX 4090 y similares para inferencia; el entrenamiento con RL no esta confirmado en consumer.
+- Opciones de despliegue: no disponible. La model card menciona comandos `make pretrain`, `make midtrain`, `make finetune`, `make vlm-ppo-solve`, `make vlm-grpo-small` y scripts `hale-wam-bimanual` y `hale-wam-vlm-ppo`, pero no se detallan servidores de inferencia como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con alternativas concretas (parámetros, contexto, benchmarks o licencia de modelos comparables no están publicados). El modelo pertenece a la categoría de pipelines VLA/WAM para robótica simulada, donde alternativas habituales incluyen familias como OpenVLA, Octo o RT-2, pero no hay datos en la información proporcionada para comparar de forma rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HALE-WAM TPVFormer | 1.798,80 M (328,97 M entrenables) | no disponible | VLA + world-action model para robotica | MIT | Hugging Face y GitHub |
+| LiquidAI/LFM3-1.7B-Base | 1.747,01 M | no disponible | Modelo de lenguaje base | no disponible | Usado como tronco |
+| SigLIP-base-patch16-224 | 92,88 M | no disponible | Backbone vision-lenguaje | no disponible | Sustituido por FastViT-T8 en este modelo |
+| LFM3-VL-2B | no disponible | no disponible | Modelo vision-lenguaje | no disponible | Usado en la variante GRPO |
+
+No se dispone de datos de benchmarks comparativos con otros modelos VLA de robotica en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Ausencia de model card convencional:** no se publican parámetros, contexto, idiomas, cuantizaciones ni benchmarks, lo que dificulta evaluar el modelo antes de descargarlo.
-- **Entrenamiento exclusivamente en simulación:** las etapas 2 y 3 se realizan en MuJoCo ALOHA; no hay evidencia de transferencia a robots reales.
-- **Dependencia de un juez VLM externo:** el postentrenamiento con PPO y GRPO depende de `LiquidAI/LFM3-VL-2B` como juez de recompensa, lo que introduce sesgos y limitaciones heredadas de ese modelo.
-- **Riesgo de sobreajuste al simulador:** el behavior cloning y el RL en un único entorno simulado pueden degradar el rendimiento fuera de la distribución de entrenamiento.
-- **Licencia MIT:** permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar las licencias de los datasets (`jesbu1/egodex_rfm`) y del juez VLM.
-- **Repositorio con 0 descargas y 0 likes:** no hay evidencia comunitaria de validación ni reportes de terceros.
-- **Tamaño del repo (11,6 GB):** requiere espacio en disco y ancho de banda considerables para su descarga y uso.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; al ser un modelo de accion y prediccion visual, el riesgo relevante es la generacion de acciones fisicamente inconsistentes, mitigado parcialmente por el regularizador `depth_action_consistency_enabled`.
+- Limitaciones de contexto o idioma: no se declara longitud de contexto ni idiomas soportados; el condicionamiento por lenguaje depende del tronco LFM3-1.7B.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con obligacion de incluir el aviso de copyright y la licencia.
+- Caveats para produccion: el modelo esta orientado a simulacion (MuJoCo, ALOHA) y no se documenta validacion en hardware real; las metricas de exito provienen de evaluaciones en simulacion con 40 episodios o menos; el repositorio pesa 11,8 GB y contiene checkpoints multi-etapa y visualizaciones, no solo pesos de inferencia; no se detalla el formato de pesos ni opciones de cuantizacion; las ablaciones muestran que hiperparametros de PPO mal ajustados pueden colapsar una politica funcional al 0 %.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face, por lo que no hay evidencia comunitaria de uso en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/naveenkumarbasaanitha/hale-wam-tpvformer
-- Dataset de preentrenamiento citado: `jesbu1/egodex_rfm` (referenciado en la model card, sin URL directa proporcionada)
-- Juez de recompensa citado: `LiquidAI/LFM3-VL-2B` (referenciado en la model card, sin URL directa proporcionada)
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.
+- GitHub: https://github.com/basaanithanaveenkumar/HALE-WAM
+- Pagina del proyecto: https://basaanithanaveenkumar.github.io/HALE-WAM/
+- Blog con la receta de tres etapas de RL: https://basaanithanaveenkumar.github.io/HALE-WAM/blog/three-stage-rl-recipe/

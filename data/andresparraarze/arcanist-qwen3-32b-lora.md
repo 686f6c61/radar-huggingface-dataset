@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Arcanist es un adaptador LoRA sobre Qwen3-32B especializado en ingeniería de hardware, concretamente en el flujo de trabajo de KiCad y EDA: captura de esquemáticos, diseno de PCB, huellas y simbolos, verificaciones ERC/DRC, listas de materiales (BOM), scripting Python de KiCad y salidas de fabricacion (Gerber, taladro, pick-and-place). Lo desarrolla Andres Parra Arze y es el modelo que hay detras de la herramienta "Vibe Engineer". Se publica como adaptador PEFT de rango 64 sobre todas las proyecciones de atencion y MLP, entrenado con QLoRA sobre la version bnb-4bit de Qwen3-32B.
+Arcanist-Qwen3-32B-LoRA es un adaptador LoRA de PEFT desarrollado por Andres Parra Arze que especializa el modelo base Qwen3-32B en ingenieria de hardware, concretamente en el flujo de trabajo EDA con KiCad: captura de esquematicos, diseno de PCB, huellas y simbolos, verificacion ERC/DRC, listas de materiales (BOM), scripting en Python para KiCad y generacion de salidas de fabricacion (Gerber, taladro, pick-and-place). El adaptador se entrena sobre una cuantizacion de 4 bits del base (unsloth/Qwen3-32B-bnb-4bit) con el dataset bilingue Ailiance-fr/mascarade-kicad-dataset.
 
-El modelo base, Qwen3-32B, es un transformer decoder-only de 32.800 millones de parametros con soporte nativo de 32.768 tokens de contexto y modo de razonamiento explicito (etiquetas think). El adaptador se entreno sobre secuencias de 4.096 tokens con el dataset bilingue FR/EN Ailiance-fr/mascarade-kicad-dataset.
+El repositorio contiene unicamente el adaptador (2,1 GB en bf16), no los pesos completos del modelo. El autor publica ademas una version GGUF Q4_K_M de 19,8 GB y una distribucion en Ollama para inferencia local directa. Con rango LoRA 64 sobre todas las proyecciones de atencion y MLP, el adaptador anade aproximadamente 32,8B de parametros base mas los pesos LoRA incrementales.
 
-Su relevancia radica en la especializacion vertical: en lugar de competir en capacidades generales, ofrece conocimiento de dominio en un area (diseno electronico asistido) donde los LLM generalistas suelen producir salidas sintacticamente invalidas en formato S-expression de KiCad. Se distribuye en tres formatos (LoRA bf16, GGUF Q4_K_M y paquete Ollama) para facilitar tanto el despliegue local como el ajuste posterior.
+Su relevancia radica en que cubre un nicho poco atendido por los LLM generalistas: la asistencia tecnica verificable en diseno electronico y EDA, con capacidad de emitir ficheros KiCad en formato S-expression valido y de seguir estandares IPC. Es un caso de uso de fine-tuning de bajo coste (QLoRA) sobre un modelo de 32B para una vertical de ingenieria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal (Qwen3-32B) con adaptador LoRA |
-| Parametros totales | 32.800 millones (base) + LoRA rango 64 en proyecciones de atencion y MLP |
+| Arquitectura | Transformer causal decoder-only (base Qwen3-32B) + adaptador LoRA |
+| Parametros totales | 32,8B en el modelo base; adaptador LoRA de rango 64 sobre todas las proyecciones de atencion y MLP |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens de entrenamiento; 32.768 nativos del modelo base |
-| Tipos de cuantizacion | bnb-4bit (base de entrenamiento), GGUF Q4_K_M (distribucion), bf16 (adaptador) |
+| Longitud de contexto | Entrenado con secuencias de 4.096 tokens; el base soporta 32.768 de forma nativa |
+| Tipos de cuantizacion | LoRA en bf16 (PEFT); base entrenado contra bnb-4bit; GGUF Q4_K_M publicado aparte |
 | Idiomas soportados | Ingles y frances (dataset de entrenamiento bilingue FR/EN) |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | safetensors (PEFT LoRA), GGUF Q4_K_M |
+| Formato de pesos | PEFT/safetensors (adaptador); GGUF Q4_K_M en el repo hermano; Ollama |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-32B, un transformer decoder-only causal con atencion completa y modo de razonamiento opcional. El ajuste es un QLoRA: la base se carga cuantizada a 4 bits (unsloth/Qwen3-32B-bnb-4bit) y se entrenan adaptadores LoRA de rango 64 sobre todas las proyecciones de atencion y MLP. El entrenamiento uso secuencias de 4.096 tokens, por debajo de la ventana nativa de 32.768 del base, lo que implica que el adaptador no fue expuesto a contextos largos durante el ajuste.
+El modelo es un adaptador LoRA de rango 64 aplicado sobre todas las proyecciones de atencion y MLP del Qwen3-32B, un transformer causal decoder-only de 32,8B de parametros. El adaptador se entrena con QLoRA (base cuantizado en 4 bits mediante bitsandbytes, segun el repositorio unsloth/Qwen3-32B-bnb-4bit) usando la libreria Unsloth. El entrenamiento se realizo sobre el dataset Ailiance-fr/mascarade-kicad-dataset, de caracter bilingue frances/ingles y centrado en el dominio KiCad y EDA.
 
-El dataset de entrenamiento es Ailiance-fr/mascarade-kicad-dataset, bilingue frances/ingles, orientado a conversaciones sobre KiCad y flujo EDA. No se detalla en la informacion disponible el numero total de tokens, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO. La model card menciona que el modelo genera archivos KiCad en formato S-expression valido, lo que sugiere un componente de datos orientado a la generacion estructurada.
+La longitud de secuencia usada en entrenamiento es de 4.096 tokens, inferior a los 32.768 que soporta el base de forma nativa, lo que implica que el adaptador esta optimizado para intercambios de contexto medio. El adaptador se distribuye en formato PEFT para su uso con Transformers, vLLM (servido multi-LoRA) y para continuar el fine-tuning. El autor publica tambien una version GGUF Q4_K_M y una entrada en Ollama para inferencia local sin necesidad de montar el stack de PEFT.
 
 ## Capacidades
 
-- Generacion de texto conversacional especializada en ingenieria de hardware y flujo EDA.
-- Captura de esquematicos, diseno de PCB, definicion de huellas (footprints) y simbolos de componentes.
-- Explicacion y aplicacion de verificaciones ERC (Electrical Rules Check) y DRC (Design Rules Check).
-- Generacion de archivos KiCad en formato S-expression valido.
-- Scripting Python para la API de KiCad.
-- Generacion y gestion de BOM (listas de materiales).
-- Produccion de salidas de fabricacion: Gerber, archivos de taladro y pick-and-place.
-- Seleccion de componentes y cumplimiento de estandares IPC.
-- Soporte de modo de razonamiento del modelo base (etiquetas think), desactivable en la plantilla de chat mediante `enable_thinking=False`.
-- Capacidades multilingues limitadas a ingles y frances.
-- No se documenta soporte de tool calling, function calling ni vision en la informacion disponible.
+- Generacion de texto tecnico en el dominio de ingenieria de hardware y electronica.
+- Asistencia en captura de esquematicos y diseno de PCB en KiCad.
+- Creacion y edicion de huellas (footprints) y simbolos de componentes.
+- Razonamiento sobre verificacion electrica (ERC) y de reglas de diseno (DRC).
+- Generacion de listas de materiales (BOM) y salidas de fabricacion: Gerber, taladro y pick-and-place.
+- Generacion de scripting en Python para KiCad.
+- Emision de ficheros KiCad en formato S-expression valido.
+- Seguimiento de estandares IPC en las recomendaciones de diseno.
+- Conversacion multi-turno en ingles y frances.
+- Soporte de modo de razonamiento del base Qwen3 (etiquetas think), desactivable en la llamada de generacion (`enable_thinking=False`).
+- Integracion con Transformers, PEFT, Unsloth, vLLM (multi-LoRA) y Ollama.
+- No se documenta soporte de tool calling ni de capacidades de vision o audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia en captura de esquematicos: el modelo puede responder preguntas sobre conexionado, seleccion de pines y convenciones de simbolos, y generar fragmentos S-expression que se importan directamente en KiCad.
-- Revision de reglas electricas y de diseno: dado un listado de errores ERC/DRC, el modelo explica la causa probable y propone correcciones concretas sobre el esquematico o el layout.
-- Automatizacion de scripting KiCad: generacion de scripts Python que manipulan la API de KiCad para tareas repetitivas como renombrar nets, mover componentes o exportar capas.
-- Generacion de BOM y documentacion de fabricacion: a partir de una descripcion del circuito, produce listas de materiales estructuradas y notas para el fabricante.
-- Preparacion de salidas de fabricacion: ayuda a configurar y validar la exportacion de Gerber, taladro y pick-and-place, explicando parametros y errores comunes.
-- Formacion y soporte a ingenieros noveles: conversaciones multi-turno sobre diferencias entre ERC y DRC, convenciones IPC o flujo de trabajo en KiCad 9, con contexto de 4.096 tokens suficiente para intercambios tecnicos acotados.
-- Integracion en herramientas tipo "Vibe Engineer": el modelo sirve como motor conversacional de un asistente de diseno electronico, desplegable via Ollama o vLLM multi-LoRA.
+- Revision de esquematicos y deteccion de errores ERC: el modelo puede analizar descripciones de conectividad y senalar problemas tipicos de verificacion electrica, aprovechando su especializacion en el flujo ERC/DRC de KiCad.
+- Generacion de huellas y simbolos de componentes: a partir de una descripcion de encapsulado y patillaje, el modelo produce definiciones de footprint o symbol en S-expression para importar en KiCad.
+- Automatizacion de scripting KiCad: el modelo escribe scripts en Python para tareas repetitivas como renombrado de redes, generacion de BOM o exportacion de salidas de fabricacion.
+- Asistencia en diseno de PCB y reglas de diseno: guia sobre apilamiento de capas, anchos de pista, separaciones y cumplimiento de reglas DRC, con referencias a estandares IPC.
+- Preparacion de paquetes de fabricacion: ayuda a generar y validar Gerber, ficheros de taladro y pick-and-place antes de enviar a fabricacion.
+- Documentacion tecnica y BOM: redaccion de notas de diseno y listas de materiales a partir de componentes y parametros indicados por el usuario.
+- Chat de soporte tecnico bilingue (EN/FR): atencion a dudas de ingenieros o tecnicos en ingles y frances dentro del dominio electronico.
+- Servido multi-LoRA en produccion: al ser un adaptador PEFT, puede convivirse en vLLM junto al base Qwen3-32B y otros adaptadores, compartiendo el peso del modelo base entre varias especializaciones.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El unico dato de rendimiento medido que aporta la model card es de throughput en inferencia: aproximadamente 69 tokens/s con GGUF Q4_K_M en una unica RTX 5090 a 8k de contexto.
+El unico dato de rendimiento medido que aparece en la model card es de inferencia: aproximadamente 69 tokens/s con la version GGUF Q4_K_M a 8k de contexto sobre una RTX 5090.
 
 ## Requisitos de hardware
 
-- VRAM con Transformers, base 4-bit + adaptador: aproximadamente 22 GB mas la cache KV (requiere bitsandbytes).
-- VRAM con Transformers, base bf16 + adaptador: aproximadamente 66 GB mas cache KV; requiere multiples GPU o una tarjeta de 80 GB.
-- GGUF Q4_K_M via llama.cpp u Ollama: aproximadamente 20 GB a 8k de contexto.
-- Cabe en GPU de consumo: si, con la cuantizacion Q4_K_M (unos 20 GB), en tarjetas de 24 GB o mas como RTX 4090 o RTX 5090.
-- Opciones de despliegue: Transformers + PEFT, Unsloth, vLLM con `--enable-lora` para servicio multi-LoRA, llama.cpp, LM Studio y Ollama (`ollama run andresparraarze/arcanist`).
-- Throughput medido: aproximadamente 69 tokens/s en RTX 5090 con Q4_K_M a 8k de contexto.
-- Latencia: no disponible.
+- Transformers con base en 4 bits + adaptador: aproximadamente 22 GB de VRAM mas la cache KV; requiere bitsandbytes.
+- Transformers con base en bf16 + adaptador: aproximadamente 66 GB de VRAM mas cache KV; calidad maxima, requiere multi-GPU o una tarjeta de 80 GB.
+- GGUF Q4_K_M (llama.cpp / Ollama): aproximadamente 20 GB a 8k de contexto.
+- GPU recomendadas: A100 80 GB o H100 para bf16; RTX 5090 (24 GB) o similar para la version GGUF Q4_K_M; en consumer GPU de 24 GB cabe la cuantizacion Q4_K_M.
+- Opciones de despliegue: Transformers + PEFT, Unsloth, vLLM con `--enable-lora` (servido multi-LoRA), llama.cpp, Ollama (`ollama run andresparraarze/arcanist`) y LM Studio.
+- Throughput medido: aproximadamente 69 tokens/s con GGUF Q4_K_M a 8k de contexto en una RTX 5090. No se dispone de datos de latencia para las configuraciones en bf16 o 4 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Distribucion |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arcanist-Qwen3-32B (este) | 32.8B + LoRA r64 | 4.096 entrenamiento / 32.768 base | KiCad y EDA | CC-BY-SA-4.0 | LoRA, GGUF, Ollama |
-| Qwen3-32B (base) | 32.8B | 32.768 nativos | Generalista | Apache-2.0 (segun el modelo base) | safetensors, GGUF |
-| Modelos generalistas de ~30B | ~30B | variable | Generalista | variable | variable |
+| Arcanist-Qwen3-32B-LoRA | 32,8B base + LoRA r64 | 4.096 en entrenamiento; 32.768 nativo del base | KiCad / EDA / electronica | CC-BY-SA-4.0 | LoRA PEFT, GGUF Q4_K_M, Ollama |
+| Qwen3-32B (base) | 32,8B | 32.768 | Generalista | Apache 2.0 (segun el base) | Hugging Face |
+| Qwen3-32B-GGUF cuantizado | 32,8B | 32.768 | Generalista | Apache 2.0 (segun el base) | Hugging Face, Ollama |
 
-La ventaja del adaptador es la especializacion en un dominio tecnico con formato estructurado; su coste es una licencia mas restrictiva (CC-BY-SA-4.0 frente a la del base) y un contexto de entrenamiento reducido. No se dispone de datos de benchmarks que permitan comparar su rendimiento en tareas EDA frente al modelo base u otras alternativas.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de Arcanist frente a otros modelos especializados en EDA, por lo que la comparativa se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse con un dataset bilingue FR/EN, el comportamiento fuera de esos idiomas puede degradarse.
-- Riesgo de alucinacion: relevante en un dominio tecnico donde una huella o un net mal generado puede producir un PCB defectuoso; las salidas deben validarse siempre en KiCad antes de fabricar.
-- Contexto de entrenamiento limitado a 4.096 tokens, inferior a la ventana nativa del base; los contextos largos no fueron vistos durante el ajuste.
-- Idiomas: solo ingles y frances; el castellano no esta cubierto por el entrenamiento.
-- Licencia CC-BY-SA-4.0: impone atribucion y compartir igual, lo que puede ser incompatible con uso comercial propietario; revisar los terminos antes de integrar en producto.
-- Es un adaptador LoRA, no un modelo completo: requiere cargar Qwen3-32B, con el coste de VRAM asociado.
-- No se documenta soporte de tool calling, function calling ni vision; no asumir estas capacidades.
-- El modelo se publica como v1 (mayo de 2026) con muy pocas descargas y likes, por lo que la validacion comunitaria es practicamente inexistente.
+- El adaptador esta entrenado sobre secuencias de 4.096 tokens; usarlo con contextos mucho mayores puede degradar la calidad respecto al base.
+- El dominio de especializacion es estrecho (KiCad/EDA) y el dataset de entrenamiento es bilingue FR/EN, por lo que el rendimiento en castellano no esta documentado.
+- La licencia CC-BY-SA-4.0 es copyleft y exige atribucion y compartir igual; conviene revisar las implicaciones antes de uso comercial en productos derivados.
+- Al ser un adaptador LoRA, requiere cargar el modelo base Qwen3-32B completo; no es un modelo autonomo.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad frente al base ni frente a modelos generalistas en tareas de EDA.
+- Riesgo de alucinacion en detalles tecnicos concretos (valores de componentes, reglas IPC, sintaxis de ficheros KiCad): se recomienda validar las salidas en KiCad antes de usarlas en produccion.
+- El modelo se entrena contra una cuantizacion de 4 bits del base; el comportamiento en bf16 completo puede diferir ligeramente.
+- No se documenta soporte de tool calling ni de capacidades multimodales.
 
 ## Enlaces
 
-- Hugging Face (adaptador LoRA): https://huggingface.co/andresparraarze/Arcanist-Qwen3-32B-LoRA
-- GGUF: https://huggingface.co/andresparraarze/Arcanist-Qwen3-32B-GGUF
+- Repositorio LoRA en Hugging Face: https://huggingface.co/andresparraarze/Arcanist-Qwen3-32B-LoRA
+- Version GGUF: https://huggingface.co/andresparraarze/Arcanist-Qwen3-32B-GGUF
 - Ollama: https://ollama.com/andresparraarze/arcanist
 - Modelo base Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B
-- Base cuantizada de entrenamiento: https://huggingface.co/unsloth/Qwen3-32B-bnb-4bit
-- Dataset: https://huggingface.co/datasets/Ailiance-fr/mascarade-kicad-dataset
-- Paper de referencia (arXiv 2505.09388): https://arxiv.org/abs/2505.09388
+- Base cuantizado usado en entrenamiento: https://huggingface.co/unsloth/Qwen3-32B-bnb-4bit
+- Dataset de entrenamiento: https://huggingface.co/datasets/Ailiance-fr/mascarade-kicad-dataset
+- Paper referenciado (arXiv 2505.09388): https://arxiv.org/abs/2505.09388
 - Licencia: https://huggingface.co/andresparraarze/Arcanist-Qwen3-32B-LoRA/blob/main/LICENSE

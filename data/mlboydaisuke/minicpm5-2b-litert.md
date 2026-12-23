@@ -2,103 +2,98 @@
 
 ## Resumen
 
-MiniCPM5-2B-LiteRT es la conversión al formato LiteRT-LM (`.litertlm`) del modelo MiniCPM5-2B de OpenBMB, realizada por el usuario mlboydaisuke. El modelo original es un transformer denso de 2.500 millones de parámetros con capacidad de razonamiento híbrido: un mismo checkpoint puede responder directamente o elaborar una cadena de razonamiento interna delimitada por ``, controlable mediante el interruptor `enable_thinking` de su plantilla de chat. Esta conversión empaqueta los pesos en cuantización int4 e int8 para inferencia en dispositivo (on-device) con el runtime LiteRT-LM de Google.
+MiniCPM5-2B-LiteRT es la conversion al formato LiteRT-LM (`.litertlm`) del modelo openbmb/MiniCPM5-2B, un modelo denso de 2.500 millones de parametros desarrollado por OpenBMB y publicado en septiembre de 2026. La conversion la mantiene el usuario mlboydaisuke y esta pensada para inferencia on-device con el runtime LiteRT-LM de Google, orientado a dispositivos edge como telefonos moviles (Android e iOS), Mac con Apple Silicon y equipos de escritorio.
 
-La relevancia de esta ficha radica en que traslada un modelo de razonamiento de 2,5B al ecosistema LiteRT-LM, pensado para ejecución local en móviles, portátiles y GPUs de consumo. El repositorio incluye dos variantes: un fichero int4 de 1,55 GB orientado a teléfonos y un fichero int8 de 2,60 GB pensado para razonamiento que debe completarse. La model card documenta con detalle el impacto de la cuantización en la calidad del razonamiento, algo poco habitual y de gran valor práctico.
+El modelo base es un transformer denso de 42 capas con hidden size 2048, atencion GQA 16:2, embeddings no atados de 130.000 tokens y una ventana de contexto nativa de 131.000 tokens. Su rasgo distintivo es el razonamiento hibrido: un unico checkpoint puede responder directamente o razonar internamente antes de contestar, controlado mediante el interruptor `enable_thinking` de la plantilla de chat.
 
-El modelo base fue publicado en septiembre de 2026 y esta conversión se actualizó por última vez en noviembre de 2026. Requiere litert-lm ≥ 0.18.0 desde el reempaquetado del 13 de octubre de 2026. La licencia es Apache 2.0 tanto en el modelo base como en la conversión.
+La relevancia de esta ficha radica en que demuestra que un modelo de razonamiento de 2.5B puede ejecutarse cuantizado en un telefono con aceleracion GPU completa (delegacion OpenCL sin operaciones rechazadas en Snapdragon SM8850) manteniendo una precision competitiva en tareas de matematicas (91 % en GSM8K con int8). El repo ocupa 12,5 GB e incluye dos variantes cuantizadas: int4 (1,55 GB) e int8 (2,60 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con razonamiento híbrido (42 capas, hidden 2048, GQA 16:2, embeddings no atados de 130k vocabulario) |
-| Parametros totales | 2,5B (2.500 millones) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens nativos |
-| Tipos de cuantizacion | int4 blockwise-32 + OCTAV en lineales con embedding int8; int8 dinámico en lineales y embedding con activaciones fp32 declaradas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso, 42 capas, hidden 2048, GQA 16:2, embeddings no atados (130k vocab) |
+| Parametros totales | 2.500 millones (2.5B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 131.000 tokens (nativa) |
+| Tipos de cuantizacion | int4 blockwise-32 + OCTAV en lineales, int8 embedding (1,55 GB); int8 dinamico en lineales y embedding con activaciones fp32 declaradas (2,60 GB) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base en safetensors/PyTorch |
+| Formato de pesos | LiteRT-LM (`.litertlm`); modelo base en PyTorch/bf16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM5-2B es un transformer denso de 42 capas con dimensión oculta 2048, atención con grouped-query attention en proporción 16:2 y embeddings de vocabulario de 130.000 tokens no atados a la capa de salida. Su rasgo distintivo es el razonamiento híbrido: la plantilla de chat incluye un interruptor `enable_thinking` que decide si el modelo responde directamente o genera primero una cadena de razonamiento en un canal `thought` separado. La conversión a LiteRT-LM preserva la plantilla `chat_template.jinja` original de forma literal, declara el canal `thought` y expone el interruptor `enable_thinking` desde el runtime.
+El modelo base MiniCPM5-2B de OpenBMB es un transformer denso de 42 capas con dimension oculta de 2048, atencion con query grouping 16:2 (GQA) y embeddings de 130.000 tokens no atados a la capa de salida. La ventana de contexto nativa alcanza los 131.000 tokens. La innovacion principal es el modo de razonamiento hibrido: la plantilla de chat `chat_template.jinja` expone un interruptor `enable_thinking` que decide si el modelo responde de forma directa o genera una cadena de razonamiento en un canal `thought` antes de emitir la respuesta final. El runtime LiteRT-LM separa ese canal del texto emitido al usuario.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La conversión emplea dos recetas de cuantización: int4 con cuantización blockwise de tamaño 32 y OCTAV en capas lineales más embedding int8 (1,55 GB), e int8 dinámico en lineales y embedding con activaciones fp32 declaradas (2,60 GB). El reempaquetado del 13 de octubre de 2026 adoptó los metadatos y la plantilla oficiales de `models/minicpm5` de LiteRT-LM, habilitando el paso de `tools` y el parseo de llamadas a herramientas en litert-lm 0.18.0.
+La conversion a LiteRT-LM conserva la plantilla de chat original verbatim, declara el canal `thought` y expone el interruptor `enable_thinking` desde el runtime. Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La conversion requiere litert-lm >= 0.18.0 desde el re-empaquetado del 13 de octubre de 2026; en versiones 0.17.x el turno de usuario se renderiza vacio y el paso de `tools` fallaba con un error de argumentos. El re-empaquetado de esa fecha solo modifico metadatos y plantilla: pesos, tokenizador y grafo son identicos byte a byte.
 
 ## Capacidades
 
-- Generación de texto con razonamiento híbrido: respuesta directa o cadena de razonamiento interna en `` controlada por `enable_thinking`.
-- Razonamiento matemático de varios pasos (evaluado en GSM8K).
-- Soporte de tool calling / function calling: el paso de `tools` funciona desde el reempaquetado de octubre de 2026 en litert-lm 0.18.0.
-- Conversaciones multiturno: se verifican conversaciones de tres turnos con retención de nombre y ciudad en los tres modos de razonamiento.
-- Separación del razonamiento y la respuesta final: el runtime emite el pensamiento por el canal `thought` (`[thought] … [/thought]`) y solo la respuesta final en el texto transmitido.
-- Inferencia en dispositivo con delegación completa en GPU móvil (OpenCL) y en GPU de escritorio (Metal).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documenta soporte de visión, audio ni otras modalidades.
+- Generacion de texto en modo directo o con razonamiento interno (modo thinking) seleccionable mediante `enable_thinking`.
+- Razonamiento matematico: 92 % en GSM8K con el modelo bf16 sin thinking y 91 % con la variante int8 en CPU.
+- Soporte de tool calling y function calling: el paso de `tools` funciona desde el re-empaquetado de octubre de 2026 y la llamada a herramienta se parsea en litert-lm 0.18.0.
+- Conversaciones multi-turno: verificado en conversaciones de tres turnos con recuperacion correcta de nombre y ciudad bajo los tres modos de thinking.
+- Inferencia on-device con separacion del canal de razonamiento (`[thought] ... [/thought]`) en el runtime.
+- Ejecucion en CPU y GPU (Metal en Apple Silicon, OpenCL con delegacion completa en Adreno/Snapdragon).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes locales en teléfono: el fichero int4 de 1,55 GB se ejecuta en GPU y CPU de dispositivos Android (verificado en Galaxy S26 con delegación OpenCL completa) e iOS (iPhone 17 Pro con Metal y CPU), permitiendo asistentes sin conexión con contexto de 131k tokens.
-- Razonamiento matemático en el dispositivo: con el fichero int8 y pensamiento activado, el modelo completa cadenas de razonamiento en 9 de cada 10 preguntas GSM8K con cadenas de ~3.200 caracteres, adecuado para tutores o calculadoras razonadas offline.
-- Respuestas rápidas de baja latencia: con int4 y pensamiento desactivado se obtiene un 86-87 % en GSM8K y decodificación GPU más rápida, útil para autocompletado o clasificación en el borde.
-- Agentes con herramientas en local: el soporte de `tools` en litert-lm 0.18.0 permite integrar el modelo en flujos de function calling sin salir del dispositivo, por ejemplo para consultar APIs locales o bases de datos embebidas.
-- Conversaciones multiturno con memoria de contexto: la retención verificada de datos en conversaciones de tres turnos lo hace apto para chatbots de atención al cliente en dispositivos con historial corto.
-- Aplicaciones de escritorio y Android con razonamiento completo: el fichero int8 (2,33 GB en su sección principal de pesos) supera el límite de mmap de sección única de apps iOS con entitlements por defecto, por lo que se orienta a builds de escritorio y Android donde el razonamiento debe terminar.
-- Procesamiento de documentos largos en el borde: la ventana nativa de 131k tokens permite resumir o extraer información de documentos extensos en hardware local.
+- Asistente de razonamiento en telefono movil: con la variante int4 (1,55 GB) el modelo cabe en un dispositivo Android o iOS y responde con thinking desactivado o cadenas cortas; util para consultas directas sin depender de la nube.
+- Resolucion de problemas matematicos en edge: la variante int8 alcanza 91 % en GSM8K en CPU, adecuada para aplicaciones educativas o de calculo asistido que requieran razonamiento completo sin conexion.
+- Agentes con tool calling en dispositivos: el runtime parsea llamadas a herramientas cuando se pasan `tools`, lo que permite integrar el modelo en flujos agenticos locales (calendario, busqueda local, automatizacion) sin servidor.
+- Chat multi-turno con memoria de contexto: la ventana de 131.000 tokens y la consistencia del historial en la plantilla permiten conversaciones largas con recuperacion de datos previos, verificado en pruebas de tres turnos.
+- Prototipado de aplicaciones edge con LiteRT-LM: el formato `.litertlm` y el runtime de Google simplifican el despliegue en Android, iOS y macOS con un unico artefacto y backend CPU/GPU seleccionable.
+- Evaluacion de cuantizacion en produccion: la ficha documenta diferencias medibles entre int4 e int8 (precision en GSM8K, longitud y cierre de cadenas de razonamiento), lo que sirve como referencia para decidir el compromiso tamano/precision en despliegues reales.
+- Inferencia en equipos de escritorio con Apple Silicon: la variante int8 (2,60 GB) supera el limite de mmap de seccion unica de apps iOS con entitlement por defecto, por lo que es la opcion para builds de escritorio o Android con razonamiento completo.
 
 ## Benchmarks y rendimiento
 
-Resultados de GSM8K (primeras 100 preguntas del test, greedy, prompt de cadena de pensamiento 0-shot, pensamiento desactivado, máximo 2048 tokens nuevos, mismo prompt y extracción en todas las filas):
+GSM8K (primeras 100 preguntas de test, greedy, prompt 0-shot chain-of-thought, thinking desactivado, max 2048 tokens nuevos, mismo prompt y extraccion en todas las filas):
 
 | Configuracion | GSM8K |
 |---|---|
-| bf16 PyTorch (MPS), plantilla original | 92 % |
+| bf16 PyTorch (MPS), plantilla upstream | 92 % |
 | int8, CPU | 91 % |
 | int4, CPU | 86 % |
 | int4, GPU (Metal) | 87 % |
 
-Prueba de sanidad de 8 preguntas (Apple M4 Max): ambos ficheros obtienen 8/8 en CPU y GPU; el modelo bf16 PyTorch obtiene 8/8 con pensamiento activado o libre y 6/8 con pensamiento forzado a desactivado.
+Prueba de cordura de 8 preguntas (Apple M4 Max, CPU y GPU): ambos ficheros 8/8; bf16 PyTorch 8/8 con thinking activado o por defecto, y 6/8 con thinking forzado a desactivado. En iPhone 17 Pro, int4 obtiene 7/8 en Metal GPU (init 5,7 s) y 7/8 en CPU (init 2,2 s); el fallo es la pregunta de rima, misma respuesta que da bf16 sin thinking. En Galaxy S26 (Snapdragon SM8850, Adreno) ambos ficheros generan correctamente con delegacion OpenCL completa (1873/1873 nodos, cero operaciones rechazadas).
 
-Modo de razonamiento (10 preguntas GSM8K, pensamiento activado, presupuesto de 3584 tokens): el modelo bf16 cierra el razonamiento en 9/10 con cadenas de ~3.000 caracteres; int8 reproduce 9/10 con mediana de ~3.200 caracteres en CPU; int4 cierra 0/10 en CPU con mediana de ~13.700 caracteres. En GPU Metal con activaciones fp16 por defecto, el mismo fichero int4 cerró 10/10 con cadenas de ~8.000 caracteres, atribuido al redondeo fp16 y no a una propiedad fiable.
-
-Rendimiento en dispositivo: Galaxy S26 (Snapdragon SM8850, Adreno) con delegación OpenCL completa, 1873/1873 nodos en cada firma de prefill y decode, cero operaciones rechazadas. iPhone 17 Pro: int4 obtiene 7/8 en GPU Metal (inicialización 5,7 s) y 7/8 en CPU (inicialización 2,2 s); el fallo es la línea de rima del prompt compuesto, respondida "green", la misma respuesta que da el modelo bf16 con pensamiento desactivado.
+Modo thinking (10 preguntas GSM8K, presupuesto de 3584 tokens): bf16 cierra el razonamiento en 9/10 con cadenas de ~3.000 caracteres; int8 reproduce 9/10 con mediana de ~3.200 caracteres en CPU; int4 cierra 0/10 en CPU con mediana de ~13.700 caracteres (agota el presupuesto re-verificando). En Metal GPU con activaciones fp16 por defecto, int4 cerro 10/10 con cadenas de ~8.000 caracteres, atribuido al redondeo fp16 y no a una propiedad fiable.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: int4 ocupa 1,55 GB en disco; int8 ocupa 2,60 GB, con una sección principal de pesos de 2,33 GB.
-- GPU de escritorio: verificada en Apple M4 Max con backend Metal (CPU y GPU).
-- GPU móvil: verificada en Galaxy S26 (Adreno, OpenCL) e iPhone 17 Pro (Metal).
-- Cabe en GPU de consumo: el fichero int4 es apto para teléfonos y equipos de gama media; el int8 requiere escritorio o Android por superar el límite de mmap de sección única de apps iOS con entitlements por defecto.
-- Opciones de despliegue: runtime LiteRT-LM (litert-lm ≥ 0.18.0), instalable con `pip install litert-lm` o `uv tool install litert-lm`; ejecución con `litert-lm run --from-huggingface-repo=mlboydaisuke/MiniCPM5-2B-LiteRT <fichero> --backend gpu|cpu`.
-- Latencia: inicialización de 5,7 s en GPU Metal y 2,2 s en CPU en iPhone 17 Pro; no se publican cifras de throughput (tokens/s) en la información disponible.
-- El reempaquetado del 13 de octubre de 2026 cambió el tipo de modelo y con él los valores por defecto del ejecutor GPU del runtime (allow_src_quantized_fc_conv_ops activado, hint_waiting_for_completion de OpenCL desactivado, kernel batch size sin definir); las filas de GPU móvil se midieron con los ficheros anteriores y no se han vuelto a ejecutar.
+- VRAM/RAM para inferencia: int4 ocupa 1,55 GB en disco; int8 ocupa 2,60 GB (seccion principal de pesos de 2,33 GB).
+- GPU recomendadas: Apple Silicon (M4 Max verificado), Snapdragon SM8850 con Adreno (delegacion OpenCL completa). No se especifican GPU de escritorio NVIDIA en la informacion disponible.
+- Cabe en consumer GPU y en moviles: si, en iPhone 17 Pro y Galaxy S26 con la variante int4; int8 requiere build de escritorio o Android por el limite de mmap de seccion unica en iOS con entitlement por defecto.
+- Opciones de despliegue: LiteRT-LM >= 0.18.0 (CPU y GPU, backends Metal y OpenCL). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: tiempos de inicializacion en iPhone 17 Pro de 5,7 s en Metal GPU y 2,2 s en CPU para int4. No hay datos de throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K (no-think) | Licencia | Formato/Disponibilidad |
+| Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-LiteRT (int8) | 2,5B | 131k | 91 % | Apache 2.0 | LiteRT-LM, Hugging Face |
-| MiniCPM5-2B-LiteRT (int4) | 2,5B | 131k | 86-87 % | Apache 2.0 | LiteRT-LM, Hugging Face |
-| MiniCPM5-2B (bf16 PyTorch) | 2,5B | 131k | 92 % | Apache 2.0 | safetensors/PyTorch, Hugging Face |
+| MiniCPM5-2B-LiteRT (int8) | 2.5B denso | 131k | 91 % (CPU) | Apache 2.0 | LiteRT-LM |
+| MiniCPM5-2B-LiteRT (int4) | 2.5B denso | 131k | 86-87 % | Apache 2.0 | LiteRT-LM |
+| MiniCPM5-2B bf16 (base) | 2.5B denso | 131k | 92 % (MPS) | Apache 2.0 | PyTorch |
 
-No se dispone en la información proporcionada de datos de benchmarks ni especificaciones de otros modelos de la misma categoría (2-3B con razonamiento y despliegue en dispositivo) para una comparación adicional.
+No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada para comparar parametros, contexto, rendimiento y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El fichero int4 degrada el razonamiento: con pensamiento activado cierra 0/10 preguntas GSM8K en CPU frente a 9/10 del bf16, con cadenas que se alargan hasta ~13.700 caracteres y agotan el presupuesto sin emitir la respuesta final. Para razonamiento que debe completarse, usar int8 o desactivar el pensamiento en int4.
-- El cierre 10/10 observado en GPU Metal con int4 se atribuye al redondeo fp16 de las activaciones y no es una propiedad fiable.
-- El modelo bf16 de referencia obtiene 6/8 con pensamiento forzado a desactivado; los resultados sin pensamiento deben leerse contra ese 6/8 y no contra 8/8.
-- El fichero int8 no es apto para apps iOS con entitlements por defecto por el límite de mmap de sección única (2,33 GB de pesos).
-- La ventana de contexto nativa es de 131k tokens, pero no se documenta el rendimiento en contextos largos más allá de conversaciones de tres turnos.
-- No se dispone de información sobre sesgos conocidos, idiomas soportados ni tasas de alucinación.
-- El paso de `tools` requiere litert-lm ≥ 0.18.0; en 0.17.x el turno de usuario se renderiza vacío y la plantilla anterior fallaba con "too many arguments".
-- Las mediciones en GPU móvil se realizaron con los ficheros previos al reempaquetado de octubre de 2026 y no se han repetido con los actuales.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de las dependencias del runtime LiteRT-LM.
+- La variante int4 degrada el razonamiento: en modo thinking cierra 0/10 preguntas en CPU frente a 9/10 de bf16 e int8, con cadenas ~4 veces mas largas que agotan el presupuesto de tokens. Para razonamiento que deba completarse, usar int8 o desactivar thinking en int4.
+- El resultado de int4 cerrando 10/10 en Metal GPU se atribuye al redondeo fp16 y no debe considerarse una propiedad fiable.
+- Con thinking desactivado, el modelo bf16 obtiene 6/8 en la prueba de cordura (frente a 8/8 con thinking), por lo que los resultados sin razonamiento deben interpretarse con esa referencia.
+- La plantilla de chat requiere litert-lm >= 0.18.0; en 0.17.x el turno de usuario se renderiza vacio y el paso de `tools` falla.
+- El re-empaquetado de octubre de 2026 cambio el tipo de modelo y con ello los valores por defecto del ejecutor GPU del runtime; las mediciones de GPU en telefono se hicieron con los ficheros anteriores y no se repitieron.
+- La variante int8 supera el limite de mmap de seccion unica de apps iOS con entitlement por defecto, por lo que no es desplegable en iOS sin configuracion adicional.
+- Riesgo de alucinacion y sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantia; revisar obligaciones de distribucion del modelo derivado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM5-2B-LiteRT
+- Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM5-2B-LiteRT
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm

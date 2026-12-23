@@ -35,9 +35,9 @@
     "region:us",
     "conversational"
   ],
-  "likes": 45,
-  "downloads_30d": 7932,
-  "trending_score": 23.799999999999997,
+  "likes": 46,
+  "downloads_30d": 9805,
+  "trending_score": 24.5,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
   "storage_bytes": 35835747392,
@@ -56,26 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OrcaRouter — Built for Privacy and Security, on every AI Model & API",
-      "url": "https://www.orcarouter.ai/",
-      "snippet": "OrcaRouter is a production AI gateway: one OpenAI-compatible endpoint with adaptive routing, load balancing, automatic failover, …"
-    },
-    {
-      "title": "Welcome to OrcaRouter - OrcaRouter",
-      "url": "https://docs.orcarouter.ai/introduction",
-      "snippet": "OrcaRouter exposes OpenAI, Anthropic, and Gemini surfaces directly, and translates between them when you call across protocols …"
-    },
-    {
-      "title": "OrcaRouter — Confidentialité et sécurité sur chaque modèle d'IA et API",
-      "url": "https://www.orcarouter.ai/fr",
-      "snippet": "OrcaRouter est une passerelle IA de production : un point d'accès compatible OpenAI avec routage adaptatif, répartition de charge, …"
-    },
-    {
-      "title": "Bienvenue sur OrcaRouter - OrcaRouter",
-      "url": "https://docs.orcarouter.ai/fr/introduction",
-      "snippet": "Routage intelligent Chaînes de repli via extra_body.models, routeurs nommés et orcarouter/auto pour sélectionner le modèle vivant …"
-    }
-  ]
+  "sources": []
 }

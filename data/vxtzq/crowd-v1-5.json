@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "CrowdGPT/Crowd-v1.5",
+  "renamed_at": "2026-12-23T06:28:29.180Z",
   "benchmarks": [],
   "sources": []
 }

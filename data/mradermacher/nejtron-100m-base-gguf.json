@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Nejtron-100M-Base-GGUF",
   "created_at": "2026-12-10T20:58:28.000Z",
-  "updated_at": "2026-12-10T21:00:52.000Z",
+  "updated_at": "2026-12-22T23:12:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -34,7 +34,7 @@
   "storage_bytes": 944640768,
   "storage_human": "945 MB",
   "context_length": 512,
-  "base_model": "Jadro-ML/Nejtron-100M-Base",
+  "base_model": "Jadro-ML/Nejtron-1-100M-Base",
   "formats": [
     "gguf"
   ],

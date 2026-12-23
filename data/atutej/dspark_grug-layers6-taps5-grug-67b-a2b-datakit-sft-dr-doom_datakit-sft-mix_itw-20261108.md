@@ -2,106 +2,87 @@
 
 ## Resumen
 
-`dspark_grug-layers6-taps5-grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_itw-20261108` es un modelo borrador (*drafter*) de decodificación especulativa del método DSpark, desarrollado por el usuario `atutej` y destinado al modelo objetivo `open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom`. No es un modelo de lenguaje autónomo: su función es proponer bloques de tokens candidatos que el modelo grande verifica en paralelo, acelerando la generación sin alterar la distribución de salida.
+Este repositorio contiene un drafter de decodificacion especulativa (DSpark) entrenado para el modelo objetivo `open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom`. Un drafter de este tipo es un modelo auxiliar pequeno cuya funcion es proponer secuencias de tokens candidatas que el modelo objetivo verifica en paralelo, reduciendo la latencia de generacion sin alterar la distribucion de salida del modelo grande. El identificador indica una configuracion de 6 capas (`layers6`), 5 taps (`taps5`) y arquitectura GRU (`grug`), sobre un modelo base Grug de tipo Mixture-of-Experts con 67B de parametros totales y 2B activos (A2B).
 
-El borrador emplea seis capas de tipo Grug con FFN de 7.936, cinco capas del objetivo muestreadas (2, 7, 12, 17 y 22 más la salida final), tamaño de bloque 8 y un vocabulario de borrador reducido a 32.000 tokens. Incluye una cabeza de Markov de rango 1.024 y una cabeza de confianza. Suma 751.156.225 parámetros en safetensors (el autor indica 669,1M entrenables y 1.161,3M totales contando embeddings y cabezas congeladas).
+El checkpoint fue subido por el usuario `atutej` el 8 de noviembre de 2026 y actualizado el 15 de diciembre de 2026. Segun la propia model card, se trata de la subida original del drafter "Datakit-Orig" y los pesos no han cambiado, pero el autor ha trasladado la documentacion y un nombre de repositorio mas limpio a `atutej/Grug-67B-A2B-DrDoom-DSpark-Drafter`, que es el repositorio que recomienda usar. El repositorio tiene 3,0 GB y 751.156.225 parametros segun los metadatos del Hub.
 
-El checkpoint publicado corresponde al paso 75.834 de un entrenamiento previsto de una época completa (382.747 pasos, unos 46B tokens), por lo que no está anillado (*annealed*) y debe considerarse una instantánea intermedia. Su relevancia es práctica: demuestra aceleraciones de 1,63x a 2,64x sobre decodificación plana en conjuntos de prompts como MATH-500, GSM8K o HumanEval, con el modelo objetivo servido en el fork de vLLM de Marin.
+Su relevancia es practica: la decodificacion especulativa es una de las tecnicas mas extendidas para acelerar la inferencia de modelos grandes, y un drafter especializado para un objetivo concreto (aqui, un MoE de 67B) permite obtener ganancias de throughput en despliegues de produccion. La informacion publica disponible es muy escasa: no hay licencia, idiomas, pipeline ni resultados de evaluacion declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DSpark drafter: 6 capas Grug (FFN 7.936, `grug-qk-mult` 1.75), 5 capas del objetivo muestreadas + salida final, cabeza Markov de rango 1.024 y cabeza de confianza |
-| Parametros totales | 751.156.225 (safetensors); el autor declara 669,1M entrenables y 1.161,3M totales con embeddings y cabezas congeladas |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens de secuencia de entrenamiento; servicio con `--max-model-len 32768` |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors con `custom_code` |
+| Arquitectura | Drafter de decodificacion especulativa DSpark con componentes GRU (6 capas, 5 taps), segun el identificador del repositorio; arquitectura exacta no disponible |
+| Parametros totales | 751.156.225 (metadatos del Hub) |
+| Parametros activos | No aplica al drafter; el modelo objetivo es un MoE de 67B totales y 2B activos (A2B) |
+| Longitud de contexto | No disponible (el modelo objetivo declara 262K en su nombre) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (requiere `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador especulativo DSpark con tamaño de bloque 8 y vocabulario de borrador de 32.000 tokens (los 32.000 tokens supervisados más frecuentes de la mezcla de entrenamiento). Toma como entrada los estados ocultos de las capas 2, 7, 12, 17 y 22 del objetivo, más su capa de salida final, y los procesa con seis capas Grug. La pérdida combina entropía cruzada y distancia de variación total en proporción 0,1 CE + 0,9 TV, con 12.288 anclas por fila de 32.768 tokens y semilla 0.
+El modelo es un drafter de decodificacion especulativa, no un modelo de lenguaje autonomo. Su tarea es predecir varios tokens futuros de forma barata para que el modelo objetivo los valide en una sola pasada hacia adelante. El nombre del repositorio sugiere una arquitectura basada en GRU con 6 capas y 5 "taps" (posiblemente puntos de lectura de estados ocultos o cabezas de prediccion multi-token), pero no se ha publicado documentacion tecnica que detalle la arquitectura, el mecanismo de propuesta ni el algoritmo de verificacion asociado.
 
-El entrenamiento es en línea: los estados ocultos del objetivo se sirven con vLLM a través de Mooncake. Los datos son la mezcla SFT completa de Datakit sobre la que se afinó el objetivo, con sus propias respuestas y sin regeneración: 6.464.687 filas de entrenamiento (el 99,9% de 6.471.159; el 0,1% restante queda para validación), 382.747 pasos por época. Los dos checkpoints publicados vieron 37.917 y 75.834 pasos, es decir, 0,10 y 0,20 de una época, sin repetición de filas. La tasa de aprendizaje parte de 3e-4 y decae linealmente hasta cero a lo largo de la época completa; en el paso 75.834 aún estaba al 81% del pico. Se usó la librería `speculators` (fork `atutej/speculators`, rama `grug-dspark-gate`) y unas 24 horas de cómputo en dos nodos GB200, repartidas en dos trabajos de 12 horas.
+El entrenamiento se realizo sobre el modelo objetivo `open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom`, un MoE de 67B parametros totales y 2B activos con ventana de 262K tokens y ajuste SFT sobre un dataset denominado Datakit. El sufijo del repositorio (`datakit-sft-mix_itw`) apunta a un mix de datos de entrenamiento especifico, pero no hay informacion sobre numero de tokens, composicion del dataset, uso de RLHF/DPO ni hiperparametros. Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio esquema de decodificacion especulativa.
 
 ## Capacidades
 
-- Decodificación especulativa por bloques de 8 tokens para el objetivo Grug-67B-A2B, con hasta 8 tokens propuestos por paso y un token de bonificación en la verificación.
-- Cabeza de confianza para estimar la probabilidad de aceptación de las propuestas.
-- Cabeza de Markov de rango 1.024 que modela dependencias locales entre tokens del borrador.
-- Adaptación al estilo y distribución del conjunto SFT de Datakit, incluidos turnos iniciales y posteriores de conversación.
-- No genera texto de forma autónoma ni mantiene conversaciones: requiere el modelo objetivo y un servidor compatible con `method: dspark`.
-- No dispone de tool calling, capacidades de agente, visión ni audio por sí mismo.
+- Generacion especulativa de tokens para el modelo objetivo Grug-67B-A2B; no es un modelo de proposito general.
+- Aceleracion de inferencia mediante verificacion paralela de candidatos en el modelo objetivo.
+- Integracion con frameworks de decodificacion especulativa que soporten drafters personalizados (no se especifica cuales).
+- No dispone de capacidades propias de generacion de texto, codigo, matematicas, vision, tool calling, agentes ni multilingueismo: esas capacidades residen en el modelo objetivo.
+- No se documenta modo de razonamiento ni etiquetas think.
+- No se documenta soporte de function calling ni de razonamiento multi-paso a nivel de drafter.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción del objetivo Grug-67B-A2B: desplegado junto al modelo grande en vLLM con `--speculative-config`, reduce la latencia por token generado entre 1,7x y 2,6x según el tipo de prompt.
-- Razonamiento matemático interactivo: en MATH-500 alcanza longitud de aceptación 4,122 y 2,64x de aceleración, útil en asistentes que resuelven problemas paso a paso con presupuestos de latencia ajustados.
-- Generación de código en pipelines: en HumanEval y MBPP logra 2,13x y 2,18x respectivamente, adecuado para autocompletado y revisión de código donde el coste por token es crítico.
-- Servicio de chat multi-turno: con prompts de Datakit (primer turno y posteriores) mantiene 2,04x de aceleración y contexto de hasta 4.096 tokens nuevos, lo que sirve para atención al cliente y asistentes conversacionales.
-- Evaluación comparativa de borradores: sirve como referencia reproducible (commit `7840587`) para medir aceptación y speedup de nuevas variantes DSpark sobre el mismo objetivo.
-- Investigación en decodificación especulativa: el par de checkpoints (pasos 37.917 y 75.834) permite estudiar la evolución de la longitud de aceptación durante el entrenamiento sin anillar.
+- Servicio de inferencia de baja latencia con Grug-67B-A2B: el drafter propone secuencias candidatas que el modelo objetivo verifica en paralelo, reduciendo el tiempo por token en cargas interactivas como chat o autocompletado.
+- Despliegue de atencion al cliente sobre el modelo objetivo: al acelerar la generacion, se pueden mantener conversaciones multi-turno con ventanas largas (hasta 262K tokens en el objetivo) sin penalizar la latencia percibida.
+- Generacion de codigo asistida en IDE: el drafter acelera la produccion de tokens en un modelo que, segun su nombre, ha pasado por SFT sobre Datakit; util en escenarios de autocompletado donde la latencia es critica.
+- Procesamiento por lotes de documentos largos: con un objetivo de contexto 262K, el drafter permite procesar resumenes o extraccion sobre documentos extensos en menos tiempo de pared.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: este checkpoint sirve como referencia reproducible para medir tasas de aceptacion y speedups frente a otros drafters para el mismo objetivo.
+- Integracion en pipelines de investigacion sobre MoE: permite estudiar el comportamiento de drafters especializados en modelos con 2B parametros activos, donde el coste de verificacion es comparativamente bajo.
+- Prototipado de asistentes con razonamiento multi-paso sobre el modelo objetivo: el drafter reduce el coste de las cadenas largas de generacion que estos flujos requieren.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor con 8 tokens propuestos, temperatura 1, una ejecución por celda, en nodos GB200, con concurrencia de cliente 16 (32 en SPEED-Bench). AL es la longitud de aceptación, incluido el token de bonificación (máximo 9).
-
-| Conjunto de prompts | AL paso 37.917 | Speedup paso 37.917 | AL paso 75.834 | Speedup paso 75.834 |
-|---|---|---|---|---|
-| Datakit held-out (1.024 prompts) | 3,179 | 1,97x | 3,289 | 2,04x |
-| GSM8K | 3,603 | 2,23x | 3,747 | 2,32x |
-| MATH-500 | 3,992 | 2,55x | 4,122 | 2,64x |
-| HumanEval | 3,136 | 2,03x | 3,259 | 2,13x |
-| MBPP | 3,259 | 2,08x | 3,412 | 2,18x |
-| MT-Bench (turno 1) | 2,759 | 1,66x | 2,907 | 1,71x |
-| SPEED-Bench cualitativo | no disponible | 1,64x | no disponible | 1,63x |
-| Big-mix held-out (1.024 prompts) | 2,800 | 1,70x | 2,902 | 1,77x |
-
-Los conjuntos estilo paper usan plantillas de `dflash benchmark` de z-lab con el chat template del objetivo (`/think`) y hasta 2.048 tokens nuevos; los held-out de Datakit y big-mix permiten hasta 4.096 tokens nuevos. Los dos checkpoints se evaluaron en sesiones distintas, por lo que las comparaciones entre columnas deben tomarse con cautela.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de tasa de aceptacion, speedup, perplejidad ni evaluaciones del modelo objetivo en este repositorio.
 
 ## Requisitos de hardware
 
-- El borrador en sí ocupa 3,0 GB en safetensors; la VRAM real la domina el modelo objetivo de 67B-A2B, que requiere múltiples GPU de数据中心.
-- El autor sirve el objetivo con `--tensor-parallel-size 1 --data-parallel-size 4 --enable-expert-parallel`, es decir, 4 GPU en paralelo de datos con paralelismo de expertos.
-- GPU empleadas en el entrenamiento y la evaluación: nodos NVIDIA GB200.
-- No cabe en GPU de consumo para el servicio conjunto; el borrador aislado sí cabría, pero no es funcional sin el objetivo.
-- Despliegue: fork de vLLM de Marin (`marin-vllm-gpu-20260929-39e62869693c`) con soporte de `method: dspark` y la superposición (*overlay*) de capas Grug. No hay soporte indicado para llama.cpp, Ollama ni TGI.
-- Throughput: no se publican tokens/s absolutos; solo los factores de aceleración de la tabla anterior.
+- VRAM estimada para el drafter: con 751M parametros, aproximadamente 1,5 GB en FP16/BF16 y en torno a 0,4-0,8 GB en cuantizacion de 4-8 bits (estimacion propia; no publicada).
+- El requisito dominante es el del modelo objetivo Grug-67B-A2B: al ser un MoE con 2B parametros activos, la memoria necesaria viene marcada por los pesos totales (67B), no por los activos; no se dispone de cifras oficiales.
+- GPU recomendadas para el conjunto: no disponible en la informacion proporcionada; por tamano del objetivo, cabria esperar GPU de centro de datos (A100, H100) o configuraciones multi-GPU, pero no esta confirmado.
+- Cabe en GPU de consumo: el drafter por si solo si (en torno a 1-2 GB en precision reducida); el modelo objetivo completo, no disponible.
+- Opciones de despliegue: no se especifican frameworks compatibles; el tag `custom_code` implica que se requiere cargar codigo personalizado del repositorio. No hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este drafter (paso 75.834) | 751,2M (669,1M entrenables) | 32.768 | DSpark, bloque 8, 5 taps, vocabulario 32k | no disponible | Hugging Face, 0 descargas |
-| `atutej/dspark_grug-67b-a2b-datakit-sft_datakit-sft-mix_itw-20261016` | no disponible | no disponible | DSpark itw, paso 80.813 (21% de época) | no disponible | Hugging Face |
-| `atutej/dspark_grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_targetgen-20261021` | no disponible | no disponible | DSpark con respuestas regeneradas del objetivo | no disponible | Hugging Face |
+No se dispone de informacion sobre drafters comparables para el mismo modelo objetivo ni sobre alternativas publicadas en la busqueda web. La comparativa se limita a los datos disponibles del propio repositorio.
 
-Los tres borradores apuntan al mismo objetivo Grug-67B-A2B; las diferencias principales son el origen de los datos (texto propio del SFT frente a generación del objetivo) y el punto de entrenamiento. No se dispone de datos de benchmarks de los otros dos en la información consultada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| atutej/dspark_grug-layers6-taps5-grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_itw-20261108 | 751M (drafter) | No disponible | No disponible | Hugging Face, 41 descargas |
+| atutej/Grug-67B-A2B-DrDoom-DSpark-Drafter | No disponible | No disponible | No disponible | Hugging Face (repositorio recomendado por el autor) |
+| open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom | 67B totales / 2B activos (objetivo) | 262K | No disponible | Hugging Face (modelo base) |
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: en el paso 75.834 la tasa de aprendizaje estaba al 81% del pico; no está anillado y el autor lo describe como una instantánea de una ejecución en curso, no un borrador terminado.
-- Solo válido con el objetivo `open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom` y con el fork de vLLM de Marin; no funciona en servidores estándar.
-- Licencia no declarada: no puede asumirse uso comercial sin consultar al autor y al modelo base.
-- Idiomas no declarados; el vocabulario de borrador está limitado a 32.000 tokens y puede degradar la aceptación en dominios o lenguas alejados de la mezcla SFT.
-- Sesgos y alucinaciones del objetivo se heredan: el borrador no corrige la distribución, solo la acelera; una verificación incorrecta en el servidor comprometería la fidelidad.
-- Los speedups se midieron con una sola ejecución por celda y en sesiones distintas para cada checkpoint; la varianza no está cuantificada.
-- Sin descargas ni likes en el momento de la consulta, lo que limita la validación independiente.
+- El repositorio esta marcado como "moved": el autor recomienda usar `atutej/Grug-67B-A2B-DrDoom-DSpark-Drafter`; este checkpoint puede quedar sin mantenimiento.
+- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; hay que consultar el repositorio recomendado o contactar con el autor.
+- No se declaran idiomas soportados ni pipeline; el comportamiento multilingue dependera del modelo objetivo.
+- El drafter no es utilizable de forma autonoma: sin el modelo objetivo y el codigo de decodificacion especulativa asociado no produce salidas utiles.
+- Requiere `custom_code`, lo que implica ejecutar codigo del repositorio al cargar el modelo; conviene revisar dicho codigo antes de usarlo en produccion.
+- No hay datos publicados de tasa de aceptacion ni de speedup real, por lo que el beneficio de rendimiento no esta cuantificado.
+- Riesgo de alucinacion y sesgos: heredados del modelo objetivo, no evaluados en este repositorio.
+- El numero de descargas (41) y de likes (0) indica una adopcion muy limitada y ausencia de validacion comunitaria.
+- El identificador y la model card no documentan la arquitectura exacta ni el procedimiento de entrenamiento, lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/atutej/dspark_grug-layers6-taps5-grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_itw-20261108
-- Modelo objetivo: https://huggingface.co/open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom
-- Borrador itw de referencia: https://huggingface.co/atutej/dspark_grug-67b-a2b-datakit-sft_datakit-sft-mix_itw-20261016
-- Borrador con datos regenerados: https://huggingface.co/atutej/dspark_grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_targetgen-20261021
-- Manifiesto de datos del borrador de 160k: https://huggingface.co/atutej/dspark_grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_itw-160k-20261020/blob/main/training_data_manifest.json
-- Repositorio de experimentos: https://github.com/atutej/spec-experiments/tree/7840587
-- Carpeta del experimento: https://github.com/atutej/spec-experiments/tree/7840587/pipelines/speculator_training/experiments/dspark_grug-layers6-taps5-grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_itw
-- Herramientas de evaluación de aceptación: https://github.com/atutej/spec-experiments/tree/7840587/pipelines/speculator_training/tools/eval_acceptance
-- Entrenador (fork): https://github.com/atutej/speculators (rama `grug-dspark-gate`)
-- Fork de vLLM de Marin: https://github.com/marin-community/vllm/releases/tag/marin-vllm-gpu-20260929-39e62869693c
-- Registro W&B, trabajo 1: https://wandb.ai/atutej/marin_speculator/runs/6wysvo9d
-- Registro W&B, trabajo 2: https://wandb.ai/atutej/marin_speculator/runs/rg8h8ins
+- Repositorio en Hugging Face: https://huggingface.co/atutej/dspark_grug-layers6-taps5-grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_itw-20261108
+- Repositorio recomendado por el autor: https://huggingface.co/atutej/Grug-67B-A2B-DrDoom-DSpark-Drafter
+- Modelo base: https://huggingface.co/open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom

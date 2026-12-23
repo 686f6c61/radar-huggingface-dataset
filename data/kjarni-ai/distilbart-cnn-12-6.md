@@ -2,86 +2,95 @@
 
 ## Resumen
 
-`kjarni-ai/distilbart-cnn-12-6` es un modelo de resumen extractivo-abstractivo en inglés, derivado de `sshleifer/distilbart-cnn-12-6` y empaquetado para ejecutarse localmente con Kjarni, la librería nativa del autor que no requiere Python, servidor ni servicio en la nube. Se trata de un BART destilado (12 capas en el encoder, 6 en el decoder) afinado sobre el corpus CNN/Daily Mail, con 305.560.664 parámetros y un repositorio de 1,2 GB en formato safetensors.
+`kjarni-ai/distilbart-cnn-12-6` es un modelo de resumen extractivo-abstractivo de texto en inglés, empaquetado por kjarni-ai para su ejecución local mediante la librería nativa Kjarni (sin runtime de Python, servidor ni servicio en la nube). Se trata de un fine-tune del modelo base `sshleifer/distilbart-cnn-12-6`, un BART destilado entrenado sobre el dataset CNN/Daily Mail, que genera resúmenes de unas pocas frases seleccionando y acortando oraciones del texto de entrada.
 
-El modelo resuelve la tarea de resumir textos informativos en inglés generando resúmenes de unas pocas frases, principalmente seleccionando y acortando oraciones del texto de entrada. Su relevancia actual radica en que se distribuye como modelo predeterminado de resumen en Kjarni 0.8.9, con enlaces nativos para Rust, C#, C++23, Python y línea de comandos, lo que permite integrar resumen offline en aplicaciones sin dependencias de PyTorch.
+El modelo cuenta con 305.560.664 parámetros y un tamaño de repositorio de 1,2 GB, y se distribuye en formato safetensors bajo licencia Apache 2.0. Su relevancia radica en que ofrece una alternativa de inferencia local y ligera para tareas de resumen en inglés, con bindings oficiales en Python, Rust, C#, C++ y línea de comandos, lo que facilita su integración en aplicaciones de escritorio o pipelines sin dependencias de PyTorch.
 
-La arquitectura es un transformer encoder-decoder de tipo BART destilado, con licencia Apache 2.0 y soporte exclusivo para inglés. El contexto máximo no está especificado en la información disponible.
+La ficha se basa en la información pública del Hub de Hugging Face y en la model card del autor; los datos no disponibles se indican explícitamente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder BART destilado (12 capas encoder, 6 capas decoder) |
-| Parametros totales | 305.560.664 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | BART destilado (transformer encoder-decoder) |
+| Parámetros totales | 305.560.664 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Librería | kjarni |
+| Pipeline | summarization |
+| Modelo base | sshleifer/distilbart-cnn-12-6 |
+| Dataset de entrenamiento | cnn_dailymail |
+| Tamaño del repositorio | 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura BART (Bidirectional and Auto-Regressive Transformer), un transformer encoder-decoder con atención bidireccional en el encoder y autorregresiva en el decoder. La variante `distilbart-cnn-12-6` reduce el encoder a 12 capas y el decoder a 6, manteniendo la anchura del BART base, lo que da los 305,56 millones de parámetros indicados en los metadatos del Hub.
+El modelo sigue la arquitectura BART (transformer encoder-decoder) en su variante destilada `distilbart-cnn-12-6`, derivada del trabajo de destilación de BART descrito en el artículo arXiv:2010.13002. El modelo base fue entrenado sobre el dataset CNN/Daily Mail (`cnn_dailymail`), un corpus de artículos periodísticos en inglés con resúmenes asociados. El proceso de destilación reduce el número de capas del encoder y del decoder respecto al BART original, manteniendo el pipeline de resumen.
 
-El entrenamiento parte de `sshleifer/distilbart-cnn-12-6`, un modelo destilado y afinado sobre el dataset `cnn_dailymail` para la tarea de resumen de noticias en inglés. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de técnicas de RLHF o DPO. Como innovación técnica destacable, el empaquetado en Kjarni permite ejecutar el modelo como librería nativa sin runtime de Python, con bindings para Rust, C#, C++23 y Python, y con descarga automática del modelo en el primer uso.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card no los especifica. El autor indica que el espacio antes de cada punto en las salidas proviene de los datos de entrenamiento de CNN y Daily Mail y que el modelo original también lo produce, lo que constituye una peculiaridad de formato a tener en cuenta en producción.
 
 ## Capacidades
 
-- Generación de resúmenes en inglés de unas pocas frases a partir de textos informativos.
-- Resumen predominantemente extractivo: selecciona y acorta oraciones del texto de entrada.
-- Adecuado para textos con estructura de noticia (artículos de CNN y Daily Mail).
-- Ejecución local sin servidor, sin Python y sin servicios en la nube mediante Kjarni.
-- Interfaz programática en Rust, C#, C++23, Python y línea de comandos (`kjarni summarize`).
-- No dispone de tool calling, function calling, modo de razonamiento, visión, audio ni capacidades de agente.
-- Soporte multilingüe limitado al inglés.
+- Generación de resúmenes de texto en inglés, típicamente de unas pocas frases.
+- Resumen con enfoque extractivo-abstractivo: selecciona y acorta oraciones del texto de entrada.
+- Ejecución local mediante la librería nativa Kjarni, sin necesidad de Python, servidor ni servicios en la nube.
+- Bindings oficiales en Python (`kjarni`), Rust (`cargo add kjarni`), C# (`dotnet add package Kjarni`), C++ (C++23) y línea de comandos (`kjarni summarize`).
+- Modelo por defecto de resumen en Kjarni (identificado como `distilbart-cnn`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés.
+- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles.
 
 ## Casos de uso
 
-- Resumen de boletines y notas de prensa en inglés: el modelo genera un resumen de pocas frases que condensa los puntos principales de un comunicado, útil para portales de noticias que necesitan entradillas automáticas.
-- Procesamiento de artículos en pipelines de datos: integrado como paso de preprocesado en Rust o C# para reducir documentos antes de indexarlos en un motor de búsqueda o un sistema RAG.
-- Resumen offline en aplicaciones de escritorio: al ejecutarse como librería nativa sin Python ni servidor, encaja en aplicaciones locales que deben funcionar sin conexión.
-- Generación de resúmenes en herramientas de monitorización de medios: el modelo procesa artículos en inglés de forma local para alimentar paneles de seguimiento de prensa.
-- Preprocesado para agentes y asistentes: reduce el contexto de documentos largos antes de pasarlos a un modelo generativo, ahorrando tokens en la ventana de contexto.
-- Resumen de informes y documentación técnica en inglés: aunque entrenado con noticias, puede resumir textos informativos con estructura similar, como notas de versión o informes corporativos.
-- Integración en servicios de accesibilidad: generación de resúmenes breves de artículos para lectores que necesitan una vista rápida del contenido.
+- Resumen de artículos periodísticos en inglés: el modelo está entrenado sobre CNN/Daily Mail y genera resúmenes de varias frases a partir de noticias, adecuado para boletines o agregadores de noticias que necesiten condensar contenido localmente.
+- Procesamiento offline en aplicaciones de escritorio: al ejecutarse mediante una librería nativa sin runtime de Python ni servidor, puede integrarse en aplicaciones de escritorio o clientes ligeros que resuman documentos sin enviar datos a la nube.
+- Resumen de documentación técnica o informes en inglés: útil en herramientas internas que condensen informes o actas en inglés antes de su revisión humana.
+- Integración en pipelines de datos en Rust o C#: los bindings nativos permiten incorporar el resumen como paso de preprocesado en servicios backend escritos en esos lenguajes.
+- Generación de resúmenes en entornos con recursos limitados: con 305 millones de parámetros y 1,2 GB de pesos, es viable en máquinas sin GPU dedicada, aunque los requisitos exactos de VRAM no están publicados.
+- Prototipado rápido vía CLI: el comando `kjarni summarize -q -m distilbart-cnn` permite resumir archivos de texto desde la terminal sin escribir código.
+- Resumen de correos o tickets en inglés en herramientas de productividad: puede emplearse para condensar hilos largos antes de mostrarlos al usuario, siempre que el contenido esté en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1,2 GB en safetensors; en fp32 los 305,56 millones de parámetros requieren aproximadamente 1,2 GB de memoria, y en fp16 alrededor de 0,6 GB.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, el modelo cabe en GPUs consumer como RTX 3060, RTX 4060, RTX 4090 o superiores, así como en A100 y H100.
-- Cabe en GPU consumer: sí, con margen amplio en cualquier GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: Kjarni (librería nativa con bindings para Rust, C#, C++23, Python y CLI). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 305.560.664 parámetros y pesos en safetensors de 1,2 GB, la inferencia en precisión completa requeriría del orden de 1,2 GB de memoria para los pesos, más overhead de activaciones; no obstante, el autor no publica cifras oficiales.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible de forma explícita; por tamaño de pesos, es plausible en GPU de consumo con suficiente VRAM, pero no hay confirmación del autor.
+- Opciones de despliegue: librería nativa Kjarni (Python, Rust, C#, C++, CLI). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kjarni-ai/distilbart-cnn-12-6 | 305,56 M | No disponible | Apache 2.0 | Hugging Face, Kjarni |
-| sshleifer/distilbart-cnn-12-6 | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| facebook/bart-large-cnn | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| kjarni-ai/distilbart-cnn-12-6 | 305.560.664 | no disponible | Apache 2.0 | Hugging Face (librería kjarni) | Fine-tune empaquetado para Kjarni |
+| sshleifer/distilbart-cnn-12-6 | no disponible en la información | no disponible | no disponible en la información | Hugging Face | Modelo base del anterior |
+| facebook/bart-large-cnn | no disponible en la información | no disponible | no disponible en la información | Hugging Face | BART grande para resumen CNN/Daily Mail; datos no verificados en esta búsqueda |
 
-El modelo es una redistribución de `sshleifer/distilbart-cnn-12-6` con empaquetado específico para Kjarni; el modelo base original y `facebook/bart-large-cnn` son las alternativas naturales dentro de la misma familia BART para resumen en inglés. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa de rendimiento; la comparación se limita a los metadatos disponibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado con CNN y Daily Mail, hereda los sesgos de ese corpus periodístico.
-- Riesgo de alucinación: el modelo tiende a seleccionar y acortar oraciones del texto de entrada, por lo que el riesgo de inventar contenido es menor que en modelos generativos, aunque puede producir resúmenes incompletos o descontextualizados.
-- Limitaciones de contexto o idioma: solo soporta inglés y la longitud máxima de contexto no está especificada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías.
-- Caveat para producción: el modelo inserta un espacio antes de cada punto final, un artefacto heredado de los datos de entrenamiento de CNN/Daily Mail que también reproduce el modelo original; conviene normalizar la salida si se integra en producción.
-- El modelo está empaquetado para Kjarni 0.8.9; el uso fuera de esa librería no está documentado en la información disponible.
+- Solo soporta inglés; no está entrenado ni validado para otros idiomas.
+- Entrenado sobre CNN/Daily Mail, por lo que su rendimiento en dominios muy distintos (texto técnico, legal, conversacional) puede degradarse.
+- Comportamiento extractivo-abstractivo: tiende a seleccionar y acortar oraciones del texto original, lo que puede producir resúmenes poco cohesivos o con repeticiones.
+- Peculiaridad de formato: inserta un espacio antes de cada punto, heredado de los datos de entrenamiento; debe normalizarse en postprocesado si se requiere texto limpio.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de fidelidad; en modelos de resumen destilados existe riesgo de omisiones o distorsiones.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base `sshleifer/distilbart-cnn-12-6` y del dataset CNN/Daily Mail.
+- Dependencia de la librería Kjarni: el empaquetado está orientado a esa librería; no se documenta compatibilidad directa con frameworks como Transformers, vLLM o llama.cpp.
+- No se publican benchmarks, requisitos de hardware ni límites de longitud de contexto, lo que dificulta su evaluación en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kjarni-ai/distilbart-cnn-12-6
 - Modelo base: https://huggingface.co/sshleifer/distilbart-cnn-12-6
-- Guía de uso: https://kjarni.ai/blog/summarize-text-python-offline/
+- Guía del autor: https://kjarni.ai/blog/summarize-text-python-offline/
 - Sitio de Kjarni: https://kjarni.ai
-- Paper de referencia (arXiv 2010.13002): https://arxiv.org/abs/2010.13002
+- Artículo de referencia (destilación de BART): https://arxiv.org/abs/2010.13002

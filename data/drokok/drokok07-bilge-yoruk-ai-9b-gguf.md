@@ -2,86 +2,92 @@
 
 ## Resumen
 
-drokok07-bilge-yoruk-ai-9b-GGUF es una distribucion en formato GGUF del modelo base BILGEM-AI/Bilge-9B-base, publicada por el usuario drokok en Hugging Face. Se trata de un modelo de generacion de texto de 9.031.693.312 parametros (aproximadamente 9B) orientado a turco e ingles, derivado del proyecto Bilge de BILGEM-AI y reempaquetado para su uso con llama.cpp y Ollama.
+`drokok07-bilge-yoruk-ai-9b-GGUF` es una publicación de cuantizaciones en formato GGUF del modelo base `BILGEM-AI/Bilge-9B-base`, un modelo de lenguaje de 9.031.693.312 parámetros orientado a generación de texto en turco e inglés. La sube el usuario `drokok` bajo la licencia `bilge-community-1.0` y con acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargar los pesos.
 
-El modelo se distribuye bajo la licencia bilge-community-1.0 y su acceso esta restringido (gated), lo que exige aceptar las condiciones de uso en Hugging Face antes de descargarlo. El repositorio ocupa 15,1 GB, lo que sugiere la inclusion de varias cuantizaciones GGUF del mismo modelo base.
+El interés práctico de esta ficha radica en que ofrece el modelo en GGUF para su uso con `llama.cpp` y Ollama, lo que permite ejecutar un modelo de ~9B en hardware de consumo con cuantizaciones de 4 a 8 bits, algo relevante para desarrolladores que necesitan inferencia local en turco sin depender de APIs en la nube. El repositorio ocupa 30,3 GB, coherente con múltiples variantes de cuantización del mismo modelo.
 
-Su relevancia es limitada pero concreta: ofrece una via de despliegue local de un modelo turco-ingles de 9B en hardware de consumo mediante llama.cpp/Ollama, sin necesidad de infraestructura GPU de datacenter. No obstante, el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado resultados de benchmarks en la informacion disponible.
+No se dispone de información sobre la arquitectura interna, el dataset de entrenamiento ni resultados de benchmarks en la información proporcionada, por lo que esos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base BILGEM-AI/Bilge-9B-base) |
-| Parametros totales | 9.031.693.312 (~9B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones especificas no disponibles; repositorio de 15,1 GB) |
-| Idiomas soportados | Turco (tr), ingles (en) |
-| Licencia | bilge-community-1.0 (acceso restringido/gated) |
-| Formato de pesos | GGUF (libreria gguf) |
+| Arquitectura | no disponible (modelo base tipo transformer, sin detalle publicado en la información disponible) |
+| Parametros totales | 9.031.693.312 (~9,03B) |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no detalladas; el repo de 30,3 GB sugiere múltiples niveles, típicamente Q2 a Q8) |
+| Idiomas soportados | turco (tr), inglés (en) |
+| Licencia | bilge-community-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF |
+| Modelo base | BILGEM-AI/Bilge-9B-base |
+| Libreria | gguf |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Tamano del repositorio | 30,3 GB |
+| Descargas / likes | 26 / 1 |
+| Fecha de creacion | 2026-12-19 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Los metadatos del Hub indican que se trata de una cuantizacion del modelo base BILGEM-AI/Bilge-9B-base, con 9.031.693.312 parametros totales y etiqueta de "base-model". No se especifica si emplea un transformer denso clasico, atencion lineal, arquitectura hibrida SSM o mezcla de expertos.
+No se ha publicado en la información disponible la arquitectura concreta del modelo base `BILGEM-AI/Bilge-9B-base`: no consta si emplea atención completa, atención con ventana deslizante, atención lineal ni si usa mezcla de expertos. El recuento de parámetros (9.031.693.312) indica un modelo denso de ~9B, pero no se confirma el detalle de capas, dimensiones ocultas ni cabezas de atención.
 
-Tampoco se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La etiqueta "base-model" sugiere que se trata de un modelo preentrenado sin ajuste instructivo, aunque no se confirma explicitamente. El autor del reempaquetado GGUF es drokok, no el desarrollador original del modelo base.
+Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del corpus, ni si hubo fases de ajuste supervisado, RLHF o DPO. La etiqueta `base-model` sugiere que se trata de un modelo preentrenado sin ajuste instructivo, lo que implica que no está optimizado para seguir instrucciones conversacionales de forma nativa. La publicación de `drokok` es únicamente una conversión a GGUF del modelo base, sin información sobre modificaciones adicionales.
 
 ## Capacidades
 
-- Generacion de texto en turco e ingles (unico par de idiomas declarado en los metadatos).
-- Modelo base: al estar etiquetado como "base-model", es probable que requiera ajuste fino o prompting especifico para tareas de instruccion, aunque no se detalla en la informacion disponible.
-- Compatible con llama.cpp y Ollama, lo que habilita inferencia local en CPU y GPU.
-- Compatible con endpoints (etiqueta endpoints_compatible).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking en la informacion proporcionada.
-- Capacidades multilingues limitadas a turco e ingles.
+- Generación de texto en turco e inglés, según los idiomas declarados en los metadatos.
+- Modelo base: no se garantiza seguimiento de instrucciones ni formato conversacional; para uso instructivo requeriría ajuste adicional o prompts muy estructurados.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; al ser un modelo base, no hay evidencia de entrenamiento para agentes.
+- Capacidades multilingües: limitadas a turco e inglés según las etiquetas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Compatibilidad con `llama.cpp` y Ollama, por el formato GGUF y las etiquetas declaradas.
 
 ## Casos de uso
 
-- Despliegue local de generacion de texto en turco: el formato GGUF permite ejecutar el modelo con llama.cpp u Ollama en estaciones de trabajo sin GPU de datacenter, util para prototipos y entornos con requisitos de privacidad de datos.
-- Aplicaciones de procesamiento de lenguaje natural en turco: clasificacion, resumen o generacion de texto en turco en entornos con poca conectividad o requisitos de soberania de datos, aprovechando que el modelo esta entrenado para ese idioma.
-- Investigacion academica sobre modelos turcos de 9B: el modelo sirve como punto de partida para experimentos de ajuste fino (fine-tuning) y evaluacion comparativa frente a otros modelos turcos, dado que es un base model.
-- Prototipado rapido con Ollama: integracion en flujos de desarrollo local mediante el runtime de Ollama para pruebas de concepto de chatbots o asistentes en turco e ingles.
-- Evaluacion de cuantizaciones GGUF: el repositorio de 15,1 GB probablemente incluye varias cuantizaciones (Q4, Q5, Q8, etc.), lo que permite comparar calidad frente a tamano en un mismo modelo base.
-- Pipelines de generacion de texto offline: uso en entornos aislados o air-gapped donde no se permite acceso a APIs en la nube, siempre que se acepten las condiciones de la licencia bilge-community-1.0.
+- Inferencia local en turco para prototipos: el formato GGUF permite ejecutar el modelo con `llama.cpp` u Ollama en estaciones de trabajo con GPU de consumo, útil para experimentar con generación de texto en turco sin conexión a servicios externos.
+- Fine-tuning posterior en turco: al ser un modelo base de ~9B, puede servir como punto de partida para ajuste supervisado en tareas específicas del turco (clasificación, resumen, generación de titulares) partiendo de los pesos GGUF o del modelo base original.
+- Generación de texto en pipelines de investigación: investigadores que necesiten comparar modelos de ~9B en turco pueden usar las cuantizaciones para evaluar calidad y latencia antes de comprometerse con despliegues mayores.
+- Relleno y continuación de texto en aplicaciones editoriales: con prompts bien construidos, un modelo base puede completar párrafos o sugerir continuaciones en turco, aunque requerirá validación humana por la ausencia de ajuste instructivo.
+- Evaluación comparativa de cuantizaciones: el repositorio con múltiples variantes GGUF (30,3 GB) permite medir el impacto de la cuantización en perplejidad y latencia sobre el mismo modelo base.
+- Despliegue en entornos con requisitos de soberanía de datos: al ejecutarse en local y soportar turco, encaja en escenarios donde los datos no pueden salir de la infraestructura propia, siempre que se respete la licencia comunitaria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa para un modelo de ~9B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 5-6 GB de VRAM, las de 8 bits alrededor de 9-10 GB y las de 16 bits unos 18 GB; estos valores son estimaciones generales, no datos publicados para este modelo concreto.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria en GPUs de consumo como RTX 3090, RTX 4090 (24 GB) en cuantizaciones de 4-8 bits, y en GPUs de datacenter como A100 o H100 sin problema.
-- Cabe en consumer GPU: previsiblemente si en cuantizaciones bajas (4-5 bits) en GPUs de 8 GB o superiores, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: llama.cpp y Ollama (explicitamente listados en los tags); tambien compatible con endpoints.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: para un modelo de ~9,03B en GGUF, las cuantizaciones de 4 bits (Q4_K_M) suelen ocupar en torno a 5-6 GB de pesos, más overhead de contexto; las de 8 bits rondan 9-10 GB. Estas cifras son estimaciones basadas en el tamaño de parámetros, no datos publicados en la información disponible.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría esperar viabilidad en RTX 3060 12 GB, RTX 4070/4080, RTX 4090 y GPUs de datacenter (A100, H100) para cuantizaciones mayores o contextos largos.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs con 8-12 GB o más usando cuantizaciones de 4 bits; no confirmado por el autor.
+- Opciones de despliegue: `llama.cpp`, Ollama (etiquetas declaradas), y servidores compatibles con GGUF; no consta soporte verificado de vLLM o TGI para este repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, se puede comparar con otros modelos de ~9B en GGUF, pero no hay datos de rendimiento para establecer una comparativa rigurosa.
+No se dispone de datos de rendimiento del modelo en la información proporcionada, por lo que la comparativa se limita a características declaradas.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| drokok07-bilge-yoruk-ai-9b-GGUF | ~9B | No disponible | bilge-community-1.0 (gated) | GGUF | Base: Bilge-9B-base; turco/ingles |
-| BILGEM-AI/Bilge-9B-base | ~9B | No disponible | No disponible | No disponible | Modelo base original |
-| Otros modelos ~9B GGUF | ~9B | Variable | Variable | GGUF | No disponible comparativa concreta |
+| drokok07-bilge-yoruk-ai-9b-GGUF | ~9,03B | no disponible | tr, en | bilge-community-1.0 (gated) | GGUF |
+| BILGEM-AI/Bilge-9B-base | ~9B (modelo base) | no disponible | tr, en | bilge-community-1.0 | no disponible |
+| Alternativas de ~9B multilingües | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han identificado en la información proporcionada modelos comparables concretos con datos verificables; se indica "no disponible" para evitar comparaciones sin respaldo.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede bloquear el uso automatizado en pipelines de CI/CD.
-- Licencia bilge-community-1.0: no es una licencia permisiva estandar (como Apache 2.0 o MIT); es necesario revisar sus terminos para uso comercial y redistribucion, ya que puede imponer restricciones.
-- Modelo base: al estar etiquetado como "base-model", es probable que no este alineado para instrucciones y pueda requerir ajuste fino o tecnicas de prompting especificas; no se documenta en la informacion disponible.
-- Idiomas limitados: solo turco e ingles; no se declara soporte para castellano ni otros idiomas.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en MMLU, HumanEval, GSM8K ni otras tareas, lo que dificulta evaluar su calidad frente a alternativas.
-- Riesgo de alucinacion: no se documenta ningun mecanismo de mitigacion ni evaluacion de fidelidad; como todo modelo generativo, existe riesgo de alucinacion.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validacion independiente del reempaquetado GGUF.
-- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Repositorio de 15,1 GB: el espacio en disco necesario es considerable, especialmente si se descargan todas las cuantizaciones.
+- Modelo base: al estar etiquetado como `base-model`, no está ajustado para seguir instrucciones; su uso directo en chat o agentes producirá resultados pobres sin ajuste o prompting específico.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face, lo que condiciona la descarga automatizada y el uso en CI/CD.
+- Licencia `bilge-community-1.0`: es una licencia comunitaria con condiciones adicionales; debe revisarse antes de cualquier uso comercial, ya que no se garantiza permiso comercial irrestricto.
+- Idiomas limitados a turco e inglés: el rendimiento en castellano u otros idiomas no está respaldado por los metadatos.
+- Riesgo de alucinación: no hay datos publicados sobre tasas de alucinación ni evaluaciones de fiabilidad; en un modelo base sin ajuste, el riesgo es elevado en tareas factuales.
+- Sesgos conocidos: no disponibles; no se ha publicado información sobre sesgos del modelo base.
+- Longitud de contexto desconocida: no se puede planificar el uso en tareas de contexto largo sin verificar la ventana real del modelo base.
+- Repositorio de terceros: la conversión GGUF la realiza el usuario `drokok`, no el desarrollador original; conviene validar la fidelidad de la cuantización frente al modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/drokok/drokok07-bilge-yoruk-ai-9b-GGUF
+- Repositorio Hugging Face: https://huggingface.co/drokok/drokok07-bilge-yoruk-ai-9b-GGUF
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

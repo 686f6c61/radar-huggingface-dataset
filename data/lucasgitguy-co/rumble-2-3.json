@@ -53,6 +53,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Welsh (1021 clips)",
+      "metric": "WER, release gate FAILED",
+      "value": 33.39
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Swahili (487 clips)",
+      "metric": "WER, release gate FAILED",
+      "value": 30.8
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS English (300 clips)",
+      "metric": "WER, release gate FAILED",
+      "value": 5.05
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Dutch (300 clips)",
+      "metric": "WER, release gate FAILED",
+      "value": 8.03
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS German (300 clips)",
+      "metric": "WER, release gate FAILED",
+      "value": 5.37
+    }
+  ],
   "sources": []
 }

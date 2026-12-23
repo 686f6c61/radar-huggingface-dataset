@@ -2,52 +2,50 @@
 
 ## Resumen
 
-LFM3-Omni-2B-Abliterated-Arete-ONNX-WebGPU es una exportación a formato ONNX del modelo multimodal LFM3-Omni-2B, publicada por el usuario balllvin y optimizada para ejecución en navegador mediante WebGPU a través de onnxruntime-web. El modelo base es una variante "abliterated" (con las direcciones de rechazo eliminadas mediante técnicas de abliteración) y afinada con el dataset NousResearch/arete-data-pairs, partiendo a su vez de una cuantización NVFP4 en MLX. El resultado es un modelo de 2.000 millones de parámetros que acepta entradas de imagen y texto y genera texto, empaquetado en cuantización q4f16 para reducir el peso a 1,6 GB.
+LFM3-Omni-2B-Abliterated-Arete-ONNX-WebGPU es una conversión a ONNX Runtime WebGPU de una variante "abliterada" del modelo multimodal LFM3-Omni de 2B parámetros, publicada por el usuario balllvin. El modelo original pertenece a la familia LFM3 (Liquid Foundation Model 3) de Liquid AI, orientada a inferencia eficiente en dispositivos con recursos limitados, y en esta variante se ha combinado con un ajuste fino sobre el dataset NousResearch/arete-data-pairs para modificar el comportamiento de rechazo del modelo base.
 
-La relevancia de esta ficha radica en su orientación práctica: no se trata de un modelo de frontera, sino de una pieza de infraestructura para desplegar inferencia multimodal directamente en el cliente (navegador), sin servidor. Esto lo hace interesante para demos interactivas, aplicaciones web con privacidad por diseño y prototipado rápido. La licencia LFM1.0 y el acceso restringido (gated) condicionan su uso comercial.
+La relevancia de esta ficha radica en su formato: el repositorio distribuye pesos cuantizados en ONNX con precisión q4f16, listos para ejecutarse en el navegador mediante ONNX Runtime Web y la API WebGPU. Esto permite desplegar un modelo imagen-texto-a-texto de 2B parámetros del lado del cliente sin servidor, algo poco habitual en la categoría.
 
-La información disponible procede exclusivamente de los metadatos de Hugging Face; no se han publicado detalles sobre arquitectura interna, composición del dataset de entrenamiento ni resultados de benchmarks en la información proporcionada.
+El repositorio es de acceso restringido (gated) y su licencia efectiva es lfm1.0, por lo que cualquier uso comercial debe revisarse contra los términos del modelo base original antes de adoptarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3-Omni, familia Liquid AI; detalles internos no disponibles) |
-| Parametros totales | 2B (según nombre del modelo) |
+| Arquitectura | Transformer multimodal (familia LFM3 Omni); detalles internos no disponibles |
+| Parametros totales | 2B (según el nombre del modelo) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4f16 (ONNX); el modelo base intermedio es NVFP4 (MLX) |
-| Idiomas soportados | inglés (tag `en`) |
-| Licencia | LFM1.0 (license:other) |
-| Formato de pesos | ONNX (onnxruntime, onnxruntime-web, WebGPU) |
+| Tipos de cuantizacion | q4f16 (ONNX); el modelo base referenciado usa NVFP4 en MLX |
+| Idiomas soportados | inglés (tag "en"); no se detallan más idiomas |
+| Licencia | lfm1.0 (etiquetada también como license:other) |
+| Formato de pesos | ONNX (onnxruntime, onnxruntime-web) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base LFM3-Omni-2B en la información proporcionada. Por la nomenclatura de la familia LFM (Liquid Foundation Models) y el pipeline `image-text-to-text`, se trata de un modelo multimodal que procesa imagen y texto para generar texto. El tag `custom_code` indica que la exportación ONNX requiere código personalizado para su carga y ejecución, probablemente por operadores no estándar o por el pipeline multimodal.
+La información disponible no detalla la arquitectura interna del modelo base LFM3-Omni más allá de su naturaleza multimodal y su pipeline image-text-to-text. El nombre indica una variante Omni de 2B parámetros de la familia LFM3, presumiblemente construida sobre un transformer con módulo de visión, pero no se publican en la información proporcionada ni el número de capas, ni el tipo de atención, ni la composición del dataset original.
 
-El proceso de construcción tiene tres etapas identificables a partir de los metadatos: (1) el modelo original LFM3-Omni-2B; (2) una variante "abliterated" afinada con NousResearch/arete-data-pairs y cuantizada en NVFP4 para MLX (balllvin/LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX); y (3) la exportación final a ONNX con cuantización q4f16 para WebGPU. No se especifican el número de tokens de entrenamiento, la composición del dataset Arete ni si hubo RLHF o DPO.
+Sobre el proceso de ajuste, los tags indican que esta versión deriva de balllvin/LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX, que a su vez se ha entrenado sobre NousResearch/arete-data-pairs. El término "abliterated" hace referencia a una técnica de modificación de pesos que reduce la tendencia del modelo a rechazar peticiones, y "Arete" apunta al dataset de pares utilizado en ese ajuste. No se especifican número de tokens de entrenamiento, método (SFT, DPO, RLHF) ni hiperparámetros. La conversión final a ONNX q4f16 para WebGPU es un paso de empaquetado, no de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (tag `conversational`).
-- Comprensión de imagen combinada con texto (pipeline `image-text-to-text`): descripción de imágenes, respuesta a preguntas visuales.
-- Ejecución en navegador mediante WebGPU y onnxruntime-web, sin backend servidor.
-- Comportamiento "abliterated": se han eliminado las direcciones de rechazo del modelo base, lo que reduce las negativas automáticas a peticiones (con las implicaciones éticas que ello conlleva).
-- Afinamiento con datos de estilo Arete (dataset NousResearch/arete-data-pairs), orientado presumiblemente a respuestas más directas y con menor filtro.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el tag `en`.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generación de texto a partir de entradas de imagen y texto (pipeline image-text-to-text).
+- Comprensión de imágenes y descripción de contenido visual.
+- Conversación multiturno en inglés.
+- Ejecución en navegador mediante ONNX Runtime Web y WebGPU.
+- Comportamiento "abliterated": menor tasa de rechazos que el modelo base, según la nomenclatura del repositorio.
+- Soporte de tool calling, agentes, razonamiento matemático avanzado o modo thinking: no disponible en la información proporcionada.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Demos interactivas en navegador: al ejecutarse con WebGPU y onnxruntime-web, permite publicar una demo de chat multimodal en una página web estática sin coste de servidor GPU; adecuado para portafolios, pruebas de concepto y validación de UX antes de invertir en infraestructura.
-- Procesamiento de imágenes con privacidad por diseño: el modelo corre en el cliente, de modo que las imágenes del usuario nunca salen de su dispositivo; útil para aplicaciones de accesibilidad (describir imágenes a personas con discapacidad visual) o para clasificar documentos sensibles.
-- Asistentes embebidos en aplicaciones web de escritorio: integración en editores, herramientas de notas o CRM que necesitan describir capturas o responder preguntas sobre contenido visual sin depender de una API externa.
-- Prototipado de pipelines multimodales: sirve como banco de pruebas para validar prompts, flujos de imagen-texto y latencia percibida antes de migrar a un modelo mayor en servidor.
-- Educación y experimentación: al ser un modelo de 2B en 1,6 GB, es manejable para talleres y cursos sobre cuantización, exportación ONNX y despliegue en navegador.
-- Investigación sobre abliteración y alineación: permite estudiar el comportamiento de un modelo con las direcciones de rechazo eliminadas en un entorno controlado y reproducible, comparándolo con el modelo base no modificado.
-- Filtrado y moderación de contenido visual en el cliente: puede preclasificar imágenes antes de enviarlas a un servicio remoto, reduciendo tráfico y coste.
+- Asistentes de accesibilidad en el navegador: el modelo puede describir imágenes subidas por el usuario directamente en el cliente mediante WebGPU, sin enviar datos a un servidor, lo que resulta adecuado para aplicaciones de lectura de pantalla o descripción de contenido visual en tiempo real.
+- Moderación y etiquetado de imágenes en el edge: al ejecutarse en ONNX Runtime Web, permite clasificar o describir imágenes en el propio dispositivo, útil en formularios web o aplicaciones de subida de contenido con requisitos de privacidad.
+- Demos interactivas sin backend: su tamaño de 1,6 GB en el repositorio y la cuantización q4f16 lo hacen viable para prototipos de visión-lenguaje que se despliegan como página estática, reduciendo costes de infraestructura.
+- Análisis de capturas de pantalla en herramientas web: el modelo puede recibir una captura y generar texto explicativo, aplicable a extensiones de navegador o herramientas de soporte que ayudan a interpretar interfaces.
+- Procesamiento de documentos escaneados en el cliente: para aplicaciones que necesitan extraer descripciones o resúmenes de imágenes de documentos sin salir del navegador, siempre que el contexto y la calidad de la cuantización sean suficientes.
+- Investigación sobre alineación y comportamiento de rechazo: al ser una variante abliterated, es útil para estudiar cómo la modificación de pesos afecta a la tasa de rechazos y a la calidad de las respuestas, comparándola con el modelo base.
+- Evaluación de inferencia WebGPU: sirve como banco de pruebas para medir latencia y throughput de modelos multimodales de 2B en GPUs de consumo a través de WebGPU.
 
 ## Benchmarks y rendimiento
 
@@ -55,43 +53,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 1,6 GB en q4f16; la inferencia en navegador requiere cargar los pesos en memoria de la GPU vía WebGPU, por lo que se necesita al menos ~2 GB de memoria gráfica disponible para el contexto de WebGPU.
-- GPU recomendadas: cualquier GPU con soporte WebGPU estable (Chrome/Edge recientes). En el ámbito de servidor, GPU con soporte ONNX Runtime (A100, H100, L4, RTX 4090) si se ejecuta fuera del navegador.
-- Compatibilidad con GPU de consumo: sí, previsiblemente en GPUs integradas y dedicadas modernas (Intel Iris Xe, AMD Radeon, NVIDIA GTX 16xx/RTX 20xx en adelante) siempre que el navegador exponga WebGPU; el límite práctico lo marca la memoria gráfica y los límites de buffer de WebGPU.
-- Opciones de despliegue: onnxruntime-web con WebGPU (objetivo principal), ONNX Runtime nativo (CPU/GPU), y potencialmente conversión a otros runtimes. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan directamente este formato.
-- Latencia y throughput: no disponibles en la información proporcionada. En navegador, la latencia dependerá fuertemente de la GPU del cliente y del tamaño de la imagen de entrada.
+- VRAM estimada para inferencia: el repositorio ocupa 1,6 GB en cuantización q4f16; se estima un consumo en torno a 2-3 GB de memoria de GPU durante la ejecución, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: no disponible. Al ejecutarse vía WebGPU, depende del navegador y del soporte WebGPU del sistema; GPUs de consumo compatibles con WebGPU (por ejemplo, series RTX 30/40 en escritorio) son el escenario natural.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs con al menos 4 GB de VRAM y soporte WebGPU, aunque no se confirma en la documentación.
+- Opciones de despliegue: ONNX Runtime Web (navegador) y onnxruntime en general; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo en la información proporcionada, por lo que la comparativa se limita a características estructurales.
-
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Despliegue en navegador |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-Omni-2B-Abliterated-Arete-ONNX-WebGPU | 2B | no disponible | sí (imagen-texto) | LFM1.0 (gated) | sí (WebGPU/ONNX) |
-| LFM3-Omni-2B (base, Liquid AI) | 2B | no disponible | sí | LFM1.0 | no (formato original) |
-| Qwen2-VL-2B | 2B | 32k (según documentación pública del modelo) | sí | Apache 2.0 | no de forma nativa |
-| SmolVLM-2B | 2B | 8k (según documentación pública del modelo) | sí | Apache 2.0 | parcialmente vía WebLLM/Transformers.js |
+| LFM3-Omni-2B-Abliterated-Arete-ONNX-WebGPU | 2B | no disponible | ONNX q4f16 (WebGPU) | lfm1.0 | Gated en Hugging Face |
+| LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX (modelo base) | 2B | no disponible | MLX NVFP4 | lfm1.0 | No disponible en la información |
+| Modelos VLM de 2B de otros proveedores | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Nota: los datos de contexto y licencia de los modelos comparables provienen de conocimiento general de esos modelos, no de la información proporcionada para esta ficha; verifíquense antes de usarlos en producción.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la información proporcionada no incluye benchmarks ni especificaciones de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia LFM1.0: no es una licencia de código abierto estándar; revisar los términos antes de cualquier uso comercial, especialmente en lo relativo a redistribución y a la cláusula de marca.
-- Modelo abliterated: la eliminación de las direcciones de rechazo reduce la capacidad del modelo de negarse a peticiones dañinas; no es adecuado para despliegues públicos sin capas adicionales de moderación.
-- Afinamiento con datos Arete: el dataset NousResearch/arete-data-pairs puede introducir un sesgo de estilo (respuestas más directas y con menor matización); validar el tono en el caso de uso concreto.
-- Idioma: el tag `en` sugiere que el modelo está orientado al inglés; el rendimiento en castellano no está verificado y probablemente sea deficiente.
-- Alucinación: como todo modelo de 2B, la tasa de alucinación en tareas factuales y de razonamiento es alta; no usar como fuente de verdad sin verificación.
-- Formato ONNX con `custom_code`: requiere cargar código personalizado del repositorio; auditar ese código antes de ejecutarlo en un entorno de producción o en el navegador de usuarios.
-- Compatibilidad WebGPU: el soporte varía entre navegadores y versiones; probar en el parque de dispositivos objetivo.
-- Sin benchmarks publicados: no hay evidencia de rendimiento frente a alternativas; cualquier decisión de adopción debería basarse en una evaluación propia.
-- Fecha de creación futura (2026): verificar la vigencia de los enlaces y del modelo base antes de usarlo.
+- El repositorio es de acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- La licencia lfm1.0 (y la etiqueta license:other) impone condiciones que deben revisarse antes de cualquier uso comercial; no se garantiza uso comercial libre.
+- Al ser una variante "abliterated", el modelo puede producir contenido que el modelo base rechazaría; esto incrementa el riesgo de respuestas inapropiadas o inseguras en producción.
+- La cuantización q4f16 introduce pérdida de precisión frente al modelo en punto flotante, con posible degradación en tareas de razonamiento visual fino.
+- El soporte de idiomas se limita al inglés según los tags; el rendimiento en castellano no está documentado.
+- No se publican datos de sesgos, tasas de alucinación ni evaluaciones de seguridad.
+- La ejecución depende de WebGPU y de ONNX Runtime Web, con compatibilidad variable según navegador y sistema operativo; no se documentan requisitos mínimos verificados.
+- El modelo tiene muy pocas descargas y likes, y fue creado y actualizado en fechas recientes; no hay evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/LFM3-Omni-2B-Abliterated-Arete-ONNX-WebGPU
-- Modelo base intermedio (NVFP4 MLX): https://huggingface.co/balllvin/LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX
-- Dataset de afinamiento: https://huggingface.co/datasets/NousResearch/arete-data-pairs
-- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
-- WebGPU: https://developer.chrome.com/docs/web-platform/webgpu
-- Licencia LFM1.0: no disponible en la información proporcionada (consultar la model card del repositorio)
+- Hugging Face: https://huggingface.co/balllvin/LFM3-Omni-2B-Abliterated-Arete-ONNX-WebGPU
+- Modelo base referenciado: balllvin/LFM3-Omni-2B-Abliterated-Arete-NVFP4-MLX (no se proporciona URL directa en la información)
+- Dataset de ajuste: NousResearch/arete-data-pairs (no se proporciona URL directa en la información)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

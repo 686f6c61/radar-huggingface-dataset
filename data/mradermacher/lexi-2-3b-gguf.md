@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Lexi 2.3b es un modelo de lenguaje conversacional de tipo transformer, desarrollado originalmente por Reallexi-llc y distribuido en formato GGUF por mradermacher. Con 2.245.681.664 parametros totales (aproximadamente 2,25 mil millones), se situa en la categoria de modelos pequenos, disenados para ejecutarse en hardware de consumo y en entornos con recursos limitados. La unica version disponible en este repositorio es la cuantizada, derivada del modelo base `Reallexi-llc/lexi-2.3b`.
+Lexi 2.3b es un modelo de generacion de texto en ingles de 2.252B parametros, desarrollado por Reallexi-llc y distribuido en formato GGUF por mradermacher. Se trata de un fine-tuning mediante LoRA sobre el modelo base Reallexi-llc/lexi-2.3b, orientado a generacion conversacional y etiquetado con la categoria `ai-model-builder`. La ficha disponible corresponde exclusivamente a la version cuantizada en GGUF, que facilita su ejecucion en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta ficha radica en que el repositorio ofrece una bateria completa de cuantizaciones GGUF (desde Q2_K hasta f16), lo que permite desplegar el modelo en practicamente cualquier maquina, desde un portatil con 8 GB de RAM hasta un servidor con GPU dedicada. El modelo esta etiquetado como conversacional y declara soporte unicamente para ingles.
+La relevancia de esta publicacion radica en que mradermacher ofrece un conjunto completo de cuantizaciones estaticas (desde Q2_K de 1,0 GB hasta f16 de 4,6 GB), lo que permite desplegar el modelo en equipos con poca VRAM o incluso en CPU. El modelo esta etiquetado unicamente para ingles y su licencia hereda los terminos del modelo base y del dataset, por lo que su uso comercial requiere revisar dichos terminos.
 
-La informacion publicada por el autor es muy escasa: no se detallan la longitud de contexto, la composicion del dataset de entrenamiento, la licencia ni resultados de benchmarks. Esta ficha recoge exclusivamente los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico.
+No se dispone de informacion sobre la arquitectura interna, la longitud de contexto, los datos de entrenamiento ni resultados de benchmarks en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (deducida del uso de `transformers` y del formato de pesos; el autor no especifica variante) |
-| Parametros totales | 2.245.681.664 (aproximadamente 2,25 B) |
-| Parametros activos | no disponible (no es un modelo MoE segun los datos publicados) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer (no se detalla la variante; el modelo base se etiqueta como `transformers`) |
+| Parametros totales | 2.252B (segun el nombre del modelo, "Lexi 2.252B") |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado); el modelo base original esta en safetensors |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | `other` / "inherits-base-model-and-dataset-terms" |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en formato Hugging Face/transformers |
 
 ## Arquitectura y entrenamiento
 
-El autor del repositorio no publica detalles sobre la arquitectura interna del modelo base. Por las etiquetas del repositorio (`transformers`, `gguf`) y por el tamano de parametros, se trata de un transformer decoder-only de aproximadamente 2,25 mil millones de parametros. No se especifica si emplea atencion con ventana deslizante, GQA, RoPE u otras optimizaciones modernas.
+La informacion disponible indica que el modelo es un fine-tuning con LoRA sobre Reallexi-llc/lexi-2.3b, etiquetado como `fine-tuned` y `lora`. No se especifica el tipo exacto de arquitectura (transformer denso, MoE, hibrido, etc.), ni el numero de capas, dimensiones de atencion o mecanismo de atencion empleado. El nombre del modelo sugiere 2.252B parametros totales.
 
-Tampoco se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El repositorio de mradermacher es exclusivamente una conversion a GGUF del modelo `Reallexi-llc/lexi-2.3b`; no anade ni modifica el entrenamiento. Las cuantizaciones son estaticas (no ponderadas ni con imatrix), segun indica el propio autor en la model card.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion sobre el proceso de cuantizacion indica que las cuantizaciones son estaticas (`quantize_version: 2`, `output_tensor_quantised: 1`) y que no habia cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` del repositorio.
-- Razonamiento basico y respuesta a instrucciones, aunque no se documenta el nivel de alineacion.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles declarado; no hay evidencia de soporte de otros idiomas.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
-- Compatible con endpoints de inferencia (`endpoints_compatible` en las etiquetas).
+- Generacion de texto en ingles con orientacion conversacional (tag `conversational`).
+- Fine-tuning orientado a `ai-model-builder`, lo que sugiere especializacion en tareas relacionadas con la construccion o asistencia en proyectos de IA, aunque no se detallan las capacidades concretas.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que permite su despliegue en infraestructuras de inferencia compatibles con la API de Hugging Face.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Capacidad multilingue limitada al ingles segun la etiqueta de idioma.
 
 ## Casos de uso
 
-- Prototipado rapido en local: al caber en cuantizaciones de 1,0 a 2,5 GB, permite probar un chatbot conversacional en un portatil sin GPU dedicada usando llama.cpp u Ollama, lo que acelera la validacion de ideas antes de escalar a modelos mayores.
-- Asistentes conversacionales ligeros en ingles: el modelo puede gestionar dialogos multi-turno sencillos en aplicaciones de escritorio o moviles donde el presupuesto de memoria es inferior a 4 GB.
-- Generacion de texto en entornos edge: su tamano reducido permite desplegarlo en dispositivos con recursos limitados (Raspberry Pi con 8 GB, mini-PC) para tareas de redaccion asistida o resumen de textos cortos.
-- Filtrado y clasificacion de texto: puede emplearse como clasificador generativo de baja latencia en pipelines de procesamiento de lenguaje natural donde no se requiere un modelo grande.
-- Educacion y experimentacion: util como modelo de referencia para comparar el impacto de distintas cuantizaciones (Q2_K frente a Q8_0) en la calidad de salida, dado que el repositorio ofrece todas las variantes.
-- Base para fine-tuning ligero: al ser un modelo pequeno, sirve como punto de partida para ajuste supervisado en tareas especificas en ingles con recursos de GPU modestos (una RTX 3060 de 12 GB es suficiente para QLoRA).
+- Asistente conversacional en ingles para entornos con recursos limitados: gracias a las cuantizaciones Q4_K_S (1,4 GB) o Q4_K_M (1,5 GB), el modelo puede ejecutarse en GPUs de consumo o en CPU, gestionando conversaciones multi-turno en ingles.
+- Prototipado rapido de aplicaciones de generacion de texto: el formato GGUF permite integrarlo en llama.cpp, Ollama o servidores compatibles sin necesidad de infraestructura GPU dedicada.
+- Asistencia en tareas de construccion de modelos de IA: el tag `ai-model-builder` sugiere que el fine-tuning puede aportar respuestas orientadas a flujos de trabajo de IA, util como borrador o asistente en documentacion tecnica interna.
+- Despliegue en entornos de borde (edge) o dispositivos con poca memoria: la version Q2_K (1,0 GB) permite inferencia en equipos muy limitados, aunque con menor calidad.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que facilita estudios de trade-off entre tamano, velocidad y calidad en un modelo de 2.252B.
+- Generacion de texto en pipelines de procesamiento por lotes en ingles: con Q8_0 (2,5 GB) o f16 (4,6 GB) se obtiene la mejor calidad del conjunto para tareas offline donde la latencia no es critica.
+- Integracion en endpoints compatibles: el tag `endpoints_compatible` permite servirlo a traves de infraestructuras de inferencia gestionadas que acepten modelos GGUF o transformers.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +51,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia segun cuantizacion: Q2_K aproximadamente 1,0 GB; Q4_K_M aproximadamente 1,5 GB; Q8_0 aproximadamente 2,5 GB; f16 aproximadamente 4,6 GB (mas overhead de contexto).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; una RTX 3060, RTX 4060 o superior para Q8_0 con contexto amplio; A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas (GTX 1650 4 GB en adelante) para cuantizaciones Q4 y Q5; para f16 se recomienda al menos 6-8 GB de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Tambien es compatible con endpoints de inferencia segun las etiquetas del repositorio.
-- Latencia y throughput: no disponibles; al ser un modelo de 2,25 B, se espera una generacion de decenas de tokens por segundo en GPU de consumo con cuantizaciones Q4, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia segun cuantizacion (tamano de archivo como referencia aproximada, sin contar overhead de contexto):
+  - Q2_K: ~1,0 GB
+  - Q3_K_S / Q3_K_M / Q3_K_L: ~1,2-1,3 GB
+  - IQ4_XS: ~1,4 GB
+  - Q4_K_S / Q4_K_M: ~1,4-1,5 GB
+  - Q5_K_S / Q5_K_M: ~1,7 GB
+  - Q6_K: ~1,9 GB
+  - Q8_0: ~2,5 GB
+  - f16: ~4,6 GB
+- GPU recomendadas: no se especifican en la documentacion. Por tamano, el modelo cabe holgadamente en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100, aunque estas ultimas estarian sobredimensionadas para un modelo de 2.252B.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM usando cuantizaciones Q4 o inferiores; las versiones Q8_0 y f16 requieren al menos 3-5 GB.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, servidores compatibles con GGUF, y potencialmente TGI o vLLM si se convierte a otros formatos (no documentado). El modelo base es compatible con `transformers`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Lexi 2.3b (este) | 2,25 B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5 B | 32 768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Gemma-2-2B-it | 2,6 B | 8 192 tokens | Gemma Terms | safetensors, GGUF | Hugging Face |
-| Phi-3-mini-4k-instruct | 3,8 B | 4 096 tokens | MIT | safetensors, GGUF | Hugging Face |
+No se dispone de datos de rendimiento ni de especificaciones detalladas (contexto, arquitectura) que permitan una comparativa rigurosa con alternativas de la misma categoria. Como referencia estructural, se podria comparar con otros modelos de ~2-3B en ingles como Qwen2.5-3B, Llama-3.2-3B o Gemma-2-2B, pero la informacion proporcionada no incluye datos que permitan establecer comparaciones cuantitativas.
 
-La comparativa se limita a parametros, contexto, licencia y disponibilidad, ya que no hay benchmarks publicados de Lexi 2.3b que permitan comparar rendimiento. Frente a alternativas como Qwen2.5-1.5B o Gemma-2-2B, Lexi 2.3b carece de documentacion sobre contexto y licencia, lo que supone una desventaja para su adopcion en produccion.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lexi 2.3b (este) | 2.252B | No disponible | Other (hereda terminos base y dataset) | GGUF en HF |
+| Alternativas ~2-3B | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse presumiblemente con datos web en ingles, es probable que herede sesgos de genero, raza y culturales, pero no hay evaluacion publicada.
-- Riesgo de alucinacion: no cuantificado; en modelos de este tamano el riesgo de generar informacion falsa es elevado, especialmente en tareas factuales.
-- Limitaciones de contexto e idioma: solo se declara soporte de ingles y no se publica la longitud de contexto, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar si el uso comercial esta permitido; se recomienda contactar con Reallexi-llc antes de usarlo en produccion.
-- Caveat de cuantizacion: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; el autor recomienda Q4_K_S o Q4_K_M para un equilibrio entre velocidad y calidad.
-- Falta de documentacion: la ausencia de model card detallada, benchmarks y datos de entrenamiento dificulta la evaluacion rigurosa y la reproducibilidad.
+- Solo soporta ingles; no se documenta capacidad multilingue.
+- No se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Riesgo de alucinacion no evaluado en la documentacion disponible.
+- La licencia es `other` y hereda los terminos del modelo base y del dataset; es imprescindible revisar los terminos de Reallexi-llc/lexi-2.3b y del dataset antes de cualquier uso comercial.
+- No se documenta la longitud de contexto, lo que impide planificar despliegues con ventanas largas.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S/Q4_K_M como "fast, recommended".
+- No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion, lo que puede afectar la calidad relativa de las cuantizaciones bajas.
+- El recuento de parametros no esta verificado (la propia metadata advierte que no se infiera tamano de pesos ni VRAM a partir de el).
+- El modelo tiene 0 likes y 1939 descargas en el momento de la consulta, lo que indica una adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/lexi-2.3b-GGUF
 - Modelo base: https://huggingface.co/Reallexi-llc/lexi-2.3b
-- Pagina de descargas del autor: https://hf.tst.eu/model#lexi-2.3b-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#lexi-2.3b-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa de mradermacher: https://www.nethype.de/

@@ -2,115 +2,109 @@
 
 ## Resumen
 
-OpenThai2.1 ASR Edge Web es una derivación del modelo de reconocimiento automático del habla (ASR) en tailandés `iapp/OpenThai2.1-ASR-Edge-20261205`, publicado por el usuario `zazeen123` en Hugging Face. No se trata de un lanzamiento oficial de iApp, sino de una build orientada a navegador que exporta la cabeza CTC a ONNX, la cuantiza a int8 (con opción int4) y añade un modelo de lenguaje de n-gramas para la búsqueda por haz (prefix beam search) en la decodificación CTC. El modelo base tiene aproximadamente 33 millones de parámetros y una arquitectura FastConformer con cabezas TDT y CTC.
+`zazeen123/openthai-asr-edge-web` es una conversión para navegador del modelo de reconocimiento automático del habla en tailandés `iapp/OpenThai2.1-ASR-Edge-20261205`, un FastConformer de 33 millones de parámetros con cabezas TDT y CTC. No es una publicación oficial de iApp: se trata de un derivado de la comunidad que exporta la cabeza CTC a ONNX, la cuantiza a int8 (o int4 en una variante opcional) y la acompaña de un modelo de lenguaje de n-gramas sobre tokens BPE para decodificación con búsqueda de haz (prefix beam search).
 
-La relevancia de esta variante radica en que permite ejecutar ASR en tailandés íntegramente en el navegador mediante `onnxruntime-web` y WASM multihilo, con un tamaño total de página de unos 29,3 MB (incluido el runtime) y una velocidad de aproximadamente 52x tiempo real en 4 hilos. El proyecto incluye post-procesado de números y acrónimos en tailandés, tanto en Python como en JavaScript.
+El objetivo es ejecutar ASR en tailandés íntegramente en el navegador mediante `onnxruntime-web` y WASM multihilo, con un tamaño de descarga muy reducido (29,4 MB para el modelo CTC int8 más 9,2 MB del LM, o 18,5 MB si se usa la variante int4) y una velocidad de entre 40 y 52 veces el tiempo real en un navegador de escritorio con cuatro hilos. Incluye post-procesado de números y acrónimos en tailandés, tanto en Python como en JavaScript.
 
-La licencia es la OpenThai Community License 1.1, heredada del modelo base, y el idioma soportado es únicamente tailandés (`th`). El repositorio ocupa unos 0,1 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia radica en que demuestra que un ASR de calidad razonable para un idioma de bajos recursos como el tailandés puede desplegarse sin servidor ni GPU, con latencia local y sin enviar audio a terceros, a costa de una precisión inferior a la de modelos grandes como Qwen3-ASR-1.7B (7,12 % de CER frente a 6,90 % en FLEURS tailandés, con un coste de tamaño tres órdenes de magnitud menor).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (encoder) con cabezas TDT y CTC; exportado a ONNX |
-| Parametros totales | ~33 M (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; el modelo base usa tabla de posición relativa recortada a ±1.280 frames (~102 s) en la versión int8, y a ±1.280 frames en int4; los chunks de audio son ≤30 s |
-| Tipos de cuantizacion | int8 (conv weights int8 per channel, por defecto) e int4 (MatMulNBits, bloque 128, asimétrico; conv int8) |
-| Idiomas soportados | tailandés (`th`) |
-| Licencia | OpenThai Community License 1.1 (`openthai-community-license-1.1`) |
-| Formato de pesos | ONNX (int8 e int4); LM en `lm.bin` (trie de 3-gramas, uint16 log-probabilities) |
+| Arquitectura | FastConformer (Conformer con atención relativa) con cabezas TDT y CTC; exportación ONNX de la cabeza CTC |
+| Parametros totales | 33 M (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como ventana de tokens; la tabla de posición relativa se recorta a ±1.280 frames (aproximadamente 102 s de audio); los fragmentos de entrada son de hasta 30 s |
+| Tipos de cuantizacion | int8 (pesos de convolución per-channel, por defecto) e int4 (MatMulNBits, bloque 128, asimétrico, más convoluciones int8) |
+| Idiomas soportados | Tailandés (th) |
+| Licencia | OpenThai Community License 1.1 (`license_name: openthai-community-license-1.1`) |
+| Formato de pesos | ONNX (int8 e int4), más `lm.bin` (trie de 3-gramas con probabilidades logarítmicas en uint16), vocabulario, filtros mel y runtime WASM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un FastConformer de 33 millones de parámetros con dos cabezas de decodificación: TDT (Token-and-Duration Transducer) y CTC. Esta derivación se centra en la cabeza CTC, que se exporta a ONNX y se cuantiza a int8 (pesos de convolución int8 por canal) o int4 (MatMulNBits con bloque 128 asimétrico). La tabla de posición relativa se recorta de 9.999 a 2.559 posiciones (±1.280 frames, equivalentes a unos 102 s), lo cual no supone pérdida porque los fragmentos de audio se procesan en chunks de 30 s como máximo.
+El modelo base es un FastConformer de 33 M de parámetros entrenado por iApp con cabezas TDT (Token-and-Duration Transducer) y CTC. Esta ficha corresponde a la exportación de la cabeza CTC a ONNX y su cuantización: los pesos de convolución se cuantizan a int8 por canal y la tabla de posición relativa se recorta de 9.999 a 2.559 posiciones (±1.280 frames). La variante int4 reduce los pesos de las multiplicaciones de matrices a 4 bits con bloques de 128 y cuantización asimétrica, lo que baja el grafo CTC de 50 MB a 18,5 MB.
 
-Sobre la cabeza CTC se añade un modelo de lenguaje de n-gramas (3-gramas sobre 2.048 piezas BPE) para la búsqueda por haz con prefijo (prefix beam search). El LM se construye a partir de Wikipedia en tailandés (CC BY-SA 3.0 / GFDL), posts de sentimiento de Wisesight (CC0) y unas 36.000 frases de conversación cotidiana y comandos de asistente de voz generadas por un LLM local. También se incorpora el lado tailandés de OPUS-100 (959.000 líneas de subtítulos). Las líneas de Wikipedia solapadas con FLEURS se eliminaron. El LM contiene únicamente estadísticas de n-gramas, sin texto continuo. Los ajustes del LM elegidos en dev son alpha 0,4, beta 2,0, beam 8 y prune -5.
+Sobre la cabeza CTC se añade un modelo de lenguaje de n-gramas (3-gramas, 1,1 M de n-gramas en la versión inicial) para la búsqueda de haz de prefijos CTC, con parámetros ajustados en el conjunto de desarrollo: alpha 0,4, beta 2,0, haz de 8 y poda de -5. El corpus del LM combina Wikipedia en tailandés (CC BY-SA 3.0 / GFDL), publicaciones de Wisesight (CC0), OPUS-100 en-th (959.000 líneas de subtítulos) y unas 36.000 frases de conversación cotidiana generadas por un LLM local. El LM almacena solo estadísticas de n-gramas sobre 2.048 tokens BPE, sin texto en claro. No hubo entrenamiento adicional del modelo acústico: los pesos son los de iApp, únicamente cuantizados. No se dispone de información sobre el proceso de entrenamiento original (número de tokens, composición del dataset, RLHF/DPO) en la documentación proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en tailandés, con decodificación CTC greedy, TDT greedy y CTC + LM (3-gramas).
-- Post-procesado de números hablados a dígitos y nombres de letras tailandesas a acrónimos, implementado en Python (`thai_post.py`) y en JavaScript (`Intl.Segmenter`).
-- Ejecución en navegador mediante `onnxruntime-web` y WASM multihilo (requiere cabeceras COOP/COEP).
-- Modo de evaluación por lotes (`bench.html` con `BENCH_DIR`).
-- Glosario configurable (`glossary.json`) para términos específicos, aunque las grafías iniciales no están verificadas sobre audio.
-- No soporta streaming (indicado explícitamente en la model card).
-- No dispone de tool calling, agentes ni capacidades multimodales más allá del audio.
+- Reconocimiento automático del habla en tailandés, en modalidad offline (no streaming).
+- Decodificación CTC greedy, TDT greedy y CTC con LM de 3-gramas mediante búsqueda de haz de prefijos.
+- Post-procesado en tailandés: conversión de números hablados a dígitos y de nombres de letras a acrónimos, tanto en Python (`thai_post.py`, con `pythainlp`) como en JavaScript con `Intl.Segmenter`.
+- Ejecución en navegador con `onnxruntime-web` y WASM multihilo (requiere cabeceras COOP/COEP).
+- Modo de evaluación por lotes mediante `bench.html` y el directorio `/bench/` del servidor incluido.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión ni audio además del ASR.
 
 ## Casos de uso
 
-- Transcripción de audio en tailandés directamente en el navegador: el modelo se ejecuta con `onnxruntime-web` y WASM, sin enviar audio a un servidor, lo que es adecuado para aplicaciones de privacidad o entornos con conectividad limitada.
-- Subtitulado de contenido en tailandés en tiempo casi real: con una velocidad de 52x tiempo real en 4 hilos y chunks de hasta 30 s, puede procesar grabaciones de forma rápida en el cliente.
-- Asistentes de voz locales en tailandés: el LM conversacional (entrenado con comandos de asistente de voz generados por LLM) mejora la perplejidad en texto conversacional, lo que resulta útil para transcripción de comandos cotidianos.
-- Evaluación y benchmarking de ASR en tailandés: el repositorio incluye scripts (`evallm.py`, `beam.py`, `ctc_dump.py`) y `bench.html` para medir CER sobre FLEURS Thai y comparar configuraciones CTC, TDT y CTC+LM.
-- Aplicaciones web de accesibilidad para hablantes de tailandés: transcripción de voz a texto en el navegador con un tamaño de descarga reducido (27,7 MB con LM en int4, 59 MB en int8).
-- Procesado por lotes de grabaciones en servidor local: `node web/server.mjs` con `BENCH_DIR` permite ejecutar evaluaciones por lotes sobre directorios de audio.
-- Integración en pipelines de investigación sobre ASR de bajo recurso: el código de construcción del LM (`build_lm.py`, `build_mix.py`, `export_lm.py`) permite adaptar el modelo de lenguaje a dominios específicos añadiendo texto propio.
+- Subtitulado y transcripción local en aplicaciones web: el modelo se ejecuta en el navegador del usuario con WASM y no requiere enviar audio a un servidor, lo que resulta adecuado para aplicaciones de privacidad estricta o entornos sin conectividad.
+- Asistentes de voz en tailandés para dispositivos de gama baja: con 29,4 MB de descarga y 40-52 veces el tiempo real, puede procesar comandos cortos en tiempo casi real incluso en equipos sin GPU.
+- Transcripción de reuniones y notas de voz en tailandés: los fragmentos de hasta 30 s encajan con el recorte de posición relativa de ±1.280 frames y permiten procesar audios largos por segmentos.
+- Aplicaciones de accesibilidad para personas con discapacidad auditiva: la conversión de números hablados a dígitos y de nombres de letras a acrónimos facilita la legibilidad de la transcripción en contextos como direcciones, teléfonos o siglas.
+- Indexación y búsqueda de contenido en audio en tailandés: el LM de n-gramas mejora la coherencia léxica del texto generado, lo que reduce errores en términos frecuentes antes de indexar.
+- Prototipado e investigación en ASR de bajos recursos: el repositorio incluye scripts de evaluación (`ctc_dump.py`, `beam.py`, `evallm.py`) y de construcción de LM (`build_lm.py`, `build_mix.py`) que permiten reproducir y ajustar el pipeline sobre FLEURS tailandés.
+- Integración en formularios o aplicaciones web de dictado: la variante int4 (18,5 MB) reduce la descarga a costa de unos 0,13 puntos de CER y un 25 % de velocidad, adecuada para conexiones lentas.
 
 ## Benchmarks y rendimiento
 
-Resultados de CER (%) tras post-procesado de números y acrónimos, sin glosario, medidos sobre FLEURS Thai (test: 1.021 clips; dev: 439 clips):
+Resultados en FLEURS tailandés (conjunto de test: 1.021 clips; dev: 439 clips), CER en porcentaje tras post-procesado de números y acrónimos, sin glosario:
 
-| Configuracion | Test todos | Test sin digitos | Test clips limpios | Tamano modelo | Velocidad (WASM, 4 hilos) |
+| Configuracion | Test completo | Test sin digitos | Clips limpios | Tamano | Velocidad (WASM, 4 hilos) |
 |---|---|---|---|---|---|
 | CTC greedy | 8,05 | 7,21 | 7,19 | 50 MB | 44x tiempo real |
 | TDT greedy | 7,29 | 6,42 | 6,42 | 68 MB | 48x |
-| CTC + 3-gram LM (1,1 M n-gramas) | 7,12 | 6,23 | 6,25 | 50 + 7,4 MB | 52x |
-| CTC + 4-gram LM (8 M n-gramas, solo Python) | 6,85 | 5,95 | no disponible | demasiado grande | no disponible |
-| Qwen3-ASR-1.7B (GPU) | 6,90 | 5,95 | 6,06 | GB | ~1,3 s por clip |
+| CTC + LM 3-gramas (1,1 M n-gramas) | 7,12 | 6,23 | 6,25 | 50 + 7,4 MB | 52x |
+| CTC + LM 4-gramas (8 M n-gramas, solo Python) | 6,85 | 5,95 | no disponible | demasiado grande | no disponible |
+| Qwen3-ASR-1.7B (GPU) | 6,90 | 5,95 | 6,06 | GB | aproximadamente 1,3 s por clip |
 
-Comparativa int8 frente a int4 (CTC graph, dev y web test):
+Comparativa de cuantización de la cabeza CTC (dev greedy+LM y test en navegador):
 
-| Grafo CTC | Tamano | Dev (greedy+LM, todos / sin digitos) | Web test todos / sin digitos / limpios | Velocidad web |
+| Grafo CTC | Tamano | Dev (todo / sin digitos) | Test web (todo / sin digitos / limpios) | Velocidad web |
 |---|---|---|---|---|
 | int8 (por defecto) | 50 MB | 6,40 / 5,40 | 7,14 / 6,26 / 6,26 | 52x |
-| int4 b128 asim + conv int8 | 18,5 MB | 6,54 / 5,44 | 7,27 / 6,44 / 6,40 | 40x |
+| int4 b128 asimetrico + conv int8 | 18,5 MB | 6,54 / 5,44 | 7,27 / 6,44 / 6,40 | 40x |
 
-El int4 cuesta aproximadamente 0,13 de CER y un 25 % de velocidad respecto a int8, y está pensado únicamente para reducir el tamaño de descarga (27,7 MB con LM frente a 59 MB).
+Impacto del corpus conversacional en el LM (perplejidad de texto, no CER):
 
-Perplejidad del LM conversacional (evaluada en texto, no en CER):
-
-| LM | Perplejidad en lineas OPUS retenidas | Perplejidad en texto FLEURS dev | Test todos / sin digitos / limpios (web) |
+| LM | Perplejidad en OPUS retenido | Perplejidad en texto FLEURS dev | Test web (todo / sin digitos / limpios) |
 |---|---|---|---|
 | Solo Wikipedia | 1330 | 93,1 | 7,12 / 6,23 / 6,25 |
-| + conversacion (incluido) | 182 | 84,4 | 7,14 / 6,26 / 6,26 |
-| Conversacion peso 3 | 134 | 84,6 | 7,25 / 6,37 (Python) — no incluido |
+| + conversacion (publicado) | 182 | 84,4 | 7,14 / 6,26 / 6,26 |
+| Conversacion con peso 3 | 134 | 84,6 | 7,25 / 6,37 (Python), no publicado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el navegador (ejecución en CPU vía WASM); en servidor, el modelo int8 ocupa 50 MB y el int4 18,5 MB, más el LM de 9,2 MB, por lo que cabe en cualquier GPU consumer o incluso en CPU.
-- GPU recomendadas: no se requieren; el diseño es para CPU con WASM multihilo. En el benchmark comparativo, Qwen3-ASR-1.7B se ejecutó en GPU con ~1,3 s por clip, pero este modelo no necesita GPU.
-- Cabe en GPU consumer: sí, con enorme margen (menos de 100 MB de pesos).
-- Opciones de despliegue: `onnxruntime-web` en navegador (WASM multihilo con cabeceras COOP/COEP), servidor local con `node web/server.mjs` (puerto 8113 por defecto), y scripts Python para evaluación y construcción del LM. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 52x tiempo real en WASM con 4 hilos (int8 + LM), 40x con int4, 44x con CTC greedy int8, 48x con TDT greedy. En el benchmark de velocidad con los primeros 40 clips de FLEURS test (561,8 s de audio) se midió CTC sin LM, pero el valor concreto de esa medición no está disponible en la información proporcionada.
+- Inferencia en navegador con WASM: no requiere GPU; la velocidad medida es de 40-52 veces el tiempo real con cuatro hilos (el int4 baja aproximadamente un 25 % por falta de kernels 4-bit rápidos en WASM).
+- Tamaño de descarga: 29,4 MB para CTC int8 + LM de 9,2 MB (26,8 MB con brotli; la página completa con el runtime WASM ocupa 29,3 MB). La variante int4 reduce el total a 27,7 MB frente a 59 MB.
+- Requisito de servidor: cabeceras COOP/COEP para habilitar WASM multihilo (`node web/server.mjs [puerto]` sirve en http://127.0.0.1:8113).
+- GPU: no se especifican GPU recomendadas para la ejecución en navegador; el modelo no está pensado para despliegue en GPU.
+- Opciones de despliegue: `onnxruntime-web` en navegador; el repositorio incluye servidor Node mínimo (`server.mjs`) y modo de evaluación por lotes (`bench.html`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 52x tiempo real con CTC + LM int8 en WASM con cuatro hilos; 40x con int4; 44x y 48x para CTC y TDT greedy respectivamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / chunk | CER FLEURS Thai (test todos) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | CER FLEURS th (test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenThai2.1 ASR Edge Web (CTC+LM int8) | ~33 M | chunks ≤30 s; posición relativa ±1.280 frames | 7,12 | OpenThai Community License 1.1 | Hugging Face, ejecución en navegador |
-| OpenThai2.1-ASR-Edge-20261205 (base, TDT greedy) | ~33 M | no disponible | 7,29 | OpenThai Community License 1.1 | Hugging Face (iApp) |
-| Qwen3-ASR-1.7B (GPU) | 1,7 B | no disponible | 6,90 | no disponible | no disponible |
-
-El modelo base de iApp es la referencia directa; esta derivación mejora el CER de 7,29 a 7,12 con CTC+LM y reduce el tamaño para navegador. Qwen3-ASR-1.7B obtiene un CER ligeramente mejor (6,90) pero requiere GPU y un tamaño de gigabytes, frente a los 50 MB del int8.
+| Este modelo (CTC + LM 3-gramas, int8) | 33 M (base) | fragmentos de hasta 30 s; ±1.280 frames | 7,12 | OpenThai Community License 1.1 | Hugging Face (derivado comunitario) |
+| Modelo base `iapp/OpenThai2.1-ASR-Edge-20261205` | 33 M | no disponible | no disponible en esta ficha | OpenThai Community License 1.1 | Hugging Face (oficial) |
+| Qwen3-ASR-1.7B (GPU) | 1,7 B | no disponible | 6,90 | no disponible | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Solo soporta tailandés; no hay capacidades multilingües.
-- No soporta streaming; el procesado es por chunks de hasta 30 s.
-- Las mediciones se realizaron únicamente sobre FLEURS Thai (habla leída tipo Wikipedia); la mejora del LM conversacional se midió como perplejidad de texto, no como CER sobre conversaciones reales, porque no había audio conversacional con referencia disponible sin conexión (GigaSpeech 2 Thai está restringido).
-- El LM está sesgado hacia Wikipedia y FLEURS; la ganancia en conversación real será menor. Se recomienda añadir texto de dominio antes de confiar en él.
-- Nueve clips de test contienen la frase leída varias veces, por lo que todos los modelos "fallan" en ellos; la columna "clean clips" los excluye.
-- El glosario (`glossary.json`) contiene grafías adivinadas, no verificadas sobre audio.
-- El modelo no es un lanzamiento oficial de iApp; es una derivación de terceros.
-- La licencia OpenThai Community License 1.1 puede imponer restricciones para uso comercial; no se detallan los términos en la información disponible.
-- El int4 cuesta ~0,13 de CER y ~25 % de velocidad respecto a int8; solo debe usarse por tamaño de descarga.
-- El bloque 32 simétrico estaba a 0,07 del int8 en dev pero ocupaba 40 MB, por lo que no se incluyó.
-- Riesgo de alucinación y sesgos: no se documentan sesgos específicos, pero al ser un modelo ASR de 33 M de parámetros y entrenado con datos limitados, la precisión en dominios fuera de Wikipedia y conversación cotidiana es incierta.
+- No es una publicación oficial de iApp; es un derivado comunitario cuyos pesos son de iApp, únicamente cuantizados. La licencia OpenThai Community License 1.1 debe revisarse antes de cualquier uso comercial, ya que las condiciones no se detallan en la información disponible.
+- Las mediciones se han realizado solo en FLEURS tailandés (habla leída, similar a Wikipedia); la mejora del LM conversacional se mide en perplejidad de texto, no en tasa de error sobre conversaciones reales, porque no había audio conversacional con referencia disponible offline (GigaSpeech 2 en tailandés está restringido).
+- El modelo no es de streaming: procesa fragmentos completos de hasta 30 s.
+- El glosario (`glossary.json`) es una lista inicial con grafías estimadas, no verificadas sobre audio.
+- El LM contiene estadísticas de n-gramas generadas en parte por un LLM local; los términos de uso de esas salidas dependen de la licencia de dicho modelo.
+- La variante int4 cuesta aproximadamente 0,13 puntos de CER y un 25 % de velocidad; está pensada solo para reducir el tamaño de descarga.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos; al ser un modelo de 33 M de parámetros entrenado principalmente para habla leída, es previsible un rendimiento inferior en acentos, ruido y habla espontánea.
+- El modelo solo soporta tailandés; no hay capacidades multilingües.
+- La ejecución en navegador requiere cabeceras COOP/COEP para el modo multihilo; sin ellas el rendimiento será menor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zazeen123/openthai-asr-edge-web
 - Modelo base: https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205
-- Licencia: `LICENSE` y `NOTICE` en el repositorio (OpenThai Community License 1.1)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Licencia (archivo LICENSE del repositorio): https://huggingface.co/zazeen123/openthai-asr-edge-web/blob/main/LICENSE
+- Repositorio de código y scripts: incluido en el propio repositorio de Hugging Face (`thai_post.py`, `web/`, `lm/`)

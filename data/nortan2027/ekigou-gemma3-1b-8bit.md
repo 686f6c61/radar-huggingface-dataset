@@ -2,47 +2,49 @@
 
 ## Resumen
 
-`nortan2027/ekigou-gemma3-1b-8bit` es un checkpoint de texto derivado de la familia Gemma 3 de 1B de parámetros, publicado por el usuario nortan2027 en Hugging Face y convertido al formato MLX con cuantización de 8 bits. La nomenclatura del repositorio y la etiqueta `gemma3_text` indican que se trata de una variante de la rama solo-texto de Gemma 3, orientada a generación de texto y conversación en inglés.
+`ekigou-gemma3-1b-8bit` es un ajuste fino (fine-tune) del modelo Gemma 3 1B de Google, publicado por el usuario nortan2027 en Hugging Face. El modelo está especializado en un dominio muy concreto: interpretar problemas aritméticos de primaria en japonés y determinar qué tipo de operación se requiere y cómo construir la expresión de cálculo correspondiente.
 
-El modelo está empaquetado específicamente para la librería MLX de Apple, lo que lo hace directamente ejecutable en hardware Apple Silicon (series M1 a M4) mediante el stack de MLX. El repositorio ocupa 1,4 GB y no incluye model card descriptiva más allá de los metadatos YAML, por lo que no hay información publicada sobre el proceso de ajuste o conversión.
+Técnicamente se trata de un derivado de `mlx-community/gemma-3-1b-it-qat-4bit` (la versión QAT de 4 bits de `gemma-3-1b-it` convertida a formato MLX) al que se le ha aplicado un ajuste LoRA con datos de problemas aritméticos en japonés, se han fusionado los pesos LoRA con el modelo base y se ha cuantizado a 8 bits en formato MLX. El resultado es un modelo de 1.4 GB de tamaño de repositorio, pensado para ejecutarse en el propio dispositivo (on-device) en iOS/iPadOS dentro de la aplicación «EkigouConvert».
 
-Su relevancia es limitada y experimental: se trata de un artefacto de cuantización con 0 descargas y 0 likes en el momento de la consulta, sin licencia declarada ni documentación técnica. Resulta útil únicamente como ejemplo de conversión a MLX en 8 bits de un modelo Gemma 3 pequeño para pruebas locales en Mac.
+Su relevancia es acotada: no es un modelo de propósito general, sino un componente de inferencia local para una app educativa japonesa. Aun así, resulta un ejemplo representativo de cómo se adapta un modelo pequeño (1B) mediante LoRA y cuantización para una tarea de dominio restringido con despliegue en dispositivo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Gemma 3 (transformer decoder-only), variante `gemma3_text` |
-| Parámetros totales | No disponible (el recuento de parámetros del Hub no está verificado; no se debe inferir del tamaño del repo) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 8 bits (formato MLX) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors en formato MLX (`mlx`, `safetensors`) |
+| Arquitectura | Gemma 3 (transformer), formato MLX (`gemma3_text`) |
+| Parámetros totales | no disponible (el recuento de parámetros no está verificado; no se infiere del tamaño de pesos) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 8 bits (MLX); modelo base QAT de 4 bits |
+| Idiomas soportados | Japonés (etiqueta `ja` en la model card); la metadata de HF lista `en` |
+| Licencia | Gemma Terms of Use (`gemma-terms-of-use`) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la familia Gemma 3 en su rama de texto (`gemma3_text`), un transformer decoder-only con atención por ventana deslizante y embeddings rotatorios, según la arquitectura pública de Gemma 3. El checkpoint ha sido convertido al formato MLX y cuantizado a 8 bits, presumiblemente con las herramientas de conversión de `mlx-lm`.
+El modelo parte de `mlx-community/gemma-3-1b-it-qat-4bit`, que es la versión de Gemma 3 1B instruction-tuned con cuantización consciente de cuantización (QAT) a 4 bits, convertida a formato MLX. Sobre esa base se realizó un ajuste fino con LoRA utilizando datos de problemas aritméticos de primaria en japonés (pares problema → expresión de cálculo). Posteriormente se fusionaron los pesos LoRA con el modelo base y se cuantizó el resultado a 8 bits.
 
-No se ha publicado información sobre el entrenamiento: no hay datos sobre número de tokens, composición del dataset, fases de ajuste supervisado, RLHF o DPO, ni sobre si el autor realizó algún ajuste fino adicional antes de la cuantización. Tampoco se documenta ninguna innovación técnica específica de esta variante más allá de la propia cuantización a 8 bits para MLX.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición detallada del dataset, ni si se emplearon técnicas de RLHF o DPO en el ajuste. Tampoco se documentan innovaciones técnicas adicionales más allá del propio proceso de LoRA + merge + cuantización a 8 bits con MLX. La etiqueta `lora` y `base_model_relation: finetune` confirman el procedimiento, pero no hay detalles sobre hiperparámetros, épocas ni tamaño del conjunto de datos.
 
 ## Capacidades
 
-- Generación de texto en inglés y conversación multi-turno, según el pipeline declarado (`text-generation`, `conversational`).
-- Razonamiento básico y respuesta a instrucciones, heredado de la familia Gemma 3 de 1B.
-- Ejecución nativa en Apple Silicon mediante MLX, con menor huella de memoria gracias a la cuantización de 8 bits.
-- Soporte de tool calling, agentes, visión, audio o modo de razonamiento extendido: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repositorio.
+- Generación de texto en japonés orientada a la interpretación de problemas aritméticos de primaria.
+- Identificación del tipo de operación (suma, resta, multiplicación, división) a partir de un enunciado.
+- Construcción de la expresión de cálculo correspondiente al problema.
+- Generación conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Capacidad multilingüe limitada: la model card declara japonés (`ja`), aunque la metadata de HF lista `en`; no hay evidencia de soporte multilingüe amplio.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso general, visión ni audio.
+- No se documenta modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
 
-- Prototipado local en Mac: ejecutar un modelo Gemma 3 de 1B cuantizado a 8 bits con MLX para probar pipelines de generación de texto sin GPU dedicada, aprovechando la memoria unificada de Apple Silicon.
-- Evaluación de cuantización: comparar la calidad de salida de esta versión de 8 bits frente al checkpoint original de Gemma 3 1B para medir la degradación introducida por la cuantización.
-- Asistentes conversacionales ligeros en inglés: el pipeline `conversational` permite integrarlo en chatbots de bajo coste para tareas acotadas como resúmenes, reescritura o preguntas frecuentes.
-- Generación de texto en aplicaciones de escritorio para macOS: al estar en formato MLX, puede embeberse en apps nativas que usen el framework de Apple sin dependencias de CUDA.
-- Fines educativos: sirve como ejemplo práctico de conversión de un modelo de Hugging Face a MLX en 8 bits y de carga con `mlx-lm`.
-- Pruebas de integración en pipelines de CI para validar que el formato MLX se carga y genera correctamente antes de desplegar variantes mayores.
+- Aplicación educativa on-device: integración en la app iOS/iPadOS «EkigouConvert» para convertir enunciados de problemas aritméticos en expresiones de cálculo, ejecutándose localmente con MLX sin conexión a red.
+- Asistencia a estudiantes de primaria: el modelo interpreta un problema en japonés y sugiere la operación y la fórmula, sirviendo como apoyo en ejercicios de aritmética.
+- Generación de expresiones matemáticas a partir de texto: uso como componente de un pipeline que transforma lenguaje natural en expresiones evaluables para un motor de cálculo.
+- Prototipado de asistentes educativos especializados: base para experimentar con ajustes LoRA de dominio restringido sobre modelos pequeños (1B) en entornos Apple Silicon.
+- Investigación sobre cuantización y despliegue local: ejemplo de flujo QAT 4-bit → LoRA → merge → 8-bit en MLX para estudiar el impacto de la cuantización en tareas específicas.
+- Evaluación de modelos pequeños para tareas de clasificación/extracción estructurada en japonés: el modelo puede emplearse para validar enfoques de bajo coste computacional en lugar de modelos de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +52,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada. El repositorio ocupa 1,4 GB, lo que da una cota superior aproximada del espacio en disco de los pesos cuantizados a 8 bits; la memoria en inferencia será algo mayor por el contexto y los buffers de activación.
-- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) por el formato MLX. No está pensado para GPU NVIDIA.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada de 8 GB o superior, dado el tamaño reducido del checkpoint.
-- Opciones de despliegue: `mlx-lm` (librería declarada en el repositorio) y ecosistema MLX de Apple. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El tamaño del repositorio es de 1.4 GB, lo que da una cota aproximada del espacio en disco de los pesos, pero no se infiere VRAM a partir de él.
+- GPU recomendadas: no disponible. El modelo está en formato MLX, pensado para Apple Silicon (M1/M2/M3/M4 y variantes Pro/Max/Ultra) y para ejecución en iOS/iPadOS.
+- Cabe en GPU de consumo: sí, por el tamaño reducido del modelo (1B, 8 bits) y el formato MLX; no se especifican modelos concretos de GPU.
+- Opciones de despliegue: MLX (librería `mlx` declarada en la model card) y el ecosistema de Apple Silicon; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| nortan2027/ekigou-gemma3-1b-8bit | No disponible (familia 1B) | No disponible | No disponible | MLX safetensors 8-bit | Hugging Face, 0 descargas |
-| google/gemma-3-1b-it | 1B | 32K (según documentación pública de Gemma 3) | Gemma Terms of Use | Safetensors, GGUF | Hugging Face, ampliamente usado |
-| Llama 3.2 1B Instruct | 1,24B | 128K | Llama 3.2 Community License | Safetensors, GGUF | Hugging Face, ampliamente usado |
+| `ekigou-gemma3-1b-8bit` | no disponible (base 1B) | no disponible | Gemma Terms of Use | safetensors (MLX) | Hugging Face |
+| `mlx-community/gemma-3-1b-it-qat-4bit` | 1B (base) | no disponible | Gemma Terms of Use | safetensors (MLX, 4-bit QAT) | Hugging Face |
+| `gemma-3-1b-it` (Google) | 1B | no disponible | Gemma Terms of Use | safetensors | Hugging Face |
 
-La comparativa se limita a la familia de origen y a alternativas de tamaño similar; los datos de contexto y licencia de los modelos de referencia provienen de documentación pública y no de la información proporcionada sobre este repositorio.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La diferencia principal entre el modelo ajustado y su base es la especialización en problemas aritméticos en japonés y la cuantización a 8 bits frente a los 4 bits QAT del base.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado licencia, lo que impide determinar si el uso comercial está permitido; debe consultarse la licencia de Gemma 3 del modelo base antes de cualquier despliegue.
-- El repositorio no incluye model card técnica ni detalles del proceso de cuantización, por lo que se desconoce la degradación de calidad respecto al modelo original.
-- Solo soporta inglés según la etiqueta de idioma; no hay evidencia de capacidades multilingües.
-- Al ser un modelo de 1B parámetros, es propenso a errores factuales y alucinaciones en tareas de conocimiento, y su razonamiento es limitado frente a modelos de mayor tamaño.
-- No se documenta soporte de tool calling, agentes ni contexto largo; asumir estas capacidades sería especulativo.
-- El recuento de parámetros del Hub no está verificado y no debe usarse para estimar VRAM.
-- El formato MLX restringe su ejecución a hardware Apple; no es portable a CUDA sin reconversión.
-- Cero descargas y cero likes indican ausencia de validación comunitaria: no hay evidencia pública de que el checkpoint funcione correctamente.
+- Modelo de dominio muy restringido: especializado en problemas aritméticos de primaria en japonés; su rendimiento fuera de ese ámbito no está documentado y probablemente sea limitado.
+- Riesgo de alucinación: como modelo de 1B ajustado con LoRA, puede generar expresiones incorrectas o inventar operaciones; no se han publicado evaluaciones que cuantifiquen su precisión.
+- Limitaciones de idioma: la model card declara japonés, pero la metadata de HF lista `en`; no hay evidencia de soporte multilingüe fiable.
+- Restricciones de licencia: sujeto a Gemma Terms of Use y a la política de usos prohibidos de Gemma; la redistribución obliga a transmitir ambas condiciones a los receptores.
+- Dependencia de MLX: el formato de pesos está orientado a Apple Silicon; usarlo fuera de ese ecosistema requiere conversión.
+- Recuento de parámetros no verificado: la información de HF advierte explícitamente de que no se infiera el tamaño a partir del recuento ni de los pesos.
+- Sin benchmarks publicados: no hay datos objetivos de calidad, latencia ni comparativas.
+- Uso comercial: permitido bajo los términos de Gemma, pero con las restricciones de la política de usos prohibidos; conviene revisarlas antes de integrarlo en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nortan2027/ekigou-gemma3-1b-8bit
-- Documentación de MLX: no disponible en la información proporcionada.
-- Paper o blog del modelo: no disponible.
+- Modelo en Hugging Face: https://huggingface.co/nortan2027/ekigou-gemma3-1b-8bit
+- Modelo base: https://huggingface.co/mlx-community/gemma-3-1b-it-qat-4bit
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

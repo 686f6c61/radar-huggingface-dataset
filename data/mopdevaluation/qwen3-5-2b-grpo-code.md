@@ -2,99 +2,88 @@
 
 ## Resumen
 
-Qwen3.5-2B-GRPO-code es un ajuste fino del modelo base Qwen/Qwen3.5-2B-Base, publicado por el usuario mopdEvaluation en Hugging Face. El modelo base pertenece a la familia Qwen3.5 de Alibaba (Qwen), una generacion que integra fusion temprana de vision y lenguaje, arquitectura hibrida con Gated Delta Networks y atencion dispersa, y un contexto nativo de 262.144 tokens. El sufijo "GRPO-code" sugiere un entrenamiento con optimizacion de politica por gradiente de recompensa (GRPO) orientado a tareas de codigo, aunque la model card no documenta el proceso de ajuste especifico.
+`Qwen3.5-2B-GRPO-code` es un modelo especializado en generación de código, obtenido mediante ajuste fino con Group Relative Policy Optimization (GRPO) sobre el modelo base `Qwen/Qwen3.5-2B`. Lo desarrolla el equipo de investigación `mopdEvaluation` (vinculado a AIM-UoFA) como artefacto oficial del proyecto MOPD-Bench (arXiv:2612.36522), un benchmark de destilación on-policy multi-profesor para consolidar capacidades prácticas en un único estudiante.
 
-El modelo tiene 2.274.069.824 parametros segun los pesos en safetensors y un tamano de repositorio de 4,6 GB. Es un modelo multimodal de tipo image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto. Por su escala, esta pensado para prototipado, ajuste fino especifico de tarea y fines de investigacion o desarrollo, no para despliegues de maxima exigencia.
+El modelo actúa como **profesor congelado** de generación de código dentro de la suite de 18 profesores GRPO publicada por el proyecto (3 escalas —2B, 4B y 9B— por 6 dominios). Su función principal es servir como fuente de supervisión para destilar capacidades de programación en un estudiante `Qwen3.5-2B` que consolida las seis especialidades, y también puede evaluarse o usarse directamente como especialista de dominio en razonamiento de un solo turno.
 
-Su relevancia actual radica en que combina un contexto muy largo (262.144 tokens) con capacidades multimodales y un tamano reducido que cabe en GPU de consumo con cuantizacion. La licencia Apache 2.0 facilita su uso comercial, aunque el ajuste concreto publicado por mopdEvaluation no documenta benchmarks propios ni datos de entrenamiento.
+Con 2B parámetros y formato estándar de `transformers` en safetensors, está pensado para entornos de investigación y despliegue ligero donde se requiere un modelo de código compacto, entrenable y destilable, no como un asistente generalista de propósito amplio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con codificador de vision; hibrida con Gated DeltaNet (atencion lineal) y Gated Attention, mas FFN |
-| Parametros totales | 2.274.069.824 (2B) |
-| Parametros activos | no disponible (la model card no indica configuracion MoE para esta variante; el texto generico de Qwen3.5 menciona MoE disperso, pero la ficha tecnica del 2B describe una sola FFN de 6144) |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en safetensors; no se listan variantes GGUF ni AWQ) |
-| Idiomas soportados | no disponible en la ficha del ajuste; la model card del base declara cobertura de 201 idiomas y dialectos |
+| Arquitectura | Transformer (arquitectura Qwen3.5 del modelo base; detalles internos no disponibles) |
+| Parametros totales | 2B (según nomenclatura y modelo base; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, apto para cuantización posterior con herramientas estándar) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers, vLLM, SGLang, KTransformers) |
+| Formato de pesos | safetensors (formato estándar de Hugging Face `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-2B emplea una arquitectura hibrida: 24 capas organizadas en 6 bloques de la forma 3 x (Gated DeltaNet -> FFN) seguido de 1 x (Gated Attention -> FFN). Las capas Gated DeltaNet usan atencion lineal con 16 cabezas para V y 16 para QK, dimension de cabeza 128. Las capas Gated Attention usan 8 cabezas para Q y 2 para KV, dimension de cabeza 256 y embedding rotatorio de dimension 64. La dimension oculta es 2048, la FFN intermedia 6144 y el embedding de tokens 248.320 (con padding, atado a la salida LM). Incluye entrenamiento con multi-token prediction (MTP) en varios pasos.
+El modelo parte de `Qwen/Qwen3.5-2B` y se ajusta con **Group Relative Policy Optimization (GRPO)**, una técnica de aprendizaje por refuerzo que optimiza la política relativa a un grupo de generaciones por prompt, sin necesidad de un modelo de recompensa separado. El entrenamiento se realiza sobre el conjunto **JustGRPO ACECode Hard**, compuesto por 20.822 problemas de programación, y está orientado a **razonamiento de un solo turno** en el dominio de generación de código.
 
-El modelo base se entrena en dos fases, preentrenamiento y postentrenamiento, con fusion temprana sobre tokens multimodales. Qwen declara paridad con Qwen3 y mejora sobre Qwen3-VL en razonamiento, codigo, agentes y comprension visual, ademas de un escalado de RL sobre entornos de millones de agentes. El ajuste GRPO-code parte de ese base; la model card no detalla el dataset de RL, el numero de tokens ni la composicion del conjunto de entrenamiento del ajuste concreto, por lo que esos datos deben considerarse no disponibles.
+Los benchmarks in-domain declarados por el autor son HumanEval+, MBPP+, LiveCodeBench v5 y LiveCodeBench v6. El checkpoint se distribuye en formato safetensors de `transformers` y es cargable directamente tanto con `transformers` como con `vLLM`. Su papel dentro de MOPD-Bench es el de profesor congelado de código que, junto con los profesores de matemáticas, seguimiento de instrucciones, ALFWorld, WebShop y Search-QA, alimenta la destilación on-policy hacia un estudiante único de `Qwen3.5-2B`. No se proporcionan en la información disponible detalles sobre número de tokens de entrenamiento, composición del dataset ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo instructivo (non-thinking) y presumiblemente con etiquetas think, segun el comportamiento de la familia Qwen3.5.
-- Procesamiento de imagen y texto (image-text-to-text): comprension visual y respuesta textual sobre imagenes.
-- Generacion de codigo, reforzada por el ajuste GRPO-code orientado a tareas de programacion.
-- Razonamiento matematico y resolucion de problemas de varios pasos.
-- Soporte de tool calling y function calling, habitual en la familia Qwen3.5.
-- Capacidades de agente y razonamiento multi-paso, con entrenamiento de RL escalado en el base.
-- Multilingue: la model card del base declara 201 idiomas y dialectos.
-- Contexto largo de hasta 262.144 tokens para documentos extensos o conversaciones prolongadas.
+- Generación de código en tareas de razonamiento de un solo turno.
+- Resolución de problemas de programación evaluados en HumanEval+, MBPP+ y LiveCodeBench v5/v6.
+- Razonamiento de código con trazas de pensamiento (etiquetas think) heredadas del modelo base Qwen3.5, según la naturaleza de la familia.
+- Generación de texto conversacional (`pipeline_tag: text-generation`, tag `conversational`).
+- Capacidad multimodal declarada en los tags (`image-text-to-text`), aunque el foco del ajuste es código.
+- Rol de profesor en pipelines de destilación on-policy multi-profesor (MOPD-Bench).
+- No hay información disponible sobre soporte explícito de tool calling, function calling, agentes multi-paso, multilingüismo ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el ajuste GRPO-code esta orientado a tareas de programacion; puede integrarse en pipelines de CI/CD para sugerencias, parches y revision de codigo, con soporte de tool calling para invocar herramientas del entorno.
-- Asistente de desarrollo en IDE: con 262.144 tokens de contexto puede mantener el estado de un repositorio o de varios ficheros abiertos y responder consultas sobre ellos.
-- Atencion al cliente automatizada: gestiona conversaciones multi-turno largas gracias a la ventana de contexto y a su capacidad multilingue.
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede extraer y razonar sobre capturas, diagramas o documentos escaneados junto con el texto asociado.
-- Prototipado e investigacion: su tamano de 2B permite experimentar con ajuste fino y evaluacion en una sola GPU, como indica la propia model card para fines de desarrollo.
-- Agentes autonomos de tareas de codigo: combinando tool calling y razonamiento multi-paso, puede orquestar llamadas a APIs, ejecutar tests y corregir errores en bucles acotados.
-- Generacion de tests y documentacion tecnica: a partir de fragmentos de codigo o de especificaciones, produce pruebas unitarias y documentacion, con contexto suficiente para abarcar modulos completos.
+- **Destilación on-policy de un estudiante de código**: usar este checkpoint como profesor congelado en MOPD-Bench para generar trayectorias de alta calidad en programación que entrenen a un estudiante `Qwen3.5-2B` que consolide varias capacidades en un solo modelo.
+- **Evaluación de referencia de profesores de código**: ejecutar los scripts de evaluación del repositorio MOPD-Bench (`eval_gpu.sh --teacher code --size 2b --benchmarks code`) para obtener métricas base en HumanEval+, MBPP+ y LiveCodeBench v5/v6 antes de comparar con estudiantes destilados.
+- **Generación de código en entornos con recursos limitados**: al ser un modelo de 2B parámetros, puede desplegarse en GPU de consumo para tareas de autocompletado y generación de funciones en pipelines de desarrollo local.
+- **Asistente de programación de un solo turno**: integrarlo en herramientas de consulta puntual de código (explicar una función, escribir un test, traducir entre lenguajes) donde no se requiere memoria conversacional larga.
+- **Investigación en RL para código**: servir como punto de partida o línea base para experimentos con GRPO y otras técnicas de refuerzo sobre modelos Qwen3.5 pequeños.
+- **Generación de datos sintéticos de programación**: producir soluciones de referencia y trazas de razonamiento para construir datasets de entrenamiento o evaluación en dominios de código.
 
 ## Benchmarks y rendimiento
 
-La model card del base incluye resultados de benchmarks de lenguaje en modo instructivo (non-thinking). Se reproducen los valores disponibles para Qwen3.5-2B junto a las referencias Qwen3-4B-2507 y Qwen3-1.7B:
-
-| Benchmark | Qwen3-4B-2507 | Qwen3-1.7B | Qwen3.5-2B | Qwen3.5-0.8B |
-|---|---|---|---|---|
-| MMLU-Pro | 69,6 | 40,2 | 55,3 | 29,7 |
-| MMLU-Redux | 84,2 | 64,4 | 69,2 | 48,5 |
-| C-Eval | 80,2 | 61,0 | 65,2 | 46,4 |
-
-No se han publicado resultados de benchmarks especificos del ajuste GRPO-code en la informacion disponible. Los datos anteriores corresponden al modelo base Qwen3.5-2B, no al ajuste de mopdEvaluation.
+No se han publicado resultados numéricos de benchmarks en la información disponible. El autor únicamente enumera los benchmarks in-domain utilizados (HumanEval+, MBPP+, LiveCodeBench v5 y LiveCodeBench v6) sin incluir las puntuaciones obtenidas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (BF16): aproximadamente 4,5 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 6-8 GB para contextos moderados.
-- Cuantizacion a 8 bits: alrededor de 2,3 GB de pesos; a 4 bits, alrededor de 1,2 GB, lo que permite ejecucion en GPU de consumo de gama media.
-- GPU recomendadas: A100 o H100 para despliegues de alta concurrencia y contexto completo de 262.144 tokens; RTX 4090, RTX 3090 o RTX 4080 para inferencia local en BF16 o cuantizada.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en BF16 para contextos cortos, y en tarjetas de 4-6 GB con cuantizacion de 4 bits.
-- Opciones de despliegue: transformers, vLLM, SGLang y KTransformers segun la model card; llama.cpp y Ollama no se confirman en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM estimada**: no disponible de forma oficial. Para un modelo de 2B parámetros, las estimaciones orientativas habituales serían aproximadamente 4 GB en fp16 y 1,5-2,5 GB en cuantizaciones de 4 bits, pero el autor no publica cifras verificadas.
+- **GPU recomendadas**: no especificadas por el autor. Por tamaño, cabría en GPU de consumo como RTX 3060/4060/4090 en cuantizaciones bajas, y en A100/H100 para entrenamiento o destilación a mayor throughput.
+- **Despliegue**: compatible con `transformers` y `vLLM` según la model card. No se mencionan integraciones verificadas con llama.cpp, Ollama o TGI, aunque el formato safetensors permite conversión posterior.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-GRPO-code | 2,27B | 262.144 | no disponible para el ajuste | Apache 2.0 | Hugging Face |
-| Qwen3.5-2B (base) | 2B | 262.144 | 55,3 | Apache 2.0 | Hugging Face |
-| Qwen3-1.7B | 1,7B | no disponible | 40,2 | Apache 2.0 | Hugging Face |
-| Qwen3-4B-2507 | 4B | no disponible | 69,6 | Apache 2.0 | Hugging Face |
+| `mopdEvaluation/Qwen3.5-2B-GRPO-code` | 2B | no disponible | Profesor GRPO de código | Apache 2.0 | Hugging Face (29 descargas) |
+| `mopdEvaluation/Qwen3.5-4B-GRPO-code` | 4B | no disponible | Profesor GRPO de código (misma suite) | Apache 2.0 | Hugging Face |
+| `mopdEvaluation/Qwen3.5-9B-GRPO-code` | 9B | no disponible | Profesor GRPO de código (misma suite) | Apache 2.0 | Hugging Face |
+| `Qwen/Qwen3.5-2B` | 2B | no disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
 
-El ajuste GRPO-code comparte arquitectura y contexto con el base Qwen3.5-2B; la diferencia esta en el postentrenamiento con GRPO orientado a codigo, cuyos efectos no estan cuantificados en la informacion disponible.
+La comparativa más directa es con las otras escalas de la misma suite de profesores de código (4B y 9B), que comparten método de entrenamiento y dataset pero difieren en tamaño, y con el modelo base `Qwen3.5-2B` sin ajuste GRPO. No se dispone de datos de rendimiento para contrastar numéricamente.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados del ajuste GRPO-code; el rendimiento real en codigo no esta verificado de forma independiente.
-- La model card es la del modelo base Qwen3.5-2B y no documenta el proceso de ajuste, el dataset de RL ni los hiperparametros de GRPO.
-- Riesgo de alucinacion inherente a modelos de 2B: menor fiabilidad en razonamiento complejo y codigo de gran extension que modelos mayores.
-- El repositorio no registra descargas ni likes, lo que sugiere escasa validacion por parte de la comunidad.
-- Aunque la licencia es Apache 2.0, conviene revisar la licencia del modelo base enlazada en la model card antes de un uso comercial.
-- El contexto de 262.144 tokens exige mucha memoria KV; en GPU de consumo el contexto efectivo sera mucho menor.
-- La lista de idiomas del ajuste no esta documentada; la cobertura de 201 idiomas corresponde al base y puede no mantenerse tras el ajuste.
-- Modelo pensado por el autor para prototipado e investigacion; no se recomienda como unico modelo en produccion critica sin evaluacion propia.
+- **Especialización estrecha**: el ajuste GRPO se centra exclusivamente en generación de código de un solo turno; su rendimiento en otras tareas (matemáticas, agentes, conversación general) no está garantizado y probablemente herede el del modelo base sin mejoras.
+- **Rol de profesor**: el modelo está diseñado como profesor congelado para destilación, no necesariamente como asistente final de producción; su uso directo debe validarse.
+- **Riesgo de alucinación**: como todo modelo de lenguaje, puede generar código incorrecto o inventar APIs; no hay evaluaciones publicadas de fiabilidad en producción.
+- **Contexto e idiomas**: no se han publicado datos sobre longitud de contexto ni idiomas soportados; no asumir capacidades multilingües más allá de las del modelo base.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo deriva de `Qwen/Qwen3.5-2B` y conviene verificar las condiciones del modelo base y de los datos de entrenamiento (JustGRPO ACECode Hard) antes de uso comercial.
+- **Recuento de parámetros no verificado**: el tamaño de 2B proviene de la nomenclatura y del modelo base, no de un recuento verificado; el tamaño del repositorio (4,6 GB) sugiere pesos en precisión alta, pero no debe inferirse VRAM a partir de él.
+- **Madurez**: 29 descargas y 0 likes en el momento de la consulta; es un artefacto de investigación reciente (creado en diciembre de 2026) sin validación comunitaria extensa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mopdEvaluation/Qwen3.5-2B-GRPO-code
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
-- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Paper (arXiv): https://arxiv.org/abs/2612.36522
+- Página del proyecto: https://aim-uofa.github.io/MOPD-Bench
+- Repositorio GitHub: https://github.com/aim-uofa/MOPD-Bench
+- Dataset y assets: https://huggingface.co/datasets/mopdEvaluation/mopd-data
+- Organización en Hugging Face: https://huggingface.co/mopdEvaluation

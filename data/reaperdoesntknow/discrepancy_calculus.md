@@ -2,46 +2,48 @@
 
 ## Resumen
 
-Discrepancy_Calculus es un repositorio de Hugging Face creado por el usuario reaperdoesntknow que, pese a estar etiquetado como modelo, contiene principalmente un documento teórico de matemáticas titulado "Discrepancy Calculus: Foundations and Core Theory". El texto presenta un marco de teoría de la medida para el análisis de singularidades, con axiomas, teoremas y una aplicación a destilación de conocimiento topológica. Los metadatos lo vinculan como fine-tune de varios modelos Qwen3-1.7B del mismo autor (TopologicalQwen, Qwen3-1.7B-Thinking-Distil, DiStil-Qwen3-1.7B-uncensored y Dualmind-Qwen-1.7B-Thinking).
+Discrepancy_Calculus es un repositorio de Hugging Face publicado por el usuario reaperdoesntknow que, pese a estar etiquetado como modelo, contiene fundamentalmente un documento teórico de matemáticas: una introducción referencial al "Discrepancy Calculus" (DISC), un marco de teoría de la medida para el análisis de singularidades. El texto está firmado por Roy C, de Convergent Intelligence LLC, fechado en marzo de 2026, y describe axiomas, teoremas y una aplicación a destilación de conocimiento topológica.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamaño de 0.0 GB y licencia Apache 2.0. No se proporcionan pesos, arquitectura de red, datos de entrenamiento ni benchmarks del modelo en sí; la model card es un artículo matemático de 10 secciones con referencias a una monografía complementaria de 203 páginas. Su relevancia es, por tanto, documental y teórica más que práctica para despliegue de IA.
+El repositorio declara como modelos base varios fine-tunes del autor sobre Qwen3-1.7B (TopologicalQwen, Qwen3-1.7B-Thinking-Distil, DiStil-Qwen3-1.7B-uncensored y Dualmind-Qwen-1.7B-Thinking), lo que sugiere que el artefacto podría ser un adaptador o un modelo derivado de esos checkpoints, aunque la model card no documenta pesos, arquitectura ni proceso de entrenamiento del modelo en sí. El tamaño del repositorio es de 0.0 GB y no consta pipeline asignado.
+
+Su relevancia es limitada desde el punto de vista práctico: no hay evidencia publicada de capacidades de inferencia, benchmarks ni artefactos descargables. Debe tratarse como una publicación de investigación matemática asociada a una familia de modelos experimentales de 1.7B parámetros, no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio contiene documentación teórica, no especificaciones de red) |
-| Parametros totales | No disponible |
+| Arquitectura | No disponible (modelo base derivado de Qwen3-1.7B según las etiquetas) |
+| Parametros totales | No disponible (el modelo base declarado es de 1.7B) |
 | Parametros activos | No aplica (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (segun metadatos: `en`) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | No disponible (tamano del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. Los metadatos indican que se trata de un fine-tune de `reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored`, lo que sugiere una base Qwen3 de 1.700 millones de parámetros, pero no se detallan capas, atención, ni configuración concreta. Tampoco se especifican tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO u otro método de alineamiento.
+La model card no describe la arquitectura del modelo. Las etiquetas de Hugging Face indican que es un fine-tune de `reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored`, y el campo `base_model` lista además TopologicalQwen, Qwen3-1.7B-Thinking-Distil y Dualmind-Qwen-1.7B-Thinking. Por la nomenclatura, todos ellos derivan de la familia Qwen3 de 1.7B parámetros, pero no se documenta si Discrepancy_Calculus es un merge, un adaptador LoRA o un checkpoint completo.
 
-La model card describe un marco matemático denominado Discrepancy Calculus (DISC) con ocho axiomas, la identidad fundamental de malla (sustituto del teorema fundamental del cálculo para funciones de variación acotada), la construcción de contra-derivadas y tres resultados principales: el teorema de sombra clásica, el teorema de incompletitud de DISC y el teorema de meta-discrepancia. Se menciona una aplicación a "Topological Knowledge Distillation" que emplea la descomposición BV para preservar información estructural, pero no se aportan detalles experimentales ni métricas del modelo resultante.
+El contenido de la model card es un artículo matemático sobre Discrepancy Calculus: define el operador de discrepancia, la descomposición BV (parte absolutamente continua, parte de saltos y parte de Cantor), la identidad fundamental de malla, la construcción de contra-derivadas y ocho axiomas. Menciona como aplicación la "destilación de conocimiento topológica" sobre 49 modelos publicados en Hugging Face con más de 22.500 descargas, pero no aporta detalles de entrenamiento (tokens, dataset, RLHF/DPO) del modelo etiquetado. No hay innovaciones de inferencia documentadas (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas o visión en la información disponible.
+- No se documentan capacidades verificadas de generación de texto, razonamiento, código o matemáticas para este artefacto concreto.
 - No se indica soporte de tool calling ni function calling.
 - No se indica soporte de agentes ni razonamiento multi-paso.
-- El único idioma declarado en los metadatos es inglés.
-- No se mencionan modos especiales como thinking mode, visión o audio.
-- El contenido del repositorio es un documento teórico sobre análisis matemático, no una descripción funcional del modelo.
+- El único idioma declarado es inglés.
+- No se declaran capacidades especiales (modo thinking, visión, audio). Las etiquetas mencionan modelos base con "Thinking" en el nombre, pero no se confirma que este repositorio herede esas capacidades.
+- El repositorio contiene principalmente un documento teórico, no una ficha operativa de modelo.
 
 ## Casos de uso
 
-- Consulta académica del marco DISC: el repositorio puede utilizarse como referencia para estudiar la formulación axiomática de Discrepancy Calculus y sus teoremas principales, ya que la model card reproduce el artículo completo.
-- Investigación en teoría de la medida aplicada: el documento describe la descomposición BV y la identidad fundamental de malla, útiles para investigadores que trabajen con funciones de variación acotada y singularidades.
-- Estudio de destilación de conocimiento topológica: la sección 8 introduce una aplicación a destilación que podría servir como punto de partida conceptual, aunque no se aportan implementaciones ni resultados.
-- Referencia para citación: el repositorio incluye un DOI (10.57967/hf/8194), por lo que puede citarse en trabajos académicos sobre análisis singular.
-- Exploración de la familia de modelos del autor: los enlaces a TopologicalQwen, Qwen3-1.7B-Thinking-Distil, DiStil-Qwen3-1.7B-uncensored y Dualmind-Qwen-1.7B-Thinking permiten localizar los modelos base si se necesita evaluar la línea de trabajo.
-- Documentación de monografía complementaria: el texto remite a "On the Formal Analysis of Discrepancy Calculus" (203 páginas, 41 capítulos) para el aparato de demostraciones completo, lo que puede orientar una búsqueda bibliográfica posterior.
+- Referencia matemática para investigación: el documento describe un marco de teoría de la medida para singularidades (descomposición BV, identidad de malla). Puede citarse como material de estudio, aunque no se ha sometido a revisión por pares según la información disponible.
+- Punto de partida para experimentación con fine-tunes de Qwen3-1.7B: si el repositorio contiene pesos (no confirmado, tamaño 0.0 GB), podría servir como base para pruebas de destilación topológica, siempre que se verifique primero la integridad de los artefactos.
+- Reproducción de la familia experimental del autor: los modelos base listados (TopologicalQwen, Dualmind-Qwen-1.7B-Thinking) podrían emplearse en experimentos de razonamiento en inglés a pequeña escala, pero este repositorio no aporta garantías.
+- Evaluación de técnicas de destilación: el texto propone preservar información estructural mediante la descomposición BV; un investigador podría diseñar experimentos comparando destilación estándar frente a la propuesta, aunque no hay código ni datos publicados aquí.
+- Docencia universitaria de análisis real: la exposición de la descomposición de Lebesgue y la identidad fundamental para funciones BV puede usarse como material complementario, con cautela por la falta de revisión.
+- Auditoría de publicaciones en Hugging Face: el caso ilustra cómo un repositorio etiquetado como modelo puede contener un artículo; útil para estudiar prácticas de documentación en la plataforma.
 
 ## Benchmarks y rendimiento
 
@@ -49,33 +51,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifican parámetros ni formato de pesos).
+- VRAM estimada para inferencia: no disponible para este artefacto (el repositorio ocupa 0.0 GB, por lo que no hay pesos que cargar según los datos proporcionados).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Cabe en GPU consumer: no se puede determinar sin pesos ni arquitectura confirmada.
+- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones que permitan comparar este repositorio con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Discrepancy_Calculus | No disponible (base 1.7B) | No disponible | Sin benchmarks | Apache 2.0 | Repo 0.0 GB, 0 descargas |
+| Qwen3-1.7B (referencia de familia) | 1.7B | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 (según familia Qwen) | Público en Hugging Face |
+| DiStil-Qwen3-1.7B-uncensored (base declarado) | 1.7B (derivado) | No disponible | No disponible | Apache 2.0 | Público en Hugging Face |
+| Dualmind-Qwen-1.7B-Thinking (base declarado) | 1.7B (derivado) | No disponible | No disponible | Apache 2.0 | Público en Hugging Face |
+
+La comparativa se limita a los modelos base declarados por el propio autor; no hay datos de rendimiento ni de contexto para ninguno de ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni artefactos de inferencia (tamaño 0.0 GB), por lo que no es desplegable como modelo en su estado actual.
-- La model card es un artículo matemático y no una ficha técnica de modelo; faltan arquitectura, datos de entrenamiento, benchmarks y guía de uso.
-- Los metadatos declaran `base_model` múltiple (cuatro modelos Qwen3-1.7B del mismo autor), lo que genera ambigüedad sobre cuál es la base efectiva del fine-tune.
-- El idioma declarado es únicamente inglés; no hay evidencia de soporte multilingüe.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero al no haber pesos publicados la restricción práctica es la ausencia de artefactos, no la licencia.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validación por parte de la comunidad.
-- Las afirmaciones matemáticas del documento (incluidos teoremas de imposibilidad e incompletitud) no están verificadas en la información disponible y deben tratarse como material del autor.
+- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB: no hay evidencia de que contenga pesos utilizables.
+- La model card es un artículo matemático, no una ficha técnica de modelo; faltan arquitectura, contexto, datos de entrenamiento y benchmarks.
+- El texto afirma resultados como el "DISC Incompleteness theorem" y la "Meta-Discrepancy theorem" sin revisión por pares acreditada en la información disponible; deben tratarse como afirmaciones del autor.
+- El autor declara 49 modelos publicados y 22.500+ descargas, cifra no verificable con los datos de esta ficha.
+- El único idioma declarado es inglés; no hay soporte multilingüe documentado.
+- La licencia Apache 2.0 permite uso comercial, pero sin pesos ni documentación técnica el uso en producción no es viable.
+- Riesgo de alucinación y sesgos: no evaluables sin artefactos ni evaluaciones publicadas.
+- Las etiquetas de "uncensored" en el modelo base sugieren ausencia de filtros de seguridad, lo que implica riesgos adicionales si se despliega sin moderación.
+- Fecha de creación declarada en 2026 y actualización en 2026: verificar la autenticidad temporal de los metadatos antes de citar el repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus
-- DOI: https://doi.org/10.57967/hf/8194
+- Repositorio en Hugging Face: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus
+- DOI asociado: https://doi.org/10.57967/hf/8194
+- Modelo base declarado (DiStil-Qwen3-1.7B-uncensored): https://huggingface.co/reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored
+- Modelo base declarado (TopologicalQwen): https://huggingface.co/reaperdoesntknow/TopologicalQwen
+- Modelo base declarado (Qwen3-1.7B-Thinking-Distil): https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Thinking-Distil
+- Modelo base declarado (Dualmind-Qwen-1.7B-Thinking): https://huggingface.co/reaperdoesntknow/Dualmind-Qwen-1.7B-Thinking
 - Sitio del autor: https://convergentintel.com
-- Modelo base 1: https://huggingface.co/reaperdoesntknow/TopologicalQwen
-- Modelo base 2: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Thinking-Distil
-- Modelo base 3: https://huggingface.co/reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored
-- Modelo base 4: https://huggingface.co/reaperdoesntknow/Dualmind-Qwen-1.7B-Thinking

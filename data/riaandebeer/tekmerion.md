@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Tekmerion es un sistema de investigacion escrito en Rust, desarrollado por el autor riaandebeer, orientado a la construccion de pruebas formales sobre codigo maquina, la verificacion independiente de certificados y la gestion del ciclo de vida de la evidencia formal. No es un modelo de lenguaje ni una red neuronal: es una herramienta de software de investigacion que automatiza la construccion de demostraciones de correccion para rutinas aritmeticas reales, explotando la estructura de la aritmetica multiprecision para reducir el coste de la prueba.
+Tekmerion es un sistema de investigacion escrito en Rust, desarrollado por el usuario riaandebeer, orientado a la construccion de pruebas de correccion sobre codigo maquina (machine-code proof construction), la verificacion independiente de certificados y la gestion del ciclo de vida de la evidencia formal. No es un modelo de lenguaje: es una herramienta de verificacion formal que combina generacion de pruebas para rutinas aritmeticas reales, explotacion de la estructura de la aritmetica multiprecision para reducir el coste de las pruebas y una ruta de comprobacion nativa cuya solidez se demuestra a su vez en Lean.
 
-La idea central del proyecto es que construir una prueba, decidir si es valida y determinar si sigue aplicandose a un artefacto concreto son tres problemas distintos que deben tener fronteras de confianza separadas. Tekmerion vincula la evidencia a las afirmaciones, artefactos y dependencias a las que se refiere, de modo que un cambio pueda invalidar exactamente la garantia afectada y no mas.
+Su tesis central es que producir una prueba, decidir si es valida y determinar si sigue aplicandose a un artefacto concreto son tres problemas distintos que requieren fronteras de confianza separadas. La evidencia se vincula a los enunciados, artefactos y dependencias que le conciernen, de modo que un cambio invalida de forma precisa solo la garantia afectada. La version publicada es la 0.5.7 (etiqueta v0.5.7), preparada en la rama de desarrollo `staging` a fecha de 19 de diciembre de 2026, y se distribuye como crate de Rust en crates.io.
 
-El estado actual (version 0.5.1, etiqueta v0.5.1, preparada el 10 de diciembre de 2026 sobre la rama de desarrollo `staging`) reporta un teorema de codigo maquina aceptado y verificado por el kernel: el cierre de `bignum_madd` en x86. La solidez abstracta de los certificados se ha demostrado en Lean, pero el refinamiento hasta el verificador Rust en ejecucion sigue abierto. No se reclama ninguna certificacion de seguridad ni cualificacion para produccion.
+El proyecto se declara explicitamente como software de investigacion: no reclama certificacion de seguridad ni cualificacion para produccion. El estado de cobertura actual es de 279 de 898 filas aceptadas (31,07 %), con 619 no soportadas, 0 fallos y 0 superadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (sistema de software en Rust para construccion y verificacion de pruebas formales; no es un modelo neuronal) |
+| Arquitectura | No aplica (herramienta de verificacion formal en Rust, no un modelo neuronal) |
 | Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (repositorio de codigo Rust; tamano del repo 0.1 GB) |
+| Formato de pesos | No aplica; se distribuye como crate de Rust (crates.io) |
 
 ## Arquitectura y entrenamiento
 
-Tekmerion no es un modelo entrenado, sino un sistema de software con tres fronteras de confianza explicitas. El kernel de HOL Light actua como autoridad final; el emisor de pruebas es un constructor no confiable; y "checked" significa un veredicto sellado por el kernel. El sistema explota carries, borrows, pesos de limb y residuos modulares antes de reducir un problema aritmetico a un solver de proposito general ("structure before search"), exige que la evidencia preceda a la autoridad ("evidence before authority") y vincula la evidencia a su sujeto y versiones de dependencia exactas ("identity before admission").
+Tekmerion no es una red neuronal ni un modelo entrenado, por lo que no hay arquitectura de transformer, MoE o SSM, ni datos de entrenamiento, tokens o fases de RLHF/DPO. Se trata de un sistema de software con tres componentes diferenciados por frontera de confianza: un emisor de pruebas (emitter) que actua como constructor no confiable, un kernel de HOL Light que actua como autoridad de verificacion, y un modelo en Lean sobre el que se demuestra la solidez abstracta del certificado.
 
-El hito actual es un teorema de codigo maquina verificado, el cierre de `bignum_madd` en x86, emitido integramente por `emit_x86` sin texto empalmado. Su veredicto sellado `CheckedVerdict` tiene `hyp=0`, `frees=0` y `axiom_mask=[1,2,3]`, con digests de termino/conclusion y de objeto registrados, y ejecuciones del kernel y del adjudicador con `rc=0`. La solidez abstracta del certificado esta probada en Lean; el refinamiento al verificador Rust ejecutable permanece abierto. El conteo honesto de plantillas reporta 1 texto escrito a mano especifico de rutina (`PASS_CLOSE_TACTIC`, 712 lineas, indexado sobre `VarArith::Madd`) y 0 elementos historicos aun suministrados a mano; la fila es "templated", no descubierta, y `independently_constructed` es falso.
+El diseno se rige por tres principios: estructura antes que busqueda (explotar acarreos, prestamos, pesos de limb y residuos modulares antes de reducir un problema aritmetico a un solver general), evidencia antes que autoridad (un solver o modelo puede proponer una prueba pero no puede hacer admisible un enunciado invalido solo por reportar exito) e identidad antes que admision (vincular la evidencia a su sujeto y versiones de dependencia exactas). La refinacion ejecutable Rust- Lean queda condicional a los supuestos A1-A11 y G3, y las tres divergencias de lenguaje XCII.627 entre el comprobador Rust en ejecucion y el modelo Lean estan corregidas (XCII.651).
 
 ## Capacidades
 
-- Construccion de pruebas formales de correccion para rutinas aritmeticas reales sobre codigo maquina (x86), con un caso verificado (`bignum_madd`).
-- Verificacion independiente de certificados mediante un camino de comprobacion nativo cuya solidez puede demostrarse a su vez.
-- Emision de pruebas completa por parte del emisor (`emit_x86`), sin texto empalmado.
-- Sellado de veredictos por el kernel con registro de digests de termino/conclusion y de objeto.
-- Admision estricta a nivel de registro de observaciones (`bound-observation/v1`) mediante `--admit-observation`, con re-hash de todos los componentes.
-- Verificacion de bundles portables con `--check-bundle`, que vincula cada rol (respuesta, objeto, enunciado, veredicto y transcripcion descomprimida) al digest ancla del manifiesto.
-- Gestion del ciclo de vida de la evidencia: vinculacion a afirmaciones, artefactos y versiones de dependencia, con invalidacion precisa ante cambios.
-- Restauracion reproducible de artefactos historicos mediante `tools/restore_historical_adjudicator.sh`, que rechaza la operacion salvo que los bytes restaurados coincidan con el hash esperado.
+- Construccion de pruebas de correccion sobre codigo maquina (x86 y ARM).
+- Verificacion independiente de certificados mediante un kernel HOL Light como autoridad.
+- Comprobacion nativa cuyo camino de solidez se demuestra en Lean.
+- Explotacion de estructura aritmetica multiprecision (acarreos, prestamos, pesos de limb, residuos modulares) para reducir el coste de prueba.
+- Gestion del ciclo de vida de la evidencia formal: vinculacion a enunciados, artefactos y dependencias, con invalidacion precisa ante cambios.
+- Soporte de replay con cierre de dependencias (`PASS 1,2,3`) y registro de diagnosticos (`hyp`, `frees`, `axiom_mask`, `NHYPS`, `NFREES`).
+- Cobertura documentada por arquitectura: ARM 128/463 y x86 151/435 en el ledger actual.
+- No dispone de generacion de texto, razonamiento general, codigo generativo, vision, tool calling, agentes ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Verificacion formal de rutinas aritmeticas de precision multiple: Tekmerion construye y verifica pruebas para rutinas como `bignum_madd` en x86, explotando carries, borrows y pesos de limb para reducir el coste frente a un solver general.
-- Auditoria de cadenas de confianza en herramientas de prueba: separa el emisor (no confiable) del kernel (autoridad) y del adjudicador, permitiendo auditar que un veredicto "checked" procede realmente de un kernel con `rc=0`.
-- Gestion de evidencia formal en entornos cambiantes: al vincular la evidencia a versiones de dependencia y artefactos concretos, un cambio en el binario o en una dependencia invalida solo la garantia afectada, lo que resulta adecuado para pipelines de integracion continua con requisitos de correccion.
-- Distribucion reproducible de certificados: el bundle `research/evidence/x86.bignum_madd/` permite que un checkout limpio vuelva a verificar los bytes sin depender de `.bench/`, util para revision por terceros.
-- Deteccion de manipulacion de artefactos: `--check-bundle` con cinco controles de manipulacion rechazados por nombre sirve como mecanismo de integridad en la entrega de evidencia.
-- Investigacion en metodologia de pruebas: el conteo honesto de plantillas (`tools/hand_choices.py`) y la distincion explicita entre filas "templated" y "discovered" permiten estudiar cuanto de una prueba es automatizacion real y cuanto es texto escrito a mano.
-- Restauracion de artefactos historicos para reproducibilidad: el adjudicador historico comprimido en `.xz` y restaurado con verificacion de hash permite reproducir capturas antiguas de forma controlada.
+- Verificacion de rutinas aritmeticas multiprecision: el sistema construye y comprueba pruebas para rutinas como `bignum_deamont_p256`, `bignum_deamont_p384`, `bignum_cmadd` o `bignum_madd`, con tiempos de evaluador oficial entre 2,7 s y 10,0 s por fila aceptada.
+- Auditoria de cadenas de confianza en pipelines de compilacion: al separar emisor no confiable y kernel autoritativo, permite auditar que una prueba reportada como valida no ha sido admitida solo por el exito del productor.
+- Gestion de evidencia ante cambios de binario: la vinculacion a versiones de dependencia permite invalidar de forma selectiva la garantia afectada cuando cambia el artefacto, en lugar de invalidar todo el conjunto.
+- Investigacion en automatizacion de pruebas: el ledger de cobertura (279/898 aceptadas, 619 no soportadas) sirve como banco de pruebas reproducible para medir el avance de tecnicas de construccion de pruebas.
+- Replay independiente de certificados: el cierre de dependencias (`PASS 1,2,3`) permite reproducir una verificacion en un entorno distinto al de generacion.
+- Desarrollo de comprobadores nativos verificados: el proyecto mantiene una ruta de comprobacion en Rust cuya solidez se modela en Lean, util para estudiar refinamiento ejecutable.
+- Evaluacion de estrategias libres de solver: 210 de las filas aceptadas son `solver-free` frente a 69 `solver-assisted`, lo que permite comparar el coste de ambos enfoques.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta resultados concretos del unico hito verificado, que se recogen a continuacion como datos de ejecucion, no como benchmarks comparativos:
+No se han publicado resultados de benchmarks en la informacion disponible en el sentido habitual (MMLU, HumanEval, GSM8K). Los datos de rendimiento disponibles son del propio ledger de cobertura:
 
 | Metrica | Valor |
 |---|---|
-| Teorema verificado | x86 `bignum_madd` (cierre) |
-| Digest de la respuesta emitida | `ac6c4c0ed89f6988a3a00245e19ddac55f641138b5bcc53dad856d311b9ca927` |
-| Tamano de la respuesta | 169177 B |
-| `hyp` / `frees` / `axiom_mask` | 0 / 0 / [1,2,3] |
-| Digest termino/conclusion | `00dd0e4946766c22009fdb811c56ebef0327697c986dd2c0ba85e03184a0670f` |
-| Digest de objeto | `2cd7c6ce06e319cc5a3f6150cb23ba0c430075d3aab95aa766e002862f461e80` |
-| Kernel `rc` / adjudicador `rc` | 0 / 0 |
-| Admision estricta a nivel de registro | `admitted 1` |
-| Admision a tabla | Rechazada (`certificate-no-recorded-emission-row`; binding `xcii329` obsoleto) |
-| Bundle portable | 6 ficheros, pasa `--check-bundle`; 5 controles de manipulacion rechazados |
-| Transcripcion | 30672 B comprimida desde 792705 B |
-| Adjudicador historico | `54a47815…`, 136705944 B; `.xz` de 14837688 B |
-| Plantillas escritas a mano | 1 (`PASS_CLOSE_TACTIC`, 712 lineas); 0 historicas a mano |
+| Filas aceptadas | 279 / 898 (31,07 %) |
+| ARM | 128 / 463 |
+| x86 | 151 / 435 |
+| No soportadas | 619 |
+| Fallos | 0 |
+| Superadas | 0 |
+| Procedencia | 129 estructural / 78 portada / 72 mixta |
+| Construccion | 235 generadas / 44 trasplantadas |
+| Solver | 210 sin solver / 69 asistidas |
+| Evaluador oficial OK documentados | 278 / 279 |
+| Tiempos de evaluador (filas recientes) | 2,709 s a 10,032 s |
 
 ## Requisitos de hardware
 
-- No disponible: la informacion proporcionada no incluye requisitos de VRAM, GPU ni latencia, ya que Tekmerion no es un modelo neuronal.
-- El sistema se distribuye como crate de Rust (crates.io) y repositorio de codigo; el despliegue consiste en compilar y ejecutar el binario Rust.
-- El adjudicador historico descomprimido ocupa 136 MB y se restaura desde un `.xz` de aproximadamente 14,8 MB; el bundle de evidencia ocupa 0,1 GB en total.
-- Opciones de despliegue: compilacion desde el crate `tekmerion` o desde el repositorio; verificacion de bundles con `--check-bundle` y admision con `--admit-observation`.
-- No se dispone de datos de latencia ni throughput.
+- No aplica VRAM ni GPU: es una herramienta de CPU en Rust, no un modelo de inferencia neuronal.
+- El repositorio ocupa 0,1 GB, lo que sugiere requisitos de almacenamiento minimos.
+- El replay de kernel frio tiene un limite preregistrado de 2 GB de memoria; una de las ejecuciones recientes (`arm.bignum_tomont_p384`, intento 2) alcanzo ese tope con `kernel_verdict=capped` y codigo de retorno 134.
+- Despliegue mediante crate de Rust (crates.io, version 0.5.7); no aplican vLLM, llama.cpp, Ollama ni TGI.
+- No se dispone de datos de latencia o throughput mas alla de los tiempos de evaluador oficial citados.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (sistemas de construccion y verificacion de pruebas formales sobre codigo maquina).
+No disponible. No se han proporcionado modelos comparables en la informacion; Tekmerion no pertenece a la categoria de modelos de lenguaje y no hay alternativas de referencia en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Es software de investigacion: no se reclama certificacion de seguridad ni cualificacion para produccion.
-- La solidez abstracta del certificado esta probada en Lean, pero el refinamiento hasta el verificador Rust en ejecucion sigue abierto; existe por tanto una brecha entre la garantia abstracta y el codigo que se ejecuta.
-- El unico resultado aceptado es un teorema verificado (`bignum_madd` en x86); el hermano renombrado por registros esta verificado por el kernel solo como prueba de generalidad, no como nueva fila de cobertura.
-- La admision a tabla permanece pendiente: el fold rechaza por `certificate-no-recorded-emission-row` y por un binding de motor `xcii329` obsoleto; `evidence_key` sigue siendo `unknown`.
-- La auditoria de identidad aceptada nombra una respuesta distinta (`1e78c583…`) de la que verifico la captura sellada (`ac6c4c0e…`), lo que impide la admision a tabla.
-- La fila esta "templated", no descubierta, e `independently_constructed` es falso; la automatizacion real es limitada.
-- Los dos hashes registrados no son intercambiables: el digest termino/conclusion y el sha256 del fichero de enunciado `query.txt` identifican objetos distintos.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido.
-- Idiomas soportados no disponibles.
+- Software de investigacion: no se reclama certificacion de seguridad ni cualificacion para produccion.
+- La refinacion ejecutable Rust- Lean es condicional a los supuestos A1-A11 y G3, por lo que la garantia de extremo a extremo no es incondicional.
+- Cobertura limitada: 619 de 898 filas siguen sin soporte; solo el 31,07 % esta aceptado.
+- El estado de reserva acumula 8 tareas gastadas y 32 activas protegidas; la reserva 1 completo 0 pruebas y 4 rechazos en el clasificador.
+- Varias filas aceptadas son diagnosticos `reserve2` expuestos en desarrollo, no resultados ciegos ni sellados.
+- Las filas recientes de `bignum_deamont_p384` y `bignum_deamont_p384_alt` se registraron con `human_proof_consulted=no`, pero siguen siendo diagnosticos de desarrollo, no sintesis independiente sellada.
+- El intento 1 de la reserva 3 sobre `arm.bignum_tomont_p384` fue rechazado antes del kernel en el enrutado `op_of`/CLI (XCII.728) y anulado de forma append-only tras la correccion generica de enrutado `tomont` (XCII.750).
+- No hay datos de licencia, idiomas ni pipeline en la informacion disponible, lo que impide confirmar condiciones de uso comercial.
+- No se han identificado sesgos ni riesgo de alucinacion por no tratarse de un modelo generativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/riaandebeer/tekmerion
-- Crates.io: https://crates.io/crates/tekmerion
-- Bundle de evidencia: `research/evidence/x86.bignum_madd/` (dentro del repositorio)
-- Script de restauracion: `tools/restore_historical_adjudicator.sh`
-- Herramienta de conteo de plantillas: `tools/hand_choices.py`
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos distintos de los enlaces anteriores.
+- crates.io (version 0.5.7): https://crates.io/crates/tekmerion/0.5.7

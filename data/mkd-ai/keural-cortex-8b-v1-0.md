@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Keural Cortex 8B v1.0 es un modelo de generacion de texto de 8.190.735.360 parametros desarrollado por mkd-ai, orientado a tareas conversacionales y de generacion en coreano e ingles. Se trata de un transformer decoder-only con 36 capas, tamano oculto de 4.096 y un vocabulario de 151.936 tokens, derivado de Qwen3-8B-Base y publicado bajo licencia Apache-2.0.
+Keural Cortex 8B v1.0 es un modelo de generacion de texto de 8.190.735.360 parametros desarrollado por MKD AI, orientado a tareas de conversacion y generacion en ingles y coreano. Se distribuye en formato BF16 SafeTensors bajo licencia Apache-2.0 y esta construido sobre Qwen3-8B-Base, lo que lo hace compatible con el ecosistema Transformers, vLLM y text-generation-inference.
 
-El modelo se distribuye en formato BF16 SafeTensors con un tamano de repositorio de aproximadamente 16,4 GB, lo que lo situa en la categoria de modelos de 8B que requieren al menos una GPU de gama alta para inferencia en precision completa. Su relevancia radica en ser un ajuste especifico para el par de idiomas coreano-ingles con soporte nativo en transformers y compatibilidad con text-generation-inference y endpoints, lo que facilita su despliegue en infraestructura estandar.
+El modelo emplea una arquitectura transformer decoder-only con 36 capas y un tamano de hidden de 4.096, con un vocabulario ampliado de 151.936 tokens que cubre tanto ingles como coreano. Su relevancia actual radica en que ofrece una alternativa abierta y de licencia permisiva para despliegues bilingues en ingles-coreano, un nicho con relativamente pocas opciones publicadas.
 
-La model card es escasa: no detalla el proceso de entrenamiento, los datos utilizados ni resultados de benchmarks, por lo que las evaluaciones de rendimiento deben considerarse no disponibles en la informacion publicada.
+El desarrollo y entrenamiento contaron con el apoyo del programa de computacion de alto rendimiento en la nube de Busan (Corea del Sur) a traves de BIPA en 2026. El modelo reporta resultados de evaluacion con lm-evaluation-harness en MMLU, KMMLU y ARC-Challenge, aunque no se detallan los datos de entrenamiento ni el proceso de ajuste.
 
 ## Especificaciones tecnicas
 
@@ -16,79 +16,83 @@ La model card es escasa: no detalla el proceso de entrenamiento, los datos utili
 | Parametros totales | 8.190.735.360 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card (pesos publicados en BF16; cuantizaciones derivadas como GGUF o AWQ no estan documentadas) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | Ingles (en), coreano (ko) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | SafeTensors (BF16) |
-| Capas / tamano oculto | 36 / 4.096 |
-| Tamano de vocabulario | 151.936 |
-| Tamano del repositorio | ~16,4 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Formato de pesos | SafeTensors (BF16, ~16 GB) |
+
+Datos adicionales de arquitectura: 36 capas, hidden size de 4.096 y vocabulario de 151.936 tokens. El tamano del repositorio es de 16,4 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer decoder-only con 36 capas y dimension oculta de 4.096, con un vocabulario de 151.936 tokens. Esta configuracion es coherente con un modelo de ~8B parametros en precision BF16. La model card indica explicitamente que el modelo esta basado en Qwen3-8B-Base, lo que implica que hereda la arquitectura y el tokenizador de la familia Qwen3, aunque no se documentan los detalles del proceso de ajuste posterior.
+El modelo es un transformer decoder-only derivado de Qwen3-8B-Base, con 36 capas y hidden size de 4.096. El vocabulario de 151.936 tokens esta dimensionado para cubrir de forma eficiente tanto ingles como coreano. No se especifica en la informacion disponible si se trata de un modelo denso o si incorpora alguna variante de atencion o decodificacion especulativa.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o instruction tuning. Tampoco se describen innovaciones tecnicas especificas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La unica referencia al proceso de desarrollo es el agradecimiento a Busan Metropolitan City y a la Busan IT Industry Promotion Agency (BIPA) por el soporte de computacion en la nube (GPU) dentro del programa 2026 Busan High-Performance Computing Support Program.
+No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otros ajustes posteriores al preentrenamiento. Tampoco se indica si el modelo dispone de modo de razonamiento extendido o etiquetas think. La unica informacion sobre el proceso es el reconocimiento al programa de computacion en la nube de Busan (BIPA, 2026) como apoyo al entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y coreano.
-- Razonamiento y generacion de codigo: capacidades heredadas de la base Qwen3-8B-Base, aunque no se documentan evaluaciones especificas.
-- Soporte multilingue limitado al par ingles-coreano segun los metadatos de la model card.
-- Compatibilidad con text-generation-inference y endpoints, lo que permite su uso en APIs de inferencia estandar.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
-- No se documenta longitud de contexto soportada, por lo que no es posible confirmar capacidades de contexto largo.
+- Generacion de texto en ingles y coreano.
+- Conversacion multi-turno (tag `conversational`).
+- Razonamiento general y conocimiento factual, medido en MMLU (74,2) y ARC-Challenge (51,9).
+- Conocimiento especifico de coreano, medido en KMMLU (54,1).
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente en coreano e ingles: el modelo puede gestionar conversaciones multi-turno en ambos idiomas, aprovechando su vocabulario de 151.936 tokens disenado para cubrir coreano con eficiencia. Es adecuado para empresas que operan en el mercado coreano y necesitan atencion bilingue.
-- Generacion de contenido editorial en coreano: redaccion de articulos, resumenes y descripciones de producto en coreano con calidad nativa, dado que el modelo esta ajustado especificamente para este idioma.
-- Traduccion asistida ingles-coreano: el modelo puede utilizarse como base para pipelines de traduccion automatica o post-edicion, aunque sin benchmarks publicados conviene validar la calidad en el dominio concreto.
-- Chatbots de soporte tecnico bilingues: integracion via vLLM o text-generation-inference para servir respuestas en tiempo real a usuarios coreanos e internacionales.
-- Generacion de codigo con comentarios en coreano: util para equipos de desarrollo coreanos que documentan en su idioma, aprovechando las capacidades de codigo heredadas de Qwen3-8B-Base.
-- Prototipado de asistentes conversacionales: gracias a su compatibilidad con transformers y endpoints, sirve para experimentar rapidamente con aplicaciones conversacionales antes de escalar a modelos mayores.
-- Fine-tuning especifico de dominio: al estar bajo Apache-2.0 y basado en Qwen3-8B-Base, puede ajustarse para tareas verticales (legal, medico, e-commerce) en coreano con coste de computo moderado.
+- Atencion al cliente bilingue ingles-coreano: el modelo puede gestionar conversaciones multi-turno en ambos idiomas, lo que resulta adecuado para empresas que atienden a usuarios coreanos y angloparlantes con un unico modelo.
+- Generacion de contenido en coreano: redaccion de articulos, resumenes y respuestas en coreano con calidad superior a la de modelos entrenados solo en ingles, segun refleja su resultado en KMMLU.
+- Asistentes de documentacion tecnica: generacion y traduccion de documentacion entre ingles y coreano en entornos de desarrollo.
+- Clasificacion y extraccion de informacion: procesamiento de textos en ambos idiomas para tareas de analisis de sentimiento, extraccion de entidades o categorizacion, aprovechando su ventana de contexto (longitud no especificada).
+- Chatbots de soporte interno: despliegue via vLLM o TGI en infraestructura propia para asistencia a empleados en empresas con presencia en Corea del Sur.
+- Prototipado de aplicaciones conversacionales: gracias a su licencia Apache-2.0 y su compatibilidad con el ecosistema Transformers, es adecuado para experimentacion academica e industrial sin restricciones comerciales.
+- Evaluacion comparativa de modelos bilingues: util como referencia en investigacion sobre modelos abiertos para idiomas distintos del ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Precision | Metodo |
+|---|---|---|
+| MMLU | 74,2 | lm-evaluation-harness, multiple-choice log-likelihood |
+| KMMLU | 54,1 | lm-evaluation-harness, multiple-choice log-likelihood |
+| ARC-Challenge | 51,9 | lm-evaluation-harness, multiple-choice log-likelihood |
+
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible. No se proporcionan datos comparativos con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 16,4 GB solo para pesos, mas overhead de KV cache y activaciones; se recomienda al menos 24 GB de VRAM para contexto moderado.
-- VRAM estimada con cuantizacion a 8 bits: aproximadamente 9-10 GB; con cuantizacion a 4 bits: aproximadamente 5-6 GB (estimaciones derivadas del tamano de pesos, no documentadas por el autor).
-- GPU recomendadas: A100 40GB/80GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto limitado.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en BF16 con contexto moderado, o en GPUs de 12-16 GB si se aplica cuantizacion.
-- Opciones de despliegue: vLLM (comando documentado en la model card: `vllm serve mkd-ai/Keural-Cortex-8B-v1.0`), text-generation-inference, transformers, y potencialmente llama.cpp/Ollama si se generan cuantizaciones GGUF (no documentadas).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 16-18 GB (pesos de 16,4 GB mas overhead de activaciones y KV cache).
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 9-10 GB; en 4 bits: aproximadamente 5-6 GB (estimaciones orientativas; el autor no publica versiones cuantizadas).
+- GPU recomendadas para BF16: A100 40GB, H100, L40S, RTX 4090 (24 GB) o superiores.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 o GPUs con 24 GB o mas en BF16; en GPUs de 12-16 GB requeriria cuantizacion.
+- Opciones de despliegue: vLLM (comando `vllm serve mkd-ai/Keural-Cortex-8B-v1.0` documentado por el autor), text-generation-inference, Transformers. No se menciona soporte de llama.cpp, Ollama ni GGUF en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
 |---|---|---|---|---|---|
-| Keural Cortex 8B v1.0 | 8,19B | no disponible | en, ko | Apache-2.0 | Hugging Face (mkd-ai) |
-| Qwen3-8B-Base | ~8B | no disponible en esta ficha | multilingue | Apache-2.0 | Hugging Face (Qwen) |
-| Llama 3.1 8B | 8,03B | 128K | multilingue | Llama 3.1 Community License | Hugging Face (Meta) |
-| Mistral 7B v0.3 | 7,24B | 32K | en (principalmente) | Apache-2.0 | Hugging Face (Mistral AI) |
+| Keural Cortex 8B v1.0 | 8,19B | no disponible | Apache-2.0 | en, ko | Basado en Qwen3-8B-Base; MMLU 74,2, KMMLU 54,1 |
+| Qwen3-8B-Base | ~8B | no disponible | Apache-2.0 | multilingue | Modelo base del que deriva; referencia directa |
+| Otros modelos 8B bilingues coreano-ingles | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-Keural Cortex 8B v1.0 se posiciona como un ajuste de Qwen3-8B-Base especializado en coreano-ingles, con licencia permisiva Apache-2.0. Frente a Llama 3.1 8B, ofrece una licencia mas permisiva pero carece de documentacion sobre contexto y benchmarks. Frente a Mistral 7B v0.3, anade soporte nativo de coreano. La comparativa de rendimiento no puede establecerse por ausencia de datos publicados.
+La comparacion con alternativas concretas no esta disponible en la informacion proporcionada. El referente mas directo es Qwen3-8B-Base, del que Keural Cortex hereda la arquitectura y los pesos base.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explicitamente de que las salidas pueden ser inexactas y que debe verificarse la informacion importante.
-- No se publican benchmarks, por lo que el rendimiento real en tareas de razonamiento, codigo o matematicas es desconocido.
-- No se documenta la longitud de contexto soportada, lo que impide planificar aplicaciones que requieran ventanas largas.
-- El soporte multilingue se limita a ingles y coreano segun los metadatos; no hay evidencia de capacidades en castellano u otros idiomas.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines que requieran function calling.
-- Al estar basado en Qwen3-8B-Base, hereda los sesgos y limitaciones de la base, aunque no se detallan en la model card.
-- La licencia Apache-2.0 permite uso comercial, pero deben conservarse los avisos de atribucion de Qwen3-8B-Base y del propio modelo.
-- El modelo tiene muy pocas descargas (29) y ningun like en el momento de la consulta, lo que sugiere una adopcion muy limitada y poca validacion comunitaria.
-- No se documenta el proceso de entrenamiento ni los datos utilizados, lo que dificulta evaluar riesgos de contaminacion o sesgos especificos.
+- El propio autor advierte de que las salidas pueden ser inexactas y recomienda verificar la informacion importante.
+- Riesgo de alucinacion no cuantificado; no se han publicado evaluaciones de factualidad ni de tasas de alucinacion.
+- Cobertura linguistica limitada a ingles y coreano; no se garantiza un rendimiento adecuado en otros idiomas.
+- La longitud de contexto no esta especificada, lo que dificulta planificar aplicaciones que requieran ventanas largas.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- No se han publicado datos sobre el dataset de entrenamiento, lo que limita la evaluacion de riesgos de contaminacion o sesgos de origen.
+- La licencia Apache-2.0 permite uso comercial, pero el autor exige conservar los avisos de atribucion de los componentes upstream (Qwen3-8B-Base).
+- No se ofrecen versiones cuantizadas oficiales (GGUF, AWQ, GPTQ), lo que obliga al usuario a generarlas por su cuenta para despliegues con recursos limitados.
+- El modelo tiene un numero muy bajo de descargas (103) y ningun like en el momento de la consulta, lo que sugiere una validacion comunitaria escasa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mkd-ai/Keural-Cortex-8B-v1.0
-- Modelo base (Qwen3-8B-Base): no se proporciona enlace directo en la model card; referencia implicita a la familia Qwen3 de Qwen en Hugging Face.
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Modelo base de referencia (Qwen3-8B-Base): no se proporciona enlace en la informacion disponible
+- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada

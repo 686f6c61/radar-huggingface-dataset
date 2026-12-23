@@ -2,50 +2,49 @@
 
 ## Resumen
 
-CzechSpeech-Enterprise es un modelo de reconocimiento automatico del habla (ASR) desarrollado por moravianai, un finetune del modelo base CzechSpeech orientado a entornos corporativos. Esta especializado en transcripcion de checo, eslovaco e ingles, y se distribuye en formato GGUF para su ejecucion con whisper.cpp y ggml, lo que permite inferencia en dispositivo (on-device) sin depender de servicios en la nube. Con aproximadamente 124 millones de parametros, se situa en la gama de modelos ASR ligeros tipo Whisper small/tiny, adecuado para despliegues con recursos limitados.
+CzechSpeech-Enterprise es un modelo de reconocimiento automático del habla (ASR) desarrollado por moravianai, especializado en checo y con soporte adicional para eslovaco e inglés. Se distribuye en formato GGUF para su uso con whisper.cpp y ggml, lo que permite inferencia en dispositivo (on-device) sin depender de infraestructura en la nube. El modelo cuenta con 124.439.808 parámetros y deriva de un ajuste fino (finetune) sobre el modelo base moravianai/CzechSpeech.
 
-El modelo resuelve el problema de la transcripcion multilingue centrada en lenguas eslavas occidentales (checo y eslovaco), un par de idiomas historicamente infrarrepresentados en los modelos ASR generalistas. Su empaquetado en GGUF y su compatibilidad con whisper.cpp lo hacen especialmente atractivo para dictado en local, subtitulado y pipelines de transcripcion con requisitos de privacidad, ya que los datos de audio no salen del dispositivo.
+La relevancia de este modelo radica en su enfoque en el checo, un idioma con menos recursos que el inglés, y en su orientación a despliegues empresariales con transcripción y dictado en local. Su formato GGUF y la integración con whisper.cpp lo hacen adecuado para aplicaciones de escritorio, dispositivos embebidos y entornos con requisitos de privacidad, donde el audio no debe salir del dispositivo.
 
-Es relevante ahora porque combina un modelo afinado sobre corpus especificos del dominio (ParCzech4Speech, SloPalSpeech, YODAS, FLEURS, VoxPopuli, LibriSpeech) con un formato de despliegue eficiente y una licencia comercial propia. El acceso esta restringido (gated) y requiere aceptar las condiciones en Hugging Face.
+El acceso al modelo está restringido (gated) en Hugging Face y requiere aceptar las condiciones de la licencia moravian-ai-commercial, lo que condiciona su uso a términos comerciales específicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder para ASR), empaquetado en GGUF/ggml |
+| Arquitectura | no disponible (familia Whisper, segun los tags whisper y whisper.cpp) |
 | Parametros totales | 124.439.808 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio tipica de Whisper; no se especifica en la informacion) |
-| Tipos de cuantizacion | GGUF (variantes de cuantizacion ggml; niveles concretos no disponibles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (formato GGUF; los niveles concretos no se detallan) |
 | Idiomas soportados | checo (cs), eslovaco (sk), ingles (en) |
-| Licencia | moravian-ai-commercial (licencia propia; acceso gated) |
-| Formato de pesos | GGUF (orientado a whisper.cpp / ggml) |
+| Licencia | moravian-ai-commercial (acceso restringido, requiere aceptacion) |
+| Formato de pesos | GGUF (ggml), compatible con whisper.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Whisper, un transformer encoder-decoder disenado para reconocimiento automatico del habla, con aproximadamente 124 millones de parametros, lo que lo situa en el rango de los modelos Whisper de tamano pequeno. Se distribuye exclusivamente en formato GGUF para su ejecucion con whisper.cpp, lo que implica una conversion desde los pesos originales del modelo base CzechSpeech.
+La informacion disponible indica que el modelo pertenece a la familia Whisper, dado que los tags incluyen whisper, whisper.cpp y ggml, y la pipeline es automatic-speech-recognition. No se detallan en la informacion proporcionada la arquitectura interna exacta (encoder-decoder transformer), el numero de capas, la dimension de los estados ocultos ni la longitud de contexto de audio.
 
-El entrenamiento parte de moravianai/CzechSpeech como modelo base (finetune) y utiliza una composicion de corpus que incluye ParCzech4Speech (checo parlamentario), SloPalSpeech (eslovaco), YODAS y YODAS-granary (datos multilingues de YouTube), FLEURS, VoxPopuli y LibriSpeech. Esta mezcla combina dominio parlamentario, habla espontanea y corpus de referencia multilingue, lo que sugiere un enfasis en robustez ante distintos registros. No se especifican en la informacion disponible el numero exacto de horas de audio, la composicion porcentual del dataset ni si se aplicaron tecnicas de RLHF o DPO (no habituales en ASR). Tampoco se detallan innovaciones tecnicas adicionales mas alla del propio pipeline de cuantizacion a GGUF.
+El modelo es un ajuste fino de moravianai/CzechSpeech. Los datasets referenciados en los metadatos incluyen ufal/parczech4speech-unsegmented y NaiveNeuron/SloPalSpeech para checo y eslovaco, asi como espnet/yodas-granary, espnet/yodas, google/fleurs, facebook/voxpopuli y openslr/librispeech_asr para datos multilingues. No se especifica el numero total de tokens de audio ni la composicion exacta del dataset de entrenamiento, ni si se emplearon tecnicas de RLHF o DPO (poco habituales en ASR). Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en checo, eslovaco e ingles.
-- Dictado on-device: pensado para ejecucion local con whisper.cpp, sin envio de audio a servidores externos.
-- Transcripcion de habla espontanea y de dominio parlamentario, gracias a los corpus ParCzech4Speech y SloPalSpeech.
-- Manejo de habla multilingue con cambio de idioma dentro del conjunto cs/sk/en (segun los idiomas declarados).
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con infraestructura de inferencia estandar.
-- Formato GGUF optimizado para CPU y GPU de gama baja mediante ggml.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision ni audio generativo (el modelo es exclusivamente ASR).
+- Reconocimiento automatico del habla (ASR) en checo, eslovaco e ingles.
+- Transcripcion de audio a texto, orientada a dictado y transcripcion de reuniones.
+- Inferencia en dispositivo (on-device) mediante whisper.cpp y ggml.
+- Compatibilidad con endpoints de Hugging Face (tag endpoints_compatible).
+- Soporte de cuantizacion en formato GGUF para reducir requisitos de memoria.
+- No se documentan capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso, al tratarse de un modelo ASR.
 
 ## Casos de uso
 
-- Dictado en local para profesionales checos y eslovacos: el modelo transcribe voz a texto en el dispositivo mediante whisper.cpp, sin enviar audio a la nube, lo que encaja en entornos con requisitos de privacidad (bufetes, sanidad, administracion).
-- Transcripcion de sesiones parlamentarias y actas oficiales: el entrenamiento sobre ParCzech4Speech lo hace adecuado para procesar discurso formal checo de larga duracion y generar actas o subtitulos.
-- Subtitulado automatico de contenido audiovisual en checo y eslovaco: al soportar ambos idiomas, puede generar subtitulos para videos de YouTube u otras plataformas, incluido contenido con habla espontanea (corpus YODAS).
-- Atencion al cliente en centros de contacto centroeuropeos: transcripcion de llamadas en checo/eslovaco para analitica de calidad, con despliegue on-premise que evita exponer grabaciones a terceros.
-- Investigacion linguistica y creacion de corpus: util para anotar y transcribir grandes volumenes de audio en lenguas eslavas occidentales, donde los modelos generalistas rinden peor.
-- Integracion en aplicaciones de escritorio o moviles con recursos limitados: el tamano de 124 M de parametros y el formato GGUF permiten ejecutar la transcripcion en CPU o en GPU de consumo, sin infraestructura dedicada.
-- Pipelines de accesibilidad: generacion de transcripciones en tiempo casi real para personas con discapacidad auditiva en contextos checo/eslovaco.
+- Dictado en escritorio para usuarios checos y eslovacos: el modelo puede transcribir voz a texto en local mediante whisper.cpp, sin enviar audio a servicios externos, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Transcripcion de reuniones y llamadas en empresas checas: al soportar checo y eslovaco, permite generar actas automaticas de reuniones internas sin depender de APIs de terceros.
+- Subtitulado de contenido audiovisual en checo: el modelo puede generar subtitulos para videos, podcasts o cursos en linea, aprovechando su formato GGUF para ejecutarse en servidores modestos.
+- Atencion al cliente con transcripcion de llamadas: en centros de contacto, permite convertir grabaciones de llamadas en checo a texto para analisis de calidad y cumplimiento normativo.
+- Aplicaciones moviles y embebidas de accesibilidad: al ejecutarse on-device con ggml, puede integrarse en dispositivos con recursos limitados para asistir a personas con discapacidad auditiva mediante transcripcion en tiempo real.
+- Procesamiento por lotes de archivos de audio en servidores: la compatibilidad con endpoints y GGUF facilita el despliegue en pipelines de transcripcion masiva de archivos en checo, eslovaco e ingles.
+- Investigacion en ASR de bajos recursos: el modelo sirve como base para experimentos con idiomas eslavos occidentales, dado que deriva de un modelo base y emplea datasets publicos como FLEURS y VoxPopuli.
 
 ## Benchmarks y rendimiento
 
@@ -53,48 +52,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~124 M de parametros en GGUF, la huella es reducida; con cuantizacion de 8 bits o inferior cabe holgadamente en menos de 1 GB de memoria. Los valores exactos por nivel de cuantizacion no estan disponibles.
-- GPU recomendadas: cualquier GPU moderna con al menos 2-4 GB de VRAM es suficiente; las GPU de datacenter (A100, H100) no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo (por ejemplo, GTX 1060 en adelante, RTX 3060, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: whisper.cpp (formato nativo GGUF), ggml; compatible con endpoints segun el tag endpoints_compatible. No se confirma soporte de vLLM, TGI ni Ollama en la informacion disponible (Ollama puede cargar GGUF de Whisper en algunas versiones, pero no se documenta aqui).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 124,4 millones de parametros, la huella en memoria es reducida (del orden de cientos de MB en FP16 y menos con cuantizacion GGUF), aunque no se proporcionan cifras oficiales.
+- GPU recomendadas: no disponible. Por el tamano del modelo, es probable que funcione en GPU consumer, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU consumer: no disponible de forma explicita; el formato GGUF y el tamano del repositorio (0,6 GB) sugieren que si, pero no se confirma.
+- Opciones de despliegue: whisper.cpp y ggml (segun los tags); compatibilidad con endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CzechSpeech-Enterprise (este) | ~124 M | cs, sk, en | GGUF | moravian-ai-commercial (gated) | Finetune especializado en checo/eslovaco, on-device |
-| Whisper small (OpenAI) | ~244 M | multilingue (99) | safetensors, GGUF via conversion | MIT | Referencia generalista; menor especializacion en eslavo |
-| Whisper tiny (OpenAI) | ~39 M | multilingue (99) | safetensors, GGUF via conversion | MIT | Mas ligero pero menor precision; no especializado en cs/sk |
-| moravianai/CzechSpeech (base) | no disponible | cs (principalmente) | no disponible | no disponible | Modelo base del que deriva este finetune |
+| CzechSpeech-Enterprise | 124.439.808 | no disponible | cs, sk, en | moravian-ai-commercial | Gated en Hugging Face |
+| Whisper (OpenAI) | no disponible en la informacion | no disponible | multilingue | MIT (segun conocimiento general, no en la informacion) | Publico |
+| Modelos ASR checos de Ufal | no disponible en la informacion | no disponible | cs | no disponible | no disponible |
 
-La comparativa con alternativas especializadas en checo/eslovaco mas alla del modelo base no esta disponible en la informacion proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa detallada con alternativas concretas. Los modelos de la familia Whisper de OpenAI son el referente mas cercano por arquitectura y formato, pero no se incluyen sus cifras en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia moravian-ai-commercial: no es una licencia open source estandar; es imprescindible revisar los terminos para uso comercial, redistribucion y despliegue en produccion.
-- Cobertura limitada a tres idiomas (cs, sk, en); no se garantiza rendimiento en otras lenguas.
-- Riesgo de alucinacion y errores de transcripcion en audio con ruido, acentos marcados o solapamiento de hablantes, comun en modelos ASR de este tamano.
-- Posibles sesgos derivados de los corpus de entrenamiento (dominio parlamentario y de YouTube), que pueden infrarepresentar determinados registros o variedades dialectales.
-- No se documentan datos sobre robustez ante audio de baja calidad, diarizacion de hablantes ni marcas de tiempo.
-- El modelo es exclusivamente ASR: no ofrece generacion de texto, razonamiento, codigo ni capacidades multimodales.
-- Escasez de benchmarks publicos dificulta la evaluacion objetiva frente a alternativas; conviene validar con un conjunto propio antes de produccion.
+- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face antes de su descarga.
+- Licencia moravian-ai-commercial: el uso comercial esta sujeto a terminos especificos que deben revisarse antes de desplegar en produccion.
+- Cobertura linguistica limitada a checo, eslovaco e ingles; no se garantiza rendimiento en otros idiomas.
+- Riesgo de errores de transcripcion en audio con ruido, acentos marcados o vocabulario tecnico, comun en modelos ASR; no se documentan tasas de error (WER/CER).
+- No se detallan sesgos conocidos ni el comportamiento en dominios especializados (medico, legal, tecnico).
+- La ausencia de benchmarks publicados en la informacion disponible impide validar el rendimiento frente a alternativas.
+- El modelo es un ajuste fino de CzechSpeech; hereda las limitaciones del modelo base, que no se detallan.
+- No se especifican los niveles de cuantizacion GGUF disponibles ni su impacto en la precision.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/moravianai/CzechSpeech-Enterprise
 - Modelo base: https://huggingface.co/moravianai/CzechSpeech
-- Paper Whisper (referencia de arquitectura): https://arxiv.org/abs/2212.04356
-- Paper YODAS: https://arxiv.org/abs/2509.06675
-- Paper adicional citado: https://arxiv.org/abs/2509.19270
-- Paper adicional citado: https://arxiv.org/abs/2205.12446
-- Paper adicional citado: https://arxiv.org/abs/1510.08484
-- Paper adicional citado: https://arxiv.org/abs/2010.00475
-- whisper.cpp (repositorio de inferencia): https://github.com/ggerganov/whisper.cpp
-- Dataset ParCzech4Speech: https://huggingface.co/datasets/ufal/parczech4speech-unsegmented
-- Dataset SloPalSpeech: https://huggingface.co/datasets/NaiveNeuron/SloPalSpeech
-- Dataset YODAS: https://huggingface.co/datasets/espnet/yodas
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Dataset VoxPopuli: https://huggingface.co/datasets/facebook/voxpopuli
-- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
+- Dataset ufal/parczech4speech-unsegmented: https://huggingface.co/datasets/ufal/parczech4speech-unsegmented
+- Dataset NaiveNeuron/SloPalSpeech: https://huggingface.co/datasets/NaiveNeuron/SloPalSpeech
+- Dataset espnet/yodas-granary: https://huggingface.co/datasets/espnet/yodas-granary
+- Dataset espnet/yodas: https://huggingface.co/datasets/espnet/yodas
+- Dataset google/fleurs: https://huggingface.co/datasets/google/fleurs
+- Dataset facebook/voxpopuli: https://huggingface.co/datasets/facebook/voxpopuli
+- Dataset openslr/librispeech_asr: https://huggingface.co/datasets/openslr/librispeech_asr
+- Paper arXiv:2509.06675: https://arxiv.org/abs/2509.06675
+- Paper arXiv:2509.19270: https://arxiv.org/abs/2509.19270
+- Paper arXiv:2205.12446: https://arxiv.org/abs/2205.12446
+- Paper arXiv:1510.08484: https://arxiv.org/abs/1510.08484
+- Paper arXiv:2010.00475: https://arxiv.org/abs/2010.00475

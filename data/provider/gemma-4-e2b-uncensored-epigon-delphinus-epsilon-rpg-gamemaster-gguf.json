@@ -5,7 +5,7 @@
   "author": "Provider",
   "url": "https://huggingface.co/Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-GGUF",
   "created_at": "2026-12-22T02:40:15.000Z",
-  "updated_at": "2026-12-22T11:05:04.000Z",
+  "updated_at": "2026-12-22T23:21:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -33,8 +33,8 @@
     "dpo",
     "deslopped",
     "uncensored",
-    "base_model:llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic",
-    "base_model:quantized:llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic",
+    "base_model:Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster",
+    "base_model:quantized:Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -48,7 +48,7 @@
   "storage_bytes": 19664611488,
   "storage_human": "19.7 GB",
   "context_length": 131072,
-  "base_model": "llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic",
+  "base_model": "Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster",
   "formats": [
     "gguf"
   ],

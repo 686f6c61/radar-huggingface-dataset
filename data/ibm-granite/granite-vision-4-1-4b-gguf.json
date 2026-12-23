@@ -20,12 +20,11 @@
     "base_model:quantized:ibm-granite/granite-vision-4.1-4b",
     "license:apache-2.0",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us",
     "conversational"
   ],
   "likes": 9,
-  "downloads_30d": 8448,
+  "downloads_30d": 8549,
   "trending_score": 0,
   "parameters": 3402836480,
   "parameters_human": "3.40B",

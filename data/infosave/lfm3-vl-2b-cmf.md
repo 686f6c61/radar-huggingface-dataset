@@ -2,111 +2,108 @@
 
 ## Resumen
 
-LFM3-VL-2B es un modelo de visión y lenguaje de 2.000 millones de parámetros desarrollado por Liquid AI. Combina un codificador visual convolucional y de atención de 14 capas que procesa imágenes a resolución nativa con el modelo de texto LFM3-1.7B, basado en convoluciones cortas y atención completa con ventana deslizante. El resultado es un modelo compacto capaz de describir imágenes, leer gráficos, comparar pares de imágenes y analizar vídeo, con modo de razonamiento activado por defecto.
+LFM3-VL-2B-cmf es una cuantización en formato CMF del modelo vision-language LFM3-VL-2B de Liquid AI, publicada por el usuario infosave. El modelo original combina un codificador de visión de 14 capas (convolución y atención) que procesa imágenes a resolución nativa con parches de 16×16 píxeles sobre el modelo de texto LFM3-1.7B, que emplea convoluciones cortas junto con atención completa y de ventana deslizante. El resultado es un modelo de 2B parámetros capaz de generar texto a partir de imágenes y texto, con modo de razonamiento activado por defecto.
 
-La ficha que nos ocupa no es el checkpoint original, sino una cuantización publicada por el usuario infosave en formato CMF (un contenedor de pesos propio) para el motor de inferencia cortiq, escrito en Rust y sin dependencias de Python ni de frameworks de aprendizaje automático. Se ofrecen dos variantes: una de 8 bits para el modelo de lenguaje con codificador visual en 16 bits (2,14 GB) y otra de 4 bits con el mismo codificador en 16 bits (1,31 GB). El modelo base conserva la licencia LFM1.0 de Liquid AI.
+La relevancia de esta ficha está en el empaquetado: los archivos CMF se ejecutan con `cortiq`, un motor de inferencia escrito en Rust sin dependencias de Python ni de frameworks de ML, con soporte para GPU NVIDIA (CUDA y Vulkan/DX12), AMD e Intel (Vulkan/DX12), Apple Silicon (Metal) y CPU. Se ofrecen dos variantes: una de 8 bits para el modelo de lenguaje con codificador de visión en 16 bits (2,14 GB, casi sin pérdida) y otra de 4 bits (1,31 GB, huella mínima). El modelo soporta 16 idiomas, incluyendo español, y está orientado a despliegue en el borde (edge) y en hardware de consumo.
 
-Su relevancia radica en la combinación de tamaño reducido, capacidades multimodales (imagen, vídeo y texto) y despliegue en hardware muy modesto: ambos ficheros caben en cualquier GPU con 2 GB de memoria libre, y el motor funciona sobre Vulkan, DX12, CUDA, Metal y CPU. Está pensado para entornos de borde (*edge*) donde no se dispone de una pila de Python ni de grandes aceleradores.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje híbrido convolución-atención (LFM3-1.7B) con codificador visual convolucional y de atención de 14 capas; parches de 16×16 píxeles, cada bloque 2×2 equivale a un token de lenguaje |
-| Parámetros totales | 2.000 millones (aproximado, según denominación del modelo base) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | q8_2f (8 bits en el modelo de lenguaje, 16 bits en visión) y q4tp (4 bits en el modelo de lenguaje, 16 bits en visión) |
+| Arquitectura | Vision-language: codificador de visión de 14 capas (convolución y atención) + modelo de texto LFM3-1.7B (convoluciones cortas, atención completa y de ventana deslizante) |
+| Parametros totales | 2B (modelo base LFM3-VL-2B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se mencionan pruebas con prompts de 4k tokens) |
+| Tipos de cuantizacion | q8_2f (8 bits en LM, 16 bits en visión), q4tp (4 bits en LM, 16 bits en visión) |
 | Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | LFM1.0 (licencia propia de Liquid AI, etiquetada como "other") |
-| Formato de pesos | CMF (contenedor propio del motor cortiq); no se distribuyen safetensors ni GGUF en este repositorio |
-| Tamaño del repositorio | 3,4 GB |
-| Biblioteca de inferencia | cortiq (Rust), versión 0.9.41 o superior |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | CMF (archivos únicos, motor cortiq) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM3-VL-2B ensambla dos componentes. Por un lado, un codificador visual de 14 capas que mezcla convoluciones y atención y opera sobre imágenes a resolución nativa, dividiéndolas en parches de 16×16 píxeles donde cada bloque de 2×2 se proyecta como un único token de lenguaje. Por otro, el modelo de texto LFM3-1.7B, que emplea convoluciones cortas junto con atención completa y de ventana deslizante, y que tiene el razonamiento activado por defecto. El codificador visual y el proyector se mantienen en 16 bits en ambas cuantizaciones y se ejecutan en coma flotante de 32 bits.
+El modelo base LFM3-VL-2B de Liquid AI integra un codificador de visión de 14 capas que combina convoluciones y atención, procesando imágenes a resolución nativa mediante parches de 16×16 píxeles, donde cada bloque de 2×2 se convierte en un token para el modelo de lenguaje. El componente de texto es LFM3-1.7B, que utiliza convoluciones cortas junto con atención completa y de ventana deslizante. El modo de razonamiento (thinking) está activado por defecto y su consumo cuenta dentro del límite de tokens de salida.
 
-No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del corpus ni si se aplicaron técnicas de RLHF o DPO. Sí se documenta el preprocesado de vídeo: se muestrean 2 fotogramas por segundo (entre 4 y 768), se procesan dos fotogramas consecutivos por paso visual y cada paso va precedido de su marca temporal; un único presupuesto de píxeles cubre todos los fotogramas, de modo que un vídeo más largo produce fotogramas de menor resolución. La cuantización CMF reproduce el preprocesado de Transformers de forma exacta en imágenes PNG y con diferencias mínimas en JPEG.
+La cuantización CMF mantiene el codificador de visión y el proyector en 16 bits (ejecutados en float32) en ambas variantes, mientras que el modelo de lenguaje se cuantiza a 8 o 4 bits. Según la model card, en imágenes PNG el preprocesamiento reproduce exactamente el de Transformers y las filas entregadas al modelo de lenguaje coinciden con el checkpoint bf16 ejecutado en float32 (coseno superior a 0,9999 en todas las filas). En JPEG la decodificación difiere ligeramente de PIL. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo *thinking* activado por defecto; la etiqueta think consume tokens del límite de salida y puede desactivarse con `--no-think`.
-- Descripción y análisis de imágenes a resolución nativa, incluyendo lectura de gráficos y comparación entre varias imágenes.
-- Procesamiento de vídeo: ficheros Y4M o directorios de fotogramas con tasa de refresco configurable, con marcas temporales por paso visual.
-- Entrada multimodal combinada: varias imágenes y texto en el mismo prompt, con las imágenes situadas antes del texto.
-- Llamadas a herramientas (*tool calling*) en peticiones de solo texto, heredadas de LFM3-1.7B.
-- Capacidades multilingües en 16 idiomas, entre ellos español, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco.
-- Servidor compatible con la API de OpenAI (`/v1/chat/completions`) con partes de imagen por URL HTTP(S), URL `data:` o ruta local, y partes de vídeo por ruta local.
+- Generación de texto a partir de imágenes y texto (pipeline image-text-to-text).
+- Procesamiento de múltiples imágenes en una misma consulta (comparación entre imágenes).
+- Procesamiento de vídeo: frames muestreados a 2 por segundo (entre 4 y 768 frames), dos frames consecutivos por paso de visión, con marca temporal previa a cada paso.
+- Modo de razonamiento (thinking) activado por defecto, desactivable con `--no-think`.
+- Generación de texto sin imagen (modo solo texto).
+- Soporte multilingüe en 16 idiomas, incluido español.
+- Servidor compatible con la API de OpenAI (`/v1/chat/completions`) con partes de imagen y vídeo.
+- Control de resolución mediante `--image-max-pixels` para reducir tokens y acelerar el codificador.
+- No se menciona soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Descripción automática de imágenes en catálogos de producto: el modelo procesa la imagen a resolución nativa y genera descripciones textuales; su tamaño de 2,14 GB permite ejecutarlo en la misma máquina que sirve el catálogo sin GPU dedicada.
-- Lectura de gráficos y tablas en informes: con `--no-think` se obtiene una respuesta directa de los valores de un gráfico, útil para pipelines de extracción de datos donde la latencia importa más que el razonamiento extendido.
-- Comparación de imágenes por pares: la posibilidad de pasar varias imágenes en un mismo prompt permite detectar cambios entre dos fotografías, por ejemplo en control de calidad visual o monitorización de obra.
-- Análisis de vídeo de vigilancia o tráfico: el muestreo a 2 fotogramas por segundo con marcas temporales y el presupuesto de píxeles compartido permiten contar personas o describir eventos en clips de duración moderada sobre hardware de borde.
-- Asistencia multimodal en el escritorio: al ejecutarse sobre Metal en Apple silicon o sobre Vulkan en GPU de consumo, puede integrarse en aplicaciones locales que respondan preguntas sobre capturas de pantalla sin enviar datos a la nube.
-- Servicio interno compatible con OpenAI: el comando `cortiq serve` expone un endpoint de chat con imágenes y vídeo, lo que facilita sustituir un proveedor externo en prototipos sin reescribir el cliente.
-- Procesamiento por lotes en CPU: con `CMF_GPU=0` el modelo funciona sin acelerador, adecuado para tareas de etiquetado de imágenes por la noche en servidores sin GPU.
+- Descripción y análisis de imágenes en el borde: el modelo puede ejecutarse en portátiles con Apple Silicon o en GPUs de consumo gracias a su huella de 1,31-2,14 GB, describiendo fotografías o capturas sin depender de servicios en la nube.
+- Comparación de imágenes: con `--image a.png --image b.png` y una pregunta sobre diferencias, es adecuado para control de calidad visual, detección de cambios en documentos o seguimiento de estados.
+- Lectura de gráficos y tablas: con `--no-think` y una instrucción como "lee los valores del gráfico", el modelo responde de forma directa, útil para extracción de datos de visualizaciones.
+- Análisis de vídeo de vigilancia o conteo: el soporte de `--video` con frames a 2 fps y marcas temporales permite preguntas como "cuenta las personas que entran" en clips cortos, con presupuesto de píxeles compartido entre frames.
+- Asistente multimodal en aplicaciones de escritorio: el servidor compatible con OpenAI permite integrar el modelo en aplicaciones existentes que ya consumen la API de chat completions, enviando imágenes por URL, data URL o ruta local.
+- Procesamiento por lotes en CPU o GPU modesta: el motor cortiq no requiere Python ni frameworks de ML, lo que simplifica el despliegue en entornos embebidos o contenedores ligeros para clasificación y etiquetado de imágenes.
+- Generación de texto multilingüe: con soporte para 16 idiomas, puede usarse para redacción o resumen en español, árabe, chino, etc., en modo solo texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Sí se documentan métricas de rendimiento de inferencia con el motor cortiq:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se incluyen mediciones de rendimiento del motor cortiq:
 
-| Métrica | q8_2f | q4tp |
-|---|---:|---:|
-| Decodificación en A40 (Vulkan), tok/s | 167 | 213 |
-| Decodificación con contexto de 4k, tok/s | 127 | 162 |
-| Prompt de 4k tokens, tok/s | 670 | 598 |
-| Decodificación en Apple M4 (Metal), tok/s | no disponible | 82 |
-| Decodificación en RTX A5000 (CUDA), tok/s | no disponible | 278,4–280,1 |
-| Decodificación en RTX A5000 (Vulkan), tok/s | no disponible | 263,0–273,3 |
+| Prueba | Hardware | Resultado |
+|---|---|---|
+| Codificador de visión, imagen 640×480 (300 tokens) | A100, CUDA | 45 ms |
+| Codificador de visión, imagen 640×480 (300 tokens) | A100, Vulkan | 66 ms |
+| Codificador de visión, imagen 640×480 (300 tokens) | MacBook Air M4, Metal | 0,20 s |
+| Codificador de visión, imagen 1296×864 (1080 tokens) | A100, CUDA | 270 ms |
+| Codificador de visión, imagen 1296×864 (1080 tokens) | A100, Vulkan | 303 ms |
+| Codificador de visión, imagen 1296×864 (1080 tokens) | MacBook Air M4, Metal | 0,91 s |
+| Decodificación q8_2f | NVIDIA A40 (48 GB), Vulkan | 167 tok/s (127 tok/s a 4k) |
+| Decodificación q4tp | NVIDIA A40 (48 GB), Vulkan | 213 tok/s (162 tok/s a 4k) |
+| Prompt de 4k tokens | NVIDIA A40, Vulkan | 670 tok/s (q8_2f), 598 tok/s (q4tp) |
+| Decodificación q4tp | Apple M4, Metal | 82 tok/s |
+| Decodificación q4tp | RTX A5000 (24 GB), CUDA | 278,4-280,1 tok/s |
+| Decodificación q4tp | RTX A5000 (24 GB), Vulkan | 263,0-273,3 tok/s |
 
-Codificador visual (cortiq 0.9.41, mediana de 30 imágenes tras calentamiento):
-
-| Imagen | Tokens de lenguaje | A100 CUDA | A100 Vulkan | MacBook Air M4 (Metal) |
-|---|---:|---:|---:|---:|
-| 640×480 | 300 | 45 ms | 66 ms | 0,20 s |
-| 1296×864 | 1080 | 270 ms | 303 ms | 0,91 s |
-
-En cuanto a fidelidad, la generación voraz de 48 tokens coincide con Transformers en float32 en 3 de 4 imágenes de prueba para el fichero de 8 bits, y en 0 de 4 para el de 4 bits (mismo contenido con otras palabras).
+Fidelidad: en 48 tokens greedy de una descripción de una frase sobre cuatro imágenes de prueba, `q8_2f` reproduce el texto original en 3 de 4 imágenes y `q4tp` en 0 de 4 (mismo contenido, otras palabras).
 
 ## Requisitos de hardware
 
-- Ambos ficheros caben en cualquier GPU con 2 GB de memoria libre; el de 4 bits ocupa 1,31 GB y el de 8 bits 2,14 GB.
-- GPU compatibles: NVIDIA, AMD e Intel mediante Vulkan o DX12; NVIDIA también mediante CUDA (requiere compilar `cortiq-cli` con la característica `cuda` y disponer de driver NVIDIA y bibliotecas CUDA 12.x); Apple silicon mediante Metal; CPU con `CMF_GPU=0`.
-- Cabe en GPU de consumo: una RTX A5000 (24 GB) decodifica a unos 278 tok/s con CUDA; un MacBook Air M4 sin ventilador alcanza 82 tok/s con el fichero de 4 bits.
-- En Linux sin entorno gráfico hay que instalar `libvulkan1 libglvnd0 libegl1 libgl1 libglx0` y definir `XDG_RUNTIME_DIR=/tmp`.
-- Opciones de despliegue: el motor cortiq (CLI `cortiq run` y servidor `cortiq serve` con API compatible con OpenAI); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato CMF es específico de cortiq.
-- Latencia del codificador visual: 45 ms en A100 con CUDA para una imagen de 640×480 y 0,91 s en un MacBook Air M4 para una de 1296×864.
+- VRAM estimada: 2,14 GB para `q8_2f` y 1,31 GB para `q4tp` (tamaño de los archivos CMF).
+- GPU recomendadas: NVIDIA A100, A40, RTX A5000 (probadas); cualquier GPU NVIDIA con CUDA 12.x o Vulkan/DX12; AMD e Intel mediante Vulkan/DX12.
+- Apple Silicon mediante Metal (probado en MacBook Air M4 y M4).
+- Cabe en GPU de consumo: sí, con 1,31-2,14 GB de pesos más overhead de contexto; cualquier GPU con 4 GB o más de VRAM es suficiente en principio.
+- Opciones de despliegue: motor `cortiq` (CLI `cortiq run` y servidor `cortiq serve` compatible con OpenAI); binarios precompilados para Linux, macOS y Windows; instalación vía `cargo install cortiq-cli` (con `--features cuda` para el backend CUDA).
+- Latencia y throughput: ver tabla de benchmarks; el codificador de visión tarda 45-270 ms en A100 y la decodificación alcanza 167-280 tok/s según cuantización y GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base en la información proporcionada, por lo que la comparación se limita a características estructurales.
-
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formatos |
+| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
 |---|---|---|---|---|---|
-| LFM3-VL-2B (esta cuantización CMF) | ~2B | no disponible | Imagen, vídeo y texto | LFM1.0 | CMF |
-| LiquidAI/LFM3-VL-2B (original) | ~2B | no disponible | Imagen, vídeo y texto | LFM1.0 | safetensors (presumiblemente) |
-| infosave/LFM3-1.7B-cmf | ~1,7B | no disponible | Solo texto | LFM1.0 | CMF |
+| LFM3-VL-2B-cmf (q8_2f / q4tp) | 2B | no disponible | lfm1.0 | CMF / cortiq (Rust, sin Python) | Cuantización de LFM3-VL-2B; visión en 16 bits |
+| LiquidAI/LFM3-VL-2B (original) | 2B | no disponible | lfm1.0 | safetensors / Transformers | Modelo base sin cuantizar |
+| LFM3-1.7B | 1,7B | no disponible | lfm1.0 | no disponible | Solo texto; misma familia LFM3 |
 
-No se han identificado en la información disponible otros modelos comparables de la misma categoría con datos verificables de rendimiento.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia LFM1.0 es una licencia propia de Liquid AI; es necesario revisar sus términos antes de un uso comercial, ya que puede imponer restricciones adicionales a las de una licencia permisiva estándar.
-- El formato CMF solo es compatible con el motor cortiq; no se puede cargar directamente en vLLM, llama.cpp, Transformers ni Ollama sin conversión, y no se documenta ninguna herramienta de conversión.
-- La cuantización de 4 bits no reproduce la salida voraz del modelo original en ninguna de las cuatro imágenes de prueba (aunque mantiene el contenido), lo que desaconseja su uso en tareas que exijan fidelidad estricta al checkpoint original.
-- La decodificación de JPEG difiere ligeramente de la de PIL (unos pocos niveles por píxel), lo que puede alterar filas individuales de la representación visual.
-- El modo de razonamiento está activado por defecto y consume tokens del límite de salida; con el valor predeterminado de 256 tokens, respuestas largas pueden truncarse si no se ajusta `--max-tokens`.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad en la información disponible.
-- El procesamiento de vídeo comparte un único presupuesto de píxeles entre todos los fotogramas, de modo que clips largos se analizan a menor resolución y pueden perder detalle.
-- La longitud de contexto no se especifica; el rendimiento medido a 4k tokens sugiere que la ventana es al menos de esa magnitud, pero no se confirma el máximo.
+- La licencia lfm1.0 es de tipo "other"; deben revisarse sus términos antes de cualquier uso comercial.
+- Riesgo de alucinación inherente a modelos de 2B parámetros; no se han publicado evaluaciones de fiabilidad.
+- La cuantización `q4tp` no reproduce el texto greedy original en las pruebas realizadas (0 de 4 imágenes), aunque el contenido sea equivalente.
+- En imágenes JPEG la decodificación difiere ligeramente de PIL, lo que puede alterar filas individuales de la entrada al modelo de lenguaje.
+- El modo de razonamiento está activado por defecto y consume tokens del límite `--max-tokens` (256 por defecto); en respuestas directas conviene usar `--no-think`.
+- El procesamiento de vídeo limita el número de frames (4 a 768) y comparte un presupuesto de píxeles entre todos ellos, reduciendo la resolución en clips largos.
+- Longitud de contexto máxima no documentada; solo se reportan pruebas con prompts de 4k tokens.
+- El ecosistema es específico: requiere el motor cortiq (versión 0.9.41 o posterior) y no es directamente compatible con Transformers, vLLM o llama.cpp.
+- No se menciona soporte de tool calling ni de agentes multi-paso.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/infosave/LFM3-VL-2B-cmf
+- Modelo en Hugging Face: https://huggingface.co/infosave/LFM3-VL-2B-cmf
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Cuantización del modelo de texto: https://huggingface.co/infosave/LFM3-1.7B-cmf
-- Motor de inferencia cortiq (repositorio CMF): https://github.com/infosave2007/cmf
-- Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Releases de cortiq: https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

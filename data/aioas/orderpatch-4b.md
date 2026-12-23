@@ -2,95 +2,94 @@
 
 ## Resumen
 
-OrderPatch-4B es un adaptador LoRA publicado por aioas sobre el modelo base Qwen/Qwen3.5-4B, orientado a la comprensión de pedidos comerciales en entornos de tienda minorista de la India. Convierte un mensaje de cliente (por ejemplo, en WhatsApp) y el catálogo del comercio en una propuesta de edición de pedido estructurada, que puede ser aprobada, aclarada o descartada antes de escribirla en el sistema. El adaptador se distribuye como repositorio PEFT de 0,2 GB con pesos en safetensors y licencia Apache 2.0.
+OrderPatch-4B es un adaptador LoRA publicado por el usuario aioas sobre el modelo base Qwen/Qwen3.5-4B, orientado a la comprensión y edición estructurada de pedidos comerciales en el mercado indio. Su propósito es convertir mensajes de clientes (por ejemplo, por WhatsApp) en ediciones de borrador de pedido verificables: proponer una edición (`apply`), formular una aclaración al comprador (`clarify`) o descartar mensajes que no son pedidos (`reject`). El adaptador se distribuye en formato PEFT/safetensors con un tamaño de repositorio de 0,2 GB y licencia Apache 2.0.
 
-Su propuesta técnica es un flujo de tres acciones (`apply`, `clarify`, `reject`) con validación determinista posterior: el modelo propone, el código verifica productos, cantidades y unidades contra el catálogo y el mensaje, y una persona aprueba la escritura final. Cubre seis idiomas (inglés, hindi, kannada, tamil, telugu y marathi, además de mezclas) y se evalúa en 1.500 casos de OrderBench-IN y 300 casos sellados, con resultados de 87,5 % y 76,7 % de acierto frente a 3,1 % y 9,3 % del base sin entrenar.
+El modelo cubre seis idiomas (inglés, hindi, cannáda, tamil, telugu y marathi, además de mezclas como hinglish) y está pensado para integrarse en flujos con validación por código (Guard v3.5) y aprobación humana antes de escribir cambios en el sistema de pedidos. Según la model card, el adaptador publicado corresponde a una fusión de pesos iguales de dos ejecuciones de AutoScientist (runs 7 y 10) y reporta 87,5 % de acierto en el conjunto OrderBench-IN (1.500 casos) frente al 3,1 % del modelo base sin entrenar.
 
-Es relevante porque ataca un problema de producción poco cubierto: la normalización de pedidos en lenguaje natural mixto con catálogos reales, unidades de empaque variables (peti, cartón, bori) y necesidad de trazabilidad humana. El modelo no fija precios, no cobra ni cursa pedidos; su función es generar borradores revisables.
+Su relevancia actual radica en el nicho: pedidos minoristas en lenguas indias con catálogos propios de cada comercio, tamaños de pack variables y exportación a formatos Tally/ONDC/GST. No es un modelo de propósito general, sino un adaptador especializado que depende del modelo base Qwen3.5-4B para la generación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
-| Parámetros totales | No disponible (base de 4B; tamaño del repo 0,2 GB) |
-| Parámetros activos | No aplica (no es MoE) |
+| Parametros totales | No disponible (el adaptador pesa 0,2 GB; los parámetros del modelo base no se detallan) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el README menciona uso con base en 4 bits en una simulación) |
-| Idiomas soportados | en, hi, kn, ta, te, mr (más mezclas tipo Hinglish) |
+| Tipos de cuantizacion | No disponible en la model card; existen builds GGUF en aioas/orderpatch-4b-GGUF y se menciona uso con base de 4 bits |
+| Idiomas soportados | en, hi, kn, ta, te, mr (más mezclas como hinglish) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA); builds GGUF publicados aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre Qwen/Qwen3.5-4B mediante la librería PEFT. La versión publicada corresponde a una fusión interna denominada "merge 7+10", resultado de combinar con pesos iguales dos ejecuciones de AutoScientist (runs 7 y 10). El adaptador se acompaña de un prompt de sistema (`op-prompt-2`) y de un validador denominado Guard v3.5 que comprueba productos, cantidades y acciones contra el mensaje original, pudiendo vetar una edición y forzar una pregunta aclaratoria.
+El artefacto es un adaptador LoRA entrenado sobre Qwen/Qwen3.5-4B, no un modelo completo. La model card indica que el adaptador publicado es una fusión de pesos iguales de dos ejecuciones de AutoScientist (runs 7 y 10), seleccionada tras superar tres objetivos fijados antes de abrir el conjunto de test sellado: al menos 225 aciertos, como máximo 5 ediciones erróneas y al menos 45 aciertos más que el modelo base (obtuvo 201 más). También se menciona una fusión histórica 7+9 usada en simulaciones de revisión.
 
-El entrenamiento se orienta a tres decisiones discretas (`apply`, `clarify`, `reject`) y a la construcción de líneas de pedido con unidades normalizadas según el tamaño de empaque del producto seleccionado. Los datos de entrenamiento no se detallan en la información disponible (número de tokens, composición, uso de RLHF o DPO: no disponible). El README indica que los catálogos de OrderBench no aparecen en los prompts de entrenamiento, verificado para las versiones v6 y v9. Los criterios de aceptación se fijaron antes de abrir el conjunto sellado: al menos 225 aciertos, como máximo 5 ediciones erróneas y al menos 45 aciertos más que el base; el modelo obtuvo 201 más.
+El entrenamiento se orienta a una tarea estructurada de tres acciones (`apply`, `clarify`, `reject`) a partir de catálogo, borrador actual, pedido previo y pregunta pendiente. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La evaluación se realizó con OrderBench-IN (1.500 casos, 7 industrias) y un conjunto sellado de 300 casos con 12 industrias, con catálogos que no aparecen en los prompts de entrenamiento (verificado para v6 y v9). El sistema completo incluye una capa de código (Guard v3.5) que valida productos, cantidades y acciones, convierte unidades según el tamaño de pack del producto seleccionado y puede vetar una edición.
 
 ## Capacidades
 
-- Generación de texto estructurado para edición de pedidos: produce decisiones `apply`, `clarify` o `reject` y líneas de pedido con SKU, cantidad y unidad.
-- Comprensión de mensajes comerciales en seis idiomas y en mezclas de idiomas (Hinglish, por ejemplo).
-- Normalización de unidades de empaque: convierte "2 peti", "1 cartón" o "1 bori" a piezas o kilogramos según el tamaño de empaque del producto en el catálogo.
-- Manejo de correcciones sobre un borrador existente (por ejemplo, cambiar una cantidad de 6 a 24 piezas).
-- Petición de aclaración cuando un producto no existe en el catálogo o hay ambigüedad entre variantes (por ejemplo, Pivaro Tea 250g frente a 500g).
-- Rechazo de mensajes que no son pedidos.
-- Integración con validación determinista externa (Guard v3.5) y con un CLI de revisión que muestra totales en unidades base, diferencias y preguntas al comprador.
-- Modo imagen experimental, según el README.
-- No fija precios, no procesa pagos ni cursa pedidos.
+- Comprensión de mensajes de pedido en inglés, hindi, cannáda, tamil, telugu y marathi, incluidas mezclas de idiomas (hinglish).
+- Generación de salida estructurada con tres decisiones: `apply` (proponer edición), `clarify` (preguntar al comprador) y `reject` (ignorar mensajes que no son pedidos).
+- Edición de borradores de pedido usando catálogo de tienda, borrador actual, pedido previo y pregunta pendiente.
+- Conversión de unidades apoyada en código según el tamaño de pack del producto (por ejemplo, dos cartones pueden ser 48 piezas en una tienda y 24 en otra).
+- Gestión de correcciones sobre un pedido en curso (por ejemplo, cambiar 6 unidades por 24).
+- Capacidad de lectura de fotos de pedidos en dos pasos: copiar el texto y después interpretarlo.
+- Integración con exportaciones Tally/ONDC/GST mediante formatos publicados en el proyecto.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso autónomos en la información disponible.
 
 ## Casos de uso
 
-- Atención al cliente en tiendas de barrio por WhatsApp: el modelo lee mensajes mixtos en hindi, inglés o kannada, los contrasta con el catálogo del comercio y propone un borrador de pedido que el tendero aprueba antes de escribir. Es adecuado porque separa la interpretación del lenguaje de la escritura en el sistema.
-- Verificación de tamaños de empaque en distribución y mayoristas: antes del despacho, el modelo convierte cajas, petis y boris a unidades base usando el empaque del SKU seleccionado, lo que reduce errores de cantidad entre comercios con empaques distintos.
-- Previsualización de líneas de pedido para vendedores en ONDC y usuarios de Tally: el README menciona exportaciones de vista previa construidas según el formato publicado (no probadas en vivo), útiles para integrar el borrador en flujos contables.
-- Despliegue local en tiendas gubernamentales o con requisitos de privacidad: el modelo puede ejecutarse en local con el adaptador y mantener el proceso de aprobación humana, sin enviar datos de pedidos a servicios externos.
-- Revisión asistida de pedidos en back office: el CLI de revisión muestra el borrador antiguo, el propuesto, los totales en unidades base y la diferencia; en una simulación histórica sobre 100 borradores nuevos, la revisión asistida tocó 293 líneas frente a 556 de una reconstrucción manual completa.
-- Integración en pipelines de desarrolladores: el paquete incluye extras opcionales `server` (FastAPI) e `inference` (dependencias de modelo local), lo que permite exponer el borrador como servicio y aplicar las comprobaciones de Guard v3.5 antes de cualquier escritura.
-- Detección de mensajes no comerciales: el modelo descarta mensajes que no son pedidos (`reject`), lo que evita contaminar el borrador con conversación irrelevante en canales mixtos.
+- Atención al cliente en comercio minorista indio: el modelo recibe el mensaje del comprador por WhatsApp junto con el catálogo y el borrador, y propone la edición del pedido o una aclaración; el comercio aprueba antes de escribir.
+- Distribuidores y mayoristas: comprobación de tamaños de pack antes del despacho, usando la validación por código que convierte cartones, boris y petis a unidades base.
+- Vendedores en ONDC y usuarios de Tally: previsualización de líneas de pedido en los formatos de exportación publicados antes de confirmar.
+- Tiendas gubernamentales con requisitos de confidencialidad: ejecución local del modelo de texto para mantener el proceso de aprobación interno sin enviar datos a servicios externos.
+- Flujos de revisión asistida: la CLI de revisión muestra totales antiguos y propuestos en unidades base, la diferencia y las preguntas al comprador; en una simulación con 100 borradores nuevos, la revisión asistida tocó 293 líneas frente a 556 de una reconstrucción manual perfecta.
+- Procesamiento de pedidos por foto: lectura en dos pasos (copia del texto y después interpretación) para pedidos enviados como imagen.
+- Integración en pipelines de desarrolladores: el proyecto expone CLI, extras de servidor FastAPI e inferencia local, y permite incrustar las mismas comprobaciones en sistemas propios.
 
 ## Benchmarks y rendimiento
 
-| Prueba (ambos modelos tras la misma comprobación de seguridad) | OrderPatch-4B | Qwen3.5-4B sin entrenar |
+| Prueba (ambos modelos con la misma comprobación de seguridad) | OrderPatch-4B | Qwen3.5-4B sin entrenar |
 |---|---:|---:|
 | 300 casos sellados, escritos de forma independiente y abiertos una sola vez | 230 correctos (76,7 %), 4 ediciones erróneas | 28 correctos (9,3 %), 1 edición errónea |
 | OrderBench-IN, 1.500 casos | 1.312 correctos (87,5 %), 6 ediciones erróneas | 47 correctos (3,1 %), 1 edición errónea |
 
-El README indica además que el adaptador superó 8 de 10 grupos de tienda en el conjunto sellado, frente a 0 del base. En la demo grabada con vLLM sobre 8 mensajes sintéticos, las fusiones 7+10 y 7+9 produjeron grabaciones idénticas byte a byte (SHA-256 51fd043e...e295f18) y coincidieron en 8/8 decisiones; esa cifra solo comprueba el tipo de decisión. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+Datos adicionales de la model card: el adaptador superó 8 de 10 grupos de tienda en el conjunto sellado, frente a 0 del modelo base. En la simulación de revisión con 100 borradores nuevos (fusión histórica 7+9, base de 4 bits), aceptar las 85 propuestas ejecutables sin correcciones dejó 46 líneas erróneas en 16 borradores y 15 borradores quedaron sin resolver. No se midieron tiempos humanos ni resultados comerciales reales. La demo grabada con vLLM sobre 8 mensajes sintéticos mostró 8/8 coincidencias en el tipo de decisión, pero ambas preguntas de aclaración salieron en cannáda para mensajes en hinglish.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El adaptador ocupa 0,2 GB; el modelo base Qwen3.5-4B requiere memoria adicional según precisión y cuantización. El README menciona una simulación realizada con base en 4 bits.
-- GPU recomendadas: no disponible. Por el tamaño del base (4B), cabría esperar ejecución en GPU de consumo, pero la información proporcionada no lo confirma.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: el README menciona vLLM para la grabación de la demo, además de un servidor FastAPI opcional (`server`) y dependencias de inferencia local (`inference`). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. No se midieron tiempos humanos ni resultados de comerciantes.
+- VRAM estimada para inferencia: no disponible de forma explícita; al ser un adaptador sobre un modelo de 4B, el requisito depende del modelo base y de la cuantización. La model card menciona uso con base de 4 bits en las simulaciones.
+- GPU recomendadas: no se especifican. Por el tamaño del modelo base (4B), cabría esperar ejecución en GPU de consumo, pero no hay datos confirmados en la información disponible.
+- Opciones de despliegue: vLLM (usado para la demo grabada), builds GGUF para inferencia offline, CLI en Python puro y extras opcionales de FastAPI (servidor) e inferencia local.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en OrderBench-IN | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OrderPatch-4B (adaptador sobre Qwen3.5-4B) | Base 4B; adaptador de 0,2 GB | No disponible | 87,5 % (1.312/1.500) | Apache 2.0 | Hugging Face (PEFT) |
-| Qwen3.5-4B sin entrenar | 4B | No disponible | 3,1 % (47/1.500) | No disponible en la información | Hugging Face |
-| Otros modelos de comprensión de pedidos | No disponible | No disponible | No disponible | No disponible | No disponible |
+| OrderPatch-4B (adaptador sobre Qwen3.5-4B) | No disponible (base 4B) | No disponible | 87,5 % en OrderBench-IN; 76,7 % en 300 casos sellados | Apache 2.0 | Hugging Face (adaptador PEFT y builds GGUF) |
+| Qwen3.5-4B sin entrenar | 4B (según nombre del base) | No disponible | 3,1 % en OrderBench-IN; 9,3 % en 300 casos sellados | No disponible en la información | Hugging Face |
+| Otros adaptadores especializados en pedidos en lenguas indias | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única comparación documentada es frente a su propio modelo base. No se han identificado en la información disponible alternativas de la misma categoría (comprensión de pedidos con salida estructurada multilingüe para comercio minorista indio).
+No se han identificado en la información proporcionada otros modelos comparables de la misma categoría (comprensión estructurada de pedidos en lenguas indias).
 
 ## Limitaciones y advertencias
 
-- Riesgo de ediciones erróneas: el modelo produjo 4 ediciones incorrectas en 300 casos sellados y 6 en 1.500 casos de OrderBench-IN, incluso con la comprobación de seguridad activada. Por eso el README exige aprobación humana antes de cualquier escritura.
-- En una simulación con la fusión 7+9 sobre 100 borradores nuevos, aceptar las 85 propuestas ejecutables sin correcciones dejó 46 líneas erróneas en 16 borradores y 15 borradores sin resolver. No se midieron tiempos humanos ni resultados reales de comerciantes.
-- Idioma de las preguntas: en la demo, las dos preguntas de aclaración para mensajes Hinglish salieron en kannada. El README advierte de comprobar el idioma del comprador antes de enviar una pregunta.
-- Un ítem sin resolver bloquea todo el turno; el borrador antiguo se conserva ante una retención o una respuesta inválida.
-- Las vistas previas de Tally, ONDC y GST se construyen según el formato publicado, pero no se han probado en vivo.
-- El modo imagen es experimental.
-- El modelo no fija precios, no procesa pagos ni cursa pedidos; cualquier uso que exija esas funciones queda fuera de su alcance.
-- No hay información sobre sesgos conocidos, límites de contexto ni restricciones comerciales adicionales más allá de la licencia Apache 2.0.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe evidencia comunitaria de uso en producción.
+- El modelo es un adaptador LoRA: requiere el modelo base Qwen/Qwen3.5-4B para funcionar y hereda sus limitaciones.
+- Riesgo de alucinación en productos, cantidades o acciones; por diseño se depende de la validación por código (Guard v3.5) y de la aprobación humana antes de escribir cambios.
+- En la simulación de revisión, aceptar propuestas sin correcciones dejó 46 líneas erróneas en 16 borradores de 100, y 15 quedaron sin resolver: la revisión humana no es opcional.
+- En la demo grabada, las preguntas de aclaración para mensajes en hinglish salieron en cannáda; hay que comprobar el idioma del comprador antes de enviar preguntas.
+- El conjunto de evaluación es propio (OrderBench-IN y 300 casos sellados); no hay benchmarks estándar externos publicados en la información disponible.
+- La model card indica que no se midieron tiempos humanos ni resultados comerciales reales.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia que debe verificarse por separado.
+- No hay datos sobre sesgos, longitud de contexto ni cobertura de idiomas fuera de los seis declarados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aioas/orderpatch-4b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Documentación del CLI de revisión: ruta `evidence/README.md#review-a-proposed-edit` dentro del repositorio del modelo
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Hugging Face (adaptador): https://huggingface.co/aioas/orderpatch-4b
+- Builds GGUF: https://huggingface.co/aioas/orderpatch-4b-GGUF
+- Dataset de benchmark: https://huggingface.co/datasets/aioas/orderbench-in
+- Código en GitHub: https://github.com/MokiMeow/orderpatch
+- Notebook de reproducción en Kaggle: https://www.kaggle.com/code/mohithdwd/orderpatch-replay
+- Hilo sobre cómo se construyó: https://x.com/smohiths/status/2134333284813557814

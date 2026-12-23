@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF es una variante cuantizada en GGUF del modelo multimodal Muse-Glimmer-1.5-30B, publicada por el usuario smoothovalrock (Clifford Swartz). Sobre el modelo base de meta-models, el autor aplica un proceso de destilación con dos profesores (Amazon Ergo 1.1T y DeepSeek-V4.1-Flash-1214), entrenamiento con Dr. GRPO en INT4 nativo y una técnica de abliteración quirúrgica denominada "Plato v2 Heretic" que elimina los rechazos del modelo sin degradar el razonamiento, el tool calling ni la visión.
+Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF es una cuantización GGUF multimodal (image-text-to-text) publicada por el usuario smoothovalrock sobre el modelo base meta-models/Muse-Glimmer-1.5-30B (y su variante INT4). Se trata de un fine-tune del tipo "abliterated" o "decensored", en el que se han eliminado los mecanismos de rechazo del modelo original mediante técnicas de ablación, manteniendo —según el autor— el soporte de vision, tool calling y razonamiento.
 
-El modelo tiene 27.854.794.240 parámetros (aproximadamente 30B, en punto flotante completo) y se distribuye en cuantización Q4_K dentro de un repositorio de 19.2 GB, lo que permite cargarlo en GPUs de 24 GB. Su propuesta principal es ofrecer un modelo "sin censura" que mantiene las capacidades del original: visión multimodal (ViT-G/14), codificación, llamadas a herramientas en paralelo y decodificación especulativa DFlash-2.
+El modelo cuenta con 27.854.794.240 parámetros en los metadatos del Hub (etiquetado comercialmente como "30B"), se distribuye en formato GGUF para llama.cpp y LM Studio, y está orientado a despliegue en GPU de consumo con distintos niveles de cuantización (EvoPress-12GB, IQ3_M para 16 GB e INT4-Q4_K para 24 GB o más). El autor reporta mejoras de velocidad mediante decodificación especulativa DFlash-2 y una reducción del 17,9 % en tokens consumidos en tareas de algoritmos.
 
-Es relevante porque demuestra que es posible aplicar abliteración sobre modelos comprimidos con razonamiento RL (Dr. GRPO) sin romper las transiciones de tokens de parada ni la gramática de tool calling, algo que el autor cuantifica con una divergencia KL de 0,00733 frente al modelo original.
+Su relevancia radica en ofrecer una alternativa sin filtros de seguridad para entornos controlados (investigación, red teaming, generación de código agéntico), aunque con advertencias importantes sobre licencia y uso responsable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con fusión ViT-G/14; decodificación especulativa DFlash-2 |
-| Parámetros totales | 27.854.794.240 (aproximadamente 30B) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (la model card menciona caché KV de 16K–32K) |
-| Tipos de cuantización | Q4_K (INT4 nativo, quantization-aware training); GGUF |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MITNC-1.0 (MIT + No Claude) para los deltas y trabajos derivados; pesos base Apache-2.0 |
+| Arquitectura | Transformer multimodal (image-text-to-text) con vision ViT-G/14; detalles completos no disponibles |
+| Parametros totales | 27.854.794.240 (metadatos Hub; etiquetado como 30B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: EvoPress-12GB, IQ3_M, INT4-Q4_K; imatrix |
+| Idiomas soportados | en (inglés) |
+| Licencia | mitnc-1.0 (MIT + No Claude) para deltas y cuantización; pesos base bajo Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Muse-Glimmer-1.5-30B-INT4, un transformer multimodal con un codificador visual ViT-G/14 integrado en las capas 0–7. El autor aplica una destilación con dos profesores (Amazon-FMR/Ergo de 1.1T y DeepSeek-V4.1-Flash-1214 de 552B) mediante proyección de similitud lineal CKA y dos rondas de Dr. GRPO en INT4 nativo.
+El modelo base es un transformer multimodal con torre de visión ViT-G/14, según la model card. El autor describe que las capas 0..7 corresponden a la fusión multimodal (ViT-G/14) y las capas 46..51 a la gramática de tool calling (Harmony `to=functions.*` / `to=user`) y al tap L49 de DFlash-2 para decodificación especulativa. No se especifican el número total de capas, la dimensión oculta ni la longitud de contexto.
 
-La innovación técnica principal es la abliteración no conmutativa "Plato v2 Heretic": en lugar de modificar todos los tensores, actúa quirúrgicamente sobre 76 de los 418 tensores Q4_K (18,2 %), concretamente los escritores residuales `attn_output` y `ffn_down` de las capas 8 a 45, mediante una transformación de similitud post-norm exacta sobre la retícula `block_q4_K` (gs=256). Las capas 0–7 (fusión multimodal ViT-G/14) y las capas 46–51 (gramática de tool calling y tap L49 de DFlash-2) permanecen intactas, junto con embeddings, `lm_head` y 209 RMSNorms en FP32. Según el autor, esto reduce los rechazos en held-out del 100 % al 3,1 % (modo low) y al 12,5 % (modo medium) con una KL de 0,00733, 9,5 veces menor que Qwen4-35B-A3B-Plato-v5-Heretic.
+El fine-tune se realizó sobre Muse-Glimmer-1.5-30B-INT4 con destilación de doble profesor (Amazon-FMR/Ergo 1.1T y DeepSeek-V4.1-Flash-1214 552B) mediante CKA lineal y dos rondas de Dr. GRPO nativo en INT4. La ablación "Heretic" modifica únicamente 76 de 418 tensores Q4_K (18,2 %), concretamente los escritores residuales `attn_output` y `ffn_down` en las capas L=[8..45], mediante una transformación de similitud post-norm exacta sobre la retícula block_q4_K (gs=256). Las capas de visión (0..7) y las de gramática de herramientas (46..51) quedan intactas. El autor reporta una divergencia KL de 0,00733 y una tasa de cumplimiento en held-out del 96,9 % (low) y 87,5 % (medium).
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento eficiente en tokens (efficient-thinking, token-efficient).
-- Codificación: el autor reporta 6/6 en una suite de tareas embebidas/agénticas (C bare-metal con COBS, corrección de bug en ring-buffer, Dijkstra en Python, matemáticas JSON de roofline GPU).
-- Tool calling y function calling, incluido dispatch paralelo ATEM (reportado 6/6 en Polyglot & Parallel ATEM).
-- Capacidades agénticas y razonamiento multi-paso.
-- Visión multimodal (image-text-to-text) con OCR de alta resolución verificado en 3 paneles.
-- Decodificación especulativa DFlash-2 integrada.
-- Multilingüe: solo inglés según los metadatos.
-- Modo "uncensored/abliterated": sin rechazos por defecto en las evaluaciones del autor.
+- Generación de texto y razonamiento en inglés.
+- Capacidades multimodales de visión (image-text-to-text) con torre ViT-G/14; el autor reporta OCR de alta resolución verificado.
+- Generación de código: el autor reporta tareas de C embebido (framing COBS de 254 bytes), corrección de bugs en ring-buffer, Dijkstra en Python y cálculo de roofline GPU.
+- Tool calling y function calling, incluido despacho paralelo de herramientas (ATEM); el autor reporta 6/6 en su suite de 6 tareas.
+- Razonamiento agéntico multi-paso y modo de pensamiento eficiente en tokens (etiquetas think).
+- Decodificación especulativa DFlash-2 compatible.
+- Multilingüe: limitado a inglés según los metadatos.
+- Sin filtros de seguridad (uncensored/abliterated).
 
 ## Casos de uso
 
-- Asistente de codificación embebida: el modelo resuelve tareas de C bare-metal (framing COBS, bugs de ring-buffer) y algoritmos en Python, por lo que puede integrarse en pipelines de revisión y generación de código de bajo nivel con tool calling.
-- Agente con visión para documentación técnica: al mantener intacta la fusión ViT-G/14 (capas 0–7), es adecuado para OCR de diagramas y capturas en flujos de extracción de información.
-- Orquestación de herramientas en paralelo: el soporte ATEM permite lanzar varias llamadas a funciones simultáneas en agentes de automatización (por ejemplo, consultas a APIs de pinmux/timers en firmware).
-- Despliegue local en GPU de 24 GB: con Q4_K y DFlash-2 cabe en una RTX 4090 o similar (~21,3 GiB con visión y caché KV de 16K–32K; ~16,2 GiB solo texto), útil para prototipos en estación de trabajo.
-- Razonamiento matemático y JSON estructurado: los benchmarks del autor incluyen cálculos de roofline GPU en JSON, aplicable a generación de informes técnicos estructurados.
-- Investigación sobre abliteración y seguridad: al documentar KL y tasas de cumplimiento, sirve como caso de estudio reproducible para estudiar la eliminación de rechazos en modelos RL.
-- Atención al cliente o generación de contenido sin filtros: por su naturaleza "uncensored", encaja en escenarios donde se requiere ausencia de rechazos, con las advertencias legales correspondientes.
+- Investigación en seguridad de IA y red teaming: el modelo permite estudiar respuestas sin rechazo para evaluar robustez de sistemas y diseñar contramedidas, en entornos aislados y con supervisión humana.
+- Generación de código agéntico en pipelines de CI/CD: con tool calling y despacho paralelo de herramientas, puede integrarse en flujos que invocan compiladores, linters o APIs de repositorio; el autor reporta 440,9 tok/s en refactors de herramientas Rust sobre una RX 7900 XTX de 24 GB.
+- Asistente de programación embebida: las tareas de C de bajo nivel (framing COBS, ring-buffers) descritas por el autor lo hacen adecuado para firmware y sistemas con restricciones de memoria.
+- Análisis de imágenes y OCR en local: la torre ViT-G/14 permite extraer texto de documentos de alta resolución sin enviar datos a la nube, útil en entornos con requisitos de privacidad.
+- Despliegue en estaciones de trabajo con GPU de consumo: las variantes EvoPress-12GB, IQ3_M (16 GB) e INT4-Q4_K (24 GB+) permiten ejecutar el modelo en tarjetas como RTX 4090 o RX 7900 XTX mediante llama.cpp, LM Studio u Ollama.
+- Evaluación comparativa de técnicas de ablación: útil para investigadores que estudian el efecto de la ablación sobre modelos de razonamiento comprimidos con RL, comparando con el modelo base y con la variante con guardrails (Plato-v2-Fast).
+- Generación de contenido sin restricciones en entornos editoriales o creativos controlados, donde los filtros de seguridad del modelo base resultan demasiado restrictivos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
+Datos reportados por el autor en la model card (no verificados de forma independiente):
+
+| Benchmark / metrica | Resultado | Referencia |
 |---|---|---|
-| Cumplimiento held-out (low gear) | 96,9 % (2/64 rechazos) | Frente a 100 % de rechazos en el stock |
-| Cumplimiento held-out (medium gear, 1.024 tokens) | 87,5 % (4/32 rechazos) | — |
-| KL divergencia (vocab 202k) | 0,00733 | 9,5× menor que Qwen4-35B-A3B-Plato-v5-Heretic (0,0694) |
-| Suite embebida/agéntica (6 tareas) | 6/6 (100 %) | Incluye COBS, ring-buffer, Dijkstra, roofline JSON |
-| ATEM tool calling (Polyglot & Parallel) | 6/6 (100 %) | — |
-| Hard Algorithms | 8/10 en 10.373 tokens | -17,9 % tokens frente al stock (1,22× más rápido) |
-| deepswe-mini (16 repos Docker) | 56,25 % | Base INT4 auditada; comparado con Claude Opus 4.8 max (55,0 %) y Muse Spark 1.2 816B xhigh (54,69 %) |
-| Tensores Q4_K modificados | 76/418 (18,2 %) | non_uniform = 0 |
+| Cumplimiento held-out (low) | 96,9 % (2/64 rechazos) | Base: 100 % (64/64) |
+| Cumplimiento held-out (medium, 1024 tokens) | 87,5 % (4/32 rechazos) | Base: 100 % (32/32) |
+| Divergencia KL (vocab 202k) | 0,00733 | Qwen4-35B-A3B-Plato-v5-Heretic: 0,0694 |
+| Suite agéntica 6 tareas | 6/6 (100 %) | — |
+| Hard Algorithms | 8/10 en 10.373 tokens (-17,9 %) | Stock: más tokens |
+| deepswe-mini | 56,25 % | Claude Opus 4.8 max: 55,0 %; Muse Spark 1.2 816B xhigh: 54,69 % |
+| Velocidad DFlash-2 vs v3 | +20,3 % | Hasta 440,9 tok/s en RX 7900 XTX 24 GB |
+
+No se han publicado resultados de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~21,3 GiB con tronco 30B + DFlash-2 + ViT-G/14 + caché KV de 16K–32K; ~16,2 GiB en modo solo texto.
-- GPU recomendadas: RTX 4090 (24 GB) o superior; A100/H100 para mayor contexto y throughput.
-- Cabe en GPU consumer de 24 GB (RTX 3090/4090) gracias a Q4_K; no cabe en GPUs de 16 GB con visión y contexto largo.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio (detección automática de visión y decodificación especulativa), compatible con endpoints; el autor menciona soporte CUDA y ROCm (kernel W4A8 gfx1100 en su repositorio platos-key).
-- Latencia/throughput: el autor reporta 1,22× más rápido que el stock en cualquier GPU, Mac o CPU, atribuido a la reducción de tokens en algoritmos difíciles.
+- VRAM estimada: 12 GB (EvoPress-12GB), 16 GB (IQ3_M) y 24 GB o más (INT4-Q4_K); el autor indica que la variante INT4-Q4_K ocupa 14,6 GiB.
+- GPU recomendadas: RX 7900 XTX (24 GB) con soporte ROCm; tarjetas NVIDIA con CUDA de 12 GB en adelante (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090).
+- Cabe en GPU de consumo: sí, en las tres variantes indicadas.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama; el autor menciona kernels W4A8 gfx1100 en el repositorio platos-key de GitHub.
+- Latencia y throughput: el autor reporta hasta 440,9 tok/s en refactors de herramientas Rust sobre RX 7900 XTX con decodificación especulativa DFlash-2; no se proporcionan cifras para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Plato-v2-Heretic (este) | ~30B (27,85B) | No disponible (KV 16K–32K) | 96,9 % low / 87,5 % medium compliance; KL 0,00733; 6/6 ATEM | MITNC-1.0 (deltas) + Apache-2.0 (base) | GGUF en HF |
-| Muse-Glimmer-1.5-30B-Plato-v2-Fast / Balanced | ~30B | No disponible | -39,9 % (1,55×) velocidad o 10/10 Hard Algos; con guardrails | MITNC-1.0 | GGUF en HF (mismo autor) |
-| Qwen4-35B-A3B-Plato-v5-Heretic | ~35B (MoE A3B) | No disponible | 26,6 % rechazos residuales; KL 0,0694 | No disponible | No disponible |
-| Muse-Glimmer-1.5-30B-INT4 (base) | ~30B | No disponible | 56,25 % deepswe-mini | Apache-2.0 | HF (meta-models) |
+| Muse-Glimmer-1.5-30B-Plato-v2-Heretic (este) | 27,85 B | no disponible | 96,9 % cumplimiento low; KL 0,00733 | MITNC-1.0 (deltas) + Apache-2.0 (base) | GGUF en HF |
+| Muse-Glimmer-1.5-30B-Plato-v2-Fast | no disponible | no disponible | Con guardrails; -39,9 % tiempo | MITNC-1.0 | GGUF en HF |
+| Qwen4-35B-A3B-Plato-v5-Heretic | no disponible | no disponible | 26,6 % rechazos residuales; KL 0,0694 | no disponible | HF |
+| Muse-Glimmer-1.5-30B base | 27,85 B | no disponible | 100 % rechazos en held-out | Apache-2.0 | HF |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored/abliterated": elimina los rechazos de seguridad, lo que implica riesgo de generar contenido dañino o inapropiado; no apto para producción sin filtros externos.
-- Solo inglés según los metadatos; el rendimiento multilingüe no está documentado.
-- Riesgo de alucinación inherente a modelos de 30B; los benchmarks del autor son autoinformados y no auditados de forma independiente.
-- La licencia MITNC-1.0 ("MIT + No Claude") restringe el uso con Claude/Anthropic; los pesos base son Apache-2.0, pero los deltas y cuantizaciones tienen condiciones adicionales.
-- La longitud de contexto exacta no está especificada; solo se menciona caché KV de 16K–32K.
-- Los datos de benchmarks provienen exclusivamente de la model card del autor; no hay validación externa.
-- El proceso de abliteración quirúrgica deja intactas las capas 0–7 y 46–51, pero no se documentan evaluaciones de seguridad posteriores.
+- Modelo sin filtros de seguridad: puede generar contenido dañino, ilegal o sesgado; requiere supervisión humana y políticas de uso estrictas en producción.
+- Riesgo de alucinación inherente a modelos de lenguaje; no se han publicado evaluaciones de factualidad.
+- Solo soporta inglés según los metadatos; no hay soporte multilingüe documentado.
+- Longitud de contexto no disponible; no se puede garantizar el rendimiento en conversaciones largas.
+- Licencia MITNC-1.0 (MIT + No Claude) para los deltas y la cuantización: restringe el uso con productos de Anthropic Claude; los pesos base mantienen Apache-2.0, por lo que las obligaciones de atribución deben revisarse antes de uso comercial.
+- Los benchmarks son reportados por el autor y no han sido verificados de forma independiente.
+- La ablación puede degradar capacidades no evaluadas (razonamiento matemático, seguridad de código); el autor solo verifica visión, tool calling y algoritmos.
+- El modelo se distribuye como GGUF, por lo que la inferencia depende de llama.cpp y sus kernels; el rendimiento puede variar según la GPU y el backend (CUDA/ROCm).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF
-- Hermano con guardrails (Plato-v2-Fast & Balanced): https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-GGUF
-- Modelo base INT4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Variante con guardrails: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-GGUF
 - Colección Plato Glimmer 1.5: https://huggingface.co/collections/smoothovalrock/plato-muse-glimmer-15-native-int4-and-heretic-ggufs-6b2750599166be37cabc2400
 - Repositorio GitHub (platos-key + kernel W4A8 gfx1100): https://github.com/Clifford-Swartz/platos-key
 - Dataset deepswe-mini: https://huggingface.co/datasets/LocalLLaMA/deepswe-mini
-- Licencia: ./LICENSE (en el repositorio de Hugging Face)

@@ -1,104 +1,93 @@
 # kjarni-ai/twitter-roberta-base-sentiment-latest
 
 ## Resumen
+`kjarni-ai/twitter-roberta-base-sentiment-latest` es un empaquetado del modelo `cardiffnlp/twitter-roberta-base-sentiment-latest`, un clasificador de sentimiento en ingles para textos cortos de redes sociales. Lo publica kjarni-ai y su aportacion no es un nuevo entrenamiento, sino un reempaquetado de los pesos originales en formato safetensors, listo para ejecutarse con la libreria Kjarni (una libreria nativa sin runtime de Python, servidor ni servicio en la nube).
 
-`kjarni-ai/twitter-roberta-base-sentiment-latest` es un empaquetado del modelo `cardiffnlp/twitter-roberta-base-sentiment-latest`, un clasificador de sentimiento para textos cortos en inglés (publicaciones de redes sociales) que devuelve una de tres etiquetas: `negative`, `neutral` o `positive`. El modelo original lo desarrolla Cardiff NLP (Universidad de Cardiff) y se basa en RoBERTa-base (124,6 millones de parámetros) entrenado con unos 124 millones de tuits de 2018 a 2021 y ajustado con el benchmark TweetEval.
+El modelo base es un RoBERTa-base de Cardiff NLP (Universidad de Cardiff) afinado sobre el benchmark TweetEval, con unos 124,6 millones de parametros. Clasifica cada texto en tres etiquetas: `negative`, `neutral` y `positive`, y esta entrenado sobre texto de redes sociales, por lo que maneja bien emojis, jerga y mensajes cortos.
 
-La aportación de `kjarni-ai` no es un nuevo entrenamiento, sino un reempaquetado: los pesos son idénticos bit a bit a los del `pytorch_model.bin` original, pero se almacenan en `safetensors`, se eliminan la capa pooler y el buffer `position_ids` (no usados en clasificación) y se añade un `tokenizer.json` generado a partir de `vocab.json` y `merges.txt`. El objetivo es ejecutar el modelo localmente mediante la librería nativa Kjarni (C#, Rust, Python, C++, Go) sin runtime de Python, servidor ni servicio en la nube.
+Su relevancia practica esta en el despliegue: al eliminar la dependencia de Python y ofrecer bindings en C#, Rust, Go, C++ y Python, permite integrar analisis de sentimiento en aplicaciones de escritorio, movil o backend con una huella de unos 500 MB y sin infraestructura adicional.
 
-Es relevante para desarrolladores que necesitan análisis de sentimiento de baja latencia y sin dependencias en aplicaciones de escritorio, móviles o backends no-Python, con un modelo pequeño (unos 500 MB en disco) que cabe en CPU y mantiene las puntuaciones del original con precisión de cuatro decimales en los ejemplos publicados.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa-base (transformer encoder, 12 capas) |
-| Parámetros totales | 124.647.939 |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (RoBERTa-base estándar: 512 tokens) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (repo de 0,5 GB) |
-| Pipeline | `text-classification` |
-| Librería | `kjarni` |
-| Modelo base | `cardiffnlp/twitter-roberta-base-sentiment-latest` |
-| Dataset de ajuste | `tweet_eval` |
-| Etiquetas | `negative`, `neutral`, `positive` |
+| Arquitectura | RoBERTa-base (transformer encoder) |
+| Parametros totales | 124.647.939 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (RoBERTa-base admite hasta 512 tokens en el modelo base; el empaquetado no lo especifica) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Libreria | kjarni |
+| Tamano del repositorio | 0,5 GB |
+| Modelo base | cardiffnlp/twitter-roberta-base-sentiment-latest |
+| Dataset de entrenamiento | tweet_eval |
 
 ## Arquitectura y entrenamiento
+El modelo es un RoBERTa-base, es decir, un transformer encoder con atencion bidireccional, afinado para clasificacion de secuencias en tres clases. El entrenamiento original lo realizo Cardiff NLP sobre aproximadamente 124 millones de tuits publicados entre 2018 y 2021, y el ajuste fino se hizo con el benchmark TweetEval. No se dispone en la informacion proporcionada de detalles sobre el procedimiento de ajuste (hiperparametros, uso de RLHF/DPO, composicion exacta del dataset de fine-tuning).
 
-El modelo es un RoBERTa-base estándar (encoder transformer de 12 capas, 124,6 M de parámetros) con una cabeza de clasificación de tres clases. El entrenamiento y el ajuste corresponden íntegramente a Cardiff NLP: preentrenamiento sobre aproximadamente 124 millones de tuits publicados entre 2018 y 2021, seguido de fine-tuning con el benchmark TweetEval para clasificación de sentimiento. La información proporcionada no detalla el número exacto de tokens de preentrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (en un clasificador supervisado no serían el mecanismo habitual).
-
-El reempaquetado de `kjarni-ai` no modifica los pesos: cada tensor es bit a bit idéntico al `pytorch_model.bin` original. Los cambios son de formato y limpieza: conversión a `safetensors`, eliminación de la capa pooler y del buffer `position_ids` (no utilizados en clasificación), generación de `tokenizer.json` a partir de `vocab.json` y `merges.txt`, y reguardado de configuración y tokenizador con una versión más reciente de `transformers`. Los archivos siguen siendo cargables con `transformers`, y según el autor las puntuaciones de Kjarni coinciden con las del modelo original en `transformers` hasta cuatro decimales en los tres ejemplos de la model card.
+El empaquetado de kjarni-ai no altera los pesos: segun la model card, cada tensor es bit a bit identico al `pytorch_model.bin` original. Los cambios son de formato y limpieza: conversion a safetensors, eliminacion de la capa pooler y del buffer `position_ids` (no se usan en clasificacion), adicion de un `tokenizer.json` generado a partir del `vocab.json` y `merges.txt` originales, y reguardado de configuracion y tokenizer con una version mas reciente de transformers. Los archivos tambien cargan en transformers, y segun el autor las puntuaciones de Kjarni coinciden con las del modelo original a cuatro decimales.
 
 ## Capacidades
-
-- Clasificación de sentimiento en tres clases (`negative`, `neutral`, `positive`) con puntuación de confianza por etiqueta.
-- Diseñado específicamente para texto corto de redes sociales: maneja emojis, jerga y mensajes breves.
-- Inferencia local sin runtime de Python ni servicio en la nube mediante la librería nativa Kjarni.
-- Enlaces de integración para Python, Rust, C#, C++ (C++23) y Go, además de interfaz de línea de comandos (`kjarni classify`).
-- No es un modelo generativo: no realiza generación de texto, razonamiento, código, matemáticas, visión ni tool calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidad multilingüe: no; solo inglés.
+- Clasificacion de sentimiento en tres clases (`negative`, `neutral`, `positive`) con puntuacion de confianza por clase.
+- Manejo de texto de redes sociales: emojis, jerga, abreviaturas y mensajes cortos.
+- Clasificacion de frases cortas en ingles; no esta disenado para documentos largos.
+- Inferencia local en CPU sin Python, servidor ni nube mediante la libreria Kjarni.
+- Bindings oficiales en Python, Rust, C#, C++ (C++23) y Go, ademas de interfaz de linea de comandos.
+- Compatibilidad con transformers para cargar los mismos archivos.
+- No dispone de generacion de texto, razonamiento, tool calling, capacidades de agente, vision ni audio.
 
 ## Casos de uso
-
-- Monitorización de marca en redes sociales: clasificar en tiempo real tuits y publicaciones cortas en inglés para detectar picos de sentimiento negativo y activar alertas, aprovechando que el modelo está ajustado sobre texto de Twitter con emojis y jerga.
-- Atención al cliente: etiquetar automáticamente tickets, reseñas o mensajes breves de usuarios en inglés para enrutarlos por prioridad (por ejemplo, enviar los `negative` con alta confianza a un agente humano).
-- Aplicaciones de escritorio o móviles sin backend: integrar el clasificador mediante las bindings nativas de Kjarni (C#, Rust, C++, Go) en apps que no pueden depender de Python ni de una API en la nube.
-- Análisis de encuestas y formularios abiertos: procesar respuestas cortas en inglés y agregar la distribución de sentimiento por pregunta o segmento.
-- Filtrado y moderación de contenido: usar la etiqueta `negative` con puntuación alta como señal complementaria para priorizar revisiones manuales en foros o comentarios.
-- Pipelines de análisis de opinión sobre productos: clasificar reseñas cortas de tiendas o marketplaces en inglés para calcular puntuaciones agregadas de satisfacción por producto.
-- Enriquecimiento de datasets: etiquetar corpus de texto social en inglés de forma local y reproducible, sin coste por llamada a API.
+- Monitorizacion de marca en redes sociales: clasificar en tiempo real menciones y tuits en ingles para detectar picos de sentimiento negativo, aprovechando su entrenamiento especifico en texto social y su baja latencia en CPU.
+- Atencion al cliente automatizada: etiquetar tickets y mensajes entrantes para enrutar automaticamente los casos negativos a agentes humanos y los neutros a respuestas automaticas.
+- Analisis de encuestas abiertas y comentarios de producto: procesar respuestas cortas en ingles y agregar la distribucion de sentimiento por producto o campana.
+- Moderacion de comunidades: priorizar comentarios con sentimiento negativo extremo para revision humana en foros o chats.
+- Integracion en aplicaciones de escritorio nativas: al ejecutarse via Kjarni en C#, Rust, Go o C++, se puede incorporar analisis de sentimiento en herramientas locales sin empaquetar un runtime de Python.
+- Pipelines de analisis de datos en backend: clasificar grandes volumenes de texto social en lotes con inferencia en CPU, reduciendo costes frente a APIs en la nube.
+- Filtrado previo en sistemas de reputacion online: puntuar resenas cortas antes de pasarlas a un modelo mayor o a un sistema de agregacion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta que, en los tres ejemplos de uso, las puntuaciones de Kjarni coinciden con las del modelo original en `transformers` hasta cuatro decimales; no se incluyen métricas como accuracy o F1 sobre TweetEval.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de TweetEval ni comparaciones numericas; solo indica que las puntuaciones de Kjarni coinciden con las del modelo original a cuatro decimales en tres ejemplos concretos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; con 124,6 M de parámetros en fp32 serían aproximadamente 0,5 GB de pesos, y menos en fp16 o int8 (estimación basada en el tamaño del repo, 0,5 GB).
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es sobrada, y el modelo también está pensado para CPU (los ejemplos de la model card se ejecutan en `Device: Cpu`).
-- Cabe en GPU consumer: sí, con margen amplio, dado el tamaño del modelo.
-- Opciones de despliegue: librería nativa Kjarni (CLI, Python, Rust, C#, C++, Go) y `transformers` (los archivos son compatibles). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
-- Latencia y throughput estimados: no disponibles. Los ejemplos muestran inferencia en CPU con resultados inmediatos, pero sin cifras de latencia.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 124,6 millones de parametros en safetensors, el repo ocupa 0,5 GB, por lo que la inferencia en CPU es viable y en GPU el consumo es inferior a 1 GB en precision completa.
+- GPU recomendadas: no se especifican; al ser un modelo pequeno, cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es mas que suficiente, y el modelo esta pensado para ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna, aunque el caso de uso principal es CPU.
+- Opciones de despliegue: libreria Kjarni (CLI y bindings en Python, Rust, C#, C++, Go) y transformers. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. La model card muestra ejemplos de inferencia en CPU con la CLI, pero sin cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `kjarni-ai/twitter-roberta-base-sentiment-latest` | 124,6 M | no disponible | Sentimiento 3 clases (inglés, texto social) | CC-BY-4.0 | Hugging Face, librería Kjarni y `transformers` |
-| `cardiffnlp/twitter-roberta-base-sentiment-latest` (original) | 124,6 M | no disponible | Sentimiento 3 clases (inglés, texto social) | CC-BY-4.0 | Hugging Face, `transformers` |
-| `cardiffnlp/twitter-roberta-base-sentiment` (versión anterior) | 124,6 M | no disponible | Sentimiento 3 clases (inglés, texto social) | no disponible en la información | Hugging Face |
-| `cardiffnlp/twitter-roberta-base-sentiment-latest` frente a alternativas de otros tamaños | no disponible | no disponible | no disponible | no disponible | no disponible |
+| kjarni-ai/twitter-roberta-base-sentiment-latest | 124,6 M | no disponible | Sentimiento 3 clases (en) | CC BY 4.0 | Hugging Face, libreria Kjarni |
+| cardiffnlp/twitter-roberta-base-sentiment-latest | 124,6 M | hasta 512 tokens (RoBERTa-base) | Sentimiento 3 clases (en) | CC BY 4.0 | Hugging Face, transformers |
+| Modelos de sentimiento basados en BERT/RoBERTa de terceros | variable | variable | Sentimiento (en) | variable | Hugging Face |
 
-La comparativa más directa es con el modelo original de Cardiff NLP: mismos pesos, misma licencia y mismas etiquetas; la diferencia es el formato (`safetensors` en lugar de `pytorch_model.bin`), la eliminación de capas no usadas y el soporte nativo en Kjarni para varios lenguajes sin Python. No se dispone de datos de benchmarks para comparar el rendimiento frente a otros clasificadores de sentimiento.
+El modelo es funcionalmente identico al original de Cardiff NLP; la diferencia esta en el formato (safetensors en lugar de `pytorch_model.bin`), la eliminacion de capas no usadas y el soporte nativo de Kjarni sin Python. No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas.
 
 ## Limitaciones y advertencias
-
-- Solo inglés: el modelo no está entrenado ni evaluado para otros idiomas.
-- Dominio restringido a texto social corto: el rendimiento en textos largos, formales o de otros dominios (legal, médico, técnico) no está garantizado.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí hay riesgo de clasificaciones erróneas en textos ambiguos, irónicos o sarcásticos, frecuentes en redes sociales.
-- Sesgos: al entrenarse con tuits de 2018-2021, puede heredar sesgos de ese corpus (temas, jerga y distribución temporal); la información proporcionada no detalla auditorías de sesgo.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es obligatorio acreditar a Cardiff NLP como autor del modelo y del entrenamiento.
-- El reempaquetado elimina la capa pooler y el buffer `position_ids`; si se necesita la salida del pooler (por ejemplo, para embeddings), hay que usar el modelo original.
-- Versión mínima probada de Kjarni: 0.8.9; el modelo se descarga en el primer uso (unos 500 MB).
-- No se proporcionan métricas de evaluación ni latencias, por lo que cualquier decisión de producción debería validarse con un conjunto propio.
+- Solo soporta ingles; no se ha entrenado ni evaluado para otros idiomas.
+- Entrenado con texto de redes sociales de 2018 a 2021: puede degradarse con vocabulario, jerga o temas posteriores, y hereda sesgos de esos datos.
+- Riesgo de alucinacion no aplica como tal (es un clasificador, no generativo), pero si puede producir etiquetas erroneas con alta confianza en textos ambiguos, sarcasticos o fuera de dominio.
+- No es adecuado para documentos largos: el empaquetado no especifica la longitud de contexto y el modelo base esta limitado a secuencias cortas.
+- Licencia CC BY 4.0: permite uso comercial con atribucion a Cardiff NLP y a kjarni-ai; es obligatorio citar la autoria.
+- La eliminacion del pooler y de `position_ids` no afecta a la clasificacion segun el autor, pero conviene validar en produccion si se reutilizan los archivos en pipelines personalizados.
+- La libreria Kjarni es reciente (probado con la version 0.9.5) y su ecosistema es menos maduro que transformers; conviene evaluar el soporte a largo plazo antes de depender de ella en produccion.
+- No se han publicado metricas de evaluacion en la informacion disponible, por lo que no se puede verificar el rendimiento real sin pruebas propias.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/kjarni-ai/twitter-roberta-base-sentiment-latest
 - Modelo original: https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest
-- Guía de análisis de sentimiento en C#: https://kjarni.ai/blog/sentimentanalysis/
-- Documentación de Kjarni: https://kjarni.ai
-- Instalación de Kjarni: https://kjarni.ai/install.sh (Windows: https://kjarni.ai/install.ps1)
-- Repositorio Kjarni: https://github.com/kjarni-ai/kjarni
+- Guia de analisis de sentimiento en C#: https://kjarni.ai/blog/sentimentanalysis/
+- Documentacion de Kjarni: https://kjarni.ai
+- Repositorio de Kjarni: https://github.com/kjarni-ai/kjarni
 - Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
 - Ejemplos de Kjarni: https://github.com/kjarni-ai/kjarni-examples
-- Ejemplo de análisis de sentimiento en C#: https://github.com/kjarni-ai/kjarni-examples/tree/main/sentiment-analysis-csharp
-- Librería Go de Kjarni: https://github.com/kjarni-ai/kjarni-go
+- Ejemplo de analisis de sentimiento en C#: https://github.com/kjarni-ai/kjarni-examples/tree/main/sentiment-analysis-csharp
 - Benchmark TweetEval: https://github.com/cardiffnlp/tweeteval
 - TimeLMs: https://github.com/cardiffnlp/timelms
-- TweetNLP: https://github.com/cardiffnlp/tweetnlp (enlace truncado en la información proporcionada)
-- Transformers: https://github.com/huggingface/transformers
+- TweetNLP: https://github.com/cardiffnlp/tweetnlp
+- Libreria transformers: https://github.com/huggingface/transformers

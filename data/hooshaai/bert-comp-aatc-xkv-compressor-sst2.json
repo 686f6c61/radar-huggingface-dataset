@@ -60,14 +60,14 @@
   ],
   "sources": [
     {
-      "title": "Google Translate - A Personal Interpreter on Your Phone or Computer",
-      "url": "https://translate.google.com/about/",
-      "snippet": "Learn how to translate text, speech, images, documents, websites, and more with Google Translate."
+      "title": "Brevis: A Smart ZK Coprocessor for Blockchains",
+      "url": "https://blog.brevis.network/2023/09/28/brevis-a-smart-zk-coprocessor-for-blockchains/",
+      "snippet": "Sep 28, 2023 · Brevis, a smart Zero-Knowledge (ZK) coprocessor for blockchains that enables dApps to access, compute, and utilize …"
     },
     {
-      "title": "Google Translate - Een persoonlijke tolk op je telefoon of computer",
-      "url": "https://translate.google.com/intl/nl/about/",
-      "snippet": "Meer informatie over hoe je tekst, spraak, afbeeldingen, documenten, websites en meer kunt vertalen met Google Translate."
+      "title": "zk-AuthFeed: Protecting Data Feed to Smart Contracts With",
+      "url": "https://www.computer.org/csdl/journal/tq/2023/02/09720191/1Beff8Qsc92",
+      "snippet": "Based on zk-DASNARK, we design zk-AuthFeed, a zero-knowledge authenticated off-chain data feed scheme to achieve both data …"
     }
   ]
 }

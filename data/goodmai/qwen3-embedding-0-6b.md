@@ -2,55 +2,55 @@
 
 ## Resumen
 
-Qwen3-Embedding-0.6B es un modelo de embeddings de texto desarrollado originalmente por el equipo Qwen de Alibaba, convertido a formato MLX por el usuario goodmai para su ejecucion nativa en Apple Silicon. El repositorio analizado es una conversion del modelo upstream `Qwen/Qwen3-Embedding-0.6B`, orientada a su uso dentro del ecosistema Basalt, un runtime Swift sin dependencias de Python para macOS. El modelo resuelve tareas de representacion vectorial de texto: genera embeddings densos utiles para busqueda semantica, recuperacion de informacion, clustering y sistemas RAG.
+`goodmai/Qwen3-Embedding-0.6B` es una conversion a formato MLX del modelo de embeddings `Qwen/Qwen3-Embedding-0.6B`, publicada por el usuario goodmai para su ejecucion en Apple Silicon mediante la herramienta Basalt (Swift 6.4 / MLX, sin Python). Se trata de un modelo de extraccion de caracteristicas (feature-extraction) de unos 595,8 millones de parametros, pensado para generar representaciones vectoriales de texto que se usan en busqueda semantica, recuperacion de informacion (RAG) y sistemas de recomendacion.
 
-Con 595.776.512 parametros (aproximadamente 0,6 mil millones), se situa en la gama ligera de modelos de embeddings, lo que permite ejecutarlo en hardware de consumo. Su relevancia actual radica en que ofrece una alternativa local y sin conexion para pipelines de recuperacion, integrable en aplicaciones macOS mediante MLX y el framework Basalt. La model card del repositorio es extremadamente escueta: no documenta contexto maximo, idiomas, licencia ni detalles de entrenamiento, por lo que buena parte de las especificaciones tecnicas de esta ficha figuran como no disponibles.
+El repositorio no es un entrenamiento nuevo, sino una redistribucion empaquetada para el stack de Basalt, que expone una API compatible con OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP. Su relevancia practica es acotada: permite desplegar un modelo de embeddings de tamano medio en macOS con chip de Apple de forma local, sin dependencias de Python, integrándolo en un servidor unificado junto a modelos generativos.
 
-La ficha se centra en el artefacto publicado en Hugging Face (`goodmai/Qwen3-Embedding-0.6B`), no en el modelo original de Qwen, del que solo se dispone la referencia al repositorio upstream.
+La model card es muy escasa y no documenta detalles de arquitectura, datos de entrenamiento, benchmarks ni licencia; toda la informacion disponible proviene de los metadatos del Hub y de la propia model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de la familia Qwen3; detalles no disponibles en la model card) |
-| Parametros totales | 595.776.512 |
-| Parametros activos | no disponible (no es un modelo MoE según los datos disponibles) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors y pesos en formato MLX) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (formato MLX), tamano del repo 1,2 GB |
+| Arquitectura | Transformer (familia Qwen3; detalles de capas no disponibles) |
+| Parametros totales | 595.776.512 (segun metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el repo pesa 1,2 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (formato MLX) |
 | Libreria | mlx |
-| Pipeline declarado | no disponible |
-| Dimension del embedding | no disponible |
+| Pipeline | feature-extraction |
+| Tamano del repositorio | 1,2 GB |
+| Descargas / likes | 44 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de texto basado en la arquitectura Transformer de la familia Qwen3, en su variante de 0,6 mil millones de parametros, adaptado para producir embeddings de frases y documentos. El artefacto publicado por goodmai es una conversion a MLX del modelo upstream `Qwen/Qwen3-Embedding-0.6B`, pensada para ejecucion nativa en Apple Silicon mediante el runtime Basalt (Swift 6.4, macOS 27+, sin Python).
+La informacion disponible no describe la arquitectura interna mas alla del tag `qwen3` y del pipeline `feature-extraction`. El modelo se distribuye como pesos MLX en safetensors, lo que implica que ha sido convertido desde el checkpoint original de Qwen para ejecutarse con el framework MLX de Apple.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas en la model card proporcionada. Tampoco se documentan detalles sobre pooling, normalizacion de vectores ni instrucciones de prefijo para tareas de recuperacion, aspectos habituales en modelos de embeddings que aqui figuran como no disponibles.
+No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion (RLHF, DPO). Tampoco se describen innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La unica innovacion asociada al repositorio es el empaquetado para Basalt, un servidor local en Swift que sirve el modelo con interfaces compatibles con OpenAI, Anthropic y MCP.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para busqueda semantica y recuperacion de informacion.
-- Representacion vectorial de documentos y consultas para sistemas RAG (retrieval-augmented generation).
-- Soporte de similitud semantica y clustering de textos.
-- Integracion como modelo de embeddings en el servidor Basalt mediante el flag `--embedding-model`.
-- Ejecucion local en Apple Silicon a traves de MLX, sin dependencias de Python.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (es un modelo de embeddings, no generativo).
-- Capacidades multilingues: no disponibles en la documentacion.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de embeddings de texto (feature-extraction) para tareas de similitud y recuperacion.
+- Uso como modelo de embeddings en pipelines de RAG y busqueda semantica.
+- Servicio local mediante Basalt con API compatible con OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP (`basalt serve --mcp`).
+- Ejecucion nativa en Apple Silicon con MLX, sin Python.
+- Capacidad de tool calling / function calling: no disponible (el modelo es de embeddings, no generativo).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se documentan idiomas).
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Busqueda semantica local en aplicaciones macOS: el modelo convierte consultas y documentos en vectores para recuperacion por similitud, ejecutandose integramente en el dispositivo mediante MLX y Basalt, sin enviar datos a servicios externos.
-- Pipeline RAG en entornos sin conexion: se usa como encoder de recuperacion para indexar una base documental y recuperar fragmentos relevantes antes de pasarlos a un LLM generativo, por ejemplo el modelo gemma-4-12B-it-qat-4bit que aparece en el ejemplo de la model card.
-- Clasificacion y deduplicacion de textos: los embeddings permiten agrupar documentos similares o detectar duplicados en corpus de moderado tamano, aprovechando el reducido coste computacional de un modelo de 0,6B.
-- Motor de recomendacion de contenido textual: representar articulos, notas o mensajes como vectores y calcular similitud para sugerir contenido relacionado dentro de una app nativa.
-- Prototipado rapido en equipos de investigacion: al ser un modelo pequeno con pesos en safetensors/MLX, permite iterar sobre pipelines de embeddings en un Mac sin aprovisionar GPU en la nube.
-- Indexacion de conocimiento interno en herramientas de desarrollo: integrar el modelo en un CLI o servicio local que indexe documentacion tecnica y responda a busquedas semanticas del equipo.
-- Evaluacion de calidad de recuperacion: usar el modelo como baseline ligero en experimentos de IR (information retrieval) antes de escalar a modelos de embeddings mayores.
+- Busqueda semantica local en macOS: el modelo genera embeddings de documentos y consultas para un indice vectorial ejecutado en el propio equipo, aprovechando MLX y la ausencia de dependencias de Python.
+- RAG en aplicaciones de escritorio: integrar el modelo como `--embedding-model` en Basalt permite vectorizar fragmentos de documentos y recuperar contexto para un LLM generativo servido por el mismo proceso.
+- Clasificacion y agrupamiento de textos: los embeddings sirven para clustering de tickets, correos o noticias en flujos locales sin enviar datos a la nube.
+- Deduplicacion de contenido: calcular similitud coseno entre embeddings para detectar documentos duplicados o casi duplicados en un corpus interno.
+- Prototipado de sistemas de recomendacion: representar items y usuarios como vectores para recuperar candidatos por similitud en un entorno de desarrollo en Apple Silicon.
+- Servidor unificado de desarrollo: exponer el modelo via `/v1/*` o MCP para que agentes y herramientas locales consuman embeddings junto a modelos generativos en una sola instancia de Basalt.
+- Evaluacion de recuperacion en investigacion: generar embeddings de forma reproducible en un portatil Apple para experimentos de IR sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repo pesa 1,2 GB; en formato MLX el modelo cabe holgadamente en la memoria unificada de cualquier Mac con Apple Silicon (8 GB o mas).
-- GPU recomendadas: el artefacto esta orientado a Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX; no se documenta soporte para GPU NVIDIA en este repositorio.
-- Cabe en GPU de consumo: si, en el contexto de Apple Silicon; para CUDA habria que recurrir al modelo upstream en otro formato, no disponible en este repo.
-- Opciones de despliegue: Basalt v0.11.0 (servidor con flag `--rest` y `--embedding-model`), runtime MLX; otros runners (vLLM, llama.cpp, Ollama, TGI) no estan documentados para este artefacto.
+- VRAM/unified memory estimada: los pesos ocupan aproximadamente 1,2 GB en el repositorio; en inferencia en FP16 se estiman en torno a 1,2-1,5 GB de memoria unificada, mas overhead de activaciones y del servidor.
+- GPU recomendadas: chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con MLX; no se documenta soporte para GPU NVIDIA.
+- Cabe en consumer GPU: si, en cualquier Mac con Apple Silicon con al menos 4-8 GB de memoria unificada disponible.
+- Opciones de despliegue: Basalt (`basalt serve --model goodmai/Qwen3-Embedding-0.6B --rest`), con API OpenAI, Anthropic y MCP; no se documentan opciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato/ecosistema |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| goodmai/Qwen3-Embedding-0.6B | 595.776.512 | no disponible | no disponible | MLX / safetensors, Apple Silicon |
-| Qwen/Qwen3-Embedding-0.6B (upstream) | ~0,6B | no disponible en esta ficha | no disponible en esta ficha | safetensors, ecosistema transformers |
-| Otros modelos de embeddings de ~0,6B | no disponible | no disponible | no disponible | no disponible |
+| `goodmai/Qwen3-Embedding-0.6B` | 595,8 M | No disponible | No disponible | Hugging Face (MLX, Basalt) |
+| `Qwen/Qwen3-Embedding-0.6B` (upstream) | 595,8 M | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Otros modelos de embeddings de ~0,6 B | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al modelo upstream del que deriva este artefacto; no se dispone de datos de rendimiento ni de especificaciones de alternativas en la informacion proporcionada.
+La unica comparacion documentada en la model card es con el modelo original `Qwen/Qwen3-Embedding-0.6B`, del que este repositorio es una conversion a MLX para Basalt. No se dispone de datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta licencia, por lo que el uso comercial queda sin garantia juridica clara hasta consultar el repositorio upstream `Qwen/Qwen3-Embedding-0.6B`.
-- No se especifican idiomas soportados; el comportamiento multilingue es desconocido.
-- No se documenta la longitud maxima de contexto, lo que impide planificar el troceado (chunking) de documentos con precision.
-- Al ser un modelo de embeddings, no genera texto ni soporta razonamiento, tool calling ni agentes; usarlo para esas tareas seria un error de categoria.
-- El artefacto esta empaquetado para MLX y Apple Silicon; no es directamente portable a CUDA sin reconvertir los pesos.
-- Riesgo de sesgos y alucinacion en el sentido de recuperaciones erroneas: no hay informacion sobre evaluaciones de sesgo ni sobre calidad de recuperacion.
-- El repositorio tiene muy pocas descargas (44) y cero likes, lo que sugiere escasa validacion por parte de la comunidad; conviene verificar la fidelidad de la conversion frente al modelo upstream antes de usarlo en produccion.
-- La fecha de creacion indicada (2026-11-15) resulta anomala y deberia contrastarse.
+- La model card no documenta sesgos conocidos ni riesgos de alucinacion; al ser un modelo de embeddings, el riesgo principal es la calidad de la recuperacion y no la generacion de texto.
+- No se especifican idiomas soportados ni longitud de contexto, lo que impide garantizar su comportamiento en textos largos o en castellano.
+- La licencia no esta disponible en la informacion proporcionada; la propia model card advierte de que cada repositorio de modelo lleva su propia licencia de pesos, por lo que debe verificarse antes de un uso comercial.
+- El repositorio tiene solo 44 descargas y 0 likes, y esta orientado exclusivamente a Apple Silicon con MLX; no es portable a entornos Linux/GPU sin conversion adicional.
+- El despliegue depende de Basalt (Swift 6.4, macOS 27+, Apple Silicon), una herramienta de terceros con versiones en evolucion (v0.11.0 a v0.23.0 en la documentacion), lo que introduce riesgo de cambios de API.
+- No hay benchmarks publicados que permitan validar su calidad frente a alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/goodmai/Qwen3-Embedding-0.6B
+- Repositorio Hugging Face: https://huggingface.co/goodmai/Qwen3-Embedding-0.6B
 - Modelo upstream: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Demo "Run with Basalt": https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3-Embedding-0.6B&role=embed
-- Sitio web de Basalt: https://bas-alt.vercel.app
-- Release de Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt (GitHub, release v0.23.0): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Basalt (GitHub, release v0.11.0): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Web de Basalt: https://bas-alt.vercel.app
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- Lanzador 1-click: https://goodmai-run-with-basalt.static.hf.space/
+- Indice en ModelScope: https://www.modelscope.ai/models/goodmai/Basalt

@@ -2,78 +2,93 @@
 
 ## Resumen
 
-AKIE (Adaptive Knowledge and Intelligence Engine) es un modelo de lenguaje de 350 millones de parámetros desarrollado por AETHER Lab, el brazo de investigación de AETHER OS, y presentado como el primer ePLM (Evolutionary Personal LLM) brasileño. El proyecto nace con la filosofía de ofrecer una alternativa real a los grandes laboratorios, construida por una sola persona con recursos limitados. El modelo está entrenado desde cero, con arquitectura, tokenizador y embeddings propios, sin partir de ningún modelo de terceros.
+AKIE 350M es un modelo de lenguaje de 366,8 millones de parametros entrenado desde cero por AETHER-LAB (proyecto vinculado a Fluqxo) con arquitectura, tokenizer y embeddings propios. Se trata de un checkpoint de preentrenamiento puro (paso 63.989) sobre un corpus de aproximadamente 6.000 millones de tokens, mayoritariamente portugues de Brasil y codigo, con una ventana de contexto de 4.096 tokens. El modelo se presenta bajo la categoria ePLM (Evolutionary Personal LLM), una filosofia de desarrollo incremental orientada a modelos pequenos y asequibles en lugar de competir en escala con grandes laboratorios.
 
-El checkpoint publicado corresponde al preentrenamiento puro (step 63989), sin ajuste supervisado (SFT), por lo que el modelo completa texto pero no sigue instrucciones de forma fiable. Está pensado para ser la base del asistente conversacional NEXUS de AETHER OS, aunque la versión con SFT aún no se ha publicado. Con 4096 tokens de contexto y un corpus de aproximadamente 6 mil millones de tokens en portugués de Brasil y código, AKIE representa un esfuerzo significativo en el ámbito de los modelos de lenguaje en portugués.
+Su relevancia actual es limitada pero concreta: es un ejemplo reproducible de preentrenamiento completo de un transformer de tipo Llama a escala 350M en un idioma distinto del ingles, con detalles de arquitectura (RMSNorm, SwiGLU, RoPE, 26 capas, hidden=1024, 16 cabezas, embeddings compartidas) y una perdida de validacion final de 1,6064 sobre un conjunto held-out fijo. No obstante, al no incluir SFT, no sigue instrucciones de forma fiable y no debe tratarse como un asistente listo para produccion.
 
-La relevancia de este modelo radica en su carácter independiente y su enfoque en el portugués brasileño, un idioma con poca representación en el ecosistema de modelos abiertos. Aunque su tamaño es modesto, su arquitectura Llama-style y su entrenamiento desde cero lo convierten en un objeto de estudio interesante para quienes investigan preentrenamiento de modelos pequeños en lenguas de baja representación.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama-style (RMSNorm, SwiGLU, RoPE, embeddings compartidas) |
-| Parametros totales | 366.795.776 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens |
+| Arquitectura | Transformer estilo Llama (RMSNorm, SwiGLU, RoPE, embeddings compartidas) |
+| Parametros totales | 366.795.776 (~350M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Portugues de Brasil (pt) y codigo |
-| Licencia | unknown (desconocida) |
+| Idiomas soportados | Portugues (principalmente portugues de Brasil) y codigo |
+| Licencia | unknown (no especificada) |
 | Formato de pesos | safetensors |
+| Capas | 26 |
+| Dimension oculta | 1024 |
+| Cabezas de atencion | 16 |
+| Tamano del repositorio | 2,9 GB |
+| Tokens de entrenamiento | ~6.000 millones |
+| Epocas de preentrenamiento | 1 |
+| Perdida de validacion final | 1,6064 |
 
 ## Arquitectura y entrenamiento
 
-AKIE sigue una arquitectura transformer estilo Llama con 26 capas, dimensión oculta de 1024 y 16 cabezas de atención. Utiliza normalización RMSNorm, activación SwiGLU y embeddings posicionales rotatorios (RoPE), con embeddings de entrada y salida compartidas. El modelo fue entrenado desde cero con un tokenizador propio, sin partir de pesos preexistentes.
+El modelo emplea una arquitectura transformer decoder-only de estilo Llama con normalizacion RMSNorm, activacion SwiGLU, embeddings rotatorios (RoPE) y pesos de embedding compartidos entre entrada y salida. Consta de 26 capas con dimension oculta de 1024 y 16 cabezas de atencion, lo que da lugar a los 366,8 millones de parametros totales.
 
-El corpus de preentrenamiento consta de aproximadamente 6 mil millones de tokens distribuidos en cuatro ejes: código, razonamiento, instrucciones y diálogo, además de conocimiento factual, todo en portugués de Brasil y código. El preentrenamiento se realizó en una sola época, completando 63.989 pasos con una pérdida final en validación (held-out fijo) de 1,6064. No se aplicó SFT ni RLHF en este checkpoint; el ajuste supervisado está en curso y aún no se ha publicado. La model card indica que los pilotos exploratorios de SFT muestran señales prometedoras para capacidades como seguir instrucciones, razonar en modo `thinking` y usar herramientas, pero estas capacidades no están presentes en el checkpoint actual.
+El preentrenamiento se realizo durante una unica epoca completa sobre un corpus de aproximadamente 6.000 millones de tokens organizado en cuatro ejes: codigo, razonamiento, instrucciones y dialogo mas conocimiento factual, todo en portugues de Brasil y codigo. El entrenamiento se ejecuto en 63.989 pasos y finalizo con una perdida de validacion de 1,6064 sobre un conjunto held-out fijo nunca visto durante el entrenamiento. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion; la model card indica explicitamente que el checkpoint publicado es de preentrenamiento puro, sin SFT.
 
 ## Capacidades
 
-- Generacion de texto en portugues de Brasil: el modelo completa texto de forma autoregresiva, siendo capaz de producir continuaciones coherentes en su idioma principal.
-- Procesamiento de codigo: al incluir codigo en el corpus, puede generar fragmentos de codigo, aunque sin garantias de correccion sintactica o semantica.
-- Razonamiento basico: como modelo base preentrenado, exhibe cierta capacidad de asociacion estadistica, pero sin entrenamiento en instrucciones no puede seguir comandos ni mantener dialogos estructurados.
-- No soporta tool calling ni function calling: al no haber pasado por SFT, carece de la capacidad de invocar herramientas externas.
-- No soporta agentes ni razonamiento multi-paso: estas capacidades son objetivos del proyecto, no funcionalidades del checkpoint publicado.
-- No tiene capacidades de vision ni audio: es exclusivamente un modelo de texto.
-- Multilingue limitado: aunque el corpus es principalmente portugues, puede generar algo de codigo, pero no se ha entrenado para otros idiomas.
+- Generacion y continuacion de texto en portugues de Brasil.
+- Generacion de codigo, dado el peso del eje de codigo en el corpus.
+- Capacidad base de razonamiento y dialogo, aunque sin ajuste de instrucciones.
+- No sigue instrucciones de forma fiable: el autor advierte que no debe tratarse como asistente.
+- No dispone de tool calling ni function calling entrenados.
+- No dispone de comportamiento de agente ni razonamiento multi-paso verificado.
+- El autor menciona que pilotos exploratorios de SFT muestran senal de que capacidades como etiquetas think, cambio de idioma y uso de resultados de herramientas responden a SFT ligero, pero esto corresponde al objetivo del proyecto, no al checkpoint publicado.
+- Sin capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Base para fine-tuning en tareas especificas en portugues: al ser un modelo base, puede servir como punto de partida para ajuste supervisado en tareas como clasificacion de texto, extraccion de informacion o generacion de respuestas en portugues brasileño, aprovechando su conocimiento del idioma.
-- Generacion de texto libre en portugues: puede utilizarse para completar textos, redactar borradores o generar contenido creativo en portugues, siempre que se acepte que no sigue instrucciones y que la calidad puede ser variable.
-- Investigacion academica sobre preentrenamiento de modelos pequeños: su arquitectura Llama-style y su entrenamiento desde cero lo convierten en un caso de estudio util para analizar el comportamiento de modelos de 350M en un corpus limitado a un idioma especifico.
-- Experimentacion con tecnicas de SFT y alineacion: al estar publicado sin SFT, permite a investigadores aplicar sus propias estrategias de ajuste y comparar resultados con otros modelos base.
-- Prototipado de asistentes conversacionales en portugues: aunque el checkpoint actual no es apto para produccion, puede servir para experimentar con pipelines de SFT y evaluar la viabilidad de un asistente basado en este modelo.
-- Educacion y divulgacion: su tamaño reducido y su licencia abierta (aunque desconocida) permiten su uso en entornos educativos para ensenar conceptos de modelos de lenguaje, tokenizacion y preentrenamiento.
+- Investigacion sobre preentrenamiento en portugues: el modelo sirve como punto de partida reproducible para estudiar el comportamiento de transformers de escala 350M entrenados con corpus en portugues de Brasil, con metricas de validacion documentadas (loss 1,6064).
+- Fine-tuning supervisado (SFT) experimental: es el uso previsto por el autor, que indica que un SFT ligero sobre este checkpoint puede desbloquear seguimiento de instrucciones y razonamiento con etiquetas think.
+- Generacion de texto y completado en portugues: aplicable en tareas de continuacion de texto donde no se requiera seguir instrucciones, como generacion de borradores o experimentos de perplexidad.
+- Base para modelos personalizados de dominio: al ser pequeno (350M) y entrenado desde cero, puede adaptarse con datos propios en portugues para nichos concretos sin los costes de un modelo grande.
+- Comparativa academica de tokenizers y embeddings propios: el modelo usa tokenizer y embeddings propios, lo que permite evaluar su impacto frente a tokenizers estandar en corpus portugueses.
+- Prototipado de pipelines de generacion en entornos con recursos limitados: sus 366,8 millones de parametros permiten inferencia en GPU de consumo, util para pruebas de concepto de despliegue (vLLM, llama.cpp) antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones estandar como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos. El unico dato de rendimiento reportado es la perdida de validacion (1,6064) durante el preentrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento proporcionado es la perdida de validacion final de 1,6064 sobre un conjunto held-out fijo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 366 millones de parametros, el modelo en precision fp32 ocupa aproximadamente 1,4 GB, y en fp16 unos 0,7 GB. Con cuantizacion a 8 bits o 4 bits (no publicada), el uso de VRAM podria reducirse a menos de 500 MB, aunque no se han proporcionado archivos cuantizados.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM puede ejecutar el modelo sin problemas. Tarjetas como NVIDIA GTX 1660, RTX 2060, RTX 3060 o superiores son suficientes. Incluso podria ejecutarse en CPU con suficiente RAM.
-- Opciones de despliegue: al ser un modelo de tamano modesto, es compatible con frameworks como llama.cpp, vLLM, Hugging Face Transformers y Ollama, aunque no se han publicado archivos GGUF ni configuraciones especificas.
-- Latencia y throughput: no se dispone de datos medidos. En una GPU moderna, se espera una generacion rapida (del orden de decenas de tokens por segundo), pero no hay cifras oficiales.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 1,5 GB para pesos (366,8M parametros) mas memoria para KV cache y activaciones, en torno a 2-3 GB en total con contexto de 4.096 tokens.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 1 GB; en 4 bits, en torno a 0,5-0,7 GB (estimaciones teoricas, no verificadas por el autor).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente; cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4090, y tambien en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
+- Cabe en GPU de consumo y en CPU con cuantizacion (no se documentan conversiones GGUF en el repositorio, solo safetensors).
+- Opciones de despliegue: al estar en formato safetensors con arquitectura estilo Llama, es compatible con vLLM, TGI y llama.cpp (previa conversion a GGUF); Ollama tambien seria viable tras conversion. No se documentan configuraciones de despliegue en la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa directa con otros modelos de la misma categoria (350M, portugues, preentrenamiento desde cero). Existen modelos brasileños como PTT5 (T5 en portugues) o modelos multilingues como XLM-R, pero no comparten arquitectura ni filosofia de entrenamiento. La model card no menciona comparaciones con alternativas. Por tanto, la comparativa se considera no disponible.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AKIE 350M | 366,8M | 4.096 | Portugues, codigo | unknown | Hugging Face (46 descargas) |
+| SmolLM2-360M | ~360M | 8.192 | Ingles principalmente | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B | ~500M | 32.768 | Multilingue | Apache 2.0 | Hugging Face |
+| Gemma 3 270M | ~270M | no disponible | Multilingue | Gemma Terms | Hugging Face |
+
+AKIE 350M se diferencia de estas alternativas por estar entrenado desde cero especificamente en portugues de Brasil, con tokenizer y embeddings propios, mientras que los modelos comparables son multilingues o centrados en ingles y cuentan con SFT y alineacion. En contrapartida, AKIE 350M carece de SFT, tiene una licencia sin especificar y un contexto menor (4.096 frente a 8.192-32.768 en los comparables). No hay benchmarks publicados que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de preentrenamiento sin SFT: el modelo no sigue instrucciones, no mantiene dialogos coherentes y no debe tratarse como un asistente funcional.
-- Licencia desconocida: la etiqueta `license: unknown` implica que no se han definido los terminos de uso. Esto impide su uso comercial sin una aclaracion previa por parte del autor.
-- Idioma limitado: solo portugues de Brasil y codigo. No es adecuado para otros idiomas.
-- Contexto corto: 4096 tokens puede ser insuficiente para tareas que requieran contexto largo, como analisis de documentos extensos.
-- Riesgo de alucinacion: al ser un modelo base, puede generar contenido falso o inventado con alta fluidez, sin capacidad de verificar hechos.
-- Sesgos potenciales: el corpus de entrenamiento, aunque no se detalla su composicion, puede reflejar sesgos presentes en los datos de origen, especialmente en conocimiento factual y razonamiento.
-- Proyecto en desarrollo: el modelo esta en una fase temprana (sin SFT) y el autor advierte que las capacidades descritas en la filosofia del proyecto no se corresponden con lo que este checkpoint entrega.
+- Checkpoint de preentrenamiento puro sin SFT: no sigue instrucciones de forma fiable, no tiene comportamiento de dialogo pulido y no debe usarse como asistente en produccion.
+- Licencia "unknown": no se especifican terminos de uso comercial, por lo que su uso en productos comerciales es juridicamente incierto.
+- Sesgos conocidos: no documentados por el autor; al entrenarse sobre corpus en portugues de Brasil, puede reflejar sesgos del corpus.
+- Riesgo de alucinacion: alto, dado que no hay alineacion ni verificacion de hechos entrenada; el objetivo declarado del proyecto es precisamente mitigar esto en fases posteriores.
+- Limitacion de idioma: entrenado casi exclusivamente en portugues de Brasil y codigo; el rendimiento en otros idiomas no esta documentado.
+- Contexto limitado a 4.096 tokens, inferior a modelos comparables de tamano similar.
+- Sin cuantizaciones publicadas (GGUF, AWQ, GPTQ) en el repositorio.
+- Capacidades de agente, tool calling y razonamiento multi-paso no verificadas en este checkpoint.
+- Repositorio con muy poca traccion (46 descargas, 0 likes) y documentacion centrada en la filosofia del proyecto mas que en evaluaciones objetivas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AETHER-LAB/akie-350m
-- Perfil de AETHER Lab en Hugging Face: https://huggingface.co/AETHER-LAB
-- Sitio web de AETHER OS: https://aetheros.com.br
-- Asistente NEXUS (referencia): https://agente.aetheros.com.br
+- Hugging Face: https://huggingface.co/AETHER-LAB/akie-350m
+- Pagina de investigacion de Fluqxo (AKIE): https://fluqxo.com.br/research#akie

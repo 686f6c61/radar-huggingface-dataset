@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Sema Pulse v2 es un modelo de clasificacion de emociones en voz (speech emotion recognition) desarrollado por Angelo Asante bajo el paraguas de Sema (semaink.com). Se trata de un modelo basado en la arquitectura wav2vec2, con 315.702.662 parametros, disenado para escuchar unos segundos de habla y predecir una de seis emociones: happy, sad, neutral, angry, surprised y fearful.
+Sema Pulse v2 es un modelo de clasificacion de emociones en voz (speech emotion recognition) desarrollado por Angelo Asante bajo el paraguas de Sema (semaink.com). Se construye sobre una arquitectura wav2vec2 de tipo transformer con 315.702.662 parametros y se distribuye en formato safetensors a traves de la libreria transformers, lo que permite integrarlo directamente en pipelines de audio-classification. El modelo clasifica seis emociones (happy, sad, neutral, angry, surprised, fearful) a partir de unos pocos segundos de habla y declara soporte para doce idiomas, con especial enfasis en lenguas africanas de bajos recursos (sw, yo, ha, am, zu, ak) ademas de en, fr, es, pt, de e it.
 
-El modelo esta etiquetado como multilingue (12 idiomas, incluyendo varios de bajos recursos como swahili, yoruba, hausa, amharico, zulu y akan) y se distribuye en formato safetensors bajo una licencia propietaria denominada "sema-internal". Su relevancia radica en que aborda la deteccion de emociones en voz para aplicaciones de agentes conversacionales y atencion al cliente, aunque la propia model card documenta limitaciones significativas en condiciones acusticas adversas.
+Su relevancia actual radica en el nicho que ocupa: la mayoria de los sistemas SER comerciales estan entrenados casi exclusivamente sobre corpus de habla occidental (RAVDESS, IEMOCAP, etc.), mientras que Sema Pulse v2 se posiciona explicitamente como un motor cross-lingual orientado a agentes de voz y analitica conversacional en mercados africanos. La model card es inusualmente honesta respecto a sus limitaciones, documentando dos confounds criticos: la musica de fondo fuerte puede sobrescribir la emocion percibida (de 6/6 a 3/6 en las pruebas del autor) y el habla gritada se confunde sistematicamente con anger (dos clips gritados, uno neutral y otro happy, clasificados como angry con 0.96 y 0.82 de confianza).
 
-Es importante senalar que el repositorio tiene muy poca traccion en el Hub (6 descargas, 0 likes) y que la model card incluye advertencias explicitas del autor sobre sesgos del modelo, lo que debe considerarse antes de cualquier despliegue en produccion.
+La licencia es propietaria ("sema-internal", license: other), lo que condiciona seriamente su uso en produccion comercial sin acuerdo previo con el titular.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (transformers, audio-classification) |
+| Arquitectura | wav2vec2 (transformer para audio) |
 | Parametros totales | 315.702.662 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de "unos pocos segundos" segun la model card) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, fr, es, pt, de, it, sw, yo, ha, am, zu, ak |
-| Licencia | other (sema-internal) |
+| Licencia | other / sema-internal (propietaria) |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 1.3 GB |
 | Pipeline | audio-classification |
-| Clases de salida | 6 emociones (happy, sad, neutral, angry, surprised, fearful) |
+| Numero de clases | 6 (happy, sad, neutral, angry, surprised, fearful) |
+| Tamano del repositorio | 1.3 GB |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en wav2vec2, una arquitectura de representacion auto-supervisada de audio que procesa la forma de onda directamente mediante una red convolucional seguida de un transformer. Sobre esta base se anade una cabeza de clasificacion para las seis emociones objetivo. El modelo cuenta con 315,7 millones de parametros y se distribuye en el Hub como un unico checkpoint en safetensors.
+El modelo emplea una arquitectura wav2vec2, un transformer preentrenado de forma auto-supervisada sobre audio crudo que aprende representaciones del habla directamente desde la forma de onda. Sobre ese backbone se anade una cabeza de clasificacion de audio que produce las seis etiquetas emocionales. No se han publicado en la informacion disponible detalles sobre el numero de tokens o horas de audio de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado convencional.
 
-Segun la model card, el modelo fue destilado o entrenado tomando como referencia (label teacher) a emotion2vec+ large, un modelo de reconocimiento de emociones en voz publicado en Hugging Face. No se especifican en la informacion disponible el numero de tokens o horas de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado. Tampoco se detalla si hubo data augmentation o estrategias de entrenamiento multilingue especificas.
+La model card menciona de forma explicita que el modelo tuvo un "label teacher", emotion2vec+ large (huggingface.co/emotion2vec/emotion2vec_plus_large), lo que sugiere una estrategia de destilacion o pseudo-etiquetado: el modelo grande actua como profesor generando etiquetas sobre datos no anotados, y Sema Pulse v2 se entrena para reproducir esas etiquetas. El autor senala que ambos modelos obtienen 6/6 en el conjunto de prueba controlado de clips TTS sinteticos, lo que es consistente con esa relacion profesor-alumno. No se documenta ninguna innovacion tecnica adicional como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Clasificacion de emociones en voz en seis clases: happy, sad, neutral, angry, surprised y fearful.
-- Procesamiento de audio de habla directamente (pipeline audio-classification con wav2vec2).
-- Soporte multilingue declarado para 12 idiomas: ingles, frances, espanol, portugues, aleman, italiano, swahili, yoruba, hausa, amharico, zulu y akan.
-- Capacidad de clasificacion con puntuaciones de confianza por clase.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No se documenta soporte de vision, audio generativo ni modo de razonamiento (thinking).
-- Capacidad cross-lingual declarada en los tags (multilingual-speech, cross-lingual, low-resource-languages).
+- Clasificacion de emociones en voz en seis clases: happy, sad, neutral, angry, surprised, fearful.
+- Funcionamiento cross-lingual declarado sobre doce idiomas, con cobertura de lenguas africanas de bajos recursos (swahili, yoruba, hausa, amharico, zulu, akan) junto a ingles, frances, espanol, portugues, aleman e italiano.
+- Procesamiento de segmentos cortos de habla (unos pocos segundos), adecuado para analisis por turnos en conversaciones.
+- Salida con puntuacion de confianza por clase, lo que permite filtrar predicciones de baja certeza en produccion.
+- Integracion nativa con la libreria transformers y el pipeline audio-classification.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio generativo ni modo de razonamiento extendido (thinking). Es un modelo puramente discriminativo de clasificacion.
 
 ## Casos de uso
 
-- Analisis de satisfaccion en llamadas de atencion al cliente: el modelo puede clasificar la emocion del cliente en segmentos de audio de pocos segundos, permitiendo enrutar llamadas o priorizar casos con alta carga emocional (angry, fearful). Adecuado por su clasificacion en seis clases y su soporte para espanol e ingles.
-- Agentes de voz con conciencia emocional: integrado en un pipeline de voice-agent, el modelo puede adaptar la respuesta del asistente segun la emocion detectada en el usuario (por ejemplo, modular el tono si se detecta frustracion). Su tamano de 315M parametros permite inferencia en tiempo real en GPU consumer.
-- Moderacion de contenido en audio: deteccion de emociones de alta activacion (angry, fearful) en grabaciones de usuario para sistemas de moderacion o alerta temprana en plataformas de audio.
-- Investigacion en computacion afectiva y paralinguistica: el modelo puede usarse como extractor de caracteristicas emocionales en estudios sobre prosodia y habla multilingue, especialmente en idiomas de bajos recursos africanos donde hay pocos modelos disponibles.
-- Analisis de contenido audiovisual: clasificacion de la emocion del hablante en clips de video o podcast para indexacion, busqueda semantica o generacion de subtitulos emocionales. Requiere precaucion con musica de fondo segun las advertencias del autor.
-- Evaluacion de calidad en centros de contacto: analisis agregado de la emocion en conversaciones grabadas para identificar patrones de insatisfaccion o escalado, siempre que el audio sea limpio y sin ruido de fondo.
-- Sistemas de salud mental o bienestar: deteccion de indicadores emocionales en sesiones de voz, como herramienta de apoyo (no diagnostica) para profesionales, con las debidas cautelas eticas y de sesgo.
+- Analitica de centros de llamadas: procesar los turnos del cliente en tiempo real o en post-procesado para etiquetar el estado emocional de cada llamada. La ventana corta del modelo encaja con segmentos de unos pocos segundos, y la salida con confianza permite descartar predicciones dudosas antes de agregar metricas.
+- Agentes de voz con enrutamiento emocional: integrar el modelo como modulo previo a un LLM conversacional para detectar frustracion o enfado y escalar la llamada a un operador humano. Es especialmente util en mercados africanos donde los modelos SER genericos tienen cobertura pobre.
+- Moderacion de contenido en audio: detectar agresividad o angustia en grabaciones de usuario subidas a plataformas, usando la clase angry y fearful como senales de alerta. Requiere calibrar el umbral porque la model card advierte que el grito se confunde con anger.
+- Investigacion en linguistica afectiva comparada: analizar corpus multilingues (por ejemplo, comparar prosodia emocional en swahili frente a ingles) aprovechando que el modelo declara soporte para doce idiomas con una unica cabeza de clasificacion.
+- Evaluacion de calidad en doblaje y locucion: verificar que una locucion TTS o doblada transmite la emocion pretendida (happy, sad, neutral) comparando la etiqueta esperada con la prediccion del modelo, siempre que el audio este limpio y sin musica.
+- Sistemas de accesibilidad y salud mental: monitorizar sesiones de voz en aplicaciones de apoyo emocional para detectar cambios de estado de animo, con las cautelas de privacidad y sesgo que se detallan mas abajo.
+- Analisis de escenas audiovisuales: etiquetar la emocion vocal de personajes en contenido de video, aunque en este caso la musica de fondo fuerte degrada la precision segun las pruebas del propio autor (de 6/6 a 3/6), por lo que habria que preprocesar con separacion de fuentes.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados cross-corpus (evaluacion sobre audio de distinta naturaleza al de entrenamiento):
+La model card publica resultados cross-corpus (evaluacion sobre audio de dominio distinto al de entrenamiento). Solo se muestran dos filas completas en la informacion disponible:
 
 | Benchmark | Idioma | Tipo de audio | Accuracy | Macro-F1 |
 |---|---|---|---|---|
 | RAVDESS | Ingles | estudio limpio (actuado) | 57% | 0.53 |
-| ASED | Amharico | no disponible en la informacion | no disponible | no disponible |
+| ASED | Amharico | (datos no disponibles en la informacion proporcionada) | no disponible | no disponible |
 
-Ademas, el autor reporta una prueba controlada con seis clips sinteticos TTS (uno por emocion) donde el modelo acierta 6/6 con alta confianza (entre 0.71 y 0.96). Esta prueba no constituye un benchmark de habla humana real.
+Ademas, el autor reporta una prueba controlada con seis clips TTS sinteticos (uno por clase) en la que el modelo acierta 6/6 con confianzas entre 0.71 y 0.96. Esta prueba no es un benchmark de habla humana y el propio autor lo advierte explicitamente. Tambien documenta experimentos de confound:
 
-El autor documenta dos confounds importantes:
-- Musica de fondo fuerte: la precision cae a 3/6 cuando se anade musica alta, y las emociones sutiles (happy, neutral) se degradan primero.
-- Gritos o voz proyectada: el modelo confunde arousal vocal (volumen) con enfado, clasificando como angry lineas neutras o felices gritadas (0.96 y 0.82 de confianza).
+| Condicion | Aciertos sobre 6 clips |
+|---|---|
+| Habla limpia | 6/6 |
+| Con musica cinematografica de fondo | 6/6 (confianza reducida en happy y neutral) |
+| Con musica de fondo fuerte | 3/6 (happy, surprised y angry colapsan hacia sad) |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (IEMOCAP, MELD, CREMA-D, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 315,7M parametros en fp32 se requieren aproximadamente 1,3 GB de pesos, mas overhead de activaciones; en fp16 alrededor de 0,7 GB; en int8 aproximadamente 0,35 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para inferencia en fp16. GPU de datacenter como A100 o H100 no son necesarias para este tamano, pero pueden usarse para procesamiento por lotes de alto throughput.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia de baja latencia.
-- Opciones de despliegue: transformers (libreria nativa), potencialmente ONNX Runtime para optimizacion; no se documenta soporte explicito de vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLMs, no a clasificacion de audio).
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1.3 GB de pesos mas overhead de activaciones, del orden de 1.5-2 GB en total.
+- En fp16/bf16: alrededor de 0.7-1 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna sirve, incluidas RTX 3060, RTX 4060, RTX 4090 e incluso GPUs integradas con suficiente memoria compartida. Para despliegue en servidor, A100, H100 o L4 son mas que suficientes y permitiran procesar lotes grandes de audio en paralelo.
+- Cabe holgadamente en GPU consumer y en CPU (la inferencia en CPU es viable para audio de pocos segundos, aunque el throughput sera menor).
+- Opciones de despliegue: transformers con pipeline audio-classification, y potencialmente exportacion a ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos y no aplican a un clasificador de audio.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sema Pulse v2 | 315,7M | No disponible | Clasificacion de emociones en voz (6 clases) | sema-internal (other) | Hugging Face |
-| emotion2vec+ large | No disponible en la informacion | No disponible | Clasificacion de emociones en voz | No disponible | Hugging Face (emotion2vec/emotion2vec_plus_large) |
-| wav2vec2 base | ~95M | No disponible | Representacion de audio (fine-tuning) | MIT/Apache (segun variante) | Hugging Face |
+| Sema Pulse v2 | 315.7 M | segmentos de audio de pocos segundos | RAVDESS 57% acc / 0.53 F1; 6/6 en clips TTS sinteticos | sema-internal (propietaria) | Hugging Face, 49 descargas |
+| emotion2vec+ large | no disponible en la informacion | no disponible | 6/6 en el mismo set de clips TTS segun la model card | no disponible | Hugging Face (emotion2vec/emotion2vec_plus_large) |
+| wav2vec2-base (backbone generico) | ~95 M | audio de hasta ~10 s | no es un clasificador de emociones por si mismo | MIT/Apache segun variante | Hugging Face |
 
-Sema Pulse v2 se posiciona como un modelo especializado en clasificacion emocional multilingue con enfasis en idiomas africanos de bajos recursos, un nicho poco cubierto. Frente a emotion2vec+ large, del que segun la model card actua como teacher, no se dispone de comparativa numerica directa en la informacion proporcionada. Los modelos wav2vec2 base son genericos y requieren fine-tuning para esta tarea.
+La comparativa mas directa es con emotion2vec+ large, que actua como profesor del modelo y obtiene los mismos 6/6 en el set controlado. No hay datos suficientes en la informacion proporcionada para comparar accuracy en RAVDESS u otros corpus con alternativas como WavLM-based SER o modelos de speechbrain.
 
 ## Limitaciones y advertencias
 
-- Sesgo hacia el enfado: el modelo confunde arousal vocal (gritos, volumen alto) con enfado, clasificando como angry lineas neutras o felices gritadas. Es el principal confound documentado por el autor.
-- Sensibilidad a musica de fondo: la presencia de musica fuerte degrada la precision hasta 3/6 y puede imponer la emocion de la musica sobre la del hablante.
-- Rendimiento limitado en benchmarks reales: 57% de accuracy y 0.53 de macro-F1 en RAVDESS (audio limpio actuado), lo que sugiere un rendimiento modesto en condiciones reales.
-- Idiomas de bajos recursos: el autor reconoce explicitamente que los resultados en idiomas africanos (como el amharico en ASED) son bajos y que la causa no es la musica de fondo sino la voz gritada.
-- Licencia propietaria: la licencia "sema-internal" (other) no permite asumir uso comercial libre; es necesario contactar con el autor para conocer los terminos exactos.
-- Riesgo de alucinacion: en clasificacion, el riesgo se traduce en falsos positivos/negativos con alta confianza (por ejemplo, 0.96 de confianza en una clasificacion erronea de angry).
-- Traccion muy baja: 6 descargas y 0 likes en el Hub, lo que limita la validacion comunitaria y el soporte.
-- Contexto y datos de entrenamiento no documentados: no se especifican horas de audio, composicion del dataset ni metodologia de entrenamiento, lo que dificulta evaluar su generalizacion.
-- No apto para diagnostico clinico ni decisiones de alto riesgo sin validacion externa y supervision humana.
+- Licencia propietaria "sema-internal" (license: other): no se concede uso comercial explicito. Cualquier despliegue en produccion requiere contacto con el titular.
+- Confound de musica de fondo: con musica fuerte, la prediccion sigue la emocion de la musica en lugar de la del hablante. En las pruebas del autor la precision cae de 6/6 a 3/6 y las emociones sutiles (happy, neutral, surprised) son las primeras en degradarse.
+- Confound de grito: el habla gritada se clasifica como angry independientemente de la emocion real (neutral gritado -> angry 0.96; happy gritado -> angry 0.82). Esto afecta especialmente a corpus como ACE, donde la actuacion es proyectada y ruidosa.
+- Sesgo hacia emociones de alta activacion: fearful, sad y angry son mas robustas que happy, surprised y neutral.
+- Rendimiento modesto en evaluacion cross-corpus real: 57% de accuracy y 0.53 de macro-F1 en RAVDESS, muy por debajo de lo que sugieren las pruebas sinteticas.
+- Riesgo de alucinacion de clase: al ser un clasificador, siempre devuelve una de las seis etiquetas aunque el audio no contenga emocion clara; es imprescindible usar los umbrales de confianza.
+- Cobertura idiomatica declarada pero no validada: la model card solo muestra benchmarks en ingles y amharico; no hay datos publicados para el resto de los diez idiomas.
+- Sin informacion sobre sesgos demograficos (genero, edad, acento) ni sobre el dataset de entrenamiento, lo que impide auditar su comportamiento en poblaciones diversas.
+- Repositorio con muy poca traccion (49 descargas, 0 likes) y creado en noviembre de 2026, lo que limita la evidencia externa sobre su calidad en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/travis-moore/sema-pulse-v2
-- Sema (empresa): https://semaink.com
-- Angelo Asante (autor): https://angeloasante.com
-- emotion2vec+ large (label teacher): https://huggingface.co/emotion2vec/emotion2vec_plus_large
+- Organizacion Sema: https://semaink.com
+- Autor: https://angeloasante.com
+- Modelo profesor (emotion2vec+ large): https://huggingface.co/emotion2vec/emotion2vec_plus_large
+- Clips de muestra limpios: https://huggingface.co/travis-moore/sema-pulse-v2/resolve/main/samples_clean/happy.mp3 (y equivalentes para sad, neutral, angry, surprised, fearful)
+- Clips de confound (musica y grito): https://huggingface.co/travis-moore/sema-pulse-v2/resolve/main/samples_confound/happy_clean.mp3, happy_loudmusic.mp3, shout_neutral.mp3, shout_happy.mp3
+- Graficas de confound: https://huggingface.co/travis-moore/sema-pulse-v2/resolve/main/assets/confound_gradient.png y music_spectrograms.png
+- Paper de wav2vec2 (referencia de arquitectura): no disponible en la informacion proporcionada
+- Repositorio de codigo o demo adicional: no disponible en la informacion proporcionada

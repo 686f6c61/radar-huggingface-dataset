@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt es un paquete de pesos cuantizados en formato Basalt para el modelo Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token. Lo publica el usuario CreeJee y deriva de una fusion en FP32 de tres contribuciones: el ajuste Swift de UkisAI (que reduce un 54,2% la mediana de tokens de razonamiento), el parche langleak-fix de Baguvics y el parche Multilingual-Fix v3.2 de LPFchan.
+Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt es un paquete de pesos cuantizados en formato Basalt para el modelo Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y unos 3.000 millones activos por token. Lo publica el usuario CreeJee en Hugging Face y deriva de la fusión de cuatro modelos base: UkisAI Swift-Qwen4-35B-A3B (optimización de tokens de razonamiento), Baguvics langleak-fix-LoRA (corrección de fugas en contextos largos) y LPFchan Multilingual-Fix v3.2 (corrección multilingüe, con foco en coreano).
 
-La relevancia de esta publicacion es de infraestructura mas que de investigacion: ofrece una matriz completa de cinco niveles de cuantizacion optimizados para NVIDIA Blackwell (sm_120, RTX 50), con soporte integrado de vision, decodificacion especulativa DFlash2, prediccion multi-token (MTP) y offload de embeddings posicionales (PLE) a RAM. El pipeline declarado es image-text-to-text y la licencia es Apache 2.0.
+El repositorio no contiene un modelo nuevo entrenado desde cero, sino una matriz de cinco cuantizaciones empaquetadas para el runtime Basalt sobre GPU NVIDIA Blackwell (arquitectura sm_120, serie RTX 50). Incluye además soporte de visión (pipeline image-text-to-text), decodificación especulativa con los borradores DFlash2 y MTP, y verificación de similitud coseno por sección. Es relevante porque permite ejecutar un MoE de 35B con cuantizaciones de 3,25 a 8 bits por peso en GPUs de consumo, algo que en BF16 requeriría del orden de 70 GB de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision (pipeline image-text-to-text), MTP y decodificacion especulativa DFlash2 |
-| Parametros totales | 35B (segun el nombre del modelo; no se detalla el desglose exacto) |
-| Parametros activos | A3B, aproximadamente 3B por token |
-| Longitud de contexto | Hasta 65.536 tokens en la configuracion de ejemplo (`--max-context 65536`); no se especifica el maximo nativo |
+| Arquitectura | Transformer MoE (mezcla de expertos) con soporte de visión y MTP |
+| Parametros totales | 35B (según nomenclatura del modelo) |
+| Parametros activos | 3B (según nomenclatura A3B) |
+| Longitud de contexto | 65.536 tokens (según ejemplo de despliegue; no se especifica el máximo nativo) |
 | Tipos de cuantizacion | GSQ-RCO IQ3_XXS (3,25 bpw), GSQ-RCO IQ3_S (3,50 bpw), NVFP4, NVFP4-Q8PLE, MXFP8; PLE en IQ4_NL o Q8_0 |
-| Idiomas soportados | No disponible (incluye un parche "Multilingual-Fix" y etiqueta "korean", pero no se lista el conjunto de idiomas) |
+| Idiomas soportados | No disponible (la model card menciona corrección multilingüe y foco en coreano, sin lista completa) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (`.basalt`), con variantes GGUF y MLX/Splash en repositorios hermanos |
+| Formato de pesos | Basalt (.basalt), con componentes GGUF y BF16 internos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 35B parametros totales y ~3B activos, con torre de vision y prediccion multi-token (MTP). Sobre esa base se aplican tres fusiones: el ajuste Swift de UkisAI, que segun la model card reduce un 54,2% la mediana de tokens de razonamiento; el parche langleak-fix de Baguvics con `scale=1.0`, orientado a corregir fugas de contexto largo; y el parche Multilingual-Fix v3.2 de LPFchan con `rank=37` y `scale=0.80`. La fusion se realiza en una sola pasada en FP32 a partir de pesos BF16 puros.
+El modelo subyacente es un MoE de 35B totales con 3B activos, derivado de la familia Qwen4. Sobre esa base se aplican dos LoRA fusionadas en una sola pasada en FP32 desde BF16 puro: langleak-fix (escala 1,0) y Multilingual-Fix v3.2 (rango 37, escala 0,80), además de la optimización Swift de UkisAI, que según la model card reduce los tokens de razonamiento en un 54,2 % en mediana.
 
-La innovacion tecnica principal esta en el formato de empaquetado Basalt para sm_120: los packs NVFP4 y NVFP4-Q8PLE usan expertos calibrados con GPTQ en NVFP4 y verifican 20/20 secciones (coseno medio de filas activas de la cabeza de 0,998548). El pack MXFP8 usa expertos nativos de 8 bits de Blackwell y verifica 19/19 secciones (coseno T1 entre 0,999965 y 0,999985). Los packs GSQ-RCO usan cuantizacion de 3,25 y 3,50 bits por peso con tronco y cabeza en Q8_0 (coseno minimo 0,999943). Todos los packs incluyen DFlash2, MTP 1207 y el proyector multimodal `mmproj`.
+Los pesos se empaquetan en formato Basalt para sm_120 (Blackwell). El repositorio distribuye cinco variantes: dos con cuantización GSQ-RCO (IQ3_XXS e IQ3_S) que mantienen el tronco y la cabeza en Q8_0, dos con expertos en NVFP4 calibrado con GPTQ (una con PLE en IQ4_NL y otra en Q8_0) y una variante MXFP8 de 8 bits nativa de Blackwell. Todas incluyen el proyector de visión (mmproj), el borrador DFlash2 y MTP 1207 para decodificación especulativa. La verificación reportada indica similitud coseno mínima de 0,999943 en las variantes GSQ-RCO y de 0,999004 en la cabeza de salida de MXFP8.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think), con reduccion declarada de tokens de razonamiento gracias al ajuste Swift.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante proyector multimodal incluido.
-- Generacion de codigo y matematicas: la model card encuadra la rama estandar en "General, Coding & Agents".
-- Capacidades multilingues mejoradas mediante el parche Multilingual-Fix, con mencion explicita al coreano.
-- Decodificacion especulativa con DFlash2 y prediccion multi-token (MTP) para acelerar la inferencia.
-- Gestion de contexto largo con mitigacion de fugas (langleak-fix) y KV cache en int8.
-- Soporte de tool calling y agentes: no se detalla explicitamente en la informacion disponible, aunque la model card menciona el uso en agentes.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think), optimizado para reducir tokens de razonamiento.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante proyector de visión incluido.
+- Generación de código y matemáticas, propio de la familia Qwen4.
+- Soporte multilingüe mejorado respecto al modelo base, con corrección específica para coreano.
+- Decodificación especulativa con borradores DFlash2 y MTP para acelerar la inferencia.
+- Corrección de fugas en contextos largos (langleak-fix) para conversaciones multi-turno extensas.
+- No se documenta explícitamente soporte de tool calling ni de agentes en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: con los packs GSQ-RCO IQ3_XXS o IQ3_S el modelo cabe en 12-16 GB de VRAM (RTX 5070, 5070 Ti, 5080), lo que permite ejecutar un MoE de 35B en equipos de escritorio.
-- Asistentes con vision en estacion de trabajo: el pipeline image-text-to-text y el proyector `mmproj` permiten describir imagenes, extraer texto o responder preguntas sobre capturas en un flujo unico de texto e imagen.
-- Razonamiento con coste de tokens reducido: el ajuste Swift recorta la mediana de tokens de pensamiento un 54,2%, adecuado para pipelines donde la latencia y el coste por consulta son criticos.
-- Conversaciones de contexto largo: la ventana configurable de 65.536 tokens con KV en int8 y el parche langleak-fix lo hacen apto para analisis de documentos extensos o historiales multi-turno.
-- Despliegue en servidor con RTX 5090: el pack NVFP4-Q8PLE con PLE en RAM del host (Q8_0, 20,27 GiB) permite servir el modelo con 24-32 GB de VRAM y 64 GB de RAM.
-- Servicio de alta calidad en Blackwell profesional: el pack MXFP8 con expertos de 8 bits nativos esta pensado para RTX PRO 6000 o configuraciones de 48 GB+ con offload a host.
-- Aceleracion de inferencia en produccion: DFlash2 y MTP reducen el coste de decodificacion, util en servicios con muchas peticiones concurrentes.
+- Asistente conversacional multilingüe en producción: el modelo corrige los problemas de idioma del base y gestiona conversaciones multi-turno con hasta 65.536 tokens de contexto, adecuado para atención al cliente en varios idiomas.
+- Inferencia en GPU de consumo: las variantes IQ3_XXS e IQ3_S caben en 12-16 GB de VRAM (RTX 5070, 5070 Ti, 5080), lo que permite desplegar un MoE de 35B en equipos de escritorio.
+- Análisis de imágenes con texto: el pipeline image-text-to-text permite describir capturas, extraer información de documentos escaneados o responder preguntas sobre imágenes.
+- Razonamiento con presupuesto de tokens reducido: la optimización Swift recorta los tokens de pensamiento, útil en pipelines donde el coste por consulta depende de la longitud de la respuesta.
+- Servicio de alto rendimiento en RTX 5090: la variante NVFP4-Q8PLE con PLE en RAM del host y decodificación especulativa DFlash2 está pensada para 24-32 GB de VRAM más 64 GB de RAM.
+- Despliegue de máxima precisión en estaciones de trabajo: la variante MXFP8 (57,63 GiB) para GPUs de 48 GB o más (RTX PRO 6000, Blackwell de 96 GB) ofrece expertos en 8 bits nativos.
+- Contextos largos de código o documentación: la corrección langleak-fix evita degradaciones en ventanas extensas, útil para revisión de repositorios o resúmenes de documentación larga.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una grafica de benchmarks (`assets/plots/Qwen4-35B-A3B-benchmarks_bars.png`) pero no se proporcionan los valores numericos en el texto disponible.
+La model card incluye una gráfica de benchmarks (`assets/plots/Qwen4-35B-A3B-benchmarks_bars.png`) pero no se han transcrito los valores numéricos en la información disponible. El único dato cuantitativo publicado es la reducción del 54,2 % en mediana de tokens de razonamiento atribuida a la optimización Swift.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- GSQ-RCO IQ3_XXS (29,08 GiB): 12-16 GB de VRAM con PLE en IQ4_NL (10,73 GiB); recomendado para RTX 5070, 5070 Ti y 5080.
-- GSQ-RCO IQ3_S (30,01 GiB): 16-24 GB de VRAM; flags de ejemplo `--max-context 65536 --kv int8 --drafter dflash --checkpoint-pool-mib 512`.
-- NVFP4 (32,03 GiB): 24-32 GB de VRAM mas 32 GB de RAM; flags `--kv int8 --ple-io ram --drafter dflash`.
-- NVFP4-Q8PLE (41,56 GiB): 24-32 GB de VRAM (RTX 5090) mas 64 GB de RAM, con PLE Q8_0 en RAM del host.
-- MXFP8 (57,63 GiB): 48 GB+ de VRAM, RTX PRO 6000 o Blackwell de 96 GB, o multi-GPU con offload a host.
-- Despliegue: motor Basalt (`bin/basalt serve`), con variantes GGUF (GSQ-RCO) y MLX/Splash para Apple Silicon (16-64 GB de memoria unificada) en repositorios hermanos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada según variante: IQ3_XXS 29,08 GiB (12-16 GB VRAM con PLE en IQ4_NL de 10,73 GiB); IQ3_S 30,01 GiB (16-24 GB VRAM); NVFP4 32,03 GiB (24-32 GB VRAM); NVFP4-Q8PLE 41,56 GiB (24-32 GB VRAM más 64 GB de RAM); MXFP8 57,63 GiB (48 GB o más de VRAM o descarga parcial a host).
+- GPUs recomendadas: RTX 5070, 5070 Ti y 5080 para las variantes IQ3; RTX 5090 para NVFP4 y NVFP4-Q8PLE; RTX PRO 6000 o Blackwell de 96 GB para MXFP8.
+- Cabe en GPU de consumo: sí, en la serie RTX 50 con arquitectura sm_120; las variantes de 3 bits caben desde 12 GB.
+- Opciones de despliegue: runtime Basalt (`bin/basalt serve`), con flags `--kv int8`, `--ple-io ram`, `--drafter dflash` o `--drafter mtp`, `--spec 4` y `--checkpoint-pool-mib 512`. La matriz del autor también publica variantes para Apple Silicon en MLX y oMLX.
+- Latencia y throughput: no disponibles; la decodificación especulativa con DFlash2 y MTP está pensada para reducirla, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt | 35B totales, ~3B activos | Hasta 65.536 (configurado) | Apache 2.0 | Basalt; GGUF y MLX en repos hermanos |
-| ukisai/Swift-Qwen4-35B-A3B (base) | 35B totales, ~3B activos | No disponible | No disponible | Hugging Face |
-| ukisai/Swift-Qwen4-35B-A3B-Basalt (base) | 35B totales, ~3B activos | No disponible | No disponible | Hugging Face |
+| Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt | 35B totales / 3B activos | 65.536 tokens (según ejemplo) | Apache 2.0 | Hugging Face, formato Basalt |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | Familia Qwen |
+| UkisAI Swift-Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | No disponible | Hugging Face |
+| LPFchan Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA sobre 35B-A3B | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+Las alternativas directas son las propias fuentes de la fusión, que no incluyen empaquetado Basalt ni la matriz de cuantizaciones para Blackwell. No se dispone de datos de rendimiento comparativo entre ellas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos estan empaquetados en formato Basalt y orientados a sm_120 (Blackwell); en otras arquitecturas de GPU habra que usar los repositorios GGUF o MLX hermanos.
-- El repositorio ocupa 235 GB en total porque contiene cinco packs; descargar solo el pack necesario.
-- El pack MXFP8 requiere 48 GB+ de VRAM o offload a host, lo que limita su uso a hardware profesional.
-- No se lista el conjunto de idiomas soportados ni se detallan sesgos conocidos.
-- Al ser una fusion de tres ajustes y parches, el comportamiento puede diferir del modelo base; la model card no documenta evaluaciones de seguridad ni de alucinacion.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos base y de los LoRA fusionados.
-- El soporte de tool calling y agentes no se detalla en la informacion disponible, por lo que debe validarse antes de usarlo en produccion.
+- El repositorio es una fusión de LoRA y cuantizaciones, no un modelo entrenado de nuevo; los sesgos y limitaciones del Qwen4-35B-A3B base se heredan.
+- Riesgo de alucinación estándar en modelos de lenguaje; no se documentan evaluaciones de fidelidad.
+- La lista completa de idiomas soportados no está disponible; la corrección multilingüe se centra en coreano según las etiquetas.
+- Dependencia de hardware Blackwell (sm_120): las variantes NVFP4 y MXFP8 requieren instrucciones específicas de la serie RTX 50 o GPUs posteriores; las variantes GSQ-RCO son más portables.
+- Las variantes NVFP4-Q8PLE y MXFP8 requieren RAM del host (64 GB o más) o descarga a host, lo que añade latencia y complejidad de despliegue.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los modelos base y LoRA fusionados.
+- El contexto máximo nativo no está documentado; el valor de 65.536 tokens aparece solo en un ejemplo de despliegue.
+- No se documenta soporte explícito de tool calling ni de agentes, por lo que su uso en pipelines agénticos requeriría validación previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt
-- Motor Basalt: https://github.com/jesdga95/basalt
+- Repositorio Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt
+- Runtime Basalt: https://github.com/jesdga95/basalt
 - LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
 - LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Repositorios base: ukisai/Swift-Qwen4-35B-A3B y ukisai/Swift-Qwen4-35B-A3B-Basalt
-- Variante GGUF: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-GSQ-RCO-GGUF
-- Variantes MLX/Splash: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-4bit (y variantes oQ3e-mtp, oQ5e-mtp, oQ6e-mtp, oQ8e-mtp)
+- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Variante Basalt base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-Basalt
+- Variante MLX oQ3e-mtp: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ3e-mtp
+- Variante MLX 4bit: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-4bit
+- Variante MLX oQ5e-mtp: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp
+- Variante MLX oQ6e-mtp: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ6e-mtp
+- Variante MLX oQ8e-mtp: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp
+- Variante oMLX oQ2h-ngram: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-oMLX-oQ2h-ngram-mtp

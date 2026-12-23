@@ -2,86 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-27B-novel-rsi-lora es un adaptador LoRA (PEFT) publicado por el usuario giaoimgiao sobre el modelo base Qwen/Qwen3.8-27B-FP8 de Alibaba. Su proposito es especializar al modelo en la escritura de novela china (网文, web novel), con un enfoque tecnico poco habitual: en lugar de entrenar al modelo para copiar frases de un corpus, el adaptador le ensena a localizar donde debe insertarse una escena concreta dentro de un texto ya existente y con que estilo escribirla.
+Qwen3.8-27B-novel-rsi-lora es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen/Qwen3.8-27B-FP8, especializado en la generacion de aperturas de novelas web chinas (网文). Lo publica el usuario giaoimgiao en Hugging Face y su objetivo es ensenar al modelo a distinguir que elementos debe incluir y cuales debe omitir en un arranque de novela comercial: posicionamiento de la trama, ganchos de lectura y progresion del protagonista, en lugar de imitar superficialmente el estilo de autores consagrados.
 
-El adaptador tiene rango 32, alpha 64 y cubre 10 tipos de target_modules, con un peso de repositorio de 0,9 GB. Se entreno con 176 ejemplos derivados de 88 capitulos de una novela (1,3 millones de caracteres), combinando dos tareas cruzadas: generacion de prosa a partir de una version censurada y clasificacion estructural del capitulo en cinco etapas narrativas.
+El adaptador se entrena con los primeros aproximadamente 10.000 caracteres de 400 novelas de exito extraidas de rankings de plataformas chinas, abarcando mas de 20 generos (fantasia oriental, romance de oficina, historia alternativa, ciencia ficcion, etc.). La propuesta metodologica del autor es que el campo `user` del dataset enmascara las tramas clave (por ejemplo, desarrollo discreto, humillacion y revancha, contraste de personajes) y el objetivo de entrenamiento obliga al modelo a regenerarlas, forzando el aprendizaje del concepto y no solo de la forma.
 
-Su relevancia radica en la metodologia de "concept entropy + position localisation": el autor documenta explicitamente por que un SFT convencional falla (similitud de 0,96 entre entrada y salida que permite copiar) y como el uso de etiquetas think para localizar posiciones y una tarea auxiliar de estructura narrativa evita ese atajo. Es un caso de estudio util para quien disena datasets de ajuste fino con tareas correlacionadas.
+Es relevante ahora porque la mayoria de LoRA de escritura creativa en chino se entrenan sobre obras de autores famosos y producen aperturas sin gancho comercial. Este adaptador documenta una estrategia de curacion de datos orientada a la estructura narrativa y declara explicitamente sus defectos conocidos (degradacion de atencion por encima de 1500 caracteres generados).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.8-27B; r=32, alpha=64, 10 tipos de target_modules |
-| Parametros totales | No disponible (adaptador de 0,9 GB en repositorio; los parametros del modelo base no se detallan) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible en la ficha; el entrenamiento uso cutoff_len 13.000 tokens |
-| Tipos de cuantizacion | El modelo base se publica en FP8 (FineGrainedFP8Config); el adaptador se carga en bf16 sobre el base de-cuantizado |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.8-27B-FP8 |
+| Parametros totales | No disponible (adaptador de 0,9 GB en el repositorio; el modelo base tiene 27B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base FP8; el ejemplo de uso aplica `FineGrainedFP8Config(dequantize=True)` con `dtype="bfloat16"` |
 | Idiomas soportados | Chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
+| Rango LoRA | r=32, alpha=64 |
+| Target modules | 10 tipos (no detallados en la model card) |
+| Modelo base | Qwen/Qwen3.8-27B-FP8 |
+| Libreria | peft |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.8-27B-FP8, un transformer de 27.000 millones de parametros en formato FP8. La arquitectura interna del base (atencion, capas, atencion lineal o GQA) no se describe en la model card; solo se indica que la carga se hace con `AutoModelForImageTextToText`, lo que sugiere soporte multimodal en el modelo base, aunque la tarea entrenada es puramente de texto.
+El repositorio contiene un unico adaptador LoRA de rango 32 y alpha 64 aplicado sobre 10 tipos de modulos del transformer Qwen3.8-27B-FP8. El adaptador es una continuacion de un LoRA previo denominado "Golden Three Chapters" (黄金三章), centrado en las tres primeras secciones de una novela web, y anade un entrenamiento especifico sobre "que escribir y que no escribir". Segun el autor, se anadieron 88 casos de entrenamiento cruzado con juicios estructurales.
 
-El entrenamiento se realizo con 176 ejemplos (88 capitulos x 2 tareas) durante 132 pasos (3 epocas, batch global 4, micro 1), con learning rate 2e-4 y scheduler OneCycle (coseno, pct_start 0,05), bf16, activation checkpointing y semilla 1234. El punto de partida fue un adaptador previo ("g3z adapter") mediante checkpoint-init. La innovacion principal es el diseno del dataset: la tarea A (88 ejemplos) empareja una version "limpia" del capitulo con el texto original y anade etiquetas think que localizan, mediante alineamiento de secuencias (SequenceMatcher), los bloques insertados o reemplazados de 30 o mas caracteres, indicando tras que frase del texto limpio falta un fragmento y de cuantos caracteres. La tarea B (88 ejemplos) pide clasificar el capitulo en cinco etapas narrativas (normal, transicion, progresion, acercamiento de camara y cierre desplazado) con evidencia textual. El autor reporta 11 patrones estructurales distintos entre los 88 capitulos, lo que evita que la tarea B sea trivial. La curva de perdida media por epoca baja de 0,942 a 0,793 y a 0,703, con una distribucion bimodal (53 pasos por debajo de 0,5 y 80 picos por encima) que el autor interpreta como la firma esperada del diseno: baja perdida en las tareas de copia y picos en las de generacion real.
+El dataset esta formado por 400 novelas de rankings chinos, con un fragmento continuo de apertura por novela (sin concatenar capitulos). La distribucion de longitud tiene minimo 3775 caracteres, mediana 7041, p90 9632 y maximo 12496. Los generos cubren mas de 20 categorias, con predominio de fantasia oriental (34), romance de oficina y familia adinerada (31), historia alternativa (20) y poderes urbanos (16). Las fuentes de ranking incluyen listas masculinas (52), gratuitas (43), de nuevos libros (38), de popularidad (35) y femeninas (31), entre otras.
+
+La innovacion metodologica declarada es el enmascaramiento selectivo en la instruccion: el campo `user` elimina del texto original las tramas que se quieren ensenar (desarrollo discreto, revancha, contraste de personajes) y el modelo debe reconstruirlas en la respuesta, de modo que aprenda la estructura detras del texto en lugar de copiar el estilo. El autor reporta tres iteraciones: la primera con relaciones entre personajes confusas, la segunda con tramas discontinuas y la tercera (esta) sin esos problemas. No se especifican hiperparametros de entrenamiento, numero de epochs, tasa de aprendizaje ni datos de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto en chino orientada a ficcion y novela web (网文).
-- Escritura creativa con control de estilo: el autor define un estilo propio ("estilo Fei") que combina terminos anatomicos directos con modificadores clasicos, con enfasis en descripcion fisica y ritmo de camara lento.
-- Localizacion de posiciones de insercion: el adaptador aprende a emitir etiquetas think que indican tras que frase debe continuar una escena, en lugar de reescribir el texto completo.
-- Clasificacion estructural de capitulos en cinco etapas narrativas con justificacion textual.
-- Generacion a partir de esquema o resumen (27 de los 88 ejemplos de la tarea A son de este tipo).
-- Continuacion de texto largo: el entrenamiento uso ventanas de hasta 13.000 tokens, con mediana de 5.096 y maximo de 11.424.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento general; las etiquetas think del entrenamiento son de localizacion, no de razonamiento libre.
+- Generacion de texto en chino orientada a ficcion y novelas web.
+- Escritura de aperturas de novela con ganchos comerciales: planteamiento de conflicto, progresion del protagonista y ritmo de lectura.
+- Generacion de fragmentos de aproximadamente 1000-1500 caracteres de forma fiable; por encima de esa longitud el autor advierte de degradacion.
+- Continuacion y reescritura de escenas dentro de un mismo estilo narrativo.
+- Capacidad conversacional heredada del modelo base (etiqueta `conversational`).
+- No se documenta soporte de tool calling, uso de agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al chino segun la model card.
 
 ## Casos de uso
 
-- Continuacion de novelas web por capitulos: dado un capitulo censurado o resumido, el adaptador localiza los puntos donde falta desarrollo y genera la escena con el estilo entrenado, respetando la estructura narrativa del original.
-- Control de calidad estructural en editoriales: la tarea B permite clasificar automaticamente un capitulo en las cinco etapas (normal, transicion, progresion, acercamiento, cierre desplazado) y detectar patrones repetidos entre capitulos, util para evaluar ritmo narrativo antes de publicar.
-- Generacion a partir de esquema: los ejemplos de "大纲 + estilo Fei" permiten convertir un outline en prosa completa, util para autores que trabajan por capitulos con guion previo.
-- Reescritura de escenas con estilo consistente: en lugar de reescribir un capitulo entero, se puede pedir al modelo que inserte o amplie una escena concreta manteniendo la voz del resto del texto.
-- Estudio de metodologia de ajuste fino: el dataset y la curva de perdida documentados sirven como referencia para disenar tareas auxiliares que eviten el atajo de copia en SFT sobre pares de alta similitud.
-- Prototipado de asistentes de escritura en chino: integrado sobre el modelo base en un pipeline de generacion de texto, puede servir como componente especializado en ficcion dentro de una herramienta de escritura.
-- Analisis de corpus narrativo: la tarea de clasificacion estructural se puede aplicar a novelas existentes para extraer la distribucion de patrones narrativos por capitulo.
+- Generacion de aperturas para plataformas de novela web: el adaptador esta entrenado especificamente con los primeros 10.000 caracteres de 400 novelas de exito, por lo que produce arranques con conflicto y gancho en lugar de descripciones introductorias sin tension.
+- Prototipado editorial: un editor puede generar tres o cuatro variantes de "黄金三章" para un mismo genero y comparar cual capta antes al lector, reduciendo el tiempo de evaluacion de propuestas.
+- Asistencia a autores noveles: el modelo sirve como referencia de estructura narrativa en generos concretos (fantasia oriental, romance urbano, historia alternativa) gracias a la cobertura de mas de 20 categorias en el dataset.
+- Generacion de escenas de longitud controlada: integrado en un pipeline que solicita fragmentos de 1000-1500 caracteres y los encadena, evita el defecto de degradacion de atencion documentado por el autor.
+- Localizacion y adaptacion de tramas: al haber sido entrenado con enmascaramiento de conceptos, puede usarse para reescribir una sinopsis en clave de novela comercial china manteniendo la estructura de progresion del protagonista.
+- Experimentacion academica en curacion de datos: el repositorio documenta una tecnica reproducible (enmascarar conceptos en la instruccion y obligar a regenerarlos) aplicable a otros dominios de generacion creativa.
+- Fine-tuning posterior: al ser un adaptador PEFT de 0,9 GB sobre un base de 27B, puede combinarse o continuarse con otros LoRA del mismo base sin duplicar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de entrenamiento por epoca (0,942, 0,793 y 0,703) y la distribucion de perdida por paso (53 pasos por debajo de 0,5 y 80 picos por encima).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye curvas de perdida de entrenamiento (loss por paso y media por epoch) sin cifras numericas de evaluacion automatica ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base tiene 27.000 millones de parametros; en FP8 el peso ocupa aproximadamente 27 GB, y con de-cuantizacion a bf16 (como indica el codigo de ejemplo) se necesitan del orden de 54 GB solo para pesos, mas cache KV. No se proporcionan cifras oficiales.
-- GPU recomendadas: A100 80 GB o H100 80 GB para cargar el base en bf16 de-cuantizado con margen para contexto largo; con FP8 nativo, una A100 40 GB o L40S 48 GB podria ser suficiente segun el contexto.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en bf16; en FP8 con cuantizacion adicional y contexto reducido podria ser ajustado, pero no esta documentado.
-- Opciones de despliegue: el codigo de ejemplo usa transformers con `FineGrainedFP8Config(dequantize=True)` y `PeftModel.from_pretrained`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el adaptador es PEFT y requiere cargar el base por separado.
+- El adaptador ocupa 0,9 GB; el requisito real lo marca el modelo base Qwen3.8-27B-FP8.
+- El ejemplo de la model card carga el base con `FineGrainedFP8Config(dequantize=True)` en `bfloat16` y `device_map={"": "cuda:0"}`, lo que implica una unica GPU con memoria suficiente para un modelo de 27B en bfloat16 (del orden de 54 GB de pesos mas activaciones y cache KV).
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200 o tarjetas con al menos 80 GB de VRAM para la configuracion del ejemplo.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB) en la configuracion descrita; seria necesario cuantizar el base a 4 bits o usar descarga por capas.
+- Opciones de despliegue: transformers con peft (documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador y dependen del soporte del base Qwen3.8-27B-FP8.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-novel-rsi-lora | Adaptador LoRA sobre 27B | No disponible (entreno a 13.000 tokens) | Ficcion china, localizacion de posiciones y estructura narrativa | Apache-2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen3.8-27B-FP8 (base) | 27B | No disponible | Modelo generalista multilingue | Apache-2.0 | Hugging Face |
-| Otros LoRA de escritura creativa en chino | Variable | Variable | Estilo o generacion de ficcion | Variable | No disponible |
+| Qwen3.8-27B-novel-rsi-lora | LoRA sobre 27B | No disponible | Aperturas de novela web china | Apache 2.0 | Hugging Face, 33 descargas |
+| LoRA "Golden Three Chapters" (mismo autor) | LoRA sobre 27B | No disponible | Tres primeros capitulos | Apache 2.0 | Referenciado en la model card |
+| Qwen/Qwen3.8-27B-FP8 (base) | 27B | No disponible | Proposito general | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto, enfoque y licencia.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada. La diferencia declarada entre este adaptador y el de "Golden Three Chapters" es que este ultimo se centra en las tres primeras secciones y el presente anade el criterio de que escribir y que omitir, con 88 casos de juicio estructural cruzado.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta entrenado exclusivamente en chino; no hay evidencia de transferencia a otros idiomas.
-- El contenido del dataset incluye material sexual explicito y el adaptador esta disenado para generarlo; su uso en produccion requiere filtros y politicas de contenido adecuadas.
-- El autor reporta que en la epoca 1 (paso 44) se produjo un colapso de la capacidad de "tres capitulos dorados" (las etiquetas think degeneraron en formato de localizacion y repeticion); se recupero en la epoca 3 (paso 132).
-- En textos largos persisten repeticiones ocasionales; el autor recomienda continuacion por segmentos.
-- El adaptador depende de un modelo base de 27B, lo que implica coste de inferencia alto y requisitos de VRAM significativos.
-- La licencia Apache-2.0 se declara en la ficha, pero no se detalla si el dataset de entrenamiento (una novela concreta de 88 capitulos) impone restricciones adicionales sobre el uso comercial del adaptador.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- No se documenta el comportamiento con tool calling ni con tareas fuera de la ficcion china.
-- La model card no describe la arquitectura interna del modelo base ni sus limites de contexto oficiales.
+- Degradacion de atencion documentada por el autor: por encima de 1500 caracteres generados aparece "刷字" (relleno repetitivo). Recomienda limitar cada generacion a 1500 caracteres o continuar por segmentos.
+- Solo chino: la model card declara `zh` como unico idioma; no hay evaluacion de transferencia a otros idiomas.
+- Dataset pequeno y sesgado a rankings comerciales chinos: 400 novelas de plataformas de lectura, lo que sesga el estilo hacia el formato de novela web de consumo y no hacia literatura general.
+- Riesgo de alucinacion y de copia de plantillas: al entrenarse sobre aperturas de obras existentes, puede reproducir estructuras o formulas muy cercanas a las del corpus; no se documenta filtrado de memorizacion.
+- Sin evaluacion cuantitativa: no hay benchmarks, ni evaluacion humana publicada, ni comparacion con otros LoRA de escritura creativa.
+- Requiere el modelo base Qwen3.8-27B-FP8, de 27B parametros, con requisitos de VRAM altos y sin opciones de despliegue ligero documentadas.
+- La model card no detalla hiperparametros de entrenamiento ni la lista de los 10 tipos de `target_modules`, lo que dificulta reproducir el entrenamiento.
+- El ejemplo de codigo de la model card referencia `giaoimgiao/18plus-chinese-novel`, un identificador distinto del repositorio actual, lo que puede indicar un copy-paste sin actualizar.
+- Licencia Apache 2.0 declarada para el adaptador, pero las condiciones del modelo base deben verificarse por separado antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/giaoimgiao/Qwen3.8-27B-novel-rsi-lora
+- Repositorio Hugging Face: https://huggingface.co/giaoimgiao/Qwen3.8-27B-novel-rsi-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- Repositorio referenciado en el ejemplo de uso: https://huggingface.co/giaoimgiao/18plus-chinese-novel
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.

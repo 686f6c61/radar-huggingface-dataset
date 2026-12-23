@@ -2,107 +2,114 @@
 
 ## Resumen
 
-LFM3-1.7B-Base-cmf es una reempaquetación cuantizada del modelo base LFM3-1.7B-Base de Liquid AI, publicada por el usuario infosave en Hugging Face. El modelo original es el checkpoint preentrenado del que se deriva LFM3-1.7B, y emplea la arquitectura tri-híbrida de Liquid: 24 capas que combinan convoluciones cortas con puertas, atención completa y atención con ventana deslizante, con una ventana de contexto de 262.144 tokens.
+LFM3-1.7B-Base-cmf es una redistribución cuantizada del checkpoint preentrenado LiquidAI/LFM3-1.7B-Base, publicada por el usuario infosave en formato CMF (Cortiq Model Format) para su uso con `cortiq`, un motor de inferencia escrito en Rust que no depende de Python ni de frameworks de machine learning. El modelo original emplea la arquitectura tri-híbrida de Liquid AI: 24 capas compuestas por 13 capas de convolución corta con compuerta, 6 capas de atención completa y 5 capas de atención con ventana deslizante, con una ventana de contexto de 262.144 tokens.
 
-Esta versión concreta no distribuye pesos en safetensors ni GGUF, sino en formato CMF, un contenedor propio del motor de inferencia cortiq, escrito en Rust sin dependencias de Python ni de frameworks de ML. Se ofrecen dos cuantizaciones: 8 bits (q8_2f, 1,76 GB) y 4 bits (q4tp, 0,93 GB). El interés de esta ficha para desarrolladores es doble: permite evaluar la eficiencia de la arquitectura LFM3 en hardware modesto (Vulkan, Metal, DX12 o CPU) y sirve como punto de partida para fine-tuning e investigación, aunque Liquid recomienda el modelo instructivo para chat, tool calling y agentes.
+El propósito de esta ficha es servir como punto de partida para fine-tuning e investigación, no como modelo conversacional listo para producción; para chat, tool calling y agentes, Liquid recomienda la variante instruct LFM3-1.7B. La relevancia de esta distribución radica en que reduce el peso de los parámetros de 3,46 GB (bf16) a 1,76 GB en 8 bits o 0,93 GB en 4 bits, permitiendo ejecutar el modelo en GPUs con apenas 2 GB de memoria libre, en Apple Silicon vía Metal o incluso solo en CPU, con backend Vulkan/DX12 para NVIDIA, AMD e Intel.
+
+La cuantización es selectiva: las normas, los taps de convolución corta y las compuertas de atención por cabeza permanecen en 16 bits, mientras que los pesos de las matrices se comprimen a 8 o 4 bits, lo que mantiene una perplejidad muy cercana al original (9,556 frente a 9,556 en wikitext-2 para q8_2f).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tri-híbrida: 24 capas (13 gated short-convolution, 6 full-attention, 5 sliding-window attention) |
-| Parametros totales | 1.700 millones (aprox., derivado del nombre y tamaño bf16 de 3,46 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens (KV cache por defecto de 32.768, ampliable con `CMF_MAX_SEQ=262144`) |
-| Tipos de cuantizacion | q8_2f (8 bits, 1,76 GB) y q4tp (4 bits, 0,93 GB); normas, taps de convolución y gates de atención en 16 bits |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | LFM Open License v1.0 (lfm1.0, tipo "other"); uso comercial no licenciado para entidades con ingresos anuales ≥ 10 millones USD |
-| Formato de pesos | CMF (contenedor propio del motor cortiq); el original upstream está en safetensors bf16 |
+| Arquitectura | Transformer tri-híbrido de Liquid AI: 24 capas (13 de convolución corta con compuerta, 6 de atención completa, 5 de atención con ventana deslizante) |
+| Parametros totales | 1,7 mil millones (según el nombre del modelo; no se detalla el desglose exacto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens (KV cache por defecto limitada a 32.768, ampliable con `CMF_MAX_SEQ=262144`) |
+| Tipos de cuantizacion | 8 bits (`q8_2f`) y 4 bits (`q4tp`); normas, taps de convolución y compuertas de atención en 16 bits |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16 idiomas) |
+| Licencia | LFM Open License v1.0 (uso comercial restringido para entidades con ingresos anuales ≥ 10 millones de USD) |
+| Formato de pesos | CMF (Cortiq Model Format); el original está en safetensors/Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base usa la arquitectura tri-híbrida de Liquid AI: de sus 24 capas, 13 son de convolución corta con puertas (que mantienen un estado fijo por token, con coste de memoria constante), 6 de atención completa y 5 de atención con ventana deslizante de 256 posiciones. Este diseño reduce drásticamente el crecimiento de la KV cache: unos 25 KB por token, lo que hace viable el contexto de 262.144 tokens en hardware de consumo.
+La arquitectura es un transformer híbrido desarrollado por Liquid AI que combina tres tipos de capas en un único bloque de 24 capas: 13 capas de convolución corta con compuerta (gated short-convolution), 6 capas de atención completa y 5 capas de atención con ventana deslizante. Esta mezcla reduce el coste computacional de la atención a larga distancia manteniendo capacidad de modelado de contexto largo. Las capas de convolución corta mantienen un estado fijo y las de ventana deslizante conservan solo las últimas 256 posiciones, de modo que el KV cache crece aproximadamente 25 KB por token.
 
-Según la model card, el checkpoint base recibió durante el mid-training datos de chat con y sin trazas de razonamiento (thinking), con la misma plantilla que LFM3-1.7B, por lo que responde a `cortiq run` y `cortiq serve`, y el flag `--no-think` solicita respuestas directas. No se detallan en la información disponible el número de tokens de preentrenamiento ni la composición exacta del dataset. La cuantización la realiza cortiq; el README documenta que la conversión f16 del camino arquitectónico coincide posición a posición con la ejecución float32 en Transformers, y que las cuantizaciones mantienen en 16 bits las normas, los taps de las convoluciones cortas y los gates por cabeza de atención.
+No se dispone de datos detallados sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el checkpoint base. La model card indica que el modelo base vio datos de chat con y sin trazas de razonamiento durante el mid-training, usando la misma plantilla que LFM3-1.7B, lo que permite invocarlo con `cortiq run` y `cortiq serve` y solicitar respuestas directas con `--no-think`. La conversión a CMF se realizó con `cortiq convert` y la ruta de arquitectura fue verificada posición a posición frente a Transformers en LFM3-1.7B.
 
 ## Capacidades
 
-- Generacion de texto en 16 idiomas (inglés, español, chino, árabe, japonés, ruso, etc.), al ser un modelo base preentrenado.
-- Comportamiento de modelo base: completación de texto y punto de partida para fine-tuning; no está alineado para instrucciones.
-- Razonamiento con trazas de thinking: el mid-training incluyó datos de chat con y sin razonamiento; `--no-think` desactiva las trazas.
-- Contexto muy largo: hasta 262.144 tokens, con KV cache que crece solo ~25 KB por token gracias a las capas convolucionales y de ventana deslizante.
-- Ejecución multiplataforma: NVIDIA, AMD e Intel vía Vulkan/DX12, Apple silicon vía Metal y CPU puro (`CMF_GPU=0`), sin Python ni frameworks de ML.
-- Verificación de integridad: sumas SHA-256 y comando `cortiq verify` incluidos.
-
-No se ha documentado soporte nativo de tool calling, function calling ni capacidades multimodales en este checkpoint base; para chat, herramientas y agentes, Liquid remite al modelo instructivo LFM3-1.7B.
+- Generación de texto en modo base: completado y continuación de texto, sin ajuste específico para instrucciones.
+- Razonamiento y matemáticas: capacidades heredadas del checkpoint base, sin benchmarks publicados en la información disponible.
+- Generación de código: no se documentan métricas específicas para este checkpoint.
+- Tool calling y function calling: no garantizado en el modelo base; la model card recomienda la variante instruct LFM3-1.7B para estos casos.
+- Agentes y razonamiento multi-paso: no es el uso recomendado para el checkpoint base.
+- Capacidades multilingües: 16 idiomas declarados (inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, español, vietnamita, tailandés, indonesio, hindi, ruso y polaco).
+- Modo de razonamiento: el modelo fue expuesto a trazas de razonamiento durante el mid-training y admite la etiqueta think en la plantilla; `--no-think` fuerza respuesta directa.
+- Ejecución en hardware heterogéneo: Vulkan/DX12 para NVIDIA, AMD e Intel; Metal para Apple Silicon; CPU pura con `CMF_GPU=0`.
 
 ## Casos de uso
 
-- Fine-tuning de bajo coste: al ser el checkpoint base, es el punto de partida natural para ajustar el modelo a dominios concretos (legal, médico, técnico) antes de desplegar la variante instructiva.
-- Investigación en arquitecturas híbridas: la mezcla explícita de convolución corta, atención completa y ventana deslizante permite estudiar el compromiso entre calidad y coste de memoria de la KV cache.
-- Despliegue en edge y dispositivos sin GPU dedicada: con 0,93 GB en q4tp cabe en cualquier equipo con 2 GB de memoria libre, incluidos portátiles con gráfica integrada Intel o AMD vía Vulkan.
-- Procesamiento de documentos largos: el contexto de 262.144 tokens permite resumir o analizar documentos extensos; el README mide 131-166 tok/s de decodificación a profundidad de 4k tokens.
-- Servicios de inferencia en Rust sin stack de Python: `cortiq serve` permite montar un endpoint sin dependencias de PyTorch, útil en contenedores mínimos o entornos restringidos.
-- Experimentación con cuantizaciones: los dos ficheros (8 y 4 bits) con perplejidad y coincidencia top-1 documentadas frente al checkpoint bf16 sirven de referencia para evaluar el impacto de la cuantización.
-- Generación de texto en varios idiomas: cobertura de 16 lenguas, incluido el español, para tareas de completación y generación creativa.
+- Fine-tuning específico de dominio: al ser un checkpoint base, es el punto de partida adecuado para ajustar el modelo a tareas concretas (clasificación, extracción de entidades, generación especializada) con datasets propios, aprovechando su contexto de 262.144 tokens para tareas que requieran documentos largos.
+- Investigación en arquitecturas híbridas: permite estudiar el comportamiento de la combinación de convolución corta y atención con ventana deslizante en un modelo de 1,7B parámetros ejecutable en hardware modesto.
+- Evaluación de cuantización en edge: los ficheros q8_2f y q4tp permiten medir el impacto de la cuantización selectiva (normas y taps en 16 bits) sobre perplejidad y precisión top-1 en tareas downstream.
+- Despliegue en dispositivos con poca memoria: con 0,90 GB de pesos residentes en q4tp, el modelo cabe en GPUs con 2 GB libres, portátiles con Apple Silicon o incluso CPU, lo que habilita prototipos de generación de texto en entornos sin aceleradores dedicados.
+- Procesamiento de documentos largos en local: la ventana de 262.144 tokens (ampliable desde los 32.768 por defecto) permite resumir o analizar contratos, informes o código extenso sin salir del dispositivo.
+- Base para destilación o adaptación a idiomas de baja representación: los 16 idiomas declarados, incluidos hindi, tailandés e indonesio, sirven como punto de partida para ajustes multilingües.
+- Benchmarking de motores de inferencia: los scripts y comandos de reproducción (`cortiq ppl`, `cortiq bench`, `cortiq verify`) permiten comparar rendimiento de `cortiq` frente a otras implementaciones en el mismo checkpoint.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se documentan perplejidad de cuantización y rendimiento de inferencia:
+Perplejidad sobre los primeros 4096 tokens de wikitext-2 test (con BOS):
 
-Cuantizacion (perplejidad sobre wikitext-2 test, primeros 4.096 tokens con BOS):
+| Fichero | Pesos | Tamaño | Perplejidad wiki | Top-1 vs original | Recomendado para |
+|---|---|---:|---:|---:|---|
+| `lfm3-1.7b-base-q8_2f.cmf` | 8 bits | 1,76 GB | 9,556 | 98,6 % | Uso por defecto, casi sin pérdida |
+| `lfm3-1.7b-base-q4tp.cmf` | 4 bits | 0,93 GB | 9,984 | 87,4 % | Menor huella de memoria |
+| bf16 original (Transformers) | — | 3,46 GB | 9,556 | — | — |
 
-| Fichero | Pesos | Tamaño | Perplejidad wiki | Coincidencia top-1 vs bf16 |
-|---|---|---:|---:|---:|
-| `lfm3-1.7b-base-q8_2f.cmf` | 8 bits | 1,76 GB | 9,556 | 98,6 % |
-| `lfm3-1.7b-base-q4tp.cmf` | 4 bits | 0,93 GB | 9,984 | 87,4 % |
-| Original bf16 (Transformers) | — | 3,46 GB | 9,556 | — |
+Rendimiento medido con `cortiq bench --core --ignore-eos`, un stream, cortiq 0.8.49, NVIDIA A40 (48 GB, Vulkan):
 
-Rendimiento (cortiq 0.8.49, `cortiq bench --core --ignore-eos`, un stream, NVIDIA A40 de 48 GB vía Vulkan):
-
-| Fichero | Decodificacion (tok/s) | Decodificacion a 1k / 4k | Lectura prompt 1k / 4k (tok/s) | Primer token, prompt 4k |
+| Fichero | Decode (tok/s) | Decode a 1k / 4k | Prompt 1k / 4k (tok/s) | Primer token, prompt 4k |
 |---|---:|---:|---:|---:|
 | `q8_2f` | 166 | 133 / 131 | 663 / 657 | 7,0 s |
 | `q4tp` | 228 | 160 / 166 | 624 / 622 | 8,2 s |
 
-En Apple M4 (Metal, cortiq 0.8.50), `q4tp` decodifica a 84 tok/s (82 a profundidad 1k) y lee prompts de 1k tokens a 565 tok/s.
+Apple M4 (Metal), cortiq 0.8.50: `q4tp` decodifica a 84 tok/s (82 a profundidad de 1k) y procesa un prompt de 1k tokens a 565 tok/s; cada capa de un token se ejecuta en un único command buffer de Metal.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,73 GB de pesos residentes con `q8_2f` y 0,90 GB con `q4tp`; ambos ficheros caben en cualquier tarjeta con 2 GB de memoria libre. La KV cache añade ~25 KB por token (32.768 tokens por defecto, ~0,8 GB adicionales; 262.144 tokens, ~6,5 GB).
-- GPU recomendadas: cualquier GPU NVIDIA, AMD o Intel con soporte Vulkan o DX12 (verificado en NVIDIA A40 de 48 GB); en Apple silicon se usa Metal por defecto.
-- Consumer GPUs: sí, por diseño; con menos de 1 GB de pesos, modelos integrados y portátiles son suficientes para las cuantizaciones incluidas.
-- CPU: soportado sin GPU con `CMF_GPU=0`.
-- Despliegue: exclusivamente con el motor cortiq (`cortiq run`, `cortiq serve`, `cortiq ppl`, `cortiq bench`), instalable con `cargo install cortiq-cli` o binarios precompilados para Linux, macOS y Windows. No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI al usar el formato CMF.
-- Latencia y throughput: en A40, 166-228 tok/s de decodificación y 7-8,2 s hasta el primer token con prompt de 4k; en Apple M4, 84 tok/s con q4tp.
-- En Linux headless sin entorno gráfico, instalar `libvulkan1 libglvnd0 libegl1 libgl1 libglx0` y definir `XDG_RUNTIME_DIR=/tmp`.
+- VRAM estimada para inferencia: pesos residentes de 1,73 GB (`q8_2f`) y 0,90 GB (`q4tp`); ambos caben en cualquier tarjeta con 2 GB de memoria libre. El KV cache añade aproximadamente 25 KB por token, por lo que un contexto de 32.768 tokens supone unos 800 MB adicionales.
+- GPU recomendadas: NVIDIA A40 (medido en la model card), H100/A100 para mayor throughput, RTX 4090 y GPUs consumer de gama media con ≥ 2 GB libres; también AMD e Intel mediante Vulkan/DX12.
+- Cabe en GPU consumer: sí, en cualquier GPU con 2 GB de VRAM libre; también en Apple Silicon vía Metal (medido en M4).
+- CPU: soportado con `CMF_GPU=0`, sin cifras de rendimiento publicadas.
+- Opciones de despliegue: `cortiq` (CLI y servidor, binarios precompilados para Linux, macOS y Windows desde la página de releases de GitHub); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (166 tok/s decode en A40 para q8_2f; 228 tok/s para q4tp; primer token en prompt de 4k en 7,0–8,2 s; 84 tok/s decode en Apple M4).
+- Requisitos adicionales en Linux headless: instalar `libvulkan1 libglvnd0 libegl1 libgl1 libglx0` y definir `XDG_RUNTIME_DIR=/tmp`.
+- Versión mínima del motor: cortiq 0.8.49 o superior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia |
-|---|---|---|---|---|
-| LFM3-1.7B-Base-cmf (esta ficha) | ~1.700 M | 262.144 tokens | CMF, 8 y 4 bits | LFM Open License v1.0 (restricción comercial ≥ 10 M USD) |
-| LiquidAI/LFM3-1.7B-Base (upstream) | ~1.700 M | 262.144 tokens | safetensors bf16 (3,46 GB) | LFM Open License v1.0 |
-| Qwen3-1.7B-Base (referencia de categoria) | 1.700 M | no disponible en la información facilitada | safetensors, GGUF comunitario | Apache 2.0 (según catálogo público) |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LFM3-1.7B-Base-cmf (este) | 1,7B | 262.144 | LFM Open License v1.0 | HF (infosave), formato CMF | Cuantizado 8/4 bits, motor cortiq |
+| LiquidAI/LFM3-1.7B-Base | 1,7B | 262.144 | LFM Open License v1.0 | HF (LiquidAI), safetensors | Checkpoint original bf16 (3,46 GB) |
+| LFM3-1.7B-cmf (instruct) | 1,7B | 262.144 | LFM Open License v1.0 | HF (infosave), formato CMF | Variante instruct recomendada para chat y agentes |
+| LFM3-1.7B (instruct, original) | 1,7B | 262.144 | LFM Open License v1.0 | HF (LiquidAI) | Variante instruct sin cuantizar |
 
-La comparativa con Qwen3 es orientativa: no se han publicado en la información disponible benchmarks que permitan comparar rendimiento de ambos modelos. La ventaja diferencial de la variante CMF es el tamaño (0,93 GB en 4 bits) y el motor de inferencia en Rust multiplataforma; su inconveniente es la dependencia de un ecosistema propio (cortiq) frente a las herramientas estándar.
+No se dispone de datos comparativos frente a modelos de otras familias (Llama, Qwen, Gemma) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no alineado por instrucciones: para chat, tool calling o agentes, Liquid recomienda explícitamente el modelo instructivo LFM3-1.7B; usar el base directamente produce completaciones, no respuestas conversacionales fiables.
-- Riesgo de alucinación inherente a un modelo base sin RLHF/DPO documentado; no se han publicado evaluaciones de veracidad.
-- Sesgos: no documentados en la model card; como todo modelo preentrenado a gran escala, puede reproducir sesgos presentes en sus datos de entrenamiento (composición no detallada).
-- Licencia restrictiva: la LFM Open License v1.0 no autoriza el uso comercial a entidades con ingresos anuales iguales o superiores a 10 millones USD; revisar el fichero LICENSE antes de cualquier despliegue comercial.
-- Ecosistema cerrado: el formato CMF solo funciona con cortiq; no es cargable con Transformers, llama.cpp ni vLLM, lo que limita la interoperabilidad con pipelines existentes.
-- La cuantización q4tp pierde coincidencia top-1 en el 12,6 % de las posiciones frente al bf16 y sube la perplejidad de 9,556 a 9,984; para trabajo de máxima fidelidad usar q8_2f o el original.
-- Contexto: la KV cache por defecto es de 32.768 tokens; hay que subir `CMF_MAX_SEQ=262144` explícitamente para usar el contexto completo, con el correspondiente coste de memoria (~6,5 GB adicionales).
-- Repositorio con muy poca tracción pública (5 descargas, 1 like en el momento de la ficha), publicado por un tercero, no por Liquid AI; verificar las sumas SHA-256 antes de ejecutar.
+- Es un checkpoint base, no un modelo de instrucciones: no está optimizado para seguir órdenes ni para tool calling; para chat y agentes se recomienda LFM3-1.7B instruct.
+- Licencia restrictiva: LFM Open License v1.0 impide el uso comercial a entidades con ingresos anuales de 10 millones de USD o más; revisar el fichero LICENSE incluido.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad; al ser un modelo base, la generación puede derivar en contenido inventado sin ajuste posterior.
+- Contexto: aunque la arquitectura admite 262.144 tokens, el KV cache por defecto se limita a 32.768; ampliarlo incrementa el consumo de memoria (~25 KB por token).
+- Idiomas: los 16 idiomas declarados no implican calidad uniforme; no se publican métricas por idioma.
+- Dependencia de un motor poco extendido: el formato CMF solo se ejecuta con `cortiq`, un proyecto de un único autor; no hay soporte documentado en ecosistemas estándar como Transformers, vLLM o llama.cpp.
+- Cuantización 4 bits: `q4tp` pierde aproximadamente un 12,6 % de coincidencia top-1 frente al original bf16, lo que puede degradar tareas sensibles a la precisión.
+- Repositorio con pocas descargas (29) y un solo like en el momento de la consulta: ecosistema de usuario reducido, sin garantías de mantenimiento.
+- Requisitos de sistema en Linux headless (bibliotecas Vulkan y `XDG_RUNTIME_DIR`) pueden fallar si no se configuran correctamente.
 
 ## Enlaces
 
-- Ficha del modelo cuantizado: https://huggingface.co/infosave/LFM3-1.7B-Base-cmf
-- Modelo base upstream: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Modelo instructivo derivado: https://huggingface.co/infosave/LFM3-1.7B-cmf
-- Repositorio del formato CMF y motor cortiq: https://github.com/infosave2007/cmf
-- Binarios y releases de cortiq: https://github.com/infosave2007/cmf/releases
-- Scripts de conversión para LFM3: https://github.com/infosave2007/cmf/tree/master/scripts/lfm3
+- Hugging Face (este modelo): https://huggingface.co/infosave/LFM3-1.7B-Base-cmf
+- Modelo base original: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
+- Variante instruct en CMF: https://huggingface.co/infosave/LFM3-1.7B-cmf
+- Repositorio CMF / cortiq: https://github.com/infosave2007/cmf
+- Scripts de conversión LFM3: https://github.com/infosave2007/cmf/tree/master/scripts/lfm3
+- Releases de cortiq: https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

@@ -2,85 +2,84 @@
 
 ## Resumen
 
-Flint-abliterated-NVFP4-GGUF es una cuantizacion en formato GGUF de 4 bits del modelo Flint-abliterated-NVFP4, publicada por el usuario balllvin en Hugging Face. Se trata de un modelo de generacion de texto con arquitectura MoE (mixture of experts) de aproximadamente 39.800 millones de parametros totales, derivado de un modelo previamente sometido a un proceso de "abliteration", una tecnica de modificacion de pesos que elimina los mecanismos de rechazo aprendidos durante el alineamiento. El resultado es un modelo que responde a practicamente cualquier peticion sin las negativas tipicas de los modelos alineados convencionalmente.
+Flint-abliterated-NVFP4-GGUF es una cuantización en formato GGUF del modelo Flint-abliterated-NVFP4, publicado por el usuario balllvin en Hugging Face. Se trata de una variante "abliterated" (con las capas de rechazo atenuadas o eliminadas mediante edición de pesos) de un modelo de arquitectura MoE (mixture of experts) de aproximadamente 39.785 millones de parámetros totales, según los metadatos del Hub. El modelo está orientado a generación de texto conversacional y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta ficha radica en dos factores: por un lado, el modelo combina una arquitectura MoE con cuantizacion NVFP4 (formato de 4 bits optimizado para hardware NVIDIA de ultima generacion) y una version GGUF para despliegue en CPU y GPU de consumo; por otro, el acceso esta restringido mediante gating en Hugging Face, lo que exige aceptar condiciones antes de la descarga. El repositorio ocupa 22,9 GB y acumula 23 descargas desde su creacion en noviembre de 2026.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura MoE de tamaño medio-grande, una cuantización NVFP4 (formato de 4 bits optimizado para GPUs NVIDIA Blackwell) y una modificación "abliterated" que altera el comportamiento de rechazo del modelo base. El repositorio ocupa 22,9 GB, lo que permite inferencia en GPUs de consumo de gama alta con cuantización de 4 bits.
 
-Conviene advertir desde el principio que la informacion publica disponible es muy limitada: no se documentan detalles sobre el dataset de entrenamiento, los benchmarks ni las capacidades especificas mas alla de los tags del repositorio. Esta ficha refleja unicamente lo verificable y marca explicitamente como "no disponible" todo aquello que no consta en la informacion proporcionada.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El modelo está etiquetado únicamente para inglés y no se dispone de información detallada sobre el modelo base original ni sobre sus datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer; detalles de configuracion no disponibles |
+| Arquitectura | MoE (mixture of experts), según etiquetas del Hub |
 | Parametros totales | 39.785.323.896 (~39,8 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit NVFP4 (version GGUF de la cuantizacion NVFP4 original) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | NVFP4 (4 bits), GGUF |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 22,9 GB); el modelo base usa NVFP4 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) con aproximadamente 39,8 mil millones de parametros totales, segun los datos de safetensors del modelo base. Sin embargo, no se especifica el numero de parametros activos por token, el numero de expertos, la dimension oculta ni la configuracion de atencion. Tampoco consta el proceso de entrenamiento original: no hay informacion sobre el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras formas de alineamiento.
+La información disponible indica que el modelo emplea una arquitectura MoE (mixture of experts), con 39.785.323.896 parámetros totales según los metadatos del Hub. No se dispone de datos sobre el número de parámetros activos por token, el número de expertos, la dimensión de las capas ni la longitud de contexto nativa.
 
-La innovacion tecnica destacable es doble. Primero, el proceso de abliteration: se modifican los pesos del modelo para eliminar la direccion de rechazo en el espacio de activaciones, de modo que el modelo deja de negarse a responder ante ciertas categorias de peticiones. Segundo, la cuantizacion NVFP4, un formato de coma flotante de 4 bits disenado por NVIDIA para aprovechar los tensor cores de las GPU Blackwell, que se ha convertido aqui en un fichero GGUF para ampliar la compatibilidad con herramientas de inferencia locales. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
+El modelo deriva de `balllvin/Flint-abliterated-NVFP4`, que a su vez es una variante "abliterated" de un modelo denominado Flint. La técnica de abliteration consiste en identificar y modificar las direcciones de activación asociadas al rechazo en los pesos del modelo, con el objetivo de reducir las negativas del modelo a peticiones que el modelo original rechazaría. No se dispone de información sobre el proceso de entrenamiento original (número de tokens, composición del dataset, uso de RLHF o DPO) ni sobre si la cuantización NVFP4 se realizó mediante calibración específica.
+
+La cuantización NVFP4 es un formato de punto flotante de 4 bits diseñado para aprovechar las unidades de tensor de las GPUs NVIDIA Blackwell (serie RTX 50 y B200), con bloques de escala compartidos que reducen el error de cuantización respecto a formatos enteros de 4 bits. El formato GGUF permite su despliegue con llama.cpp y herramientas compatibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el tag "conversational" del repositorio.
-- Razonamiento y generacion de codigo: no hay documentacion especifica que lo confirme o lo descarte.
-- Soporte de tool calling o function calling: no disponible.
+- Generación de texto conversacional en inglés, según el pipeline declarado (`text-generation`, etiqueta `conversational`).
+- Razonamiento y generación de código: no disponible (no se especifica en la información proporcionada).
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun el tag de idioma; no se documentan otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Comportamiento sin rechazo: por el proceso de abliteration, el modelo no aplica las negativas de seguridad tipicas de los modelos alineados, lo que constituye su caracteristica diferencial.
+- Capacidades multilingües: limitadas al inglés según la etiqueta `en`.
+- Modo de razonamiento con etiquetas think: no disponible.
+- Visión, audio u otras modalidades: no disponible.
+- Comportamiento "abliterated": el modelo está modificado para reducir los rechazos, lo que afecta a su comportamiento en conversaciones sensibles.
 
 ## Casos de uso
 
-- Generacion creativa sin restricciones: el modelo resulta adecuado para escritura de ficcion, guiones o narrativa que aborde temas sensibles, ya que la abliteration elimina los rechazos que otros modelos aplicarian ante contenido adulto o controvertido.
-- Investigacion sobre alineamiento y seguridad: util como objeto de estudio para analizar como la eliminacion de la direccion de rechazo afecta al comportamiento del modelo, comparandolo con su version original alineada.
-- Despliegue local en hardware de consumo: el formato GGUF de 4 bits y los 22,9 GB del repositorio permiten ejecutar el modelo en equipos con GPU de gama alta o incluso en CPU con suficiente memoria RAM, mediante llama.cpp u Ollama.
-- Prototipado de chatbots conversacionales en ingles: el tag "conversational" y la compatibilidad con endpoints indican que puede integrarse en servicios de chat para pruebas internas.
-- Evaluacion de cuantizacion NVFP4: el modelo sirve para medir la perdida de calidad de la cuantizacion de 4 bits frente al modelo base en tareas de generacion abierta.
-- Experimentacion con arquitecturas MoE: investigadores pueden estudiar el comportamiento de un MoE de ~40 mil millones de parametros en formato cuantizado sin necesidad de infraestructura de centro de datos.
+- Generación de texto en inglés en aplicaciones de chat: el modelo puede gestionar conversaciones multi-turno en inglés, aunque se desconoce la longitud de contexto efectiva.
+- Experimentación con cuantización NVFP4: permite evaluar el rendimiento de modelos MoE de ~40B en formato de 4 bits sobre GPUs Blackwell, comparando calidad frente a cuantizaciones GGUF tradicionales (Q4_K_M, Q5_K_M).
+- Investigación sobre abliteration: sirve como caso de estudio para analizar cómo la edición de pesos afecta a la calidad del modelo y a su tasa de rechazos en dominios sensibles.
+- Despliegue local en estaciones de trabajo con GPU de gama alta: el tamaño de 22,9 GB permite cargar el modelo en GPUs con 24 GB de VRAM o más, dependiendo de la cuantización y del contexto utilizado.
+- Evaluación comparativa de modelos MoE cuantizados: útil en pipelines de benchmarking interno para medir degradación de calidad por cuantización.
+- Generación de contenido creativo en inglés: el modelo puede emplearse en tareas de redacción y brainstorming, aunque sin garantías de calidad por falta de benchmarks publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio GGUF ocupa 22,9 GB, por lo que se necesitan al menos 24 GB de VRAM para cargar el modelo completo en GPU con margen para el contexto.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 5090 para despliegue en una sola GPU de consumo; A100 40 GB, H100 o GPU Blackwell para aprovechar las ventajas de NVFP4.
-- Cabe en GPU de consumo: si, en RTX 4090 o superior con 24 GB de VRAM; en GPU con menos memoria requeriria offloading a RAM del sistema.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con la infraestructura de endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el repositorio GGUF ocupa 22,9 GB, por lo que se requiere al menos ~24 GB de VRAM para cargar los pesos completos en memoria, más espacio para la caché KV (dependiente del contexto).
+- GPUs recomendadas: NVIDIA Blackwell (RTX 50xx, B200) para aprovechar NVFP4 de forma nativa; en GPUs Ampere/Ada (RTX 3090, RTX 4090, A100, H100) el formato NVFP4 puede no ser compatible de forma nativa y requerir de-cuantización o kernels específicos.
+- GPU de consumo: posible en RTX 3090/4090 (24 GB) con contexto reducido; en GPUs con menos de 24 GB sería necesario usar cuantizaciones adicionales o descarga parcial de capas a CPU.
+- Opciones de despliegue: llama.cpp (formato GGUF), y potencialmente otros runners compatibles con GGUF; compatibilidad con vLLM, Ollama o TGI no está confirmada en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Flint-abliterated-NVFP4-GGUF | ~39,8 mil millones (MoE) | no disponible | Apache 2.0 | Gated en Hugging Face |
-| Modelo base Flint-abliterated-NVFP4 | ~39,8 mil millones (MoE) | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas abliterated de tamano similar | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información suficiente sobre el modelo base Flint ni sobre alternativas comparables en la información proporcionada. Como referencia estructural, un MoE de ~40B totales se sitúa en la categoría de modelos como Mixtral 8x7B (~47B) o Qwen MoE de tamaño similar, pero no hay datos de rendimiento para establecer una comparación rigurosa.
 
-No se dispone de informacion suficiente sobre modelos comparables de la misma categoria para establecer una comparativa rigurosa con datos de rendimiento.
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Flint-abliterated-NVFP4-GGUF | 39,8B | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ilegal o eticamente problematico sin filtros; no es apto para aplicaciones de cara al publico sin moderacion externa.
-- Riesgo elevado de alucinacion: no se documenta ningun proceso de evaluacion de fidelidad factual.
-- Idiomas: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas es desconocido y probablemente deficiente.
-- Longitud de contexto desconocida: no se puede garantizar el manejo de conversaciones o documentos largos.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face; ademas, el uso comercial de un modelo abliterated conlleva riesgos legales y reputacionales que el usuario debe evaluar.
-- La cuantizacion de 4 bits puede degradar la calidad respecto al modelo base; no se han publicado evaluaciones comparativas.
-- El repositorio tiene muy poca traccion (23 descargas, 0 likes) y no procede de un laboratorio establecido, lo que reduce la garantia de mantenimiento y soporte.
-- No hay informacion sobre parametros activos del MoE, lo que impide estimar con precision los requisitos de computo por token.
+- Sesgos conocidos: no disponible; al ser una variante abliterated, es esperable que el modelo responda a peticiones que el modelo original rechazaría, lo que puede derivar en contenido inapropiado o dañino.
+- Riesgo de alucinación: no evaluado; no hay benchmarks publicados que permitan estimar la tasa de alucinación.
+- Limitaciones de contexto o idioma: el modelo está etiquetado únicamente para inglés; no se ha documentado soporte multilingüe. La longitud de contexto no está disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones adicionales en Hugging Face.
+- Caveats para producción: la cuantización NVFP4 tiene soporte limitado fuera de GPUs Blackwell; la naturaleza abliterated del modelo puede incumplir políticas de contenido en entornos corporativos; no hay benchmarks que respalden su calidad frente al modelo base.
+- El modelo tiene muy pocas descargas (88) y ningún "like", lo que sugiere una validación comunitaria mínima.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/balllvin/Flint-abliterated-NVFP4-GGUF
+- Hugging Face: https://huggingface.co/balllvin/Flint-abliterated-NVFP4-GGUF
 - Modelo base: https://huggingface.co/balllvin/Flint-abliterated-NVFP4
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

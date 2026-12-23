@@ -2,95 +2,86 @@
 
 ## Resumen
 
-Langfens MDD v2 (`langfens-mdd-koel0-18k-v2`) es un conjunto de modelos para deteccion y diagnostico de errores de pronunciacion (MDD, *Mispronunciation Detection & Diagnosis*) en ingles hablado por hablantes no nativos, con enfasis en acento vietnamita. Lo desarrolla el autor independiente `minkhoaa` y se distribuye en Hugging Face bajo licencia `other`. El sistema se entrena sobre 18.106 enunciados reales de ingles (5.288 anotados manualmente y 12.818 sin etiquetar, de los cuales 2.065 son clips de ingles con acento vietnamita) mediante autoentrenamiento *Noisy-Student* y destilacion de conocimiento desde un *super-teacher* multi-backbone hacia un unico backbone desplegable `Koel0` basado en Wav2Vec2-Large.
+Langfens MDD (Koel0 18K v2) es un sistema de deteccion de errores de pronunciacion (mispronunciation detection and diagnosis, MDD) para ingles hablado, desarrollado por el equipo de investigacion Langfens (`minkhoaa`) como parte de su proyecto de tesis de grado (KLTN0127, RQ1). El modelo toma audio mono de 16 kHz junto con una secuencia de referencia de fonemas ARPAbet y devuelve, para cada fonema de referencia, una decision de alerta (sustitucion u omision) y, para cada hueco entre fonemas, una decision de insercion.
 
-La relevancia del modelo reside en su enfoque de despliegue: consigue resultados competitivos con un solo backbone (unos 318 M de parametros totales) en lugar de las arquitecturas multi-backbone habituales en investigacion, con cabezas de produccion de entre 46,8 MB y 111,3 MB. Incluye checkpoints end-to-end, cabezas Conformer, Interleaved y BiGRU, y variantes de investigacion multi-backbone. El modelo trabaja en FP32 puro y esta orientado a evaluacion de pronunciacion tipo IELTS y a deteccion de errores a nivel de fonema para hablantes de ingles como L2.
+Tecnicamente se apoya en el backbone acustico Koel0 (`KoelLabs/xlsr-english-01`, basado en wav2vec2/XLS-R) congelado, sobre el que se anaden cabezas de clasificacion de secuencia (Conformer de anchura 384 o capas superiores del encoder) y un pipeline de alineamiento CTC-Viterbi con umbrales de decision fijos. El repositorio publica dos checkpoints seleccionables (unos 111 MB y 430 MB, sin incluir el modelo base) y un manifiesto SHA-256 de 16 archivos.
 
-El proyecto pone el foco en la reproducibilidad: cada checkpoint publicado supera una comprobacion de paridad bit-exacta tras recarga en frio y se evalua bajo un benchmark *clean-room* con seis cohortes no vistas y 1.000 remuestreos bootstrap agrupados por hablante. La informacion disponible es muy detallada en lo relativo a resultados internos, pero escasa en cuanto a datos de entrenamiento, tokenizacion fonetica y detalles de la funcion de perdida.
+Su relevancia actual radica en que aborda una tarea especifica de evaluacion de pronunciacion para aprendizaje asistido por ordenador (CALL) con hablantes de acento vietnamita, un nicho poco cubierto por los modelos generalistas de reconocimiento de voz. No es un reconocedor de voz autonomo ni un modelo de `transformers.pipeline`: requiere pesos base con acceso restringido, extraccion de caracteristicas, codigo de alineamiento y decodificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2-Large (`Koel0`) como backbone acustico + cabezas de clasificacion (Conformer, Interleaved, BiGRU) |
-| Parametros totales | ~318 M (backbone); cabezas de 1,63 M a 9,20 M por semilla |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (evaluado con utterances continuas de hasta 49 s) |
-| Tipos de cuantizacion | no disponible (checkpoints distribuidos en FP32) |
-| Idiomas soportados | en, vi (ingles L2 con acento vietnamita) |
-| Licencia | other |
-| Formato de pesos | `.pt` (PyTorch, FP32) |
+| Arquitectura | Backbone acustico wav2vec2/XLS-R (Koel0) congelado + cabeza Conformer (anchura 384) o capas superiores del encoder 16-23 con cabeza conjunta |
+| Parametros totales | No disponible (el checkpoint Conformer ocupa 111,31 MB; el E2E U16, 430,18 MB, sin contar el modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa audio de 16 kHz con alineamiento CTC-Viterbi sobre la secuencia de referencia) |
+| Tipos de cuantizacion | No disponible (checkpoints en fp32) |
+| Idiomas soportados | Ingles (hablantes con acento vietnamita); tags del repositorio: en, vi |
+| Licencia | other (revisar terminos del modelo base con acceso restringido) |
+| Formato de pesos | PyTorch `.pt` (checkpoints de cabezas); modelo base en `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El sistema parte de un backbone Wav2Vec2-Large (`Koel0`) que extrae representaciones acusticas del audio de entrada. Sobre el se conectan cabezas de clasificacion de distintos tipos: Conformer (`d=384`), Interleaved (`d=320`) y BiGRU (`d=384`), ademas de variantes de investigacion multi-backbone (hasta 7 backbones) y una variante 3-backbone `Koel0+2IPA`. La tarea es de clasificacion a nivel de fonema: se predicen etiquetas de sustitucion (S), omision (O) e insercion (I) respecto a la pronunciacion esperada, lo que permite calcular metricas estrictas de SOI F1.
+El sistema combina un backbone acustico Koel0 derivado de wav2vec2/XLS-R (`KoelLabs/xlsr-english-01`, revision `67d248e15989203d3538ae04e8d2cf44f5b3edad`, con acceso restringido) que permanece congelado en la variante por defecto. Sobre sus caracteristicas se aplica alineamiento CTC-Viterbi contra una secuencia ordenada de fonemas del inventario ARPAbet de 39 telefonos, seguido de clasificacion de secuencia con una cabeza Conformer de anchura 384 entrenada con tres semillas (42, 137 y 2026).
 
-El entrenamiento combina 18.106 enunciados reales: 5.288 anotados manualmente (gold) y 12.818 sin etiquetar, incluyendo 2.065 clips de ingles con acento vietnamita. Se aplica autoentrenamiento *Noisy-Student* y destilacion de conocimiento multi-backbone desde un *super-teacher* de 18 familias hacia un unico backbone `Koel0`. Los checkpoints usan SWA (media movil de pesos) sobre varias semillas y epocas, y se valida paridad bit-exacta tras recarga en frio. No se detalla en la informacion disponible el numero total de tokens de audio, la composicion exacta del dataset ni si hubo RLHF o DPO (no aplicable a una tarea de clasificacion).
+El checkpoint alternativo `p2b_e2e_u16` entrena las capas superiores del encoder (16-23), la normalizacion final y una cabeza conjunta. Los tags del repositorio indican uso de destilacion de conocimiento y de la tecnica noisy student. La model card menciona un inventario de checkpoints adicionales (U12, BiGRU, Interleaved y cinco checkpoints de investigacion multi-backbone) que no son motores seleccionables en el worker integrado. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Deteccion de errores de pronunciacion (sustitucion, omision e insercion) a nivel de fonema en ingles hablado por hablantes no nativos.
-- Diagnostico de errores: identifica el fonema esperado frente al producido.
-- Evaluacion de pronunciacion orientada a examenes tipo IELTS.
-- Especializacion en ingles L2 con acento vietnamita, con menor tasa de falsas alarmas en hablantes nativos.
-- Procesamiento de audio continuo largo (evaluado con utterances de hasta 49 s sin huecos de stitching).
-- Clasificacion de audio (`audio-classification`) como pipeline principal.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo discriminativo, no generativo.
-- Capacidades multilingues limitadas a `en` y `vi`.
+- Deteccion de sustituciones, omisiones e inserciones en ingles hablado respecto a una pronunciacion de referencia.
+- Clasificacion por fonema: para N fonemas de referencia, N decisiones objetivo (`C`, `S`, `O`) y N+1 decisiones de hueco (`N`, `I`).
+- Evaluacion de pronunciacion para lectura guiada (prompted reading) y investigacion fonetica.
+- Procesamiento de audio mono a 16 kHz con normalizacion de onda y extraccion de caracteristicas Koel0.
+- Alineamiento CTC-Viterbi integrado en el pipeline de inferencia.
+- Politica de decision fija (Watchdog430) con umbrales y calibracion de temperatura y sesgo para los huecos.
+- Capacidad de abstenerse de dar feedback cuando el alineamiento o la cobertura son insuficientes.
+- No es un reconocedor de voz autonomo: requiere una fuente externa de lexico o grapheme-to-phoneme para convertir texto en fonemas.
 
 ## Casos de uso
 
-- Evaluacion automatica de pronunciacion en plataformas de aprendizaje de ingles: el modelo recibe el audio del alumno y devuelve etiquetas de error por fonema, lo que permite generar feedback correctivo concreto.
-- Preparacion de examenes tipo IELTS: la cabeza Conformer (`d=384`, 111,3 MB) ofrece el mejor `held6` F1 (67,38 %) y puede integrarse en un simulador de speaking para puntuar pronunciacion.
-- Herramientas de diagnostico para profesores de ingles como L2: el modelo senala sustituciones, omisiones e inserciones foneticas, facilitando la correccion dirigida.
-- Investigacion en adquisicion de segundas lenguas: los checkpoints multi-backbone y las metricas publicadas permiten reproducir experimentos de MDD con cohortes de evaluacion controladas.
-- Sistemas de feedback para hablantes vietnamitas de ingles: el modelo reduce un 40 % las falsas alarmas en hablantes nativos respecto a la fase 2A y esta ajustado a este perfil de acento.
-- Procesamiento por lotes de grabaciones largas: con 1,150 s de latencia y 1.465,4 MiB de VRAM pico en FP32 sobre una utterance de 49 s, es viable para pipelines offline de evaluacion masiva.
-- Despliegue ligero en produccion: la cabeza BiGRU (46,8 MB) es la opcion mas rapida y cabe en entornos con recursos limitados, a costa de un F1 ligeramente inferior (67,03 %).
+- Evaluacion de pronunciacion en aplicaciones CALL: el modelo compara la lectura del alumno con la secuencia de fonemas esperada y emite alertas por fonema, lo que permite generar feedback localizado en lugar de una nota global.
+- Deteccion de errores tipicos de hablantes vietnamitas de ingles: el entrenamiento orientado a acento vietnamita lo hace adecuado para tutoria focalizada en confusiones foneticas frecuentes de ese colectivo.
+- Investigacion fonetica y analisis de corpus: permite anotar automaticamente sustituciones, omisiones e inserciones sobre grabaciones de lectura para estudios de adquisicion de segunda lengua.
+- Revision asistida por profesores: las alertas actuan como senal para revisar manualmente el audio, no como veredicto automatico, lo que encaja en flujos de correccion semiautomatica.
+- Integracion en servicios de evaluacion con worker dedicado: el proyecto integrado (Langfens AI-service, Aspire y Compose) selecciona el motor mediante `PRONUNCIATION_ENGINE=p2b_prod_conformer` o `p2b_e2e_u16` y detiene la inicializacion si falta o no coincide el artefacto.
+- Sistemas de practica de lectura con feedback selectivo: la capacidad de omitir feedback cuando la cobertura es insuficiente evita falsos positivos en audio ruidoso o lecturas incompletas.
+- Control de calidad de datasets de habla: deteccion de inserciones y omisiones para filtrar grabaciones que no siguen el guion de referencia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (benchmark *Clean-Room #21*). Las metricas son F1 estricto de SOI y tasas de falsa alarma; no se comparan con modelos externos de la literatura, solo con variantes internas del propio proyecto.
-
-| Sistema | held6 F1 | mSOI | epadb | saa27 | spont | timit_core (FA/utt) |
-|---|---|---|---|---|---|---|
-| E2E Single-Koel0 `u16` | 65,64 | 60,00 | 70,05 | 44,03 | 66,60 | 0,1406 |
-| E2E Single-Koel0 `u12` | 64,78 | 57,84 | 69,92 | 44,91 | 65,53 | 0,1875 |
-| Ensemble `u16 + u12` | 65,49 | 61,37 | 70,15 | 44,77 | 67,11 | 0,1667 |
-| Prod Head Conformer `d=384` | 67,38 | 67,56 | 69,54 | 43,68 | 63,78 | 0,2292 |
-| Prod Head Interleaved `d=320` | 67,34 | 67,53 | 69,56 | 43,98 | 64,37 | 0,2292 |
-| Prod Head BiGRU `d=384` | 67,03 | 65,86 | 69,60 | 43,25 | 64,44 | 0,2135 |
-| FullSuite (E2E + 3 heads) | 67,36 | 67,26 | 69,92 | 43,94 | 65,13 | 0,1979 |
-| Research 7-BB Interleaved `d=320` | 66,89 | 66,04 | 69,10 | 44,18 | 64,93 | 0,1927 |
-| Research 3-BB `Koel0+2IPA` | 67,03 | 66,61 | 69,16 | 44,17 | 64,57 | 0,2500 |
-
-Frentes cruzados publicados: `mSOI` maximo de 68,21 % y `Insertion I` de 65,41 %; `Omission O` maximo de 72,05 % con 213 swaps; campeon multi-dominio con `epadb_test = 70,15 %`, `saa27 = 44,87 %`, `spont_h6 = 66,54 %` y `timit_core = 0,1719`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el checkpoint `p2b_e2e_u16` produce menos alertas en habla nativa pero menor F1 de insercion en "Held-6", sin cifras concretas. Los umbrales de la politica Watchdog430 son puntos de operacion, no estimaciones de precision diagnostica.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1.465,4 MiB pico en FP32 para una utterance de 49 s con el checkpoint E2E (`u16`).
-- GPU recomendadas: no se especifican en la informacion disponible; por el tamano (~318 M de parametros en FP32, ~1,3 GB en disco) cabe en GPUs de consumo como RTX 3060/4060 en adelante.
-- Cabe en GPU de consumo: si, dado el tamano reducido de los checkpoints (entre 46,8 MB y 631,7 MB) y el backbone de ~318 M de parametros.
-- Opciones de despliegue: no se detallan en la informacion disponible; los pesos estan en PyTorch (`.pt`), por lo que se requiere un runtime propio con PyTorch.
-- Latencia y throughput: 1,150 s de latencia para una utterance continua de 49 s con el checkpoint E2E `u16` en FP32.
+- VRAM estimada para inferencia: no disponible de forma explicita. Los checkpoints de cabeza ocupan 111,31 MB (Conformer) y 430,18 MB (E2E U16) en fp32, a los que hay que sumar el backbone Koel0 completo, no incluido en el repositorio.
+- GPU recomendadas: no disponible. Al tratarse de un backbone tipo wav2vec2/XLS-R con cabeza Conformer de anchura 384, es previsible que quepa en GPU consumer, aunque no se confirma en la informacion proporcionada.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: no es compatible con `transformers.pipeline` ni con llama.cpp/Ollama (no es un modelo de lenguaje). Requiere el codigo de extraccion de caracteristicas, alineamiento CTC-Viterbi, clasificador y decodificacion del proyecto Langfens, mas los pesos base de KoelLabs con acceso restringido.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones con modelos externos de MDD en la informacion disponible. La model card solo compara variantes internas del propio proyecto (multi-backbone frente a single-backbone, y distintas cabezas). Como referencia de categoria, los sistemas de MDD habituales se basan en Wav2Vec2 o HuBERT con cabezas de clasificacion fonetica, pero no se dispone de datos comparativos verificables en esta ficha.
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia de categoria, la tarea MDD se aborda habitualmente con modelos acusticos tipo wav2vec2/GOP (goodness of pronunciation) o sistemas CTC sobre corpus como L2-ARCTIC, pero no se dispone de cifras de este modelo ni de alternativas concretas para establecer una comparativa numerica.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en ingles L2 con acento vietnamita; su rendimiento en otros perfiles de acento puede degradarse.
-- Solo soporta `en` y `vi`; no cubre otros idiomas.
-- No es un modelo generativo: no produce texto, razonamiento ni codigo, y no soporta tool calling.
-- Licencia `other`: es necesario revisar los terminos exactos antes de uso comercial, ya que no se especifican en la informacion disponible.
-- Los pesos se distribuyen solo en FP32 (`.pt`), sin versiones cuantizadas; el despliegue requiere infraestructura PyTorch.
-- Las metricas publicadas son internas del proyecto y no estan contrastadas con benchmarks externos de la literatura.
-- Riesgo de alucinacion no aplicable (modelo discriminativo), pero si riesgo de falsos positivos y negativos en la deteccion de errores foneticos.
-- No se detallan sesgos demograficos ni de genero en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validacion independiente de la comunidad.
+- Un flag es un motivo para revisar el audio, no prueba de que el hablante haya cometido un error; los umbrales son puntos de operacion, no medidas de precision diagnostica.
+- Una alerta de sustitucion no identifica el sonido realmente producido.
+- Las posiciones no evaluadas no deben considerarse correctas por defecto.
+- No es un reconocedor de voz autonomo ni un modelo de `transformers.pipeline` desplegable directamente; el tag de tarea del Hub es aproximado.
+- Requiere el modelo base `KoelLabs/xlsr-english-01` con acceso restringido y revision fijada; el backbone completo no esta incluido en el repositorio.
+- Requiere un lexico o componente grapheme-to-phoneme externo para convertir texto en la secuencia de referencia.
+- La licencia es "other": hay que revisar los terminos del modelo base y del proyecto antes de cualquier uso comercial.
+- El proyecto esta orientado a lectura guiada y investigacion de pronunciacion; no debe usarse para asignar bandas IELTS.
+- Los resultados de ensembles mayores no deben atribuirse a la cabeza por defecto.
+- El estado de integracion descrito corresponde a la configuracion del proyecto, no a un despliegue en produccion verificado.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni cobertura fuera del ingles con acento vietnamita.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/minkhoaa/langfens-mdd-koel0-18k-v2
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/minkhoaa/langfens-mdd-koel0-18k-v2
+- Revision fijada del release original: https://huggingface.co/minkhoaa/langfens-mdd-koel0-18k-v2/tree/3763ecfae34e38ec8b84ac23f91f14f919882f8d
+- Manifiesto de sumas SHA-256: https://huggingface.co/minkhoaa/langfens-mdd-koel0-18k-v2/blob/3763ecfae34e38ec8b84ac23f91f14f919882f8d/SHA256SUMS.txt
+- Inventario de checkpoints y presets: https://huggingface.co/minkhoaa/langfens-mdd-koel0-18k-v2/blob/3763ecfae34e38ec8b84ac23f91f14f919882f8d/config.json
+- Modelo base: https://huggingface.co/KoelLabs/xlsr-english-01

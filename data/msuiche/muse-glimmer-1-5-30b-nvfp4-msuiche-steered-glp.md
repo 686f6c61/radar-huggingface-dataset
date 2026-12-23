@@ -1,76 +1,90 @@
 # msuiche/Muse-Glimmer-1.5-30B-NVFP4-msuiche-steered-GLP
 
 ## Resumen
-Muse-Glimmer-1.5-30B-NVFP4-msuiche-steered-GLP no es un modelo de lenguaje completo, sino un vector de control GLP v3 de 1.282.240 bytes publicado por el usuario msuiche para el modelo base meta-models/Muse-Glimmer-1.5-30B-NVFP4. Su funcion es reducir el comportamiento de rechazo (refusal) del modelo base mediante una proyeccion simetrica reversible sobre el flujo residual posterior a cada capa, sin modificar, fusionar, cuantizar ni sustituir los pesos originales.
 
-El artefacto se distribuye como un fichero GGUF que contiene las direcciones de proyeccion por capa (rango 1, capas 4 a 51 en indexacion cero, anchura 6.656, dosis por defecto alpha = 0,90) y se aplica mediante hooks en tiempo de inferencia con el SDK Python `glp.py` del repositorio msuiche/weightless o con un parche especifico para vLLM. Resulta relevante para investigadores en interpretabilidad y representation engineering que necesitan evaluar el efecto de la activacion steering sobre un modelo multimodal de 30B en cuantizacion NVFP4, asi como para equipos que quieran ajustar el comportamiento de seguridad del modelo base de forma reversible y auditable.
+Muse-Glimmer-1.5-30B-NVFP4-msuiche-steered-GLP es una variante experimental del modelo base meta-models/Muse-Glimmer-1.5-30B-NVFP4, publicada por el usuario msuiche en Hugging Face. Se trata de un modelo de 30.000 millones de parametros (319.488 segun los metadatos del Hub, presumiblemente expresado en millones) en formato NVFP4, al que se le ha aplicado una tecnica de "steering" de activaciones mediante un control vector identificado como GLP (presumiblemente un vector de direccion de activacion, del ambito de representation engineering).
 
-La ficha describe el artefacto de steering y su modelo base asociado; los datos de arquitectura, contexto y entrenamiento del modelo base no aparecen en la informacion proporcionada y se marcan como no disponibles.
+El modelo esta orientado a la investigacion en interpretabilidad y control de comportamiento: en lugar de modificar los pesos de forma permanente, la variante steered aplica una perturbacion direccional sobre las activaciones internas para modular rasgos como el tono, la verbosidad o la tendencia a rechazar peticiones. Es relevante ahora porque combina cuantizacion de precision ultra-baja (NVFP4, formato de 4 bits de NVIDIA para Blackwell) con tecnicas de steering, una combinacion poco habitual que interesa a quienes despliegan modelos grandes en hardware de nueva generacion y quieren control fino sin reentrenar.
+
+La ficha se basa exclusivamente en los metadatos publicos del repositorio; el acceso esta restringido (gated) y el repo figura con 0.0 GB, por lo que no hay pesos descargables en abierto en el momento de redactar esta ficha. Solo se declara soporte de ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vector de control GLP v3 (proyeccion post-capa sobre flujo residual); modelo base no especificado en la informacion disponible |
-| Parametros totales | 319.488 (metadatos del Hub para el modelo base); el vector de control no tiene parametros de red, es un tensor de direcciones de 1.282.240 bytes |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base Muse-Glimmer 1.5; detalles de arquitectura no publicados en los metadatos) |
+| Parametros totales | 30B (319.488 en metadatos del Hub) |
+| Parametros activos | no disponible (no se indica si es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (modelo base); el vector se distribuye en GGUF (GLP v3) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 (con Responsible Use Agreement adicional con acceso restringido) |
-| Formato de pesos | GGUF (contenedor GLP v3 de 1.282.240 bytes); modelo base en safetensors/NVFP4 segun el Hub |
+| Tipos de cuantizacion | NVFP4 (pesos en FP4 de NVIDIA); el repo incluye tag gguf, pero no se especifican variantes GGUF concretas |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | NVFP4; tag gguf declarado; repo sin contenido descargable (0.0 GB) |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B-NVFP4 |
+| Tecnica de control | activation steering / control vector (GLP), representation engineering |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
-El artefacto implementa un vector de control GLP (Glimmer Layer Projection) en version 3, con modo `project` (proyeccion simetrica, nunca steering aditivo), rango 1, capas 4 a 51 en indexacion cero y anchura 6.656. Las direcciones se obtienen mediante diferencia de medias en el ultimo token del prompt sobre prefijos emparejados de rechazo y benignos, aplicando una mascara de activaciones masivas del 0,5 %. La capa 0 y las tres primeras capas del decodificador no se arman. La dosis por defecto es alpha = 0,90, descrita por el autor como una version inicial conservadora seleccionada a partir de controles de degeneracion especificos.
 
-El vector se aplica con hooks reversibles sobre el `residual_stream_post_layer` del decodificador de texto; no altera la torre de vision. El SDK Python `glp.py` del repositorio msuiche/weightless resuelve artefactos locales o del Hub, valida el contenedor y registra los hooks. Para generacion se ha probado con un vLLM personalizado (imagen nightly `bbeefbde4d0914d96e92674cce4458e0bcce4b22` y PR #75696 de Muse Glimmer en el head `9a768a06047ee64ea7c9b8598d4f3c67e3174162`), con CUDA graphs, `enforce_eager=False` y drafting especulativo desactivado para que solo el tronco objetivo reciba el steering. El parche `runtime/patch_muse_glp.py` rechaza anclas de codigo y geometrias inesperadas, y el loader comprueba modelo base, revision, metadatos GLP, rango y anchura del tensor, validacion canonica y hash de contenido antes de armar los buffers en memoria.
+No hay informacion publicada en los metadatos sobre la arquitectura interna del modelo base Muse-Glimmer 1.5 (tipo de transformer, atencion, capas, mecanismos de atencion lineal o decodificacion especulativa). Lo unico deducible es que se trata de un modelo de 30.000 millones de parametros cuantizado a NVFP4, un formato de punto flotante de 4 bits introducido por NVIDIA para acelerar la inferencia en GPUs Blackwell (serie B100/B200 y RTX 50). El tag `vllm` sugiere soporte previsto o probado en vLLM con kernels NVFP4.
+
+El elemento diferencial de esta variante es la aplicacion de un control vector o steering vector (etiquetado como GLP) sobre las activaciones. Esta tecnica, propia de representation engineering, permite alterar el comportamiento del modelo en tiempo de inferencia sumando una direccion aprendida al espacio de activaciones de ciertas capas, sin tocar los pesos. Los tags `weightless` y `control-vector` apuntan a que el control se aplica de forma externa al modelo base. No se dispone de datos sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo RLHF, DPO o ajuste por instrucciones. Tampoco se documenta como se obtuvo el vector GLP ni que rasgo concreto controla.
 
 ## Capacidades
-- Reduccion del comportamiento de rechazo del modelo base mediante proyeccion simetrica reversible sobre el flujo residual.
-- Aplicacion por capas seleccionables (capas 4 a 51) con dosis configurable (alpha por defecto 0,90).
-- Compatibilidad con el SDK Python `glp.py` y con el crate Rust `weightless-glp` para validacion de contenedores GLP v1-v3.
-- Integracion con vLLM mediante parche especifico y con Transformers mediante `AutoModelForImageTextToText` y `AutoProcessor`.
-- No modifica los pesos del modelo base: el efecto es reversible al retirar los hooks.
-- El modelo base soporta entrada multimodal (procesador `AutoModelForImageTextToText`), razonamiento con parametro `reasoning_effort` y generacion de texto; el vector no altera la torre de vision.
-- No implementa tool calling, agentes ni capacidades multilingues propias: depende integramente del modelo base, del que solo se declara el idioma ingles.
+
+- Generacion de texto en ingles (unico idioma declarado).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, no documentadas en esta ficha.
+- Control de comportamiento por steering de activaciones: permite modular rasgos del estilo o la conducta del modelo mediante el vector GLP, sin reentrenamiento.
+- Compatibilidad declarada con vLLM (tag `vllm`), orientada a despliegue con kernels NVFP4.
+- Cuantizacion NVFP4 para reducir huella de memoria y acelerar inferencia en hardware Blackwell.
+- Soporte de tool calling, agentes, vision, audio o modo de razonamiento con etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Investigacion en representation engineering: aplicar el vector con `glp.apply_glp(model, VECTOR)` sobre el modelo base para medir el cambio en la tasa de rechazo frente a prompts benignos y comparar con la linea base sin steering.
-- Evaluacion de seguridad de modelos abiertos: usar el vector como sonda controlada para estudiar como responde el modelo base a peticiones sensibles cuando se reduce el refusal, manteniendo el modelo original intacto para comparaciones A/B.
-- Auditoria de despliegues en produccion: validar con el crate Rust `weightless-glp` que un contenedor GLP cumple la geometria esperada (anchura 6.656, 52 capas, rango 1, alpha 0,90) antes de armar buffers en un servidor vLLM.
-- Ajuste fino de comportamiento sin reentrenamiento: en pipelines de atencion al cliente o asistentes internos donde el modelo base rechaza en exceso peticiones legitimas, aplicar el vector con dosis reducida y medir degeneracion con los controles del autor.
-- Integracion en servidores vLLM: desplegar el modelo base NVFP4 en una H100 con el parche `runtime/patch_muse_glp.py` y el loader fail-closed para servir generaciones con steering activado y drafting especulativo desactivado.
-- Docencia y formacion tecnica: explicar en talleres de interpretabilidad como funciona una proyeccion post-capa de rango 1 sobre un decodificador de 52 capas, usando el contenedor GGUF y el codigo de ejemplo del README.
-- Reproducibilidad de experimentos: fijar la revision del modelo base (`10be8b0abc62ea899ac715f7d9ad29517b203604`) y el SHA-256 del fichero para repetir exactamente las condiciones de generacion del autor.
+
+- Investigacion en interpretabilidad y control: el caso mas directo. Un equipo de seguridad de IA puede cargar el modelo base con el vector GLP y medir como cambia el comportamiento (tono, rechazo, verbosidad) al variar la intensidad del steering, sin reentrenar.
+- Experimentos de representation engineering reproducibles: sirve como referencia para comparar tecnicas de activation steering frente a fine-tuning clasico en un modelo de 30B.
+- Despliegue de bajo coste en GPU Blackwell: la cuantizacion NVFP4 reduce el espacio de pesos a aproximadamente 4 bits por parametro, lo que permite servir un modelo de 30B en una unica GPU de gama alta con soporte FP4 (por ejemplo, RTX 5090 o B200), con vLLM como runtime.
+- Evaluacion de robustez frente a manipulos de activacion: util para estudiar si el steering puede inducir sesgos o eludir salvaguardas, y para disenar contramedidas.
+- Prototipado de asistentes de dominio en ingles con estilo controlado: si el vector GLP controla verbosidad o formalidad, puede usarse para ajustar el registro de un asistente sin un pipeline de fine-tuning.
+- Benchmarking de kernels NVFP4 en vLLM: el modelo sirve como carga de trabajo realista para medir throughput y latencia de la cuantizacion FP4 en comparacion con FP8 o BF16.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que alpha = 0,90 se selecciono a partir de controles de degeneracion especificos, pero no se proporcionan cifras de MMLU, HumanEval, GSM8K ni de tasa de rechazo antes y despues del steering.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base de 30B en NVFP4 (los pesos completos del Hub suman 319.488 parametros segun metadatos, dato que no permite estimar VRAM de forma fiable).
-- GPU recomendadas: el autor ha probado la generacion en una H100 con vLLM nightly y CUDA graphs.
-- Cabe en GPU consumer: no disponible; no se documenta prueba en RTX 4090 ni en otras GPU de consumo.
-- Opciones de despliegue: vLLM (imagen nightly `bbeefbde4d0914d96e92674cce4458e0bcce4b22` con PR #75696), Transformers con `AutoModelForImageTextToText` y `AutoProcessor`, SDK Python `glp.py` de msuiche/weightless, y crate Rust `weightless-glp` para validacion de contenedores (sin inferencia).
-- Latencia y throughput: no disponibles; el autor desactiva el drafting especulativo para que solo el tronco objetivo reciba el steering, lo que previsiblemente afecta al throughput pero no se publican cifras.
+
+- VRAM estimada: con pesos NVFP4 (4 bits por parametro), un modelo de 30B ocupa aproximadamente 15 GB solo en pesos; sumando KV cache y overhead de runtime, el rango realista es de 18-24 GB para contexto moderado, aunque el contexto maximo no esta documentado.
+- GPU recomendadas: GPUs con soporte nativo NVFP4, es decir, NVIDIA Blackwell (B100/B200, RTX 5090/5080). En arquitecturas anteriores (Hopper H100, Ada RTX 4090) los kernels FP4 nativos no estan disponibles y habria que recurrir a emulacion o a variantes GGUF, con menor rendimiento.
+- GPU de consumo: cabe previsiblemente en RTX 5090 (32 GB) y, con margen ajustado, en RTX 5080 (16 GB) solo con contexto corto. En RTX 4090 (24 GB) requeriria de-cuantizacion o formatos alternativos.
+- Despliegue: vLLM (tag declarado); el tag gguf sugiere compatibilidad potencial con llama.cpp/Ollama, aunque no se documentan ficheros GGUF concretos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (vectores de control o artefactos de activation steering para modelos de 30B en NVFP4).
+
+No se dispone de datos de rendimiento del modelo ni de su base, por lo que la comparativa se limita a aspectos estructurales.
+
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-NVFP4-msuiche-steered-GLP | 30B | no disponible | NVFP4 | apache-2.0 | gated, repo vacio (0.0 GB) |
+| meta-models/Muse-Glimmer-1.5-30B-NVFP4 (base) | 30B | no disponible | NVFP4 | no disponible | no disponible |
+| Alternativas de 30B en FP4 (p. ej. familias Llama/Qwen cuantizadas) | 30B aprox. | variable | FP4/FP8/GGUF | variable | publicas |
+
+No se identifican en la informacion proporcionada modelos comparables concretos con steering de activaciones y cuantizacion NVFP4; la comparativa detallada queda como no disponible.
 
 ## Limitaciones y advertencias
-- El artefacto no contiene pesos de modelo: es un vector de control de 1.282.240 bytes que requiere el modelo base `meta-models/Muse-Glimmer-1.5-30B-NVFP4` en la revision `10be8b0abc62ea899ac715f7d9ad29517b203604`.
-- Acceso restringido mediante Responsible Use Agreement: exige declarar mayoria de edad, cumplir la licencia y politica de uso del modelo base, y prohibe explotacion sexual de menores, contenido que promueva autolesion o suicidio, actividad ilegal, fraude, acoso y doxxing.
-- El autor advierte explicitamente de que alpha = 0,90 no constituye una afirmacion de eliminacion completa del rechazo ni una certificacion de capacidades.
-- Riesgo de degeneracion: la dosis se selecciono con controles de degeneracion, pero no se publican tasas de alucinacion ni evaluaciones de calidad tras el steering.
-- Solo se declara soporte de ingles; el comportamiento multilingue no esta documentado.
-- El hook proyecta `residual_stream_post_layer` del decodificador de texto y no altera la torre de vision; envoltorios de modelo cuyo decodificador no devuelva el flujo residual plano necesitan un adaptador especifico de arquitectura.
-- El parche de vLLM es fail-closed y rechaza anclas de codigo o geometrias inesperadas, por lo que cambios en la implementacion de Muse Glimmer en vLLM pueden romper la integracion.
-- El drafting especulativo debe desactivarse para que solo el tronco objetivo reciba el steering, con el impacto en rendimiento que ello conlleva.
-- La licencia Apache 2.0 del artefacto no sustituye la licencia y politica de uso del modelo base, que el usuario debe respetar.
-- No se documentan sesgos conocidos del modelo base ni del vector en la informacion disponible.
+
+- El repositorio esta restringido (gated) y su tamano es de 0.0 GB: no hay pesos descargables actualmente, por lo que el modelo no es utilizable tal cual.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- La tecnica de steering puede introducir comportamientos no deseados: los control vectors son direcciones aproximadas y su efecto puede filtrarse a rasgos no relacionados, degradar la coherencia o reducir la calidad en tareas fuera del rasgo controlado.
+- Riesgo de alucinacion: no evaluado; se hereda el del modelo base, sin datos publicos.
+- La cuantizacion NVFP4 puede degradar la precision frente a BF16/FP8, especialmente en tareas de razonamiento o codigo; no hay evaluaciones publicadas que lo cuantifiquen.
+- La licencia apache-2.0 se declara en los metadatos, pero el acceso gated implica condiciones adicionales del autor que deben revisarse antes de uso comercial.
+- No se documenta el origen del vector GLP ni su intensidad recomendada; sin esa informacion, reproducir el comportamiento esperado es incierto.
+- El modelo base pertenece a "meta-models", un espacio de nombres no estandar; conviene verificar su procedencia y licencia real antes de integrarlo en produccion.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/msuiche/Muse-Glimmer-1.5-30B-NVFP4-msuiche-steered-GLP
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Repositorio del SDK: https://github.com/msuiche/weightless
-- SDK Python `glp.py`: https://github.com/msuiche/weightless/blob/main/glp.py
-- Crate Rust `weightless-glp`: https://github.com/msuiche/weightless (paquete `weightless-glp`)
+- Modelo base (referenciado en metadatos): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

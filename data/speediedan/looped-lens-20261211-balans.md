@@ -2,79 +2,81 @@
 
 ## Resumen
 
-balans_U es un artefacto de interpretabilidad publicado por el usuario speediedan en Hugging Face dentro del desafío Looped Lens (referencia interpretune/looped-lens-dynamics#178, tarea P2-Q69b). No es un modelo de lenguaje generativo, sino una lente afín por visita (per-visit affine lens): un conjunto de mapas de rango completo \(A_v h + b_v\), inicializados a la identidad y entrenados, que se aplican sobre las activaciones del modelo en cada visita del bucle y se decodifican con la propia cabeza de salida del modelo. El paquete no incluye pesos de un LLM base, sino los parámetros de estas lentes.
+`speediedan/looped-lens-20261211-balans` (denominado `balans_U` en la model card) es un artefacto de interpretabilidad publicado por el usuario speediedan, no un modelo de lenguaje generativo completo. Se trata de una "lente afín por visita" (per-visit affine lens) de rango completo, inicializada en la identidad y entrenada para su uso en el reto de interpretación Looped Lens (repositorio `interpretune/looped-lens-dynamics`, issue #178, tarea P2-Q69b).
 
-El propósito del artefacto es experimental: probar si el sesgo de frecuencia de los tokens gold provoca el prior de distractor del mismo tipo observado en los lectores ajustados previamente. Para ello, la "arm a" reweighta las filas de entrenamiento de modo que cada token gold, dentro de su familia, reciba el mismo peso total, preservando los totales por familia. El objetivo de entrenamiento es la NLL del conjunto de nombrado gold, ponderada por ese peso balanceado.
+Cada visita entrenada define un mapa afín $A_v h + b_v$ que se aplica sobre las activaciones del modelo, pasa por la norma final y la cabeza de salida del propio modelo, y se decodifica con esa misma cabeza. No incluye ruta de bloques (no block path). El objetivo experimental es comprobar si el reequilibrado de frecuencia de las filas de entrenamiento elimina el sesgo previo hacia distractores del mismo tipo que detectó la puerta CPU (un 3,72x sobre la línea base en tokens gold del top-50).
 
-El repositorio es muy pequeño (0,1 GB), no tiene descargas ni likes, y no declara pipeline, licencia ni idiomas. Se empaquetó el 2026-12-11 para perfilado de coda por visita en NDIF. Su relevancia es, por tanto, acotada a la comunidad de interpretabilidad mecanicista que trabaja con arquitecturas en bucle, no a desarrolladores que buscan un modelo para producción.
+El repositorio ocupa 0,1 GB y no está pensado para inferencia de texto: es un componente de análisis que se perfila en NDIF dentro del flujo del reto. Su relevancia es metodológica, para investigadores que estudian dinámicas de modelos con bucles y sondas lineales por visita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lente afín por visita (mapa de rango completo \(A_v h + b_v\), inicializado a identidad) sobre un modelo en bucle no especificado; sin ruta de bloque |
-| Parametros totales | no disponible (no se declara el número de parámetros de las lentes ni del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Lente afín por visita (mapa $A_v h + b_v$ de rango completo) sobre las activaciones de un modelo base, decodificada por la norma final y la cabeza del propio modelo; sin ruta de bloques |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repo ocupa 0,1 GB; no se detalla el formato) |
+| Formato de pesos | no disponible (repo de 0,1 GB; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La lente es un mapa afín de rango completo por cada visita entrenada, es decir, una transformación lineal más un sesgo que se aplica a las activaciones \(h\) del modelo y se decodifica mediante la normalización final y la cabeza del propio modelo. No hay ruta de bloque (block path) en esta variante. Las visitas entrenadas son 27, 29, 36, 38, 39, 43, 44, 45, 46 y 47.
+El componente es una lente afín por visita: para cada visita entrenada se aprende un mapa lineal de rango completo $A_v h + b_v$, inicializado en la identidad, que transforma las activaciones $h$ del modelo base y se decodifica a través de su norma final y su cabeza de salida. Las visitas entrenadas son 27, 29, 36, 38, 39, 43, 44, 45, 46 y 47.
 
-Los datos de entrenamiento provienen del state store de las tareas #125/#137: 88.552 filas, con semilla 139 y 4 épocas. Se mantuvo la época 4 (fijada antes de leer el ajuste). La innovación metodológica es el reweighting de filas de la arm (a): cada token gold dentro de su familia recibe el mismo peso total, preservando los totales por familia. El objetivo es la NLL del conjunto de nombrado gold ponderada por ese peso. La justificación es una compuerta de CPU que detectó líneas de distractor nombrando un token gold del top-50 al 3,72x de la cuota base (R5), lo que motiva probar si el rebalanceo elimina ese prior de mismo tipo. El perfilado se realizó en NDIF.
+Los datos de entrenamiento son las 88.552 filas del almacén de estados de las issues #125/#137, con semilla 139, durante 4 épocas; se conserva la época 4, fijada antes de leer el ajuste. La variante "arm (a)" reequilibra las filas de modo que cada token gold dentro de su familia tenga el mismo peso total, preservando los totales por familia. La función objetivo es la NLL del conjunto de nombrado gold, ponderada por ese peso equilibrado. El conjunto cubre 31 familias de preguntas de texto, con etiquetas calculadas o nombradas por la fuente (salvo las filas de trivia de dominio abierto, cuya etiqueta es la primera palabra de respuesta del propio modelo) y sin usar ninguna pregunta del reto para entrenar. La puerta CPU detectó que las líneas distractor nombraban un token gold del top-50 con una frecuencia 3,72 veces la línea base (R5); este brazo prueba si el reequilibrado elimina ese sesgo previo de mismo tipo. El perfilado se realiza en NDIF.
 
 ## Capacidades
 
-- No es un modelo generativo: no produce texto, código ni respuestas.
-- Actúa como sonda de interpretabilidad sobre las activaciones de un modelo en bucle en visitas concretas.
-- Permite analizar qué tokens gold nombra la lente en cada visita y comparar con la cuota base.
-- Sirve para evaluar el efecto del rebalanceo de frecuencia sobre el prior de distractor del mismo tipo.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües declaradas.
-- No dispone de modo thinking, visión ni audio.
+- No es un modelo generativo: no produce texto, código ni respuestas de forma autónoma.
+- Interpretabilidad de activaciones: aplica mapas afines por visita sobre las activaciones de un modelo base y las decodifica con su cabeza.
+- Sondas de nombrado gold: evalúa la NLL sobre conjuntos de tokens gold ponderados por familia.
+- Análisis de sesgo de distractor: permite medir la tasa de tokens gold del top-50 nombrados por líneas distractor frente a una línea base.
+- Perfilado remoto en NDIF dentro del flujo del reto Looped Lens.
+- No dispone de tool calling, soporte de agentes, capacidades multilingües declaradas ni modos de razonamiento.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: aplicar la lente sobre las activaciones del modelo base en las visitas 27 a 47 para inspeccionar qué tokens gold se nombran y con qué peso, comparando con la línea base.
-- Validación de la hipótesis de sesgo de frecuencia: usar la arm (a) para comprobar si el reweighting por familia reduce el prior de distractor del mismo tipo observado a 3,72x la cuota base.
-- Reproducción de experimentos: reentrenar o perfilar la lente con la semilla 139 y las 88.552 filas del state store para verificar los resultados de la tarea P2-Q69b.
-- Análisis comparativo de arms: contrastar esta lente balanceada con otras variantes del desafío Looped Lens para aislar el efecto del rebalanceo.
-- Perfilado en NDIF: ejecutar el paquete en la infraestructura NDIF para obtener curvas de coda por visita.
-- Docencia y divulgación: ilustrar cómo se construye y evalúa una lente afín por visita en un modelo en bucle, con un caso concreto de control de sesgo.
+- Estudio de dinámicas por visita en modelos con bucles: aplicar cada lente $A_v h + b_v$ a las activaciones de una visita concreta y comparar cómo cambia la representación decodificada entre visitas 27, 29, 36, 38, 39, 43, 44, 45, 46 y 47.
+- Auditoría de sesgo de frecuencia en sondas: reproducir el experimento de reequilibrado de filas y medir si la tasa de tokens gold del top-50 en líneas distractor baja del 3,72x de línea base.
+- Validación de metodologías de interpretabilidad: usar el artefacto como referencia para comparar lentes afines de rango completo frente a alternativas con ruta de bloques.
+- Perfilado reproducible en NDIF: ejecutar el componente en el entorno del reto P2-Q69b con la configuración fijada (semilla 139, época 4) para contrastar resultados con otros brazos.
+- Investigación sobre conjuntos de datos de sondas: analizar el efecto de las 31 familias y del reequilibrado por familia sobre la NLL de nombrado gold.
+- Reproducción de experimentos de interpretación: servir como punto de partida para replicar el ajuste sobre las 88.552 filas del almacén de estados #125/#137.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona la compuerta de CPU con el dato de 3,72x la cuota base para líneas de distractor que nombran un token gold del top-50 (R5), sin tabla comparativa de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repo ocupa 0,1 GB, pero el modelo base sobre el que se aplica la lente no se especifica.
-- GPU recomendadas: no disponible; el perfilado se realizó en NDIF, lo que sugiere ejecución en infraestructura remota.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documenta vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el artefacto es una lente de interpretabilidad de 0,1 GB y no un modelo de inferencia de texto.
+- GPU recomendadas: no disponible; el perfilado se realiza en NDIF.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el uso previsto es el perfilado en NDIF dentro del reto Looped Lens.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen en la información proporcionada otras lentes afín por visita comparables con parámetros, contexto y licencia declarados. La referencia más cercana es el resto de arms del desafío Looped Lens (P2-Q69b), pero no se detallan sus especificaciones.
+No disponible. La información proporcionada no incluye otros artefactos de lentes por visita comparables ni métricas para establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe usarse para generación, razonamiento ni tareas de producción.
-- La licencia no está declarada, por lo que no se puede confirmar el uso comercial.
-- El modelo base sobre el que opera la lente no se identifica en la información disponible.
-- Los resultados dependen de un state store concreto (#125/#137) y de una semilla fija (139); la reproducibilidad fuera de ese entorno no está garantizada.
-- El rebalanceo solo afecta a la arm (a); no se documenta si corrige el prior de distractor en otras arms.
-- Riesgo de sobreinterpretación: la lente mide nombrado de tokens gold, no capacidades del modelo subyacente.
-- No hay datos de sesgos, alucinación ni cobertura idiomática porque el artefacto no genera texto.
+- No es un modelo de lenguaje: no debe esperarse generación de texto, código ni razonamiento autónomo.
+- Sesgo conocido: la puerta CPU detectó un sesgo previo hacia distractores del mismo tipo (tokens gold del top-50 nombrados a 3,72x la línea base, R5); este brazo solo prueba si el reequilibrado lo elimina.
+- Riesgo de alucinación no aplicable en el sentido habitual, pero la decodificación depende de la cabeza del modelo base y de las etiquetas de las fuentes; las filas de trivia de dominio abierto usan la primera palabra de respuesta del propio modelo como etiqueta.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: la licencia del artefacto no está disponible; los datos de entrenamiento mezclan licencias CC0 1.0, MIT, CC BY 4.0, CC BY-SA 3.0, CC BY-SA 4.0 y Apache 2.0, lo que condiciona su reutilización.
+- Caveat para producción: el artefacto está empaquetado para perfilado en NDIF (P2-Q69b) y no se ha validado fuera de ese flujo; no se usó ninguna pregunta del reto para entrenar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/speediedan/looped-lens-20261211-balans
-- Referencia del desafío: interpretune/looped-lens-dynamics#178 (tarea P2-Q69b)
-- Perfilado: NDIF (no se proporciona URL directa)
+- Repositorio del reto: interpretune/looped-lens-dynamics, issue #178 (tarea P2-Q69b)
+- TwoHopFact (Yang, Gribovskaya, Kassner, Geva y Riedel, ACL 2024): arXiv:2402.16837
+- GSM8K (Cobbe et al.): arXiv:2110.14168
+- Hopping Too Late (Biran et al., EMNLP 2024): arXiv:2406.12775
+- LRE relations (Hernandez et al., 2023)
+- TriviaQA (Joshi et al., 2017)
+- Natural Questions open (Kwiatkowski et al., 2019; Lee et al., 2019)

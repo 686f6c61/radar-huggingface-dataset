@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "WindyTranslate/translate-ja-sv",
+  "slug": "windytranslate-translate-ja-sv",
+  "author": "WindyTranslate",
+  "url": "https://huggingface.co/WindyTranslate/translate-ja-sv",
+  "created_at": "2026-08-01T13:28:38.000Z",
+  "updated_at": "2026-12-23T05:28:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "base_model:Helsinki-NLP/opus-mt-ja-sv",
+    "base_model:finetune:Helsinki-NLP/opus-mt-ja-sv",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": 75814707,
+  "parameters_human": "75.8M",
+  "storage_bytes": 304911866,
+  "storage_human": "305 MB",
+  "context_length": null,
+  "base_model": "Helsinki-NLP/opus-mt-ja-sv",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Hot spring in Spanish | English to Spanish Translation ...",
+      "url": "https://www.spanishdict.com/translate/hot%20spring",
+      "snippet": "Translate Hot spring. See 3 authoritative translations of Hot spring in Spanish with example sentences and audio pronunciations."
+    },
+    {
+      "title": "Hot springs in Spanish | English to Spanish Translation ...",
+      "url": "https://www.spanishdict.com/translate/hot%20springs",
+      "snippet": "Translate Hot springs. See 3 authoritative translations of Hot springs in Spanish with example sentences and audio pronunciations."
+    }
+  ]
+}

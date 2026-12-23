@@ -2,107 +2,110 @@
 
 ## Resumen
 
-Vega Sonata 2.4 es un modelo de lenguaje de 9.400 millones de parametros (9,65B segun la model card) desarrollado por AIQLick, especializado en tareas de recursos humanos y reclutamiento en sueco e ingles. Parte de Qwen3.5-9B-Base mediante preentrenamiento continuado sobre texto de RRHH sueco e ingles y un pipeline de post-entrenamiento que culmina en dos rondas de aprendizaje por refuerzo con GRPO. El modelo razona antes de responder (modo thinking), utiliza herramientas y redacta llamadas a herramientas como propuestas que una persona debe aprobar, y esta disenado para integrarse como asistente dentro de software de RRHH.
+Vega Sonata 2.4 es un modelo de lenguaje de 9.650 millones de parámetros desarrollado por AIQLick, especializado en tareas de recursos humanos y reclutamiento en sueco e inglés. Deriva de Qwen3.5-9B-Base mediante preentrenamiento continuado sobre texto de RR. HH. (ofertas de empleo, CV, taxonomías, estatutos laborales suecos y actos de la UE) y varias fases de postentrenamiento con LoRA, culminando en dos rondas de aprendizaje por refuerzo GRPO sobre tareas evaluables por programa o modelo juez.
 
-La relevancia de esta version radica en su especializacion vertical: frente a modelos generalistas, Sonata 2.4 fue entrenado contra 74 herramientas de plataforma reales, con datos de anuncios de empleo, CVs, taxonomias, estatutos laborales suecos y actos de la UE sobre RRHH. Su licencia Apache-2.0 y su tamano (apto para una sola GPU de 80 GB en BF16) lo hacen desplegable en infraestructura moderada.
+El modelo emplea una arquitectura híbrida de atención (capas Gated DeltaNet y capas de atención completa), con torre de visión presente pero no entrenada en esta versión. Su modo de operación es "thinking first": razona antes de responder, y está entrenado contra 74 herramientas de plataforma cuyas llamadas se emiten como propuestas sujetas a aprobación humana. La versión 2.4 se publica bajo licencia Apache-2.0 con pesos en safetensors BF16 y una build cuantizada AWQ de 4 bits.
 
-No obstante, el propio autor advierte de limitaciones de evaluacion importantes: dos tercios de los prompts de la segunda ronda GRPO pertenecen a un benchmark interno retirado como test, y los benchmarks publicos IFEval e IFBench no se ejecutaron en esta release. La mejora reportada en la tasa de exito de tareas de entrenamiento es de 61,6% a 68,9%, con un intervalo de confianza del 95% de +3,5 a +10,5 puntos.
+Su relevancia radica en que es un ejemplo de ajuste de dominio estrecho y auditable: la model card documenta de forma inusualmente honesta las limitaciones de la evaluación (dos tercios de los prompts de la segunda ronda GRPO proceden de un benchmark interno retirado como test; IFEval e IFBench no se ejecutaron).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrida con atencion Gated DeltaNet y capas de atencion completa; torre de vision presente pero no entrenada en esta release |
-| Parametros totales | 9.409.813.744 (9,65B segun model card) |
+| Arquitectura | Transformer híbrido: capas Gated DeltaNet y capas de atención completa; torre de visión presente pero no entrenada |
+| Parametros totales | 9.409.813.744 (metadatos del Hub); la model card indica 9,65B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | prompts de hasta 40.960 tokens y respuestas de hasta 32.768 tokens en la segunda ronda GRPO; el ejemplo de vLLM sirve 32.768 |
-| Tipos de cuantizacion | BF16 (pesos publicados); build AWQ de 4 bits en repo separado (vega-sonata-2.4-awq) |
-| Idiomas soportados | sueco (sv), ingles (en) |
+| Longitud de contexto | La segunda ronda GRPO usó prompts de hasta 40.960 tokens y respuestas de hasta 32.768; el ejemplo de vLLM sirve 32.768 |
+| Tipos de cuantizacion | BF16 (pesos publicados); build AWQ de 4 bits en vega-sonata-2.4-awq |
+| Idiomas soportados | Sueco (sv) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16, shards), model.safetensors.index.json, tokenizer y chat template |
+| Formato de pesos | safetensors (shards BF16), model.safetensors.index.json, tokenizer y chat template |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3.5-9B-Base, una arquitectura hibrida que combina capas de atencion Gated DeltaNet (atencion lineal) con capas de atencion completa, e incluye una torre de vision que en esta release no fue entrenada. El pipeline de entrenamiento consta de cuatro fases documentadas: (1) preentrenamiento continuado con LoRA de rango 256 (fusionado) sobre 930.992 documentos (2,49 mil millones de caracteres) de anuncios de empleo, CVs y taxonomias en sueco e ingles, mas estatutos laborales suecos y actos de la UE sobre RRHH; (2) post-entrenamiento con LoRA de rango 256 sobre unas 296.000 filas con razonamiento en cada fila, incluyendo dialogos de agente simulados contra esquemas de herramientas reales, conocimiento de RRHH, planes de entrevista, redaccion, ranking e instrucciones, usando datos publicos (NVIDIA Nemotron-Agentic-v1, CC BY 4.0; Toucan, Apache-2.0) y modelos profesores de pesos abiertos (Qwen3.8-27B, gpt-oss-120b); (3) una pasada adicional (Sonata 2.1) de 1.075 pasos sobre 87.325 filas (170M tokens) de instruction following con verificadores IFEvalG de open-instruct, con tipos de restriccion de test nunca usados; (4) Sonata 2.2, una pasada de 3.295 pasos sobre 354.133 filas curadas (agente contra 74 herramientas, planificacion, atencion al cliente, documentos).
+El modelo parte de Qwen3.5-9B-Base, un transformer híbrido que combina capas Gated DeltaNet con capas de atención completa. El entrenamiento se organiza en cuatro fases documentadas:
 
-La version 2.4 anade dos rondas de GRPO de 127 y 105 pasos de optimizador sobre tareas calificadas por programa o modelo juez. La model card incluye una correccion respecto a la etiqueta original v2.4.0 sobre la calibracion del juez g4c; los pesos no cambian y la tarjeta corregida esta en la etiqueta v2.4.0-cardfix. El modo de operacion es thinking first: el modelo razona antes de responder.
+1. **Preentrenamiento continuado** de Qwen3.5-9B-Base (LoRA de rango 256, fusionada) sobre 930.992 documentos (2,49B de caracteres) de ofertas de empleo, CV y taxonomías en sueco e inglés, junto con estatutos laborales suecos y actos de la UE sobre RR. HH.
+2. **Postentrenamiento** (LoRA rango 256) sobre aproximadamente 296.000 filas con razonamiento en cada una: diálogos de agente con scripts y usuarios simulados contra esquemas de herramientas reales, conocimiento de RR. HH., planes de entrevista, redacción, ranking, seguimiento de instrucciones, uso de herramientas multiturno a partir de datos públicos (NVIDIA Nemotron-Agentic-v1, CC BY 4.0; Toucan, Apache-2.0) y matemáticas. Los modelos maestros fueron modelos de pesos abiertos (Qwen3.8-27B, gpt-oss-120b).
+3. **Sonata 2.1**: una pasada adicional (LoRA rango 256, tasa de aprendizaje 5e-5, 1.075 pasos, 8x A100 80 GB, 4,2 horas) sobre 87.325 filas (170M tokens) de seguimiento de instrucciones con formato IFBench e IFEval, filas con formato HR-Bench y filas de habilidad de entrevista. Los tipos de restricción de test nunca se usaron y se descartaron prompts que compartían una secuencia de 8 palabras con un prompt de test.
+4. **Sonata 2.2** (27 de noviembre de 2026): una pasada de 3.295 pasos desde los pesos 2.1 (LoRA rango 256 fusionada a escala 1; tasa de aprendizaje 1e-4 con decaimiento coseno hasta 1e-5; 8x H100) sobre un conjunto depurado de 354.133 filas de entrenamiento.
+
+La versión 2.4 añade dos rondas consecutivas de GRPO de 127 y 105 pasos de optimizador sobre tareas calificadas por programa o por modelo juez. La model card corrige una afirmación de la etiqueta original v2.4.0 sobre la calibración del juez g4c; los pesos no cambian y la tarjeta corregida está en la etiqueta v2.4.0-cardfix.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento previo a la respuesta (modo thinking), con presupuesto de pensamiento configurable en el servidor.
-- Uso de herramientas (tool calling / function calling): entrenado contra 74 herramientas de plataforma, escribe llamadas como propuestas para aprobacion humana; el formato de llamada es el de Qwen3.5.
-- Razonamiento multi-paso y comportamiento de agente en dialogos multi-turno con herramientas.
-- Redaccion y revision de texto de RRHH: anuncios de empleo, planes de entrevista, feedback a candidatos, mensajes bajo restricciones de formato y longitud.
-- Ranking de candidatos a partir de datos suministrados, con explicacion del orden.
-- Respuesta basada en documentos proporcionados en el contexto (grounded QA).
-- Seguimiento de instrucciones sobre formato y longitud (entrenado con datos con forma de IFEval e IFBench).
-- Capacidades matematicas basicas incluidas en el post-entrenamiento.
-- Multilinguee limitado a sueco e ingles.
-- Vision: la torre existe en la arquitectura pero no fue entrenada para esta release, por lo que no debe asumirse capacidad visual.
+- Generación de texto con razonamiento previo a la respuesta ("thinking first"), con presupuesto de pensamiento configurable en el servidor.
+- Uso de herramientas (tool calling) con el formato de llamadas de Qwen3.5, entrenado contra 74 herramientas de plataforma; las llamadas se emiten como propuestas para aprobación humana.
+- Seguimiento de instrucciones sobre formato y longitud, entrenado con filas de estilo IFBench e IFEval.
+- Redacción y revisión de texto de RR. HH.: ofertas de empleo, planes de entrevista, feedback a candidatos y mensajes bajo restricciones.
+- Explicación de rankings de candidatos a partir de datos suministrados.
+- Respuesta basada en documentos proporcionados (grounded QA).
+- Capacidades multilingües limitadas a sueco e inglés.
+- Modo conversacional multiturno con uso de herramientas en varios pasos.
+- Matemáticas (incluidas en los datos de postentrenamiento).
+- Capacidad de visión: la torre existe en la arquitectura, pero no está entrenada en esta versión.
 
 ## Casos de uso
 
-- Asistente de conocimiento de RRHH: responde preguntas sobre estatutos laborales suecos y actos de la UE sobre RRHH usando documentos suministrados en el contexto, con hasta 32.768 tokens de ventana para incluir normativa y politicas internas.
-- Redaccion de anuncios de empleo bajo restricciones: genera y reescribe ofertas cumpliendo requisitos de longitud, tono y formato, aprovechando el entrenamiento especifico en instruction following con verificadores IFEvalG.
-- Planificacion de entrevistas: produce planes con preguntas concretas (por ejemplo, seis preguntas para un jefe de almacen) razonando antes de responder, como muestra el ejemplo de la model card.
-- Feedback a candidatos: redacta y revisa comunicaciones sensibles con el candidato, tarea para la que fue entrenado con filas especificas de escritura de RRHH.
-- Ranking explicado de candidatos: ordena candidatos a partir de datos estructurados suministrados y justifica el orden; util en paneles de seleccion donde la decision final la toma una persona.
-- Agente dentro de software de RRHH con aprobacion humana: propone llamadas a las 74 herramientas de plataforma (por ejemplo, crear una vacante o agendar una entrevista) que un usuario debe aprobar antes de ejecutarse.
-- Atencion al cliente interna de RRHH: gestiona conversaciones multi-turno sobre politicas de personal en sueco o ingles, con contexto largo para historiales extensos.
-- Extraccion y respuesta sobre CVs y taxonomias: dado que el preentrenamiento continuado uso CVs y taxonomias, puede resumir y consultar estos documentos dentro de la ventana de contexto.
+- **Asistente de conocimiento de RR. HH. dentro de software de gestión de personal**: el modelo responde preguntas sobre normativa laboral sueca y actos de la UE gracias al preentrenamiento continuado sobre estatutos y textos legales, con la ventana de 32.768 tokens permitiendo incluir documentación extensa en el contexto.
+- **Redacción de ofertas de empleo bajo restricciones**: genera y reescribe anuncios respetando límites de longitud y formato, aprovechando el entrenamiento específico en seguimiento de instrucciones con verificadores IFEval.
+- **Planificación de entrevistas**: produce planes con un número fijo de preguntas (por ejemplo, seis preguntas para un jefe de almacén) combinando el modo de razonamiento previo con el conocimiento de dominio.
+- **Ranking y explicación de candidatos**: ordena candidatos a partir de datos suministrados y justifica la ordenación; útil en herramientas de selección donde la decisión final recae en una persona.
+- **Generación de feedback a candidatos**: redacta comunicaciones personalizadas a partir de notas de entrevista, con control de tono y longitud.
+- **Agente con aprobación humana en flujos de RR. HH.**: emite llamadas a herramientas (crear vacante, programar entrevista, actualizar estado de candidato) como propuestas que un reclutador aprueba antes de ejecutarse, lo que reduce el riesgo de acciones no supervisadas.
+- **Respuesta sobre documentos internos**: contesta preguntas a partir de políticas de empresa o convenios aportados en el contexto, con la advertencia de validar identificadores largos copiados de resultados de herramientas.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Notas |
-|---|---|---|
-| Tasa de exito en familias de tareas de entrenamiento (prompts nuevos) | 61,6% a 68,9% entre la primera y las ultimas tres generaciones de la segunda ronda GRPO | Aproximadamente +7 puntos tras corregir por dificultad; intervalo del 95% de +3,5 a +10,5 |
-| Benchmark interno (primera ronda GRPO) | 22 de 50 partes de tarea claramente superiores, 2 claramente inferiores (ranking de candidatos, ~9 puntos), sin cambio claro en el indice HR de seis carriles | El ranking de candidatos no se volvio a medir |
-| IFEval | no ejecutado en esta release | No usado para entrenamiento |
-| IFBench | no ejecutado en esta release | No usado para entrenamiento |
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta versión. Los únicos datos de rendimiento disponibles son internos:
 
-No se han publicado resultados de benchmarks publicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor senala que dos tercios de los prompts de la segunda ronda GRPO (2.105 de 3.150) pertenecen a un benchmark interno retirado como test para este modelo, por lo que ese benchmark no puede medirlo.
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Tasa de acierto en prompts nuevos de las familias de tarea de entrenamiento | 61,6% -> 68,9% | Entre la primera y las tres últimas generaciones de la segunda ronda GRPO; aproximadamente +7 puntos corregidos por dificultad (intervalo del 95%: +3,5 a +10,5) |
+| Benchmark interno tras la primera ronda GRPO | 22 de 50 partes de tarea claramente superiores, 2 claramente inferiores | El ranking de candidatos bajó unos 9 puntos y no se volvió a medir |
+| Índice HR de seis carriles (benchmark interno) | Sin cambio claro | Tras la primera ronda GRPO |
+| IFEval / IFBench | No ejecutados en esta versión | No se usaron para entrenamiento |
+
+Advertencia de la propia model card: dos tercios de los prompts de la segunda ronda GRPO (2.105 de 3.150) son ítems del benchmark interno, retirado como test para este modelo, por lo que ese benchmark no puede medirlo.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 18,8 GB solo para pesos; con cache KV para 32.768 tokens de contexto y overhead de runtime, se recomienda una GPU de 40-80 GB para servicio comodo.
-- Build AWQ de 4 bits disponible en repo separado (vega-sonata-2.4-awq), que reduce el peso de pesos a unos 5-6 GB y permite inferencia en GPUs consumer de 12-16 GB, con perdida de calidad no cuantificada en la informacion disponible.
-- GPUs recomendadas: A100 80 GB y H100 (usadas en el entrenamiento: 8x A100 80 GB para Sonata 2.1 y 8x H100 para 2.2); para inferencia, una sola A100 80 GB o H100 es suficiente en BF16.
-- GPU consumer: en BF16 no cabe comodamente en RTX 4090 (24 GB) con contexto largo; en AWQ 4 bits es viable en RTX 4090, RTX 3090 y similares con contexto reducido.
-- Despliegue: transformers (ejemplo oficial con dtype bfloat16 y device_map auto) y vLLM 0.28 o superior (`vllm serve aiqlick-ab/vega-sonata-2.4 --max-model-len 32768`). No se documentan integraciones con llama.cpp, Ollama ni TGI en la informacion disponible.
-- Parametros de muestreo recomendados por el autor: temperature 0.6, top_p 0.95, top_k 20.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM estimada en BF16**: aproximadamente 19 GB solo para pesos (9,41B parámetros x 2 bytes), más caché KV y activaciones; en la práctica se recomienda una GPU de 24 GB o más para contexto moderado y 40-80 GB para contextos largos de hasta 32.768 tokens.
+- **Build AWQ de 4 bits**: reduce los pesos a aproximadamente 5-6 GB, lo que permite inferencia en GPUs de consumo de 8-12 GB con contexto limitado.
+- **GPU recomendadas**: el entrenamiento se realizó en 8x A100 80 GB (fase 2.1) y 8x H100 (fase 2.2). Para inferencia, A100 80 GB o H100 para contextos largos y despliegue en producción; RTX 4090 (24 GB) es viable en BF16 con contexto moderado o en AWQ con contexto amplio.
+- **Opciones de despliegue**: vLLM 0.28 o superior (`vllm serve aiqlick-ab/vega-sonata-2.4 --max-model-len 32768`), transformers con `device_map="auto"` y `dtype="bfloat16"`. No se documentan recetas para llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
+- **Parámetros de muestreo recomendados**: temperatura 0,6, top_p 0,95, top_k 20; conviene reservar margen para el razonamiento y aplicar un presupuesto de pensamiento en el servidor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Vega Sonata 2.4 | 9,4B | 32.768 en servicio (hasta 40.960 en entrenamiento) | Apache-2.0 | RRHH y reclutamiento, sueco e ingles, agente con herramientas | Hugging Face, transformers y vLLM |
-| Qwen3.5-9B-Base (modelo base) | ~9B | no disponible en la informacion | Apache-2.0 | Base generalista multilingue | Hugging Face |
-| Qwen3.8-27B (profesor citado) | ~27B | no disponible en la informacion | no disponible en la informacion | Generalista, usado como profesor | no disponible en la informacion |
-| gpt-oss-120b (profesor citado) | ~120B | no disponible en la informacion | no disponible en la informacion | Generalista de pesos abiertos, usado como profesor | no disponible en la informacion |
+| Vega Sonata 2.4 | 9,41B (9,65B segun model card) | Hasta 40.960 en entrenamiento; 32.768 servidos | sv, en | Apache-2.0 | RR. HH. y reclutamiento, agente con herramientas |
+| Qwen3.5-9B-Base (modelo base) | 9B | no disponible | multilingüe | Apache-2.0 | Base generalista sin ajuste de dominio |
+| vega-sonata-base-2.0 (misma familia) | 9B | no disponible | sv, en | Apache-2.0 | Preentrenamiento continuado en RR. HH., sin postentrenamiento |
+| vega-sonata-2.4-awq (misma familia) | 9,41B en 4 bits | 32.768 | sv, en | Apache-2.0 | Misma versión cuantizada para menor VRAM |
 
-No se dispone de comparativas de rendimiento con alternativas especializadas en RRHH en la informacion proporcionada.
+No se dispone de comparativas publicadas frente a otros modelos de dominio HR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluacion incompleta: IFEval e IFBench no se ejecutaron en esta release; el benchmark interno usado en la segunda ronda GRPO fue retirado como test, por lo que no puede medir el modelo.
-- El modelo no fue probado para extraccion de datos de entrenamiento (training-data extraction).
-- Los modos de fallo del modelo de partida listados en la model card no se volvieron a medir en esta version.
-- Riesgo de alucinacion en respuestas de conocimiento de RRHH y en la explicacion de rankings; el modo thinking no elimina este riesgo.
-- Identificadores: el modelo copia identificadores largos de resultados de herramientas y a veces se equivoca en alguno; hay que validarlos antes de usarlos.
-- Ambito limitado a sueco e ingles; no soporta otros idiomas de forma fiable.
-- Fuera de alcance segun el autor: decisiones automatizadas sobre personas, asesoramiento legal o medico, y chat publico sin supervision.
-- Las llamadas a herramientas son propuestas que requieren aprobacion humana; no debe desplegarse con ejecucion automatica sin validacion.
-- Licencia Apache-2.0 permite uso comercial, pero los pesos derivan de Qwen3.5 (Apache-2.0) y hay una nota sobre modelos profesores en la seccion de datos de entrenamiento de la model card que conviene revisar.
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre anuncios de empleo, CVs y normativa sueca, puede heredar sesgos de esos corpus.
-- Requiere reservar presupuesto de pensamiento en el servidor; sin el, el modo thinking puede consumir tokens de forma descontrolada.
+- **Evaluación incompleta**: IFEval e IFBench no se ejecutaron en esta versión; el benchmark interno se retiró como test porque dos tercios de los prompts de la segunda ronda GRPO proceden de él.
+- **Regresión no remedida**: el ranking de candidatos bajó aproximadamente 9 puntos tras la primera ronda GRPO y no se volvió a medir.
+- **Extracción de datos de entrenamiento**: el modelo no se probó para extracción de datos de entrenamiento.
+- **Modos de fallo heredados**: los modos de fallo del modelo de partida listados en la model card original no se volvieron a medir.
+- **Identificadores largos**: el modelo copia identificadores largos de resultados de herramientas y a veces comete errores; es obligatorio validarlos antes de usarlos.
+- **Alcance restringido**: fuera de alcance el uso en decisiones automatizadas sobre personas, asesoramiento legal o médico, idiomas distintos de sueco e inglés, y chat público sin supervisión.
+- **Visión no entrenada**: la torre de visión está presente en la arquitectura pero no se entrenó para esta versión.
+- **Sesgos**: no se documentan análisis de sesgo en la información disponible.
+- **Riesgo de alucinación**: no cuantificado en la model card; el modo de razonamiento previo no elimina el riesgo en tareas de conocimiento normativo.
+- **Licencia**: Apache-2.0 permite uso comercial, pero los pesos derivan de Qwen3.5 (Apache-2.0); la model card remite a una nota sobre modelos maestros en la sección de datos de entrenamiento, no incluida en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aiqlick-ab/vega-sonata-2.4
 - Build AWQ de 4 bits: https://huggingface.co/aiqlick-ab/vega-sonata-2.4-awq
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B-Base
-- Dataset NVIDIA Nemotron-Agentic-v1 (CC BY 4.0): no disponible enlace directo en la informacion
-- Dataset Toucan (Apache-2.0): no disponible enlace directo en la informacion
-- Verificadores IFEvalG de open-instruct: no disponible enlace directo en la informacion
-- vLLM 0.28 o superior: no disponible enlace directo en la informacion
+- Modelo base de preentrenamiento continuado: https://huggingface.co/aiqlick-ab/vega-sonata-base-2.0
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-9B-Base
+- Dataset NVIDIA Nemotron-Agentic-v1 (mencionado en entrenamiento): CC BY 4.0, sin URL en la información proporcionada
+- Dataset Toucan (mencionado en entrenamiento): Apache-2.0, sin URL en la información proporcionada

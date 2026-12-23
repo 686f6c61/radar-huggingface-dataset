@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "subtitleking/eek-whisper-turbo-ro-en-onnx · Hugging Face",
-      "url": "https://huggingface.co/subtitleking/eek-whisper-turbo-ro-en-onnx",
-      "snippet": "subtitleking / eek-whisper-turbo-ro-en-onnx Like 0 Follow subtitleking 1 Model card FilesFiles and versions xet Community Copy to bucket No model card Downloads last month -"
-    },
-    {
-      "title": "subtitleking/ivrit-whisper-large-v3-turbo-onnx · Hugging Face",
-      "url": "https://huggingface.co/subtitleking/ivrit-whisper-large-v3-turbo-onnx",
-      "snippet": "Hebrew speech recognition (default), Whisper large-v3-turbo fine-tuned by ivrit.ai, converted to ONNX for in-browser inference with Transformers.js on WebGPU (used by SubtitleKing). All credit for the model goes to ivrit.ai; please cite their work. This repository only changes the file format ..."
-    }
-  ]
+  "sources": []
 }

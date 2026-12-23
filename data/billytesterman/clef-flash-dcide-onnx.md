@@ -2,94 +2,95 @@
 
 ## Resumen
 
-clef-flash-dcide-ONNX es una exportación cuantizada a ONNX del modelo Cloudflare/clef-flash, un modelo de decisión basado en un backbone Qwen3.5 de 9.000 millones de parámetros con una cabeza de esquema conjunta (joint schema head). Lo publica el usuario billytesterman y está pensado para su uso con dcide, una herramienta que consume grafos ONNX Runtime con operadores contrib `com.microsoft`.
+clef-flash-dcide-ONNX es una exportación cuantizada a ONNX Runtime del modelo Cloudflare/clef-flash, publicada por el usuario billytesterman. Se trata de un modelo de decisión multimodal construido sobre un backbone Qwen3.5 de 9B de parámetros con una cabeza de esquema conjunta (joint schema head), capaz de procesar texto, JSON, imágenes y vídeo. Su propósito es responder preguntas de tipo test, elección múltiple o puntuación sobre opciones, devolviendo logits por opción en lugar de texto libre.
 
-El modelo no genera texto libre: recibe preguntas y opciones serializadas como tensores y devuelve un logit por opción, de modo que la respuesta a cada pregunta es el softmax de los logits de sus opciones. Esta orientación a decisión estructurada lo hace adecuado para tareas de selección entre alternativas (tipo test, puntuación o elección) en lugar de para chat o generación abierta.
+El repositorio contiene dos grafos ONNX: el backbone junto con la cabeza de decisión, cuantizado en 4 y 8 bits mediante `MatMulNBits`, y el codificador visual en fp16. El objetivo de esta exportación es ejecutar el modelo en CPU con ONNX Runtime y las ops contribuidas de Microsoft, sin necesidad de GPU, mediante la herramienta dcide. El repositorio ocupa 11,6 GB y la licencia es Apache-2.0, heredada del modelo base.
 
-La relevancia práctica de esta variante está en la cuantización: el grafo original en fp32 se reescribe con matrices `MatMulNBits` (bloque de 32, asimétrico, nivel de precisión 4), con 4 bits en las proyecciones gate y up del MLP y 8 bits en el resto de proyecciones, manteniendo embeddings, LM head, normas, convoluciones cortas y la cabeza de esquema en bf16. Según el autor, el desplazamiento máximo de probabilidad frente al grafo fp32 es de 0,017 sin cambios en las respuestas, y el tiempo por petición baja a unos 5 s en CPU de escritorio frente a 6-17 s del fp32.
+Su relevancia radica en que demuestra una ruta de despliegue en CPU para un modelo multimodal de 9B con posicionamiento rotatorio 3D (mrope) compatible con Qwen3.5, con una precisión verificada frente al modelo PyTorch original (desplazamiento máximo de probabilidad de 0,017 y ninguna respuesta alterada en el conjunto de referencia).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone Qwen3.5 (9B) y cabeza de esquema conjunta (joint schema head); incluye proyecciones de atención lineal y convoluciones cortas |
+| Arquitectura | Transformer Qwen3.5 con atención lineal (linear attention) y cabeza de esquema conjunta (joint schema head) |
 | Parametros totales | 9B (backbone Qwen3.5) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la entrada `input_ids` es [1, seq] con padding a múltiplo de 64) |
-| Tipos de cuantizacion | 4 bits (gate y up del MLP), 8 bits (down del MLP, proyecciones de atención y atención lineal), bf16 (embeddings, LM head, normas, convoluciones cortas y cabeza de esquema); `MatMulNBits` bloque 32 asimétrico, accuracy level 4 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits (proyecciones gate y up del MLP), 8 bits (down del MLP, proyecciones de atención y atención lineal), bf16 (embeddings, LM head, normas, convoluciones cortas y cabeza de esquema); codificador visual en fp16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (ONNX Runtime, operadores contrib `com.microsoft`) |
+| Formato de pesos | ONNX (onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Cloudflare/clef-flash: un backbone Qwen3.5 de 9B parámetros acompañado de una cabeza de esquema conjunta que produce logits por opción. El grafo ONNX parte de la exportación fp32 de ollaya-dev/clef en el commit `17f0b0ad64efb65d273590632833508766b2aae6`, cuyos autores la validaron frente al modelo PyTorch de Cloudflare con una diferencia máxima de 4,3e-5. Sobre ese grafo, el repositorio reescribe las matrices del backbone como `MatMulNBits` con cuantización asimétrica por bloques de 32 y nivel de precisión 4.
+El modelo base clef-flash es un backbone Qwen3.5 de 9B con atención lineal y una cabeza de esquema conjunta que consume peticiones serializadas por `encode_record` (de `joint_schema_model.py` de Cloudflare). Cada petición incluye `input_ids`, `token_positions`, `position_ids` en 3D (posiciones rotatorias de Qwen3.5 según `get_rope_index`, intercaladas sobre `mrope_section`), `vision_features` para los placeholders de imagen y vídeo, y los spans de preguntas y opciones. La salida son logits por opción; la respuesta de una pregunta es el softmax de los logits de sus opciones.
 
-La interfaz de entrada es específica de tareas de decisión: `input_ids` ([1, seq], con padding de 248044 a múltiplo de 64), `token_positions`, `question_spans`, `question_types` (0 para noul, 1 para choice, 2 para score), `option_spans` y `option_question`. La salida es `logits`, uno por opción. Las peticiones se serializan con `encode_record` de `joint_schema_model.py` de Cloudflare. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Esta exportación parte del grafo fp32 de ollaya-dev/clef (commit `17f0b0ad64efb65d273590632833508766b2aae6`), que sus autores ajustaron al modelo PyTorch de Cloudflare con una diferencia de 4,3e-5. Sobre ese grafo se reescriben las matrices del backbone como `MatMulNBits` (bloque 32, asimétrico, nivel de precisión 4) y se adapta la lectura de medios al formato de Qwen3.5: los ángulos rotatorios provienen de posiciones 3D y las filas del codificador visual sustituyen a los embeddings de los placeholders de imagen y vídeo. Para texto puro, las tres posiciones coinciden, de modo que las respuestas de texto se mantienen idénticas al original (dentro de 1e-7). Los scripts de exportación son `internal/tools/quantize/export_clef_flash.py` y `export_qwen35_vision.py` en dcide. No se dispone de datos sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Decisión estructurada entre opciones: devuelve un logit por opción y la respuesta es el softmax de los logits de la pregunta correspondiente.
-- Soporte de tres tipos de pregunta: noul (0), choice (1) y score (2).
-- Procesamiento por lotes de varias preguntas y opciones en una misma petición mediante los tensores `question_spans`, `option_spans` y `option_question`.
-- Ejecución en ONNX Runtime con operadores contrib `com.microsoft`, lo que permite despliegue en CPU y en entornos con ONNX Runtime.
-- No se documentan capacidades de generación de texto libre, tool calling, agentes, visión, audio ni modo de razonamiento extendido; la model card describe exclusivamente la tarea de decisión.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de decisiones sobre opciones: preguntas de tipo nulo (0), elección múltiple (1) y puntuación (2), devolviendo logits por opción.
+- Procesamiento multimodal: texto, JSON, imágenes y vídeo (el codificador visual procesa parches de 16 píxeles y devuelve características de 4096 dimensiones; para vídeo se invoca por pares de fotogramas y se concatenan las filas).
+- Posicionamiento rotatorio 3D compatible con Qwen3.5 (mrope), con `position_ids` de forma [3, seq].
+- Serialización de peticiones token a token equivalente a `encode_record`, incluyendo píxeles y posiciones 3D de cada imagen y par de fotogramas.
+- Ejecución en CPU mediante ONNX Runtime con las ops contribuidas `com.microsoft`.
+- No se documenta soporte de tool calling, agentes, modo thinking ni capacidades multilingües específicas.
 
 ## Casos de uso
 
-- Evaluación automática de exámenes tipo test: el modelo recibe el enunciado y las opciones como tensores (`question_spans` y `option_spans`) y devuelve logits por opción; el softmax permite obtener la alternativa más probable y una confianza calibrada.
-- Puntuación de respuestas candidatas: con `question_types` en modo score (2), se pueden ordenar múltiples respuestas generadas por otro sistema y seleccionar la mejor sin necesidad de un juez generativo adicional.
-- Enrutado de decisiones en pipelines: dado un conjunto de acciones o etiquetas, el modelo elige la opción más probable, lo que sirve para clasificación multi-etiqueta o selección de herramienta cuando las opciones se conocen de antemano.
-- Despliegue en CPU sin GPU: al estar en ONNX Runtime y cuantizado, se ejecuta en CPU de escritorio con unos 5 s por petición, adecuado para entornos sin acelerador o para procesos por lotes.
-- Integración en dcide: el repositorio está construido específicamente para esta herramienta, que verifica que la serialización de peticiones coincide token a token con `encode_record`.
-- Sistemas de anotación y validación de datos: el modelo puede asignar una etiqueta entre opciones predefinidas a registros de un conjunto, con la ventaja de que la salida es directamente comparable con anotaciones humanas.
-- Servicio de decisión de bajo coste en producción: la reducción de 6-17 s a unos 5 s por petición frente al grafo fp32 mejora el throughput en despliegues con CPU y permite procesar más peticiones por nodo.
+- Evaluación automática de cuestionarios: el modelo recibe preguntas con opciones y devuelve logits por opción, permitiendo elegir la respuesta de mayor probabilidad en exámenes o encuestas sin generar texto libre.
+- Clasificación de imágenes con justificación estructurada: el codificador visual sustituye los placeholders de imagen y la cabeza de esquema puntúa opciones sobre el contenido visual, útil para etiquetado o control de calidad en línea de producción.
+- Análisis de vídeo en CPU: con clips de pocos fotogramas (el conjunto de referencia incluye un clip de 8 fotogramas), se pueden responder preguntas sobre secuencias de vídeo sin GPU.
+- Despliegue en entornos sin GPU: al ejecutarse en ONNX Runtime con ops contribuidas, encaja en servidores de CPU o estaciones de trabajo modestas, con latencias de 2 a 5 s para unos cientos de tokens y unos 23 s para una imagen de 1600 tokens.
+- Validación de pipelines de decisión: la equivalencia token a token con `encode_record` permite usar este repositorio como referencia para verificar que una implementación propia serializa peticiones correctamente.
+- Integración en aplicaciones de escritorio o edge: el formato ONNX y la cuantización 4/8 bits reducen el coste de memoria frente al modelo fp32, facilitando su inclusión en herramientas locales de decisión.
+- Procesamiento de documentos con imagen y texto (formularios, capturas): combinando `question_spans` y `option_spans` se pueden puntuar opciones extraídas de un documento escaneado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la fidelidad frente al grafo fp32 de referencia:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí reporta métricas de fidelidad frente al modelo PyTorch de Cloudflare en fp32, sobre el conjunto `internal/d1/testdata/reference_clef.json` (tres peticiones de texto, cinco con imágenes y un clip de 8 fotogramas):
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Desplazamiento maximo de probabilidad frente a fp32 | 0,017 |
-| Respuestas modificadas | 0 |
-| Tiempo por peticion (CPU de escritorio) | ~5 s |
-| Tiempo por peticion del grafo fp32 | 6-17 s |
+| Similitud coseno del codificador visual frente a la torre PyTorch | 0,99993 o mejor |
+| Grafo fp32 de Ollaya reescrito, con características de la torre PyTorch | Idéntico hasta 4 decimales |
+| Grafos de este repositorio juntos | Desplazamiento máximo de probabilidad 0,017; ninguna respuesta cambió |
+| Latencia en CPU de escritorio | 2-5 s para unos cientos de tokens; ~23 s para una imagen de 1600 tokens |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 10,7 GB, pero la model card no desglosa el tamaño del grafo cuantizado ni la memoria de inferencia; no disponible.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Ejecución en GPU de consumo: no se indica; el autor reporta tiempos en CPU de escritorio, lo que sugiere que el objetivo principal es CPU.
-- Opciones de despliegue: ONNX Runtime con los operadores contrib `com.microsoft`; el modelo está pensado para dcide. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 5 s por petición en CPU de escritorio, frente a 6-17 s del grafo fp32.
+- VRAM estimada: no disponible de forma explícita; el repositorio pesa 11,6 GB en disco. El modelo está pensado para ejecución en CPU con ONNX Runtime, por lo que no requiere VRAM dedicada.
+- GPU recomendadas: no disponibles; el caso de uso documentado es CPU de escritorio.
+- Cabe en GPU de consumo: no disponible (el formato ONNX con ops `com.microsoft` está orientado a CPU; no se documenta ejecución en GPU).
+- Opciones de despliegue: ONNX Runtime con ops contribuidas `com.microsoft`, y la herramienta dcide (https://github.com/xen0bit/dcide). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2-5 s por petición de unos cientos de tokens y ~23 s para una imagen de 1600 tokens en CPU de escritorio; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| billytesterman/clef-flash-dcide-ONNX | 9B (backbone Qwen3.5) | no disponible | ONNX cuantizado (4/8 bits + bf16) | Apache-2.0 | Variante cuantizada para dcide y ONNX Runtime |
-| Cloudflare/clef-flash | 9B (backbone Qwen3.5) | no disponible | PyTorch | Apache-2.0 | Modelo base original con cabeza de esquema conjunta |
-| ollaya-dev/clef | 9B (backbone Qwen3.5) | no disponible | ONNX fp32 | no disponible | Exportación fp32 de clef-flash; referencia de precisión |
+No se dispone de datos de rendimiento de modelos comparables en la información proporcionada. Como referencias de la misma familia o propósito:
 
-No se dispone de datos de rendimiento comparativo entre estas variantes más allá de la fidelidad y los tiempos de inferencia reportados.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| billytesterman/clef-flash-dcide-ONNX | 9B (backbone Qwen3.5) | no disponible | Apache-2.0 | ONNX cuantizado 4/8 bits | Exportación para CPU con dcide |
+| Cloudflare/clef-flash | 9B (backbone Qwen3.5) | no disponible | Apache-2.0 | PyTorch | Modelo base original |
+| ollaya-dev/clef | 9B (backbone Qwen3.5) | no disponible | no disponible | ONNX fp32 | Exportación fp32 de referencia |
+
+No se conocen resultados de benchmarks comparativos entre estos modelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en decisión estructurada; no es un modelo de chat ni de generación de texto libre, por lo que no debe emplearse fuera de ese esquema de entradas y salidas.
-- La cuantización introduce un desplazamiento de probabilidad de hasta 0,017 frente al grafo fp32; en casos límite con opciones muy próximas en probabilidad, la elección podría variar respecto al modelo original.
-- El padding de `input_ids` con el token 248044 a múltiplo de 64 es un requisito de la interfaz; un preprocesado incorrecto invalida las salidas.
-- La serialización de peticiones debe coincidir token a token con `encode_record` de `joint_schema_model.py`; dcide lo verifica, pero otras integraciones deben replicarlo.
-- Requiere ONNX Runtime con los operadores contrib `com.microsoft`; entornos sin esa extensión no podrán cargar el grafo.
-- Idiomas soportados no disponibles: no se puede asumir cobertura multilingüe.
-- Licencia Apache-2.0: permite uso comercial, pero se mantiene la `LICENSE` de Cloudflare y conviene revisar las condiciones del modelo base.
-- El repositorio tiene 0 descargas y 0 likes y se creó en diciembre de 2026; no hay evidencia de uso en producción ni de validación externa.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al tratarse de una tarea de selección entre opciones, el riesgo se manifiesta como elección incorrecta más que como texto inventado.
+- Es un modelo de decisión sobre opciones, no un generador de texto libre: la salida son logits por opción y la petición debe serializarse con el formato de `encode_record`.
+- Requiere ONNX Runtime con las ops contribuidas `com.microsoft`; no funciona en runtimes ONNX que no las incluyan.
+- La cuantización introduce un desplazamiento máximo de probabilidad de 0,017 frente al modelo fp32; aunque ninguna respuesta cambió en el conjunto de referencia, en casos límite podría alterar decisiones.
+- El repositorio tiene solo 13 descargas y 0 likes, y fue creado y actualizado en diciembre de 2026: es una exportación reciente y poco validada por la comunidad.
+- No se documentan idiomas soportados, sesgos conocidos ni riesgos de alucinación específicos.
+- La licencia Apache-2.0 permite uso comercial, pero el archivo LICENSE corresponde a Cloudflare y conviene verificar las condiciones del modelo base.
+- El contexto máximo no está documentado; las latencias crecen con la longitud (unos 23 s para 1600 tokens de imagen en CPU).
+- No se documenta soporte de tool calling, agentes ni modo thinking.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/billytesterman/clef-flash-dcide-ONNX
 - Modelo base: https://huggingface.co/Cloudflare/clef-flash
 - Exportación fp32 de referencia: https://huggingface.co/ollaya-dev/clef
-- Repositorio dcide: https://github.com/xen0bit/dcide
+- Herramienta dcide: https://github.com/xen0bit/dcide

@@ -2,95 +2,92 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-32B-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo DeepSeek-R1-Distill-Qwen-32B, publicada por Outlier-Ai para su ejecución local en Apple Silicon. El modelo original, desarrollado por DeepSeek, es un destilado de razonamiento de la familia R1 que parte de la base Qwen2 de 32 000 millones de parámetros y ha sido entrenado para generar cadenas de pensamiento (chain-of-thought) antes de responder. Esta versión no altera los pesos originales: solo cambia el formato en disco a safetensors MLX 4-bit (group size 64, simétrico) y empaqueta tokenizer y plantilla de chat para su uso con `mlx-lm` 0.31.x.
+DeepSeek-R1-Distill-Qwen-32B-MLX-4bit es una conversion a formato MLX de 4 bits del modelo DeepSeek-R1-Distill-Qwen-32B, publicada por Outlier-Ai. El modelo base, desarrollado por DeepSeek, es un destilado de razonamiento de la familia R1 sobre la arquitectura Qwen2, orientado a tareas de pensamiento en cadena, matematicas y codigo. Esta version repackea los pesos originales para su ejecucion local en Apple Silicon mediante MLX.
 
-La relevancia de esta conversión reside en que permite ejecutar un modelo de razonamiento de 32B en Macs con chip de la serie M, sin conexión a la nube y sin claves de API, manteniendo la licencia MIT del modelo base. Con 32 763 876 352 parámetros y un repositorio de 18,4 GB, el modelo está orientado a entornos de borde (edge AI) donde la privacidad y el coste cero por token son prioritarios. El contexto nativo del modelo base es de 131 072 tokens, aunque la model card de esta conversión no lo documenta explícitamente.
-
-La ficha se centra en la conversión MLX 4-bit publicada por Outlier-Ai, que hereda las capacidades del modelo original: razonamiento multi-paso, matemáticas, generación de código y soporte multilingüe en diez idiomas, con etiquetas think para delimitar el razonamiento interno. No se han publicado resultados de benchmarks propios de esta conversión en la información disponible; las cifras que aparecen en la model card remiten a la página de benchmarks de Outlier, no incluidas aquí.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de razonamiento de 32B en hardware de Apple (M1 a M4, MacBook, Mac mini, Mac Studio) sin conexion a la nube, con cuantizacion de 4 bits y compatibilidad con `mlx-lm`. El repositorio ocupa 18,4 GB y conserva la licencia MIT del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2), destilado de razonamiento DeepSeek-R1 |
-| Parametros totales | 32 763 876 352 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card de esta conversión (el modelo base declara 131 072 tokens) |
-| Tipos de cuantizacion | MLX 4-bit, group size 64, simétrica |
+| Arquitectura | Qwen2 (transformer decoder-only) |
+| Parametros totales | 32B (segun el nombre del modelo base; no verificado en esta ficha) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4-bit MLX, grupo de tamano 64, simetrica |
 | Idiomas soportados | en, zh, fr, es, pt, de, ru, ja, ko, ar |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX 4-bit), `config.json`, tokenizer, `chat_template.jinja` |
+| Formato de pesos | safetensors (MLX 4-bit), con config.json, tokenizer y chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder-only de la familia Qwen2, con 32 763 876 352 parámetros. El modelo original DeepSeek-R1-Distill-Qwen-32B se obtiene por destilación de las capacidades de razonamiento de DeepSeek-R1 sobre la base Qwen2-32B: el entrenamiento del destilado enseña al modelo a producir cadenas de pensamiento largas antes de la respuesta final, delimitadas por etiquetas think, y a mantener ese comportamiento en tareas de matemáticas, lógica y código. La model card de esta conversión no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo base, no incluida en la información proporcionada.
+El modelo base es DeepSeek-R1-Distill-Qwen-32B, un destilado de la familia DeepSeek-R1 sobre la arquitectura Qwen2 (transformer decoder-only). El proceso de destilacion transfiere las capacidades de razonamiento del modelo R1 original a una arquitectura Qwen2 de 32B parametros. La model card de esta conversion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación de esta publicación concreta es exclusivamente de formato: la cuantización MLX 4-bit con group size 64 y simetría reduce el peso en disco a 18,4 GB y permite cargar el modelo con `mlx-lm` en Apple Silicon aprovechando Metal. No se modifican pesos, tokenizer ni plantilla de chat más allá del repaquetado, y la licencia MIT del modelo base se preserva. No se documentan técnicas adicionales como decodificación especulativa, atención lineal o híbridos SSM en la información disponible.
+La innovacion tecnica de esta publicacion concreta es el formato: conversion a MLX 4-bit con safetensors, grupo de cuantizacion de 64 y simetria, compatible con `mlx-lm` 0.31.x. El objetivo es ejecutar el modelo en Apple Silicon con Metal, sin dependencia de la nube. La model card indica que solo se ha cambiado el formato en disco y que los pesos y la licencia son los originales.
 
 ## Capacidades
 
-- Generación de texto con razonamiento explícito: produce cadenas de pensamiento antes de la respuesta final, delimitadas por etiquetas think, adecuadas para problemas de lógica, matemáticas y planificación.
-- Razonamiento matemático y resolución de problemas verbales: los ejemplos de la model card incluyen problemas de máquinas y widgets, grids de lógica y problemas de encuentro de trenes.
-- Generación de código: el modelo base está entrenado para tareas de programación, aunque la model card de esta conversión no aporta métricas específicas.
-- Soporte de function calling / tool calling: incluido en las etiquetas del repositorio (`function-calling`), lo que permite integrarlo en pipelines con herramientas externas.
-- Conversación multi-turno: pipeline `text-generation` con plantilla de chat (`chat_template.jinja`) y etiquetas `chat` y `conversational`.
-- Capacidades multilingües: diez idiomas declarados (inglés, chino, francés, español, portugués, alemán, ruso, japonés, coreano y árabe).
-- Ejecución local y offline: etiquetas `no-cloud`, `offline`, `on-device` y `private`, orientadas a uso sin conexión en macOS.
-- Compatibilidad con `mlx-lm` 0.31.x y con la app Outlier para Mac, que puede cargar esta conversión desde su selector de modelos.
+- Generacion de texto y razonamiento con pensamiento en cadena (etiquetas think), segun los tags de la model card.
+- Razonamiento matematico y resolucion de problemas logicos (los ejemplos de widget incluyen problemas de logica y de palabras).
+- Generacion de codigo, implicita en el modelo base y en los tags de la familia R1.
+- Soporte de function calling y tool calling, segun los tags del repositorio.
+- Capacidades conversacionales multi-turno (tags chat y conversational).
+- Multilingue: 10 idiomas declarados (ingles, chino, frances, espanol, portugues, aleman, ruso, japones, coreano y arabe).
+- Ejecucion local y offline en Apple Silicon (tags no-cloud, offline, on-device, private).
+- Compatibilidad con `mlx-lm` para carga y generacion.
 
 ## Casos de uso
 
-- Razonamiento matemático local en un Mac: el modelo puede resolver problemas verbales y de lógica paso a paso sin conexión, útil para estudiantes o investigadores que trabajan con datos sensibles y no quieren enviarlos a una API en la nube.
-- Asistente de código en el portátil: con soporte de function calling y etiquetas de chat, se puede integrar en un flujo de edición de código local (por ejemplo, un plugin de editor que invoque `mlx-lm`) para autocompletar, explicar o refactorizar fragmentos sin salir del equipo.
-- Análisis de documentos privados: gracias a la ejecución on-device y a la ventana de contexto del modelo base (131 072 tokens según el modelo original), se pueden resumir o extraer conclusiones de contratos, informes o artículos sin subirlos a un servicio externo.
-- Prototipado de agentes multi-paso: las etiquetas `chain-of-thought` y `function-calling` permiten construir agentes que planifiquen, invoquen herramientas locales y razonen sobre los resultados, todo dentro de la máquina.
-- Atención al cliente en entornos con requisitos de privacidad: un despliegue local sobre Mac mini o Mac Studio puede gestionar conversaciones multi-turno en español, inglés, francés o alemán sin que los datos del cliente abandonen la infraestructura de la organización.
-- Evaluación de razonamiento en investigación: investigadores que comparan destilados de R1 pueden usar esta conversión para reproducir experimentos de chain-of-thought en hardware Apple sin depender de GPUs dedicadas.
-- Traducción y generación multilingüe: con diez idiomas declarados, sirve para tareas de traducción o redacción en entornos offline, aunque la calidad por idioma no está cuantificada en la información disponible.
+- Razonamiento matematico asistido en local: el modelo puede resolver problemas de palabras y logica paso a paso con pensamiento en cadena, ejecutandose en un Mac sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Asistente de programacion en estaciones de trabajo Apple Silicon: mediante `mlx-lm` se integra en scripts y herramientas CLI para generar y revisar codigo, aprovechando el soporte de tool calling declarado en los tags.
+- Analisis de documentos sensibles en Mac: al ejecutarse offline, permite procesar texto confidencial (legal, medico, financiero) sin salida a internet, con la ventana de contexto del modelo base (no disponible en esta ficha).
+- Prototipado de agentes multi-paso: el soporte de function calling y el razonamiento en cadena permiten construir flujos de agente con llamadas a herramientas en un entorno local de desarrollo.
+- Educacion y tutoria interactiva: conversaciones multi-turno con explicaciones razonadas en 10 idiomas, utiles para plataformas educativas que quieran desplegar sin coste de API.
+- Evaluacion de modelos de razonamiento en investigacion: investigadores pueden reproducir experimentos con un modelo de 32B cuantizado a 4 bits en hardware de consumo Apple, sin depender de infraestructura GPU.
+- Atencion al cliente en entornos con restricciones de privacidad: conversaciones multi-turno gestionadas localmente en Mac mini o Mac Studio, evitando el envio de datos a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a `outlier.host/benchmarks` para cifras de MMLU, HumanEval y tok/s en Macs de la serie M, pero esos datos no se incluyen en el material proporcionado y no se reproducen aquí para no inventar cifras.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los numeros mencionados en la documentacion de Outlier provienen de experimentos internos y no de pruebas de release, y no incluye tablas de MMLU, HumanEval, GSM8K ni similares para esta conversion.
 
 ## Requisitos de hardware
 
-- VRAM equivalente: el repositorio ocupa 18,4 GB en disco en formato MLX 4-bit; la memoria unificada necesaria para inferencia es del orden de esa cifra más overhead de contexto y KV cache, por lo que se recomienda un Mac con al menos 24-32 GB de memoria unificada.
-- GPU recomendadas: chips Apple Silicon de la serie M (M1, M2, M3, M4) con Metal; la model card menciona explícitamente MacBook Air, MacBook Pro, Mac mini y Mac Studio.
-- ¿Cabe en GPU de consumo? No aplica a GPUs NVIDIA/AMD de consumo en este formato; el formato MLX está pensado para Apple Silicon. Para GPUs de consumo habría que usar otras cuantizaciones (GGUF, AWQ, etc.) del modelo base.
-- Opciones de despliegue: `mlx-lm` 0.31.x (CLI `python -m mlx_lm.generate` o API Python `mlx_lm.load` / `generate`), y la app Outlier para macOS arm64, que puede cargar esta conversión desde su selector de modelos.
-- Latencia y throughput: no disponibles en la información proporcionada; la model card remite a la página de benchmarks de Outlier para tok/s en Macs de la serie M.
+- VRAM estimada: no disponible de forma verificada. El repositorio ocupa 18,4 GB en disco; el consumo en memoria unificada de Apple Silicon sera del orden del tamano de los pesos mas overhead, pero no se ha confirmado en la informacion proporcionada.
+- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4), segun los tags del repositorio. No se mencionan GPU NVIDIA ni AMD.
+- Cabe en consumer GPU: si, en equipos Apple Silicon con memoria unificada suficiente para alojar los pesos de 4 bits (18,4 GB en disco); no se especifica el minimo exacto de RAM.
+- Opciones de despliegue: `mlx-lm` 0.31.x (unica libreria declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Outlier-Ai/DeepSeek-R1-Distill-Qwen-32B-MLX-4bit | 32,76 B | no disponible en esta conversión (base: 131 072) | MLX 4-bit safetensors | MIT | Hugging Face, 868 descargas |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B | 32,76 B | 131 072 (según modelo base) | safetensors BF16 | MIT | Hugging Face (modelo base) |
-| Outlier-Ai/DeepSeek-R1-Distill-Qwen-14B-MLX-4bit | ~14 B | no disponible | MLX 4-bit safetensors | MIT | Hugging Face, 1 087 descargas |
-| Outlier-Ai/DeepSeek-R1-Distill-Llama-8B-MLX-4bit | ~8 B | no disponible | MLX 4-bit safetensors | MIT | Hugging Face, 1 148 descargas |
+| DeepSeek-R1-Distill-Qwen-32B-MLX-4bit (este) | 32B (segun nombre) | No disponible | MLX 4-bit safetensors | MIT | Hugging Face, 764 descargas |
+| DeepSeek-R1-Distill-Qwen-14B-MLX-4bit | 14B (segun nombre) | No disponible | MLX 4-bit safetensors | No disponible en esta ficha | Hugging Face, 1.087 descargas |
+| DeepSeek-R1-Distill-Qwen-7B-MLX-4bit | 7B (segun nombre) | No disponible | MLX 4-bit safetensors | No disponible en esta ficha | Hugging Face, 1.932 descargas |
+| DeepSeek-R1-Distill-Llama-8B-MLX-4bit | 8B (segun nombre) | No disponible | MLX 4-bit safetensors | No disponible en esta ficha | Hugging Face, 1.148 descargas |
 
-La comparación se limita a la familia de destilados de R1 y a las conversiones MLX del mismo autor, que son las alternativas directamente documentadas en la información disponible. No se dispone de datos de rendimiento comparativo entre ellas en el material proporcionado.
+Los modelos comparables son otras conversiones MLX 4-bit de la misma familia R1-Distill publicadas por el mismo autor. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card indica que las cifras de la página de benchmarks son de experimentos internos y no de tests de release; no deben tratarse como resultados oficiales.
-- Esta conversión no se distribuye dentro de la app Outlier; es una publicación independiente del equipo, por lo que el soporte y las garantías de la app no aplican necesariamente.
-- La cuantización 4-bit puede degradar la calidad del razonamiento en comparación con los pesos BF16 del modelo base, especialmente en cadenas de pensamiento largas; no se han publicado evaluaciones de esa degradación en la información disponible.
-- Riesgo de alucinación inherente a los modelos de lenguaje, agravado en tareas de razonamiento cuando la cadena de pensamiento contiene pasos incorrectos que el modelo no corrige.
-- La longitud de contexto de esta conversión no está documentada explícitamente; debe verificarse en `config.json` antes de usarla con prompts largos.
-- La calidad multilingüe no está cuantificada por idioma; el español figura entre los idiomas declarados, pero no hay métricas específicas.
-- Licencia MIT heredada del modelo base: permite uso comercial, pero conviene revisar la model card del modelo original para condiciones canónicas y posibles restricciones adicionales.
-- El formato MLX limita el despliegue a Apple Silicon; no es portable a GPUs NVIDIA/AMD sin reconvertir a otro formato.
-- No se documentan sesgos específicos en la información proporcionada; deben asumirse los sesgos del dataset de entrenamiento del modelo base, no detallado aquí.
+- La model card advierte de que esta conversion no se distribuye en la aplicacion Outlier y que los numeros de la documentacion provienen de experimentos internos, no de pruebas de release.
+- No se dispone de datos de benchmarks que permitan validar el rendimiento tras la cuantizacion a 4 bits; la perdida de precision respecto al modelo base no esta cuantificada.
+- Riesgo de alucinacion inherente a los modelos de razonamiento y a la cuantizacion agresiva; no hay evaluaciones publicadas en esta ficha.
+- La longitud de contexto no esta especificada en la informacion disponible, lo que limita la planificacion de cargas con documentos largos.
+- La cuantizacion a 4 bits con grupo 64 puede degradar tareas sensibles a precision numerica (matematicas, codigo) respecto al modelo original en bf16.
+- El modelo esta orientado exclusivamente a Apple Silicon (MLX); no es ejecutable directamente en GPU NVIDIA con las herramientas habituales.
+- La licencia MIT del frontmatter remite a la model card del modelo base para el texto canonico y posibles restricciones adicionales; conviene revisarla antes de uso comercial.
+- El recuento de parametros no esta verificado; no se deben inferir tamanos de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-32B-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-32B-MLX-4bit
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
-- App Outlier: https://outlier.host/
-- Benchmarks de Outlier: https://outlier.host/benchmarks
-- Conversión DeepSeek-R1-Distill-Qwen-7B MLX 4-bit: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Conversión DeepSeek-R1-Distill-Llama-8B MLX 4-bit: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Llama-8B-MLX-4bit
-- Conversión DeepSeek-R1-Distill-Qwen-14B MLX 4-bit: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-14B-MLX-4bit
-- Outlier-Core-27B MLX 4-bit: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Outlier-Nano-4B MLX 4-bit: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- Outlier (aplicacion): https://outlier.host/
+- Benchmarks de Outlier: https://outlier.host/data/
+- DeepSeek-R1-Distill-Qwen-7B-MLX-4bit: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
+- DeepSeek-R1-Distill-Llama-8B-MLX-4bit: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Llama-8B-MLX-4bit
+- DeepSeek-R1-Distill-Qwen-14B-MLX-4bit: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-14B-MLX-4bit
+- Outlier-Core-27B-MLX-4bit: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Outlier-Nano-4B-MLX-4bit: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit

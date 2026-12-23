@@ -2,51 +2,50 @@
 
 ## Resumen
 
-phonon-31m-en-compute-flow es un paquete de despliegue del modelo de sintesis de voz (text-to-speech) phonon-31m-en de Gradium, adaptado especificamente para Arm Compute Flow. No se trata de un modelo nuevo: es el mismo modelo base, con los mismos pesos convertidos, empaquetado en los formatos que consume el runtime de Compute Flow (ONNX, GGUF, LiteRT y SentencePiece). Su interes radica en que permite ejecutar TTS de baja latencia sobre hardware Arm usando el brick estandar `tts:pocket-tts` sin modificar codigo, ya que Phonon comparte arquitectura con Pocket TTS de Kyutai.
+phonon-31m-en-compute-flow es el empaquetado del modelo de síntesis de voz (text-to-speech) phonon-31m-en de Gradium, preparado específicamente para ejecutarse en Arm Compute Flow, el framework de inferencia de Arm. Se trata del mismo modelo que el original, únicamente con los formatos de fichero adaptados para funcionar sobre el "brick" estándar `tts:pocket-tts` sin modificar código, ya que Phonon comparte arquitectura con Pocket TTS de Kyutai.
 
-El modelo es un sistema TTS generativo basado en flow matching, con un transformer de aproximadamente 18,9 millones de parametros y un decodificador Mimi en formato LiteRT a precision completa. El repositorio ocupa unos 0,1 GB y esta pensado para inferencia en dispositivo (edge), no para servidores de gran escala. La licencia Apache 2.0 facilita su integracion comercial, aunque el modelo solo soporta ingles.
+El modelo tiene 18.916.352 parámetros de pesos completos (denominado "31m" por su tamaño nominal) y un repositorio de apenas 0,1 GB, lo que refleja su orientación a despliegue en dispositivos con recursos limitados. Genera audio en inglés a partir de texto mediante un transformer de flow-matching cuantizado a 8 bits (Q8_0) para el núcleo generativo, acompañado de un decodificador Mimi en LiteRT a precisión completa.
 
-Su relevancia actual esta en la tendencia a empaquetar modelos pequenos de voz para despliegue en movil y sistemas embebidos. Frente al runtime nativo de Phonon (CLI, Python, navegador, iOS, Android), esta variante prioriza la portabilidad a traves de Compute Flow, a costa de algunas diferencias numericas y funcionales que el autor documenta explicitamente.
+Su relevancia radica en que permite ejecutar TTS de calidad en entornos edge y embebidos mediante Compute Flow, con licencia Apache 2.0 y una arquitectura modular que combina ONNX Runtime, llama.cpp y LiteRT en un único pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de flow matching (generacion de latentes) con decodificador Mimi; compatible con Pocket TTS |
-| Parametros totales | 18.916.352 (segun safetensors del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (limite practico: 500 frames, 40 segundos de audio por peticion) |
-| Tipos de cuantizacion | Q8_0 (8 bits) en el transformer de flow matching; decodificador Mimi en f32 |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer de flow-matching (arquitectura Phonon / Pocket TTS) con decodificador Mimi |
+| Parametros totales | 18.916.352 (pesos completos, metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (limite practico: 500 frames, 40 segundos de audio por peticion) |
+| Tipos de cuantizacion | Q8_0 (8 bits) para el transformer de flow-matching; f32 para el decodificador Mimi |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (flowlm.q8_0.gguf), ONNX (text_encoder, simple_mlpada_ln, latent_proj), LiteRT/TFLite (mimi_decoder.tflite), SentencePiece (tokenizer.model), NumPy (assets) |
+| Formato de pesos | GGUF (flowlm.q8_0.gguf), ONNX (text_encoder, simple_mlpada_ln, latent_proj), TFLite/LiteRT (mimi_decoder), SentencePiece (tokenizer.model), NumPy (assets) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno de Pocket TTS: un transformer de flow matching que genera latentes de audio frame a frame, condicionado por embeddings de texto, y un decodificador neuronal Mimi (codec de Kyutai) que convierte esos latentes en forma de onda. El texto se procesa con un tokenizador SentencePiece y una tabla de embeddings exportada a ONNX. La generacion es autorregresiva a nivel de frame, con una proyeccion (`latent_proj.onnx`) que realimenta el latente generado como entrada del siguiente frame, y cabezas separadas (`simple_mlpada_ln.onnx`) para el flow head y la deteccion de fin de habla.
+El modelo sigue la arquitectura Phonon, idéntica a Pocket TTS de Kyutai. El pipeline se compone de varias piezas: un codificador de texto basado en una tabla de embeddings (text_encoder.onnx), un transformer de flow-matching cuantizado a 8 bits en formato GGUF (flowlm.q8_0.gguf) que genera latentes, una cabeza de flow y una cabeza de fin de habla (simple_mlpada_ln.onnx), una proyección de latentes (latent_proj.onnx) y un decodificador Mimi en streaming a precisión completa (mimi_decoder.tflite) que convierte los latentes en audio. La tokenización se realiza con SentencePiece.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de RLHF o DPO. El autor indica que este paquete se convirtio desde los pesos originales y se verifico componente a componente contra el runtime de Phonon sobre las mismas entradas. Las diferencias documentadas son cuatro: llama.cpp usa la aproximacion tanh de GELU en lugar de la exacta; los condicionadores de hablante y duracion se pliegan en un sesgo constante con sus valores por defecto (no modificables); el brick conserva dos frames mas tras el fin de habla y usa su propio generador de ruido, por lo que el audio no es identico muestra a muestra; y el prompt de voz se reinyecta en cada peticion, lo que retrasa el primer audio respecto al runtime nativo.
+El paquete fue convertido desde los pesos originales de phonon-31m-en y verificado componente a componente contra el runtime de Phonon con las mismas entradas. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Como innovaciones técnicas destacables, el modelo utiliza flow-matching para la generación de latentes y un decodificador de códec neuronal (Mimi) en modo streaming, lo que permite síntesis de audio de baja latencia.
 
 ## Capacidades
 
-- Sintesis de voz en ingles a partir de texto, con salida de audio streaming.
-- Generacion de hasta 40 segundos de audio por peticion (500 frames en el manifiesto).
-- Deteccion automatica de fin de habla mediante una cabeza dedicada y un umbral de +4,0.
-- Voz por defecto incluida en el paquete (`assets/default.npy`); no incluye otras voces.
-- Muestreo con temperatura 0,3 (parametro `rng_std` en el manifiesto es su raiz cuadrada).
-- Integracion directa con Arm Compute Flow mediante el brick `tts:pocket-tts` y el identificador `phonon-31m-en-q8-0`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente TTS.
-- No soporta vision, audio de entrada ni otras modalidades.
-- Capacidad multilingue limitada al ingles; el texto debe escribirse con numeros, simbolos y abreviaturas desarrollados en palabras, ya que el brick no normaliza.
+- Síntesis de voz (text-to-speech) en inglés a partir de texto escrito.
+- Generación de audio en streaming gracias al decodificador Mimi en modo streaming.
+- Voz por defecto incluida en el paquete (assets/default.npy); no incluye voces adicionales.
+- Control de longitud limitado a 500 frames (40 segundos de audio) por petición.
+- Muestreo con temperatura 0.3 (valor por defecto del runtime de Phonon) y umbral de fin de habla de +4.0.
+- Integración con Arm Compute Flow mediante el brick `tts:pocket-tts` sin cambios de código.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo exclusivamente TTS).
+- No dispone de capacidades de visión, audio de entrada ni modo thinking.
 
 ## Casos de uso
 
-- Sintesis de voz en dispositivos Arm: el paquete esta disenado para ejecutarse en hardware Arm mediante Compute Flow, lo que permite integrar TTS en sistemas embebidos, wearables o equipos de sobremesa sin depender de la nube.
-- Asistentes de voz locales: con un modelo de 18,9 millones de parametros y un repositorio de 0,1 GB, cabe en dispositivos con recursos limitados y permite respuestas habladas sin enviar texto a un servidor externo.
-- Lectura de notificaciones y accesibilidad: la ventana de 40 segundos por peticion cubre avisos, mensajes cortos y fragmentos de interfaz; el flujo streaming del decodificador Mimi reduce la latencia percibida.
-- Prototipado rapido de productos de voz: el comando `compute-flow model install tts:pocket-tts phonon-31m-en-q8-0` descarga y verifica el modelo contra `SHA256SUMS`, lo que simplifica la puesta en marcha en equipos de desarrollo.
-- Generacion de audio para pruebas automatizadas: al ser determinista en estructura (con las salvedades de ruido documentadas), sirve para validar pipelines de audio en CI sin depender de servicios externos.
-- Sistemas de interaccion por voz en ingles en entornos con conectividad limitada: al ejecutarse en local, mantiene la funcionalidad sin acceso a internet y con la licencia Apache 2.0 para uso comercial.
+- Asistentes de voz en dispositivos embebidos: el modelo cabe en 0,1 GB y se ejecuta sobre Compute Flow en hardware Arm, lo que permite integrar TTS en dispositivos IoT, wearables o electrodomésticos con memoria y cómputo limitados.
+- Lectura de notificaciones y avisos en sistemas edge: con hasta 40 segundos de audio por petición, es adecuado para locutar mensajes cortos generados dinámicamente en el propio dispositivo sin depender de la nube.
+- Síntesis de voz en aplicaciones de accesibilidad: permite convertir texto en audio localmente en dispositivos de asistencia, con licencia Apache 2.0 que facilita su redistribución.
+- Generación de avisos pregrabados dinámicos en kioscos o terminales: el pipeline modular (ONNX + llama.cpp + LiteRT) se integra en el brick estándar de Compute Flow, simplificando el despliegue en terminales interactivos.
+- Prototipado de interfaces conversacionales en inglés: al ejecutarse localmente con el runtime de Compute Flow, sirve para validar flujos de voz en entornos de desarrollo antes de pasar a una API en producción.
+- Evaluación de TTS en pipelines de CI/CD: el paquete incluye SHA256SUMS y un manifiesto JSON, lo que permite verificar la integridad de los artefactos y automatizar pruebas de síntesis en integración continua.
 
 ## Benchmarks y rendimiento
 
@@ -54,47 +53,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Con 18,9 millones de parametros en Q8_0 para el transformer y el decodificador Mimi en f32, el modelo es muy ligero; el repositorio completo ocupa 0,1 GB.
-- GPU recomendadas: no disponible. El destino principal es hardware Arm con Compute Flow, no GPU de servidor.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el modelo esta empaquetado para LiteRT, ONNX Runtime y llama.cpp, lo que en principio permite ejecucion en CPU y en aceleradores compatibles.
-- Opciones de despliegue: Arm Compute Flow (brick `tts:pocket-tts`), con componentes ejecutados por ONNX Runtime, llama.cpp y LiteRT. Para el runtime nativo de Phonon (CLI, Python, navegador, iOS, Android) existe el paquete `gradium/phonon-31m-en`; para llama.cpp y audio.cpp, `gradium/phonon-31m-en-llamacpp` y `gradium/phonon-31m-en-audiocpp`.
-- Latencia y throughput: no disponibles. El autor senala que el primer audio llega mas tarde que en el runtime de Phonon porque el prompt de voz se reinyecta en cada peticion, y que el brick conserva dos frames adicionales tras el fin de habla.
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 0,1 GB, por lo que el modelo es apto para dispositivos con memoria muy limitada.
+- GPU recomendadas: no disponible; el paquete está orientado a Arm Compute Flow, por lo que el hardware objetivo son plataformas Arm (CPU/GPU/NPU compatibles con Compute Flow).
+- Cabe en GPU consumer: no disponible; por tamaño (18,9 M de parámetros y 0,1 GB en disco) es previsible que quepa en cualquier GPU consumer, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: Arm Compute Flow mediante el brick `tts:pocket-tts` (instalación con `compute-flow model install tts:pocket-tts phonon-31m-en-q8-0`); el transformer usa llama.cpp (formato GGUF), el codificador y las cabezas usan ONNX Runtime, y el decodificador usa LiteRT. Para el runtime de Phonon (CLI, Python, navegador, iOS, Android) existe el paquete gradium/phonon-31m-en; para llama.cpp y audio.cpp existen gradium/phonon-31m-en-llamacpp y gradium/phonon-31m-en-audiocpp.
+- Latencia y throughput estimados: no disponible; la model card señala que el brick reinyecta el prompt de voz en cada petición, por lo que el primer audio tarda más que en el runtime de Phonon, que condiciona la voz una sola vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / limite | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / limite | Idiomas | Licencia | Formato / despliegue |
 |---|---|---|---|---|---|
-| gradium/phonon-31m-en-compute-flow | 18,9 M | 40 s de audio por peticion | en | Apache 2.0 | GGUF, ONNX, LiteRT, SentencePiece |
-| gradium/phonon-31m-en | 18,9 M (mismo modelo) | 40 s de audio por peticion | en | Apache 2.0 | pesos del runtime Phonon |
-| gradium/phonon-31m-en-llamacpp | 18,9 M (mismo modelo) | no disponible | en | Apache 2.0 | GGUF para llama.cpp |
-| gradium/phonon-31m-en-audiocpp | 18,9 M (mismo modelo) | no disponible | en | Apache 2.0 | formato de audio.cpp |
+| gradium/phonon-31m-en-compute-flow | 18,9 M (pesos completos) | 500 frames (40 s de audio) | Ingles | Apache 2.0 | GGUF + ONNX + TFLite (Compute Flow) |
+| gradium/phonon-31m-en | No disponible | No disponible | Ingles | Apache 2.0 | Runtime Phonon (CLI, Python, navegador, iOS, Android) |
+| gradium/phonon-31m-en-llamacpp | No disponible | No disponible | Ingles | Apache 2.0 | llama.cpp |
+| gradium/phonon-31m-en-audiocpp | No disponible | No disponible | Ingles | Apache 2.0 | audio.cpp |
 
-No se dispone de datos de benchmarks ni de comparaciones con modelos TTS de otros desarrolladores en la informacion proporcionada.
+Los tres paquetes comparados son variantes de empaquetado del mismo modelo base (phonon-31m-en) para distintos runtimes; la diferencia entre ellos es el formato de fichero y el motor de inferencia, no la arquitectura ni los pesos. No se dispone de datos de benchmarks que permitan comparar el rendimiento con modelos TTS de otros autores.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues.
-- Una unica voz (la voz por defecto del modelo); no se pueden seleccionar otras voces ni modificar los condicionadores de hablante o duracion, que estan fijados como sesgo constante.
-- El texto no se normaliza: numeros, simbolos y abreviaturas deben escribirse en palabras.
-- Limite de 500 frames (40 segundos) por peticion.
-- Diferencias numericas respecto al runtime de Phonon: aproximacion tanh de GELU en llama.cpp, dos frames extra tras el fin de habla y generador de ruido propio, por lo que el audio no es identico muestra a muestra.
-- Mayor latencia inicial que el runtime nativo al reinyectar el prompt de voz en cada peticion.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un modelo TTS, el riesgo se manifiesta en pronunciacion incorrecta o prosodia anomalia, no en contenido factual.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se apoya en Pocket TTS y el codec Mimi de Kyutai; conviene revisar las condiciones de esos componentes.
-- El paquete depende de la version del registro de bricks de Compute Flow; si `compute-flow model install` no encuentra el modelo, hay que borrar `cache.json` y ejecutar `compute-flow update`.
+- Solo soporta inglés; no hay soporte multilingüe.
+- El paquete incluye únicamente la voz por defecto del modelo; no se pueden seleccionar otras voces.
+- El texto se envía al tokenizador tal cual: números, símbolos y abreviaturas deben escribirse en palabras (el runtime de Phonon lo hace automáticamente con `--lang en`, pero el brick de Compute Flow no).
+- La cuantización Q8_0 y la aproximación tanh de GELU de llama.cpp (frente al GELU exacto de Phonon) provocan pequeñas diferencias en los latentes generados.
+- Los condicionadores de Phonon (número de hablantes, duración) se pliegan como sesgo constante en sus valores por defecto y no se pueden modificar.
+- El brick conserva dos frames adicionales tras el fin de habla y genera el ruido con su propio generador, por lo que el audio no es idéntico muestra a muestra al del runtime de Phonon.
+- La reinyección del prompt de voz en cada petición incrementa el tiempo hasta el primer audio respecto al runtime de Phonon.
+- Límite de 500 frames (40 segundos de audio) por petición según el manifiesto.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial y redistribución con atribución; el modelo se apoya en Pocket TTS y el códec Mimi de Kyutai.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gradium/phonon-31m-en-compute-flow
+- Repositorio Hugging Face: https://huggingface.co/gradium/phonon-31m-en-compute-flow
 - Modelo base: https://huggingface.co/gradium/phonon-31m-en
-- Variante para llama.cpp: https://huggingface.co/gradium/phonon-31m-en-llamacpp
-- Variante para audio.cpp: https://huggingface.co/gradium/phonon-31m-en-audiocpp
-- Coleccion de modelos Phonon: https://huggingface.co/collections/gradium/phonon
+- Paquete para llama.cpp: https://huggingface.co/gradium/phonon-31m-en-llamacpp
+- Paquete para audio.cpp: https://huggingface.co/gradium/phonon-31m-en-audiocpp
+- Colección de todos los modelos Phonon: https://huggingface.co/collections/gradium/phonon
 - Runtime en GitHub: https://github.com/gradium-ai/xn-ptts
 - Arm Compute Flow: https://github.com/ARM-software/compute-flow
 - Bricks de Compute Flow: https://github.com/ARM-software/compute-flow-bricks
+- Web de Phonon: https://gradium.ai/phonon
+- Web de Gradium: https://gradium.ai/
 - Pocket TTS (Kyutai): https://github.com/kyutai-labs/pocket-tts
-- Sitio de Gradium: https://gradium.ai/
-- Blog de Gradium: https://gradium.ai/blog/gradium
-- Articulo de Le Monde sobre Gradium: https://www.lemonde.fr/economie/article/2025/12/02/gradium-nouvelle-start-up-francaise-specialiste-d-ia-vocale_6655699_3234.html
-- Articulo de L'Usine Digitale sobre la financiacion de Gradium: https://www.usine-digitale.fr/start-up/financement/investissement/100-millions-de-dollars-de-financement-gradium-la-pepite-francaise-de-lia-vocale-accueille-nvidia-parmi-ses-investisseurs-et-setend-aux-etats-unis.ZDLFPAJCJBH6JHG5Z4HIFTPYG4.html
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

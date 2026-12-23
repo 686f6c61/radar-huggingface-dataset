@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 36,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,5 +41,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "TSLA: Tesla Inc Stock Price Quote - NASDAQ GS - Bloomberg",
+      "url": "https://www.bloomberg.com/quote/TSLA:US",
+      "snippet": "Stock analysis for Tesla Inc (TSLA:NASDAQ GS) including stock price, stock chart, company news, key statistics, fundamentals and …"
+    }
+  ]
 }

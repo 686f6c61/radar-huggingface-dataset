@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "sushr06/PaperForge-E4",
+  "slug": "sushr06-paperforge-e4",
+  "author": "sushr06",
+  "url": "https://huggingface.co/sushr06/PaperForge-E4",
+  "created_at": "2026-12-23T05:18:52.000Z",
+  "updated_at": "2026-12-23T06:27:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "invoice-extraction",
+    "document-understanding",
+    "image-text-to-text",
+    "en",
+    "base_model:Qwen/Qwen3-VL-4B-Instruct",
+    "base_model:adapter:Qwen/Qwen3-VL-4B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11817664,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-4B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

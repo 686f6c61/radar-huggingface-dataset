@@ -2,91 +2,101 @@
 
 ## Resumen
 
-Mahoraga-4B-Sec-Distill-GGUF es un modelo de lenguaje de 4.022 millones de parámetros, ajustado por el usuario MadB0i sobre la base Qwen/Qwen3-4B, orientado específicamente a seguridad defensiva de aplicaciones (AppSec), auditoría de código y operaciones de blue team. Se distribuye exclusivamente en formato GGUF (Ollama y llama.cpp), lo que permite ejecución completamente offline en hardware de consumo, con una cuantización Q4_K_M de 2,50 GB que cabe en portátiles con 8 GB de RAM.
+Mahoraga-4B-Sec-Distill-GGUF es un modelo de lenguaje de 4.022 millones de parametros especializado en seguridad aplicada defensiva (AppSec), auditoria de codigo y tareas de blue team, desarrollado por el autor MadB0i. Se construye mediante un ajuste fino en dos etapas sobre Qwen/Qwen3-4B, combinando QLoRA SFT con aproximadamente 3.200 trazas de destilacion, e incorpora una especializacion denominada "Mahoraga Wheel-Turn" derivada de 553 trazas generadas con NVIDIA Nemotron-3.5-Lightning-30B-A3B a traves de NVIDIA NIM.
 
-El modelo se ha entrenado mediante un currículo de dos etapas con QLoRA (r=32) sobre aproximadamente 3.200 trazas: una primera etapa general de destilación en seguridad, programación y CVE, y una segunda etapa de especialización en el razonamiento "Wheel Turn" de Mahoraga, destilado a partir de 553 trazas generadas con NVIDIA Nemotron-3.5-Lightning-30B-A3B vía NVIDIA NIM. El entrenamiento se realizó en una GPU gratuita de Kaggle (T4 x2 / P100).
+El modelo se distribuye exclusivamente en formato GGUF cuantizado (Q4_K_M, Q5_K_M y Q8_0) para su uso con Ollama, llama.cpp y LM Studio, con un peso de 2,50 GB en su variante por defecto Q4_K_M. Su relevancia radica en ofrecer auditoria de seguridad ofensiva-defensiva completamente offline en hardware consumer, con una mejora declarada de +20,3 puntos sobre el Qwen3-4B base en 7 de 7 dominios de seguridad defensiva evaluados.
 
-Su relevancia radica en que ofrece un asistente de auditoría de seguridad local y sin conexión, con un flujo de razonamiento estructurado en fases (SCAN, FINDING, ADAPTING, VERIFY, PATCHED) y una salida técnica limpia con parches de código, configuraciones endurecidas y reglas de detección (Sigma, YARA, Semgrep, Bandit). El autor declara una mejora de 20,3 puntos sobre el modelo base Qwen3-4B en 7 de 7 dominios de seguridad defensiva evaluados.
+El alcance es estrictamente defensivo y autorizado: vulnerabilidades, parcheo seguro (OWASP Top 10 / CWE), endurecimiento de infraestructura y CI/CD, triaje de logs y redaccion de reglas de deteccion (Sigma, YARA, Semgrep, Bandit). No proporciona payloads de explotacion ni contenido de evasion de guardarrailes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3-4B, ajuste QLoRA) |
-| Parámetros totales | 4.022.468.096 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (recomendado en la model card) |
-| Tipos de cuantización | Q4_K_M (2,50 GB), Q5_K_M (2,89 GB), Q8_0 (4,28 GB) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3-4B) |
+| Parametros totales | 4.022.468.096 (~4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (recomendado en LM Studio; no se especifica el maximo nativo) |
+| Tipos de cuantizacion | Q4_K_M (2,50 GB), Q5_K_M (2,89 GB), Q8_0 (4,28 GB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (Ollama, llama.cpp, LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B, cargado durante el entrenamiento como `unsloth/Qwen3-4B-unsloth-bnb-4bit`, y se ajusta mediante QLoRA con rango r=32 en dos etapas. La primera etapa aplica destilación amplia sobre seguridad, programación y CVE; la segunda etapa especializa el comportamiento "Wheel Turn" sobre 553 trazas personalizadas generadas con NVIDIA Nemotron-3.5-Lightning-30B-A3B a través de NVIDIA NIM. En total, el currículo comprende aproximadamente 3.200 trazas y se ejecutó en una única GPU de Kaggle (T4 x2 / P100).
+El modelo parte de Qwen/Qwen3-4B, cargado como `unsloth/Qwen3-4B-unsloth-bnb-4bit`, y se entrena mediante QLoRA SFT con rango r=32 en dos etapas. La primera etapa (Stage-1) consiste en un destilado amplio de seguridad y programacion con trazas de CVE; la segunda etapa (Stage-2) especializa el comportamiento "Mahoraga Wheel-Turn" sobre 553 trazas personalizadas generadas con NVIDIA Nemotron-3.5-Lightning-30B-A3B a traves de NVIDIA NIM. El entrenamiento se realizo en una GPU gratuita de Kaggle (T4 x2 / P100) en un solo dispositivo.
 
-La innovación técnica destacable es el formato de razonamiento "Wheel Turn": el modelo razona dentro de etiquetas think en 2 a 5 pasos adaptativos etiquetados como `[Wheel Turn k/N - PHASE]`, progresando por las fases SCAN, FINDING, ADAPTING, VERIFY y PATCHED. Fuera de las etiquetas think, el modelo abandona cualquier rol y entrega un resumen conciso de causa raíz, impacto, código parcheado listo para producción, configuración endurecida o regla de detección, con una nota de verificación y ajuste de falsos positivos. El prompt de sistema recomienda usar temperatura 0,4 y contexto de 8.192 tokens. No se especifican datos sobre el número total de tokens de entrenamiento ni la composición detallada del dataset.
+La innovacion tecnica principal es el esquema de razonamiento Wheel-Turn, que estructura la respuesta en dos partes: dentro de las etiquetas think, el modelo ejecuta de 2 a 5 pasos adaptativos etiquetados como `[Wheel Turn k/N - PHASE]` con la progresion SCAN -> FINDING -> ADAPTING -> VERIFY -> PATCHED, nombrando el sink concreto, el identificador, el caso limite de bypass y el mecanismo de resolucion; fuera de las etiquetas think, entrega un resumen conciso de causa raiz, impacto y el codigo parcheado, configuracion endurecida o regla de deteccion lista para produccion. El prompt de sistema recomienda temperatura 0.4 y contexto 8192 en LM Studio.
 
 ## Capacidades
 
-- Auditoría de vulnerabilidades en código fuente y parcheo seguro alineado con OWASP Top 10 y CWE.
+- Auditoria de vulnerabilidades en codigo fuente con identificacion de causa raiz, impacto y parche seguro.
+- Parcheo seguro alineado con OWASP Top 10 y CWE, priorizando soluciones de biblioteca estandar sobre filtrado artesanal.
 - Endurecimiento de infraestructura, contenedores y pipelines CI/CD.
-- Triaje defensivo de logs y autoría de reglas de detección (Sigma, YARA, Semgrep, Bandit).
-- Razonamiento estructurado multi-paso mediante el formato Wheel Turn (SCAN, FINDING, ADAPTING, VERIFY, PATCHED) dentro de etiquetas think.
-- Generación de código y diffs limpios, con preferencia por soluciones de biblioteca estándar o mainstream frente a filtrado artesanal.
-- Alcance estrictamente defensivo: el autor declara que no proporciona payloads de explotación, instrucciones de intrusión ni contenido de elusión de salvaguardas.
-- Capacidades multilingües: no disponibles; solo inglés.
-- Soporte de tool calling, function calling o agentes: no disponible en la información proporcionada.
-- Capacidades de visión, audio o modo thinking nativo distinto del formato Wheel Turn: no disponible.
+- Triaje defensivo de logs.
+- Redaccion de reglas de deteccion en Sigma, YARA, Semgrep y Bandit.
+- Razonamiento multi-paso mediante el esquema Wheel-Turn con etiquetas think y fases SCAN, FINDING, ADAPTING, VERIFY y PATCHED.
+- Generacion de codigo y diffs limpios en bloques de codigo.
+- Notas de verificacion y ajuste de falsos positivos en las respuestas.
+- Capacidad conversacional multi-turno (pipeline text-generation, tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No se documenta soporte de tool calling, function calling, vision, audio ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Auditoría de código en local: el modelo analiza fragmentos de código (por ejemplo, consultas SQL construidas por concatenación) y devuelve causa raíz, impacto y parche seguro, ejecutándose completamente offline en un portátil con 8 GB de RAM gracias a la cuantización Q4_K_M de 2,50 GB.
-- Revisión de seguridad en pipelines CI/CD: mediante `llama-server` con API compatible con OpenAI en localhost:8080, se puede integrar en un paso de revisión que audite diffs antes de fusionar, con el contexto de 8.192 tokens suficiente para ficheros y parches de tamaño moderado.
-- Autoría de reglas de detección: el modelo genera reglas Sigma, YARA, Semgrep y Bandit a partir de descripciones de patrones de ataque o de logs, útil para equipos de blue team que necesitan ampliar su cobertura de detección sin salir de la red interna.
-- Triaje defensivo de logs: el flujo Wheel Turn permite observar un fenómeno, identificar la causa y proponer una adaptación estructural, adecuado para clasificar alertas y justificar decisiones de escalado con razonamiento trazable.
-- Endurecimiento de infraestructura y contenedores: el modelo produce configuraciones endurecidas y recomendaciones de parcheo para imágenes y despliegues, con verificación y ajuste de falsos positivos incluidos en la respuesta.
-- Formación y concienciación en seguridad: al mostrar explícitamente las fases SCAN a PATCHED dentro de las etiquetas think, sirve como herramienta didáctica para revisar cómo se razona una vulnerabilidad y cómo se corrige de forma segura.
-- Análisis de vulnerabilidades CVE: habiendo recibido destilación sobre CVE en la primera etapa, puede resumir clases de vulnerabilidad y proponer mitigaciones defensivas en entornos autorizados.
+- Auditoria de codigo en local para equipos de desarrollo: el modelo analiza fragmentos de codigo fuente y devuelve causa raiz, impacto y parche listo para produccion, ejecutandose 100% offline en una GPU consumer con 2,5 GB de pesos Q4_K_M.
+- Revision de consultas SQL vulnerables: el ejemplo incluido en la model card muestra auditoria y parcheo de una consulta con interpolacion directa de `uid` en una sentencia SELECT, detectando la inyeccion y proponiendo parametrizacion.
+- Endurecimiento de CI/CD: generacion de configuraciones seguras y reglas de analisis estatico (Semgrep, Bandit) integrables en pipelines de integracion continua.
+- Redaccion de reglas de deteccion: produccion de reglas Sigma, YARA y Semgrep para equipos de blue team, con notas de ajuste de falsos positivos.
+- Triaje defensivo de logs: clasificacion y analisis de eventos de seguridad en entornos con requisitos de confidencialidad que impiden enviar datos a la nube.
+- Formacion y simulacion de auditoria: uso como asistente de razonamiento estructurado (Wheel-Turn) para que analistas junior observen el proceso de deteccion y remediacion paso a paso.
+- Despliegue offline en portatiles: la variante Q4_K_M cabe en aproximadamente 3 GB de RAM/VRAM con contexto de 8k, adecuada para portatiles de 8 GB de RAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente declara una mejora de +20,3 puntos sobre Qwen3-4B en 7 de 7 dominios de seguridad defensiva, evaluada con un arnés de 40 casos del repositorio del autor, pero no se detallan los valores numéricos por dominio ni los conjuntos de evaluación empleados.
+La model card declara una mejora de +20,3 puntos sobre el Qwen3-4B base en 7 de 7 dominios de seguridad defensiva evaluados, pero no se publican cifras desglosadas por benchmark ni la tabla comparativa completa en la informacion disponible.
+
+| Metrica | Mahoraga-4B | Qwen3-4B base |
+|---|---|---|
+| Mejora agregada en dominios de seguridad defensiva | +20,3 puntos (7/7 dominios) | Referencia |
+| Resultados por benchmark individual (MMLU, HumanEval, GSM8K, etc.) | No disponible | No disponible |
+
+No se han publicado resultados de benchmarks detallados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (según la model card, pesos más caché KV a ~8k de contexto):
-  - Q4_K_M: ~3 GB (apto para portátiles con 8 GB de RAM).
+- VRAM/RAM estimada para inferencia (pesos + KV cache a ~8k de contexto, segun la model card):
+  - Q4_K_M: ~3 GB (adecuado para portatiles de ~8 GB de RAM).
   - Q5_K_M: ~3,5 GB.
   - Q8_0: ~4,8 GB.
-- GPU recomendadas: no se especifican GPU concretas en la información; el entrenamiento se realizó en T4 x2 / P100 de Kaggle. Por tamaño, cualquier GPU consumer con 4 GB o más de VRAM puede ejecutar las cuantizaciones Q4_K_M y Q5_K_M.
-- Cabe en GPU consumer: sí, en tarjetas con al menos 4 GB de VRAM para Q4_K_M; para Q8_0 se recomienda 6 GB o más.
-- Opciones de despliegue: Ollama (`ollama run hf.co/MadB0i/Mahoraga-4B-Sec-Distill-GGUF:Q4_K_M`), llama.cpp (`llama-cli` y `llama-server` con API compatible con OpenAI), LM Studio (temperatura recomendada 0,4 y contexto 8.192). No se mencionan vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; el entrenamiento se realizo en T4 x2 / P100 de Kaggle.
+- Cabe en GPU consumer: si, las tres cuantizaciones caben en GPUs consumer con 6-8 GB de VRAM; Q4_K_M es la opcion por defecto.
+- Opciones de despliegue: Ollama (`ollama run hf.co/MadB0i/Mahoraga-4B-Sec-Distill-GGUF:Q4_K_M`), llama.cpp (`llama-cli` y `llama-server` con API compatible OpenAI en el puerto 8080), LM Studio (importando el archivo GGUF).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mahoraga-4B-Sec-Distill-GGUF | 4,02 B | 8.192 tokens (recomendado) | AppSec defensiva, auditoría de código, blue team | Apache 2.0 | GGUF |
-| Qwen/Qwen3-4B (base) | 4,02 B | No disponible en esta ficha | Propósito general | Apache 2.0 | Safetensors y GGUF (según el Hub) |
-| NVIDIA Nemotron-3.5-Lightning-30B-A3B | 30 B (MoE, activos no disponibles) | No disponible en esta ficha | Propósito general; usado como profesor en la destilación | No disponible en esta ficha | No disponible en esta ficha |
+| Mahoraga-4B-Sec-Distill-GGUF | ~4B | 8.192 (recomendado) | Seguridad defensiva / AppSec | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3-4B (base) | ~4B | No disponible en la informacion | Proposito general | Apache 2.0 | Hugging Face |
+| NVIDIA Nemotron-3.5-Lightning-30B-A3B | 30B (MoE) | No disponible en la informacion | Proposito general / destilado | No disponible en la informacion | No disponible en la informacion |
 
-La comparativa se limita a estos tres modelos porque son los únicos mencionados en la información proporcionada. No se dispone de datos de benchmarks comparativos publicados para Mahoraga-4B frente a alternativas de seguridad de tamaño similar.
+La comparativa se limita al modelo base y al modelo maestro de destilacion citados en la model card; no se dispone de datos de otros modelos especializados en seguridad de tamano comparable en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen3-4B, hereda los sesgos del modelo base.
-- Riesgo de alucinación: no se cuantifica; como modelo de 4 B parámetros, la generación de parches o reglas de detección debe revisarse manualmente antes de aplicarse en producción.
-- Limitaciones de contexto e idioma: ventana recomendada de 8.192 tokens, insuficiente para repositorios completos; el modelo solo soporta inglés, por lo que las respuestas y el análisis en otros idiomas pueden degradarse.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el alcance declarado por el autor es estrictamente defensivo y autorizado; el modelo no debe emplearse para generar payloads de explotación ni elusión de salvaguardas.
-- Caveats para producción: la evaluación se basa en un arnés de 40 casos del propio autor, sin benchmarks públicos independientes; el modelo depende de un prompt de sistema específico (ChatML con el prompt Mahoraga) para activar el formato Wheel Turn, por lo que omitirlo puede alterar el comportamiento; las trazas de entrenamiento se generaron con un modelo profesor de terceros vía NVIDIA NIM, cuyas condiciones de uso no se detallan.
-- El repositorio ocupa 9,7 GB en total, aunque cada cuantización individual es de 2,50 a 4,28 GB.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al derivar de Qwen3-4B hereda los sesgos del modelo base.
+- Riesgo de alucinacion: no se cuantifica; en tareas de auditoria de seguridad, las recomendaciones de parche deben revisarse antes de aplicarse en produccion.
+- Limitaciones de contexto e idioma: contexto recomendado de 8.192 tokens y soporte unicamente de ingles; no se documenta comportamiento en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el alcance declarado es estrictamente defensivo y autorizado; el modelo no debe usarse para generar payloads de explotacion ni evasion de guardarrailes.
+- Caveat de produccion: el modelo se distribuye solo en GGUF cuantizado, no en pesos completos safetensors; el esquema Wheel-Turn depende de un prompt de sistema especifico (ChatML) para funcionar correctamente.
+- El entrenamiento se realizo en hardware gratuito de Kaggle (T4 x2 / P100), lo que puede limitar la profundidad del ajuste frente a entrenamientos a mayor escala.
+- No se documenta soporte de tool calling ni de capacidades multimodales, lo que restringe su integracion en pipelines agenticos que requieran esas funciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MadB0i/Mahoraga-4B-Sec-Distill-GGUF
-- Repositorio de código y entrenamiento: https://github.com/MadB0i/mahoraga-sec
+- Hugging Face: https://huggingface.co/MadB0i/Mahoraga-4B-Sec-Distill-GGUF
+- Repositorio de codigo y entrenamiento: https://github.com/MadB0i/mahoraga-sec
 - Dataset de trazas: https://huggingface.co/datasets/MadB0i/Mahoraga-Sec-Nemotron-3.5-Traces
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Demo en vídeo (incluida en la model card): https://huggingface.co/MadB0i/Mahoraga-4B-Sec-Distill-GGUF/resolve/main/assets/mahoraga_4b_viral_final.mp4
+- Demo en video (1080p, H.264 + AAC): https://huggingface.co/MadB0i/Mahoraga-4B-Sec-Distill-GGUF/resolve/main/assets/mahoraga_4b_viral_final.mp4

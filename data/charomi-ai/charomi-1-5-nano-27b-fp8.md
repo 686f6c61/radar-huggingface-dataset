@@ -2,82 +2,87 @@
 
 ## Resumen
 
-Charomi 1.5 Nano 27B FP8 es una variante cuantizada en FP8 dinámico de un modelo multimodal de tipo mixture-of-experts (MoE) publicado por Charomi-AI, construido a partir de RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic. El modelo combina entrada de imagen y texto (pipeline `image-text-to-text`) con una arquitectura MoE de aproximadamente 26,5 mil millones de parámetros totales y unos 3 mil millones de parámetros activos por token, según la propia model card.
+Charomi 1.5 Nano 27B FP8 es un modelo multimodal de tipo image-text-to-text derivado de RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic, publicado por Charomi-AI. Se trata de un ajuste o variante de la familia Gemma 4 con arquitectura MoE (Mezcla de Expertos) de 27B parametros totales y aproximadamente 3B activos por token, cuantizado en FP8 dinamico para reducir el peso en memoria y acelerar la inferencia. El repositorio ocupa 28,7 GB y los metadatos del Hub reportan 26.544.133.710 parametros en los pesos completos.
 
-Su propuesta es ofrecer inferencia de baja latencia para tareas ligeras e instantáneas manteniendo capacidad multimodal, algo relevante en despliegues de servidores con vLLM donde el coste por token activo importa más que el tamaño total de pesos. El formato FP8 dinámico reduce el peso en disco a 28,7 GB, lo que facilita su servicio en GPUs de gama alta con memoria moderada.
+El modelo esta etiquetado para tareas de conversacion multimodal (entrada de imagen y texto, salida de texto) y se distribuye en formato safetensors con compresion `compressed-tensors`, pensado para despliegue en vLLM. La model card lo describe como una version orientada a tareas ligeras e instantaneas, y advierte explicitamente de que no es la version final y de que los benchmarks y detalles tecnicos se publicaran mas adelante. La licencia declarada es Apache 2.0.
 
-La ficha se basa únicamente en los metadatos del Hub y en la model card, que es muy breve; por tanto, muchos detalles técnicos (idiomas, datos de entrenamiento, benchmarks) no están disponibles.
+Su relevancia actual radica en que combina un modelo base Gemma 4 MoE ya cuantizado en FP8 con un pipeline multimodal, lo que permite desplegar un modelo de ~27B con solo ~3B parametros activos en GPUs de gama alta con requisitos de memoria reducidos respecto a la version en precision completa. No obstante, la informacion publicada por el autor es minima y no incluye datos de entrenamiento, benchmarks ni especificaciones detalladas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (gemma4), segun tags del Hub |
-| Parametros totales | 26.544.133.710 (~26,5B) |
-| Parametros activos | ~3B (segun la model card: "27B / 3B active") |
+| Arquitectura | MoE (Mezcla de Expertos) basada en Gemma 4; transformer multimodal image-text-to-text |
+| Parametros totales | 26.544.133.710 (~27B) |
+| Parametros activos | ~3B (segun la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 dinamico (compressed-tensors) |
+| Tipos de cuantizacion | FP8 dinamico (formato compressed-tensors); no se detallan otras variantes |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 28,7 GB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (compressed-tensors, FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE multimodal derivado de la familia Gemma 4, en concreto de la variante `gemma-4-26B-A4B-it-FP8-dynamic` de RedHatAI. La nomenclatura "A4B" sugiere alrededor de 4B de parámetros activos, mientras que la model card de Charomi declara 3B activos sobre 27B totales; la discrepancia no se aclara en la información disponible. El pipeline declarado es `image-text-to-text`, lo que confirma soporte de entrada visual junto con texto.
+El modelo hereda la arquitectura de Gemma 4 en su variante MoE de 26B con ~4B activos (segun el identificador del modelo base `gemma-4-26B-A4B-it-FP8-dynamic`), aunque la model card de Charomi indica 27B totales y 3B activos. Al ser una variante cuantizada y ajustada del base, la arquitectura subyacente es un transformer con mezcla de expertos y capacidad multimodal de entrada de imagen y texto. El pipeline declarado es `image-text-to-text`, lo que confirma soporte de vision.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la cuantización FP8 dinámica con `compressed-tensors`, pensada para servir el modelo con vLLM reduciendo el ancho de banda de memoria de los pesos.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La model card solo indica que el modelo esta en formato FP8-dynamic, que no es la version final y que los benchmarks, pruebas y detalles se publicaran mas adelante. El modelo base es una cuantizacion FP8 dinamica de RedHatAI sobre Gemma 4 26B A4B instruct.
 
 ## Capacidades
 
-- Generación de texto conversacional (tag `conversational`).
-- Procesamiento multimodal de imagen y texto (`image-text-to-text`).
-- Razonamiento y tareas ligeras de baja latencia, segun la descripción del autor ("lightweight and instant tasks").
-- Compatibilidad con vLLM para despliegue en producción (tag `vllm`).
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking, audio ni otras capacidades especiales.
+- Generacion de texto conversacional en formato instruct (sufijo `-it` en el modelo base).
+- Procesamiento multimodal de entrada: imagenes y texto combinados (pipeline image-text-to-text).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Gemma 4, aunque no documentadas explicitamente en la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados en los metadatos).
+- Capacidades especiales (modo thinking, audio, etc.): no disponible.
 
 ## Casos de uso
 
-- Atención al cliente multimodal: el modelo puede recibir capturas o fotos junto con texto del usuario y responder en conversaciones multi-turno; su condición de MoE con ~3B activos reduce el coste por respuesta en picos de tráfico.
-- Clasificación y etiquetado de imágenes en pipelines internos: al ser un modelo image-text-to-text, puede generar descripciones o etiquetas estructuradas para catalogar contenido visual.
-- Asistente de soporte técnico con capturas de pantalla: útil para interpretar errores mostrados en imágenes y proponer pasos de resolución en herramientas de helpdesk.
-- Generación de descripciones accesibles (alt-text) para plataformas de contenido, aprovechando la entrada de imagen y la salida de texto corto.
-- Prototipado rápido de aplicaciones conversacionales con vLLM: el formato FP8 dinámico y el tag `vllm` facilitan levantar un endpoint OpenAI-compatible en una sola GPU.
-- Moderación de contenido visual asistida: combinación de imagen y texto para detectar y describir contenido inapropiado en flujos de revisión.
+- Asistente multimodal de atencion al cliente: el modelo puede recibir imagenes (capturas, fotos de producto, documentos) junto con texto y generar respuestas conversacionales, aprovechando su naturaleza image-text-to-text y su formato instruct.
+- Analisis de imagenes en flujos de soporte tecnico: un usuario envia una captura de error y el modelo la interpreta y sugiere pasos de resolucion, con la ventaja de un modelo MoE que solo activa ~3B parametros por token.
+- Generacion de descripciones y alt-text para catalogos de producto: el modelo puede procesar lotes de imagenes y producir texto descriptivo en un pipeline automatizado desplegado con vLLM.
+- Prototipado rapido de aplicaciones de vision-lenguaje: al estar cuantizado en FP8 y soportar vLLM, es adecuado para entornos de desarrollo con GPUs de gama alta donde se busca baja latencia en tareas ligeras e instantaneas, tal como indica la model card.
+- Clasificacion y extraccion de informacion de documentos con imagenes: el modelo puede leer documentos escaneados o capturas y extraer texto estructurado en formato conversacional.
+- Chatbot interno con contexto visual: integracion en aplicaciones de mensajeria donde el usuario adjunta imagenes y el modelo responde en conversacion multi-turno (la longitud de contexto no esta documentada, por lo que habria que validarla en produccion).
+- Evaluacion y experimentacion en investigacion: al ser un modelo derivado de Gemma 4 MoE en FP8, sirve como banco de pruebas para comparar el rendimiento de variantes cuantizadas en tareas multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los benchmarks, pruebas y detalles se publicaran mas adelante.
 
 ## Requisitos de hardware
 
-- Peso en disco del repo: 28,7 GB en safetensors FP8; la VRAM necesaria para inferencia será del orden de 30 GB o más, incluyendo overhead de KV cache y buffers.
-- GPU recomendadas: A100 40GB/80GB, H100 80GB, L40S 48GB o GPUs con al menos 32-40 GB de VRAM para servir con contexto moderado.
-- En GPU de consumo: no cabe en RTX 4090 (24 GB) en FP8 sin descarga parcial a CPU; sería necesario cuantizar a INT4/GGUF, pero no se documentan conversiones oficiales.
-- Opciones de despliegue: vLLM (soporte declarado por tag y formato `compressed-tensors`); no se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. El uso de ~3B parámetros activos sugiere latencias bajas por token, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el repositorio ocupa 28,7 GB en FP8, por lo que se necesitan al menos ~30 GB de VRAM para cargar los pesos completos, mas memoria adicional para la cache KV y las entradas de imagen.
+- GPU recomendadas: A100 40GB/80GB, H100 80GB, L40S 48GB o GPUs con al menos 32-48 GB de VRAM. El despliegue esta orientado a vLLM, segun las etiquetas del repositorio.
+- GPUs de consumo: no cabe en GPUs de consumo de 24 GB (RTX 4090, RTX 3090) en FP8 sin tecnicas adicionales de offloading o cuantizacion mas agresiva; no se documentan variantes GGUF ni INT4.
+- Opciones de despliegue: vLLM (soportado explicitamente por el formato compressed-tensors FP8); llama.cpp, Ollama y TGI no estan documentados para este modelo.
+- Latencia y throughput estimados: no disponible. La model card lo describe como "ultra-fast" y orientado a tareas ligeras e instantaneas, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Charomi 1.5 Nano 27B FP8 | ~26,5B totales / ~3B activos | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic (modelo base) | ~26B / ~4B activos | no disponible | Apache 2.0 (segun el modelo base) | Hugging Face |
-| Gemma 4 26B A4B (familia base) | ~26B / ~4B activos | no disponible | Apache 2.0 | Hugging Face |
+| Charomi 1.5 Nano 27B FP8 | ~27B totales / ~3B activos (MoE) | no disponible | Apache 2.0 | Hugging Face (24 descargas) |
+| RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic (modelo base) | ~26B totales / ~4B activos (MoE) | no disponible | Apache 2.0 | Hugging Face |
+| Gemma 4 26B A4B (familia original) | ~26B totales / ~4B activos (MoE) | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento ni de otros modelos comparables documentados en la información proporcionada.
+La comparativa se limita al modelo base y a la familia Gemma 4, ya que no se dispone de datos de rendimiento de Charomi 1.5 Nano ni de otros modelos comparables en la informacion proporcionada. Charomi 1.5 Nano se diferencia del base por un ajuste adicional (etiquetas `charomi`, `charomi-1.5`, `hakos`) y por declarar ~3B parametros activos frente a los ~4B del identificador del base.
 
 ## Limitaciones y advertencias
 
-- La model card es extremadamente breve y no documenta sesgos, datos de entrenamiento ni evaluación; no hay garantías de calidad más allá de la herencia del modelo base.
-- Riesgo de alucinación no evaluado en la información disponible; al ser un modelo conversacional multimodal, conviene aplicar filtros en producción.
-- Idiomas soportados no disponibles; no se puede asumir cobertura multilingüe más allá de lo que herede del modelo base.
-- El modelo tiene 0 descargas y 0 likes en el Hub, y fue creado en diciembre de 2026; es un artefacto muy reciente y sin validación comunitaria.
-- Aunque la licencia declarada es Apache 2.0, conviene verificar las condiciones del modelo base (Gemma 4) antes de uso comercial, ya que las licencias de la familia Gemma suelen incluir términos adicionales.
-- La discrepancia entre "3B activos" (model card) y "A4B" (nombre del modelo base) no está resuelta y puede afectar a las estimaciones de rendimiento.
-- No se documenta compatibilidad con cuantizaciones adicionales (INT4, GGUF) ni con frameworks distintos de vLLM.
+- El autor advierte de que este no es el modelo final y que se actualizara; no debe considerarse una version estable para produccion.
+- No hay benchmarks publicados, por lo que el rendimiento real en tareas de razonamiento, codigo, matematicas o vision no esta verificado.
+- No se documentan los idiomas soportados; el modelo base es Gemma 4, pero no se confirma la cobertura multilingue de esta variante.
+- No se documenta la longitud de contexto, lo que impide planificar aplicaciones que requieran ventanas largas.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de evaluacion no se puede cuantificar.
+- Sesgos conocidos: no disponible; al heredar el modelo base, podria presentar los sesgos de Gemma 4, pero no hay informacion especifica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Gemma 4 y de la cuantizacion de RedHatAI.
+- El repositorio tiene muy pocas descargas (24) y likes (1), lo que sugiere una adopcion minima y poca validacion por parte de la comunidad.
+- El despliegue en FP8 requiere hardware compatible (A100, H100, L40S, etc.) y vLLM; no hay soporte documentado para GPUs de consumo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Charomi-AI/Charomi-1.5-Nano-27B-FP8
 - Modelo base: https://huggingface.co/RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

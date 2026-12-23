@@ -2,95 +2,88 @@
 
 ## Resumen
 
-`aquaduck/Llama-3.2-3B-Instruct-GGUF` es un repositorio de redistribución y empaquetado de pesos, no un modelo nuevo. Contiene un GGUF de fichero único de `meta-llama/llama-3.2-3b-instruct`, ingerido desde la cuantización publicada por Unsloth (`unsloth/Llama-3.2-3B-Instruct-GGUF`), junto con dos fragmentos ("shards") de capas intermedias pensados para carga por etapas o en varios nodos dentro del formato propietario Aquaduck Arc (layer-package-v1). El valor diferencial del repo está en ese particionado: los pesos se dividen en dos mitades contiguas en la frontera de la capa 14 (capas 0–13 y 14–27), lo que permite descargar y servir el modelo de forma escalonada.
+`aquaduck/Llama-3.2-3B-Instruct-GGUF` es un repositorio de redistribución y empaquetado del modelo Llama-3.2-3B-Instruct de Meta en formato GGUF F16, junto con particiones por capas (*layer shards*) destinadas a carga escalonada o distribuida en varios nodos. No es un modelo nuevo ni un reentrenamiento: el autor, Aquaduck, aloja el GGUF cuantizado por Unsloth y añade un formato de empaquetado propio denominado `aqd layer-package-v1` que divide el modelo en dos mitades contiguas en la capa 14.
 
-El modelo subyacente es un transformer causal decoder-only de la familia Llama 3.2, con alrededor de 3,2 mil millones de parámetros, 28 capas, dimensión oculta 3072 y atención con consultas agrupadas (GQA) de 24 cabezas de consulta por 8 de clave/valor. Es un modelo de instrucciones con plantilla de chat propia de Meta, orientado a generación de texto conversacional y despliegue en entornos con recursos limitados.
+El modelo base es un transformer causal de 3.200 millones de parámetros con 28 capas, atención con GQA (24 cabezas de consulta y 8 de clave/valor) y dimensión oculta de 3072. La relevancia de este repositorio es logística más que algorítmica: permite a la aplicación de escritorio de Aquaduck descargar solo la mitad asignada del modelo y mantenerla lista para servir, lo que reduce el tamaño de descarga y facilita despliegues por etapas en dispositivos con recursos limitados.
 
-La relevancia de este repo es operativa más que algorítmica: sirve como pieza de distribución dentro del catálogo de la aplicación de escritorio de Aquaduck, que asigna y descarga automáticamente el fichero correspondiente a cada dispositivo. Para un desarrollador que solo quiera ejecutar Llama 3.2 3B Instruct en local, los repositorios de Meta o de Unsloth son la vía directa; este repo interesa si se necesita el empaquetado por capas o se integra con el ecosistema Arc.
+Al tratarse de una copia empaquetada, sus capacidades, sesgos y limitaciones son idénticos a los del modelo base de Meta. La licencia es "other" y hereda las restricciones de `meta-llama/llama-3.2-3b-instruct`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only (Llama 3.2), GQA con 24 cabezas de consulta / 8 de clave-valor, 28 capas, dimension oculta 3072 |
-| Parametros totales | 3,2B declarados por el autor; los metadatos del repo indican 1.803.374.656 parametros (discrepancia no resuelta) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (la model card de este repo indica "unknown tokens"; consultar la ficha del modelo base de Meta) |
-| Tipos de cuantizacion | La model card declara F16, aunque los ficheros se llaman `...-Q4_K_M.gguf` y sus tamanos (~2,02 GB, ~1,17 GB y ~1,18 GB) coinciden con Q4_K_M, no con F16. No hay otras cuantizaciones en el repo |
-| Idiomas soportados | Multilingue, segun el modelo base; el repositorio no enumera idiomas concretos |
-| Licencia | other (hereda la licencia del modelo base `meta-llama/llama-3.2-3b-instruct`) |
-| Formato de pesos | GGUF (fichero unico completo) y GGUF por fragmentos de capas, formato de paquete layer-package-v1 |
-| Repositorio de origen de los pesos | unsloth/Llama-3.2-3B-Instruct-GGUF |
-| Tamano total del repo | 4,4 GB |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer causal (Llama-3.2-3B-Instruct), GQA 24 Q / 8 KV heads, 28 capas, hidden dim 3072 |
+| Parametros totales | 3,2B (metadatos del Hub: 1.803.374.656 pesos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la model card indica "unknown tokens") |
+| Tipos de cuantizacion | F16 (etiqueta del archivo: Q4_K_M, aunque la model card lo describe como F16 GGUF) |
+| Idiomas soportados | multilingue (mismo conjunto que el modelo base; no se detallan idiomas) |
+| Licencia | other (hereda de meta-llama/llama-3.2-3b-instruct) |
+| Formato de pesos | GGUF (archivo completo + shards por capas `*-layers-{start}-{endExclusive}.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento ni ajuste fino en este repositorio. La model card lo declara de forma explicita: los pesos proceden de Meta, la cuantizacion GGUF procede de Unsloth, y Aquaduck solo aloja y empaqueta. La relacion con el modelo base es `quantized`. La cadena completa es `meta-llama/llama-3.2-3b-instruct` → `unsloth/Llama-3.2-3B-Instruct-GGUF` (F16) → este repositorio.
+La arquitectura corresponde exactamente a Llama-3.2-3B-Instruct: transformer causal con atención agrupada por consultas (GQA), 28 capas y dimensión oculta de 3072. El repositorio no introduce cambios en los pesos; únicamente los reempaqueta. El archivo principal es un GGUF completo compatible con llama.cpp, y los archivos `*-layers-0-14.gguf` y `*-layers-14-28.gguf` son paquetes contiguos de mitades cortados del GGUF F16 completo, con índices de fin exclusivos.
 
-La innovacion tecnica del repo es el particionado en capas intermedias: se cortan paquetes contiguos del GGUF completo en la frontera de la capa 14, con dos etapas como maximo (`maxStages: 2`), usando indices de fin exclusivos en el nombre del fichero (`layers-{inicio}-{finExclusivo}.gguf`). Segun el autor, estos fragmentos no son una cuantizacion nueva ni alteran los pesos, solo cambian el empaquetado. Los fragmentos no son modelos completos y no funcionan como tales en llama.cpp estandar; estan pensados para la carga escalonada de la aplicacion de escritorio de Aquaduck. Cualquier detalle sobre regimen de entrenamiento, numero de tokens, composicion del dataset o alineacion (RLHF/DPO) debe consultarse en la ficha del modelo base de Meta, no en esta.
+No hubo entrenamiento ni ajuste por parte de Aquaduck. La cadena de linaje es `meta-llama/llama-3.2-3b-instruct` → cuantización F16 de `unsloth/Llama-3.2-3B-Instruct-GGUF` → este repositorio. La model card no documenta detalles de dataset, tokens de entrenamiento, RLHF ni DPO, ya que esos datos pertenecen al modelo base de Meta y no se reproducen aquí. La innovación técnica destacable es el formato de empaquetado `aqd layer-package-v1`, que permite dividir el modelo en dos etapas (máximo 2 stages) con frontera válida en la capa 14.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct, con la plantilla de chat del modelo base de Meta. El autor advierte que usar otras plantillas produce resultados incorrectos.
-- Modo "thinking" / razonamiento segun la documentacion del modelo base, siempre con su plantilla oficial.
-- Soporte multilingue heredado del modelo base, sin listado de idiomas en este repo.
-- Ejecucion en llama.cpp y cualquier runtime compatible con GGUF para el fichero completo.
-- Carga por etapas o en varios nodos mediante los fragmentos de capas, exclusivamente con el stack Arc/Aquaduck.
-- No se documentan en este repositorio capacidades de tool calling, function calling, uso agentico, vision ni audio. Cualquier capacidad de ese tipo debe verificarse en la ficha del modelo base.
+- Generación de texto conversacional en modo instruct, siguiendo la plantilla de chat del modelo base.
+- Razonamiento y respuesta a instrucciones heredadas de Llama-3.2-3B-Instruct.
+- Generación de código y resolución de tareas de matemáticas básicas, según las capacidades del modelo base.
+- Soporte multilingüe (mismo conjunto de idiomas que el modelo base, no detallado en la información disponible).
+- Carga escalonada mediante shards por capas para despliegues en varios nodos o etapas.
+- Compatibilidad con llama.cpp en el archivo GGUF completo.
+- No se documenta soporte explícito de tool calling, agentes, visión ni audio en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos de gama media: el fichero GGUF completo se carga en llama.cpp u Ollama para tareas de generacion de texto y chat sin depender de servicios en la nube, con un coste de memoria muy inferior al de los pesos en precision alta.
-- Asistentes conversacionales de escritorio: integrado en la aplicacion de Aquaduck, el modelo se descarga y se sirve de forma automatica segun la asignacion del catalogo, sin que el usuario tenga que elegir ficheros a mano.
-- Despliegue escalonado en redes con ancho de banda limitado: los fragmentos de capas permiten descargar primero una mitad (capas 0–13 o 14–27) y tenerla preparada para servir mientras se completa el resto.
-- Reparto de carga entre dos nodos: la division en la capa 14 esta pensada para que dos dispositivos alojen cada mitad del modelo y trabajen conjuntamente dentro del formato Arc.
-- Prototipado rapido de aplicaciones de chat: al ser un modelo de 3,2B con licencia Llama, sirve como banco de pruebas para pipelines de generacion de texto antes de escalar a modelos mayores.
-- Educacion e investigacion sobre cuantizacion y empaquetado: el repo permite estudiar como se comporta un GGUF particionado por capas frente al fichero unico, y comparar el efecto del formato de pesos en la calidad de salida.
-- Procesamiento de texto por lotes en servidores sin GPU dedicada: el modelo cabe en CPU con memoria RAM suficiente, lo que habilita tareas offline de resumen, clasificacion o reescritura a bajo coste.
-- Evaluacion de compatibilidad de plantillas: util para verificar el comportamiento del modelo cuando se aplica correctamente la plantilla de chat de Llama 3.2 frente a plantillas genericas.
+- Despliegue local en estación de trabajo: usar `Llama-3.2-3B-Instruct-Q4_K_M.gguf` con llama.cpp para inferencia conversacional offline en un equipo con GPU de gama media, aprovechando que el archivo completo ronda los 2 GB.
+- Servicio de chat en dispositivos con memoria limitada: el tamaño reducido del modelo permite ejecutarlo en portátiles o equipos sin GPU dedicada mediante cuantización y llama.cpp.
+- Carga escalonada en la aplicación de escritorio de Aquaduck: la app descarga solo la mitad asignada (`layers-0-14` o `layers-14-28`) y la mantiene lista para servir, reduciendo el tiempo de descarga y el espacio en disco.
+- Despliegue multi-nodo experimental: los shards permiten distribuir las dos mitades del modelo entre dos nodos, siempre que el runtime soporte el formato `aqd layer-package-v1`.
+- Generación de texto en pipelines de CI/CD: el GGUF completo puede integrarse en scripts de llama.cpp para tareas de resumen, clasificación o generación de documentación técnica.
+- Prototipado de asistentes conversacionales: usar el modelo base con su plantilla de chat para pruebas de concepto de atención al cliente o asistentes internos antes de escalar a modelos mayores.
+- Evaluación comparativa de cuantizaciones: el repositorio sirve como referencia F16 para comparar la degradación de calidad frente a cuantizaciones más agresivas del mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay evaluaciones propias para el GGUF alojado ni para los fragmentos, y remite a la ficha de `meta-llama/llama-3.2-3b-instruct`. Tampoco se aportan datos de latencia, throughput ni degradacion respecto a los pesos originales en precision superior (el autor solo senala que la cuantizacion puede degradar la calidad).
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no hay evaluaciones separadas para el GGUF alojado ni para los shards, y remite al modelo base `meta-llama/llama-3.2-3b-instruct` para consultar sus resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el fichero completo: aproximadamente 2,5–3,5 GB si la cuantizacion real es de 4 bits, o alrededor de 7–8 GB si realmente fuera F16, tal como declara la model card. La discrepancia entre el nombre del fichero y la etiqueta de cuantizacion debe resolverse antes de dimensionar el hardware.
-- Fragmentos de capas: aproximadamente 1,17 GB el de capas 0–13 y 1,18 GB el de capas 14–27, con overhead adicional de runtime por etapa.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM para el fichero completo en 4 bits (GTX 1660, RTX 3060, RTX 4060, RTX 4090). Para despliegues en servidor, A100 o H100 estan sobredimensionadas para un modelo de este tamano, pero son validas si se sirven muchas instancias en paralelo.
-- Cabe en GPU consumer: si, en el rango de 4 a 8 GB de VRAM segun la cuantizacion real, y tambien en CPU con unos pocos GB de RAM libre.
-- Opciones de despliegue: llama.cpp y bindings derivados (Ollama, llama-cpp-python, LM Studio) para el fichero completo. Los fragmentos requieren el stack Arc/Aquaduck y no se cargan en llama.cpp estandar.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: 4,4 GB para el repositorio completo; 2,02 GB si solo se descarga el fichero unico.
+- VRAM estimada para inferencia: alrededor de 2 GB para el archivo completo en F16 según el tamaño listado (~2,02 GB), más overhead de contexto y runtime.
+- GPU recomendadas: no se especifican en la información disponible. Por tamaño, el modelo cabe en GPU de consumo como RTX 3060, RTX 4060 o superiores; también puede ejecutarse en CPU.
+- Cabe en GPU de consumo: sí, dado el tamaño del archivo (~2 GB) y los 3,2B parámetros.
+- Opciones de despliegue: llama.cpp para el GGUF completo; la aplicación de escritorio de Aquaduck para la carga escalonada con shards. No se documenta compatibilidad con vLLM, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput estimados: no disponible.
+- Los shards `*-layers-*.gguf` no son modelos completos utilizables directamente en llama.cpp estándar; requieren el runtime de Aquaduck.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| aquaduck/Llama-3.2-3B-Instruct-GGUF (este repo) | 3,2B declarados (1.803.374.656 segun metadatos) | no disponible | GGUF unico + fragmentos por capas | other (heredada) | Anade empaquetado por capas para carga escalonada; sin evals propias |
-| meta-llama/llama-3.2-3b-instruct | 3,2B | no disponible en la informacion proporcionada | safetensors (pesos originales) | other (licencia Llama 3.2) | Modelo base de Meta; referencia para plantilla de chat y capacidades |
-| unsloth/Llama-3.2-3B-Instruct-GGUF | 3,2B | no disponible en la informacion proporcionada | GGUF (incluye F16) | other (heredada) | Fuente de la cuantizacion ingerida; suele ofrecer varias cuantizaciones |
-| Otras familias de ~3B (Qwen2.5-3B-Instruct, Phi-3.5-mini-instruct, Gemma 2 2B) | no disponible | no disponible | safetensors y GGUF | licencias propias de cada familia | Alternativas de mismo rango de tamano, pero sus especificaciones no se han verificado en la informacion disponible |
+| aquaduck/Llama-3.2-3B-Instruct-GGUF | 3,2B | no disponible | other | GGUF + shards | Redistribución con empaquetado por capas |
+| meta-llama/llama-3.2-3b-instruct | 3,2B | no disponible | other | safetensors | Modelo base original de Meta |
+| unsloth/Llama-3.2-3B-Instruct-GGUF | 3,2B | no disponible | other | GGUF | Fuente de la cuantización F16 ingerida |
+
+Los tres repositorios comparten pesos y licencia; la diferencia principal es el formato de distribución. El repositorio de Aquaduck añade los shards por capas, que no existen en el modelo base ni en el de Unsloth.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia de cuantizacion: la model card declara F16 mientras los ficheros se llaman `Q4_K_M` y sus tamanos corresponden a 4 bits. Verificar antes de asumir calidad o consumo de memoria.
-- Inconsistencia en el numero de parametros: 3,2B segun el texto frente a 1.803.374.656 en los metadatos del repositorio.
-- Sesgos y riesgos: identicos a los del modelo base de Meta, segun indica el propio autor. No hay analisis de sesgo especifico para este empaquetado.
-- Alucinacion: riesgo inherente a un modelo de 3B sin evaluaciones publicadas en este repo; no hay datos que permitan acotarlo.
-- Contexto: la longitud de contexto no esta declarada y la model card responde "unknown tokens". No debe asumirse la ventana del modelo base sin consultar su ficha.
-- Plantilla de chat obligatoria: el autor advierte que usar formatos distintos al oficial de Llama 3.2 produce salidas incorrectas.
-- Fragmentos no autonomos: ningun shard funciona como modelo completo en llama.cpp estandar. Tratarlos como modelos independientes es un uso fuera de alcance declarado.
-- Licencia: "other", heredada del modelo base. Es necesario revisar los terminos de la licencia de Llama 3.2 de Meta antes de cualquier uso comercial, incluida la clausula de atribucion y las restricciones de uso aceptable.
-- Madurez del repositorio: publicado y actualizado en la misma marca temporal, con 0 descargas y 0 likes, sin historial de uso ni validacion por terceros.
-- Dependencia de una aplicacion propietaria para el flujo principal de descarga y asignacion (Aquaduck Desktop), lo que limita su uso fuera de ese ecosistema.
+- Los shards `*-layers-*.gguf` no funcionan como modelos completos en llama.cpp estándar; solo son utilizables con el runtime de Aquaduck.
+- La cuantización F16 puede degradar la calidad frente a las versiones de mayor precisión del modelo base.
+- Los sesgos, riesgos y limitaciones son los mismos que los de `meta-llama/llama-3.2-3b-instruct`; no se documentan específicamente en este repositorio.
+- La licencia "other" hereda las restricciones de la licencia de Llama 3.2 de Meta, que condiciona el uso comercial; es necesario revisar los términos del modelo base antes de desplegar en producción.
+- La model card no detalla la longitud de contexto nativa ni los idiomas soportados.
+- Existe una inconsistencia en la documentación: el archivo se llama `Q4_K_M.gguf` pero la model card lo describe como F16 GGUF; conviene verificar la cuantización real antes de usarlo.
+- No hay evaluaciones propias del repositorio; el rendimiento debe inferirse del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/aquaduck/Llama-3.2-3B-Instruct-GGUF
 - Modelo base: https://huggingface.co/meta-llama/llama-3.2-3b-instruct
-- Fuente de la cuantizacion GGUF: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-GGUF
+- Fuente de la cuantización GGUF: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Perfil del autor: https://huggingface.co/aquaduck
-- Nota sobre la busqueda web: los resultados obtenidos corresponden a vuelos entre Miami y Antigua y no guardan ninguna relacion con el modelo. No se han encontrado enlaces tecnicos adicionales (papers, blogs o demos) en la informacion disponible.

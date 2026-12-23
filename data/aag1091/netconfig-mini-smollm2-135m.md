@@ -2,94 +2,108 @@
 
 ## Resumen
 
-NetConfig Mini es un adaptador LoRA sobre el modelo base HuggingFaceTB/SmolLM2-135M-Instruct, desarrollado en el marco del estudio NetConfig (rama "edge", variante Unsloth). Su propósito es explorar el límite inferior de tamaño para un modelo capaz de producir planes de configuración de red aplicables por máquina en un dispositivo Cisco C9350-48P con IOS XE 26.2.1. El adaptador lee un prompt de vista previa offline (petición del operador, instrucciones de funcionalidad y estado actual del puerto) y responde con un único objeto JSON `{"plan": n}`, donde `n` codifica una suma de bits (1: asignar VLAN de datos, 2: asignar VLAN de voz, 4: añadir a trunk; 0: sin cambios; 8: pedir aclaración sin editar).
+NetConfig Mini · SmolLM2-135M es un adaptador LoRA de rango 16 entrenado sobre el modelo base HuggingFaceTB/SmolLM2-135M-Instruct, desarrollado por Avinash Gosavi (aag1091) como parte del proyecto NetConfig. Su propósito es estudiar la planificación de VLAN sobre una simulación sintética de cuatro puertos, generando planes en JSON a partir de una petición, instrucciones y el estado de los puertos. No es un modelo de propósito general, sino un experimento de investigación en automatización de redes con modelos de lenguaje pequeños (SLM).
 
-El modelo no escribe nunca en el dispositivo: solo selecciona un código de plan y un software determinista externo se encarga de enlazar los valores y validar inventario y autorización. Se entrenó con 768 registros sintéticos mediante SFT con pérdida solo en la finalización, usando LoRA r16/alpha 32 sobre un backbone de 135 millones de parámetros. Es relevante como caso de estudio de eficiencia extrema y de evaluación honesta de un adaptador pequeño, no como herramienta de producción: el propio autor documenta que el adaptador colapsó a emitir siempre `{"plan":8}`.
+El adaptador se entrenó con Unsloth durante una época sobre 768 prompts sintéticos. El modelo base SmolLM2-135M-Instruct es un transformer decoder-only de 135 millones de parámetros. La relevancia de esta ficha es acotada: se trata de un artefacto de investigación con resultados publicados por el propio autor que muestran un rendimiento bajo (16,7 % de planes correctos en 192 casos de desarrollo), por lo que debe interpretarse como material de estudio y no como una herramienta lista para producción.
+
+El autor declara explícitamente que el adaptador es solo para investigación offline y que nunca deben aplicarse sus predicciones a un dispositivo real. La licencia es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (SmolLM2-135M-Instruct) + adaptador LoRA (r16, alpha 32) |
-| Parametros totales | 135M (modelo base); adaptador LoRA de 19.593.064 bytes |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenamiento con max_len 320) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (SmolLM2-135M-Instruct) con adaptador LoRA de rango 16 |
+| Parametros totales | 135 millones (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite cuantizacion GGUF/AWQ segun su propia documentacion) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT: `adapter_model.safetensors`) |
+| Formato de pesos | safetensors (adapter_model.safetensors, adapter_config.json) via PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre SmolLM2-135M-Instruct, un transformer causal de 135 millones de parámetros. El entrenamiento emplea LoRA con rango 16, alpha 32, dropout 0 y targets en las proyecciones q/k/v/o/gate/up/down, mediante `Unsloth FastLanguageModel` y `TRL SFTTrainer`. La pérdida se calcula solo sobre la finalización `{"plan": n}` y el token EOS (4.608 tokens supervisados), con un total de 768 registros sintéticos del estudio NetConfig edge v1 (commit `92b51cec`).
+El adaptador se aplica sobre SmolLM2-135M-Instruct, un transformer decoder-only de 135 millones de parámetros. El adaptador es un LoRA de rango 16 entrenado con Unsloth durante una época sobre 768 prompts sintéticos. Cada prompt incluye una petición, instrucciones y el estado de los puertos; la salida esperada es un plan JSON con códigos numéricos: 0 significa sin cambios, 8 significa pedir aclaración, y el resto de códigos suman las acciones requeridas (1 datos, 2 voz, 4 troncal). El software que envuelve al modelo enlaza los valores y comprueba la autorización por separado.
 
-El esquema de entrenamiento es de 1 época, 48 pasos de optimizador, batch efectivo 16 (4 × grad-accum 4), LR 1e-3 con decaimiento lineal a 0, `max_len` 320 y semilla 1234, en precisión fp16 sobre una Tesla T4 gratuita de Colab (sin bf16 por ser pre-Ampere). La pérdida final de entrenamiento fue 0.4218. No se documenta RLHF, DPO ni decodificación especulativa.
+No se dispone de información sobre el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor indica que los prompts tienen un atajo de redacción "voice-first" y que el modelo base sin ajustar no tiene puntuación verificada. Los archivos de configuración y predicciones están en `run_manifest.json` y `eval-unsloth-smollm2-135m.json`.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Producción de un único objeto JSON con el contrato `{"plan": n}` para planes de VLAN de acceso, voz y trunk.
-- Cumplimiento estricto del contrato de salida: 192/192 salidas válidas en el conjunto de desarrollo.
-- Comportamiento conservador: nunca emite ediciones denegadas por política (0 violaciones de edición denegada).
-- Capacidad de "pedir aclaración" (plan 8) sin realizar cambios.
-- Ámbito muy restringido: un solo modelo de dispositivo (C9350-48P), una sola familia de funcionalidades y datos exclusivamente sintéticos.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio ni multilingüismo.
+- Generación de texto en formato JSON estructurado para planes de configuración de red (VLAN sobre simulación de cuatro puertos).
+- Emisión de códigos de acción numéricos (0 sin cambios, 8 pedir aclaración, suma de 1/2/4 según acciones).
+- Detección de casos que requieren aclaración (aunque con una tasa muy alta de falsos positivos: 160 de 192 casos innecesarios).
+- Capacidad multilingüe: no disponible (los idiomas no están documentados).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales: no se documentan modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Vista previa de configuración de VLAN en un C9350-48P: el adaptador recibe la petición del operador y el estado del puerto y devuelve un código de plan que un software determinista traduce a comandos IOS XE; es adecuado porque el contrato JSON es trivial de parsear y el modelo nunca toca el dispositivo.
-- Validación de contrato en pipelines de automatización de red: sirve para comprobar que un modelo de 135M puede aprender un esquema de salida estricto (192/192 salidas válidas) antes de escalar a backbones mayores.
-- Estudio comparativo de eficiencia: como brazo etiquetado de una comparación frente a un backbone MoE de 26.4B total / 3.4B activos (Inkling-2-Mini LoRA), permite medir cuánto se pierde al reducir el tamaño.
-- Filtro de seguridad en previsualizaciones offline: el sesgo del adaptador hacia el plan 8 (pedir aclaración) lo hace útil como capa conservadora que evita ediciones cuando no hay certeza.
-- Generación de datos sintéticos de referencia: el manifiesto y el conjunto de desarrollo con hashes SHA-256 permiten reproducir el protocolo de evaluación en otros modelos.
-- Docencia e investigación sobre colapso de adaptadores: el caso documenta de forma explícita cómo un LoRA pequeño puede aprender el contrato de salida sin aprender el enlace de valores, útil para diseñar evaluaciones más robustas.
-- Prototipado en hardware muy limitado: al partir de un backbone de 135M, es viable ejecutarlo en entornos de borde o CPU para experimentos de automatización de red de bajo coste.
+- Investigación académica sobre planificación de VLAN con SLM: el adaptador sirve como punto de partida para estudiar cómo modelos de 135 M parámetros abordan tareas de configuración de red estructurada, comparando resultados con el modelo base sin ajustar.
+- Evaluación de estrategias de aclaración: el autor publica una tasa de 160/192 aclaraciones innecesarias, lo que convierte al adaptador en un caso de estudio sobre cuándo un modelo debe pedir más información en lugar de actuar.
+- Reproducción de experimentos de LoRA con Unsloth: el repositorio incluye `run_manifest.json` y `eval-unsloth-smollm2-135m.json`, útiles para replicar el entrenamiento y las predicciones greedy.
+- Benchmark de agentes de red en entornos simulados: el proyecto NetConfig publica un estudio de incidentes con cuatro modelos y un repositorio `netconfig-openenv` para compartir resultados de agentes.
+- Desarrollo de pipelines de validación offline: el adaptador puede integrarse en un entorno de pruebas que verifique JSON válido (192/192 en el conjunto de desarrollo) antes de pasar a un modelo mayor.
+- Estudio de alucinación y sobre-aclaración en modelos pequeños: la brecha entre 192/192 JSON válido y 32/192 planes correctos es un ejemplo medible de coherencia sintáctica sin corrección semántica.
 
 ## Benchmarks y rendimiento
 
-Conjunto de desarrollo diagnóstico de 192 casos (decodificación greedy, máximo 24 tokens nuevos):
+Resultados publicados por el autor sobre 192 casos de desarrollo (predicciones greedy verificadas por replay independiente):
 
-| Modelo | Coincidencia exacta de plan | Salida válida según contrato | Rechazos | Falsas peticiones de aclaración | Violaciones de edición denegada |
-|---|---|---|---|---|---|
-| Este adaptador (SmolLM2-135M + LoRA) | 32/192 (16,7 %) | 192/192 | 0 | 160 | 0 |
-| Base sin ajustar (SmolLM2-135M-Instruct) | 0/192 | 0/192 | 192 no parseables | 0 | 32 |
-| Referencia Tinker (Inkling-2-Mini LoRA) | 172/192 | 192/192 | 0 | 0 | 4 |
+| Check | Resultado |
+|---|---:|
+| JSON plan válido | 192/192 |
+| Plan correcto | 32/192 (16,7 %) |
+| Aclaración innecesaria | 160/192 |
+| Planes de edición propuestos | 0/192 |
 
-La fila de referencia Tinker corresponde a un backbone distinto y mucho mayor (Inkling-2-Mini, 26.4B totales / 3.4B activos MoE, LoRA r32), entrenado con los mismos datos congelados y el mismo protocolo de desarrollo; es un brazo de comparación etiquetado, no una ablación controlada.
+El autor señala que solo 32 peticiones necesitaban aclaración y que el modelo nunca intentó una edición. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-Distribución de planes predichos por el adaptador en los 192 casos: 192 predicciones del plan 8 y 0 de los planes 0 a 7. Los 32 aciertos exactos coinciden con los 32 casos cuyo plan gold es 8 (distribución gold: 0→16, 1→16, 2→24, 3→24, 4→16, 5→16, 6→24, 7→24, 8→32); la precisión por plan es del 100 % en gold 8 y del 0 % en el resto.
+La model card incluye además una tabla comparativa de resultados de NetConfig YANG · Inkling 2 Mini (modelo distinto, no este adaptador) sobre 648 casos públicos de Stateful Bench v0.2.0, con checkpoints v71, v98, v143, v247-control, v247-blend, v270 y v371. Esos datos corresponden a otro modelo y no deben atribuirse a NetConfig Mini · SmolLM2-135M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un backbone de 135M en fp16 el peso ocupa aproximadamente 270 MB, más el adaptador LoRA (19,6 MB) y la caché KV.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el entrenamiento se realizó en una Tesla T4 gratuita de Colab.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna e incluso en CPU.
-- Opciones de despliegue: `transformers` + `peft` (uso documentado en la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El protocolo de evaluación usa decodificación greedy con un máximo de 24 tokens nuevos.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 135 M parámetros en fp16 el modelo base ocupa aproximadamente 270 MB, más el adaptador LoRA de rango 16 (tamaño exacto no disponible).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente por el tamaño del modelo; también cabe en CPU.
+- Cabe en consumer GPU: sí, con margen amplio; incluso en GPUs integradas o en CPU.
+- Opciones de despliegue: PEFT + Transformers (código de carga publicado en la model card), llama.cpp/Ollama para el modelo base con el adaptador fusionado, vLLM y TGI para el modelo base.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en dev (192 casos) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NetConfig Mini (SmolLM2-135M + LoRA) | 135M + LoRA r16 | no disponible | 32/192 exactos; 192/192 válidos | Apache-2.0 | Hugging Face (adaptador PEFT) |
-| SmolLM2-135M-Instruct (base sin ajustar) | 135M | no disponible | 0/192 exactos; 0/192 válidos | Apache-2.0 | Hugging Face |
-| Tinker referencia (Inkling-2-Mini LoRA) | 26.4B total / 3.4B activos MoE | no disponible | 172/192 exactos; 192/192 válidos | no disponible | no disponible |
+| NetConfig Mini · SmolLM2-135M | 135 M (base) + LoRA r16 | No disponible | 32/192 planes correctos (16,7 %) | Apache-2.0 | Hugging Face (PEFT) |
+| SmolLM2-135M-Instruct (base) | 135 M | No disponible en esta ficha | Sin puntuación verificada según el autor | Apache-2.0 | Hugging Face |
+| NetConfig YANG · Inkling 2 Mini | No disponible | No disponible | 83,3 %–94,3 % en YANG (300 casos) según checkpoint | No disponible | Resultados publicados en GitHub |
+| Modelos SLM comparables (p. ej. Qwen2.5-0.5B-Instruct) | 500 M | No disponible en esta ficha | No evaluado en esta tarea | Apache-2.0 | Hugging Face |
 
-La comparación no es una ablación controlada: el brazo Tinker usa un backbone mucho mayor y LoRA r32, aunque los datos y el protocolo de desarrollo son idénticos.
+La comparación con modelos de propósito general no es directa porque NetConfig Mini está especializado en una tarea sintética de VLAN y no se ha evaluado en benchmarks estándar. El propio autor advierte que el modelo base sin ajustar no tiene puntuación verificada, por lo que no se puede afirmar que el adaptador mejore al base.
 
 ## Limitaciones y advertencias
 
-- El adaptador colapsó a emitir siempre `{"plan":8}`: 192 de 192 predicciones son el plan 8, lo que produce 160 falsas peticiones de aclaración (83,3 % de los casos) y 0 % de acierto en los planes 0 a 7. Los 32/192 deben interpretarse como aprendizaje del contrato, no como capacidad de planificación.
-- El conjunto de desarrollo tiene un atajo conocido: ambas formulaciones colocan la VLAN de voz primero y el puerto de acceso sin direccionar comparte la VLAN de voz objetivo, de modo que una regla posicional ("el primer número mencionado es la VLAN de voz") obtiene 192/192. La precisión en dev sobreestima el análisis real del inglés para todos los modelos medidos, incluida la fila de referencia de 172/192.
-- Ámbito muy limitado: un solo dispositivo (C9350-48P), una sola familia de funcionalidades (planes de VLAN de acceso, voz y trunk), datos exclusivamente sintéticos y solo vistas previas offline. No se ha evaluado en configuraciones reales, otras plataformas ni otras funcionalidades.
-- El modelo nunca escribe en el dispositivo; cualquier uso real requiere software determinista externo que enlace valores y valide inventario y autorización.
-- No se documentan sesgos lingüísticos, riesgo de alucinación fuera del contrato JSON ni comportamiento multilingüe; los idiomas soportados figuran como no disponibles.
-- Licencia Apache-2.0, compatible con uso comercial, pero el estado de colapso del adaptador desaconseja su uso en producción.
-- No se selecciona ningún checkpoint sobre este conjunto de desarrollo; el autor señala como siguientes pasos una variante equilibrada y decorrelacionada y un conjunto de test no visto con hash comprometido.
+- El autor declara explícitamente: "Offline research only. Never apply predictions to a device." No debe usarse para configurar dispositivos reales.
+- Tasa de aclaración innecesaria muy alta (160/192), lo que indica sobre-conservadurismo del adaptador.
+- Nunca propuso planes de edición (0/192), pese a que el formato de códigos lo permite.
+- Solo 32/192 planes correctos (16,7 %), lo que limita su utilidad práctica incluso en simulación.
+- El modelo base sin ajustar no tiene puntuación verificada, por lo que no hay evidencia publicada de que el LoRA mejore al base.
+- Los prompts de entrenamiento tienen un atajo de redacción "voice-first" que puede sesgar el comportamiento.
+- Idiomas soportados no documentados; no hay garantía de comportamiento multilingüe.
+- Longitud de contexto no documentada en esta ficha.
+- Licencia Apache-2.0 permite uso comercial del adaptador, pero el modelo base y el contexto de investigación offline deben respetarse.
+- Los resultados de la tabla de NetConfig YANG · Inkling 2 Mini corresponden a otro modelo y no son aplicables a este adaptador.
+- El repositorio tiene 36 descargas y 0 likes en el momento de la consulta; es un artefacto de investigación con poca validación externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aag1091/netconfig-mini-smollm2-135m
+- Modelo en Hugging Face: https://huggingface.co/aag1091/netconfig-mini-smollm2-135m
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Repositorio del proyecto NetConfig: https://github.com/aag1091-alt/netconfig-slm (ruta `yang-learn/edge-study/`)
-- Archivos citados en el repositorio del modelo: `adapter_model.safetensors`, `adapter_config.json`, `tokenizer.json`, `tokenizer_config.json`, `chat_template.jinja`, `run_manifest.json`, `eval-unsloth-smollm2-135m.json`
+- Proyecto NetConfig: https://www.avinashgosavi.com/netconfig/
+- Autor: https://www.avinashgosavi.com/about/
+- Perfil en Hugging Face: https://huggingface.co/aag1091
+- Estudio de incidentes con cuatro modelos: https://www.avinashgosavi.com/post/netconfig-recovery-verification/
+- Repositorio netconfig-openenv (issues): https://github.com/aag1091-alt/netconfig-openenv/issues/1
+- Repositorio netconfig-slm (estudio edge): https://github.com/aag1091-alt/netconfig-slm
+- Evaluación completa y limitaciones (README en commit): https://huggingface.co/aag1091/netconfig-mini-smollm2-135m/blob/0a6521f65309e6f8db540394b8f4c32525ae2758/README.md
+- Resultados y método de Stateful Bench: https://github.com/aag1091-alt/netconfig-stateful-bench/blob/main/results/inkling-648/REPORT.md
+- Tabla de puntuaciones CSV: https://github.com/aag1091-alt/netconfig-stateful-bench/blob/main/results/inkling-648/comparison.csv

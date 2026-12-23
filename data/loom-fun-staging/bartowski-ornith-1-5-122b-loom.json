@@ -22,7 +22,7 @@
     "vision",
     "image-text-to-text",
     "base_model:bartowski/Ornith-1.5-122B-GGUF",
-    "base_model:finetune:bartowski/Ornith-1.5-122B-GGUF",
+    "base_model:drafter:bartowski/Ornith-1.5-122B-GGUF",
     "license:mit",
     "region:us"
   ],

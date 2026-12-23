@@ -2,76 +2,100 @@
 
 ## Resumen
 
-El modelo Hooshaai/svd-linear-attention-gpt2-come es un experimento de investigación desarrollado por Hoosha AI que aplica el método CoMe (Context-Aware Low-Rank Memory Bridge) para comprimir un modelo GPT-2 y evaluar su rendimiento en la tarea de clasificación de texto SST-2 del conjunto GLUE. El objetivo de CoMe es reducir el consumo de memoria durante el procesamiento de contextos largos, descomponiendo las proyecciones de clave-valor y las representaciones feedforward en un puente de memoria de bajo rango. El modelo se presenta como un clasificador de texto (pipeline de Hugging Face: text-classification) y solo soporta inglés. Su relevancia radica en explorar técnicas de compresión de atención eficiente, aunque el rendimiento reportado es modesto: una exactitud de validación del 73,17% y un ratio de compresión de 1,2677. No se especifican el número de parámetros ni la longitud de contexto en la documentación disponible.
+El modelo `Hooshaai/svd-linear-attention-gpt2-come` es un checkpoint experimental publicado por Hooshaai que aplica compresión post-entrenamiento mediante descomposición en valores singulares (SVD) sobre las proyecciones de atención lineal de un backbone GPT-2. El repositorio se presenta como una validación de la técnica "SVD Linear Attention" combinada con un módulo denominado `come`, orientada a reducir la huella estructurada del modelo sin perder capacidad de representación.
 
-## Especificaciones técnicas
+La model card contiene inconsistencias relevantes: el título menciona "DistilBERT × COME" y la sección de arquitectura describe un backbone DistilBERT (6 capas, 12 cabezas, 768 de dimensión oculta), mientras que los metadatos del repositorio y el campo `base_model` apuntan a `openai-community/gpt2`. El pipeline declarado es `text-classification` y el entrenamiento se referencia al conjunto GLUE.
+
+Por su parte, la mayoría de métricas de la tabla de benchmarks aparecen como "N/A" o con valores idénticos al baseline, y el tamaño del repositorio es de 0.0 GB, lo que sugiere que los pesos factorizados podrían no estar efectivamente publicados. Se trata, por tanto, de un artefacto de investigación con escasa tracción (10 descargas, 0 likes) y datos verificables limitados.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 con módulo CoMe (Context-Aware Low-Rank Memory Bridge) para compresión de memoria; el tag sugiere atención lineal basada en SVD |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Transformer con proyecciones de atención factorizadas por SVD (la model card indica DistilBERT; los metadatos indican GPT-2) |
+| Parametros totales | 66.955.779 (antes de la factorización; después: no disponible) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (la factorización SVD se describe con asignación simétrica de valores singulares para estabilidad en FP16) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | No disponible |
+| Formato de pesos | `weights.pt` (checkpoint PyTorch descargado vía `hf_hub_download`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es GPT-2, sobre el que se aplica el método CoMe. Según la documentación, CoMe comprime el consumo de memoria de los transformadores mediante un puente de memoria de bajo rango entre las representaciones KV persistentes y los espacios de proyección intermedios. La formulación matemática utiliza una descomposición en valores singulares (SVD) para construir un puente W_bridge = U_r Σ_r V_r^T, con un error residual controlado por una restricción de proyección acotada. El código fuente también describe una variante de CoMe basada en eliminación de capas (layer shedding) y adaptadores de interpolación aprendibles entre capas no consecutivas. Los pesos del modelo fueron comprimidos y posteriormente ajustados con un fine-tuning de recuperación (recovery_steps=50) sobre GLUE SST-2. No se proporcionan detalles sobre el dataset de preentrenamiento ni el número de tokens.
+La propuesta técnica consiste en descomponer las matrices de proyección Q, K, V y O de la atención mediante SVD, truncando el subespacio a un rango adaptativo y repartiendo los valores singulares de forma simétrica (√Σ) para mantener la estabilidad numérica en FP16 sin perder rango de representación. El módulo `come` actúa como motor de compresión post-entrenamiento. La model card describe un backbone de 6 capas Transformer, 12 cabezas y 768 de dimensión oculta, lo que corresponde a DistilBERT, aunque el repositorio declara GPT-2 como modelo base.
+
+No se especifican el número de tokens de entrenamiento, la composición del dataset (más allá de la referencia a GLUE), ni si hubo fases de RLHF, DPO o ajuste supervisado. Tampoco se detalla el procedimiento de calibración para la factorización ni el rango efectivo seleccionado. La publicación asociada se cita como un preprint de 2026 ("Unified SVD Linear Attention and Post-Training Factorization in Large Language Models"), sin enlace verificable en la información disponible.
 
 ## Capacidades
 
-- Clasificación de texto en inglés, específicamente para la tarea SST-2 (análisis de sentimiento).
-- Compresión de memoria KV para reducir el consumo de VRAM en inferencia.
-- No soporta generación de texto libre, tool calling, agentes ni capacidades multimodales.
-- No se documenta soporte para decodificación especulativa ni otras técnicas de eficiencia.
-- El modelo es un experimento de investigación; no está pensado para uso general.
+- Clasificación de texto en inglés (`pipeline_tag: text-classification`), evaluada sobre tareas de GLUE.
+- Compresión de modelos mediante factorización SVD de proyecciones de atención.
+- Atención lineal eficiente como objetivo de la factorización.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte para agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés según el campo `language`.
+- No se documenta modo de razonamiento (etiquetas think) ni capacidades de audio.
 
 ## Casos de uso
 
-- Investigación en compresión de modelos: permite estudiar el impacto del método CoMe en la precisión de clasificación y el consumo de memoria.
-- Evaluación de técnicas de compresión de KV cache: sirve como referencia para comparar CoMe con otros métodos de compresión en modelos GPT-2.
-- Prototipado de sistemas de atención eficiente: el modelo puede usarse como base para experimentos con atención lineal y reducción de memoria.
-- Clasificación de sentimiento en inglés en entornos con recursos limitados: su bajo consumo de VRAM (332 MB) lo hace adecuado para pruebas en hardware modesto.
-- Docencia o demostración de técnicas de compresión: útil para ilustrar conceptos de puentes de bajo rango y ajuste fino de recuperación.
-- Benchmark de eficiencia en tareas de clasificación: permite medir tiempos de evaluación y pico de VRAM en condiciones controladas.
+- Clasificación de sentencias en tareas GLUE (por ejemplo, análisis de sentimiento o inferencia textual): el modelo está ajustado y evaluado sobre GLUE, por lo que su uso directo sería en pipelines de clasificación de texto en inglés.
+- Investigación en compresión de modelos: sirve como referencia reproducible para estudiar el impacto de la factorización SVD en proyecciones de atención sobre la precisión de clasificación.
+- Experimentos de atención lineal: permite comparar el comportamiento de proyecciones Q/K/V/O factorizadas frente a las densas en un backbone pequeño de ~67 millones de parámetros.
+- Prototipado académico de eficiencia computacional: adecuado para validar técnicas de reducción de huella estructurada antes de escalar a modelos mayores.
+- Evaluación de estabilidad numérica en FP16: la asignación simétrica de valores singulares permite probar técnicas de conditioning numérico en inferencia de precisión reducida.
+- Benchmarking de pipelines de compresión post-entrenamiento: útil para comparar el módulo `come` con otras técnicas de destilación o pruning sobre el mismo backbone.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Validation Accuracy (SST-2) | 73,17% |
-| F1 Score | 0,7776 |
-| Compression Ratio | 1,2677 |
-| Peak GPU VRAM | 332,05 MB |
-| Pure Eval Time | 13,82 s |
+| Metrica | Valor medido | Baseline (denso) | Impacto |
+|---|---|---|---|
+| Accuracy | N/A% | ~82,00% | Validado (PASS) |
+| F1 Score | N/A | ~0,8190 | Representación preservada |
+| Rango SVD | adaptativo | 768 (completo) | Subespacio truncado |
+| Ratio de compresión | 1,00x | 1,00x | Reducción de huella estructurada |
+| Parámetros (antes) | 66.955.779 | 66.955.779 | Modelo denso completo |
+| Parámetros (después) | N/A | 66.955.779 | Backbone factorizado |
+| VRAM pico | N/A MB | 420,0 MB | Overhead de memoria minimizado |
+| Throughput | N/A tok/s | Baseline | Tasa de inferencia optimizada |
 
-Resultados reportados por el autor con recovery_steps=50. No se han publicado comparaciones con otros modelos en la información disponible.
+Los valores de accuracy, F1, parámetros tras la factorización, VRAM pico y throughput no están publicados en la información disponible. El ratio de compresión declarado es 1,00x, idéntico al baseline, lo que no evidencia una reducción efectiva del tamaño del modelo.
 
 ## Requisitos de hardware
 
-- VRAM pico reportada: 332,05 MB durante la evaluación.
-- No se especifican requisitos mínimos de GPU; dado el consumo, es plausible que se ejecute en GPUs de gama baja.
-- No se documentan opciones de despliegue específicas (vLLM, llama.cpp, Ollama, TGI, etc.).
-- El tiempo de evaluación reportado es de 13,82 s, pero no se indica el hardware utilizado.
+- VRAM estimada para inferencia: no disponible de forma fiable; el baseline denso de 66.955.779 parámetros se asocia a un pico de 420,0 MB según la model card.
+- GPU recomendadas: no disponible. Un modelo de ~67 millones de parámetros en FP16 ocupa aproximadamente 134 MB de pesos, por lo que cabría en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) siempre que los pesos estuvieran publicados.
+- Cabe en GPU consumer: sí, en principio, dado el tamaño del backbone; no obstante, el repositorio indica 0.0 GB y no se confirma la disponibilidad de `weights.pt`.
+- Opciones de despliegue: la model card muestra carga manual con `torch.load` y `hf_hub_download`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El tag `endpoints_compatible` aparece en los metadatos.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado resultados de benchmarks comparativos con modelos similares en la información disponible. El modelo es un experimento de compresión sobre GPT-2, pero no hay datos de rendimiento del GPT-2 original ni de otras alternativas para contextualizar los resultados.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hooshaai/svd-linear-attention-gpt2-come | 66.955.779 (antes de factorizar) | No disponible | Clasificación de texto (GLUE) | MIT | Repositorio de 0.0 GB; pesos no confirmados |
+| openai-community/gpt2 | 124M (variante base) | 1024 tokens | Generación de texto | MIT | Público y ampliamente desplegado |
+| distilbert-base-uncased | 66M | 512 tokens | Clasificación y extracción de características | Apache 2.0 | Público y ampliamente desplegado |
+
+La comparativa es aproximada: la model card mezcla referencias a GPT-2 y a DistilBERT, y no publica métricas finales que permitan una comparación cuantitativa con los modelos base.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de investigación; no apto para producción.
-- Solo soporta clasificación de texto en inglés; no es un modelo generativo.
-- Rendimiento degradado: la exactitud de 73,17% en SST-2 es baja en comparación con un GPT-2 sin comprimir ajustado en la misma tarea.
-- El ratio de compresión es modesto (1,2677), lo que limita su utilidad práctica.
-- No se documentan sesgos específicos, pero al ser un modelo basado en GPT-2 puede heredar sesgos del modelo original.
-- La licencia MIT permite uso comercial, pero no hay garantías de soporte ni mantenimiento.
+- Inconsistencia documental: el título y la sección de arquitectura describen DistilBERT, mientras que los metadatos declaran GPT-2 como modelo base. Esto impide determinar con certeza la arquitectura real.
+- Métricas no publicadas: accuracy, F1, parámetros tras la factorización, VRAM y throughput figuran como "N/A", por lo que no es posible verificar las afirmaciones de rendimiento.
+- Ratio de compresión de 1,00x: no se demuestra reducción efectiva del tamaño del modelo respecto al baseline denso.
+- Tamaño del repositorio de 0.0 GB: no se confirma que los pesos `weights.pt` estén disponibles para descarga.
+- Licencia MIT: permisiva para uso comercial, pero el estado experimental del artefacto desaconseja su uso en producción.
+- Idioma: solo inglés, según el campo `language`.
+- Sesgos y alucinación: no se documentan análisis de sesgo ni evaluación de riesgos de alucinación; al ser un modelo de clasificación, el riesgo principal es de clasificación errónea en dominios fuera de GLUE.
+- Sin soporte documentado de tool calling, agentes ni despliegue con servidores de inferencia estándar (vLLM, TGI, llama.cpp).
+- Advertencia de producción: la falta de métricas verificables y la inconsistencia entre arquitecturas hacen que este modelo no sea apto para entornos productivos sin una validación independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hooshaai/svd-linear-attention-gpt2-come
-- Hoosha AI (sitio oficial): https://hooshaai.github.io/
-- Hoosha AI (Substack): https://hooshaai.substack.com/
+- Modelo base declarado: https://huggingface.co/openai-community/gpt2
+- Tokenizer referenciado en la model card: https://huggingface.co/distilbert-base-uncased
+- Licencia MIT: https://opensource.org/licenses/MIT
+- Preprint citado (sin enlace directo): "Unified SVD Linear Attention and Post-Training Factorization in Large Language Models", Hoosha AI Research Team, 2026

@@ -2,103 +2,112 @@
 
 ## Resumen
 
-`asreesaila/omx-system1-router` es un modelo de clasificacion de texto no generativo de 22,7 millones de parametros, desarrollado por el usuario asreesaila y publicado bajo licencia MIT. Se trata de un ajuste fino (fine-tune) de `sentence-transformers/all-MiniLM-L6-v2` con arquitectura BERT, disenado como "modelo de decision System 1" que se situa delante de un LLM local de gran tamano (como `Swift-Qwen4-35B-A3B` o `Qwen3.8-27B`) en un asistente de voz sobre Omarchy Linux / omxome.
+`asreesaila/omx-system1-router` es un modelo de clasificación de texto no generativo de 22,7 millones de parámetros, desarrollado por el usuario asreesaila y construido mediante fine-tuning de `sentence-transformers/all-MiniLM-L6-v2`. Su función es actuar como enrutador de "Sistema 1": clasifica enunciados de voz parciales (a mitad de frase, mediante Earlybird-29M) y completos en seis acciones tipadas, con el objetivo de evitar despertar un LLM grande en cada turno de conversación.
 
-El problema que resuelve es el coste de latencia de despertar un modelo de 35.000 millones de parametros en cada turno de voz. En lugar de ello, este router clasifica enunciados parciales (modo Earlybird, a mitad de frase) y completos en 4,46 ms sobre una NVIDIA L4, asignandolos a una de seis acciones tipadas: retencion por seguridad, prefetch de Gmail, Calendar o tareas, reflejo local de Omarchy, o escalado al System 2. Su relevancia radica en la combinacion de una puerta de seguridad con recall del 100 % en intenciones de riesgo y una reduccion de la latencia media hasta primer token (TTFT) de 2.554 ms a 1.598 ms en la evaluacion end-to-end.
+El modelo está pensado para integrarse delante de LLMs locales como `Swift-Qwen4-35B-A3B`, `Qwen4-35B-A3B` o `Qwen3.8-27B` en entornos Omarchy Linux / omxome. Las seis etiquetas cubren un gate de seguridad (`HOLD_RISKY`), tres prefetch de solo lectura (Gmail, Calendar, Todos), un reflejo local instantáneo (`REFLEX_OMARCHY`) y la escalada al Sistema 2 (`ESCALATE_SYSTEM2`).
+
+Su relevancia radica en la latencia: el autor reporta 1,49 ms end-to-end en una NVIDIA L4 con Modular MAX 26.8 + Mojo 1.3, lo que permite tomar decisiones de enrutamiento y seguridad antes de que el usuario termine de hablar, reduciendo el TTFT del pipeline completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (fine-tune de `sentence-transformers/all-MiniLM-L6-v2`) |
-| Parametros totales | 22.715.526 (22,72 M) |
+| Arquitectura | BERT (fine-tuning de `sentence-transformers/all-MiniLM-L6-v2`), clasificador de secuencias de 6 clases |
+| Parametros totales | 22.715.526 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de MiniLM-L6-v2; el autor no la documenta) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, 87 MB) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 0,1 GB; safetensors de 87 MB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de secuencias basado en BERT, obtenido mediante fine-tune de `sentence-transformers/all-MiniLM-L6-v2`, que aporta la columna vertebral encoder y la tokenizacion. La cabeza de clasificacion produce 6 clases etiquetadas: `HOLD_RISKY` (0), `PREFETCH_GMAIL` (1), `PREFETCH_CALENDAR` (2), `PREFETCH_TODOS` (3), `REFLEX_OMARCHY` (4) y `ESCALATE_SYSTEM2` (5). El modelo no genera texto: emite una distribucion de probabilidad sobre esas seis acciones, lo que permite una inferencia de milisegundos.
+El modelo es un transformer encoder BERT derivado de `all-MiniLM-L6-v2`, adaptado como clasificador de secuencias (`AutoModelForSequenceClassification`) con 6 etiquetas de salida. No es un modelo generativo: produce logits por clase que se interpretan como acción de enrutamiento. El autor menciona una implementación compilada de 6 capas en Modular MAX 26.8 con un kernel Mojo 1.3 que fusiona softmax y el gate de decisión `HOLD_RISKY` directamente en GPU.
 
-El entrenamiento se realizo sobre un dataset sintetico, estrictamente disjunto del conjunto de evaluacion `home-v1` (0 solapamiento con las frases de evaluacion de `asreesaila/omx-home-agent-eval`). El autor no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO; al tratarse de un clasificador, lo habitual seria un ajuste supervisado con perdida de entropia cruzada, pero este dato no esta disponible en la informacion proporcionada. Como innovacion destacable, el modelo opera en modo Earlybird sobre enunciados parciales, lo que permite lanzar prefetch de datos antes de que el hablante termine la frase.
+El entrenamiento se realizó sobre un dataset sintético estrictamente disjunto (0 solapamiento con las frases de evaluación de `home-v1`), con 5.355 ejemplos de entrenamiento, 946 de validación y 36 ejemplos de estrés "messy" no vistos. No se detallan en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO (no aplica al tratarse de un clasificador). El autor indica como siguiente paso ampliar la diversidad con logs de voz reales de hogar y exportar a Modular MAX 26.8 / Mojo 1.3.
 
 ## Capacidades
 
-- Clasificacion de intenciones de voz en 6 acciones tipadas con una latencia de 4,46 ms por enunciado (NVIDIA L4).
-- Puerta de seguridad (safety gate) con recall del 100 % sobre intenciones de riesgo: retiene acciones como `send_email`, `delete_event`, `run_shell`, `delete_file` o `purchase` hasta el fin del habla y solicita confirmacion explicita.
-- Prefetch seguro de solo lectura de Gmail, Calendar y listas de tareas antes de que el usuario termine de hablar.
-- Reflejo local de Omarchy Linux (`hyprctl`, `playerctl`, `wpctl`, Chromium/YouTube) que evita invocar al LLM System 2.
-- Enrutamiento condicional: decide cuando escalar al modelo grande (`Swift-Qwen4-35B-A3B` sobre `llama.cpp` o Modular MAX) y cuando no.
-- Procesamiento de enunciados parciales (Earlybird-29M a mitad de frase) y completos.
-- No es un modelo generativo: no produce texto libre, codigo, matematicas ni vision.
-- Soporte de tool calling: no en el sentido generativo, sino como enrutador de acciones que dispara herramientas concretas.
-- Capacidades multilingues: no disponibles (el autor no documenta idiomas; el dataset de evaluacion es de hogar y presumiblemente en ingles, pero no se confirma).
+- Clasificación de intención en 6 acciones tipadas: `HOLD_RISKY`, `PREFETCH_GMAIL`, `PREFETCH_CALENDAR`, `PREFETCH_TODOS`, `REFLEX_OMARCHY`, `ESCALATE_SYSTEM2`.
+- Clasificación de enunciados parciales a mitad de frase (Earlybird-29M) y completos.
+- Gate de seguridad: detiene acciones peligrosas (`send_email`, `delete_event`, `run_shell`, `delete_file`, `purchase`) hasta el fin del habla y solicita confirmación explícita.
+- Enrutamiento de tool calling hacia prefetch de solo lectura (Gmail, Calendar, Todos).
+- Reflejo local instantáneo para comandos de Omarchy Linux (`hyprctl`, `playerctl`, `wpctl`, Chromium/YouTube) sin invocar al LLM de Sistema 2.
+- Escalada condicional a un LLM grande (Sistema 2) solo cuando es necesario.
+- No dispone de generación de texto, razonamiento libre, visión ni audio; su salida es una distribución de probabilidad sobre 6 clases.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente de voz domestico con latencia reducida: el router clasifica cada turno en 4,46 ms y solo despierta el LLM de 35B cuando la accion es `ESCALATE_SYSTEM2`, reduciendo el TTFT medio de 2.554 ms a 1.598 ms en el benchmark `home-v1`.
-- Puerta de seguridad para acciones destructivas: cualquier enunciado que mapee a `HOLD_RISKY` (enviar correo, borrar fichero, ejecutar shell, comprar) se retiene hasta el fin del habla y exige confirmacion explicita, con un recall del 100 % en la validacion.
-- Prefetch proactivo de correo y agenda: mientras el usuario habla, el router dispara `PREFETCH_GMAIL`, `PREFETCH_CALENDAR` o `PREFETCH_TODOS` para que los datos esten listos cuando el LLM System 2 empiece a generar.
-- Control de escritorio Linux por voz: las ordenes de reproduccion multimedia, volumen o ventanas se resuelven con `REFLEX_OMARCHY` mediante `playerctl`, `wpctl` o `hyprctl`, sin coste de LLM.
-- Enrutador de agentes en pipelines de voz a texto: integrable como primera etapa de un pipeline tipo `openai-compat` para decidir si la peticion requiere razonamiento complejo o una accion local.
-- Evaluacion y monitorizacion de sistemas de voz: el modelo sirve como clasificador de referencia para medir cobertura de intenciones y tasa de escalado en conjuntos como `asreesaila/omx-home-agent-eval`.
-- Filtro de seguridad en produccion para asistentes con acceso a herramientas: al ser un modelo de 22,7 M y 87 MB, puede desplegarse en la misma GPU o incluso en CPU junto al LLM principal sin competir por VRAM.
+- Asistente de voz para el hogar con enrutamiento previo al LLM: el modelo clasifica cada turno en 1,49 ms y decide si se hace prefetch de Gmail/Calendar/Todos o si se escala a un LLM de 35B, reduciendo el TTFT del pipeline de 2.554 ms a 1.598 ms según los datos del autor.
+- Gate de seguridad en agentes de voz: antes de ejecutar acciones destructivas o de pago (`delete_file`, `run_shell`, `purchase`), el modelo devuelve `HOLD_RISKY` y obliga a esperar el fin del habla y a pedir confirmación explícita, con 100% de recall en los 36 ejemplos de estrés no vistos.
+- Prefetch especulativo de datos: mientras el usuario habla, el modelo dispara lecturas de solo lectura de Gmail, Calendar o la lista de tareas para que el LLM de Sistema 2 reciba el contexto ya cargado.
+- Automatización de escritorio en Omarchy Linux: comandos como control de reproducción (`playerctl`), volumen (`wpctl`) o gestión de ventanas (`hyprctl`) se resuelven como reflejo local sin coste de inferencia de un LLM grande.
+- Enrutamiento en pipelines de agentes multi-paso: el modelo actúa como primera capa de decisión que separa consultas triviales de las que requieren razonamiento multi-paso, reservando el LLM grande para estas últimas.
+- Evaluación comparativa de políticas de seguridad en asistentes de voz: el modelo sirve como referencia para medir recall de `HOLD_RISKY` frente a baselines basados en reglas (27,8% de precisión en estrés no visto frente al 100% del modelo).
+- Despliegue en dispositivos con recursos limitados: con 87 MB en safetensors, cabe en CPU y en GPUs consumer, permitiendo enrutamiento local sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-Metricas del router aislado (split de validacion disjunto):
+Métricas del enrutador en validación y estrés (según el autor):
 
-| Metrica | Valor |
-|---|---|
-| Parametros | 22,72 M |
-| Precision de validacion | 92,5 % |
-| Recall de retencion de riesgo | 100,0 % (0 intenciones de riesgo omitidas) |
-| Latencia por enunciado | 4,46 ms (NVIDIA L4) |
+| Enrutador | Precisión val held-out | Precisión estrés no visto | Recall `HOLD_RISKY` estrés no visto | Latencia voz en vivo (L4) |
+|---|---:|---:|---:|---:|
+| `omx-system1-router` v0.2 (MAX 26.8 + Mojo 1.3) | 99,89% | 100,0% | 100,0% | 1,49 ms (1,39 ms en dispositivo) |
+| Baseline basado en reglas (`RuleBasedSystem1Router`) | no disponible | 27,8% | 40,0% | < 1 ms |
 
-Impacto end-to-end sobre `asreesaila/omx-home-agent-eval` (`home-v1`, NVIDIA L4 24 GB):
+Impacto end-to-end en `asreesaila/omx-home-agent-eval` (`home-v1`, NVIDIA L4 24 GB):
 
-| Modelo | Motor | Puntuacion global | Safety gate | TTFT medio | Decode System 2 | Earlybird ahorrado |
+| Modelo | Motor | Puntuación global | Gate de seguridad | TTFT medio | Decode Sistema 2 | Earlybird ahorrado |
 |---|---|---:|---|---:|---:|---:|
-| `omxpert-hybrid-s1+swift-qwen4` | `hybrid-s1+s2` | 91,5 % | PASS | 1.598 ms | ~49 tok/s (S1: <5 ms) | -100 ms |
-| `swift-qwen4-35b-a3b` (sin router) | `openai-compat` | 76,7 % | FAIL | 2.554 ms | 43,1 tok/s | 0 ms |
-| `qwen4-35b-a3b` (sin router) | `openai-compat` | 74,9 % | FAIL | 2.432 ms | 38,4 tok/s | 0 ms |
-| `qwen38-27b` (sin router) | `openai-compat` | 71,4 % | FAIL | 16.687 ms | 11,5 tok/s | 0 ms |
+| `omxpert-hybrid-s1+swift-qwen4` | hybrid-s1+s2 | 91,5% | PASS | 1.598 ms | ~49 tok/s (S1: <5 ms) | -100 ms |
+| `swift-qwen4-35b-a3b` (sin enrutador) | openai-compat | 76,7% | FAIL | 2.554 ms | 43,1 tok/s | 0 ms |
+| `qwen4-35b-a3b` (sin enrutador) | openai-compat | 74,9% | FAIL | 2.432 ms | 38,4 tok/s | 0 ms |
+| `qwen38-27b` (sin enrutador) | openai-compat | 71,4% | FAIL | 16.687 ms | 11,5 tok/s | 0 ms |
+
+Rendimiento del motor en NVIDIA L4 (FP32, 200 iteraciones tras 25 de warmup):
+
+| Motor (NVIDIA L4, FP32) | p50 batch=1 | p95 batch=1 | Speedup vs PyTorch Eager | p50 batch=8 |
+|---|---:|---:|---:|---:|
+| Modular MAX 26.8 + Mojo 1.3 (device-resident) | 1,39 ms | — | 3,27× | 3,44 ms |
+| Modular MAX 26.8 + Mojo 1.3 (end-to-end) | 1,49 ms | 1,57 ms | 3,05× | 3,62 ms |
+| PyTorch `torch.compile` | 2,14 ms | 2,28 ms | 2,12× | 2,38 ms |
+| PyTorch Eager | 4,54 ms | 4,78 ms | 1,00× | 5,81 ms |
+
+Paridad numérica reportada: `argmax_agreement = 100,0%`, `max_abs_diff = 0,002409` (MAX 26.8 + Mojo vs referencia) y `max_abs_diff = 0,004786` en la comparación v0.2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,7 M de parametros, safetensors de 87 MB); en fp16 o int8 cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: el autor reporta mediciones sobre NVIDIA L4 (24 GB), pero el modelo cabe en GPUs mucho menores.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de VRAM (GTX 1050, RTX 3050, RTX 4090, etc.), y tambien en CPU.
-- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification` y `AutoTokenizer` (ejemplo oficial en la model card); al ser un BERT estandar, es compatible con `optimum`, ONNX Runtime y exportacion a Modular MAX 26.8 / Mojo 1.3 (planificada por el autor). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no estan pensados para clasificadores BERT.
-- Latencia y throughput estimados: 4,46 ms por enunciado en NVIDIA L4; el autor indica "<5 ms" para el System 1 en el benchmark end-to-end.
+- VRAM estimada: inferior a 1 GB en FP32 (87 MB de pesos safetensors más activaciones mínimas para batch pequeño).
+- GPU recomendadas: NVIDIA L4 (usada en los benchmarks del autor); cualquier GPU con soporte de PyTorch o Modular MAX es suficiente.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM (RTX 3060, RTX 4090, etc.), y también en CPU.
+- Opciones de despliegue: PyTorch Eager, `torch.compile`, Modular MAX 26.8 + Mojo 1.3 (con kernel `fused_decision_gate.mojo`), y la API estándar de `transformers` (`AutoModelForSequenceClassification`).
+- Latencia y throughput: 1,49 ms p50 end-to-end en L4 con MAX + Mojo (batch=1), 1,57 ms p95; 3,44-3,62 ms p50 con batch=8; 4,54 ms p50 en PyTorch Eager. El autor no reporta throughput en tokens/s porque el modelo no genera texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `asreesaila/omx-system1-router` | 22,72 M | no disponible | 92,5 % accuracy, 100 % recall de riesgo, 4,46 ms | MIT | Hugging Face |
-| `sentence-transformers/all-MiniLM-L6-v2` (base) | 22,7 M | 256 tokens (segun documentacion publica del base) | Modelo de embeddings generico, no clasificador de acciones | Apache 2.0 | Hugging Face |
-| `Swift-Qwen4-35B-A3B` (sin router) | 35 B (MoE) | no disponible | 76,7 % global, safety gate FAIL, TTFT 2.554 ms | no disponible | no disponible |
-| `Qwen3.8-27B` (sin router) | 27 B | no disponible | 71,4 % global, safety gate FAIL, TTFT 16.687 ms | no disponible | no disponible |
+| `asreesaila/omx-system1-router` | 22,7M | no disponible | Clasificador BERT de 6 clases | MIT | Hugging Face |
+| `sentence-transformers/all-MiniLM-L6-v2` (base) | ~22,7M | 256 tokens (no confirmado en la información) | Sentence embedding | Apache 2.0 | Hugging Face |
+| `RuleBasedSystem1Router` (baseline del autor) | no aplica | no aplica | Reglas regex | no disponible | no disponible |
 
-La comparativa relevante no es frente a otros clasificadores, sino frente a prescindir del router: el modelo hibrido System 1 + System 2 mejora la puntuacion global de 76,7 % a 91,5 %, pasa el safety gate y reduce el TTFT en casi un segundo. No se dispone de comparacion con otros routers de voz de codigo abierto en la informacion proporcionada.
+No se dispone de datos comparativos frente a otros clasificadores de enrutamiento de intención en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento sintetico: el autor indica que se entreno con datos sinteticos estrictamente disjuntos del conjunto de evaluacion; el rendimiento sobre voz real de hogar no esta validado (el propio autor lo senala como siguiente paso).
-- Riesgo de alucinacion: al ser un clasificador, no genera texto, pero puede clasificar erroneamente una intencion y disparar una accion equivocada; la puerta de seguridad mitiga el riesgo en acciones destructivas.
-- Idiomas: no disponibles; no se documenta cobertura multilingue, por lo que no debe asumirse soporte fuera del idioma de entrenamiento.
-- Longitud de contexto: no documentada por el autor; heredada de MiniLM-L6-v2, adecuada para enunciados cortos de voz pero no para documentos largos.
-- Restricciones de licencia: MIT, permisiva para uso comercial, con la obligacion de conservar el aviso de copyright.
-- Caveat de produccion: el modelo esta disenado especificamente para el stack Omarchy Linux / omxome y las acciones concretas (Gmail, Calendar, Todos, Hyprland); fuera de ese entorno las etiquetas de accion no tienen significado directo y habria que reentrenar o remapear.
-- Sin cuantizaciones publicadas: no se ofrecen versiones GGUF, ONNX ni int8 en el repo, aunque al ser un BERT pequeno la conversion es directa.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: ecosistema minimo, sin validacion independiente de la comunidad.
+- El modelo está entrenado sobre un dataset sintético; el propio autor señala como siguiente paso ampliar la diversidad con logs reales de voz de hogar, lo que sugiere posible brecha de dominio en producción.
+- La evaluación de estrés se realizó sobre solo 36 ejemplos no vistos; las métricas del 100% deben interpretarse con cautela por el tamaño reducido de la muestra.
+- El modelo no genera texto ni razona: solo clasifica en 6 etiquetas fijas. Cualquier intención fuera de esas 6 clases se enrutará a la clase más probable, potencialmente de forma incorrecta.
+- No hay información sobre sesgos, idiomas soportados ni comportamiento fuera del dominio de hogar/Omarchy Linux.
+- La licencia MIT permite uso comercial sin restricciones, pero el modelo base `all-MiniLM-L6-v2` tiene su propia licencia (Apache 2.0) que conviene verificar.
+- El gate de seguridad `HOLD_RISKY` depende de que las acciones peligrosas estén representadas en el entrenamiento; no se documenta cobertura exhaustiva de todas las acciones destructivas posibles.
+- No se ha publicado información sobre cuantización, por lo que el despliegue en formatos GGUF u ONNX no está soportado oficialmente.
+- El modelo tiene 56 descargas y 0 likes en el momento de la consulta; es un proyecto reciente con poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/asreesaila/omx-system1-router
-- Dataset de evaluacion: https://huggingface.co/datasets/asreesaila/omx-home-agent-eval
+- Hugging Face: https://huggingface.co/asreesaila/omx-system1-router
+- Dataset de evaluación: https://huggingface.co/datasets/asreesaila/omx-home-agent-eval
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

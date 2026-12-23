@@ -2,92 +2,127 @@
 
 ## Resumen
 
-Barlo es una familia de modelos de aprendizaje por refuerzo (reinforcement learning) entrenados para jugar a Balatro, el roguelike de construcción de mazos desarrollado por LocalThunk. El proyecto lo mantiene el usuario de Hugging Face nickzltk y publica pesos de una política transformer que opera sobre la observación del estado del juego, sin búsqueda y sin información oculta, evaluada sobre un simulador en Rust bit-exacto.
+Barlo es un agente de refuerzo para el juego de cartas Balatro, publicado por el usuario de Hugging Face nickzltk bajo licencia GPL-3.0. El repositorio contiene los pesos de tres modelos: barlo-general (entrenado para todas las barajas y niveles de apuesta), barlo-blue (baraja azul, nivel Gold) y barlo-green (baraja verde, nivel Gold). El agente es una política transformer de 16,4 millones de parametros que recibe como entrada el estado completo del juego (mano, comodines, tienda, mazo, ciegas, vales, etc.) y produce una de 152 acciones posibles, ademas de hasta 5 cartas para jugar, descartar o seleccionar.
 
-Todos los checkpoints comparten una única arquitectura: un entity transformer con d_model=384, 8 capas, 12 cabezas de atención y 16,41 millones de parámetros, con embeddings de mazo y de stake, una cabeza escalar de valor y una política factorizada de 152 acciones con un selector de cartas aprendido. El repositorio distribuye tres variantes (Barlo Green, Barlo Blue y Barlo General) con resultados publicados en la stake Gold, y el código y los scripts de evaluación viven en un repositorio de GitHub separado.
-
-El interés actual del proyecto reside en que es un ejemplo compacto y reproducible de política transformer para un juego de cartas con estado parcialmente observable y decisiones de largo horizonte, con métricas de rendimiento publicadas con intervalos de confianza de Wilson y evaluadas sobre semillas no vistas.
+El modelo se entrena mediante PPO (Proximal Policy Optimization) y juega de forma codiciosa: sin busqueda, sin informacion oculta de las cartas y deteniendose en la victoria del ante 8. La baraja y el nivel de apuesta se codifican como embeddings de entrada, de modo que una unica arquitectura cubre todas las combinaciones; los modelos afinados son fine-tunes por baraja del modelo general. Es relevante porque demuestra que una politica de 16,4 M de parametros puede alcanzar tasas de victoria altas en Balatro sin busqueda, con un coste computacional bajo y un formato de pesos ligero (0,7 GB en total).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Entity transformer sobre la observación del estado del juego (d_model=384, 8 capas, 12 cabezas) con cabeza escalar de valor y política factorizada de 152 acciones |
-| Parametros totales | 16,41 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en `model.pt` de PyTorch) |
-| Idiomas soportados | No disponible (el modelo no procesa lenguaje natural; opera sobre observaciones estructuradas del juego) |
-| Licencia | GPL-3.0 (código propio); pesos derivados de AnteZero, licencia MIT |
-| Formato de pesos | `model.pt` (PyTorch, cargable con `torch.load(path, weights_only=True)`, devuelve un diccionario con `model` y `config`) |
+| Arquitectura | Transformer (politica de 16,4 M de parametros) |
+| Parametros totales | 16,4 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | GPL-3.0 |
+| Formato de pesos | PyTorch (`model.pt` con `state_dict` y config embebida) |
 
 ## Arquitectura y entrenamiento
 
-Barlo emplea un entity transformer que procesa la observación del estado de Balatro como un conjunto de entidades (cartas, comodines, jokers, consumibles, etc.) más embeddings de mazo y de stake. Sobre esa representación se añade una cabeza escalar de valor y una política factorizada de 152 acciones con un selector de cartas aprendido. El modelo se entrena mediante aprendizaje por refuerzo, aunque la model card no detalla el algoritmo concreto (PPO, SAC, etc.), el número de tokens o pasos de entrenamiento ni la composición del dataset.
+Barlo es una politica transformer de 16,4 millones de parametros disenada para el juego Balatro. La entrada es el estado del juego (mano, comodines, tienda, mazo, ciegas, vales, etc.) y la salida es una de 152 acciones mas hasta 5 cartas para jugar, descartar o seleccionar. La baraja y el nivel de apuesta se incorporan como embeddings de entrada, lo que permite que una misma arquitectura cubra todas las barajas y niveles; los modelos afinados (barlo-blue, barlo-green) son fine-tunes por baraja del modelo general.
 
-Los checkpoints publicados son políticas de juego greedy (sin búsqueda y sin información oculta) evaluadas sobre el simulador en Rust bit-exacto de AnteZero, con corte en la victoria en ante 8 (`endless_ante=8`). Barlo General y Barlo Blue distribuyen un checkpoint generalista exportado de AnteZero Run95; Barlo Green es un fine-tune sobre la stake Gold del mazo Green de ese mismo checkpoint. La model card menciona un fine-tune promedio de `u600`–`u1000` para Barlo Green, sin más detalle sobre la configuración de entrenamiento.
+El entrenamiento se realiza con PPO (Proximal Policy Optimization). La inferencia es codiciosa: no hay busqueda, no se utiliza informacion oculta de las cartas y la partida se detiene en la victoria del ante 8. La arquitectura de red, el simulador y el diseno de observacion/accion provienen de AnteZero (MIT); barlo-blue y barlo-general usan el checkpoint base AnteZero run95, mientras que barlo-green es un fine-tune de Barlo. No se dispone de datos sobre el numero de tokens, composicion del dataset ni tecnicas de RLHF/DPO, ya que no es un modelo de lenguaje.
 
 ## Capacidades
 
-- Juego autónomo de Balatro en modo greedy, sin búsqueda en árbol ni información oculta.
-- Política sobre 152 acciones factorizadas con selector de cartas aprendido.
-- Generalización a 15 mazos distintos en la variante Barlo General.
-- Evaluación sobre semillas no vistas con métricas de intervalo de confianza de Wilson.
-- Especialización por mazo y stake: Barlo Green optimizado para Green/Gold, Barlo Blue para Blue/Gold.
-- No procesa lenguaje natural ni tiene capacidades de visión, audio o tool calling.
+- Juego de Balatro: selecciona acciones (152 posibles) y hasta 5 cartas para jugar, descartar o seleccionar en cada turno.
+- Generalizacion entre barajas y niveles de apuesta mediante embeddings de entrada.
+- Politica codiciosa sin busqueda ni informacion oculta de cartas.
+- Evaluacion reproducible con semillas numericas y paneles de semillas frescas.
+- Reproduccion de partidas en HTML independiente mediante `barlo watch`.
+- No es un modelo de lenguaje: no genera texto, codigo, matematicas ni vision.
+- No soporta tool calling, function calling ni razonamiento multi-paso fuera del entorno del juego.
+- Capacidades multilingues: no aplica.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo para juegos de cartas: Barlo sirve como referencia reproducible de política transformer compacta (16,41 M de parámetros) con métricas publicadas y simulador bit-exacto, útil para comparar algoritmos de RL en un entorno de estado parcialmente observable.
-- Evaluación de agentes en Balatro: los checkpoints permiten reproducir resultados sobre semillas concretas (por ejemplo, la semilla 32000000) mediante el comando `barlo play`, lo que facilita la comparación entre políticas.
-- Estudio de generalización entre mazos: Barlo General cubre los 15 mazos del juego, lo que permite analizar el rendimiento diferencial por mazo (Blue 54 % frente a Black 10 % en la stake Gold) y estudiar por qué ciertos mazos son más difíciles para la política.
-- Fine-tuning específico por mazo: el proyecto demuestra el flujo de especialización (Barlo Green es un fine-tune de Barlo General sobre Green/Gold), replicable para otros mazos con el código del repositorio.
-- Benchmarking de simuladores: al evaluarse sobre el simulador Rust bit-exacto de AnteZero, los resultados de Barlo pueden usarse para validar la fidelidad de otros simuladores de Balatro.
-- Docencia y divulgación de RL: el tamaño reducido del modelo y la disponibilidad de pesos, configuración y métricas lo hacen adecuado para explicar políticas transformer en juegos con decisiones de largo horizonte.
+- Evaluacion de agentes de refuerzo en juegos de cartas: usar `barlo eval` con semillas numericas y paneles frescos para medir tasas de victoria por baraja y nivel de apuesta, comparando el modelo general con los fine-tunes.
+- Investigacion en PPO para entornos de decision secuencial: el modelo sirve como referencia reproducible de una politica transformer de 16,4 M de parametros entrenada con PPO en un juego con estado complejo.
+- Generacion de replays y analisis de partidas: `barlo watch` produce un HTML independiente que permite inspeccionar decisiones del agente en semillas concretas.
+- Benchmarking de generalizacion entre barajas y niveles: la tabla de tasas de victoria por baraja y apuesta permite estudiar como decae el rendimiento al aumentar la dificultad (por ejemplo, del 94 % en White al 27 % en Gold en todas las barajas).
+- Desarrollo de agentes de juego con simulador: el backend de simulador instalado desde el repositorio de GitHub permite integrar Barlo en pipelines de evaluacion automatizada.
+- Fine-tuning por baraja: el modelo general sirve como base para entrenar variantes especializadas (como barlo-green para Green/Gold) con PPO.
+- Educacion y divulgacion: el modelo y sus resultados sirven para explicar conceptos de RL, embeddings de contexto y evaluacion con semillas en un entorno de juego accesible.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Mazo | Stake | Resultado | Panel |
-|---|---|---|---|---|
-| Barlo Green | Green | Gold | 36,2 % (181/500) | Panel canónico 32M/500 |
-| Barlo Green | Green | Gold | 37,1 % (2965/8000), IC 95 % Wilson 36,0–38,1 % | 8.000 semillas nuevas no vistas |
-| Barlo Blue | Blue | Gold | 51,0 % (765/1500), IC 95 % 48,5–53,5 % | Semillas nuevas no vistas 2B/500 + 3B/1000 |
-| Barlo General | Todos (15 mazos) | Gold | ~32 % de media | Panel de 8.010 partidas |
+Tasas de victoria (%) con politica codiciosa, sin busqueda, cartas ocultas enmascaradas y parada en la victoria del ante 8. Barlo General: 30 semillas literales por celda (base de semillas 50000000). Fine-tuned: paneles de semillas frescas verificadas. N/A = no hay modelo afinado para esa baraja/nivel.
 
-Desglose de Barlo General por mazo en stake Gold (panel de 8.010 partidas): Blue 54 %, Yellow 48 %, Zodiac 40 %, Ghost 38 %, Checkered 35 %, Magic 32 %, Painted 32 %, Red 31 %, Green 31 %, Abandoned 31 %, Anaglyph 30 %, Nebula 26 %, Erratic 26 %, Plasma 16 %, Black 10 %.
+### Barlo General
+
+| Baraja | White | Red | Green | Black | Blue | Purple | Orange | Gold |
+|---|---|---|---|---|---|---|---|---|
+| Red | 97% | 90% | 77% | 63% | 67% | 30% | 37% | 20% |
+| Blue | 90% | 93% | 83% | 83% | 70% | 50% | 50% | 43% |
+| Yellow | 97% | 93% | 87% | 80% | 83% | 50% | 60% | 47% |
+| Green | 97% | 90% | 80% | 73% | 67% | 20% | 20% | 27% |
+| Black | 80% | 73% | 40% | 33% | 17% | 13% | 0% | 13% |
+| Magic | 93% | 83% | 70% | 73% | 63% | 43% | 37% | 37% |
+| Nebula | 83% | 80% | 53% | 50% | 43% | 23% | 27% | 23% |
+| Ghost | 93% | 90% | 83% | 80% | 77% | 43% | 47% | 37% |
+| Abandoned | 100% | 93% | 60% | 67% | 50% | 43% | 27% | 23% |
+| Checkered | 97% | 97% | 87% | 73% | 67% | 50% | 47% | 27% |
+| Zodiac | 100% | 100% | 83% | 73% | 53% | 50% | 40% | 33% |
+| Painted | 97% | 87% | 77% | 70% | 60% | 43% | 23% | 20% |
+| Anaglyph | 97% | 83% | 67% | 63% | 43% | 40% | 37% | 33% |
+| Plasma | 97% | 97% | 67% | 60% | 60% | 27% | 20% | 10% |
+| Erratic | 93% | 90% | 67% | 70% | 40% | 27% | 27% | 17% |
+| **All decks** | 94% | 89% | 72% | 68% | 57% | 37% | 33% | 27% |
+
+### Fine-tuned models
+
+| Baraja | White | Red | Green | Black | Blue | Purple | Orange | Gold |
+|---|---|---|---|---|---|---|---|---|
+| Red | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Blue | N/A | N/A | N/A | N/A | N/A | N/A | N/A | 51% |
+| Yellow | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Green | N/A | N/A | N/A | N/A | N/A | N/A | N/A | 36% |
+| Black | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Magic | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Nebula | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Ghost | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Abandoned | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Checkered | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Zodiac | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Painted | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Anaglyph | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Plasma | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Erratic | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| **All decks** | — | — | — | — | — | — | — | — |
+
+Barlo Blue comparte actualmente los mismos pesos que Barlo General; Barlo Green es el fine-tune para Green/Gold.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, dado que el modelo tiene 16,41 M de parámetros (del orden de decenas de MB en precisión completa y menos aún en cuantización, aunque no se publican cifras oficiales).
-- GPU recomendadas: cualquier GPU con soporte PyTorch es suficiente; no se requieren aceleradores de datacenter (A100, H100) ni se documentan requisitos específicos.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en CPU.
-- Opciones de despliegue: el flujo oficial es la CLI `barlo` del repositorio de GitHub (`pip install git+https://github.com/nickzltk/barlo.git`), que carga los pesos con `torch.load(..., weights_only=True)`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La evaluación se realiza sobre el simulador Rust bit-exacto de AnteZero, pero no se publican cifras de latencia por partida.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 16,4 M de parametros y pesos en `model.pt` (el repositorio completo ocupa 0,7 GB), la inferencia es muy ligera y cabe en cualquier GPU consumer.
+- GPU recomendadas: no disponible; por tamano del modelo, cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es suficiente.
+- Cabe en GPU consumer: si, dado el tamano de 16,4 M de parametros.
+- Opciones de despliegue: el paquete `barlo` (instalable desde `git+https://github.com/nickzltk/barlo.git`) con comandos `barlo download`, `barlo play`, `barlo watch` y `barlo eval`; requiere el backend de simulador instalado por `scripts/setup_antezero_master.sh`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Barlo (Green/Blue/General) | 16,41 M | No disponible | 36,2–51,0 % en Gold según mazo | GPL-3.0 (código) / MIT (base AnteZero) | Hugging Face y GitHub |
-| AnteZero Run95 | No disponible | No disponible | Base de Barlo General y Blue | MIT | GitHub de AnteZero |
-| Otros agentes para Balatro | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Barlo (nickzltk) | 16,4 M | no disponible | 94 % White / 27 % Gold en todas las barajas (Barlo General) | GPL-3.0 | Hugging Face, repo GitHub |
+| AnteZero (namecallfilter) | no disponible | no disponible | checkpoint base run95 usado por Barlo | MIT | GitHub |
+| Otros agentes de Balatro | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han identificado en la información disponible otros modelos comparables de aprendizaje por refuerzo para Balatro con pesos publicados y métricas reproducibles.
+No se dispone de datos publicados de otros agentes de Balatro comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Política greedy: los checkpoints publicados no realizan búsqueda ni usan información oculta, por lo que su rendimiento está acotado por esa restricción.
-- Gran variabilidad entre mazos: en Barlo General, el rendimiento oscila entre el 54 % (Blue) y el 10 % (Black) en stake Gold, lo que indica una generalización desigual.
-- Sin capacidades de lenguaje natural: el modelo no procesa texto ni idiomas; no es aplicable a tareas de NLP.
-- Licencia GPL-3.0 para el código propio: implica obligaciones de copyleft si se integra en productos derivados; los pesos derivan de AnteZero (MIT), pero la model card declara `license: other` con `license_name: gpl-3.0`.
-- Dependencia de un simulador externo: el paquete `antezero_sim` no está en PyPI y debe compilarse desde un commit fijado del repositorio de AnteZero mediante `scripts/setup_antezero_master.sh`, lo que añade fricción al despliegue.
-- Sin afiliación con los autores del juego: el proyecto no está afiliado ni respaldado por LocalThunk ni Playstack y no incluye recursos del juego.
-- Riesgo de alucinación: no aplica en el sentido habitual (no genera texto), pero la política puede tomar decisiones subóptimas sin señal de incertidumbre.
-- Sesgos conocidos: no se documentan sesgos específicos más allá del rendimiento diferencial por mazo.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no aplica como modelo de lenguaje, pero la politica es codiciosa y sin busqueda, por lo que puede tomar decisiones suboptimas en estados complejos.
+- Limitaciones de contexto o idioma: no aplica; el modelo opera sobre el estado del juego, no sobre texto.
+- Restricciones de licencia: GPL-3.0, lo que implica obligaciones de copyleft para uso comercial y distribucion de obras derivadas.
+- Caveats para produccion: el modelo depende del simulador AnteZero y de scripts de instalacion especificos; barlo-blue comparte pesos con barlo-general; los fine-tunes solo cubren Green/Gold y Blue/Gold; el rendimiento cae de forma marcada en niveles de apuesta altos (por ejemplo, 0 % en Black/Orange para Barlo General); no se han publicado datos de cuantizacion ni de latencia.
+- Balatro es propiedad de LocalThunk / Playstack; el proyecto no esta afiliado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nickzltk/barlo
-- Repositorio de código, evaluación y documentación: https://github.com/nickzltk/barlo
-- Simulador AnteZero (base, MIT): https://github.com/namecallfilter/antezero
-- Commit fijado de AnteZero: `4475dadcdebca50653143f1a6d8185f82c69ddc3`
+- Repositorio GitHub de Barlo: https://github.com/nickzltk/barlo
+- AnteZero (simulador y arquitectura base): https://github.com/namecallfilter/antezero

@@ -5,7 +5,7 @@
   "author": "RISys-Lab",
   "url": "https://huggingface.co/RISys-Lab/CyberSec-Text-Classification-ModernBert-Base",
   "created_at": "2025-01-02T03:04:28.000Z",
-  "updated_at": "2026-12-18T11:24:15.000Z",
+  "updated_at": "2026-12-19T14:04:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 79,
   "trending_score": 0,
   "parameters": 149606402,
   "parameters_human": "149.6M",

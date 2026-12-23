@@ -19,7 +19,7 @@
     "base_model:finetune:LiquidAI/LFM2.5-1.2B-Base",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 1922,
   "trending_score": 0,
   "parameters": null,

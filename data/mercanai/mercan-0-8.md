@@ -2,48 +2,52 @@
 
 ## Resumen
 
-Mercan-0.8 es un modelo de generacion de texto en turco desarrollado por MercanAI, publicado en Hugging Face bajo el identificador `MercanAI/mercan-0.8`. Se trata de un modelo de aproximadamente 823,7 millones de parametros (pesos completos segun los metadatos del Hub) orientado exclusivamente al idioma turco (`tr`), con pipeline de `text-generation` y pesos en formato `safetensors`. El repositorio ocupa 3,3 GB y requiere aceptar condiciones de acceso (gated) antes de su descarga.
+Mercan-0.8 es un modelo de generacion de texto en turco desarrollado por MercanAI, publicado en Hugging Face bajo el identificador `MercanAI/mercan-0.8`. Se trata de un modelo de aproximadamente 823,7 millones de parametros (0,8B), orientado especificamente al idioma turco (`tr`), con pipeline de `text-generation` y pesos en formato safetensors. Su publicacion es reciente (diciembre de 2026) y el acceso esta restringido: requiere aceptar condiciones en Hugging Face antes de poder descargarlo.
 
-El modelo se distribuye bajo licencia CC-BY-4.0 y emplea codigo personalizado (`custom-code`), lo que implica que su carga en librerias estandar como `transformers` puede requerir `trust_remote_code=True` o una implementacion propia. Por su tamano, se situa en la categoria de modelos pequenos-medianos, aptos para inferencia en GPU de consumo con cuantizacion.
+El modelo se distribuye bajo licencia CC-BY-4.0, lo que permite uso comercial con atribucion, y emplea codigo personalizado (`custom-code`), lo que implica que la carga requiere `trust_remote_code=True` y revision del codigo incluido en el repositorio. Con 6 descargas y 0 likes en el momento de la consulta, es un modelo de nicho con muy poca traccion publica y sin documentacion tecnica detallada disponible en la informacion proporcionada.
 
-Su relevancia actual es limitada pero especifica: cubre el nicho de modelos de lenguaje abiertos entrenados para turco, un idioma con menos cobertura que el ingles o el castellano en el ecosistema open source. No obstante, la informacion publica disponible es muy escasa (2 descargas, 0 likes en el momento de la consulta), por lo que muchas especificaciones deben marcarse como no disponibles.
+Su relevancia radica en ser una alternativa ligera y especifica para turco, un idioma con menos cobertura que el ingles en el ecosistema open source. Sin embargo, la ausencia de model card detallada, benchmarks y datos de entrenamiento limita seriamente la evaluacion rigurosa de su calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `custom-code`; no se especifica transformer, MoE ni hibrida) |
-| Parametros totales | 823.702.080 (aprox. 824 M) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (se infiere transformer decoder-only por el pipeline `text-generation`, sin confirmar) |
+| Parametros totales | 823.702.080 (aproximadamente 0,82B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se listan variantes GGUF o cuantizadas) |
 | Idiomas soportados | turco (`tr`) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 3,3 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Codigo | personalizado (`custom-code`, requiere `trust_remote_code`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion detallada sobre la arquitectura interna del modelo en la informacion disponible. La etiqueta `custom-code` sugiere que el modelo utiliza una implementacion de codigo propia en lugar de una clase estandar de `transformers`, pero no se especifica si se trata de un transformer decoder-only, un modelo hibrido (por ejemplo, combinacion de atencion y SSM) u otra variante. Tampoco se indica el numero de capas, dimensiones de atencion, cabezas ni si emplea atencion lineal o decodificacion especulativa.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Por el pipeline declarado (`text-generation`) y el tag `mercan`, se trata presumiblemente de un modelo autoregresivo de generacion de texto, pero no se confirma si es un transformer decoder-only clasico, un modelo hibrido o alguna variante propietaria. El tag `custom-code` sugiere que la implementacion no sigue exclusivamente las clases estandar de `transformers`, lo que refuerza la necesidad de revisar el codigo del repositorio antes de usarlo en produccion.
 
-Respecto al entrenamiento, no hay datos disponibles sobre el volumen de tokens, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre el proceso de tokenizacion o el vocabulario. Dado que el modelo esta orientado unicamente al turco, es razonable suponer un entrenamiento centrado en corpus en ese idioma, pero esto es una inferencia y no un dato confirmado en la informacion proporcionada.
+Tampoco hay datos sobre el corpus de entrenamiento: no se indica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruction tuning. No se documentan innovaciones tecnicas destacables (decodificacion especulativa, atencion lineal, etc.). Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-- Generacion de texto en turco: el modelo esta etiquetado para `text-generation` y declarado para el idioma `tr`, por lo que su capacidad principal es la generacion autoregresiva de texto en turco.
-- Razonamiento, codigo y matematicas: no disponible; no hay informacion que confirme capacidades especificas en estas areas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al turco segun la etiqueta de idioma; no se declaran otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el pipeline es exclusivamente de generacion de texto.
+- Generacion de texto en turco como capacidad principal declarada.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingue: limitada al turco segun el campo `language: tr`; no se declaran otros idiomas.
+- No se documentan capacidades especiales como modo thinking, vision, audio o matemáticas avanzadas.
+- El pipeline `text-generation` confirma la generacion autoregresiva basica, pero no hay detalle sobre instruction following o chat template.
 
 ## Casos de uso
 
-- Generacion de texto en turco para contenidos editoriales: el modelo puede emplearse para redactar borradores, resumenes o variaciones de texto en turco, aprovechando su entrenamiento especifico en ese idioma. Su tamano de ~824 M de parametros permite ejecucion en hardware modesto.
-- Prototipado de asistentes conversacionales en turco: al ser un modelo pequeno y con licencia permisiva CC-BY-4.0, es adecuado para experimentar con chatbots de dominio acotado antes de escalar a modelos mayores.
-- Completado de texto en aplicaciones de escritura: integrable en editores o herramientas de productividad para sugerencias de continuacion en turco, con latencia baja gracias a su tamano reducido.
-- Clasificacion y etiquetado de texto turco mediante generacion condicionada: aunque no se declara fine-tuning especifico, el modelo puede adaptarse con ajuste fino a tareas de clasificacion o extraccion en turco.
-- Investigacion academica sobre modelos de lenguaje en turco: util como linea base reproducible y de bajo coste computacional para comparar tecnicas de entrenamiento o cuantizacion en un idioma de recursos medios.
-- Despliegue en entornos con recursos limitados: su tamano permite ejecucion en GPU de consumo o incluso CPU con cuantizacion, lo que facilita demos locales y pruebas offline en turco.
+- Generacion de contenido en turco: el modelo puede emplearse para redactar textos, resumenes o borradores en turco en aplicaciones editoriales o de marketing, aprovechando su especializacion idiomatica y su tamano reducido para despliegues ligeros.
+- Prototipado rapido de asistentes conversacionales en turco: con 0,82B de parametros, es viable ejecutarlo en hardware modesto para validar flujos de chat antes de escalar a modelos mayores.
+- Completado de texto en herramientas internas: integrable en editores o formularios para autocompletar contenido en turco, siempre que se valide la calidad de salida mediante pruebas propias.
+- Filtrado y clasificacion ligera de texto turco: aunque no se declara fine-tuning para clasificacion, la generacion condicionada permite construir clasificadores por prompt en entornos con presupuesto de computo limitado.
+- Investigacion academica sobre modelos pequenos en turco: util como linea base para comparar tecnicas de entrenamiento o cuantizacion en un idioma de recursos medios.
+- Despliegue en entornos con restricciones de VRAM: al ser un modelo de menos de 1B de parametros, puede ejecutarse en GPU consumer o incluso en CPU con cuantizacion, si bien no se ofrecen pesos cuantizados oficiales.
+- Educacion y demostraciones: adecuado para ensenar conceptos de generacion de texto y evaluacion de modelos en turco sin requerir infraestructura grande.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano de pesos (~824 M de parametros), en precision FP16/BF16 los pesos ocuparian aproximadamente 1,6 GB, y en cuantizacion de 8 bits alrededor de 0,8 GB; a esto habria que sumar la memoria para el contexto KV, cuyo tamano depende de la longitud de contexto (no disponible).
-- GPU recomendadas: no disponible. Por tamano, el modelo es compatible con GPU de consumo como RTX 3060, RTX 4070 o RTX 4090 en precision completa o cuantizada, y con GPU de datacenter (A100, H100) sin necesidad de ellas.
-- Cabe en consumer GPU: si, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM en FP16 y menos en cuantizacion, aunque no hay confirmacion oficial.
-- Opciones de despliegue: no disponible. Al usar `custom-code`, la integracion con vLLM, TGI o llama.cpp no esta garantizada; sera necesario revisar el codigo del repositorio y, probablemente, usar `transformers` con `trust_remote_code=True` o una implementacion propia. No se listan conversiones a GGUF para Ollama o llama.cpp.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,6-2 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica, entre 2 y 4 GB segun longitud de contexto y batch.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 1 GB de pesos; en 4 bits, aproximadamente 0,5-0,7 GB.
+- GPU recomendadas: cualquier GPU consumer moderna con 4 GB o mas de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 3060) deberia ser suficiente para inferencia en fp16 con contextos moderados. GPU de datacenter (A100, H100) no son necesarias y estarian sobredimensionadas.
+- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPU con 4 GB o mas, aunque no se han publicado requisitos oficiales.
+- Opciones de despliegue: al usar `custom-code`, la carga requiere `trust_remote_code=True` en `transformers`. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI; al no haber pesos GGUF publicados, llama.cpp y Ollama no son opciones directas sin conversion previa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de Mercan-0.8 que permitan una comparativa rigurosa. A continuacion se ofrece una comparativa estructural con alternativas de tamano y enfoque similares, marcando los datos no confirmados:
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales. Los modelos comparables se indican como referencia de categoria (aproximadamente 0,5-1B de parametros), sin datos verificados de rendimiento para Mercan-0.8.
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mercan-0.8 | ~824 M | no disponible | turco | CC-BY-4.0 | Acceso gated, `custom-code`, safetensors |
-| Modelos turco-especificos de ~1 B (por ejemplo, variantes de Trendyol o similares) | no disponible | no disponible | turco | variable | No se dispone de datos verificados en la informacion proporcionada |
-| Modelos multilingues pequenos (~1 B) | ~1 B | variable | multiples | variable | No comparables directamente por cobertura idiomatica |
+| Mercan-0.8 | 823,7M | no disponible | turco | CC-BY-4.0 | gated en Hugging Face |
+| Qwen2.5-0.5B | 0,49B | 32K | multilingue (incluye turco) | Apache 2.0 | abierta |
+| Llama 3.2 1B | 1,24B | 128K | multilingue | Llama 3.2 Community | gated |
+| SmolLM2-1.7B | 1,7B | 8K | ingles principalmente | Apache 2.0 | abierta |
 
-No disponible una comparativa cuantitativa con benchmarks.
+La comparativa de rendimiento no esta disponible porque Mercan-0.8 no publica benchmarks. La principal diferencia frente a alternativas como Qwen2.5-0.5B es la especializacion en turco y la licencia CC-BY-4.0, aunque el acceso restringido y la falta de documentacion reducen su atractivo frente a modelos abiertos con soporte multilingue.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documenta evaluacion de sesgos ni de toxicidad.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; no hay evaluaciones publicadas de fidelidad factual en turco.
-- Limitaciones de contexto o idioma: el modelo esta declarado unicamente para turco; no se garantiza un rendimiento aceptable en otros idiomas. La longitud de contexto no esta disponible, lo que impide planificar aplicaciones con ventanas largas.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion, pero al ser un modelo con `custom-code` conviene revisar los terminos adicionales del repositorio y las condiciones de acceso gated antes de usarlo en produccion.
-- Acceso restringido: el repositorio requiere aceptar condiciones en Hugging Face, lo que anade una dependencia operativa para pipelines automatizados.
-- Caveats para produccion: la ausencia de benchmarks, de documentacion de arquitectura y de soporte en frameworks de inferencia estandar (vLLM, TGI, llama.cpp) supone un riesgo significativo para su adopcion en entornos productivos. El numero muy bajo de descargas y likes sugiere poca validacion comunitaria.
-- Fecha de creacion y actualizacion: los metadatos indican fechas de 2026, lo que conviene verificar en el repositorio original.
+- Sesgos conocidos: no disponibles; al ser un modelo entrenado presumiblemente con datos en turco, puede heredar sesgos de sus fuentes, pero no hay documentacion al respecto.
+- Riesgo de alucinacion: no cuantificado; los modelos de menos de 1B de parametros suelen presentar tasas de alucinacion elevadas en tareas de conocimiento factual.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- Limitaciones de idioma: solo se declara turco; el rendimiento en otros idiomas es desconocido y probablemente deficiente.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion, pero exige cumplir las condiciones de atribucion y no impone restricciones adicionales conocidas. El acceso gated anade un requisito operativo: aceptar condiciones en Hugging Face antes de descargar.
+- Codigo personalizado: el tag `custom-code` implica ejecutar codigo del repositorio con `trust_remote_code=True`, lo que conlleva riesgos de seguridad si no se audita.
+- Falta de documentacion: sin model card detallada, sin benchmarks y sin datos de entrenamiento, no es recomendable para produccion sin una evaluacion propia exhaustiva.
+- Traccion minima: 6 descargas y 0 likes indican ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MercanAI/mercan-0.8
-- Repositorio de codigo, paper o blog: no disponible en la informacion proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

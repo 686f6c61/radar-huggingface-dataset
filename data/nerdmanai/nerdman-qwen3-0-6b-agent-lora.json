@@ -5,7 +5,7 @@
   "author": "nerdmanai",
   "url": "https://huggingface.co/nerdmanai/nerdman-qwen3-0.6b-agent-lora",
   "created_at": "2026-12-22T18:34:13.000Z",
-  "updated_at": "2026-12-22T18:34:14.000Z",
+  "updated_at": "2026-12-22T21:35:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,8 +35,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 9,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "NerdManLLC/nerdman-qwen3-0.6b-agent-lora",
+  "renamed_at": "2026-12-23T12:35:57.442Z",
   "benchmarks": [],
   "sources": []
 }

@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 534,
+  "downloads_30d": 536,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "hliabie/daiwa-scarlet-2b-v2-gguf",
+  "renamed_at": "2026-12-23T09:38:29.912Z",
   "benchmarks": [],
   "sources": []
 }

@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Deepseek Ai Guide",
-      "url": "https://deepseekai.guide/models/",
-      "snippet": "Models Comprehensive guides to every DeepSeek AI model including V3, V3.2, R1, Coder, Math, VL, and more. Compare capabilities, architecture, benchmarks, and real-world performance in one place. Models DeepSeek R1 Distill: The Six Reasoning Models You Can Run Locally DeepSeek R1 Distill brings R1&#x27;s reasoning to 1.5B-70B local models."
-    },
-    {
-      "title": "DeepSeek AI Guide: V2, V3, And R1 Models, Features & Examples - Simplified",
-      "url": "https://simplified.com/blog/ai-writing/deepseek-ai-models",
-      "snippet": "Get a complete guide to DeepSeek AI&#x27;s V2, V3, and R1 models, their features, real-world applications, and how they&#x27;re reshaping AI across industries."
-    },
-    {
-      "title": "deepseek-ai/DeepSeek-R1 · Hugging Face",
-      "url": "https://huggingface.co/deepseek-ai/DeepSeek-R1",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "DeepSeek Models Guide: R1, V3, and Coder | InsiderLLM",
-      "url": "https://insiderllm.com/guides/deepseek-models-guide/",
-      "snippet": "DeepSeek made the biggest splash in local AI when R1 dropped in January 2025 — a reasoning model that matched OpenAI&#x27;s o1 on math benchmarks, fully open-source, with distilled versions that run on a single consumer GPU. But DeepSeek has a whole family of models now: R1, V3, V3.1, Coder V2, and more. It&#x27;s confusing."
-    },
-    {
-      "title": "A2Seek: Towards Reasoning-Centric Benchmark for Aerial Anomaly ...",
-      "url": "https://hayneyday.github.io/A2Seek/",
-      "snippet": "To this end, A2Seek-R1 first employs a graph-of-thought (GoT)-guided supervised fine-tuning approach to activate the model&#x27;s latent reasoning capabilities on A2Seek. Then, we introduce Aerial Group Relative Policy Optimization (A-GRPO) to design rule-based reward functions tailored to aerial scenarios."
-    }
-  ]
+  "sources": []
 }

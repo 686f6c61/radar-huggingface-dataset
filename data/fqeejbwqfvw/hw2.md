@@ -2,76 +2,96 @@
 
 ## Resumen
 
-El modelo identificado como `fqeejbwqfvw/hw2` es un repositorio publicado en Hugging Face por el usuario `fqeejbwqfvw` bajo licencia Apache 2.0. La model card asociada contiene unicamente la declaracion de licencia, sin descripcion funcional, arquitectura, datos de entrenamiento ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no declara pipeline ni idiomas soportados.
+`fqeejbwqfvw/hw2` es un modelo de clasificación de emociones en inglés obtenido mediante ajuste fino de `distilbert-base-uncased` sobre el dataset `dair-ai/emotion`. Lo publica el usuario `fqeejbwqfvw` como experimento de curso, no como modelo de producción: se congelaron la capa de embeddings y los cinco primeros bloques del encoder, y solo se entrenaron el último bloque y la cabeza de clasificación.
 
-Por la informacion disponible, no es posible determinar que problema resuelve el modelo, que arquitectura emplea ni que capacidades ofrece. La ficha se redacta con los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que la model card no documenta.
+El modelo clasifica textos cortos en inglés en seis etiquetas: sadness, joy, love, anger, fear y surprise. Con 66,96 millones de parámetros y un repo de 0,3 GB, es un modelo pequeño y ligero, adecuado para tareas de análisis de sentimiento y emoción en textos breves, no para generación ni razonamiento.
 
-Su relevancia actual es limitada desde el punto de vista tecnico: se trata de un artefacto sin documentacion ni metricas publicas, por lo que no se recomienda su evaluacion en produccion sin una inspeccion previa de los pesos y del codigo asociado.
+Su relevancia es limitada fuera del ámbito académico: tiene 21 descargas, ninguna interacción y un entrenamiento de una sola época con hiperparámetros documentados de forma parcial. Sirve como referencia reproducible de un pipeline de ajuste fino con congelación parcial de capas sobre DistilBERT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | DistilBERT (transformer encoder, 6 capas, destilado de BERT) |
+| Parametros totales | 66.958.086 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (DistilBERT base usa 512 tokens, pero no se indica en la ficha) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion dinamica en transformers, no documentada) |
+| Idiomas soportados | inglés (`language: en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Tarea | text-classification (6 clases de emoción) |
+| Dataset de entrenamiento | dair-ai/emotion |
+| Modelo base | distilbert/distilbert-base-uncased |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo: la model card no especifica si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o un modelo de espacio de estados. Tampoco se documenta el numero de parametros, la longitud de contexto nativa ni el tipo de tokenizador.
+El modelo parte de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66 millones de parámetros destilado de BERT-base. Se congelaron la capa de embeddings y los cinco primeros bloques del encoder; solo se entrenaron el sexto bloque y la cabeza de clasificación lineal sobre las seis etiquetas de emoción.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
+El ajuste fino se realizó con AdamW, learning rate 0,001, batch size 64 y una única época, con semilla 42. Se ejecutaron cuatro configuraciones sobre 16.000 ejemplos de entrenamiento y se seleccionó la mejor según la precisión sobre 2.000 ejemplos de validación. No se documenta el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicó regularización adicional (dropout, weight decay o early stopping). Tampoco se menciona ningún mecanismo de RLHF, DPO ni decodificación especulativa, algo esperable en un modelo de clasificación.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; la model card no describe ninguna capacidad.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio no esta informado.
-- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no disponible.
+- Clasificación de emociones en textos cortos en inglés en seis clases: sadness, joy, love, anger, fear y surprise.
+- Salida de probabilidades por clase mediante la cabeza de clasificación estándar de transformers.
+- Integración directa con el pipeline `text-classification` de transformers.
+- Compatibilidad con `text-embeddings-inference` y endpoints compatibles según los tags del Hub.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes.
+- Capacidad multilingüe: no; el modelo está entrenado y etiquetado solo para inglés.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre la arquitectura, el tamano, el contexto o las capacidades del modelo. Cualquier escenario de aplicacion (atencion al cliente, generacion de codigo, analisis documental, agentes autonomos, etc.) seria especulativo y no estaria respaldado por datos del repositorio.
-
-Los unicos usos defendibles con la informacion disponible son:
-
-- Inspeccion tecnica del repositorio para determinar el contenido real de los archivos de pesos antes de cualquier evaluacion.
-- Pruebas exploratorias en un entorno aislado, dado que el origen y el proposito del artefacto no estan documentados.
+- Análisis de sentimiento y emoción en reseñas cortas de producto: el modelo devuelve una de seis emociones por reseña, útil para agregar métricas de satisfacción por categoría o por periodo.
+- Monitorización de comentarios en redes sociales: clasificación por lotes de mensajes breves en inglés para detectar picos de anger o fear y activar alertas de reputación.
+- Enrutado de tickets de soporte: asignar etiquetas emocionales a mensajes de clientes para priorizar casos con carga emocional negativa, siempre con revisión humana.
+- Investigación académica en psicología computacional: análisis de corpus de textos breves con una etiqueta de emoción estandarizada, aunque con las cautelas de validez que se indican más abajo.
+- Etiquetado asistido de datasets: pre-anotación de textos cortos para acelerar la revisión manual en proyectos de anotación.
+- Filtrado de contenido en foros o comunidades: detección de mensajes con carga de anger o sadness para moderación preventiva, combinada con otras señales.
+- Clasificación en pipelines de streaming: al ser un modelo de 67 millones de parámetros, puede ejecutarse en CPU con latencia baja para volúmenes moderados, sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos resultados publicados en la información disponible son los del autor sobre el split de test de 2.000 ejemplos de `dair-ai/emotion`:
+
+| Metrica | Valor |
+|---|---|
+| Accuracy (test, 2.000 ejemplos) | 83,85 % |
+| Macro F1 (test, 2.000 ejemplos) | 77,06 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, GLUE, SuperGLUE, etc.) en la información disponible. Tampoco se han publicado comparativas frente a otros clasificadores de emoción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al no conocerse el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB en fp32 (66,96 M de parámetros), y alrededor de 0,15 GB en fp16 o int8. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona igualmente en CPU.
+- Cabe en GPU consumer: sí, en modelos como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas, y también en CPU.
+- Opciones de despliegue: transformers (pipeline `text-classification`), `text-embeddings-inference` (según los tags del Hub), endpoints compatibles y servidores de inferencia estándar de Hugging Face. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles. Por el tamaño del modelo, se espera latencia de milisegundos por texto en GPU y de decenas de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fqeejbwqfvw/hw2 | 66,96 M | no disponible | Clasificación de emociones (6 clases) | Apache 2.0 | Hugging Face (21 descargas) |
+| distilbert-base-uncased-finetuned-sst-2-english | ~67 M | 512 tokens | Análisis de sentimiento binario | Apache 2.0 | Hugging Face |
+| roberta-base-go_emotions | ~125 M | 512 tokens | Clasificación de emociones (28 clases) | MIT | Hugging Face |
+| j-hartmann/emotion-english-distilroberta-base | ~82 M | 512 tokens | Clasificación de emociones (7 clases) | Apache 2.0 | Hugging Face |
+
+La comparativa se basa en modelos conocidos de la misma categoría; no se han publicado métricas comparativas en la información disponible para este modelo frente a los anteriores. El modelo destaca por su licencia permisiva y su tamaño reducido, pero carece de documentación de contexto, cuantización y evaluación frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia, sin descripcion, arquitectura ni datos de entrenamiento.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluable sin informacion sobre entrenamiento y evaluacion.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no obstante, la ausencia de documentacion sobre el origen de los datos de entrenamiento impide verificar el cumplimiento de derechos de terceros.
-- Caveat para produccion: no se recomienda desplegar este modelo en entornos productivos sin auditar previamente los archivos del repositorio, el codigo de carga y el origen de los pesos.
-- Repositorio sin traccion: cero descargas y cero likes, lo que reduce la probabilidad de que exista soporte de la comunidad o validacion independiente.
+- Sesgos conocidos: no se documentan sesgos demográficos ni de dominio, pero al entrenarse sobre `dair-ai/emotion` hereda los sesgos de ese corpus.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero la clasificación puede ser errónea en textos con ironía, emociones mixtas o citas, tal como advierte el autor.
+- Limitaciones de contexto e idioma: solo inglés y textos cortos; no se especifica la longitud máxima de entrada en la ficha.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo se publica como experimento de curso y sin garantías de calidad para producción.
+- Caveat importante: el autor indica explícitamente que no debe usarse para evaluar la salud mental de una persona. Cualquier uso en ese ámbito queda desaconsejado.
+- Entrenamiento limitado: una sola época, sin documentación de tokens totales ni de regularización, lo que reduce la fiabilidad de las métricas fuera del split de test.
+- Sin soporte de cuantización documentado ni de despliegue en motores de alto rendimiento como vLLM u Ollama.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fqeejbwqfvw/hw2
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/fqeejbwqfvw/hw2
+- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
+- Dataset: https://huggingface.co/datasets/dair-ai/emotion

@@ -2,84 +2,92 @@
 
 ## Resumen
 
-Dory1.0-4B-abliterated-NVFP4 es una variante del modelo Dory1.0-4B de NVIDIA Nemotron Labs, publicada por el usuario balllvin en Hugging Face. Se trata de un modelo de lenguaje de aproximadamente 3.975 millones de parametros (unos 4B) orientado a generacion de texto y conversacion, distribuido en formato NVFP4 (FP4 de NVIDIA, 4 bits) y etiquetado como "abliterated", lo que indica que se ha aplicado una tecnica de ablacion de direcciones de rechazo para reducir las negativas del modelo ante determinadas peticiones.
+Dory1.0-4B-abliterated-NVFP4 es una variante cuantizada en NVFP4 (4 bits) y sometida a un proceso de "abliteration" del modelo NVIDIA-Nemotron-Labs-Dory1.0-4B, publicada por el usuario balllvin en Hugging Face. El modelo base pertenece a la familia Nemotron de NVIDIA y tiene 4B parámetros, orientado a generación de texto conversacional en inglés. La versión publicada emplea el formato NVFP4, una cuantización de 4 bits optimizada para GPUs NVIDIA, con un tamaño de repositorio de 3,2 GB.
 
-El modelo base es nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4, una version ya cuantizada a NVFP4 del Dory1.0-4B de NVIDIA. Esta ficha corresponde a un fine-tune comunitario sobre esa base, con el objetivo declarado de eliminar comportamientos de rechazo. El repositorio ocupa 3,2 GB y usa la libreria transformers con pesos en safetensors, ademas de estar marcado como compatible con endpoints.
+El proceso de abliteration consiste en eliminar o reducir las direcciones de activación asociadas a rechazos de contenido, de modo que el modelo responde a peticiones que el modelo original rechazaría. Esta ficha documenta únicamente los datos disponibles en la información proporcionada; muchos detalles técnicos del modelo base no están disponibles en la ficha de Hugging Face.
 
-La relevancia de esta publicacion es limitada pero concreta: ofrece un modelo de 4B en 4 bits pensado para despliegue eficiente en hardware NVIDIA con soporte de FP4, y con la modificacion "abliterated" que interesa a quienes investigan el comportamiento de rechazo en modelos alineados. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. La informacion publica disponible es escasa: no hay model card detallada, benchmarks ni datos de entrenamiento mas alla de los metadatos del repositorio.
+Es relevante para desarrolladores que necesitan un modelo de 4B parámetros en formato 4 bits para despliegue en GPUs de consumo o entornos con VRAM limitada, y que quieran evaluar el efecto de la abliteration en un modelo cuantizado. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer de NVIDIA Nemotron Labs; detalles no publicados en la informacion disponible) |
-| Parametros totales | 3.975.229.440 (aproximadamente 4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base: NVIDIA-Nemotron-Labs-Dory1.0-4B) |
+| Parametros totales | 4B (según el nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits, formato FP4 de NVIDIA); el repositorio incluye tambien etiqueta de 8 bits y modelopt |
-| Idiomas soportados | en (ingles) |
-| Licencia | openmdw-1.1 (etiquetada como license:other en los tags) |
+| Tipos de cuantizacion | NVFP4 (4 bits), 8-bit (según tags) |
+| Idiomas soportados | en (inglés) |
+| Licencia | openmdw-1.1 (license:other) |
 | Formato de pesos | safetensors |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Tamano del repo | 3,2 GB |
+| Acceso | restringido (gated) |
+| Modelo base | nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base Dory1.0-4B de NVIDIA Nemotron Labs en la informacion proporcionada. Por el pipeline declarado (text-generation) y la libreria (transformers) se trata de un modelo autoregresivo de generacion de texto, pero no se especifican el tipo de atencion, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo etapas de RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura del modelo base en la información proporcionada. El nombre indica que deriva de NVIDIA-Nemotron-Labs-Dory1.0-4B, un modelo de 4B parámetros de la familia Nemotron de NVIDIA, pero no se especifican el tipo de transformer, el número de capas, la dimensión de atención ni la longitud de contexto.
 
-La innovacion tecnica documentada en los metadatos es la cuantizacion NVFP4: un formato de coma flotante de 4 bits de NVIDIA, gestionado mediante modelopt, que permite reducir el peso del modelo a 3,2 GB en repositorio. Sobre esa base, el autor ha aplicado una modificacion "abliterated", consistente en la ablacion de direcciones en el espacio de activaciones asociadas a respuestas de rechazo. No se detalla la metodologia exacta de esa ablacion, el dataset usado ni el proceso de validacion.
+El modelo ha sido sometido a un proceso de abliteration, que modifica los pesos o las activaciones para reducir la tendencia del modelo a rechazar peticiones. Además, está cuantizado en NVFP4, un formato de 4 bits de NVIDIA optimizado para sus GPUs. No se dispone de datos sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF, DPO u otras técnicas de alineación. Tampoco se dispone de información sobre innovaciones técnicas del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el pipeline declarado (text-generation).
-- Conversacion multi-turno: el tag "conversational" sugiere uso en dialogos, aunque no se especifica el formato de plantilla de chat.
-- Comportamiento "abliterated": se espera una reduccion de las negativas del modelo ante peticiones que el modelo base rechazaria, si bien no hay evaluacion publicada que lo cuantifique.
-- Inferencia eficiente en hardware compatible con NVFP4 (4 bits), lo que reduce requisitos de memoria frente a la version en precision completa.
-- Soporte de tool calling, function calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo de idiomas del repositorio.
+- Generación de texto conversacional en inglés.
+- Razonamiento y generación de código: no disponible (no confirmado en la información).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según el tag de idiomas.
+- Modo de razonamiento (etiquetas think): no disponible.
+- Visión, audio u otras modalidades: no disponible.
+- La abliteration reduce los rechazos de contenido, lo que amplía el rango de peticiones que el modelo atiende, pero no se documentan capacidades específicas adicionales.
 
 ## Casos de uso
 
-- Experimentacion con cuantizacion FP4: el modelo permite probar pipelines de inferencia en 4 bits con modelopt y transformers en GPUs NVIDIA que soporten NVFP4, evaluando calidad frente a la version en mayor precision.
-- Investigacion sobre alineacion y rechazo: al ser una variante abliterated, sirve para estudiar como cambia la tasa de rechazo y la calidad de respuesta respecto al modelo base, en entornos de investigacion controlados.
-- Prototipado de asistentes conversacionales en ingles: con unos 4B de parametros y pesos en 4 bits, es viable para demos de chatbot en una sola GPU, aunque sin garantias de contexto largo al no estar documentado.
-- Despliegue en entornos con memoria limitada: el tamano de 3,2 GB del repositorio facilita cargar el modelo en GPUs de consumo con suficiente VRAM para FP4 o mediante offloading.
-- Generacion de texto por lotes: tareas de redaccion, resumen o parafraseo en ingles donde no se requiera contexto muy largo ni capacidades multimodales.
-- Evaluacion comparativa de fine-tunes comunitarios: util para medir el impacto de la ablacion sobre benchmarks de utilidad y seguridad frente al Dory1.0-4B original.
+- Atención al cliente automatizada en inglés: el modelo puede gestionar conversaciones multi-turno, aunque no se conoce la longitud de contexto disponible; es adecuado por su tamaño de 4B y su formato 4 bits, que permite despliegue en GPUs modestas.
+- Generación de texto en entornos con VRAM limitada: la cuantización NVFP4 reduce el tamaño del modelo a 3,2 GB en repositorio, lo que facilita su carga en GPUs de consumo NVIDIA compatibles con NVFP4.
+- Evaluación del efecto de la abliteration: investigadores pueden comparar este modelo con el base NVIDIA-Nemotron-Labs-Dory1.0-4B para medir cambios en tasas de rechazo, calidad y sesgos.
+- Prototipado de asistentes conversacionales en inglés: el pipeline text-generation y el formato transformers permiten integrarlo rápidamente en aplicaciones de chat.
+- Investigación sobre cuantización NVFP4: el modelo sirve como caso de estudio de cuantización de 4 bits en modelos de 4B parámetros.
+- Despliegue en pipelines de generación de texto con requisitos de latencia moderados: el tamaño reducido favorece la inferencia en GPUs NVIDIA con soporte NVFP4, aunque no se dispone de datos de latencia o throughput.
+- Fine-tuning posterior: al estar en safetensors y transformers, puede servir de base para ajustes adicionales en inglés, siempre que la licencia openmdw-1.1 lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan aproximadamente 3,2 GB en NVFP4; conviene prever al menos 4-6 GB de VRAM para pesos y overhead de activaciones, aunque la cifra exacta depende del contexto y del runtime.
-- GPU recomendadas: GPUs NVIDIA con soporte de FP4 (generacion Blackwell y posteriores) para aprovechar NVFP4 de forma nativa; en arquitecturas anteriores el formato podria requerir conversion o no ser compatible.
-- Cabe en GPU de consumo: previsiblemente si en tarjetas con 8 GB o mas de VRAM, siempre que el runtime soporte el formato NVFP4 o se convierta a otro formato.
-- Opciones de despliegue: transformers (libreria declarada) y modelopt para el formato; compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta confirmada en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio ocupa 3,2 GB en NVFP4, por lo que se requiere al menos esa cantidad de VRAM más overhead de contexto y activaciones.
+- GPU recomendadas: GPUs NVIDIA con soporte NVFP4 (no se especifican modelos concretos en la información).
+- Cabe en GPU de consumo: no confirmado; depende del soporte NVFP4 de la GPU y del overhead de inferencia.
+- Opciones de despliegue: transformers (librería indicada); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Acceso |
 |---|---|---|---|---|---|
-| balllvin/Dory1.0-4B-abliterated-NVFP4 | ~4B | no disponible | NVFP4 (4 bits) | openmdw-1.1 | Restringido (gated) |
-| nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4 (base) | ~4B | no disponible | NVFP4 (4 bits) | openmdw-1.1 | Segun repositorio de NVIDIA |
-| Otros modelos ~4B abliterated de la comunidad | ~4B | variable | GGUF/FP16 habitual | variable | Publico en general |
+| balllvin/Dory1.0-4B-abliterated-NVFP4 | 4B (no verificado) | no disponible | NVFP4 (4 bits) | openmdw-1.1 | gated |
+| nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4 | 4B (no verificado) | no disponible | NVFP4 | no disponible | no disponible |
+| NVIDIA-Nemotron-Labs-Dory1.0-4B (base sin cuantizar) | 4B (no verificado) | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con alternativas concretas no puede completarse con datos verificables en la informacion disponible; los modelos comparables de la misma categoria (4B, cuantizados, fine-tunes comunitarios) no se detallan aqui.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La modificacion "abliterated" reduce los rechazos del modelo, lo que puede aumentar la probabilidad de generar contenido inapropiado, danoso o no alineado con politicas de seguridad; no es recomendable para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion inherente a modelos de ~4B; no hay evaluaciones publicadas de fidelidad factual.
-- Idiomas: solo ingles declarado; el rendimiento en castellano no esta garantizado.
-- Longitud de contexto no documentada: no se debe asumir una ventana larga en produccion.
-- Licencia openmdw-1.1 (marcada como "other" en los tags): es necesario revisar los terminos completos antes de uso comercial, y el acceso esta restringido, requiriendo aceptar condiciones en Hugging Face.
-- Ausencia de model card detallada: no se documentan dataset de ablacion, metodologia ni evaluaciones, lo que dificulta la reproducibilidad.
-- Compatibilidad de NVFP4 limitada a hardware y runtimes que lo soporten; el despliegue en GPUs antiguas puede requerir conversion de formato.
-- El repositorio tiene muy pocas descargas y ningun "like", por lo que no hay validacion de la comunidad sobre su calidad.
+- La abliteration elimina o reduce los mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido inapropiado, dañino o no seguro; debe evaluarse antes de uso en producción.
+- Riesgo de alucinación: no disponible (no se documenta en la información).
+- Limitación de idioma: solo inglés según los tags; no se garantiza rendimiento en castellano u otros idiomas.
+- Longitud de contexto desconocida: no se puede planificar el uso en tareas que requieran ventanas largas.
+- Licencia openmdw-1.1 (license:other): deben revisarse las condiciones antes de uso comercial; no se detallan restricciones en la información.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la distribución y el despliegue automatizado.
+- La cuantización NVFP4 puede degradar la calidad respecto al modelo base; no se aportan métricas de calidad.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- No se documentan opciones de despliegue más allá de transformers, lo que puede complicar la integración en infraestructuras basadas en vLLM, llama.cpp u Ollama.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-NVFP4
+- Hugging Face: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-NVFP4
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios o demos adicionales.

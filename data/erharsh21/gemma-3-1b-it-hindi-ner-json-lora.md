@@ -2,83 +2,99 @@
 
 ## Resumen
 
-`erharsh21/gemma-3-1b-it-hindi-ner-json-lora` es un adaptador LoRA (PEFT) publicado por el usuario `erharsh21` sobre el modelo base `unsloth/gemma-3-1b-it`. El nombre del repositorio indica que el ajuste se ha orientado a reconocimiento de entidades nombradas (NER) en hindi con salida en formato JSON, aunque la model card no documenta explícitamente la tarea, los datos de entrenamiento ni los hiperparámetros empleados.
+`erharsh21/gemma-3-1b-it-hindi-ner-json-lora` es un adaptador LoRA para el modelo base `google/gemma-3-1b-it` (1.000 millones de parametros) especializado en reconocimiento de entidades nombradas (NER) en hindi con salida en JSON estricto. Lo desarrolla el usuario independiente erharsh21 y resuelve un problema muy concreto: extraer entidades de tipo PER (persona), ORG (organizacion) y LOC (localizacion) de frases en hindi devolviendo un objeto JSON valido, sin texto adicional ni bloques de codigo.
 
-El repositorio ocupa 0,2 GB y contiene pesos en formato safetensors gestionados mediante la librería `peft`, lo que implica que no es un modelo autónomo: requiere cargar el modelo base `unsloth/gemma-3-1b-it` y aplicar el adaptador. Se trata de un artefacto de experimentación con 0 descargas y 0 likes en el momento de la consulta, sin licencia declarada ni idiomas especificados en los metadatos.
-
-Su relevancia es limitada y de nicho: sirve como ejemplo de ajuste ligero de un modelo pequeño (1B parámetros) para una tarea estructurada concreta (extracción de entidades en hindi y serialización JSON), un patrón habitual para prototipos de bajo coste en GPUs de consumo.
+El adaptador se entrena sobre 15.000 filas limpiadas del split de entrenamiento en hindi del corpus naamapadam (ai4bharat/naamapadam), con un filtrado previo de ruido en las etiquetas y eliminacion de solapamientos con el split de test. Sobre el test humano de naamapadam (867 frases) alcanza un micro F1 de 0,755 con solo un 0,5% de JSON invalido, frente a 0,479 F1 y un 16,0% de JSON invalido del modelo base con prompt de 4 ejemplos. Es relevante porque demuestra que un adaptador de 13 millones de parametros entrenable en una T4 puede convertir un modelo generalista de 1B en un extractor estructurado fiable para una tarea y un idioma de bajos recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (modelo base: `unsloth/gemma-3-1b-it`) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene ~1B parámetros segun su nombre) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite cuantizacion, pero no se documenta aqui) |
-| Idiomas soportados | No disponibles en metadatos; el nombre del repo sugiere hindi |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Gemma 3 (modelo base `google/gemma-3-1b-it`) |
+| Parametros totales | 1.000 millones en el modelo base; 13,0 millones entrenables en el adaptador (r=16, alpha=32, dropout 0,05 en q/k/v/o/gate/up/down) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento uso max length de 320 tokens) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite las cuantizaciones habituales de Gemma 3) |
+| Idiomas soportados | hindi (`hi`) |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (adaptador LoRA PEFT; tamano del repo 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango sobre `unsloth/gemma-3-1b-it`, un modelo de la familia Gemma 3 de Google en su variante de 1B parámetros e instruida. La arquitectura subyacente es un transformer decoder-only; el adaptador se carga con `peft` (versión 0.17.1 según la model card) y se combina con los pesos del modelo base en tiempo de inferencia.
+El adaptador se aplica sobre `google/gemma-3-1b-it`, un transformer decoder-only de 1.000 millones de parametros (cargado en la practica desde la copia sin gate `unsloth/gemma-3-1b-it`, con pesos identicos). El metodo es LoRA con rango 16, alpha 32 y dropout 0,05 sobre las proyecciones q, k, v, o, gate, up y down, lo que da 13,0 millones de parametros entrenables. La perdida es entropia cruzada calculada unicamente sobre los tokens de la respuesta, de modo que el modelo aprende a producir el JSON y no a reconstruir el prompt.
 
-No hay información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos, el rango y alpha del LoRA, la tasa de aprendizaje ni si se emplearon técnicas de alineación como RLHF o DPO. La model card es una plantilla sin rellenar (`[More Information Needed]` en todas las secciones), por lo que no se puede verificar la naturaleza exacta de la tarea de ajuste más allá de lo que sugiere el nombre del repositorio (NER en hindi con salida JSON).
+Los datos proceden de `erharsh21/naamapadam-hi-ner-json-clean`: 15.000 filas muestreadas de 793.185 filas que superaron las reglas de filtrado de ruido de etiquetas, tras eliminar cualquier fila de entrenamiento que solapara con el split de test (de forma exacta o como casi duplicado). El entrenamiento fue de 1 epoca (933 pasos), AdamW con lr 2e-4, scheduler coseno con 3% de warm-up, batch efectivo 16 y longitud maxima de 320 tokens, en fp32 sobre una unica NVIDIA T4 con gradient checkpointing (77 minutos, pico de 8,05 GB). El checkpoint final es el paso 900 de 933, seleccionado por F1 estricto sobre 300 filas de validacion sin solapamiento con test. El repositorio incluye ademas una segunda semilla (`runs/filtered_s1234`), una ablacion con etiquetas originales sin filtrar (`runs/unfiltered_s42`) y un control posterior con orden de batches aleatorio (`runs/filtered_s42_nogroup`).
 
 ## Capacidades
 
-- Generación de texto condicionada al ajuste LoRA sobre el modelo base.
-- Extracción de entidades nombradas (NER) en hindi, presumiblemente con salida estructurada en JSON, según el nombre del repositorio.
-- Herencia de las capacidades del modelo base `unsloth/gemma-3-1b-it`: generación de texto, razonamiento básico y seguimiento de instrucciones, aunque no verificadas en este adaptador.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible / no documentado.
-- Capacidades multilingües: no documentadas; el nombre sugiere foco en hindi.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Extraccion de entidades nombradas en hindi con tipos PER, ORG y LOC.
+- Salida en JSON estricto con el esquema `{"entities": [{"text": "...", "type": "PER"}]}` y `{"entities": []}` cuando no hay entidades.
+- Copia literal del texto de la entidad tal como aparece en la frase (sin normalizacion ni traduccion).
+- Generacion de texto condicionada a una unica instruccion zero-shot; el prompt de entrenamiento debe reproducirse exactamente.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido (el adaptador esta entrenado solo para la tarea NER).
+- Capacidad multilingue limitada al hindi; el modelo base es multilingue, pero el adaptador solo se ha entrenado en hindi.
 
 ## Casos de uso
 
-- Extracción de entidades en hindi para pipelines de NLP: el adaptador puede aplicarse sobre el modelo base para convertir texto en hindi en JSON con entidades etiquetadas, integrándose en un pipeline de `transformers` + `peft`.
-- Prototipado de NER en entornos con recursos limitados: al ser un LoRA sobre un modelo de 1B, puede ejecutarse en GPUs de consumo para validar la tarea antes de escalar a modelos mayores.
-- Anonimización de documentos en hindi: la salida JSON estructurada facilita localizar y enmascarar nombres, lugares u organizaciones en textos antes de su publicación.
-- Enriquecimiento de bases de datos: extraer entidades de reseñas o noticias en hindi y almacenarlas en campos estructurados para búsqueda y análisis posteriores.
-- Evaluación comparativa de adaptadores LoRA: sirve como referencia para medir el impacto de ajustes de bajo rango sobre Gemma 3 1B en tareas de extracción estructurada.
-- Investigación sobre ajuste eficiente en idiomas de bajos recursos: el repositorio puede utilizarse como punto de partida para reproducir o extender experimentos de LoRA en hindi con salida JSON.
+- Extraccion de entidades en articulos de prensa en hindi: el adaptador convierte cada frase en un JSON con personas, organizaciones y lugares, listo para indexar en una base de datos o en un motor de busqueda.
+- Construccion de grafos de conocimiento: al procesar corpus hindi frase a frase se obtienen menciones normalizadas (NFC, sin caracteres de ancho cero, espacios colapsados) que se pueden agregar por entidad y tipo.
+- Enriquecimiento de pipelines de datos para entrenamiento: etiquetado automatico de entidades en grandes volumenes de texto hindi para alimentar modelos de NER supervisados o sistemas de recuperacion.
+- Analisis de medios y monitorizacion: deteccion de menciones de personas y organizaciones en noticias hindi para seguimiento de temas o alertas.
+- Preprocesado para sistemas de traduccion o resumen: marcar entidades antes de traducir permite preservar nombres propios y toponimos.
+- Anonimizacion y cumplimiento: localizar nombres de personas en documentos hindi para redactarlos antes de compartir datos.
+- Prototipado en entornos con recursos limitados: el adaptador corre en una unica GPU consumer (el entrenamiento cupo en una T4 con 8 GB de pico) y se integra con `transformers` y `peft` en pocas lineas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion sobre el split de test humano de naamapadam `hi` (867 frases), con parseo estricto de JSON y coincidencia exacta sobre (texto normalizado, tipo) por frase:
+
+| Sistema | JSON invalido | Precision | Recall | Micro F1 [IC 95% bootstrap] | PER | ORG | LOC |
+|---|---|---|---|---|---|---|---|
+| gemma-3-1b-it, prompt 4-shot sin fine-tuning | 16,0% | 0,463 | 0,496 | 0,479 [0,453; 0,505] | 0,568 | 0,371 | 0,457 |
+| Este adaptador (datos limpios, semilla 42) | 0,5% | 0,737 | 0,775 | 0,755 [0,729; 0,781] | 0,788 | 0,678 | 0,782 |
+| `runs/filtered_s1234` (mismos datos, semilla 1234) | 0,4% | 0,735 | 0,780 | 0,757 [0,735; 0,779] | 0,797 | 0,679 | 0,775 |
+| `runs/unfiltered_s42` (etiquetas ruidosas, ablacion) | 0,2% | 0,724 | 0,758 | 0,741 [0,717; 0,764] | 0,765 | 0,665 | 0,777 |
+| `runs/filtered_s42_nogroup` (control, orden aleatorio) | 0,2% | 0,747 | 0,798 | 0,771 [0,749; 0,793] | 0,812 | 0,690 | 0,792 |
+
+La mejora sobre el modelo base con prompt 4-shot es de +0,276 F1 (IC 95% bootstrap emparejado [+0,244; +0,307]). El filtrado de ruido de etiquetas aporta +0,014 F1 frente a la ablacion sin filtrar (0,755 frente a 0,741). El control con orden de batches aleatorio obtiene 0,771 F1 (+0,016, IC 95% [-0,005; +0,037]), pero no se eligio como adaptador principal porque se ejecuto despues de conocer las puntuaciones de test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA es pequeño (repo de 0,2 GB), pero requiere cargar el modelo base `unsloth/gemma-3-1b-it` (~1B parámetros). En fp16 se estiman ~2-3 GB de VRAM; en cuantización de 4 bits, por debajo de 1,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090 o superiores son suficientes. No requiere A100/H100.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas con 4 GB o más de VRAM.
-- Opciones de despliegue: `transformers` + `peft` (carga del adaptador sobre el modelo base); el modelo base puede servirse con vLLM, TGI o llama.cpp/Ollama si se fusiona el adaptador o se convierte a GGUF, aunque no se documenta el procedimiento.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base en fp32 ronda los 4 GB de pesos; en bf16/fp16 unos 2 GB; con cuantizacion de 4 bits por debajo de 1,5 GB. El adaptador anade aproximadamente 0,2 GB en el repositorio (13 millones de parametros entrenables).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16/bf16; el entrenamiento se realizo en una NVIDIA T4 con pico de 8,05 GB en fp32.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con cuantizacion de 4 bits.
+- Opciones de despliegue: `transformers` + `peft` (con `merge_and_unload()` para fusionar el adaptador), vLLM y llama.cpp/Ollama para el modelo base fusionado en GGUF; TGI no esta documentado para este adaptador en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el entrenamiento de 933 pasos con batch efectivo 16 tardo 77 minutos en una T4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 NER hindi (naamapadam test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `erharsh21/gemma-3-1b-it-hindi-ner-json-lora` | Adaptador LoRA sobre ~1B | No disponible | No disponible | No disponible | Hugging Face (0 descargas) |
-| `unsloth/gemma-3-1b-it` (modelo base) | ~1B | No disponible en esta ficha | No disponible | No disponible | Hugging Face |
-| Gemma 3 1B IT (original de Google) | ~1B | No disponible en esta ficha | No disponible | Términos de Gemma | Hugging Face / Google |
+| Este adaptador (gemma-3-1b-it + LoRA) | 1B + 13M | no disponible | 0,755 | gemma | Hugging Face (47 descargas, 0 likes) |
+| gemma-3-1b-it con prompt 4-shot | 1B | no disponible | 0,479 | gemma | Hugging Face |
+| Adaptador con orden de batches aleatorio (`runs/filtered_s42_nogroup`) | 1B + 13M | no disponible | 0,771 | gemma | Incluido en el mismo repo |
+| Modelos NER hindi clasicos (p. ej. basados en XLM-R o MuRIL) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros adaptadores comparables en la información proporcionada.
+No se dispone de datos comparativos con otros modelos NER en hindi en la informacion proporcionada; la unica comparacion documentada es frente al modelo base sin fine-tuning y frente a las variantes del propio autor.
 
 ## Limitaciones y advertencias
 
-- La model card está sin completar: no hay información sobre datos de entrenamiento, licencia, idiomas ni evaluación, lo que impide verificar su calidad y su idoneidad para producción.
-- Licencia no declarada: no se puede asumir uso comercial permitido; además, el uso queda sujeto a la licencia del modelo base `unsloth/gemma-3-1b-it` y de Gemma 3.
-- Riesgo de alucinación inherente a modelos de 1B parámetros, especialmente en tareas estructuradas como NER con salida JSON, donde puede generar entidades o campos inexistentes.
-- El adaptador no es autónomo: requiere el modelo base y la librería `peft`; un uso incorrecto de la carga puede producir resultados degradados.
-- Sin métricas publicadas (precisión, recall, F1 en NER), no es posible evaluar su rendimiento real frente a alternativas.
-- El foco presumible en hindi limita su utilidad en otros idiomas; no hay evidencia de capacidades multilingües.
-- Repositorio con 0 descargas y 0 likes: no hay señales de validación por parte de la comunidad.
+- Aproximadamente el 25% de los desacuerdos restantes con el gold en una muestra revisada a mano corresponden a errores del gold o a convenciones discutibles.
+- Entre los errores claros del modelo destacan: etiquetar sustantivos genericos o titulos (por ejemplo, terminos como "primer ministro" o "escuela"), omitir parte de un nombre largo y mantener titulos religiosos dentro de los spans de PER.
+- Las listas muy largas de nombres pueden alcanzar el limite de 256 tokens de generacion y producir JSON truncado; se recomienda usar `max_new_tokens=512`.
+- Las etiquetas de entrenamiento proceden de una proyeccion automatica desde el ingles y siguen conteniendo ruido.
+- El prompt debe ser exactamente el de entrenamiento (zero-shot, un unico turno de usuario); variaciones en la instruccion pueden degradar la salida.
+- La licencia `gemma` impone las Gemma Terms of Use, con restricciones de uso comercial y requisitos de atribucion que deben revisarse antes de desplegar en produccion.
+- El adaptador solo cubre hindi y solo los tipos PER, ORG y LOC; no es un modelo generalista.
+- El repositorio tiene un uso muy bajo (47 descargas, 0 likes) y no cuenta con validacion de la comunidad.
+- El modelo base `google/gemma-3-1b-it` requiere aceptar la licencia en Hugging Face; el autor sugiere usar la copia sin gate `unsloth/gemma-3-1b-it` con pesos identicos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/erharsh21/gemma-3-1b-it-hindi-ner-json-lora
-- Modelo base: https://huggingface.co/unsloth/gemma-3-1b-it
-- Paper de referencia citado en los tags (Lacoste et al., 2019, ML Impact Calculator): https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/erharsh21/gemma-3-1b-it-hindi-ner-json-lora
+- Modelo base: https://huggingface.co/google/gemma-3-1b-it
+- Copia sin gate del modelo base: https://huggingface.co/unsloth/gemma-3-1b-it
+- Dataset de entrenamiento: https://huggingface.co/datasets/erharsh21/naamapadam-hi-ner-json-clean
+- Dataset original naamapadam: https://huggingface.co/datasets/ai4bharat/naamapadam
+- Codigo, informe y resultados: https://github.com/erharsh2104/hindi-ner-json
+- Paper de naamapadam: https://arxiv.org/abs/2212.10168

@@ -2,99 +2,97 @@
 
 ## Resumen
 
-LFM3-1.7B-extraction es un ajuste fino supervisado del modelo base LiquidAI/LFM3-1.7B, desarrollado por el usuario akrett y publicado en Hugging Face. El modelo está especializado en una única tarea: la extracción estructurada de información de documentos hacia JSON guiado por esquema (schema-guided document-to-JSON extraction). Para ello se entrenó sobre el dataset LiquidAI/structured-extraction mediante LoRA (r=16, alpha=32) fusionado posteriormente en pesos FP16, en modo no razonamiento (etiquetas think desactivadas).
+LFM3-1.7B-extraction es un ajuste fino supervisado (SFT) con LoRA fusionado en pesos FP16 del modelo base LiquidAI/LFM3-1.7B, desarrollado por el usuario akrett. Está especializado en extracción estructurada de documentos a JSON guiada por esquema, entrenado sobre el dataset LiquidAI/structured-extraction y pensado para operar en modo no razonador (etiquetas think desactivadas mediante `enable_thinking=False`).
 
-El modelo conserva la arquitectura y el tamaño del base: 1.728.801.536 parámetros totales (aproximadamente 1,7 mil millones), pesos en safetensors con código de modelado personalizado que requiere `trust_remote_code=True`. Su relevancia práctica radica en que ofrece una extracción JSON fiable en un modelo pequeño, con resultados de validación del 100 % en JSON válido y precisión de campo del 99,6-100 % según cuantización, lo que lo hace apto para despliegue en entornos con recursos limitados.
+El modelo resuelve el problema de convertir texto no estructurado (facturas, recibos, formularios) en objetos JSON que cumplen un esquema definido, con una tasa de JSON válido del 100 % en la evaluación publicada sobre el conjunto `test_unseen` (n=20, seed=42). Su relevancia actual radica en que ofrece un modelo de 1,7B parámetros con cuantizaciones GGUF disponibles para despliegue en dispositivos de borde, incluida la referencia del autor a un Arduino UNO Q de 4 GB.
 
-La ficha corresponde a la versión v1.0, un baseline de una sola época de entrenamiento. El autor indica que futuras ejecuciones con más épocas actualizarán la rama principal y añadirán etiquetas de versión posteriores (v2.0, etc.). Existe además un repositorio paralelo con cuantizaciones GGUF para llama.cpp, Apple Silicon Metal y dispositivos Linux de borde.
+La versión v1.0 es una línea base de una época de entrenamiento; el autor indica que futuras ejecuciones más largas actualizarán la rama `main` y añadirán etiquetas de versión posteriores (v2.0, etc.).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base LiquidAI/LFM3-1.7B), con código de modelado personalizado (`custom_code`) |
-| Parametros totales | 1.728.801.536 (1,7 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4096 tokens en la configuración de entrenamiento y evaluación |
-| Tipos de cuantizacion | F16 (pesos publicados), Q8_0 y Q4_K_M en el repositorio GGUF |
+| Arquitectura | Liquid (familia LFM3, código de modelado personalizado incluido en el checkpoint) |
+| Parametros totales | 1,7B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (longitud máxima de entrenamiento) |
+| Tipos de cuantizacion | F16, Q8_0, Q4_K_M (GGUF, en el repositorio akrett/LFM3-1.7B-extraction-GGUF) |
 | Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | lfm1.0 (license: other, license_name: lfm1.0) |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
+| Licencia | lfm1.0 (license: other) |
+| Formato de pesos | safetensors (Transformers, con `trust_remote_code=True`); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-1.7B, un transformer de 1,7 mil millones de parámetros que se distribuye con código de modelado propio incluido en el checkpoint, por lo que la inferencia exige `trust_remote_code=True`. El ajuste fino se realizó con TRL `SFTTrainer` y PEFT LoRA con rango 16, `lora_alpha=32` y `lora_dropout=0.05` aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj`, `out_proj`, `w1`, `w2` y `w3`; los adaptadores se fusionaron con `merge_and_unload()` en pesos FP16.
+El modelo parte de LiquidAI/LFM3-1.7B, un modelo de la familia Liquid con código de modelado personalizado que requiere `trust_remote_code=True`. El ajuste se realizó con TRL `SFTTrainer` y PEFT LoRA con rango 16, `lora_alpha=32` y `lora_dropout=0.05` aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj`, `out_proj`, `w1`, `w2` y `w3`, posteriormente fusionado con `merge_and_unload()` en pesos FP16.
 
-La configuración de entrenamiento de v1.0 es de una sola época, batch efectivo de 16 (4 × 4 de acumulación de gradiente), LR coseno de 2e-4, 5 % de warmup y `max_length=4096`. El dataset empleado es LiquidAI/structured-extraction y el entrenamiento se ejecutó en modo no razonamiento (`enable_thinking=False`). No se documentan en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
+El entrenamiento consistió en 1 época con tamaño de lote efectivo de 16 (4 × 4 de acumulación de gradientes), tasa de aprendizaje coseno de 2e-4 con 5 % de calentamiento y `max_length=4096`. Se entrenó en modo no razonador (`chat_template_kwargs={"enable_thinking": False}`) sobre el dataset LiquidAI/structured-extraction. No se mencionan datos sobre número total de tokens de entrenamiento ni sobre fases de RLHF o DPO.
 
 ## Capacidades
 
-- Extracción estructurada de documentos a JSON guiado por esquema, con soporte de tipos, campos requeridos y `additionalProperties: false`.
-- Generación de texto conversacional mediante plantilla de chat (roles system/user/assistant).
-- Modo no razonamiento forzado en el ajuste: la plantilla de chat debe invocarse con `enable_thinking=False`.
-- Salida determinista recomendada (`do_sample=False`, `repetition_penalty=1.1`) para tareas de extracción.
-- Cobertura multilingüe declarada en 16 idiomas, incluido el español.
-- Compatibilidad con decodificación restringida por JSON schema (evaluada con `json_schema` en llama.cpp).
-- Soporte de cuantización GGUF para despliegue en llama.cpp, Apple Silicon Metal y dispositivos Linux de borde.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni matemáticas avanzadas.
+- Extracción estructurada de documentos a JSON guiada por esquema (schema-guided document-to-JSON extraction).
+- Generación de texto conversacional mediante plantilla de chat de Transformers.
+- Modo no razonador por defecto en el ajuste (`enable_thinking=False`); el autor recomienda pasarlo explícitamente al aplicar la plantilla de chat.
+- Soporte multilingüe declarado en 16 idiomas (en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl).
+- Compatibilidad con inferencia mediante `llama.cpp` a través de las cuantizaciones GGUF publicadas.
+- Compatibilidad con decodificación especulativa según las notas de referencia del repositorio GGUF.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni matemáticas avanzadas en la información disponible.
 
 ## Casos de uso
 
-- Extracción de datos de facturas y recibos: el modelo recibe el texto del documento y un esquema JSON con campos como proveedor, importe total y moneda, y devuelve un objeto válido; es adecuado porque el ajuste se entrenó específicamente para esta tarea y alcanza el 100 % de JSON válido en la evaluación publicada.
-- Procesamiento de documentos en pipelines ETL: integrado como paso de normalización entre la extracción de texto (OCR) y la carga en base de datos, con salida JSON validable contra esquema y decodificación determinista para reducir variabilidad.
-- Digitalización de formularios y documentos administrativos: con 16 idiomas declarados, puede extraer campos de documentos en español, inglés, francés, alemán, árabe, chino, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso, polaco e italiano.
-- Despliegue en dispositivos de borde: las cuantizaciones Q4_K_M y Q8_0 del repositorio GGUF permiten ejecutar el modelo en llama.cpp sobre Apple Silicon Metal y dispositivos Linux con recursos limitados, incluido el escenario de 4 GB citado por el autor.
-- Extracción con salida restringida por esquema: combinado con decodificación `json_schema` en llama.cpp, se garantiza que la salida cumpla el contrato JSON definido por la aplicación, lo que simplifica la validación en producción.
-- Prototipado rápido de extracción de entidades: al ser un modelo de 1,7 B con licencia lfm1.0 y pesos FP16 de 3,5 GB, permite iterar localmente sobre nuevos esquemas sin depender de APIs externas.
-- Enriquecimiento de datos para búsqueda o análisis: conversión de correos, contratos o notas a registros JSON estructurados que alimenten índices o cuadros de mando.
+- Extracción de datos de facturas y recibos: el modelo convierte texto de documentos comerciales en JSON conforme a un esquema (proveedor, importe total, moneda), como muestra el ejemplo de la model card con "NORTHSIDE HARDWARE LLC - Total Due: $60.50".
+- Procesamiento de formularios en pipelines documentales: al generar JSON válido en el 100 % de los casos evaluados, puede insertarse en flujos de ingesta que validen la salida contra un esquema antes de persistirla en base de datos.
+- Despliegue en dispositivos de borde: las cuantizaciones GGUF (Q4_K_M, Q8_0) permiten ejecutar el modelo en hardware limitado, con referencia explícita del autor a un Arduino UNO Q de 4 GB y a Apple Silicon con Metal.
+- Extracción multilingüe de documentos: con 16 idiomas declarados, puede aplicarse a documentos en español, francés, alemán, árabe, chino, japonés, coreano, etc., usando el mismo esquema JSON.
+- Rellenado de campos en sistemas de gestión documental: el esquema se pasa en el mensaje de sistema y el modelo devuelve los campos requeridos con valores nulos permitidos (`["number", "null"]`, `["string", "null"]`).
+- Generación con salida restringida por gramática: la evaluación con `json_schema` constrain en `llama.cpp` muestra 100 % de JSON válido, útil para pipelines donde la salida debe ser parseable sin reintentos.
+- Prototipado rápido de extracción en local: el tamaño de 1,7B y las cuantizaciones Q4_K_M permiten ejecutar pruebas en portátiles y estaciones de trabajo sin GPU de datacenter.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre `LiquidAI/structured-extraction`, split `test_unseen`, n=20, seed=42, mediante conversiones GGUF de este checkpoint en llama.cpp (ctx=4096, temperature=0.0, repeat_penalty=1.1, reasoning off):
+Evaluación sobre `LiquidAI/structured-extraction`, conjunto `test_unseen`, n=20, seed=42, mediante conversiones GGUF con `llama.cpp` (ctx=4096, temperature=0.0, repeat_penalty=1.1, razonamiento desactivado):
 
-| Precisión / cuantización | JSON válido | Precisión de campo | Exact match |
+| Precisión / cuantización | JSON válido | Precisión de campos | Coincidencia exacta |
 |---|---|---|---|
-| F16 (raw) | 100,0 % | 99,6 % | 95,0 % |
-| Q8_0 (raw) | 100,0 % | 100,0 % | 100,0 % |
-| Q4_K_M (raw) | 100,0 % | 100,0 % | 100,0 % |
-| Q4_K_M (json_schema restringido) | 100,0 % | 100,0 % | 100,0 % |
+| F16 (sin restricción) | 100,0 % | 99,6 % | 95,0 % |
+| Q8_0 (sin restricción) | 100,0 % | 100,0 % | 100,0 % |
+| Q4_K_M (sin restricción) | 100,0 % | 100,0 % | 100,0 % |
+| Q4_K_M (`json_schema` restringido) | 100,0 % | 100,0 % | 100,0 % |
 
-No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,5 GB solo de pesos, más overhead de activaciones y caché KV para 4096 tokens de contexto.
-- Cuantización Q8_0: en torno a 1,8-2 GB de pesos; Q4_K_M: en torno a 1-1,2 GB de pesos, según el tamaño del repositorio GGUF (no se detalla el tamaño exacto de cada fichero en la información disponible).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16 (por ejemplo, RTX 3060, RTX 4060, RTX 4090); A100 y H100 son sobredimensionadas para este tamaño y solo se justifican por agregación de peticiones.
-- Cabe en GPU de consumo: sí, en modelos con 6 GB o más en FP16 y en prácticamente cualquier GPU moderna con cuantización Q4_K_M.
-- Opciones de despliegue: transformers (con `trust_remote_code=True`), llama.cpp, Apple Silicon Metal y dispositivos Linux de borde según el autor; vLLM, TGI y Ollama no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 3,5 GB y los pesos se publican en FP16 y en GGUF F16, Q8_0 y Q4_K_M. El autor cita despliegue en un dispositivo de 4 GB (Arduino UNO Q).
+- GPU recomendadas: no se especifican modelos concretos; el autor menciona Apple Silicon con Metal y dispositivos Linux de borde.
+- Cabe en GPU de consumo: sí, según las cuantizaciones GGUF publicadas y la referencia a hardware de 4 GB; no se detallan modelos concretos de GPU de consumo.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` (pesos safetensors) y `llama.cpp` (GGUF, con soporte de decodificación especulativa y backend Vulkan/OpenCL/Hexagon según las notas del repositorio GGUF).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de benchmarks de modelos alternativos que permitan una comparación cuantitativa fiable. A continuación se comparan únicamente los datos conocidos del modelo con su base y con el repositorio GGUF asociado:
+No se dispone de datos de rendimiento de modelos alternativos en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| akrett/LFM3-1.7B-extraction | 1,7 B | 4096 | Extracción JSON guiada por esquema | lfm1.0 | Hugging Face (safetensors + GGUF) |
-| LiquidAI/LFM3-1.7B (base) | 1,7 B | no disponible | Propósito general | lfm1.0 | Hugging Face |
-| akrett/LFM3-1.7B-extraction-GGUF | 1,7 B | 4096 | Extracción JSON, cuantizado | lfm1.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| akrett/LFM3-1.7B-extraction | 1,7B (no verificado) | 4096 | lfm1.0 | Hugging Face (safetensors + GGUF) |
+| LiquidAI/LFM3-1.7B (base) | 1,7B (no verificado) | No disponible | lfm1.0 | Hugging Face |
+| Alternativas de extracción estructurada | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Es un ajuste de una sola época (v1.0) sobre un dataset específico; el rendimiento fuera de la distribución de LiquidAI/structured-extraction puede degradarse.
-- La evaluación publicada es reducida: n=20 en el split `test_unseen`, por lo que las métricas del 100 % deben interpretarse con cautela y no como garantía en producción.
-- El modelo está entrenado para operar en modo no razonamiento; usar la plantilla de chat sin `enable_thinking=False` puede producir salidas fuera de formato.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código de modelado incluido en el checkpoint; conviene auditar ese código antes de desplegarlo.
-- Riesgo de alucinación en campos no presentes en el documento; se recomienda validación contra esquema y, si es posible, decodificación restringida (`json_schema`).
-- La licencia lfm1.0 es de tipo "other" y remite al fichero LICENSE del modelo base; es imprescindible revisar sus condiciones antes de un uso comercial.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad; al ser un modelo pequeño y especializado, su cobertura multilingüe real puede ser inferior a la lista declarada de 16 idiomas.
-- El contexto está limitado a 4096 tokens en la configuración de entrenamiento y evaluación; documentos más largos requieren troceado previo.
+- La evaluación publicada se realizó con n=20 y seed=42; el tamaño de muestra es reducido y puede no reflejar el rendimiento en producción.
+- El ajuste corresponde a 1 época (línea base v1.0); el autor prevé versiones posteriores con más épocas, lo que sugiere margen de mejora.
+- Está entrenado en modo no razonador; usar `enable_thinking=True` puede degradar el comportamiento esperado de extracción.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código de modelado personalizado incluido en el checkpoint.
+- La licencia lfm1.0 es "other": deben revisarse las condiciones del enlace de licencia antes de uso comercial.
+- No se documentan sesgos conocidos ni tasas de alucinación específicas.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El modelo está orientado a extracción estructurada; su rendimiento en otras tareas (razonamiento abierto, código, matemáticas) no está documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/akrett/LFM3-1.7B-extraction
-- Repositorio GGUF: https://huggingface.co/akrett/LFM3-1.7B-extraction-GGUF
+- Cuantizaciones GGUF: https://huggingface.co/akrett/LFM3-1.7B-extraction-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Licencia: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
 - Dataset de entrenamiento: https://huggingface.co/datasets/LiquidAI/structured-extraction
-- Licencia lfm1.0: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE

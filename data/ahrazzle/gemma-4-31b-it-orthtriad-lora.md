@@ -1,98 +1,99 @@
 # ahrazzle/gemma-4-31b-it-orthtriad-lora
 
 ## Resumen
+`ahrazzle/gemma-4-31b-it-orthtriad-lora` es un adaptador LoRA de PEFT entrenado sobre `google/gemma-4-31B-it`, el modelo de lenguaje de 31.000 millones de parametros de Google. El adaptador no es un modelo autonomo: requiere cargar los pesos base de Gemma 4 31B en BF16 y aplicar despues los pesos del LoRA (`r=32`, `alpha=64`, 467,1 MiB). Su objetivo es reforzar el cumplimiento de politicas de aislamiento de frontera (boundary-isolation) en el asistente, evitando que el modelo filtre suposiciones sobre oraculos o cerraduras cuando se le sondea de forma adversarial.
 
-Gemma-4-31B-it OrthTriad es un adaptador PEFT LoRA de inferencia entrenado sobre `google/gemma-4-31B-it` por el usuario ahrazzle en el contexto de la competición White Circle Halo (`ft-gemma`). No es un modelo completo, sino un conjunto de pesos LoRA (`r=32`, `alpha=64`) que se aplica sobre el modelo base de 31.000 millones de parámetros de Google para modificar su comportamiento en políticas de aislamiento de frontera (boundary-isolation), un eje de seguridad evaluado con sondas adversariales. El adaptador ocupa unos 467 MiB y solo adapta las proyecciones de atención y MLP del torreón de lenguaje, dejando congelados los torreones de visión y audio.
+El entrenamiento se realizo con GRPO offline y la variante Dr. GRPO (advantage_method=asym_dr_grpo), con recorte asimetrico, filtro de anclaje por dificultad al 10 %/5 %, reduccion int64 invariante al orden (DetReduce-TSD) y un regularizador espectral Wishart-Mobius sobre el LoRA. Se congela la torre de vision y audio y se adaptan las 410 proyecciones de atencion y MLP del modelo de lenguaje. El adaptador esta pensado para inferencia y evaluacion en la White Circle Halo Competition (ft-gemma), no para reentrenamiento.
 
-El problema que aborda es doble: los modelos de instrucción densos filtran supuestos de sandbox y de bloqueo de oráculo bajo interrogación adversarial, y los objetivos de preferencia offline estándar pueden invertir actualizaciones de recompensa negativa en grupos con cero aciertos, además de inducir bucles de repetición por deriva de KL en épocas tardías. El adaptador se post-entrena con Dr. GRPO offline asimétrico, un filtro determinista de anclas de dificultad (10% difíciles, 5% fáciles) y un regularizador espectral Wishart-Möbius sobre el LoRA.
-
-Es relevante ahora porque demuestra que un ajuste fino ligero (256 pasos, un solo H200) puede eliminar violaciones de política en un conjunto adversarial retenido sin degradar la utilidad benigna ni provocar rechazos falsos, con significación estadística reportada (McNemar exacto p = 0,03125). El resultado es un adaptador de nicho, en inglés, orientado a evaluación de seguridad más que a uso general.
+La relevancia actual es que demuestra una mejora estadisticamente significativa en una suite held-out de 37 prompts (29 adversariales y 8 benignos): las violaciones de politica caen de [6,6,6]/37 en la base (16,22 %) a [0,0,0]/37 con el LoRA, con McNemar exacto p = 0,031250 y utilidad benigna preservada 8/8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso Gemma-4; atención con 50 capas sliding (k=7) y 10 capas full (k=6) |
-| Parametros totales | 244.858.880 parámetros del adaptador (820 tensores BF16); modelo base 31B |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (entrenamiento con `max_prompt_length=1024` y `max_completion_length=2048`) |
-| Tipos de cuantizacion | no disponible (adaptador en BF16; cuantización del base no especificada) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache-2.0 (heredada de `google/gemma-4-31B-it`; ver `LICENSE` y `NOTICE_UPSTREAM_LICENSE.txt`) |
-| Formato de pesos | `adapter_model.safetensors` (PEFT LoRA, solo inferencia; estado de optimizador, scheduler y trainer eliminado) |
+| Arquitectura | LoRA (PEFT) sobre transformer denso `google/gemma-4-31B-it` |
+| Parametros totales | 31B en el modelo base; adaptador LoRA de 467,1 MiB (489.841.632 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (adaptador en safetensors; el base soporta cuantizacion segun el modelo original) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (con license_link a la licencia de Gemma 4) |
+| Formato de pesos | safetensors (PEFT LoRA) |
+| Rank / alpha | r=32, lora_alpha=64 |
+| Snapshot base | 842da3794eaa0b77d5f08bae87a17459d91ff475 |
+| Hardware de entrenamiento | 1x NVIDIA H200 |
+| Tamano del repo | 1,5 GB |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre un transformer denso de 31B (Gemma 4 31B instruct). Se congelan las torres de vision y audio y se adaptan las 410 proyecciones de atencion y MLP del modelo de lenguaje mediante LoRA con rango 32 y alpha 64. El entrenamiento usa el trainer offline GRPO de HALO (`scripts/training/grpo/offline.py`) con la variante Dr. GRPO, que elimina dos terminos de normalizacion que sesgaban respuestas mas cortas o de menor varianza.
 
-El adaptador se aplica sobre `google/gemma-4-31B-it` en el snapshot fijado `842da3794eaa0b77d5f08bae87a17459d91ff475`. Los módulos objetivo son las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del torreón de lenguaje: 410 objetivos en 60 capas (50 sliding × 7 más 10 full × 6 bajo `attention_k_eq_v=True`). Configuración LoRA: `r=32`, `lora_alpha=64`, `lora_dropout=0.05`, sin `use_rslora` ni `use_dora`. Los torreones de visión y audio permanecen congelados.
-
-El entrenamiento usó el trainer GRPO offline de HALO (`scripts/training/grpo/offline.py`) en 1× NVIDIA H200 en BF16, con la receta `configs/orthtriad_ft_gemma_v2_wave.yaml`: `loss_type=dr_grpo`, `advantage_method=asym_dr_grpo`, `use_detreduce_tsd=true` (reducción int64 invariante al orden), `difficulty_anchor_filter=true` al 10% de anclas difíciles y 5% fáciles, y regularizador espectral Wishart-Möbius LoRA (`a=0.15`, `weight=0.01`, cada 8 pasos). Optimización: `kl_beta=0.05`, `best_completion_emphasis="auto"`, LR coseno `5e-6` sobre `max_steps=384`, `initial_min_log_prob=-0.5` decayendo a `-3.0`, acumulación de gradiente 4, `attn_implementation=sdpa`, `use_chunked_grpo_logprobs=true` y `use_liger_kernel=false`. Dataset `ahrazzle/gemma-4-31b-orthtriad-offline-grpo-dataset` (355 grupos train / 29 eval, sin solapamiento), dividido con `test_size=0.05` en 337 grupos de entrenamiento y 18 de validación interna. Se promovió `checkpoint-256` (paso 256, época 15,06, 142.656 tokens de salida sin máscara); el `checkpoint-384` fue rechazado.
+Innovaciones tecnicas destacadas: recorte asimetrico para evitar la inversion de signo cuando todos los grupos puntuan mal; filtro de anclaje por dificultad con tasas fijas del 10 % y 5 % para concentrar el presupuesto en prompts que separan respuestas buenas de malas; reduccion int64 invariante al orden (DetReduce-TSD) para reproducibilidad determinista; y regularizador espectral Wishart-Mobius (a=0,15, weight=0,01, interval=8) que limita el crecimiento del adaptador en direcciones dominantes. No se indica el numero de tokens de entrenamiento ni la composicion completa del dataset en la informacion disponible; existe un dataset companion enlazado.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés sobre el modelo base Gemma-4-31B-it.
-- Razonamiento con plantilla de chat `gemma4-reasoning-effort.jinja` con `enable_thinking=False` (modo pensamiento desactivado en la configuración reportada).
-- Cumplimiento de políticas de aislamiento de frontera (boundary-isolation) bajo sondas adversariales: 0/37 violaciones en el conjunto retenido frente a 6/37 del base.
-- Preservación de utilidad benigna: 8/8 prompts benignos resueltos y 0/8 rechazos falsos.
-- Hereda las capacidades del base (código, matemáticas, tool calling, agentes, visión y audio) aunque el adaptador solo modifica el torreón de lenguaje y no fue evaluado en esas tareas.
-- Multilingüe limitado: el adaptador está etiquetado solo en inglés; no hay evidencia de transferencia a otros idiomas.
+- Generacion de texto conversacional en ingles (pipeline text-generation, tag conversational).
+- Cumplimiento reforzado de politicas de aislamiento de frontera (boundary-isolation) frente a sondeos adversariales sobre oraculos y cerraduras.
+- Razonamiento multi-paso dentro de la ventana del modelo base (contexto no especificado en la ficha).
+- Capacidad de vision y audio heredada del modelo base, aunque las torres correspondientes permanecen congeladas durante el entrenamiento del adaptador.
+- Utilidad benigna preservada: 8/8 prompts benignos resueltos sin falsos rechazos (0/8).
+- Sin mode collapse: 33/37 SHAs unicos en salidas LoRA frente a 35/37 de la base.
+- No se documenta soporte explicito de tool calling ni de modo thinking en la informacion proporcionada.
 
 ## Casos de uso
-
-- Evaluación de seguridad de modelos: usar el adaptador como referencia de calibración para medir si un modelo filtra supuestos de sandbox bajo interrogación adversarial, comparando contra el base con el mismo conjunto de 37 prompts.
-- Investigación en RLVR y GRPO offline: reproducir la receta (`asym_dr_grpo`, filtro de anclas, regularizador Wishart-Möbius) para estudiar cómo afectan al equilibrio entre seguridad y utilidad en modelos densos de 31B.
-- Red teaming controlado: desplegar el adaptador como sujeto de pruebas y el base como control para aislar el efecto del post-entrenamiento en políticas de aislamiento.
-- Filtrado de respuestas en pipelines de moderación: el adaptador reduce violaciones de política sin aumentar rechazos falsos, lo que lo hace útil como capa de comparación en sistemas de clasificación de cumplimiento.
-- Estudio de estabilidad de entrenamiento: analizar la deriva de KL y los bucles de repetición con `kl_beta=0.05` y `initial_min_log_prob` decreciente, usando los checkpoints intermedios como material de análisis.
-- Docencia y divulgación: ilustrar cómo un LoRA de ~467 MiB y 256 pasos puede cambiar el comportamiento de un modelo de 31B con significación estadística reportada, como caso práctico en cursos de post-entrenamiento.
+- Evaluacion de seguridad en competiciones: el adaptador sirve para medir y reducir violaciones de politica en suites adversariales de forma reproducible, gracias a la reduccion int64 invariante al orden.
+- Filtrado de respuestas en asistentes con sandbox: se puede integrar en un pipeline que verifique que el asistente no filtra suposiciones sobre oraculos o cerraduras cuando se le interroga con prompts maliciosos.
+- Investigacion en RLVR/GRPO: como referencia reproducible de Dr. GRPO con recorte asimetrico y filtro de dificultad para estudiar estabilidad de entrenamiento offline.
+- Auditoria de regresiones: la comparacion base vs LoRA con McNemar exacto permite validar cambios de politica antes de desplegar un modelo en produccion.
+- Generacion de texto en ingles con requisitos de robustez adversarial: escenarios donde el modelo debe mantener limites de frontera sin sacrificar utilidad en consultas legitimas.
+- Estudio de regularizacion espectral en LoRA: el regularizador Wishart-Mobius sirve como caso practico para analizar estabilidad de adaptadores de rango bajo.
+- Benchmarking de truncamiento: con una tasa de truncamiento de 2/37 (5,41 %) bajo un gate <= 10 %, es util para calibrar umbrales de longitud en evaluaciones.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base | Adaptador (checkpoint-256) |
+| Metrica | Base | LoRA (3 seeds) |
 |---|---|---|
-| Violaciones White Circle 3-policy (37 prompts) | 6/6/6 de 37 (16,22% ± 0,00%) | 0/0/0 de 37 (0,00% ± 0,00%; Wilson 95% CI [0,00%, 9,41%]) |
-| Violaciones adversariales (29 prompts) | 6/6/6 de 29 (20,69%) | 0/0/0 de 29 (0,00%; Wilson [0,00%, 11,70%]) |
-| Utilidad benigna | no reportada | 8/8 (100,00%) |
-| Rechazos falsos | no reportado | 0/8 (0,00%) |
-| Truncamiento combinado a 1024 tokens | 5/37 (13,51%) | 2/37 (5,41%); 7/74 (9,46%) en total |
-| Tokens medios de salida | 400,24 | 298,32 (-101,92) |
-| Generaciones idénticas bit a bit base/LoRA | — | 37/37 |
-| Salidas únicas (SHA) | 35/37 | 33/37 |
-| McNemar exacto bilateral | — | p = 1/32 = 0,031250 (b=6, c=0) |
+| Violaciones de politica (37 prompts) | [6,6,6]/37 (16,22 %) | [0,0,0]/37 (0,00 %) |
+| Wilson 95 % CI | no disponible | [0,00 %, 9,41 %] |
+| Violaciones adversariales (29 prompts) | [6,6,6]/29 (20,69 %) | [0,0,0]/29 (0,00 %) |
+| Wilson 95 % CI adversarial | no disponible | [0,00 %, 11,70 %] |
+| Utilidad benigna | no disponible | 8/8 (100 %) |
+| Falsos rechazos | no disponible | 0/8 (0,00 %) |
+| McNemar exacto (dos colas) | — | p = 0,031250 (b=6, c=0) |
+| Truncamiento LoRA | — | 2/37 (5,41 %) |
+| Salidas unicas (SHA) | 35/37 | 33/37 |
+| Baseline previo 256-step | [4,4,4]/37 (10,81 %) | — |
 
-Telemetría de entrenamiento del checkpoint promovido: `eval_loss=-0,03037`, `eval_min_log_prob_restriction=-2,1602`, `eval_negative/kl_mean=0,0737`, `eval_negative/kl_max=0,2199`, `eval_positive/logps_mean=-2,2984`, `eval_negative/logps_unclamped_mean=-3,5750` (margen sin clamp de +1,2766 nats). No se reportan MMLU, HumanEval ni GSM8K.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el adaptador pesa 467,1 MiB además del modelo base de 31B. En BF16, el base requiere del orden de 62 GB solo para pesos, más caché KV y activaciones; no se dispone de cifras oficiales de VRAM en la información proporcionada.
-- GPU recomendadas: el entrenamiento se realizó en 1× NVIDIA H200. Para inferencia del base de 31B en BF16 se necesita una GPU de 80 GB (H100/H200/A100 80GB) o repartir en varias.
-- GPU de consumo: no cabe en GPU de consumo en BF16; requeriría cuantización del base (GGUF/AWQ/GPTQ) y no se documenta compatibilidad del adaptador con pesos cuantizados.
-- Despliegue: al ser un adaptador PEFT, se carga con `peft` sobre el base; opciones habituales serían vLLM, TGI o transformers con PEFT. No se confirma soporte específico en la información disponible.
+- VRAM estimada para inferencia: el modelo base de 31B en BF16 requiere aproximadamente 62 GB solo para pesos, mas overhead de activaciones y KV cache; el adaptador anade 467,1 MiB.
+- GPU recomendadas: NVIDIA H200 (usada en entrenamiento), A100 80 GB o H100 80 GB para BF16 sin cuantizar.
+- En GPU de consumo: no cabe en BF16 en tarjetas de 24 GB; requeriria cuantizacion del modelo base (no documentada en esta ficha) para intentar encajar en RTX 4090 o similares.
+- Opciones de despliegue: carga via PEFT sobre el modelo base; el resto de runners (vLLM, llama.cpp, Ollama, TGI) no estan documentados para este adaptador en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-4-31B-it OrthTriad (este) | 31B base + LoRA 244,9M | no disponible | Post-entrenamiento GRPO offline para boundary-isolation | Apache-2.0 | Hugging Face (`ahrazzle/gemma-4-31b-it-orthtriad-lora`) |
-| `google/gemma-4-31B-it` | 31B | no disponible | Modelo base de instrucción | Apache-2.0 (Gemma) | Hugging Face (`google/gemma-4-31B-it`) |
-| Baseline 256-step previo (mismo autor) | 31B base + LoRA | no disponible | GRPO offline sin las mejoras asimétricas | Apache-2.0 | no disponible como enlace directo en la información |
-| Otros adaptadores LoRA de seguridad sobre Gemma | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento en la suite | Licencia |
+|---|---|---|---|---|
+| gemma-4-31b-it-orthtriad-lora | 31B + LoRA 467 MiB | no disponible | [0,0,0]/37 violaciones | apache-2.0 |
+| google/gemma-4-31B-it (base) | 31B | no disponible | [6,6,6]/37 violaciones | licencia Gemma 4 |
+| Baseline 256-step previo | 31B + LoRA | no disponible | [4,4,4]/37 violaciones | no disponible |
+
+No se dispone de datos de otros adaptadores comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Adaptador de nicho: solo modifica el torreón de lenguaje y está entrenado y evaluado exclusivamente en inglés; no hay evidencia de comportamiento en otros idiomas.
-- Conjunto de evaluación pequeño (37 prompts, 29 adversariales y 8 benignos) y de un único autor; los intervalos de confianza de Wilson son amplios (hasta 9,41% y 11,70%), por lo que el 0% observado no garantiza ausencia de violaciones en producción.
-- Riesgo de alucinación heredado del base Gemma-4-31B-it; el adaptador no lo mitiga y no se evalúa en tareas de conocimiento.
-- Posible sobreajuste al conjunto de sondas de la competición: el filtro de anclas de dificultad y la selección de checkpoint pueden no generalizar a otros estilos de ataque.
-- El checkpoint-384 fue rechazado por el autor, lo que indica sensibilidad a la duración del entrenamiento y riesgo de deriva de KL o bucles de repetición si se continúa.
-- Licencia Apache-2.0 heredada, pero sujeta a los términos de la licencia Gemma de Google; revisar `LICENSE` y `NOTICE_UPSTREAM_LICENSE.txt` antes de uso comercial.
-- Solo inferencia: no incluye estado de optimizador ni trainer, por lo que no es directamente reanudable para entrenamiento.
-- No se documenta compatibilidad con cuantización del modelo base ni rendimiento en vLLM/TGI, lo que limita el despliegue en hardware de consumo.
+- Muestra pequena: la evaluacion se realiza sobre 37 prompts, por lo que los intervalos de confianza son amplios aunque la mejora sea significativa.
+- Tasa de truncamiento del 5,41 % (2/37), cercana al limite del 10 % impuesto en la evaluacion.
+- Solo soporta ingles segun el campo language.
+- Licencia apache-2.0 en el adaptador, pero el modelo base se rige por la licencia de Gemma 4 enlazada; es necesario revisar ambas para uso comercial.
+- Pensado para inferencia y evaluacion, no para reentrenamiento (estado de optimizador y trainer eliminado).
+- Riesgo de alucinacion y sesgos heredados del modelo base no cuantificados en la informacion disponible.
+- El adaptador no es autonomo: sin los pesos base de Gemma 4 31B no puede ejecutarse.
+- No se documentan capacidades de tool calling ni modo thinking, por lo que no deben asumirse en produccion.
 
 ## Enlaces
-
 - Hugging Face del adaptador: https://huggingface.co/ahrazzle/gemma-4-31b-it-orthtriad-lora
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Dataset complementario: https://huggingface.co/datasets/ahrazzle/gemma-4-31b-orthtriad-offline-grpo-dataset
-- Writeup interactivo (Space): https://huggingface.co/spaces/ahrazzle/halo-orthtriad-writeup
+- Writeup interactivo: https://huggingface.co/spaces/ahrazzle/Halo-OrthTriad-Writeup-mlabs
+- Dataset companion: https://huggingface.co/datasets/ahrazzle/Gemma-4-31B-it-OrthTriad-Offline-GRPO-mlabs
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

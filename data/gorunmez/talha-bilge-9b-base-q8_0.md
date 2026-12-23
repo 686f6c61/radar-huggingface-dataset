@@ -2,82 +2,86 @@
 
 ## Resumen
 
-Talha-Bilge-9B-base-Q8_0 es una cuantizacion en formato Q8_0 de un modelo de lenguaje de 9.000 millones de parametros denominado Talha-Bilge-9B-base, publicado en Hugging Face por el usuario gorunmez. El repositorio contiene unicamente los pesos cuantizados y una declaracion de licencia propia denominada bilge-community-1.0; la model card no incluye descripcion tecnica, datos de entrenamiento ni resultados de evaluacion.
+Talha-Bilge-9B-base-Q8_0 es una cuantización en formato GGUF (Q8_0) del modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM (Turquía) y redistribuido por el usuario gorunmez. Se trata de una conversión de formato sin fine-tuning ni entrenamiento adicional: el único cambio respecto al original es la transformación a GGUF y la cuantización a 8 bits, lo que facilita su ejecución en herramientas de inferencia local como llama.cpp o LM Studio.
 
-La relevancia de esta ficha es limitada por la ausencia casi total de informacion verificable: no se especifican arquitectura, longitud de contexto, idiomas ni metodologia de entrenamiento. La unica informacion objetiva disponible es el identificador, el tamano nominal (9B), el tipo de cuantizacion (Q8_0) y la licencia.
+El modelo base emplea la arquitectura Qwen3 con aproximadamente 9.031 millones de parámetros (9B) y está orientado a generación de texto en turco e inglés. Al ser un modelo base (no instruct), su función principal es la continuación de texto, no el seguimiento de instrucciones ni el diálogo. Su relevancia radica en que ofrece una vía práctica para ejecutar un modelo de 9B en hardware de consumo con pérdida mínima de precisión gracias a la cuantización Q8_0.
 
-Se recomienda precaucion antes de usar este modelo en produccion, dado que no hay evidencia publicada de su rendimiento ni documentacion sobre su origen o datos de entrenamiento.
+Es importante señalar que este repositorio no es una versión oficial, aprobada ni publicada por TÜBİTAK BİLGEM; los derechos del modelo original pertenecen a dicha institución y la distribución se rige por la licencia Bilge Community License 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 9B (segun el nombre del modelo) |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3 (transformer) |
+| Parametros totales | 9.031.693.312 (aproximadamente 9B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (cuantizacion de 8 bits) |
-| Idiomas soportados | no disponible |
-| Licencia | bilge-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | no disponible (el sufijo Q8_0 sugiere formato GGUF, no confirmado en la model card) |
+| Tipos de cuantizacion | Q8_0 (8 bits) |
+| Idiomas soportados | turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 (Bilge Community License 1.0) |
+| Formato de pesos | GGUF (archivo Talha-Bilge-9B-base-Q8_0.gguf, aproximadamente 9,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre "Talha-Bilge-9B-base" sugiere un modelo base (no instruido) de 9.000 millones de parametros, pero no se confirma si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida.
+El modelo base sigue la arquitectura Qwen3, una familia de transformers densos. El repositorio no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO; toda esa información correspondería al modelo original BILGEM-AI/Bilge-9B-base y no está disponible en la información proporcionada.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+La única transformación aplicada en este repositorio es la conversión a GGUF y la cuantización Q8_0. No se realizó fine-tuning ni entrenamiento adicional. Al tratarse de un modelo base, está entrenado para continuar texto y no para seguir instrucciones conversacionales.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje de 9B, pero no documentada.
-- Razonamiento, codigo y matematicas: no disponible.
+- Generación y continuación de texto en turco e inglés.
+- Modelo base: no está optimizado para chat ni para seguir instrucciones.
+- Capacidades de razonamiento, código o matemáticas: no documentadas en la información disponible.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingües: limitadas a turco e inglés según las etiquetas del repositorio.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Experimentacion en investigacion: el modelo puede servir como objeto de estudio para analizar el comportamiento de un modelo base de 9B cuantizado a Q8_0, siempre que se documenten las limitaciones derivadas de la falta de informacion sobre su entrenamiento.
-- Evaluacion comparativa de cuantizaciones: al ser una version Q8_0, puede utilizarse para medir la degradacion de calidad frente a los pesos originales en tareas de generacion de texto, si se dispone de ellos.
-- Despliegue en entornos con recursos limitados: la cuantizacion Q8_0 reduce el peso en disco y en memoria frente a pesos en precision completa, lo que permite probar el modelo en GPU de consumo, aunque el formato exacto no esta confirmado.
-- Generacion de texto en pruebas internas: puede emplearse en prototipos de generacion de texto no criticos, con supervision humana, dado que no hay benchmarks que avalen su calidad.
-- Fine-tuning posterior: al tratarse presuntamente de un modelo base, podria servir como punto de partida para ajuste fino en dominios especificos, aunque la licencia bilge-community-1.0 debe revisarse antes de cualquier uso derivado.
-- Analisis de licencias y cumplimiento: el repositorio es un caso practico para estudiar licencias comunitarias personalizadas y sus implicaciones en la redistribucion de pesos cuantizados.
+- Continuación de texto y autocompletado en turco: el modelo puede emplearse para completar fragmentos de texto en aplicaciones de escritura o edición, aprovechando su entrenamiento como modelo base en ese idioma.
+- Generación de borradores en inglés: útil para producir texto preliminar que luego se revise, dado su soporte declarado de inglés.
+- Experimentación e investigación en inferencia local: al estar en GGUF Q8_0, permite probar un modelo de 9B en equipos de consumo con llama.cpp o LM Studio sin necesidad de infraestructura de servidor.
+- Base para fine-tuning posterior: al ser un modelo base, puede servir como punto de partida para adaptaciones con instrucciones o tareas específicas en turco.
+- Evaluación comparativa de cuantizaciones: útil para medir la degradación de calidad entre el modelo original y su versión Q8_0 en tareas de perplejidad o generación.
+- Procesamiento de texto por lotes en local: adecuado para tareas de generación masiva sin requisitos de baja latencia, ejecutándose en GPU de consumo o CPU con suficiente memoria.
+- Integración en pipelines de texto con herramientas GGUF: compatible con ecosistemas que consumen GGUF (llama.cpp, LM Studio), lo que facilita su incorporación a flujos de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 9B parametros en Q8_0, el peso de los pesos ronda los 9-10 GB; sumando overhead de contexto y runtime, se estiman aproximadamente 11-13 GB de VRAM para inferencia.
-- GPU recomendadas: NVIDIA A100 40GB, H100, L40S o RTX 4090 (24 GB) para ejecucion comoda; GPUs de 16 GB pueden ser suficientes con contexto reducido.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 4090, RTX 4080 y RTX 3090 (24 GB); en GPUs de 16 GB (RTX 4060 Ti 16GB, RTX 4070 Ti Super) con margen ajustado.
-- Opciones de despliegue: si el formato es GGUF, llama.cpp, Ollama y LM Studio; para vLLM o TGI seria necesario confirmar el formato de pesos, no disponible.
+- VRAM estimada para inferencia: el archivo GGUF Q8_0 ocupa aproximadamente 9,6 GB, por lo que se necesita al menos esa cantidad de memoria (VRAM o RAM) más margen para el contexto y los buffers de inferencia; se estima un mínimo práctico de 10-12 GB.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, encaja en GPU con 12 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPU de centro de datos como A100 o H100.
+- Cabe en GPU de consumo: sí, en modelos con 12 GB de VRAM o superiores; en GPU con menos memoria requeriría descarga parcial a RAM o cuantizaciones inferiores (no incluidas en este repositorio).
+- Opciones de despliegue: llama.cpp y LM Studio (mencionados en la model card); también cualquier runtime compatible con GGUF.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Talha-Bilge-9B-base-Q8_0 | 9B | no disponible | bilge-community-1.0 | Hugging Face (0 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Talha-Bilge-9B-base-Q8_0 | 9B | no disponible | GGUF Q8_0 | bilge-community-1.0 | Hugging Face (repo de terceros) |
+| BILGEM-AI/Bilge-9B-base | 9B | no disponible | no disponible | bilge-community-1.0 | Hugging Face (oficial) |
+| Otros modelos Qwen3 de ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos de la misma categoria. Cualquier comparacion con modelos de 9B ampliamente documentados (por ejemplo, familias Qwen, Llama o Mistral de tamano similar) careceria de base al no conocerse los datos de entrenamiento, la arquitectura ni los benchmarks de Talha-Bilge-9B-base-Q8_0.
+El único comparable directo documentado es el modelo original BILGEM-AI/Bilge-9B-base, del que este repositorio es una cuantización Q8_0 en GGUF. No se dispone de datos de rendimiento ni de contexto para establecer comparaciones cuantitativas con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay arquitectura, contexto, idiomas ni datos de entrenamiento publicados.
-- Riesgo de alucinacion: desconocido, pero al no existir evaluaciones publicadas no puede descartarse un comportamiento deficiente.
-- Sesgos conocidos: no disponible; sin informacion sobre el dataset de entrenamiento no es posible evaluar sesgos.
-- Restricciones de licencia: la licencia bilge-community-1.0 es una licencia comunitaria personalizada; deben revisarse sus terminos antes de cualquier uso comercial o redistribucion.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que exista soporte comunitario o validacion externa.
-- Formato de pesos no confirmado: el sufijo Q8_0 sugiere GGUF, pero la model card no lo especifica; verificar antes de integrar en pipelines de despliegue.
-- Uso en produccion desaconsejado sin evaluacion previa: no hay evidencia de calidad, seguridad ni cumplimiento normativo.
+- Es un modelo base: no está entrenado para seguir instrucciones ni para mantener conversaciones; su uso en chat requiere fine-tuning o prompting de continuación.
+- No es una versión oficial de TÜBİTAK BİLGEM; no ha sido aprobada, probada ni publicada por la institución.
+- Licencia Bilge Community License 1.0: es una licencia "other" con condiciones propias; deben revisarse los archivos LICENSE y NOTICE antes de cualquier uso comercial.
+- Idiomas limitados a turco e inglés según las etiquetas; el rendimiento en otros idiomas no está documentado.
+- Longitud de contexto no disponible: no se puede garantizar el manejo de contextos largos.
+- Riesgo de alucinación inherente a los modelos de lenguaje; al ser un modelo base sin alineación documentada, la generación puede ser incoherente o inventar contenido.
+- Sesgos conocidos: no disponible.
+- La cuantización Q8_0 introduce una degradación mínima pero no nula respecto al modelo original; no se han publicado métricas de esa pérdida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gorunmez/Talha-Bilge-9B-base-Q8_0
-- Licencia: archivo LICENSE dentro del repositorio (bilge-community-1.0)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/gorunmez/Talha-Bilge-9B-base-Q8_0
+- Modelo base oficial: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Licencia Bilge: https://bilge.gov.tr/license

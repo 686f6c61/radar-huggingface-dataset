@@ -29,11 +29,10 @@
     "base_model:bharatgenai/Param-1-2.9B-Instruct",
     "base_model:finetune:bharatgenai/Param-1-2.9B-Instruct",
     "license:apache-2.0",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 12,
-  "downloads_30d": 34,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": 2860673024,
   "parameters_human": "2.86B",

@@ -2,89 +2,112 @@
 
 ## Resumen
 
-GLM-5.3-Flash-binarius-RTX-PRO-6000 es una distribucion cuantizada del modelo base zai-org/GLM-5.3-Flash, publicada por el usuario lastremix bajo el identificador de libreria "binarius". Se trata de un artefacto de pesos empaquetados especificamente para ejecutarse en una unica GPU NVIDIA RTX PRO 6000, segun indican las etiquetas del repositorio (single-gpu, rtx-pro-6000). El modelo base pertenece a la familia GLM de Zhipu AI (zai-org) y, por la etiqueta "moe" y el nombre "Flash", se corresponde con una arquitectura de mezcla de expertos orientada a eficiencia en inferencia.
+GLM-5.3-Flash-binarius-RTX-PRO-6000 es un paquete cuantizado del modelo base zai-org/GLM-5.3-Flash (321B parámetros, arquitectura MoE), distribuido por el usuario lastremix en formato propietario `.binarius` para el motor de inferencia binarius. El objetivo declarado es ejecutar el modelo en una sola GPU NVIDIA RTX PRO 6000 (96 GB) apoyándose en memoria del sistema para los expertos que no caben en VRAM.
 
-El repositorio ocupa 124,9 GB, un tamano coherente con pesos de precision reducida de un modelo de gran escala, aunque no se especifica en la informacion disponible el numero exacto de parametros totales ni activos. La licencia declarada es MIT, si bien el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. El pipeline declarado es text-generation.
+El paquete ocupa 124,9 GB (116,4 GiB) y se entrega en cuatro ficheros. El razonamiento está activado por defecto y se puede desactivar por petición con `enable_thinking: false`, devolviendo la cadena de razonamiento en el campo `reasoning_content` y la respuesta final en `content` de una API compatible con OpenAI.
 
-La relevancia de esta ficha es acotada: se trata de una cuantizacion de terceros con cero descargas y cero likes en el momento de la consulta, sin model card publica con especificaciones tecnicas detalladas. Los datos que siguen se limitan a lo verificable en los metadatos del repositorio, y cualquier carencia se marca explicitamente como "no disponible".
+Su relevancia radica en que permite servir un MoE de 321B parámetros en hardware de una sola GPU de gama profesional, algo que con formatos convencionales exigiría múltiples aceleradores. No obstante, el autor reconoce que aún no ha medido el paquete en la RTX PRO 6000 objetivo: las únicas cifras publicadas proceden de una RTX 5090 con los expertos en RAM del sistema.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), segun etiqueta del repositorio; detalles no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Formato propietario "binarius", optimizado para RTX PRO 6000; no disponible el esquema exacto (bits, granularidad) |
+| Arquitectura | MoE (según tags del repo; detalles internos del transformer no disponibles) |
+| Parámetros totales | 321B (según la model card) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 4.096 tokens medidos en la prueba publicada; el servidor se lanza con `--max-context 4096`; el máximo real del modelo base no disponible |
+| Tipos de cuantización | Paquete comprimido propietario `.binarius`; niveles de cuantización internos no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | Empaquetado "binarius" (libreria binarius); no se declara safetensors ni GGUF |
-| Tamano del repositorio | 124,9 GB |
-| Acceso | Restringido (gated) |
+| Licencia | MIT (heredada del modelo base) |
+| Formato de pesos | `.binarius` (un fichero dividido en 4 partes) |
+| Tamaño del paquete | 124,9 GB (116,4 GiB) |
+| Motor de inferencia | binarius (AGPLv3), servidor compatible con OpenAI |
 | Modelo base | zai-org/GLM-5.3-Flash |
-| Hardware objetivo | GPU unica NVIDIA RTX PRO 6000 |
+| Fecha de creación | 2026-12-08 |
+| Última actualización | 2026-12-15 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash pertenece a la familia GLM de Zhipu AI. La etiqueta "moe" del repositorio confirma que se trata de una arquitectura de mezcla de expertos, un diseno que activa solo un subconjunto de parametros por token para reducir el coste computacional en inferencia. No se dispone en la informacion proporcionada de datos sobre el numero de expertos, la estrategia de enrutamiento, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base es GLM-5.3-Flash de Z.ai, un transformer con mezcla de expertos (MoE) de 321B parámetros totales. La model card del paquete no detalla el número de parámetros activos por token, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo etapas de RLHF o DPO; todos esos datos figuran como no disponibles en la información proporcionada.
 
-Respecto a esta distribucion concreta, no hay informacion sobre el proceso de cuantizacion mas alla de que produce un artefacto orientado a una GPU unica RTX PRO 6000 y que emplea la libreria "binarius". Se desconoce si el empaquetado preserva la totalidad de los expertos, si aplica poda selectiva o si reorganiza los pesos para maximizar el ancho de banda de memoria de la GPU objetivo. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El paquete de lastremix no reentrena el modelo: es una compresión del modelo base orientada al motor binarius, con un esquema de descarga de expertos que permite mantener parte de ellos en memoria del sistema y el resto en VRAM. El razonamiento se emite de forma separada (campo `reasoning_content`) y puede desactivarse por petición. El autor indica que el paquete está pensado para una RTX PRO 6000 de 96 GB más RAM del sistema, aunque las mediciones publicadas se hicieron en una RTX 5090.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation, por lo que la funcion principal es la generacion autoregresiva de texto.
-- Razonamiento y codigo: no disponible en la informacion proporcionada; las capacidades heredadas del modelo base GLM-5.3-Flash no se detallan en este repositorio.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto con modo de razonamiento activado por defecto y desactivable por petición (`enable_thinking: false`).
+- Separación explícita entre cadena de razonamiento (`reasoning_content`) y respuesta final (`content`).
+- Razonamiento matemático básico demostrado en la prueba del autor (verificación de respuesta correcta con razonamiento activado).
+- Servidor compatible con OpenAI (`/v1/chat/completions`), lo que facilita la integración con clientes existentes.
+- Capacidades de código, tool calling, agentes o multilingüismo: no disponibles en la información proporcionada (no se documentan en la model card del paquete).
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue en una unica RTX PRO 6000: el artefacto esta empaquetado explicitamente para esta GPU, de modo que resulta adecuado para equipos de investigacion que dispongan de esa tarjeta y quieran evitar configuraciones multi-GPU. La ventaja principal es la simplicidad operativa de un solo nodo.
-- Experimentacion con cuantizaciones de terceros: util para investigadores que comparan el comportamiento del modelo base frente a su version empaquetada en "binarius", evaluando perdida de calidad y latencia en el mismo hardware.
-- Prototipado de generacion de texto en local: al tratarse de un pipeline text-generation, puede emplearse para validar flujos de generacion de texto en un entorno controlado antes de decidir un despliegue a mayor escala.
-- Evaluacion de la libreria binarius: el repositorio sirve como caso de prueba para equipos que valoran adoptar esta libreria de empaquetado y necesitan verificar su compatibilidad con el stack de inferencia propio.
-- Reproduccion de resultados del modelo base: para quienes ya trabajan con GLM-5.3-Flash, esta distribucion permite reproducir experimentos en hardware de una sola GPU, aunque la fidelidad respecto al modelo original no esta documentada.
-- Formacion y docencia: util como ejemplo practico de como se publica y consume una cuantizacion de un modelo MoE de gran tamano en Hugging Face, incluyendo el flujo de acceso restringido.
+- Inferencia de un MoE de 321B en una sola estación de trabajo: el paquete permite servir el modelo en una RTX PRO 6000 con apoyo de RAM del sistema, evitando la necesidad de un clúster multi-GPU para tareas de razonamiento de alta capacidad.
+- Evaluación de modelos de razonamiento en contexto corto: con 4.096 tokens de contexto medidos y razonamiento separado en `reasoning_content`, es adecuado para probar pipelines de pregunta-respuesta con trazas de razonamiento auditables.
+- Integración con clientes OpenAI-compatible: al exponer `/v1/chat/completions`, se puede conectar a frameworks y herramientas que ya hablan el protocolo de OpenAI sin adaptadores adicionales.
+- Experimentación con cuantización extrema: útil para investigadores que quieran comparar la calidad de un MoE de 321B comprimido frente al modelo base en tareas de razonamiento y matemáticas.
+- Despliegue local con control de datos: al ejecutarse íntegramente en hardware propio con descarga abierta y sin registro, encaja en entornos donde los datos no pueden salir a la nube.
+- Pruebas de rendimiento y perfilado de memoria: el propio autor solicita mediciones en RTX PRO 6000, por lo que el paquete sirve como banco de pruebas para caracterizar latencia, throughput y perplejidad en ese hardware.
+- Alternativa de menor huella para equipos con 128 GB de memoria: aunque este paquete no cabe en un DGX Spark, la existencia de la edición 1x5090 (85,99 GB) permite el mismo modelo base en equipos más modestos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni metricas de latencia o throughput, y no se debe asumir que el rendimiento del modelo base se conserva tras el empaquetado en formato binarius.
+No se han publicado resultados de benchmarks en la información disponible. Las únicas mediciones del autor son operativas, realizadas en diciembre de 2026 en una RTX 5090 con los expertos en memoria del sistema:
+
+| Medición | Valor |
+|---|---|
+| Tiempo de carga | 2 min 27 s |
+| Verificación de respuesta | correcta con razonamiento activado |
+| Memoria GPU a 4.096 tokens de contexto | 19,7 GiB |
+| Memoria de sistema a 4.096 tokens de contexto | 110,9 GiB |
+| Memoria total | ~130,6 GiB |
+
+Velocidad, contexto largo y perplejidad en RTX PRO 6000: no medidos todavía según el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 124,9 GB, por lo que se requiere una GPU con al menos esa capacidad de memoria; la RTX PRO 6000, con 96 GB de VRAM en su variante estandar, no cubriria el peso completo del repositorio, lo que sugiere que el empaquetado puede incluir pesos en varios niveles de precision o metadatos adicionales. Este punto no esta documentado y debe verificarse antes de su uso.
-- GPU recomendadas: NVIDIA RTX PRO 6000, segun la etiqueta del repositorio. No se declaran alternativas.
-- Cabe en GPU de consumo: no disponible; el tamano del repositorio excede la VRAM de las GPU de consumo habituales (RTX 4090 con 24 GB, por ejemplo).
-- Opciones de despliegue: la libreria declarada es "binarius"; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM objetivo: una NVIDIA RTX PRO 6000 de 96 GB, más RAM del sistema para los expertos que no caben en VRAM.
+- Memoria total observada en la prueba con RTX 5090: 19,7 GiB de GPU y 110,9 GiB de RAM del sistema (~130,6 GiB en total) a 4.096 tokens de contexto.
+- No cabe en un DGX Spark (128 GB, 119,2 GiB de memoria); para ese equipo el autor remite a la edición 1x5090 (85,99 GB).
+- GPU probadas: RTX 5090 (medición publicada) y RTX PRO 6000 (objetivo declarado, sin mediciones aún).
+- Entorno de ejecución: Linux con CUDA 13, según las instrucciones del autor.
+- Despliegue: motor binarius (`binarius-serve`) con servidor compatible con OpenAI; no se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles (no medidos en RTX PRO 6000).
+- Contexto máximo recomendado en el arranque de ejemplo: 4.096 tokens (`--max-context 4096`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash-binarius-RTX-PRO-6000 | no disponible | no disponible | MIT | Gated, 0 descargas | Cuantizacion de terceros para RTX PRO 6000 |
-| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | no disponible en esta ficha | Repositorio oficial de Zhipu AI | Referencia para comparar calidad y formato |
-| Otras cuantizaciones de GLM-5.3-Flash | no disponible | no disponible | variable | variable | No identificadas en la informacion proporcionada |
+La información disponible no incluye datos de rendimiento de modelos comparables, por lo que la comparativa se limita a aspectos estructurales y de disponibilidad.
 
-No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas de la misma categoria.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash-binarius-RTX-PRO-6000 | 321B (MoE) | 4.096 medidos | `.binarius` (124,9 GB) | MIT | Objetivo: 1× RTX PRO 6000 + RAM del sistema |
+| GLM-5.3-Flash-binarius-1x5090 | 321B (MoE, mismo base) | hasta 256K según el autor | `.binarius` (85,99 GB) | MIT | Medido en una RTX 5090 |
+| zai-org/GLM-5.3-Flash (base) | 321B (MoE) | no disponible | no disponible | MIT | Modelo original de Z.ai |
+| binarius Pro (varias GPUs) | 321B (MoE, mismo base) | hasta 1M según el autor | binarius Pro | MIT (base) | Acceso bajo solicitud |
+
+Rendimiento comparado: no disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card tecnica: no se documentan parametros, contexto, idiomas ni proceso de cuantizacion, lo que impide evaluar la fidelidad respecto al modelo base.
-- Riesgo de degradacion por cuantizacion: al ser un empaquetado de terceros sin evaluaciones publicadas, no puede descartarse perdida de calidad frente a GLM-5.3-Flash original.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Licencia: se declara MIT, pero debe verificarse que esta licencia cubre efectivamente los pesos derivados del modelo base, cuyas condiciones de uso originales no se detallan aqui.
-- Compatibilidad de despliegue incierta: la dependencia de la libreria "binarius" limita la portabilidad a otros stacks de inferencia.
-- Requisitos de hardware estrictos: el tamano del repositorio y la orientacion a RTX PRO 6000 restringen su uso a equipos con ese hardware.
-- Sin senales de adopcion: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
-- Riesgo de alucinacion y sesgos: no evaluados en esta distribucion; deben asumirse los del modelo base, que no se documentan en la informacion disponible.
+- El paquete no se ha ejecutado ni medido en la RTX PRO 6000 objetivo; las cifras publicadas corresponden a una RTX 5090 con expertos en RAM del sistema.
+- El autor advierte explícitamente de que las respuestas pueden ser incorrectas y deben verificarse antes de confiar en ellas.
+- El contexto medido es de solo 4.096 tokens y el arranque de ejemplo fija `--max-context 4096`; el contexto máximo real del modelo base no está documentado en esta ficha.
+- El formato `.binarius` es propietario y requiere el motor binarius (AGPLv3); no hay constancia de soporte en vLLM, llama.cpp, Ollama o TGI.
+- El motor binarius está bajo AGPLv3, lo que impone obligaciones de licencia en despliegues en red; los pesos mantienen la licencia MIT del modelo base.
+- No cabe en un DGX Spark de 128 GB; para ese hardware hay que usar la edición 1x5090.
+- Idiomas soportados, sesgos conocidos y parámetros activos del MoE: no disponibles en la información proporcionada.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es un paquete reciente (creado el 2026-12-08) sin validación comunitaria.
+- El autor no ofrece garantía alguna ("provided as is, without warranty") y responsabiliza al usuario del cumplimiento de la licencia MIT y de la legislación aplicable.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/lastremix/GLM-5.3-Flash-binarius-RTX-PRO-6000
-- Modelo base: zai-org/GLM-5.3-Flash (referencia en Hugging Face; URL exacta no proporcionada en la informacion disponible)
-- Paper, blog o repositorio de la libreria binarius: no disponible
-- Demos: no disponible
+- Repositorio del paquete: https://huggingface.co/lastremix/GLM-5.3-Flash-binarius-RTX-PRO-6000
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Edición 1x5090: https://huggingface.co/lastremix/GLM-5.3-Flash-binarius-1x5090
+- Motor binarius (GitHub): https://github.com/binarius-ai/binarius
+- Web del motor: https://binarius.ai
+- Contacto para binarius Pro: contact@binarius.ai
+- Autor (LAST REMIX): https://lastremix.com
+- Boletín del autor: https://lastremix.substack.com/subscribe

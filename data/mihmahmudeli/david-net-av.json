@@ -48,15 +48,15 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Deepfake Detection",
-      "dataset": "FakeAVCeleb (Strict Identity-Disjoint)",
-      "metric": "Clip AUC",
+      "task": "Four-quadrant deepfake attribution",
+      "dataset": "FakeAVCeleb (identity-disjoint split)",
+      "metric": "Clip AUC (mean of five seeds)",
       "value": 0.976
     },
     {
-      "task": "Deepfake Detection",
-      "dataset": "FakeAVCeleb (Strict Identity-Disjoint)",
-      "metric": "Four-Quadrant Macro-F1",
+      "task": "Four-quadrant deepfake attribution",
+      "dataset": "FakeAVCeleb (identity-disjoint split)",
+      "metric": "Quadrant macro-F1 (mean of five seeds)",
       "value": 0.918
     }
   ],

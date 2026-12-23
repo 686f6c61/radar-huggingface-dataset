@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "hf-intelligence-index/protein-activity-model-r5abfa7d5",
+  "slug": "hf-intelligence-index-protein-activity-model-r5abfa7d5",
+  "author": "hf-intelligence-index",
+  "url": "https://huggingface.co/hf-intelligence-index/protein-activity-model-r5abfa7d5",
+  "created_at": "2026-12-23T06:46:46.000Z",
+  "updated_at": "2026-12-23T07:18:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "esm",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 651041974,
+  "parameters_human": "651.0M",
+  "storage_bytes": 8435368224,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

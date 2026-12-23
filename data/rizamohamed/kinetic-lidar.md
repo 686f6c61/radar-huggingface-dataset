@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Kinetic LiDAR es un paquete de código publicado en Hugging Face por el autor rizamohamed bajo el identificador `rizamohamed/kinetic-lidar`. No se trata de un modelo neuronal con pesos entrenados: la model card lo describe explícitamente como un renderizador de CPU sin parámetros aprendidos ("There are no learned weights") que proyecta una imagen RGB junto con su mapa de profundidad hacia nuevas vistas siguiendo una trayectoria de cámara suministrada. El paquete se etiqueta como `image-to-video`, pero su función real es la síntesis de vistas (view synthesis) a partir de una nube de puntos reconstruida desde el primer fotograma.
+Kinetic LiDAR es un paquete de inferencia y evaluacion para reproyectar una fotografia de movil a lo largo de una trayectoria de camara grabada, utilizando el mapa de profundidad alineado con la imagen RGB. Lo desarrolla el usuario rizamohamed y se publica en Hugging Face bajo el identificador `rizamohamed/kinetic-lidar`, con pipeline declarado `image-to-video` y etiquetas de sintesis de vistas novedosas, RGB-D, nube de puntos y poses de camara.
 
-El método es geométrico y determinista: reconstruye una nube de puntos desde el frame inicial, cada punto aporta color a los cuatro píxeles vecinos de cada imagen objetivo y los puntos más cercanos reciben mayor peso; una máscara de cobertura suave rellena los huecos con colores de la imagen original. Está orientado a robótica y a datos RGB-D/LiDAR capturados con iPhone (Record3D), y se distribuye con licencia MIT, scripts de demostración y dependencias para Python 3.12.
+Tecnicamente no es un modelo neuronal: el renderizador reconstruye una nube de puntos a partir del primer fotograma y proyecta cada punto sobre las imagenes objetivo, ponderando por cercania y rellenando huecos con una mascara de cobertura suave. No hay pesos aprendidos, por lo que el repositorio ocupa 0.0 GB y la ejecucion es posible en CPU con Python 3.12.
 
-Su relevancia es acotada pero clara: sirve como línea base reproducible y ligera (ejecutable en CPU) para evaluar cuánto aporta la profundidad medida frente a controles triviales como repetir el frame o proyectar sobre un plano fijo. El repositorio ocupa 0.0 GB y no contiene grabaciones, solo código y métricas del piloto.
+Su relevancia es acotada pero honesta: en un piloto de diez sesiones de iPhone 12 Pro (800 fotogramas objetivo), el metodo alcanza 17.059 dB de PSNR agrupado frente a 16.885 dB de un plano fijo a 0.75 m, es decir, solo 0.174 dB de mejora atribuible a la profundidad medida. La propia model card lo reconoce, lo que lo convierte en una referencia util para calibrar expectativas en pipelines de robtica y vision por computador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Renderizador geométrico por proyección de nube de puntos (sin pesos aprendidos) |
-| Parámetros totales | 0 (no hay parámetros entrenados) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantización | No disponible (no aplica) |
-| Idiomas soportados | Inglés (documentación y etiquetas) |
+| Arquitectura | Renderizador basado en nube de puntos sin pesos aprendidos (proyeccion por splatting con ponderacion por profundidad y mascara de cobertura suave) |
+| Parametros totales | No disponible (no es un modelo neuronal; no hay pesos) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (entrada: 1 fotograma + mapa de profundidad + trayectoria de camara de T poses) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Ingles (etiqueta `en`; el modelo no procesa lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (sin pesos); entradas/salidas en NumPy (.npz, .npy) |
+| Formato de pesos | No hay pesos; entrada en archivo NumPy `.npz` y salida en `.npy` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no es un transformer ni un modelo generativo: es un pipeline de renderizado por splatting de puntos sobre CPU. A partir del primer fotograma (`first`, 128×128×3 RGB uint8) y su mapa de profundidad óptica en metros registrado al RGB (`depth`, 128×128), se reconstruye una nube de puntos. Para cada vista objetivo definida por la trayectoria de cámara (`cam`, T×4×4 de cámara a mundo en metros) y las intrínsecas de pinhole (`K`, 3×3 o T×3×3), cada punto contribuye color a los cuatro píxeles vecinos, ponderando por proximidad, y una máscara de cobertura suave rellena los huecos con colores del frame original. Las muestras de profundidad inválidas se sustituyen por la mediana de profundidad positiva finita. La salida es un array T×128×128×3 RGB uint8 que incluye la entrada en el índice cero.
+El pipeline reconstruye una nube de puntos a partir del primer fotograma (RGB de 128 x 128 x 3 mas mapa de profundidad de 128 x 128 en metros, en Z optico registrado al RGB). Cada punto contribuye color a cuatro pixeles cercanos en cada imagen objetivo y los puntos mas cercanos reciben mayor peso. Una mascara de cobertura suave rellena los huecos con colores de la imagen original. No existe entrenamiento, ajuste fino ni RLHF: el sistema es puramente geometrico y determinista.
 
-No hay entrenamiento, ni RLHF, ni DPO, ni dataset de entrenamiento en el sentido habitual. El único dato de evaluación es el piloto con diez sesiones de iPhone 12 Pro del dataset público `CaryxAI/everyday-manipulation-3d-raw` (80 objetivos por clip, ~5.3 segundos por clip). La model card advierte que las poses ARKit pueden incorporar observaciones posteriores de cámara y que el renderizador asume un mundo estático.
+La entrada se empaqueta en un archivo `.npz` con cinco arrays: `first` (128 x 128 x 3, uint8), `depth` (128 x 128, metros), `cam` (T x 4 x 4, camara a mundo en metros), `K` (3 x 3 o T x 3 x 3, intrinsecos pinhole a 128 x 128) y `time_s` (T timestamps estrictamente crecientes). Los ejes de camara apuntan a derecha, abajo y adelante. Para datos de Record3D, la rotacion bruta debe multiplicarse por `diag(1, -1, -1)` a la derecha, manteniendo la traslacion. Las muestras de profundidad invalidas se sustituyen por la mediana de las profundidades positivas finitas. La salida es un array T x 128 x 128 x 3 en RGB uint8 que incluye la entrada en el indice cero.
 
 ## Capacidades
 
-- Síntesis de vistas (view synthesis) a partir de una única imagen RGB y su mapa de profundidad.
-- Proyección de nube de puntos con ponderación por proximidad y relleno de huecos mediante máscara de cobertura suave.
-- Ejecución en CPU sin GPU ni pesos, con dependencias mínimas (NumPy y las listadas en `requirements.txt`).
-- Soporte de trayectorias de cámara arbitrarias mediante matrices 4×4 de cámara a mundo e intrínsecas de pinhole.
-- Compatibilidad con datos Record3D (con la corrección de rotación indicada: multiplicar por `diag(1, -1, -1)` y conservar la traslación).
-- Modo demostración incluido (`python run.py --demo`) que mueve la cámara sobre una baldosa elevada en una rejilla.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, visión semántica ni capacidades multilingües.
+- Reprojeccion de una imagen RGB-D a lo largo de una trayectoria de camara grabada, generando una secuencia de video sintetica.
+- Sintesis de vistas novedosas (novel view synthesis) a partir de un unico fotograma y su profundidad.
+- Manejo de intrinsecos pinhole por fotograma o compartidos, y de marcas de tiempo para sincronizacion.
+- Funcionamiento completamente offline una vez instaladas las dependencias y descargados los archivos.
+- Ejecucion en CPU sin GPU, con requisitos de memoria reducidos por la resolucion de trabajo de 128 x 128.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision general, audio ni generacion de texto: no es un modelo de lenguaje.
+- No dispone de modo de pensamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Línea base reproducible para investigación en síntesis de vistas: el paquete permite comparar cualquier método nuevo frente a controles triviales (repetir el frame, plano fijo a 0.75 m) con métricas PSNR y MSE ya definidas en `summary.json`.
-- Evaluación de la contribución real de la profundidad medida: el piloto cuantifica que la profundidad LiDAR añade 0.174 dB de PSNR agrupado sobre el control de plano fijo, útil para justificar o descartar sensores de profundidad en pipelines de captura.
-- Prototipado rápido en robótica y manipulación: con datos RGB-D de manipulaciones cotidianas (dataset Everyday Manipulation 3D) se pueden generar vistas sintéticas intermedias para inspección o aumento de datos sin GPU.
-- Validación de calibración de cámaras y poses: al exigir intrínsecas `K` y trayectorias `cam` en convenciones concretas, sirve para detectar errores de registro entre RGB y profundidad antes de entrenar modelos mayores.
-- Despliegue en entornos sin acelerador: al ejecutarse íntegramente en CPU y ocupar 0.0 GB, es adecuado para estaciones de trabajo modestas, contenedores ligeros o pruebas en CI.
-- Educación y divulgación en geometría de cámaras: el demo de la baldosa elevada ilustra de forma directa el paralaje y la dependencia de la profundidad respecto a la distancia al objetivo.
-- Preprocesado de secuencias Record3D: el script `run.py` acepta archivos `.npz` con las cinco claves documentadas y devuelve predicciones en `.npy`, integrable en pipelines de datos existentes.
+- Generacion de videos cortos a partir de una foto y una trayectoria de camara: util para previsualizar movimientos de camara en rodajes o animaticos, ya que el renderizador proyecta la nube de puntos sobre poses arbitrarias sin necesidad de GPU.
+- Robotica y navegacion con sensores RGB-D: el paquete acepta poses de camara a mundo y profundidad en metros, lo que permite simular la vista esperada desde una trayectoria planificada y compararla con la observacion real para detectar desviaciones.
+- Aumento de datos para vision por computador: al generar vistas sinteticas con poses conocidas se pueden ampliar datasets de entrenamiento para tareas de odometria visual o estimacion de profundidad, siempre que la escena sea estatica.
+- Validacion de pipelines de captura (Record3D, ARKit): la convencion documentada de rotacion y traslacion permite comprobar si las poses exportadas por una aplicacion son coherentes con la reprojeccion esperada.
+- Docencia y demostraciones de geometria epipolar y reprojeccion: el ejemplo del tablero de ajedrez con un disco naranja a 42 cm y una rejilla a 85 cm ilustra el efecto de paralaje de forma reproducible en CPU.
+- Linea base en evaluacion de sintesis de vistas novedosas: al ser un metodo sin pesos, sirve como referencia minima frente a la cual medir modelos neuronales de NVS o de generacion de video condicionada por profundidad.
+- Prototipado rapido de efectos de barrido lateral: el script `run.py --demo` produce `sweep.npy` y una tira de cinco fotogramas en `strip.png` para inspeccion visual inmediata.
 
 ## Benchmarks y rendimiento
 
-Resultados del piloto con diez sesiones de iPhone 12 Pro (80 objetivos por clip, ~5.3 s por clip; se excluye el frame cero):
+Los resultados publicados corresponden al piloto con diez sesiones de iPhone 12 Pro del dataset Everyday Manipulation 3D (80 objetivos por sesion, unos 5.3 segundos por clip, 800 fotogramas objetivo en total). Las puntuaciones incluyen todos los pixeles objetivo y excluyen el fotograma cero.
 
-| Método | RGB MSE ↓ | Pooled PSNR ↑ | Mean frame PSNR ↑ |
+| Metodo | RGB MSE (menor es mejor) | PSNR agrupado (mayor es mejor) | PSNR medio por fotograma (mayor es mejor) |
 |---|---:|---:|---:|
 | Repetir la entrada | 2,922.22 | 13.474 dB | 14.876 dB |
 | Plano fijo a 0.75 m | 1,332.11 | 16.885 dB | 18.202 dB |
-| Mapa LiDAR | 1,279.89 | 17.059 dB | 18.395 dB |
+| Mapa LiDAR (este paquete) | 1,279.89 | 17.059 dB | 18.395 dB |
 
-La model card señala que la trayectoria de cámara y el plano fijo ya explican la mayor parte de la mejora, y que la profundidad medida aporta 0.174 dB en PSNR agrupado sobre ese control. El desglose completo está en `summary.json`.
+La mejora del mapa de profundidad medido sobre el plano fijo es de 0.174 dB en PSNR agrupado. El desglose completo esta en `summary.json` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB; el renderizador se ejecuta en CPU y no carga pesos.
-- GPU recomendadas: no aplica; no se requiere GPU.
-- Cabe en cualquier equipo consumer: sí, al ser CPU-only y operar sobre arrays de 128×128.
-- Opciones de despliegue: ejecución directa con Python 3.12 (`pip install -r requirements.txt` y `python run.py`), sin servidores de inferencia tipo vLLM, llama.cpp, Ollama o TGI, que no aplican a este paquete.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: 0 GB; el renderizador esta disenado para ejecutarse en CPU.
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente para la resolucion de 128 x 128.
+- Cabe en cualquier equipo consumer, incluidos portatiles sin GPU dedicada.
+- Opciones de despliegue: ejecucion directa con Python 3.12 en un entorno virtual limpio, instalando dependencias con `pip install -r requirements.txt`; descarga de archivos con `huggingface_hub` mediante `hf download rizamohamed/kinetic-lidar --exclude "*.zip" --exclude "*.gif"`.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el coste depende linealmente del numero de fotogramas T y del numero de puntos de la nube reconstruida a partir de 128 x 128 pixeles.
 
 ## Comparativa con modelos similares
 
-| Modelo / método | Tipo | Parámetros | Contexto | Rendimiento (Pooled PSNR) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Kinetic LiDAR | Renderizador geométrico CPU | 0 | No aplica | 17.059 dB (piloto propio) | MIT | Hugging Face |
-| Repetir la entrada (control) | Línea base trivial | 0 | No aplica | 13.474 dB | No aplica | Incluido en el piloto |
-| Plano fijo a 0.75 m (control) | Línea base geométrica | 0 | No aplica | 16.885 dB | No aplica | Incluido en el piloto |
+No se han publicado comparativas con modelos de sintesis de vistas novedosas neuronales (NeRF, Gaussian Splatting, modelos de video condicionados por profundidad) en la informacion disponible. La unica comparacion documentada es interna, frente a repetir la entrada y frente a un plano fijo a 0.75 m, recogida en la seccion de benchmarks.
 
-No se dispone de comparación con modelos neuronales de síntesis de vistas (por ejemplo, métodos de novel view synthesis basados en redes) en la información proporcionada; no disponible.
+| Alternativa | Parametros | Contexto | Rendimiento en el piloto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kinetic LiDAR | No aplica (sin pesos) | No aplica | 17.059 dB PSNR agrupado | MIT | Hugging Face y GitHub |
+| Plano fijo a 0.75 m | No aplica | No aplica | 16.885 dB PSNR agrupado | No disponible | Control interno del piloto |
+| Repetir la entrada | No aplica | No aplica | 13.474 dB PSNR agrupado | No disponible | Control interno del piloto |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA con pesos: cualquier expectativa de generación semántica, razonamiento o generalización más allá de la proyección geométrica no se cumple.
-- El renderizador asume un mundo estático; los objetos en movimiento y las superficies que se hacen visibles por primera vez pueden aparecer borrosos o desaparecer.
-- Las poses ARKit pueden incorporar observaciones posteriores de cámara, lo que introduce una ventaja metodológica en la evaluación del piloto.
-- El piloto utilizó los archivos elegibles más pequeños de diez sesiones distintas de dos usuarios del split `train` público, lo que favorece grabaciones pequeñas y limita la representatividad.
-- La resolución de trabajo es fija en 128×128; no se documentan resultados a otras resoluciones.
-- Las muestras de profundidad inválidas se sustituyen por la mediana de profundidad positiva finita, lo que puede ocultar errores de sensor.
-- El paquete no contiene grabaciones; el dataset de evaluación es externo y se rige por CC BY 4.0 con atribución a Caryx AI.
-- La licencia MIT permite uso comercial del código, pero la atribución de datos (CC BY 4.0) debe respetarse si se redistribuyen derivados del dataset.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopción ni mantenimiento continuado.
-- No se han publicado resultados de benchmarks externos ni comparativas independientes en la información disponible.
+- El renderizador asume un mundo estatico: los objetos en movimiento y las superficies que pasan a ser visibles pueden aparecer borrosos o desaparecer.
+- Las poses de ARKit pueden incorporar observaciones posteriores de la camara, lo que introduce desviaciones respecto a una trayectoria puramente inercial.
+- El piloto selecciono los archivos elegibles mas pequenos de diez sesiones distintas de dos usuarios en el split `train` publico, lo que favorece grabaciones cortas y limita la representatividad.
+- La mejora sobre un plano fijo es de solo 0.174 dB en PSNR agrupado: la trayectoria de camara y el plano explican la mayor parte de la ganancia, no la profundidad medida.
+- La resolucion de trabajo es de 128 x 128, insuficiente para aplicaciones de produccion que requieran detalle fino.
+- Las muestras de profundidad invalidas se sustituyen por la mediana de las profundidades positivas finitas, lo que puede sesgar escenas con grandes regiones sin medida valida.
+- La convencion de ejes y la correccion para Record3D (`diag(1, -1, -1)`) deben respetarse estrictamente; un error de signo invalida la reprojeccion.
+- El paquete no contiene grabaciones: los datos del piloto son de CaryX AI (Everyday Manipulation 3D, 2026, CC BY 4.0) y deben obtenerse por separado.
+- La licencia MIT cubre el codigo, pero el uso de los datos de terceros queda sujeto a su propia licencia CC BY 4.0 con atribucion.
+- No procesa lenguaje ni imagenes fuera del formato RGB-D de 128 x 128 especificado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rizamohamed/kinetic-lidar
-- Página de investigación: https://rizamohamed.com/kinetic/
-- Space de demostración: https://huggingface.co/spaces/rizamohamed/kinetic
-- Resultados del piloto: https://rizamohamed-kinetic.static.hf.space/results.html
-- Colección Kinetic: https://huggingface.co/collections/rizamohamed/kinetic-6b24057713635b33e9981ee6
-- Archivos del repositorio (código, demo y dependencias): https://huggingface.co/rizamohamed/kinetic-lidar/tree/main
+- Codigo fuente y evaluacion: https://github.com/rizamohamedt/kinetic/tree/main/benchmark/pilots/phone
+- Coleccion Kinetic: https://huggingface.co/collections/rizamohamed/kinetic-6b24057713635b33e9981ee6
+- Demo Kinetic Studio: https://huggingface.co/spaces/rizamohamed/kinetic
 - Dataset Everyday Manipulation 3D: https://huggingface.co/datasets/CaryxAI/everyday-manipulation-3d-raw
-- Licencia CC BY 4.0 del dataset: https://creativecommons.org/licenses/by/4.0/
+- Licencia CC BY 4.0 de los datos: https://creativecommons.org/licenses/by/4.0/

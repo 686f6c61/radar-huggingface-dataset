@@ -5,7 +5,7 @@
   "author": "anatolicvs",
   "url": "https://huggingface.co/anatolicvs/qwen2.5-0.5b-rlhf-openrlhf",
   "created_at": "2026-12-08T23:43:32.000Z",
-  "updated_at": "2026-12-08T23:43:51.000Z",
+  "updated_at": "2026-12-23T04:09:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,77 +2,94 @@
 
 ## Resumen
 
-Prot-V1 es un modelo de lenguaje especializado desarrollado por MechaML Team cuyo objetivo no es la generacion de texto general, sino la optimizacion de prompts: transforma entradas vagas del usuario (en arabe o ingles) en instrucciones estructuradas y de alta precision para modelos de lenguaje de mayor tamano, reduciendo ademas el consumo de tokens. Tambien esta orientado a la redaccion y mejora de Skills de agentes de IA en formato XML estructurado.
+Prot-V1 es un modelo de lenguaje de 4.000 millones de parámetros especializado en ingeniería de prompts, desarrollado por MechaML (fundador: Amr Tweg). Su función principal es transformar ideas brutas y poco estructuradas en prompts precisos y estructurados con rol, objetivo, restricciones y formato de salida, listos para alimentar cualquier LLM o flujo de agentes. Es un modelo bilingüe árabe-inglés con fidelidad de idioma y pureza de escritura declaradas al 100 %.
 
-El modelo se distribuye con el motor nativo `mechaml`, escrito en C++20, y utiliza un formato de pesos propio con extension `.pro` en lugar de los formatos habituales del ecosistema (safetensors, GGUF). Se instala mediante el paquete `pip install mechaml` y ofrece una interfaz Gradio integrada. El repositorio ocupa 0,7 GB.
+El modelo se distribuye cuantizado a 4 bits con el esquema propietario LQ-15 de MechaML, pasando de 8,04 GB en precisión original a 2,11 GB (compresión de 3,8×), en un formato de pesos `.pro` que se ejecuta mediante el runtime nativo en C++20 `mechaml`, sin dependencia de PyTorch. El repositorio ocupa 2,3 GB.
 
-La relevancia de Prot-V1 reside en su enfoque de nicho: actuar como capa intermedia entre el usuario y LLMs mas grandes para abaratar costes de API y latencia. No obstante, se trata de una version inicial (`v1`) con cero descargas y sin datos publicados de benchmarks, arquitectura ni composicion del entrenamiento.
+Su relevancia actual radica en dos factores: la especialización vertical en una tarea concreta (optimización de prompts) frente a modelos generalistas, y un enfoque local-first que permite ejecutar el modelo en hardware modesto sin pila de Python ni GPU dedicada. La licencia MIT facilita su integración en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (motor propietario `mechaml` en C++20) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en formato propietario `.pro`) |
-| Idiomas soportados | arabe e ingles (segun la model card) |
+| Arquitectura | No disponible (modelo transformer de 4B según el autor; detalles de capas y atención no publicados) |
+| Parametros totales | 4.000 millones (4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | LQ-15 4-bit (esquema propietario de MechaML); pesos distribuidos ya cuantizados |
+| Idiomas soportados | Árabe e inglés (bilingüe) |
 | Licencia | MIT |
-| Formato de pesos | `.pro` (formato propietario del motor mechaml) |
+| Formato de pesos | `.pro` (formato propietario del runtime mechaml); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de transformer, numero de capas, dimensiones, atencion, etc.). La model card solo indica que se ejecuta sobre el motor nativo `mechaml`, implementado en C++20, y que los pesos se distribuyen en un fichero `.pro` acompanado de un tokenizer en JSON (`prot_tokenizer.json`). No se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
+La información disponible no detalla la arquitectura interna más allá de que se trata de un modelo de 4B parámetros. El autor indica que el modelo fue comprimido mediante MechaML LQ-15, una cuantización de 4 bits propietaria que reduce el tamaño de 8,04 GB a 2,11 GB. No se publican datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-La innovacion declarada es funcional mas que arquitectonica: el modelo esta especializado en reescritura de prompts y en la generacion de Skills de agentes en XML estructurado, con el objetivo explicito de eliminar ambiguedad y reducir el numero de tokens enviados a APIs de terceros.
+La innovación técnica destacable es el runtime `mechaml`, escrito en C++20, que ejecuta el modelo de forma nativa y local sin PyTorch. El modelo soporta un modo de razonamiento controlable ("thinking" activado o desactivado) que permite alternar entre generación instantánea y planificación paso a paso del prompt. La API de streaming devuelve texto, tokens por segundo y latencia de prefill.
 
 ## Capacidades
 
-- Optimizacion de prompts: convierte peticiones vagas en arabe o ingles en instrucciones estructuradas y precisas.
-- Reduccion de consumo de tokens: elimina relleno y ambiguedad para abaratar costes de API y latencia.
-- Redaccion y mejora de Skills de agentes de IA en formato XML estructurado.
-- Soporte bilingue declarado: arabe e ingles.
-- Interfaz de chat mediante API de Python (`prot.chat(...)`) y UI web Gradio integrada.
-- Soporte de tool calling, function calling o razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio: no disponibles.
+- Ingeniería de prompts en árabe e inglés: convierte ideas breves en prompts estructurados con rol, objetivo, restricciones y formato de salida.
+- Fidelidad de idioma: mantiene el idioma de entrada (árabe a árabe, inglés a inglés) con una tasa declarada del 100 %.
+- Pureza de escritura: evita mezclar sistemas de escritura en la salida (100 % declarado).
+- Formato estructurado: genera secciones y especificaciones de formato de salida (100 % en la evaluación preliminar).
+- Modo de razonamiento controlable: modo instantáneo (thinking desactivado) y planificación paso a paso (thinking activado).
+- Ejecución local sin PyTorch mediante el runtime nativo mechaml en C++20.
+- Generación en streaming con métricas de rendimiento (tokens por segundo y latencia de prefill).
+- No se documentan capacidades de tool calling, uso de agentes, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Reduccion de costes en pipelines con LLM de terceros: intercalar Prot-V1 antes de la llamada al modelo grande para comprimir y estructurar el prompt, disminuyendo el numero de tokens facturados por API.
-- Preprocesado de peticiones de usuario en productos en arabe: normalizar y estructurar consultas coloquiales arabes antes de enviarlas a un modelo generalista, aprovechando su soporte nativo de ese idioma.
-- Construccion de bibliotecas de Skills para agentes: generar plantillas XML reutilizables y refinarlas iterativamente para frameworks de agentes.
-- Estandarizacion de prompts en equipos de desarrollo: imponer una plantilla comun de instrucciones de alta precision a partir de descripciones informales del equipo.
-- Capa de enrutamiento y clarificacion: reformular la peticion del usuario en un formato canonico que facilite la clasificacion o el enrutamiento hacia distintos modelos o herramientas.
-- Prototipado local ligero: al ocupar 0,7 GB y ejecutarse sobre un motor C++ nativo, puede desplegarse en entornos con recursos limitados para tareas de reescritura de prompts sin depender de GPUs de gran capacidad.
+- Optimización de prompts en producción: el modelo recibe una idea breve del usuario y devuelve un prompt estructurado con rol, objetivo, restricciones y formato, que se envía después a un LLM generalista. Es adecuado porque su evaluación preliminar muestra un 100 % en formato estructurado y fidelidad de idioma.
+- Asistentes en árabe para mercados regionales: aplicaciones que atienden a usuarios arabófonos pueden generar prompts en árabe sin contaminación de inglés, gracias a la fidelidad de idioma declarada del 100 %.
+- Pipelines de agentes: como etapa previa a un agente, Prot-V1 normaliza las instrucciones del usuario en un prompt canónico con restricciones explícitas, reduciendo la ambigüedad antes de la ejecución.
+- Despliegue en entornos sin GPU: al ejecutarse con el runtime nativo en C++20 y ocupar 2,11 GB, puede correr en portátiles o servidores de CPU sin pila de Python ni CUDA.
+- Herramientas de desarrollo integradas: un plugin de IDE o CLI que convierte una descripción informal de una tarea en un prompt reproducible para el modelo de código del equipo.
+- Prototipado rápido de aplicaciones LLM: equipos que iteran sobre prompts pueden usar Prot-V1 localmente para generar y comparar variantes estructuradas antes de fijar la versión de producción.
+- Generación de plantillas de prompts bilingües: creación de bibliotecas de prompts en árabe e inglés con formato consistente para equipos multilingües.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo afirma de forma cualitativa que el modelo ofrece "una calidad solida de optimizacion de prompts para su tamano compacto", sin cifras verificables.
+Evaluación preliminar Quick Eval (n=12), según el autor. No es un benchmark estandarizado de leaderboard.
+
+| Dimensión | Puntuación (%) |
+|---|---|
+| Rúbrica global de ingeniería de prompts | 85,4 |
+| Formato estructurado | 100,0 |
+| Fidelidad de idioma (AR/EN) | 100,0 |
+| Pureza de escritura | 100,0 |
+| Especificación de formato de salida | 91,7 |
+| Definición de rol y persona | 83,3 |
+| Objetivo claro | 75,0 |
+| Restricciones y directrices | 75,0 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,7 GB, lo que sugiere un modelo compacto, pero no se confirma el peso real en memoria ni la cuantizacion.
-- GPU recomendadas: no disponible.
-- Ejecucion en GPU de consumo: probablemente viable dado el tamano del repositorio, pero no confirmado por el autor.
-- Opciones de despliegue: motor propietario `mechaml` (paquete pip), con UI Gradio integrada mediante `mechaml ui`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,11 GB en el formato cuantizado LQ-15 4-bit distribuido; el runtime nativo en C++20 permite ejecución en CPU.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con 3 GB o más de VRAM es suficiente.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3050, RTX 4060 o superiores; también en CPU.
+- Opciones de despliegue: runtime nativo `mechaml` (C++20, instalable con `pip install mechaml`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.pro` es propietario.
+- Latencia y throughput: no disponibles; la API de streaming expone tokens por segundo y latencia de prefill, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de optimizacion de prompts con formato de pesos propietario y soporte nativo de arabe; la comparacion con alternativas como modelos generalistas pequenos o herramientas de reescritura de prompts no puede realizarse sin datos de rendimiento.
+No se dispone de información sobre modelos comparables especializados en ingeniería de prompts bilingües árabe-inglés con cuantización propietaria. Los modelos generalistas de 3-4B parámetros (por ejemplo, familias tipo Llama 3.2 3B o Qwen2.5 3B) podrían realizar tareas de reescritura de prompts, pero no se han encontrado comparativas publicadas con Prot-V1. Datos de comparación: no disponible.
 
 ## Limitaciones y advertencias
 
-- Version inicial (`v1`): el propio autor advierte de imperfecciones ocasionales en la calidad de salida.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de su calidad frente a alternativas.
-- Formato de pesos propietario (`.pro`) y motor propio (`mechaml`): dependencia de un unico ecosistema, sin compatibilidad conocida con herramientas estandar de inferencia.
-- Idiomas limitados a arabe e ingles segun la model card; el soporte de castellano no esta declarado.
-- Sin datos sobre sesgos, riesgo de alucinacion, contexto maximo ni comportamiento en produccion.
-- Licencia MIT: permite uso comercial, pero conviene revisar los terminos del motor `mechaml` y la pagina de acknowledgments del autor.
-- Repositorio con cero descargas y cero likes: sin validacion por parte de la comunidad.
+- Evaluación preliminar con n=12: las puntuaciones de benchmarks no son un leaderboard estandarizado y la muestra es muy pequeña.
+- Riesgo de alucinación: el propio autor advierte de que, como modelo compacto de 4 bits, puede producir detalles imperfectos o inventados; recomienda revisar los prompts generados en flujos críticos.
+- Longitud de contexto no documentada: no se puede planificar su uso con entradas largas sin verificación previa.
+- Idiomas limitados a árabe e inglés; no hay soporte documentado para castellano ni otros idiomas.
+- Formato de pesos propietario (`.pro`): no es compatible con el ecosistema estándar (safetensors, GGUF) ni con servidores de inferencia habituales, lo que limita la portabilidad.
+- Licencia MIT: permite uso comercial, pero el runtime y el esquema de cuantización LQ-15 son propietarios de MechaML; conviene revisar los términos del runtime antes de producción.
+- Sin datos de entrenamiento publicados: no se puede evaluar la composición del dataset ni posibles sesgos heredados.
+- No se documentan capacidades de tool calling ni de agentes; su uso en flujos de agentes se limita a la generación de prompts.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mecha-ml/Prot-V1
-- Acknowledgments y licencias: http://mechaml.com/acknowledgments
+- Demo Space: https://huggingface.co/spaces/amrtweg/Prot-V1
+- SDK Python: `pip install mechaml`

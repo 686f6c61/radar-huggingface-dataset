@@ -2,108 +2,112 @@
 
 ## Resumen
 
-`Xylolabs/openpilot-DX-M1` es un paquete de builds INT8 en formato DXNN v9 de los modelos de conduccion y monitorizacion del conductor de [commaai/openpilot](https://github.com/commaai/openpilot), compilados para las NPU DEEPX DX-M1. Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a DEEPX Co., Ltd., y esta pensado para ejecutarse con los runners de `dx-openpilot` y `dx-open-runtime`. Cada binario `.dxnn` se ejecuta como un unico grafo en la NPU, sin fallback a CPU.
+openpilot-DX-M1 es un paquete de modelos de conduccion autonoma y monitorizacion del conductor (driver monitoring) derivados de los modelos de commaai/openpilot y compilados en formato DXNN v9 con cuantizacion INT8 para las NPU DEEPX DX-M1. Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a DEEPX Co., Ltd., y se distribuye bajo licencia MIT. El repositorio contiene 71 ficheros (65 binarios distintos) organizados en 63 carpetas con nombre en clave, cubriendo versiones de openpilot desde la v0.8.0 hasta Scarab (2026-12-14) y Super Leicht 2 (2026-11-15).
 
-El repositorio no contiene un modelo de lenguaje, sino un conjunto de redes de vision para conduccion autonoma y driver monitoring (deteccion de atencion y estado del conductor), cuantizadas a INT8 y optimizadas para inferencia en el borde. El tamano total del repo es de 0,5 GB. La licencia es MIT y la libreria declarada es `dxrt`.
+No es un modelo generativo de lenguaje, sino un conjunto de grafos de inferencia especializados: un modelo de conduccion (driving) que predice trayectoria y velocidad, y un modelo de monitorizacion del conductor (dmonitoring) que analiza la atencion del conductor. Su relevancia actual radica en que permite ejecutar openpilot sobre hardware NPU de bajo consumo (DX-M1) con rendimiento medido de 76-102 FPS en un solo chip, con una advertencia critica del autor: varias builds tienen la salida de velocidad no fiable y la v0.11.2 presenta un error de hasta 31 m/s.
 
-La relevancia practica es acotada: el propio autor marca estos builds como **solo para evaluacion offline** y advierte explicitamente de que no deben usarse para controlar un vehiculo. Ademas, cinco modelos de conduccion (Light-speed 2, Flip Flop, MD v3, Mountain Dew y Cinque v3) comparten un binario con una concordancia baja frente a FP16 en la ruta EV6 (coseno 0,807546, MAE longitudinal de 9,49 m y lateral de 0,211 m en el horizonte 0-3 s).
+El tamano del repositorio es de 2,1 GB y la libreria declarada es `dxrt`. La model card no proporciona datos de arquitectura interna, parametros, contexto ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales de vision de openpilot (conduccion y driver monitoring), compiladas a DXNN v9; arquitectura interna no disponible |
+| Arquitectura | no disponible (grafos DXNN v9 derivados de modelos openpilot; no se detalla la red) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | INT8 (calibracion IQR-300, MinMax-300 y EMA-300 segun el modelo) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (modelos de vision/percepcion, no de texto) |
+| Tipos de cuantizacion | INT8 (unica cuantizacion publicada) |
+| Idiomas soportados | no disponible (no aplica: modelos de percepcion) |
 | Licencia | MIT |
-| Formato de pesos | `.dxnn` (DXNN v9, binario de grafo para NPU DEEPX DX-M1); ONNX solo como referencia FP16 de comparacion |
+| Formato de pesos | DXNN v9 (binarios `.dxnn` para NPU DEEPX DX-M1) |
+| Libreria / runtime | dxrt (DX-RT 3.5.0 o dx-open-runtime sobre dxm1-open 3.0.0) |
+| Hardware objetivo | DEEPX DX-M1 NPU (PCIe Gen3 x4, firmware 2.7.6) |
+| Tamano del repositorio | 2,1 GB (71 ficheros, 65 binarios distintos, 63 carpetas) |
+| Fecha de creacion / actualizacion | 2026-12-13 / 2026-12-22 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura interna, el numero de parametros ni el proceso de entrenamiento de los modelos originales de openpilot incluidos en este paquete. Lo que si se documenta es el pipeline de despliegue: los modelos originales de commaai/openpilot se convierten a ONNX, se cuantizan a INT8 con esquemas de calibracion concretos (IQR-300, MinMax-300 o EMA-300) y se compilan a grafos DXNN v9 ejecutables en la NPU DEEPX DX-M1.
+La informacion disponible no describe la arquitectura interna de los modelos. Se trata de conversiones a DXNN v9 con cuantizacion INT8 de los modelos originales de commaai/openpilot (driving y driver monitoring), realizadas con scripts de exportacion de DEEPX DX-M1 empaquetados por Xylolabs. El autor indica que la referencia de fidelidad es el grafo ONNX en FP16, y reporta similitud coseno frente a ese grafo sobre 30 fotogramas reservados de un Kia EV6.
 
-La innovacion tecnica destacable es la ejecucion completa en NPU sin fallback a CPU: cada `.dxnn` se ejecuta como un unico grafo. El paquete cubre dos tareas: conduccion (modelos Springbock, Crumbly Cheddar, Smoked Cheddar, Fairy Tale, Light-speed 2, Flip Flop, MD v3, Mountain Dew y Cinque v3) y driver monitoring (Super Leicht 2, Super Leicht y Le Mans GT3).
+No se publican datos sobre el entrenamiento original (tokens, dataset, RLHF/DPO), ya que el trabajo de Xylolabs es de compilacion y empaquetado, no de entrenamiento. La innovacion tecnica destacable es la propia cuantizacion INT8 a DXNN v9 para NPU, junto con la doble compatibilidad de runtime (DX-RT 3.5.0 y dx-open-runtime sobre dxm1-open 3.0.0) y la organizacion por versiones y nombres en clave del upstream.
 
 ## Capacidades
 
-- Inferencia de vision para conduccion autonoma: prediccion de trayectoria y salidas de control del stack de openpilot (modelos de la familia driving).
-- Driver monitoring: estimacion del estado y atencion del conductor (modelos de la familia dmonitoring).
-- Ejecucion en NPU DEEPX DX-M1 como grafo unico, sin fallback a CPU.
-- Cuantizacion INT8 con tres esquemas de calibracion seleccionables (IQR-300, MinMax-300, EMA-300).
-- Inferencia sincrona y asincrona (modo async con throughput muy superior).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
+- Modelo de conduccion (driving): inferencia de trayectoria y velocidad a partir de la entrada de camara, en versiones desde v0.8.0 hasta Scarab y Super Leicht 2.
+- Monitorizacion del conductor (dmonitoring): analisis del estado de atencion del conductor; la build mas reciente es Super Leicht 2 (EMA-300).
+- Ejecucion en NPU de bajo consumo: un unico DX-M1 a 76-102 FPS en flujo unico.
+- Compatibilidad con dos runtimes: DX-RT 3.5.0 (driver 2.7.0) y dx-open-runtime sobre dxm1-open 3.0.0.
+- Integracion con el proyecto dx-openpilot de Xylolabs.
+- No dispone de generacion de texto, tool calling, agentes, capacidades multilingues ni modos de razonamiento: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Evaluacion offline de precision de cuantizacion: comparar la salida de cada `.dxnn` INT8 frente a la referencia FP16 de ONNX Runtime sobre frames retenidos (por ejemplo, 30 frames de la ruta Kia EV6) para decidir que esquema de calibracion usar.
-- Benchmarking de NPU en el borde: medir FPS sincronos y asincronos de los modelos de openpilot en una tarjeta DX-M1 M.2 (PCIe Gen3 x4) para caracterizar el rendimiento real del hardware.
-- Investigacion en conduccion autonoma: usar los modelos de conduccion como referencia para estudiar el impacto de la cuantizacion INT8 en metricas de trayectoria (coseno, MAE longitudinal y lateral).
-- Prototipado de driver monitoring en dispositivos empotrados: integrar los modelos Super Leicht 2, Super Leicht o Le Mans GT3 en un pipeline de camara interior para experimentar con deteccion de atencion del conductor.
-- Desarrollo de runtimes alternativos: servir como artefactos de prueba para validar `dx-openpilot` y `dx-open-runtime` en un entorno controlado.
-- Comparacion entre plataformas NPU: los datos cruzados publicados en `npu-benchmarks` permiten contrastar el rendimiento de DX-M1 con otras NPU en las mismas redes.
-- Docencia y demos tecnicas: ilustrar el flujo completo ONNX a INT8 a DXNN v9 en un caso real de vision para automocion.
+- Conduccion asistida en vehiculos con hardware DEEPX DX-M1: el modelo de driving procesa fotogramas de camara a 77-102 FPS en un solo chip, suficiente para el bucle de control de openpilot en tiempo real sin GPU dedicada.
+- Monitorizacion de fatiga y distraccion del conductor: la build Super Leicht 2 (EMA-300) corre a 76,76 FPS en DX-RT y 98,46 FPS en dx-open-runtime con 1,31 ms de NPU, adecuada para alertas en cabina con latencia baja.
+- Prototipado de sistemas ADAS en vehiculos de investigacion: el paquete cubre versiones desde v0.8.0 hasta Scarab, lo que permite reproducir el comportamiento de distintas releases de openpilot sobre el mismo hardware.
+- Validacion y regresion de compilaciones: el indice BENCHMARKS.md y las metricas de similitud coseno sobre 30 fotogramas EV6 permiten comparar builds y detectar regresiones de cuantizacion antes de desplegar.
+- Despliegue en vehiculos electricos de la plataforma Kia EV6: las metricas de referencia se tomaron sobre esa plataforma, por lo que es el escenario con validacion mas directa.
+- Investigacion en cuantizacion INT8 para NPU: el repositorio sirve como caso de estudio de fidelidad FP16-ONNX frente a INT8-DXNN, incluyendo un caso documentado de fallo (v0.11.2, coseno 0,81).
+- Integracion en pipelines de simulacion: los binarios DXNN pueden ejecutarse en simulacion de rutas para evaluar la salida de velocidad antes de uso en vehiculo, tal como hizo el autor con dos rutas.
 
 ## Benchmarks y rendimiento
 
-Medidos en una tarjeta DEEPX DX-M1 M.2 (PCIe Gen3 x4, DX-RT 3.5.0, driver 2.7.0, firmware 2.7.6) sobre 30 frames retenidos de un Kia EV6, comparados contra FP16 ONNX Runtime.
+Rendimiento en flujo unico sobre una DX-M1 (PCIe Gen3 x4, firmware 2.7.6, host AMD Ryzen 5 9600X). Coseno frente al grafo ONNX FP16 sobre 30 fotogramas reservados de Kia EV6.
 
-| Modelo | Tarea | DXNN | FPS sincrono | FPS asincrono | Coseno EV6 |
-|---|---|---|---:|---:|---:|
-| Springbock / Crumbly Cheddar | Conduccion | IQR-300 | 77,01 | 240,51 | 0,997109 |
-| Springbock | Conduccion | MinMax-300 | 83,46 | 240,55 | 0,997062 |
-| Smoked Cheddar | Conduccion | IQR-300 | 83,59 | 240,44 | 0,997175 |
-| Fairy Tale | Conduccion | IQR-300 | 83,19 | 240,86 | 0,991358 |
-| Light-speed 2 a Cinque v3 (5 modelos) | Conduccion | IQR-300 | 102,55 | 329,00 | 0,807546 |
-| Super Leicht 2 | Driver monitoring | EMA-300 | 76,76 | 130,20 | 0,991424 |
-| Super Leicht | Driver monitoring | EMA-300 | 75,82 | 133,09 | 0,991083 |
-| Le Mans GT3 | Driver monitoring | EMA-300 | 78,57 | 124,62 | 0,988466 |
+| Modelo | Tarea | DXNN | DX-RT FPS | dx-open-runtime FPS | NPU (ms) | Coseno EV6 |
+|---|---|---|---:|---:|---:|---:|
+| Crumbly Cheddar (= Springbock, Scarab), velocidad no fiable | Driving | IQR-300 | 77,01 | 95,64 | 6,99 | 0,997109 |
+| Smoked Cheddar, velocidad no fiable | Driving | IQR-300 | 83,59 | no disponible | 6,99 | 0,997175 |
+| Cheddar (= Fairy Tale), velocidad no fiable | Driving | IQR-300 | 83,19 | no disponible | 6,99 | 0,991358 |
+| v0.11.2, problema conocido, no usar (= Light-speed 2, Flip Flop, MD v3, Mountain Dew, Cinque v3) | Driving | IQR-300 | 102,55 | no disponible | 5,06 | 0,807546 |
+| Scarab, velocidad no fiable | Driving | IQR-300 | no disponible | no disponible | no disponible | 0,997106 |
+| Super Leicht 2 (ultima DM) | Driver monitoring | EMA-300 | 76,76 | 98,46 | 1,31 | 0,991424 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no se trata de un modelo de lenguaje.
+Error de velocidad medido por el autor en simulacion de la model card sobre dos rutas: hasta 31 m/s en v0.11.2, 22 m/s en Cheddar, 16 m/s en Smoked Cheddar y 15 m/s en Springbock.
 
 ## Requisitos de hardware
 
-- NPU objetivo: DEEPX DX-M1 en formato tarjeta M.2 con enlace PCIe Gen3 x4.
-- Software requerido: DX-RT 3.5.0, driver 2.7.0 y firmware 2.7.6 (versiones usadas en los benchmarks).
-- VRAM: no disponible; la inferencia se ejecuta en la NPU, no en GPU.
-- GPU recomendadas: no aplica; no hay soporte documentado para GPU NVIDIA o AMD.
-- No cabe en GPU de consumo porque no esta pensado para GPU: los binarios `.dxnn` son especificos de la NPU DX-M1.
-- Opciones de despliegue: runners de `dx-openpilot` sobre `dx-open-runtime`; descarga con `hf download Xylolabs/openpilot-DEEPX --local-dir openpilot-dxm1`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: entre 75,82 y 102,55 FPS en modo sincrono y entre 124,62 y 329,00 FPS en modo asincrono, segun el modelo.
-- Latencia: no disponible de forma explicita; puede derivarse del throughput sincrono (aproximadamente 9,8 a 13,2 ms por inferencia).
+- NPU objetivo: DEEPX DX-M1, un solo chip, interfaz PCIe Gen3 x4, firmware 2.7.6.
+- Host de referencia: AMD Ryzen 5 9600X; no se especifican requisitos minimos de CPU ni RAM.
+- VRAM: no disponible (no es un modelo para GPU; se ejecuta en NPU).
+- GPU: no aplica; el formato DXNN es especifico de NPU DEEPX. No hay builds GGUF, safetensors ni ONNX publicadas en el repositorio.
+- Cabe en hardware de borde: si, por diseno, al ser un acelerador NPU de bajo consumo.
+- Despliegue: DX-RT 3.5.0 con driver 2.7.0, o dx-open-runtime sobre dxm1-open 3.0.0; integracion con dx-openpilot.
+- Latencia: 6,99 ms de NPU por inferencia en driving (IQR-300) y 1,31 ms en driver monitoring (EMA-300).
+- Throughput: 77,01-102,55 FPS en DX-RT y 95,64-98,46 FPS en dx-open-runtime para los modelos medidos.
+- Descarga: `hf download Xylolabs/openpilot-DEEPX --include "driving/scarab/*" --local-dir openpilot-deepx`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Xylolabs/openpilot-DX-M1 | Vision INT8 para NPU DX-M1 | no disponible | no aplica | 75,82-102,55 FPS sincrono; coseno 0,807-0,997 | MIT | Hugging Face |
-| commaai/openpilot (modelos originales) | Vision para conduccion y driver monitoring | no disponible | no aplica | no disponible en la informacion | MIT (segun el repositorio de origen) | GitHub |
-| Builds ONNX FP16 de openpilot | Vision en punto flotante | no disponible | no aplica | referencia de comparacion (no se publican FPS) | MIT | no disponible |
+No se han publicado comparativas con modelos de terceros en la informacion disponible. La unica comparacion interna es entre builds del propio paquete (v0.11.2 frente a Cheddar, Smoked Cheddar, Springbock y Scarab) y entre los dos runtimes (DX-RT 3.5.0 y dx-open-runtime).
 
-No se dispone de datos de otros paquetes DXNN comparables en la informacion proporcionada.
+| Build | Tarea | Coseno EV6 | DX-RT FPS | Estado |
+|---|---|---:|---:|---|
+| Crumbly Cheddar / Springbock / Scarab | Driving | 0,997106-0,997109 | 77,01 | Velocidad no fiable |
+| Smoked Cheddar | Driving | 0,997175 | 83,59 | Velocidad no fiable |
+| Cheddar / Fairy Tale | Driving | 0,991358 | 83,19 | Velocidad no fiable |
+| v0.11.2 | Driving | 0,807546 | 102,55 | No usar |
+| Super Leicht 2 | Driver monitoring | 0,991424 | 76,76 | Ultima DM |
 
 ## Limitaciones y advertencias
 
-- Solo para evaluacion offline: el autor indica explicitamente que estos builds no deben usarse para controlar un vehiculo.
-- Concordancia baja en cinco modelos: Light-speed 2, Flip Flop, MD v3, Mountain Dew y Cinque v3 comparten binario con coseno 0,807546 frente a FP16 en la ruta EV6, con MAE longitudinal de 9,49 m y lateral de 0,211 m en 0-3 s.
-- Los benchmarks se basan en solo 30 frames retenidos de una unica ruta (Kia EV6); la generalizacion a otras condiciones, vehiculos o escenarios no esta documentada.
-- Dependencia fuerte de hardware y software: los `.dxnn` solo se ejecutan en NPU DEEPX DX-M1 con DX-RT 3.5.0, driver 2.7.0 y firmware 2.7.6.
-- Sin informacion sobre sesgos, datos de entrenamiento ni evaluacion de seguridad funcional.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX Co., Ltd.
-- Licencia MIT: permite uso comercial, pero la ausencia de garantias y la advertencia del autor sobre el uso en vehiculos deben respetarse en produccion.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- Aviso critico del autor (2026-12-23): no usar los ficheros de la v0.11.2. En simulacion de dos rutas, el error de velocidad llega a 31 m/s en v0.11.2, 22 m/s en Cheddar, 16 m/s en Smoked Cheddar y 15 m/s en Springbock.
+- La salida de velocidad de las builds de conduccion distintas de la v0.11.2 es no fiable segun el propio autor, pese a tener cosenos altos (0,991-0,997) que ocultan el error.
+- La v0.11.2 alcanza un coseno de 0,81 frente al modelo original sobre 30 fotogramas EV6, muy por debajo del resto.
+- La validacion se limita a 30 fotogramas de una Kia EV6 y a dos rutas simuladas; no hay evaluacion publicada en otras plataformas ni en conduccion real.
+- No hay informacion sobre sesgos, alucinacion (no aplica a un modelo de percepcion) ni cobertura de condiciones de iluminacion, clima o geografia.
+- La licencia MIT cubre el empaquetado, pero los modelos upstream son de commaai/openpilot bajo MIT con copyright de Comma.ai, Inc.; conviene revisar las obligaciones de atribucion.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX.
+- Dependencia de firmware y driver concretos (DX-M1 firmware 2.7.6, driver 2.7.0, DX-RT 3.5.0 o dxm1-open 3.0.0); no se documenta compatibilidad con otras versiones.
+- No hay datos de parametros, arquitectura ni entrenamiento, lo que dificulta auditar el modelo mas alla de las metricas de similitud coseno.
+- Uso en produccion: los propios avisos de velocidad no fiable desaconsejan el despliegue en vehiculo sin validacion adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/openpilot-DX-M1
-- Repositorio de origen openpilot: https://github.com/commaai/openpilot
-- Runner dx-openpilot: https://github.com/XylolabsInc/dx-openpilot
-- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Benchmarks cruzados entre NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio tensix-bfp-gptq (assets del autor): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de benchmarks del paquete: BENCHMARKS.md (referenciado en la model card)
-- Manifiesto del paquete: MANIFEST.json (referenciado en la model card)
-- Licencia: LICENSE (referenciado en la model card)
-- Aviso legal: NOTICE (referenciado en la model card)
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/openpilot-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
+- Repositorio dx-openpilot: https://github.com/XylolabsInc/dx-openpilot
+- Upstream openpilot: https://github.com/commaai/openpilot
+- Repositorio tensix-bfp-gptq (assets de marca): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Indice de benchmarks del repositorio: BENCHMARKS.md (incluido en el propio repositorio de Hugging Face)

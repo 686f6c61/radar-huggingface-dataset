@@ -2,79 +2,91 @@
 
 ## Resumen
 
-Fix-Dubber Air Packs es un repositorio de artefactos publicado por el usuario qiaopingfu en Hugging Face, no un modelo de lenguaje al uso. Contiene tres tipos de recursos para la aplicacion Fix-Dubber Air: un modelo de sintesis de voz (text-to-speech) offline para jemer llamado OmniVoice QINT8 Khmer, un paquete de mas de 350 tipografias jemer (Moul y caligraficas) y un paquete de recursos multimedia (musica de fondo, avatares de presentador y logos de canal). El unico componente con pesos de red neuronal es el modelo TTS, empaquetado en formato ONNX cuantizado a QINT8 con un tamano aproximado de 680 MB; el repositorio completo ocupa 0,9 GB.
+Fix-Dubber Air Packs (`qiaopingfu/fix-dubber-air-packs`) es el repositorio oficial de distribucion en Hugging Face de los paquetes de recursos del programa de escritorio Fix-Dubber Air (v1.7.1.4+), un estudio de doblaje con IA para Windows x64 orientado al idioma jemer (khmer). El nucleo del repositorio es OmniVoice, un modelo de sintesis de voz (text-to-speech) en formato ONNX cuantizado a INT8 que se ejecuta integramente en CPU, sin necesidad de GPU ni de CUDA, y que incluye un decodificador acustico (`higgs_decoder.onnx`) y un tokenizador unificado.
 
-El modelo OmniVoice QINT8 Khmer resuelve el problema de generar voz sintetica en jemer sin conexion a internet, algo relevante para herramientas de doblaje y creacion de contenido en un idioma con soporte limitado en los sistemas TTS comerciales. Su naturaleza cuantizada y su formato ONNX lo orientan a inferencia en CPU o en GPUs modestas dentro de una aplicacion de escritorio o movil, mas que a despliegues de servidor a gran escala.
+El modelo resuelve un caso de uso muy concreto: generar voz sintetica en jemer de forma offline en equipos de gama media, con 25 perfiles de voz predefinidos (16 femeninos, 8 masculinos y un slot de diseno de voz personalizada). El repositorio tambien empaqueta recursos auxiliares como fuentes tipograficas jemer (350+ fuentes Moul, Battambang, Kantumruy y caligraficas) y material multimedia (musica de fondo, avatares y logotipos).
 
-La relevancia de esta ficha es acotada: se trata de un paquete de activos para una aplicacion concreta, con documentacion minima, sin datos publicados de entrenamiento, benchmarks ni especificaciones detalladas. Cualquier evaluacion tecnica del modelo TTS subyacente (arquitectura, calidad, prosodia) queda fuera de lo que la informacion disponible permite verificar.
+Su relevancia es limitada fuera del ecosistema Fix-Dubber Air: se trata de un paquete de distribucion propietario, no de un modelo de proposito general con model card tecnica completa. La licencia es `fix-apps-proprietary`, por lo que su uso esta restringido al software del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS empaquetado en ONNX) |
+| Arquitectura | no disponible (modelo TTS en ONNX con decodificador acustico `higgs_decoder`) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelo text-to-speech) |
-| Tipos de cuantizacion | QINT8 (cuantizacion entera de 8 bits) |
-| Idiomas soportados | jemer (khmer) |
-| Licencia | other (licencia no estandar, sin texto disponible) |
-| Formato de pesos | ONNX (modelo TTS); el repositorio incluye ademas archivos ZIP de recursos |
-| Tamano del repositorio | 0,9 GB (modelo TTS ~680 MB) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (QINT8) |
+| Idiomas soportados | jemer (km), ingles (en) |
+| Licencia | `fix-apps-proprietary` (etiquetada como `other`) |
+| Formato de pesos | ONNX (`.onnx` + `.onnx_data`), tokenizador JSON |
+| Tamano del repo | 0,9 GB (modelo OmniVoice ~680 MB + packs auxiliares) |
+| Libreria | onnxruntime |
 | Pipeline | text-to-speech |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo OmniVoice QINT8 Khmer: la model card solo indica que es un modelo TTS offline para jemer, empaquetado en ONNX y cuantizado a QINT8. No se detalla si emplea un esquema de dos etapas (por ejemplo, modelo acustico mas vocoder), un modelo end-to-end o una arquitectura basada en difusion o autoregresiva.
+No se ha publicado informacion sobre la arquitectura interna del modelo OmniVoice en la documentacion disponible. Los ficheros indican un diseno en dos componentes ONNX: un modelo principal cuantizado (`omnivoice.qint8.onnx` de 2,08 MB mas `omnivoice.qint8.onnx_data` de 584,39 MB) y un decodificador acustico (`higgs_decoder.onnx` de 82,49 MB), acompanados de un tokenizador unificado (`tokenizer.json`, 10,89 MB) y un manifiesto (`omnivoice_manifest.json`). El nombre del decodificador sugiere la familia Higgs Audio, pero no se confirma en la informacion proporcionada.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de horas de audio, hablantes, calidad de las grabaciones), sobre el proceso de alineacion texto-audio ni sobre posibles etapas de ajuste fino. La unica innovacion tecnica verificable es el propio empaquetado: un modelo TTS para jemer distribuido en formato ONNX cuantizado a 8 bits, pensado para ejecucion local sin dependencia de servicios en la nube.
+No hay datos sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF/DPO) ni innovaciones tecnicas. La cuantizacion INT8 y la ejecucion en CPU mediante ONNX Runtime son los unicos detalles tecnicos verificables.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en jemer a partir de texto de entrada.
-- Funcionamiento offline: el modelo esta disenado para ejecutarse localmente dentro de Fix-Dubber Air, sin llamadas a API externas.
-- Inferencia en formato ONNX con cuantizacion QINT8, lo que reduce el peso y facilita el despliegue en entornos con recursos limitados.
-- Acompanamiento de recursos auxiliares: tipografias jemer (mas de 350 familias Moul y caligraficas) para renderizar subtitulos o rotulos, y recursos multimedia (musica de fondo, avatares, logos) para produccion de video.
-- No se documentan capacidades de clonacion de voz, control de emocion, multilinguismo, tool calling ni razonamiento; no disponibles.
+- Sintesis de voz (text-to-speech) offline en jemer, con soporte declarado de ingles.
+- 25 perfiles de voz predefinidos: 16 femeninos (incluyendo voces infantiles, de anciana, actriz, madre), 8 masculinos (narrador, hombre mayor, amigo, nino) y un slot de diseno de voz personalizada (`omni-default`).
+- Inferencia 100% en CPU con ONNX Runtime, sin GPU ni CUDA.
+- Integracion con la aplicacion Fix-Dubber Air para doblaje y generacion de audio.
+- Paquetes auxiliares: fuentes tipograficas jemer para subtitulos y portadas 3D, y recursos multimedia (musica de fondo, avatares, logotipos).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni modo de pensamiento.
 
 ## Casos de uso
 
-- Doblaje de video al jemer: el modelo genera la pista de voz a partir del texto traducido, y el paquete de tipografias permite rotular el resultado con tipografia jemer nativa dentro de Fix-Dubber Air.
-- Creacion de contenido para redes en jemer: creadores que necesitan locucion sintetica sin conexion pueden generar narraciones para videos cortos usando el modelo ONNX en local.
-- Accesibilidad para contenido escrito en jemer: conversion de articulos o documentos a audio para personas con discapacidad visual, ejecutando el modelo en un equipo de sobremesa.
-- Produccion de material formativo offline: entornos con conectividad limitada o requisitos de privacidad pueden generar locuciones sin enviar texto a servicios externos.
-- Prototipado de aplicaciones de voz para jemer: desarrolladores que necesiten una linea base TTS en jemer pueden integrar el ONNX en su pipeline y evaluar calidad antes de optar por soluciones comerciales.
-- Personalizacion de marca en videos: el paquete media-extras (musica de fondo, avatares, logos) permite montar una plantilla de canal reutilizable junto con las locuciones generadas por el modelo.
+- Doblaje de video en jemer: el modelo permite generar pistas de voz en jemer dentro de Fix-Dubber Air para sustituir audio original, con 25 perfiles para asignar voces distintas a personajes.
+- Creacion de contenido para YouTube o redes en jemer: narracion de videos con voces masculinas o femeninas predefinidas sin depender de servicios en la nube.
+- Localizacion de material formativo: conversion de guiones en jemer a audio para cursos, tutoriales o audiolibros en equipos sin GPU.
+- Produccion de audiolibros: uso de los perfiles de narrador (`default-story-teller-man2`) y voces de personaje para lecturas dramatizadas.
+- Generacion de subtitulos y portadas: los packs de fuentes jemer permiten renderizar subtitulos y portadas 3D con tipografia correcta.
+- Despliegue en entornos con hardware limitado: al ejecutarse en CPU con 8 GB de RAM, es adecuado para aulas, oficinas o equipos de gama media sin tarjeta grafica.
+- Prototipado de aplicaciones de accesibilidad: sintesis de voz jemer offline para lectores de pantalla o avisos en aplicaciones de escritorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MOS (mean opinion score), inteligibilidad, latencia ni throughput para el modelo OmniVoice QINT8 Khmer.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; al tratarse de un modelo ONNX QINT8 de aproximadamente 680 MB, es plausible su ejecucion en CPU, aunque no se confirma en la documentacion.
-- GPU recomendadas: no disponibles; por tamano, cabria esperar funcionamiento en GPUs de consumo, pero no hay confirmacion del autor.
-- Compatibilidad con GPU de consumo: no verificada.
-- Opciones de despliegue: ONNX Runtime es el runtime implicito por el formato de los pesos; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a este TTS).
+- VRAM: no aplica; la inferencia es 100% CPU mediante ONNX Runtime (no requiere GPU).
+- RAM: minimo 8 GB, recomendado 16 GB.
+- CPU: minimo dual-core x64 con AVX2; recomendado quad-core Intel i5 o Ryzen 5 o superior.
+- GPU: no requerida; opcional segun la documentacion.
+- Sistema operativo: Windows 10 de 64 bits (minimo), Windows 10/11 de 64 bits (recomendado).
+- Despliegue: aplicacion de escritorio Fix-Dubber Air (descarga integrada desde Ajustes) o descarga manual via `huggingface_hub.snapshot_download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de TTS en jemer ni datos que permitan una comparacion rigurosa de parametros, contexto o rendimiento.
+| Modelo | Tipo | Idiomas | Licencia | Ejecucion | Disponibilidad |
+|---|---|---|---|---|---|
+| Fix-Dubber Air Packs (OmniVoice QINT8) | TTS ONNX INT8 | jemer, ingles | propietaria (`fix-apps-proprietary`) | CPU (ONNX Runtime) | Hugging Face, integrado en Fix-Dubber Air |
+| Piper TTS | TTS ONNX | multiples (incluye jemer en algunos modelos) | MIT / GPL segun modelo | CPU | Hugging Face, proyecto open source |
+| Coqui XTTS v2 | TTS neuronal | 17 idiomas (no jemer confirmado) | Coqui Public Model License (no comercial) | GPU recomendada | Hugging Face, GitHub |
+| Meta MMS-TTS | TTS neuronal | 1.100+ idiomas (incluye jemer) | CC-BY-NC 4.0 | CPU/GPU | Hugging Face |
+
+La comparativa se basa en caracteristicas generales conocidas de estos modelos; no se dispone de datos de rendimiento comparativo para Fix-Dubber Air Packs.
 
 ## Limitaciones y advertencias
 
-- Documentacion muy escasa: la model card se limita a listar el contenido del repositorio, sin ficha tecnica del modelo TTS.
-- Licencia "other" sin texto visible: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor antes de integrarlo en un producto.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Sin datos de entrenamiento ni evaluacion: se desconoce la calidad de la sintesis, la cobertura de tonos del jemer y el comportamiento ante texto fuera de dominio.
-- Riesgo de errores de pronunciacion y prosodia en jemer, especialmente en palabras poco frecuentes o prestamos, al no haber evaluacion publicada.
-- El modelo esta atado a la aplicacion Fix-Dubber Air; su reutilizacion fuera de ese contexto no esta documentada.
-- El repositorio mezcla pesos de modelo y recursos graficos, lo que complica el versionado y la trazabilidad del componente TTS.
-- No se documentan sesgos de voz (genero, edad, dialecto) ni mecanismos de mitigacion.
+- Licencia propietaria (`fix-apps-proprietary`): el uso esta restringido al software Fix-Dubber Air del autor; no se permite reutilizacion comercial independiente sin autorizacion.
+- Modelo orientado exclusivamente a Windows x64; no se documenta soporte para Linux ni macOS.
+- Solo cubre jemer e ingles; no hay evidencia de calidad en otros idiomas.
+- No se publican datos de arquitectura, entrenamiento ni benchmarks, lo que impide evaluar calidad objetiva de la sintesis.
+- El repositorio mezcla el modelo con recursos auxiliares (fuentes, multimedia) de licencia no especificada individualmente; conviene revisar los terminos de cada pack.
+- El autor no ha publicado informacion sobre sesgos, riesgo de alucinacion acustica ni limitaciones de contexto del tokenizador.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin comunidad ni soporte tecnico publico mas alla de Telegram.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/qiaopingfu/fix-dubber-air-packs
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Portal oficial Fix Apps: https://fixapps-store.pages.dev
+- HF Space Fix Apps Hub: https://huggingface.co/spaces/qiaopingfu/fix-apps-hub
+- Telegram de soporte: https://t.me/fixappstore

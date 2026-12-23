@@ -2,131 +2,125 @@
 
 ## Resumen
 
-`banglatok bn-bpe-58k` es un tokenizador BPE (Byte Pair Encoding) de la versión 3 del proyecto banglatok, desarrollado por el autor independiente iamaber. No es un modelo de lenguaje: es un componente de tokenización diseñado específicamente para bengalí (bn), inglés (en) y banglish (bengalí romanizado), incluyendo texto code-mixed y transcripciones de dialectos regionales. Cuenta con 57.925 identificadores de token y se distribuye bajo licencia CC BY-SA 4.0.
+`banglatok bn-bpe-58k` es un tokenizador BPE (Byte Pair Encoding) de la versión 3 del proyecto banglatok, desarrollado por el autor iamaber, diseñado específicamente para bengalí (bangla), inglés y banglish (bengalí romanizado), incluyendo habla dialectal regional. No es un modelo de lenguaje, sino el componente de tokenización que se usa junto a modelos de lenguaje o de embeddings para procesar texto bangla y code-mixed. Cuenta con 57.925 identificadores de token y está pensado para reducir el número de tokens necesarios por palabra en comparación con tokenizadores multilingües genéricos, lo que se traduce en menor coste computacional y mejor representación de texto bengalí.
 
-El problema que aborda es la ineficiencia de los tokenizadores multilingües genéricos sobre texto bengalí y code-mixed: los vocabularios de modelos como Qwen3, mBERT o XLM-R fragmentan el bengalí en muchas más piezas de las necesarias, lo que encarece la inferencia y reduce la ventana efectiva. Según los datos publicados por el autor, `bn-bpe-58k` produce un 25% menos de tokens que `o200k_base` de GPT-4o, un 24% menos que BanglaBERT y un 23% menos que XLM-R sobre un corpus de reseñas de comercio electrónico banglish.
+La versión 3 introduce piezas nativas con espacio inicial, un pre-tokenizador rápido `unicode-v1` para script, dígitos y puntuación, y fusiones SuperBPE en dos etapas restringidas a palabras completas. Se entrenó sobre 584.009 registros que combinan Wikipedia en bengalí, Tatoeba, BanglaTLit, transcripciones dialectales de Ben-10 y otros corpus dialectales, además de 4.656 frases sintéticas de banglish. El repositorio incluye únicamente el tokenizador, no un modelo de lenguaje.
 
-Es relevante ahora porque incorpora dialectos regionales (Chittagong, Noakhali, Sylhet, Rajshahi, Mymensingh y Feni) y texto romanizado, dos áreas habitualmente desatendidas por los tokenizadores multilingües. Los ficheros de este repositorio son compatibles con banglatok 0.6.0 y posteriores; las versiones 0.5.0 y anteriores incluían un `bn-bpe-58k` con identificadores de token distintos.
+Su relevancia actual radica en que los tokenizadores multilingües convencionales (XLM-R, mBERT, MuRIL, Qwen3) fragmentan el texto bengalí de forma ineficiente y con pérdida de información (tasas de ida y vuelta del 47-98%), mientras que este tokenizador logra un 100% de ida y vuelta exacta, cero tokens UNK y una velocidad de procesamiento notablemente superior en un solo hilo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Tokenizador BPE (byte-level, pre-tokenizador `unicode-v1`, merges SuperBPE en dos etapas solo de palabra) |
-| Parametros totales | no disponible (no es un modelo neuronal) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a un tokenizador) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | bn (bengalí), en (inglés), banglish (bengalí romanizado) y dialectos regionales |
+| Arquitectura | Tokenizador BPE con pre-tokenizador `unicode-v1` y fusiones SuperBPE en dos etapas (solo palabras) |
+| Parámetros totales | No aplica (no es un modelo de lenguaje; 57.925 IDs de token) |
+| Parámetros activos | No aplica |
+| Longitud de contexto | No aplica (tokenizador) |
+| Tipos de cuantización | No aplica |
+| Idiomas soportados | Bengalí (bn), inglés (en), banglish (bengalí romanizado) y dialectos regionales |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | tokenizer de Transformers (vocab, merges y configuración); no hay safetensors ni GGUF |
-| Tamano de vocabulario | 57.925 identificadores de token |
-| Version compatible | banglatok 0.6.0 y posteriores |
-| Normalizacion | NFC, colapso y recorte de espacios en blanco |
-| Tokens especiales | `<s>` y `</s>` anadidos por defecto en Transformers (no en `banglatok.encode()`) |
-| Fallback de caracteres | tokens de byte UTF-8 para caracteres no vistos |
+| Formato de pesos | Archivos de tokenizador para `transformers` (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador emplea BPE con piezas nativas de espacio inicial, un pre-tokenizador rápido `unicode-v1` que separa por script, dígitos y puntuación, y merges SuperBPE en dos etapas restringidos a palabras completas. La normalización es NFC con colapso y recorte de espacios. Los caracteres no vistos se representan mediante tokens de byte UTF-8, lo que garantiza round trip exacto del 100% sobre los conjuntos evaluados.
+El tokenizador emplea BPE con piezas nativas de espacio inicial, un pre-tokenizador `unicode-v1` que segmenta por script, dígitos y puntuación, y fusiones SuperBPE en dos etapas aplicadas únicamente a nivel de palabra. El texto se normaliza a NFC, con colapso y recorte de espacios en blanco; los caracteres no vistos se representan mediante tokens de byte UTF-8. La versión 0.6.0 de la librería `banglatok` y posteriores producen los mismos IDs de token que la implementación de `transformers`, con la diferencia de que `transformers` añade `<s>` y `</s>` por defecto y `banglatok.encode()` no.
 
-El vocabulario se aprendió de 584.009 registros de entrenamiento: el corpus original `iamaber/banglatok-training-corpus` (563.476 registros, con Wikipedia bengalí CC BY-SA 3.0/GFDL, Tatoeba CC BY 2.0 y BanglaTLit MIT), transcripciones de habla dialectal Ben-10 de Bengali.AI (12.171 registros, CC0 1.0), FeniVerse v1 del dialecto Feni (497 registros, CC BY 4.0), BD-Dialect v2 con los dialectos Chittagong, Noakhali, Sylhet, Rajshahi y Mymensingh (560 registros, CC BY 4.0), un dataset interno privado de transcripciones de habla bengalí (2.649 registros) y 4.656 frases banglish sintéticas generadas con OpenAI gpt-6-luna. El fichero de entrenamiento combinado no se publica por restricciones del dataset privado; su SHA-256 es `294c2c2688e844c79ba021244c9511bccd63fd3320f73649cde29912605c2604`. El preprocesado aplicó normalización NFC, filtros de calidad y privacidad, y deduplicación consciente de fugas contra todos los conjuntos de evaluación; el autor advierte que estos filtros son heurísticos y no eliminan PII por completo.
+El entrenamiento se realizó sobre 584.009 registros: 563.476 del corpus original `iamaber/banglatok-training-corpus` (Wikipedia en bengalí con CC BY-SA 3.0 / GFDL, Tatoeba con CC BY 2.0 y BanglaTLit con MIT), 12.171 transcripciones dialectales de Ben-10 (CC0 1.0), 497 del dialecto Feni (FeniVerse v1, CC BY 4.0), 560 de dialectos de Chittagong, Noakhali, Sylhet, Rajshahi y Mymensingh (BD-Dialect v2, CC BY 4.0), 2.649 transcripciones de voz internas privadas y 4.656 frases sintéticas de banglish generadas por OpenAI gpt-6-luna. El archivo combinado de entrenamiento no se publica por contener datos privados; su SHA-256 es `294c2c2688e844c79ba021244c9511bccd63fd3320f73649cde29912605c2604`. Se aplicaron filtros de calidad, privacidad y deduplicación con conciencia de fuga contra todos los conjuntos de evaluación.
 
 ## Capacidades
 
-- Tokenización sin pérdida de bengalí, inglés, banglish y texto code-mixed, con round trip exacto del 100% en los conjuntos evaluados.
-- Manejo de dialectos regionales bengalíes: Chittagong, Noakhali, Sylhet, Rajshahi, Mymensingh y Feni.
-- Fallback mediante tokens de byte UTF-8 para cualquier carácter fuera del vocabulario, sin tokens UNK.
-- Pre-tokenizador sensible a script, dígitos y puntuación, adecuado para texto con emojis y signos mezclados.
-- Compatibilidad de identificadores entre la implementación de Transformers y la librería nativa `banglatok` 0.6.0 o posterior.
-- Soporte de `return_tensors="pt"` a partir de banglatok 0.6.1.
-- No incluye capacidades de generación, razonamiento, tool calling ni agentes: es exclusivamente un tokenizador.
+- Tokenización y detokenización de texto en bengalí, inglés y banglish con ida y vuelta exacta del 100%.
+- Manejo de texto code-mixed (bengalí con inglés intercalado) y de dígitos y puntuación mediante el pre-tokenizador `unicode-v1`.
+- Cobertura de dialectos regionales de Bangladés (Chittagong, Noakhali, Sylhet, Rajshahi, Mymensingh, Feni).
+- Representación sin pérdida de caracteres no vistos mediante tokens de byte UTF-8.
+- Integración con la librería `transformers` mediante `AutoTokenizer` y con la librería nativa `banglatok` (versión 0.6.0 o posterior).
+- No dispone de capacidades de generación, razonamiento, visión, tool calling ni agentes, al no ser un modelo de lenguaje.
+- Compatible con endpoints de Hugging Face según las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Preprocesado de corpus bengalíes para entrenamiento de LLM: el tokenizador reduce el número de tokens por palabra a 1,340 frente a 3,588 de Qwen3 o 1,740 de XLM-R, lo que disminuye el coste computacional y aumenta la cantidad de texto que cabe en una ventana de contexto fija.
-- Sistemas de atención al cliente sobre reseñas de comercio electrónico banglish: el corpus de evaluación son reseñas code-mixed de BanglishRev, donde el tokenizador rinde mejor que alternativas multilingües, por lo que es adecuado para pipelines de análisis de opiniones y clasificación.
-- Procesamiento de habla dialectal transcrita: al haberse entrenado con Ben-10, FeniVerse y BD-Dialect, es apropiado para pipelines de ASR seguidos de NLP sobre dialectos del bengalí que los tokenizadores genéricos fragmentan en exceso.
-- Tokenización en producción de bajo coste: la implementación nativa alcanza 115,8 MB/s en un solo hilo de Apple M5 (10 núcleos) sobre 10.000 reseñas, lo que permite procesar grandes volúmenes en CPU sin GPU.
-- Integración en pipelines de Hugging Face Transformers: se carga con `AutoTokenizer.from_pretrained("iamaber/banglatok-bn-bpe-58k")` y encaja en flujos existentes de `datasets` y `tokenizers` sin cambios de infraestructura.
-- Normalización y deduplicación de corpus bengalíes: el round trip exacto y la ausencia de tokens UNK facilitan tareas de limpieza, comparación y filtrado de datasets.
-- Sustitución de tokenizadores multilingües en modelos bengalíes existentes: requiere reentrenar los embeddings del modelo, pero reduce la longitud de secuencia y puede ampliar la ventana efectiva.
+- Preprocesado de corpus bengalí para entrenamiento de modelos: el tokenizador reduce el número de tokens por palabra a 1,340 frente a 1,740 de XLM-R o 3,588 de Qwen3, lo que disminuye el coste de entrenamiento y la longitud efectiva de las secuencias en modelos de lenguaje entrenados desde cero.
+- Sistemas de recuperación de información y búsqueda semántica en bengalí: el modelo de embeddings asociado `iamaber/banglatok-embed-base` (107M parámetros, 427 MB) se entrenó nativamente sobre `bn-bpe-28k`, reduciendo los parámetros de embedding de 256M (XLM-R con vocabulario de 250k) a 21,3M.
+- Análisis de reseñas de comercio electrónico code-mixed: el tokenizador mantiene el 100% de ida y vuelta exacta sobre 10.000 reseñas de BanglishRev, con cero tokens UNK, lo que permite procesar reseñas que mezclan bengalí, inglés y banglish sin pérdida de información.
+- Procesamiento de transcripciones de voz dialectal: los datos de Ben-10 y los corpus dialectales permiten tokenizar habla regional con una reducción del 0,59% en tokens frente a la versión 0.5.0 en el conjunto de prueba de Ben-10 y del 10,97% en transcripciones privadas.
+- Tokenización de alta velocidad en producción: con 79,6 MB/s en llamadas individuales y 91,8 MB/s en lotes de 64 en un solo hilo de Apple M5, es adecuado para pipelines de ingesta de texto a gran escala donde el cuello de botella es el preprocesado.
+- Investigación en lingüística computacional del bengalí: la separación explícita de dialectos y la normalización NFC documentada facilitan estudios comparativos de variación dialectal y romanización.
+- Integración en aplicaciones web mediante el playground de navegador y la documentación publicada, útil para depurar segmentaciones antes de desplegar en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 10.000 reseñas BanglishRev no vistas, medidos con banglatok 0.6.0 el 2 de diciembre de 2026 en un hilo de Apple M5. La flecha ↓ indica que menor es mejor y ↑ que mayor es mejor.
+Los datos publicados corresponden a evaluaciones del tokenizador, no a benchmarks de modelos de lenguaje. La tabla siguiente muestra el cambio en el número de tokens frente a la versión anterior `0.5.0` de `bn-bpe-58k` (↓ menor es mejor):
 
-| Tokenizador | Vocab | Tokens/palabra ↓ | Round trip exacto ↑ | Textos con UNK ↓ | MB/s (llamada / lote 64) ↑ |
+| Evaluación | Cambio vs `0.5.0` ↓ |
+|---|---:|
+| Validación congelada, 14.779 textos | -2,80% |
+| Reseñas de producto BanglishRev no vistas, 10.000 | -2,23% |
+| Validación extra (Wikipedia EN/BN + Pralekha, 50.253 textos) | -5,84% |
+| Habla dialectal Ben-10 retenida, 259 registros | -0,59% |
+| Global Voices Bengali retenido, 1.403 registros | -4,66% |
+| Habla privada retenida, 47 registros | -10,97% |
+
+Medido con `banglatok` 0.6.0 el 2 de diciembre de 2026 en un hilo de Apple M5 sobre 10.000 reseñas BanglishRev de fuentes no vistas. La velocidad se expresa en MB/s para llamadas individuales / lotes de 64, mediana de cinco pasadas:
+
+| Tokenizador | Vocabulario | Tokens/palabra ↓ | Ida y vuelta exacta ↑ | Textos con UNK ↓ | MB/s ↑ |
 |---|---:|---:|---:|---:|---:|
-| **banglatok bn-bpe-58k** | 57.925 | **1,340** | **100,00%** | **0** | 79,6 / **91,8** |
-| banglatok bn-bpe-28k | 27.760 | 1,499 | 100,00% | 0 | **82,0** / 91,3 |
-| SentencePiece Unigram 58k | 57.925 | 1,410 | 100,00% | 0 | 44,0 / 41,0 |
-| SentencePiece BPE 58k | 57.925 | 1,407 | 100,00% | 0 | 17,7 / 17,4 |
-| SentencePiece Unigram 28k | 27.760 | 1,572 | 100,00% | 0 | 45,4 / 44,1 |
-| SentencePiece BPE 28k | 27.760 | 1,578 | 100,00% | 0 | 16,6 / 16,3 |
-| BNLP bn_spm | 50.000 | 1,825 | 80,14% | 1.932 | 40,4 / 39,3 |
-| tiktoken o200k_base (GPT-4o) | 200.019 | 1,780 | 100,00% | 0 | 37,1 / 12,6 |
-| BanglaBERT | 32.000 | 1,771 | 51,10% | 1.110 | 9,1 / 9,1 |
+| **banglatok `bn-bpe-58k`** | 57.925 | **1,340** | **100,00%** | **0** | 79,6 / **91,8** |
+| **banglatok `bn-bpe-28k`** | 27.760 | 1,499 | **100,00%** | **0** | **82,0** / 91,3 |
+| SentencePiece Unigram 58k, corpus original | 57.925 | 1,410 | 100,00% | 0 | 44,0 / 41,0 |
+| SentencePiece BPE 58k, corpus original | 57.925 | 1,407 | 100,00% | 0 | 17,7 / 17,4 |
+| SentencePiece Unigram 28k, corpus original | 27.760 | 1,572 | 100,00% | 0 | 45,4 / 44,1 |
+| SentencePiece BPE 28k, corpus original | 27.760 | 1,578 | 100,00% | 0 | 16,6 / 16,3 |
+| BNLP `bn_spm` (SentencePiece) | 50.000 | 1,825 | 80,14% | 1.932 | 40,4 / 39,3 |
+| tiktoken `o200k_base` (GPT-4o) | 200.019 | 1,780 | 100,00% | 0 | 37,1 / 12,6 |
+| BanglaBERT (csebuetnlp) | 32.000 | 1,771 | 51,10% | 1.110 | 9,1 / 9,1 |
 | MuRIL (Google) | 197.258 | 1,498 | 47,94% | 1.617 | 8,8 / 8,8 |
 | XLM-R / multilingual-E5 / BGE-M3 | 250.002 | 1,740 | 98,16% | 109 | 6,5 / 6,4 |
 | mBERT cased | 119.547 | 2,122 | 47,97% | 1.706 | 8,0 / 8,1 |
 | Qwen3 | 151.669 | 3,588 | 100,00% | 0 | 6,0 / 5,9 |
 
-Cambio en el recuento de tokens frente al `bn-bpe-58k` de la versión 0.5.0 (↓ mejor):
-
-| Evaluación | Cambio vs 0.5.0 ↓ |
-|---|---:|
-| Validación congelada, 14.779 textos | -2,80% |
-| Reseñas BanglishRev no vistas, 10.000 | -2,23% |
-| Validación extra (Wikipedia EN/BN + Pralekha, 50.253 textos) | -5,84% |
-| Habla dialectal Ben-10 retenida, 259 registros | -0,59% |
-| Global Voices bengalí retenido, 1.403 registros | -4,66% |
-| Habla privada retenida, 47 registros | -10,97% |
-
-En throughput de runtime con banglatok 0.6.1, que añade un shim C compilado `cp310-abi3` y offsets nativos, `bn-bpe-58k` alcanza 115,8 MB/s en un hilo de Apple M5 sobre las mismas 10.000 reseñas. El autor advierte que un recuento menor de tokens no implica mejor precisión downstream y que otros tokenizadores pueden usar menos tokens en textos concretos.
-
 ## Requisitos de hardware
 
-- No requiere GPU: es un tokenizador y se ejecuta en CPU.
-- VRAM estimada: 0 GB; el vocabulario y los merges ocupan unos pocos MB en memoria.
-- CPU: cualquier procesador moderno; la implementación nativa `banglatok` con shim C alcanza 115,8 MB/s en un hilo de Apple M5.
-- GPU: no aplica; no hay kernels de inferencia neuronal.
-- Cabe en cualquier entorno, incluidos dispositivos de bajos recursos y contenedores ligeros.
-- Opciones de despliegue: `transformers` (`AutoTokenizer`), librería nativa `banglatok` (con soporte `return_tensors="pt"` desde 0.6.1) y cualquier pipeline que consuma tokenizers de Hugging Face.
-- Latencia y throughput: 79,6 MB/s en llamadas individuales y 91,8 MB/s en lotes de 64 con banglatok 0.6.0; 115,8 MB/s con 0.6.1 en un hilo de Apple M5.
+- VRAM estimada para inferencia: no aplica; al ser un tokenizador, no requiere GPU ni memoria de acelerador. El procesamiento es CPU puro.
+- GPU recomendadas: no aplica; no hay aceleración por GPU documentada.
+- Cabe en cualquier equipo: el rendimiento medido en un solo hilo de Apple M5 (79,6 MB/s en llamadas individuales, 91,8 MB/s en lotes de 64) indica que un portátil convencional es suficiente.
+- Opciones de despliegue: `transformers` mediante `AutoTokenizer.from_pretrained`, librería nativa `banglatok` (versión 0.6.0 o posterior), y playground de navegador alojado en Hugging Face Spaces.
+- Latencia y throughput estimados: los valores de MB/s de la tabla de benchmarks son la única referencia publicada; no se documentan latencias por token ni métricas en GPU.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocab | Tokens/palabra ↓ | Round trip exacto ↑ | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| banglatok bn-bpe-58k | 57.925 | 1,340 | 100,00% | CC BY-SA 4.0 | Hugging Face y PyPI (`banglatok`) |
-| banglatok bn-bpe-28k | 27.760 | 1,499 | 100,00% | CC BY-SA 4.0 | Hugging Face y PyPI (`banglatok`) |
-| SentencePiece Unigram 58k (corpus original) | 57.925 | 1,410 | 100,00% | no disponible | no disponible |
-| tiktoken o200k_base (GPT-4o) | 200.019 | 1,780 | 100,00% | no disponible | repositorio de OpenAI |
-| XLM-R / multilingual-E5 / BGE-M3 | 250.002 | 1,740 | 98,16% | no disponible | Hugging Face |
-| BanglaBERT (csebuetnlp) | 32.000 | 1,771 | 51,10% | no disponible | Hugging Face |
+| Tokenizador | Vocabulario | Tokens/palabra ↓ | Ida y vuelta exacta ↑ | Textos con UNK ↓ | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| banglatok `bn-bpe-58k` | 57.925 | 1,340 | 100,00% | 0 | CC BY-SA 4.0 | Hugging Face y GitHub |
+| banglatok `bn-bpe-28k` | 27.760 | 1,499 | 100,00% | 0 | CC BY-SA 4.0 | Hugging Face y GitHub |
+| XLM-R / multilingual-E5 / BGE-M3 | 250.002 | 1,740 | 98,16% | 109 | MIT (XLM-R) | Hugging Face |
+| BanglaBERT (csebuetnlp) | 32.000 | 1,771 | 51,10% | 1.110 | No disponible en la información | Hugging Face |
+| MuRIL (Google) | 197.258 | 1,498 | 47,94% | 1.617 | Apache 2.0 (según información pública) | Hugging Face |
+| tiktoken `o200k_base` | 200.019 | 1,780 | 100,00% | 0 | MIT | Repositorio OpenAI |
+| Qwen3 | 151.669 | 3,588 | 100,00% | 0 | Apache 2.0 (según información pública) | Hugging Face |
 
-Frente a los tokenizadores multilingües de gran vocabulario, `bn-bpe-58k` consigue menos tokens por palabra con un vocabulario mucho menor, lo que reduce el tamaño de la matriz de embeddings en los modelos que lo adopten. Frente a los tokenizadores bengalíes específicos, la diferencia principal es el round trip exacto y la cobertura de dialectos y texto romanizado.
+La comparativa se limita a métricas de tokenización; no se dispone de comparativas de rendimiento en tareas downstream en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no responde a instrucciones; solo tokeniza.
-- Los identificadores de token no son compatibles con las versiones 0.5.0 y anteriores de banglatok; mezclar versiones produce secuencias incorrectas.
-- El fichero de entrenamiento combinado no se publica por incluir un dataset privado, lo que limita la reproducibilidad exacta del vocabulario.
-- Los filtros de calidad y privacidad son heurísticos y no eliminan PII por completo.
-- La licencia CC BY-SA 4.0 impone atribución y compartir-al-igual: los derivados del tokenizador deben distribuirse bajo la misma licencia, lo que puede condicionar su uso comercial en productos propietarios.
-- El rendimiento se midió principalmente sobre reseñas banglish y corpus bengalíes; no hay datos de benchmarks downstream que demuestren mejor precisión en tareas finales.
-- El autor advierte que un menor recuento de tokens no garantiza mejor precisión y que otros tokenizadores pueden usar menos tokens en textos concretos.
-- La cobertura de dialectos se limita a los incluidos en el entrenamiento (Chittagong, Noakhali, Sylhet, Rajshahi, Mymensingh y Feni); otros dialectos pueden tokenizarse de forma menos eficiente.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es todavía inexistente.
+- No es un modelo de lenguaje: no genera texto, no razona y no tiene capacidades de visión, audio ni tool calling. Solo tokeniza.
+- Los filtros de calidad y privacidad aplicados al corpus son heurísticos y no constituyen una eliminación completa de datos personales identificables.
+- El archivo combinado de entrenamiento no se publica porque contiene un conjunto interno privado; solo se publica su hash SHA-256, lo que limita la reproducibilidad exacta del entrenamiento.
+- La licencia CC BY-SA 4.0 impone atribución y compartir-al-igual: los trabajos derivados deben distribuirse bajo la misma licencia, lo que puede ser restrictivo para uso comercial propietario.
+- Los IDs de token de la versión 0.6.0 y posteriores no son compatibles con los de la versión 0.5.0 y anteriores; mezclar versiones produce tokenizaciones distintas.
+- La normalización a NFC con colapso de espacios puede alterar textos donde los espacios múltiples o la forma Unicode sean significativos.
+- `transformers` añade `<s>` y `</s>` por defecto mientras que `banglatok.encode()` no lo hace; esta diferencia debe gestionarse explícitamente en pipelines que mezclen ambas librerías.
+- El soporte se centra en bengalí, inglés y banglish; el rendimiento en otros idiomas o en variantes no cubiertas por el corpus no está documentado.
+- Los resultados de benchmarks se midieron en un único hilo de Apple M5; el rendimiento en otras arquitecturas de CPU no está publicado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/iamaber/banglatok-bn-bpe-58k
+- Repositorio en Hugging Face: https://huggingface.co/iamaber/banglatok-bn-bpe-58k
+- Repositorio GitHub del proyecto: https://github.com/iamaber/banglatok
+- Modelo de embeddings asociado: https://huggingface.co/iamaber/banglatok-embed-base
+- Repositorio GitHub del modelo de embeddings: https://github.com/iamaber/banglatok-embed
+- Playground de tokenizador en navegador: https://huggingface.co/spaces/iamaber/banglatok-playground
 - Documentación del proyecto: https://iamaber.github.io/banglatok/
-- Artículo de lanzamiento: https://iamaber.github.io/banglatok/articles/fast-lossless-bangla-tokenizer/
-- Dataset de entrenamiento original: https://huggingface.co/datasets/iamaber/banglatok-training-corpus
-- Ben-10 (Bengali.AI): https://huggingface.co/datasets/bengaliAI/Ben-10
-- BanglishRev (evaluación): https://huggingface.co/datasets/BanglishRev/bangla-english-and-code-mixed-ecommerce-review-dataset
-- FeniVerse v1: doi:10.17632/25r923frfj.1
-- BD-Dialect v2: doi:10.17632/k769s4vk5z.2
+- Artículo explicativo: https://iamaber.github.io/banglatok/articles/fast-lossless-bangla-tokenizer/
+- Corpus de entrenamiento: https://huggingface.co/datasets/iamaber/banglatok-training-corpus
+- Dataset Ben-10: https://huggingface.co/datasets/bengaliAI/Ben-10
+- Dataset BanglishRev: https://huggingface.co/datasets/BanglishRev/bangla-english-and-code-mixed-ecommerce-review-dataset

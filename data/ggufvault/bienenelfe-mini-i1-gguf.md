@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Bienenelfe-Mini-i1-GGUF es una colección de cuantizaciones GGUF del modelo Aleph-Alpha/Bienenelfe-Mini, publicada por el usuario ggufvault bajo el perfil de cuantización "i1" (basado en matrices de importancia, imatrix). El modelo base es un transformer de tipo causal LM con arquitectura Bienenelfe1ForCausalLM, 11.924.513.024 parámetros y una ventana de contexto de 262.144 tokens, orientado a generación de texto conversacional en alemán e inglés.
+Bienenelfe-Mini-i1-GGUF es la edicion cuantizada en formato GGUF del modelo Aleph-Alpha/Bienenelfe-Mini, publicada por el usuario ggufvault. Se trata de un modelo de generacion de texto de arquitectura MoE (Mixture of Experts) con 11.924.513.024 parametros totales y una ventana de contexto maxima de 262.144 tokens, disenado para despliegue local en entornos como llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-La relevancia de esta publicación radica en que permite ejecutar un modelo de casi 12.000 millones de parámetros en hardware local mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI, con cuantizaciones compactas no lineales (IQ4_NL, IQ4_XS, IQ3_M) que reducen el peso manteniendo protección Q8_0 en tensores de salida y embeddings. El repositorio ocupa 22,8 GB e incluye plantilla de chat ChatML compatible con razonamiento y tool calling.
+La relevancia de esta ficha radica en que ofrece cuantizaciones no lineales compactas (IQ4_NL, IQ4_XS e IQ3_M) generadas con llama.cpp mediante calibracion iMatrix, lo que permite reducir el peso del modelo manteniendo la calidad de los tensores criticos (salida y embeddings protegidos en Q8_0). El modelo base esta orientado a conversacion y soporta etiquetas think, tool calling y un template ChatML compatible con Qwen.
 
-La licencia Apache 2.0 y la disponibilidad de pesos en formato GGUF hacen de este paquete una opción práctica para despliegue on-premise de un modelo conversacional multilingüe (de/en) con contexto muy largo, sin depender de APIs externas.
+La licencia Apache 2.0 y el soporte para aleman e ingles lo hacen util para aplicaciones multilingues en esos idiomas, aunque no se dispone de informacion detallada sobre el entrenamiento, los parametros activos del MoE ni resultados de benchmarks en la informacion proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Bienenelfe1ForCausalLM (transformer causal, etiquetado como MoE en los tags) |
-| Parámetros totales | 11.924.513.024 (11,92B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantización | IQ4_NL, IQ4_XS, IQ3_M (perfil i1 con protección Q8_0 en output/embedding) |
-| Idiomas soportados | alemán (de), inglés (en) |
+| Arquitectura | Bienenelfe1ForCausalLM (MoE) |
+| Parametros totales | 11.924.513.024 (11,92 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix); Q8_0, Q6_K, Q5_K_M, Q4_K_M en repo separado |
+| Idiomas soportados | aleman (de), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (destinado a llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Aleph-Alpha/Bienenelfe-Mini emplea una arquitectura transformer causal denominada Bienenelfe1ForCausalLM. Los metadatos de la publicación incluyen la etiqueta `moe`, aunque no se detalla en la información disponible el número de expertos ni los parámetros activos por token, por lo que no es posible confirmar la configuración exacta de mezcla de expertos ni su ratio de activación. La ventana de contexto alcanza 262.144 tokens, lo que sitúa al modelo en la categoría de contexto largo.
+El modelo base emplea la arquitectura `Bienenelfe1ForCausalLM`, identificada en los metadatos como MoE (Mixture of Experts). Los parametros totales ascienden a 11,92 B, aunque no se especifica en la informacion disponible cuantos parametros se activan por token ni el numero de expertos. La ventana de contexto maxima es de 262.144 tokens, lo que permite manejar conversaciones y documentos muy extensos.
 
-Esta publicación concreta no es un modelo entrenado desde cero, sino una cuantización del modelo base realizada por ggufvault con llama.cpp. El proceso de calibración emplea el corpus `bartowski_v6` (GGUFVault v6 Hybrid, que combina chat, tool calling, código y cadena de pensamiento), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. La calibración se ejecutó con `--chunks 40` y `--chunk 512`, es decir, unos 20.480 tokens de calibración. El perfil aplica protección de tensores `sota_protect` con Q8_0 en las capas de salida y embeddings. Los parámetros de muestreo por defecto del modelo base son `temperature=1.0`, `top_p=0.99`, `top_k=128` y `min_p=0.0`.
+Las cuantizaciones i1-GGUF se han generado con llama.cpp aplicando calibracion iMatrix sobre el corpus `bartowski_v6`, una mezcla hibrida de chat, tool calling, codigo y chain-of-thought. La composicion del dataset de calibracion incluye `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con parametros de paso `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). Los tensores de salida y embeddings se protegen en Q8_0 para preservar la calidad. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion completa del dataset original ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla ChatML (compatible con Qwen y con razonamiento).
-- Modo de razonamiento configurable mediante `reasoning_effort` (valores `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) o el flag `enable_thinking`, que ajusta la instrucción de sistema para pensar más o menos antes de responder.
-- Soporte de tool calling / function calling mediante bloques `<tool_call>` con argumentos en JSON, integrados en la plantilla Jinja2 del tokenizador.
-- Capacidad de agentes y razonamiento multi-paso, gracias a la combinación de tool calling y modo de razonamiento.
-- Multilingüismo limitado a alemán e inglés.
-- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones prolongadas.
-- Compatible con endpoints y runtimes de inferencia local (llama.cpp, Ollama, LM Studio, Jan, Open WebUI) y con vLLM según los tags.
+- Generacion de texto conversacional en aleman e ingles.
+- Razonamiento con modo thinking configurable mediante `reasoning_effort` (minimal, low, medium, high, xhigh, max) o desactivable con `enable_thinking=false`.
+- Soporte de tool calling y function calling mediante el formato `<tool_call>` y el bloque `<tools>` en el prompt.
+- Compatibilidad con agentes y razonamiento multi-paso gracias a la ventana de contexto de 262.144 tokens.
+- Capacidades multilingues limitadas a aleman e ingles.
+- Compatibilidad con el template ChatML de Qwen (etiquetas `<|im_start|>` y `<|im_end|>`).
+- No se documentan capacidades de vision, audio ni generacion de imagenes en la informacion disponible.
 
 ## Casos de uso
 
-- Atención al cliente automatizada en alemán e inglés: el modelo gestiona conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite mantener historial extenso y documentos de referencia en la misma ventana sin truncar.
-- Asistentes con tool calling en producción: la plantilla ChatML incluye soporte nativo de bloques `<tool_call>` con JSON, lo que facilita integrar el modelo en pipelines que consultan APIs, bases de datos o servicios internos.
-- Análisis de documentos largos: con 256K de contexto, el modelo puede resumir, extraer información o responder preguntas sobre contratos, informes o código extenso en una sola pasada.
-- Despliegue on-premise con requisitos de privacidad: al distribuirse como GGUF bajo Apache 2.0, se puede ejecutar en servidores propios con llama.cpp u Ollama sin enviar datos a terceros.
-- Generación de código asistida: la calibración incluye `python_code_instructions_18k_alpaca` y el modelo soporta razonamiento, lo que lo hace utilizable en asistentes de programación locales con modo de pensamiento activado.
-- Razonamiento matemático con cadena de pensamiento: la calibración incorpora `gsm8k` y el modo `reasoning_effort` permite ajustar la profundidad del razonamiento según la tarea.
-- Chatbots integrados en entornos de escritorio: compatible con LM Studio, Jan y Open WebUI, permite distribuir un asistente local a usuarios finales sin infraestructura de GPU dedicada.
-- Evaluación comparativa de cuantizaciones: al ofrecer IQ4_NL, IQ4_XS e IQ3_M junto a los K-quants estándar en otro repositorio, sirve para medir el impacto de la cuantización en calidad y velocidad.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 262.144 tokens de ventana, manteniendo el historial completo de la interaccion sin truncar.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para generar parches, explicar errores o invocar herramientas externas mediante el formato `<tool_call>`.
+- Asistentes locales en escritorio: al estar disponible en GGUF cuantizado (IQ4_NL, IQ4_XS, IQ3_M), puede ejecutarse en Ollama, LM Studio o Jan en equipos de consumo, ofreciendo un asistente conversacional privado sin dependencia de la nube.
+- Analisis de documentos extensos en aleman o ingles: la ventana de 262.144 tokens permite resumir, extraer informacion o responder preguntas sobre contratos, informes o manuales tecnicos completos.
+- Razonamiento matematico asistido: el modo thinking configurable permite ajustar el esfuerzo de razonamiento segun la complejidad del problema, desde respuestas directas hasta cadenas de razonamiento detalladas.
+- Agentes autonomos multi-paso: la combinacion de tool calling, contexto largo y modo thinking lo hace adecuado para tareas que requieren planificacion y ejecucion de acciones encadenadas.
+- Despliegue en entornos con recursos limitados: las cuantizaciones IQ3_M e IQ4_XS reducen el peso del modelo para servidores con VRAM moderada, manteniendo la proteccion de tensores criticos en Q8_0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; como referencia, un modelo de 11,92B en GGUF IQ4 ronda los 6-7 GB de pesos, y en IQ3_M algo menos, a lo que hay que sumar la caché KV para contexto largo (que puede crecer notablemente con 256K tokens).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; por tamaño de pesos, las cuantizaciones IQ4 e IQ3 son candidatas a caber en GPUs de consumo con 8-12 GB de VRAM, pero el contexto largo puede exceder esa memoria.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; los tags también mencionan vLLM.
+- VRAM estimada para inferencia: no disponible de forma explicita; el tamano del repositorio es de 22,8 GB e incluye varias cuantizaciones. Como referencia orientativa, un modelo de 11,92 B en IQ4 ronda los 6-7 GB de pesos, aunque este dato no esta confirmado en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; las cuantizaciones IQ3_M e IQ4_XS estan disenadas para reducir el peso y facilitar el despliegue local, pero no se especifican modelos de GPU concretos.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (segun los tags del repositorio).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, el propio repositorio enlaza una versión alternativa con K-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en ggufvault/Bienenelfe-Mini-GGUF, que comparte modelo base y licencia pero difiere en el método de cuantización.
+No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables en la informacion proporcionada. La unica referencia disponible es el modelo base Aleph-Alpha/Bienenelfe-Mini, del que esta ficha es una cuantizacion GGUF, y el repositorio hermano ggufvault/Bienenelfe-Mini-GGUF con cuantizaciones estaticas K-Quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M).
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|
-| Bienenelfe-Mini-i1-GGUF | 11,92B | 262.144 | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) |
-| Bienenelfe-Mini-GGUF (K-quants) | 11,92B | 262.144 | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
-| Aleph-Alpha/Bienenelfe-Mini (base) | 11,92B | 262.144 | Apache 2.0 | Pesos originales (transformers) |
+| ggufvault/Bienenelfe-Mini-i1-GGUF | 11,92 B | 262.144 | Apache 2.0 | GGUF (IQ*) |
+| ggufvault/Bienenelfe-Mini-GGUF | 11,92 B | 262.144 | Apache 2.0 | GGUF (K-Quants) |
+| Aleph-Alpha/Bienenelfe-Mini | 11,92 B | 262.144 | Apache 2.0 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a alemán e inglés; no hay soporte declarado para español ni otros idiomas.
-- Al ser una cuantización IQ3_M/IQ4, existe pérdida de calidad respecto al modelo base en tareas sensibles a precisión numérica o razonamiento complejo; conviene validar en el caso de uso concreto.
-- La etiqueta `moe` sugiere mezcla de expertos, pero no se detalla la configuración de activación, lo que dificulta estimar coste real por token.
-- Riesgo de alucinación inherente a modelos de lenguaje; no se documentan mecanismos específicos de mitigación en la información disponible.
-- El contexto de 262.144 tokens es nominal; el rendimiento efectivo en ventanas muy largas no está verificado con benchmarks publicados.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y esta cuantización deben citarse conforme a la licencia.
-- El repositorio tiene 0 likes y fue creado en diciembre de 2026; la madurez y el soporte de la comunidad no están contrastados.
-- La plantilla de chat usa etiquetas de razonamiento y bloques `<tool_call>`; los clientes deben respetar el formato ChatML y los tokens de parada `<|im_end|>` y `<|im_start|>`.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica; como cualquier modelo generativo, puede producir contenido incorrecto.
+- Limitaciones de idioma: solo se declaran aleman e ingles; el rendimiento en otros idiomas no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base Aleph-Alpha/Bienenelfe-Mini.
+- Caveats para produccion: los parametros de muestreo por defecto (`temperature=1.0`, `top_p=0.99`, `top_k=128`, `min_p=0.0`) pueden no ser optimos para todas las tareas y conviene ajustarlos.
+- Las cuantizaciones IQ3_M e IQ4_XS introducen perdida de precision; para tareas sensibles se recomienda evaluar IQ4_NL o las K-Quants del repositorio separado.
+- No se dispone de informacion sobre parametros activos del MoE, lo que dificulta estimar el coste computacional real por token.
+- El template ChatML y el formato de tool calling son especificos del modelo; integrarlos en frameworks externos requiere adaptacion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ggufvault/Bienenelfe-Mini-i1-GGUF
 - Modelo base: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini
-- Versión K-quants: https://huggingface.co/ggufvault/Bienenelfe-Mini-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Repositorio de cuantizaciones K-Quants: https://huggingface.co/ggufvault/Bienenelfe-Mini-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

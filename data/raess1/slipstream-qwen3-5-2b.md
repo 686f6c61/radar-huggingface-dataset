@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Slipstream-Qwen3.5-2B es un paquete de pesos del modelo Qwen3.5-2B, desarrollado por el usuario raess1, reencodeado en el formato propietario que consume Slipstream, un motor de inferencia escrito directamente contra la GPU con kernels CUDA y sin framework en la ruta crítica. No se trata de un modelo nuevo ni de un fine-tune: es el mismo Qwen3.5-2B, pero cuantizado a 3,5 bits por peso mediante codificación trellis y almacenado en el orden exacto en que un paso de decodificación lo lee, de modo que cada stream se recorre una sola vez por token.
+Slipstream-Qwen3.5-2B es un paquete de pesos cuantizados del modelo Qwen/Qwen3.5-2B, publicado por el usuario raess1, destinado exclusivamente al motor de inferencia Slipstream, un runtime escrito directamente en CUDA sin framework intermedio. No es un modelo nuevo ni un fine-tune: es una recodificación de los pesos del modelo base de Qwen en un formato propietario optimizado para lectura secuencial en GPU durante la decodificación autorregresiva.
 
-El problema que aborda es el de la eficiencia de memoria y ancho de banda en inferencia: el pack principal de matrices trellis ocupa 828 MB, frente a los 945 MB que ocuparían 4 bits de la misma codificación, y el conjunto completo de archivos ronda los 2,1 GB. Según la model card, medido sobre 288 posiciones de sus propias continuaciones greedy, el pack s3p5h presenta una divergencia KL de 0,0485 (mediana 0,0253) y coincide con el siguiente token del modelo en float el 91,3 % de las veces, frente al 0,0769 y 89,6 % de la cuantización MLX de 4 bits de la que deriva.
+El formato emplea matrices con codificación trellis a 3,5 bits por peso, almacenadas en orden transpuesto y en la secuencia en que las lee un paso de decodificación, de modo que los hilos de un warp acceden a direcciones contiguas y el flujo completo se lee una sola vez por token. El paquete ocupa 2,1 GB en el repositorio e incluye además una cabeza de borrador (draft head) para decodificación especulativa de dos tokens por pasada y copias gruesas opcionales de la capa de salida a 2 y 1 bit por peso.
 
-Es relevante ahora porque demuestra una vía alternativa a los formatos estándar (GGUF, safetensors, MLX): un formato empaquetado a medida para un motor concreto, con verificación bit a bit mediante SHA-256 y una promesa de reproducibilidad en cualquier tarjeta que ejecute los mismos kernels. La contrapartida es que estos pesos no son cargables por transformers, MLX, llama.cpp ni ningún otro runtime, y que el motor que los lee no está cubierto por la licencia Apache 2.0.
+Su relevancia es acotada pero técnica: demuestra que una cuantización trellis de 3,5 bits puede superar en fidelidad a una cuantización MLX de 4 bits del mismo modelo original (KL de 0,0970 frente a 0,1783 sobre 5.120 posiciones held-out), reduciendo además el peso en disco. La contrapartida es que los pesos no son cargables por transformers, MLX, llama.cpp ni ningún otro runtime distinto de Slipstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3.5-2B); pesos reencodeados en formato Slipstream con matrices trellis-coded |
-| Parametros totales | 2B (modelo base Qwen3.5-2B) |
-| Parametros activos | no disponible (no es MoE según la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Trellis-coded a 3,5 bits por peso (pack principal); copia 4-bit de todas las matrices en weights.bin; cabezal de salida opcional a 2 bits y a 1 bit por peso |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos); el motor Slipstream no está cubierto por esta licencia |
-| Formato de pesos | Formato propietario Slipstream: weights.bin, q-s3p5h.bin, tok.bin, chead-4.bin, chead-2.bin, mtp.bin (no compatible con safetensors, GGUF ni MLX) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-2B); no se detalla en la informacion disponible |
+| Parametros totales | No disponible de forma explicita; el nombre del modelo indica 2B |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1.024 tokens por defecto en el motor; el contexto mayor incrementa el coste de la cache de atencion |
+| Tipos de cuantizacion | Trellis a 3,5 bits por peso (matrices principales); copia 4-bit de matrices en `weights.bin`; cabeza de salida opcional a 2 bits y a 1 bit |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Formato propietario Slipstream (`weights.bin`, `q-s3p5h.bin`, `tok.bin`, `chead-4.bin`, `chead-2.bin`, `mtp.bin`); no compatible con safetensors, GGUF ni MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.5-2B, un transformer de 2B parámetros entrenado por el equipo de Qwen. Este repositorio no entrena ni afina nada: parte de una cuantización MLX de 4 bits del modelo original y la reencodea al formato Slipstream. La innovación técnica está en la codificación: las matrices se codifican con trellis a 3,5 bits por peso, se almacenan transpuestas y en el orden en que las lee un paso de decodificación, de forma que los hilos de un warp leen direcciones adyacentes y el stream completo se recorre exactamente una vez por token.
+El modelo subyacente es Qwen/Qwen3.5-2B, un transformer de aproximadamente 2.000 millones de parametros publicado por Qwen con licencia Apache 2.0. La model card de este paquete no describe la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion ni datos de entrenamiento), por lo que esos datos no estan disponibles en la informacion proporcionada.
 
-La codificación no usa datos de calibración para la búsqueda trellis; las escalas se ajustan por grupo de columnas rotadas. El pack incluye además un cabezal draft (mtp.bin, 34 MB) para decodificación especulativa de dos tokens por pasada, y copias gruesas opcionales del cabezal de salida a 2 y 1 bit por peso. El motor exige instrucciones Ampere (mma.m16n8k32 para matrices cuantizadas, mma.m16n8k16.bf16 para atención) y 96 KB de memoria compartida por bloque, por lo que requiere sm_80 o superior; Turing (sm_75) no puede compilarlo.
+La innovacion del paquete reside en el formato de pesos, no en el entrenamiento. Las matrices de `q-s3p5h.bin` (incluida la capa de salida) se codifican mediante una busqueda trellis a 3,5 bits por peso realizada directamente sobre el modelo original en coma flotante, sin datos de calibracion: las escalas se ajustan por grupo de columnas rotadas. La tabla de embeddings y las normas provienen del checkpoint MLX de 4 bits del mismo modelo (embeddings en 0,29 GB, normas en bf16), lo que permite una comparacion limpia entre formatos al compartir ambos la misma tabla de embeddings. El paquete incluye tambien `mtp.bin`, una cabeza de borrador para decodificacion especulativa de dos tokens por pasada, y copias gruesas opcionales de la capa de salida a 2 y 1 bit por peso.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados de Qwen3.5-2B; las capacidades concretas del modelo base no se detallan en la información disponible.
-- Decodificación especulativa opcional de dos tokens por pasada mediante el cabezal draft incluido (mtp.bin).
-- Cabezal de salida con versiones de precisión reducida (2 y 1 bit por peso) para ajustar el equilibrio entre velocidad y calidad.
-- Inferencia servida vía servidor HTTP propio del motor, con tablas de tokenizer empaquetadas en tok.bin.
-- Verificación de corrección bit a bit: la salida de bench/portable-check.txt debe dar 42 filas de 248.320 float32 con SHA-256 FBA0FC301283F65516A712893784F23C2EB357487EAA5DFDB0C84CC5034BBA5D.
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
+- Generacion de texto autorregresiva mediante el motor Slipstream, con decodificacion especulativa opcional de dos tokens por pasada gracias a la cabeza de borrador `mtp.bin`.
+- Inferencia en GPU con kernels CUDA propios (`mma.m16n8k32` para matrices cuantizadas y `mma.m16n8k16.bf16` para atencion), un grafo CUDA por paso de decodificacion.
+- Servidor HTTP incluido en el motor, con tablas de tokenizador en `tok.bin`.
+- Multiples streams concurrentes de inferencia (el coste de memoria crece con el numero de streams y la longitud de contexto).
+- Capacidades de razonamiento, codigo, matematicas o tool calling: no disponibles en la informacion proporcionada; dependen del modelo base Qwen3.5-2B, cuyas capacidades no se detallan en esta model card.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Despliegue de inferencia de baja latencia en GPU Ampere o superior: el formato está diseñado para que cada token recorra el stream una sola vez, lo que lo hace adecuado para servicios donde el ancho de banda de memoria es el cuello de botella y se busca minimizar el tráfico por paso de decodificación.
-- Investigación sobre formatos de cuantización: el repositorio documenta en bench/results/ todo lo probado y rechazado, incluidas las métricas de divergencia KL y acuerdo de siguiente token, lo que lo convierte en material de referencia para estudiar codificación trellis aplicada a pesos de LLM.
-- Validación de portabilidad entre tarjetas: el check bit a bit con SHA-256 permite verificar que una GPU nueva (dentro de sm_80 o superior) computa exactamente lo mismo que la tarjeta de referencia antes de desplegar en producción.
-- Evaluación de decodificación especulativa: el cabezal draft de 34 MB permite experimentar con dos tokens por pasada en un modelo de 2B, un escenario controlado para medir la ganancia de throughput frente a la decodificación estándar.
-- Prototipado de motores de inferencia propios: al no depender de transformers ni de llama.cpp, sirve como caso de estudio de un motor CUDA minimalista con un grafo CUDA por paso de decodificación.
-- Ajuste de precisión del cabezal de salida: las copias a 2 y 1 bit por peso permiten medir el impacto en calidad de reducir la capa de salida, útil para decidir dónde recortar memoria en despliegues con VRAM limitada.
+- Inferencia de baja latencia en GPU de gama consumer: el paquete cabe en 1,89 GB de VRAM medidos con un stream y contexto de 1.024 tokens, lo que permite desplegar un modelo de 2B en tarjetas con 4 GB o mas, siempre que sean Ampere (sm_80) o posteriores.
+- Servicio HTTP local de generacion de texto: el motor incluye un servidor HTTP y las tablas de tokenizador (`tok.bin`), por lo que puede exponerse como endpoint de completado en una maquina con GPU Ampere sin dependencias de Python ni de frameworks de inferencia.
+- Evaluacion de tecnicas de cuantizacion: el paquete sirve como referencia reproducible para comparar cuantizacion trellis a 3,5 bits frente a cuantizacion MLX de 4 bits, con metricas de divergencia KL y acuerdo top-1 documentadas sobre un conjunto held-out de 5.120 posiciones.
+- Decodificacion especulativa en produccion: la cabeza de borrador `mtp.bin` (34 MB) permite generar dos tokens por pasada, reduciendo el numero de lecturas completas del flujo de pesos por token generado.
+- Verificacion de portabilidad entre GPUs: el repositorio incluye `bench/portable-check.txt`, una comprobacion bit-exacta (SHA-256 de 42 filas de 248.320 float32) que permite validar que una GPU distinta ejecuta los mismos kernels con resultados identicos.
+- Investigacion sobre formatos de pesos orientados a hardware: el codigo del motor y el script `engine/pack.py` permiten estudiar el diseno de formatos transposed y trellis-coded para maximizar el ancho de banda efectivo en decodificacion.
+- Despliegue en entornos con restricciones de memoria: las copias opcionales de la capa de salida a 2 bits (128 MB) y 1 bit (65 MB) permiten reducir aun mas la huella cuando la precision de la capa final no es critica.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Sí incluye métricas de fidelidad de la cuantización frente al modelo en float, medidas sobre 288 posiciones de sus propias continuaciones greedy:
+Los unicos datos de calidad publicados comparan el paquete `s3p5h` frente a la cuantizacion MLX de 4 bits del mismo modelo original, medidos sobre 5.120 posiciones de texto no vistas por ninguno de los dos paquetes (160 documentos):
 
-| Metrica | s3p5h (este pack) | MLX 4-bit (origen) |
-|---|---|---|
-| Divergencia KL | 0,0485 | 0,0769 |
-| Divergencia KL (mediana) | 0,0253 | no disponible |
-| Acuerdo con siguiente token del modelo float | 91,3 % | 89,6 % |
-| Tamano de las matrices cuantizadas | 828 MB | 945 MB (a 4 bits de la misma codificación) |
+| Metrica | Slipstream s3p5h (3,5 bits) | MLX 4-bit | Diferencia |
+|---|---|---|---|
+| Divergencia KL frente al original float | 0,0970 | 0,1783 | 0,0813 +- 0,0073 (11 errores estandar) |
+| Acuerdo top-1 con el siguiente token del float | 86,0 % | 81,3 % | 4,7 puntos |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+Una version anterior de la model card citaba 0,0485 frente a 0,0769 y 91,3 % frente a 89,6 %, pero esas cifras provenian de 288 posiciones de continuaciones greedy del propio modelo, el conjunto sobre el que se seleccionaron las variantes del formato, y el autor las sustituye por la medicion held-out anterior.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo completo ocupa 2,1 GB; el pack mínimo necesario para inferencia incluye weights.bin (1,06 GB) y q-s3p5h.bin (828 MB), más tok.bin (6 MB). Los archivos opcionales (chead-4.bin 128 MB, chead-2.bin 65 MB, mtp.bin 34 MB) se suman si se usan.
-- GPU: requiere sm_80 o superior (Ampere en adelante). Turing (sm_75) no puede compilar el motor. La compilación de ejemplo usa -arch=sm_86.
-- Memoria compartida: el motor solicita 96 KB por bloque, un requisito a verificar en la tarjeta objetivo.
-- Cabe en GPU de consumo: sí, por tamaño de pesos, en cualquier tarjeta Ampere o superior con al menos ~2 GB de VRAM libre para el pack completo; la compilación debe apuntar a la arquitectura correcta.
-- Opciones de despliegue: exclusivamente el motor Slipstream (github.com/robinandreeklund-collab/Slipstreams), compilado con nvcc -O3 -std=c++17. No es compatible con vLLM, llama.cpp, Ollama, TGI, transformers ni MLX.
-- Latencia y throughput: no disponibles en la información proporcionada; el repositorio incluye RUNNING-ON-ANOTHER-CARD.md con instrucciones para medir y ajustar parámetros en una tarjeta distinta a la de referencia.
+- VRAM estimada: 1,89 GB medidos con un stream y contexto de 1.024 tokens (commit `2f47215` en adelante). Compilaciones anteriores requieren 0,72 GB adicionales (copia 4-bit de las matrices reemplazadas) o 56 MB adicionales (buffers por capa no liberados).
+- Arquitectura de GPU: Ampere (sm_80) o posterior obligatoriamente; Turing (sm_75) no puede compilar el motor porque usa instrucciones `mma.m16n8k32` y solicita 96 KB de memoria compartida por bloque.
+- GPU recomendadas: no se especifica un modelo concreto en la informacion disponible; el repositorio incluye `RUNNING-ON-ANOTHER-CARD.md` con instrucciones para tarjetas distintas de la usada para las mediciones.
+- Cabe en GPU consumer: si, en cualquier tarjeta Ampere o posterior con al menos 2 GB de VRAM libre para un stream a 1.024 tokens; el consumo crece con el numero de streams y la longitud de contexto por el crecimiento de la cache de atencion.
+- Opciones de despliegue: exclusivamente el motor Slipstream (repositorio `github.com/robinandreeklund-collab/Slipstreams`), compilado con `nvcc -O3 -std=c++17 -arch=sm_86`. No es compatible con vLLM, llama.cpp, Ollama, TGI, transformers ni MLX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Compatibilidad de runtime |
+| Modelo | Parametros | Contexto | Formato | Licencia | Compatibilidad |
 |---|---|---|---|---|---|
-| Slipstream-Qwen3.5-2B | 2B | no disponible | Trellis 3,5 bits | Apache 2.0 (pesos) | Solo motor Slipstream |
-| Qwen/Qwen3.5-2B (original) | 2B | no disponible | Float / bf16 | Apache 2.0 | transformers, vLLM, TGI, etc. |
-| Cuantizacion MLX 4-bit de Qwen3.5-2B (origen de este pack) | 2B | no disponible | 4 bits | Apache 2.0 | MLX |
+| Slipstream-Qwen3.5-2B (s3p5h) | ~2B | 1.024 tokens (por defecto) | Slipstream propietario, 3,5 bits trellis | Apache 2.0 | Solo motor Slipstream, sm_80+ |
+| Qwen/Qwen3.5-2B (original float) | ~2B | No disponible | Safetensors (float) | Apache 2.0 | transformers, vLLM, etc. |
+| Qwen3.5-2B MLX 4-bit | ~2B | No disponible | MLX 4-bit | Apache 2.0 | MLX (Apple Silicon) |
 
-La comparación relevante es de formato y fidelidad, no de capacidad: este pack ofrece 828 MB frente a 945 MB del MLX 4-bit del que deriva, con menor divergencia KL (0,0485 frente a 0,0769) y mayor acuerdo de siguiente token (91,3 % frente a 89,6 %), a cambio de quedar atado a un único motor sin licencia de uso concedida.
+La ventaja medida del paquete Slipstream frente a la cuantizacion MLX 4-bit es de 0,0813 puntos menos de divergencia KL y 4,7 puntos mas de acuerdo top-1, con menor tamano en disco (828 MB de matrices trellis frente a los pesos 4-bit equivalentes). La desventaja es la ausencia total de portabilidad: solo funciona con el motor Slipstream y solo en GPU Ampere o posterior.
 
 ## Limitaciones y advertencias
 
-- Los pesos no son cargables por transformers, MLX, llama.cpp ni ningún otro runtime; solo funcionan con el motor Slipstream.
-- El motor Slipstream no está cubierto por la licencia Apache 2.0 de los pesos: la model card indica que se publica para lectura y que no se concede licencia sobre él, lo que impide su uso comercial o de producción sin autorización del autor.
-- Requiere sm_80 o superior; no funciona en Turing ni en arquitecturas anteriores.
-- La licencia Apache 2.0 cubre los pesos derivados de Qwen3.5-2B, pero el uso comercial queda condicionado por la licencia del motor, no por la de los pesos.
-- La fidelidad medida (91,3 % de acuerdo de siguiente token) implica que aproximadamente 1 de cada 11 tokens difiere del modelo en float; en tareas sensibles a la precisión esto puede acumularse.
-- No hay información sobre sesgos, idiomas soportados, riesgo de alucinación ni longitud de contexto en la documentación disponible; deben evaluarse sobre el modelo base Qwen3.5-2B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción por terceros.
-- La reproducibilidad bit a bit está garantizada solo para tarjetas que ejecuten los mismos kernels; cambios de arquitectura o de compilador pueden alterar los resultados y deben validarse con el SHA-256 indicado.
+- Los pesos no son cargables por transformers, MLX, llama.cpp ni ningun otro runtime distinto de Slipstream; cualquier intento de uso con herramientas estandar fallara.
+- Requiere GPU Ampere (sm_80) o posterior; Turing (sm_75) y arquitecturas anteriores no pueden compilar el motor.
+- El contexto por defecto es de 1.024 tokens; contextos mayores y multiples streams incrementan el consumo de VRAM por el crecimiento de la cache de atencion.
+- La tabla de embeddings y las normas provienen del checkpoint MLX de 4 bits, no del modelo float original, por lo que la fidelidad del paquete respecto al original esta limitada por esa parte del modelo.
+- La cuantizacion a 3,5 bits introduce una divergencia KL de 0,0970 frente al original y un acuerdo top-1 del 86,0 %; no es equivalente al modelo en coma flotante.
+- No se dispone de informacion sobre sesgos, idiomas soportados, riesgo de alucinacion ni capacidades especificas (tool calling, agentes) en la documentacion proporcionada; deben evaluarse con el modelo base Qwen3.5-2B.
+- La licencia Apache 2.0 del modelo base se hereda, pero el formato de pesos y el motor Slipstream son proyectos independientes cuya licencia de uso no se detalla en la informacion disponible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia (14 de diciembre de 2026); no hay evidencia de uso en produccion ni de validacion por terceros.
+- Las cifras de calidad publicadas provienen del autor del paquete y no han sido replicadas de forma independiente en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/raess1/Slipstream-Qwen3.5-2B
+- Modelo en Hugging Face: https://huggingface.co/raess1/Slipstream-Qwen3.5-2B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Motor Slipstream: https://github.com/robinandreeklund-collab/Slipstreams

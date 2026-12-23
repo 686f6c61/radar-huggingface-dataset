@@ -2,99 +2,107 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Tensix-BFP4-Experts es una cuantizacion de los pesos del modelo base nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, publicada por Xylolabs y empaquetada especificamente para las NPU Tensix de Tenstorrent (Wormhole y Blackhole). El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 30B de parametros totales y 3B activos por token, segun la nomenclatura del propio identificador.
+Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Tensix-BFP4-Experts es una cuantizacion del modelo base nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, publicada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix (Wormhole y Blackhole). El modelo conserva la arquitectura hibrida del original (attention mas capas Mamba-2 y mezcla de expertos) y redistribuye la precision: los expertos enrutados se almacenan en `bfloat4_b`, mientras que la atencion, las capas Mamba-2 y el experto compartido usan `bfloat8_b`, y el resto de tensores permanecen en `bf16`/`fp32`.
 
-La relevancia de esta variante radica en que no es una cuantizacion generica para GPU, sino un formato de bloque (block floating point) disenado para el flujo de compilacion de Tenstorrent: tt-metal, tt-nn y tt-forge. Los expertos enrutados se almacenan en `bfloat4_b`, mientras que la atencion, Mamba-2 y el experto compartido usan `bfloat8_b`, y el resto de tensores permanecen en `bf16`/`fp32`. El repositorio ocupa 19.6 GB y se distribuye como tiles Tensix empaquetados en `bfp4-packed/`.
-
-Se trata de un proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc., pensado para ejecutar inferencia de un MoE de 30B en hardware de IA no convencional con un consumo y una huella de memoria reducidos.
+El objetivo es reducir el peso del modelo a 19,554 GB en formato empaquetado y habilitar inferencia de un modelo de 30B con 3B de parametros activos sobre NPUs de Tenstorrent, un ecosistema alternativo a las GPU NVIDIA. La cuantizacion reporta una divergencia media de KL de 0,0377 medida sobre 8.188 posiciones de WikiText-2 y Wikipedia en coreano, frente a la referencia BF16. Es relevante ahora porque demuestra que un MoE de gran tamano puede ejecutarse en hardware no convencional con perdida de calidad medible y trazable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con capas Mamba-2 y atencion; pesos empaquetados en tiles Tensix (block floating point) |
-| Parametros totales | 30B (segun nomenclatura del modelo; recuento sin verificar) |
-| Parametros activos | 3B (segun nomenclatura del modelo; recuento sin verificar) |
+| Arquitectura | Hibrida: attention + Mamba-2 + mezcla de expertos (MoE), segun el modelo base |
+| Parametros totales | 30B (segun la nomenclatura del modelo base; recuento no verificado) |
+| Parametros activos | 3B (segun la nomenclatura del modelo base; recuento no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `bfloat4_b` (expertos enrutados), `bfloat8_b` (atencion, Mamba-2, experto compartido), `bf16`/`fp32` (resto) |
+| Tipos de cuantizacion | Block floating point: `bfloat4_b` (expertos enrutados), `bfloat8_b` (atencion, Mamba-2 y experto compartido), `bf16`/`fp32` para el resto |
 | Idiomas soportados | en, es, fr, de, it, ja |
-| Licencia | openmdw-1.1 (codigo auxiliar bajo Apache 2.0) |
-| Formato de pesos | safetensors empaquetados como tiles Tensix en `bfp4-packed/`; descompresion a BF16 mediante tensix-bfp-gptq |
+| Licencia | openmdw-1.1 (scripts auxiliares bajo Apache 2.0) |
+| Formato de pesos | Tiles Tensix empaquetados en `bfp4-packed/` (desempaquetables a BF16 con `tensix-bfp-gptq`); repo con safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture-of-Experts con 30B de parametros totales y 3B activos, que combina capas de atencion con capas Mamba-2, segun se desprende de la descripcion del empaquetado (los tensores de atencion, Mamba-2 y del experto compartido se cuantizan a `bfloat8_b`). Los tensores MTP (multi-token prediction) opcionales se excluyen de esta exportacion, con `num_nextn_predict_layers = 0`.
+El modelo es una cuantizacion del checkpoint BF16 de NVIDIA Nemotron 3.5 Lightning 30B-A3B. La arquitectura heredada combina mecanismos de atencion con capas Mamba-2 (modelos de espacio de estados) y una capa de mezcla de expertos, lo que permite activar solo una fraccion de los parametros por token y reducir el coste computacional frente a un denso de 30B. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovacion de esta ficha es el formato de cuantizacion: un esquema de block floating point (`bfloat4_b` y `bfloat8_b`) aplicado de forma selectiva por tipo de tensor y empaquetado en tiles nativos de Tensix. El autor reporta una divergencia media de KL de 0.0328 medida sobre 8.188 posiciones de WikiText-2 test y Wikipedia en coreano, lo que cuantifica la perdida de fidelidad respecto al modelo BF16. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO.
+La innovacion tecnica de esta ficha es el esquema de cuantizacion block floating point orientado a Tenstorrent: los expertos enrutados, que concentran la mayor parte del peso, se comprimen a 4 bits por bloque (`bfloat4_b`), mientras que las capas mas sensibles a la precision (atencion, Mamba-2 y experto compartido) se mantienen en `bfloat8_b`. El autor publica la metrica de fidelidad: KL medio de 0,0377 sobre 8.188 posiciones de WikiText-2 test y Wikipedia en coreano, y corrige un valor anterior (0,0328) que se habia medido con un paso de tiempo minimo de Mamba de 0,001 no usado por el modelo oficial. Los pesos se empaquetan como tiles Tensix y se ejecutan con `tensix-runner` sobre TT-NN 0.83.0, con coincidencia greedy-32 frente a transformers (31+1/32 en 1 chip, 30+2/32 en TP2 y TP4, PCC minimo por capa >= 0,999979).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en seis idiomas (ingles, espanol, frances, aleman, italiano y japones).
-- Razonamiento y generacion de codigo propias de un modelo de 30B con 3B activos, aunque no hay evaluaciones publicadas en esta ficha.
-- Ejecucion en NPU Tenstorrent Tensix (Wormhole y Blackhole) mediante tensix-runner y tensix-kernels sobre TT-NN 0.83.0.
-- Decodificacion trazada (traced decode) con coincidencia greedy-32 respecto a transformers (31+1/32 en 1 chip, 30+2/32 en TP2 y TP4, PCC minimo por capa >= 0.999979).
-- Soporte de tensor paralelismo (TP2, TP4) en configuraciones multi-chip.
-- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento extendido en la informacion disponible.
+- Generacion de texto autoregresiva en 6 idiomas (en, es, fr, de, it, ja).
+- Razonamiento y generacion de codigo heredados del modelo base (no se detallan capacidades especificas en la informacion disponible).
+- Mezcla de expertos con 3B de parametros activos, lo que reduce el coste por token frente a un denso equivalente.
+- Inferencia sobre NPUs Tenstorrent Wormhole y Blackhole mediante `tensix-runner`.
+- Ejecucion distribuida en tensor paralelo (TP2 y TP4) con coincidencia greedy frente a transformers.
+- Desempaquetado a BF16 para inspeccion o reutilizacion con `tensix-bfp-gptq`.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia en hardware Tenstorrent: despliegue del modelo en TT-QuietBox 2 (Blackhole p300c) para servir generacion de texto con bajo consumo energetico (0,690 J/token en 1 chip, 1,388 J/token en 4 chips), aprovechando el empaquetado nativo de tiles.
-- Prototipado de modelos MoE en NPU: evaluacion de arquitecturas MoE de 30B en aceleradores no GPU, usando la coincidencia greedy-32 con transformers como referencia de correccion numerica.
-- Servicio multilingue de generacion de texto en seis idiomas europeos y japones, con un modelo de huella reducida (19,6 GB empaquetado) respecto al BF16 completo.
-- Investigacion en cuantizacion block floating point: comparacion de la divergencia KL (0,0328) frente a otros esquemas de cuantizacion y estudio de la sensibilidad por tipo de tensor (expertos vs atencion vs Mamba-2).
-- Despliegue en entornos con restricciones de memoria y potencia: el formato BFP4 reduce el peso a 19,554 GB empaquetados, adecuado para nodos con TDP limitado (180 W por chip en Blackhole p300c).
-- Validacion de pipelines de compilacion tt-forge/tt-metal: uso del modelo como carga de prueba para verificar kernels y trazado de decodificacion en nuevas versiones de TT-NN.
-- Generacion de texto en lote pequeno (batch 1) para aplicaciones interactivas donde el throughput de 91-130 tokens/s (tg128) es suficiente.
+- Inferencia en hardware Tenstorrent: despliegue del modelo en TT-QuietBox 2 (Blackhole) para servir generacion de texto sin GPU NVIDIA, usando `bfp4-packed/` y `tensix-runner` con 1, 2 o 4 chips.
+- Evaluacion de cuantizacion BFP4 en MoE: uso del checkpoint para medir el impacto de `bfloat4_b` en expertos frente a BF16, con la metrica KL publicada como referencia reproducible.
+- Prototipado de pipelines de inferencia en TT-NN: integracion del modelo en aplicaciones que ya usan `tt-metal`, `ttnn` o `tt-forge`, aprovechando el empaquetado en tiles Tensix.
+- Servicio multilingue en entornos con restricciones de hardware: atencion o generacion en ingles, espanol, frances, aleman, italiano y japones sobre NPUs de bajo consumo (p300c con 180 W TDP).
+- Investigacion en arquitecturas hibridas: estudio del comportamiento de capas Mamba-2 y atencion bajo cuantizacion mixta (4 bits en expertos, 8 bits en el resto).
+- Desempaquetado y reutilizacion: conversion a BF16 con `tensix-bfp-gptq` para analizar pesos, comparar con el modelo base o adaptar el checkpoint a otros runners.
+- Benchmarking de tensor paralelo: comparacion de throughput (pp512, tg128, d4096) entre 1, 2 y 4 chips Blackhole para dimensionar despliegues.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, Blackhole p300c, 180 W TDP, batch 1, decodificacion trazada sin MTP):
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c 180 W TDP, batch 1, decodificacion trazada sin MTP):
 
-| Chips | pp512 | tg128 | d4096 | Steady | W | J/tok |
-|---|---:|---:|---:|---:|---:|---:|
-| 1 | 854,89 | 91,09 | 89,80 | 97,74 | 67,4 | 0,690 |
-| 2 | 1.022,35 | 110,59 | 110,94 | 116,21 | 113,5 | 0,977 |
-| 4 | 1.071,31 | 130,11 | 128,05 | 144,01 | 199,9 | 1,388 |
+| Carpeta | Chips | pp512 | tg128 | d4096 | Steady | W | J/tok |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bfp4-packed/` | 1 | 854,89 | 91,09 | 89,80 | 97,74 | 67,4 | 0,690 |
+| `bfp4-packed/` | 2 | 1.022,35 | 110,59 | 110,94 | 116,21 | 113,5 | 0,977 |
+| `bfp4-packed/` | 4 | 1.071,31 | 130,11 | 128,05 | 144,01 | 199,9 | 1,388 |
 
-Fidelidad de la cuantizacion: KL media de 0,0328 sobre 8.188 posiciones de WikiText-2 test y Wikipedia en coreano. Coincidencia greedy-32 con transformers: 31+1/32 en 1 chip, 30+2/32 en TP2 y TP4, PCC minimo por capa >= 0,999979. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Fidelidad de la cuantizacion:
+
+| Metrica | Valor |
+|---|---|
+| KL medio (8.188 posiciones, WikiText-2 test + Wikipedia coreano) | 0,0377 |
+| Coincidencia greedy-32 vs transformers (1 chip) | 31+1/32 |
+| Coincidencia greedy-32 vs transformers (TP2 y TP4) | 30+2/32 |
+| PCC minimo por capa | >= 0,999979 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Tenstorrent Tensix (Wormhole y Blackhole), no GPU convencional.
-- Huella de pesos: 19,554 GB empaquetados en `bfp4-packed/`; el repositorio completo ocupa 19,6 GB.
-- Configuraciones medidas: 1, 2 y 4 chips Blackhole p300c (TT-QuietBox 2), con 67,4 W, 113,5 W y 199,9 W respectivamente.
-- No cabe en GPU consumer: el formato esta disenado para tiles Tensix y no se distribuye en GGUF ni en safetensors estandar para CUDA.
-- Despliegue: tensix-runner (commit `ce67aea`/`fd4b99b`/`61c7a31`) con tensix-kernels (`02d7470`/`2dae43e`) sobre TT-NN 0.83.0.
-- Descompresion a BF16: `python -m tensix_bfp.packed unpack` mediante tensix-bfp-gptq.
-- Latencia y throughput: tg128 de 91,09 tokens/s (1 chip), 110,59 (2 chips) y 130,11 (4 chips); pp512 de 854,89 a 1.071,31 tokens/s.
+- VRAM: no aplica directamente; el modelo esta empaquetado para NPUs Tenstorrent Tensix (Wormhole, Blackhole), no para GPU NVIDIA.
+- Tamano del repo: 19,6 GB; carpeta `bfp4-packed/` de 19,554 GB empaquetada.
+- Hardware objetivo: Tenstorrent Blackhole (p300c, 180 W TDP) y Wormhole; probado en TT-QuietBox 2 con 1, 2 y 4 chips.
+- No cabe en GPU consumer en este formato: los pesos son tiles Tensix empaquetados; para GPU habria que desempaquetar a BF16 con `tensix-bfp-gptq` y usar el modelo base.
+- Opciones de despliegue: `tensix-runner` (repositorio XylolabsInc/tensix-runner) sobre TT-NN 0.83.0; soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Throughput medido: hasta 144,01 tok/s en estado estacionario con 4 chips Blackhole; 97,74 tok/s con 1 chip.
+- Eficiencia energetica: 0,690 J/tok con 1 chip; 1,388 J/tok con 4 chips.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Licencia | Hardware | Notas |
 |---|---|---|---|---|---|
-| Este modelo (BFP4 Experts) | 30B totales / 3B activos | no disponible | Tiles Tensix BFP4/BFP8 | openmdw-1.1 | NPU Tensix |
-| NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 30B totales / 3B activos | no disponible | safetensors BF16 | openmdw-1.1 | GPU/NPU generica |
-| Alternativas de 30B MoE en GPU | no disponible | no disponible | GGUF/safetensors | no disponible | GPU |
-
-La unica comparativa directa disponible es con el modelo base BF16 del que deriva; no se dispone de datos de otros modelos comparables en la informacion proporcionada.
+| Xylolabs Nemotron-3.5-Lightning-30B-A3B Tensix BFP4 | 30B (3B activos) | no disponible | openmdw-1.1 | Tenstorrent Tensix | Cuantizacion BFP4/BFP8, KL 0,0377 |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 30B (3B activos) | no disponible | openmdw-1.1 | GPU (BF16) | Modelo base sin cuantizar |
+| Alternativas MoE de ~30B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
 
 ## Limitaciones y advertencias
 
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Dependencia de hardware especifico: el formato de tiles Tensix no es portable a GPU CUDA ni a CPU sin descompresion previa a BF16.
-- Divergencia de cuantizacion: KL media de 0,0328 frente al BF16; puede afectar a tareas sensibles a precision numerica.
-- Sin benchmarks de calidad publicados: no hay datos de MMLU, HumanEval ni GSM8K para esta variante.
-- Exclusion de tensores MTP (`num_nextn_predict_layers = 0`): no se dispone de decodificacion especulativa en esta exportacion.
-- Recuento de parametros sin verificar: el tamano de 30B/3B proviene de la nomenclatura del modelo, no de un recuento confirmado.
-- Licencia openmdw-1.1: las condiciones de uso comercial deben verificarse en el fichero LICENSE del repositorio; el codigo auxiliar es Apache 2.0.
-- Riesgo de alucinacion y sesgos no evaluados en la informacion disponible.
-- Longitud de contexto no documentada, lo que impide planificar cargas de contexto largo.
+- La cuantizacion introduce una divergencia medible frente a BF16 (KL medio 0,0377); no es una copia exacta del modelo base.
+- El checkpoint esta empaquetado en tiles Tensix y no es directamente cargable en transformers sin desempaquetar a BF16.
+- El recuento de parametros (30B totales, 3B activos) procede de la nomenclatura del modelo base y no esta verificado.
+- No hay datos publicados de benchmarks de calidad (razonamiento, codigo, matematicas) para esta version cuantizada.
+- La longitud de contexto no esta disponible en la informacion proporcionada.
+- El proyecto es una iniciativa comunitaria independiente, no afiliada ni patrocinada por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- La licencia openmdw-1.1 debe revisarse para uso comercial; los scripts auxiliares estan bajo Apache 2.0.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; se heredan del modelo base.
+- El rendimiento medido corresponde a batch 1 y decodificacion trazada sin MTP; el throughput con lotes mayores o MTP activado no esta publicado.
+- El modelo se ha validado en Blackhole; el soporte en Wormhole se menciona como objetivo pero no se aportan metricas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Tensix-BFP4-Experts
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- BENCHMARKS.md (referenciado en la model card): ./BENCHMARKS.md
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/nvidia-nemotron-3.5-lightning-30b-a3b-tenstorrent-tensix/
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Kernels: https://github.com/XylolabsInc/tensix-kernels
+- Herramienta de cuantizacion/desempaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: BENCHMARKS.md en el repositorio del modelo

@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Mailwoman es un analizador neuronal de direcciones postales desarrollado por sister-software, distribuido como modelo ONNX para token-classification con pipeline de NER sobre direcciones. La version publicada en este repositorio (`mailwoman-en-us`, release 12.2.0) corresponde a los pesos base globales del sistema Mailwoman, que se combinan con superposiciones locales (overlays) por pais; en este caso, el paquete esta orientado al mercado estadounidense y se publica en npm como `@mailwoman/neural-weights-en-us@12.2.0`.
+Mailwoman es un analizador neuronal de direcciones postales (address parsing) desarrollado por sister-software. No es un modelo de lenguaje generativo, sino un etiquetador de secuencias (token classification / NER) especializado en descomponer direcciones postales en sus componentes estructurales (calle, numero, ciudad, codigo postal, pais, etc.) y normalizarlas. La version publicada en este repositorio es `mailwoman-en-us`, release `13.1.0`, orientada al locale estadounidense pero construida sobre un grafo de pesos global compartido entre los distintos overlays de idioma.
 
-El modelo resuelve un problema muy concreto: descomponer una cadena de texto libre que contiene una direccion postal en sus componentes estructurados (numero de via, tipo de via, localidad, region, codigo postal, pais, etc.) y asignar etiquetas BIO a cada fragmento. A diferencia de los enfoques basados en tokenizadores subword, emplea un stem de byte-CNN multiescala que opera directamente sobre ventanas de unidades de codigo UTF-8, lo que le permite cubrir alfabetos latino, cirilico, arabe, indico y CJK sin tokenizador externo.
+Tecnicamente combina un stem byte-CNN multi-escala (ventana 32, longitud maxima 128) con un encoder de 8 capas RoPE/RelPos de dimension oculta 512 (8 cabezas, FFN 1536), condicionamiento LoRA+FiLM de 10 familias y un canal de designador de ruta de 2 dimensiones (`route.rca1`). La salida se resuelve con una cabeza BIO de 49 etiquetas y un CRF lineal conjunto (decodificador Viterbi por defecto), con una cabeza semi-Markov opcional y cabezas auxiliares de sistema de direccionamiento (58 sistemas) y de resultado supervisado por QRank.
 
-La relevancia actual del modelo reside en su despliegue ligero: el grafo ONNX cuantizado en int8 ocupa 21,9 MiB y funciona tanto en Node.js como en navegador mediante ONNX Runtime Web, lo que habilita geocodificacion y parsing de direcciones en el cliente sin backend. La arquitectura combina un encoder de 8 capas con RoPE/RelPos, condicionamiento LoRA+FiLM por familia de idioma, una cabeza CRF lineal conjunta y una cabeza semi-Markov opcional, ademas de cabezas auxiliares para sistema de direccionamiento y clasificacion de resultados.
+Su relevancia practica radica en que se distribuye como ONNX ejecutable tanto en Node.js (`onnxruntime-node`) como en navegador y Cloudflare Workers mediante un kernel Rust `wasm32-simd128`, sin tokenizador externo (opera sobre ventanas de unidades de codigo UTF-8), lo que permite normalizacion y geocodificacion de direcciones en el borde (edge) con latencia baja y sin dependencias de red.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Byte-CNN stem multiescala (ventana 32, longitud maxima 128) + encoder de 8 capas RoPE/RelPos (h=512, 8 cabezas, FFN=1536) + condicionamiento LoRA+FiLM SMEAR de 10 familias en capa 2 + canal route-designator de 2 dimensiones (`route.rca1`) |
-| Parametros totales | no disponible (el tamano del grafo se indica en bytes, no en numero de parametros) |
+| Arquitectura | Stem byte-CNN multi-escala (ventana 32, longitud max. 128) + encoder RoPE/RelPos de 8 capas (h=512, 8 cabezas, FFN 1536) + LoRA+FiLM de 10 familias + canal `route.rca1` |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de 128 unidades de codigo UTF-8 (longitud maxima de entrada) |
-| Tipos de cuantizacion | ONNX int8 dinamico (opset 17); pesos FP32 disponibles |
+| Longitud de contexto | maxima de 128 unidades de byte (ventana de stem de 32) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, fr, de, es, it, pt, nl, pl, ru, ar, hi, ja, ko, zh |
-| Licencia | AGPL-3.0-only OR LicenseRef-Commercial |
-| Formato de pesos | ONNX (`model.onnx`), con ficheros auxiliares JSON y binarios (transiciones CRF, lexicos, anclas de codigo postal, indices de pares) |
+| Licencia | agpl-3.0 (AGPL-3.0-only OR LicenseRef-Commercial) |
+| Formato de pesos | ONNX (`model.onnx`), `model.mwn1`, `model-card.json`, binarios auxiliares (`postcode-us.bin`, `postcode-prefix-us.bin`, `pair-index-us.bin`), JSON de transiciones y lexicos |
 
 ## Arquitectura y entrenamiento
 
-El modelo se estructura en tres bloques principales. En primer lugar, un stem de byte-CNN multiescala que procesa ventanas de hasta 128 unidades de codigo UTF-8 con un tamano de ventana de 32; este diseno elimina la necesidad de tokenizador y permite manejar alfabetos heterogeneos de forma uniforme. Sobre esa representacion opera un encoder de 8 capas con atencion RoPE/RelPos, dimension oculta 512, 8 cabezas y FFN de 1536. La capa 2 incorpora condicionamiento LoRA+FiLM sobre 10 familias SMEAR (una por agrupacion de sistemas de escritura/idioma), lo que permite que un unico grafo base se adapte a distintos idiomas. Ademas se anade un canal de 2 dimensiones para el designador de ruta (`route.rca1`).
+El modelo es un etiquetador de secuencias de tipo NER postal. El front-end es un stem byte-CNN multi-escala que procesa ventanas de 32 unidades de byte UTF-8 con longitud maxima de 128, lo que elimina la necesidad de un tokenizador y permite cubrir alfabetos latino, cirilico, arabe, indico y los siete corpus CJK (Japon, Corea del Sur, Taiwan y China). Sobre esa representacion se aplica un encoder de 8 capas con atencion RoPE/RelPos de dimension 512 (8 cabezas, FFN 1536), mas un condicionamiento LoRA+FiLM de 10 familias en la capa 2 y un canal de 2 dimensiones para designador de ruta (`route.rca1`).
 
-Las cabezas de salida son cuatro: una cabeza BIO unificada de 49 etiquetas con CRF lineal conjunto (decodificador Viterbi por defecto, transiciones en `crf-transitions.json`), una cabeza semi-Markov de spans opcional (transiciones en `semi-crf-transitions.json`), una cabeza de sistema de direccionamiento de 58 clases y una cabeza de resultado de 6 clases supervisada con objetivos suaves CC0 QRank. El entrenamiento se realizo sobre el corpus `v0.9.3-compact` (66.525.522 filas procedentes de 201 fuentes), con el checkpoint `v9.3.0-bytestem-global-v093-s42` (semilla 42, paso 80.000). El release incorpora el lexico `street-type-lexicon-v4.json`, la reconstruccion del NAD estadounidense sin filas obsoletas de `street_prefix` y binarios de anclaje de codigo postal para de-de, es-es e it-it.
+La decodificacion se realiza con una cabeza BIO unificada de 49 etiquetas y un CRF lineal conjunto (Viterbi por defecto, con cabeza semi-Markov opcional), acompanado de una cabeza de 58 sistemas de direccionamiento y una cabeza de resultado de 6 clases supervisada por QRank (CC0). La version `v13.1.0` (seed 42, paso 84.500) amplia `v0.9.4-compact` con los conjuntos `overture-places-in` (815.497 filas), `rendered-in-register` (23.612 filas) y un `osm-in` reconstruido (57.169 filas), lo que multiplica por 16,1 las extracciones de epoca para India. Se mantienen el lexico `street-type-lexicon-v4.json` y los binarios de anclaje de codigo postal para `de-de`, `es-es` e `it-it`. El dataset de entrenamiento publicado es `sister-software/mailwoman-osm-training-extract`. No se detalla en la informacion disponible el numero total de tokens ni si hubo RLHF/DPO (no aplica a un modelo discriminativo de este tipo).
 
 ## Capacidades
 
-- Parsing y etiquetado de direcciones postales (NER / token-classification) en 14 idiomas, incluyendo alfabetos latino, cirilico, arabe, indico y CJK.
-- Segmentacion en componentes estructurales de direccion: numero de portal, tipo de via, nombre de via, localidad, region, codigo postal y pais.
-- Clasificacion del sistema de direccionamiento entre 58 clases distintas.
-- Clasificacion de resultado en 6 clases (supervision QRank) para calibrar la calidad del parseo.
-- Decodificacion CRF lineal (Viterbi) por defecto y decodificacion semi-Markov opcional para spans.
-- Ejecucion en navegador mediante ONNX Runtime Web, sin backend.
-- Ejecucion en Node.js mediante el paquete npm `mailwoman`.
-- Carga de lexicos y anclas auxiliares (codigos postales, tipos de via, superficies de localidad) junto al grafo principal.
-- Capacidad de geocodificacion a traves del sistema completo Mailwoman (el modelo base realiza el parseo; el geocoder se sirve aparte).
+- Parsing de direcciones postales en componentes estructurados (calle, numero, localidad, region, codigo postal, pais).
+- Etiquetado de secuencias BIO con 49 etiquetas y decodificacion CRF (Viterbi) o semi-Markov opcional.
+- Clasificacion del sistema de direccionamiento entre 58 sistemas distintos.
+- Prediccion de resultado de 6 clases supervisada por QRank (CC0).
+- Soporte de anclaje de codigo postal (postcode anchors) para `de-de`, `es-es` e `it-it`, y binarios de prefijo/indice de pares para US.
+- Funcionamiento sin tokenizador (stem sobre bytes UTF-8), lo que facilita el despliegue en entornos sin bibliotecas NLP.
+- Ejecucion en Node.js (`onnxruntime-node`) y en navegador / Cloudflare Workers via kernel Rust `wasm32-simd128`.
+- Cobertura multilingue declarada en 14 idiomas (en, fr, de, es, it, pt, nl, pl, ru, ar, hi, ja, ko, zh).
+- No es un modelo generativo: no produce texto libre, razonamiento, codigo ni tool calling.
 
 ## Casos de uso
 
-- Normalizacion de direcciones en formularios web: el modelo puede ejecutarse en el navegador con ONNX Runtime Web (21,9 MiB en int8) para validar y estructurar direcciones mientras el usuario escribe, sin enviar datos a un servidor.
-- Enriquecimiento de bases de datos de clientes: procesar en lote direcciones en texto libre procedentes de CRM o pedidos y separar numero, via, localidad y codigo postal para su deduplicacion y geocodificacion posterior.
-- Logistica y ultima milla: parsear direcciones de envio en multiples idiomas (incluido arabe, japones o coreano) para asignar rutas y validar que los componentes obligatorios estan presentes antes de la entrega.
-- Geocodificacion previa a mapas: combinar el parseo con los binarios de anclaje de codigo postal (`postcode-us.bin`, `postcode-prefix-us.bin`) para resolver la localidad y alimentar el geocoder de earth.mailwoman.post.
-- Atencion al cliente: detectar y estructurar direcciones mencionadas en conversaciones o correos para abrir incidencias de envio o actualizar datos de contacto automaticamente.
-- Verificacion de calidad de datos en pipelines ETL: usar la cabeza de resultado de 6 clases para marcar direcciones con parseo dudoso y derivarlas a revision manual.
-- Aplicaciones offline o edge: desplegar el modelo en dispositivos con recursos limitados (Node.js o navegador) gracias a su tamano reducido y a la ausencia de tokenizador externo.
+- Normalizacion de direcciones en formularios web: el modelo se carga en el navegador via WebAssembly y descompone la direccion introducida por el usuario en componentes canonicos antes de enviarla al backend, reduciendo errores de entrada y evitando una llamada de red.
+- Geocodificacion en el borde (edge): combinado con los binarios de codigo postal y los lexicos de anclaje, puede resolver direcciones a coordenadas aproximadas dentro de un Cloudflare Worker sin infraestructura adicional.
+- Enriquecimiento de datos de envio en pipelines ETL: en Node.js, procesar lotes de direcciones de registros OSM o de bases de clientes para separar calle, numero, localidad y codigo postal antes de ingestar en un almacen.
+- Validacion de direcciones en atencion al cliente: comprobar que la direccion facilitada por un cliente contiene los componentes minimos y pertenece a un sistema de direccionamiento reconocido (58 sistemas), marcando casos dudosos para revision humana.
+- Deteccion de duplicados y deduplicacion de registros: al normalizar direcciones a componentes estructurados, permite comparar registros de distintas fuentes y detectar entradas equivalentes.
+- Clasificacion de direcciones internacionales: con cobertura de 14 idiomas y alfabetos latino, cirilico, arabe, indico y CJK, sirve para enrutar direcciones de remitentes globales al overlay de locale correspondiente.
+- Extraccion de direcciones desde texto libre en documentos: al ser un NER de secuencias, puede ejecutarse sobre lineas extraidas de facturas o albaranes para aislar el bloque de direccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card declara las metricas `accuracy` y `f1` como metricas de evaluacion, pero no incluye valores concretos ni comparaciones con otros modelos en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara las metricas `accuracy` y `f1` como metricas del modelo, pero no incluye valores numericos en el extracto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el grafo int8 ocupa 21,9 MiB y el FP32 86,4 MiB, por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. En caso de usar GPU, cualquier modelo consumer (GTX 1650 o superior) es sobrado.
-- Cabe en GPU consumer: si, en todas las GPU consumer actuales; tambien en navegador y en dispositivos edge.
-- Opciones de despliegue: ONNX Runtime (Node.js), ONNX Runtime Web (navegador), paquete npm `mailwoman`, `@mailwoman/neural-weights-en-us`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,3 GB, lo que sugiere que el grafo ONNX completo cabe holgadamente en memoria de un dispositivo de consumo.
+- GPU recomendadas: no disponible; el modelo esta disenado para ejecucion en CPU (Node.js y WebAssembly), no requiere GPU.
+- Cabe en consumer GPU: si, y tambien en CPU y en navegador (kernel `wasm32-simd128`).
+- Opciones de despliegue: `onnxruntime-node` en Node.js, `onnxruntime` en general, kernel Rust `wasm32-simd128` en navegador y Cloudflare Workers, paquetes npm `mailwoman` y `@mailwoman/neural-weights-en-us`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de parsing de direcciones con los que contrastar parametros, contexto, rendimiento o licencia.
+No se dispone de datos de benchmarks ni de modelos comparables en la informacion proporcionada. Como referencia estructural, se trata de un etiquetador de secuencias postal de dominio especifico, no comparable directamente con LLMs generativos. No disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo es especifico de parsing de direcciones; no es un modelo generativo de proposito general y no debe usarse para otras tareas de NLP.
-- La ventana de entrada esta limitada a 128 unidades de codigo UTF-8, lo que restringe la longitud de las direcciones procesables en una sola pasada.
-- Aunque soporta 14 idiomas, la calidad puede variar entre sistemas de escritura; el paquete publicado es la variante `en-us` y los demas idiomas dependen de las superposiciones locales del sistema Mailwoman.
-- La licencia es AGPL-3.0-only o comercial (LicenseRef-Commercial); el uso en productos propietarios o servicios en red requiere evaluar la licencia comercial.
-- Riesgo de alucinacion o de asignacion incorrecta de etiquetas en direcciones ambiguas, incompletas o con formatos no vistos en el corpus de entrenamiento (66,5 millones de filas de 201 fuentes).
-- El modelo base requiere cargar ficheros auxiliares (transiciones CRF, lexicos, binarios de codigo postal) junto al grafo `model.onnx`; un despliegue incompleto degrada el parseo.
-- No se han publicado resultados de benchmarks en la informacion disponible, por lo que no es posible cuantificar su precision frente a alternativas.
-- El modelo se publica con 0 descargas y 1 like en el momento de la consulta, lo que sugiere una adopcion muy temprana y poca validacion externa.
+- Licencia AGPL-3.0-only o comercial (`LicenseRef-Commercial`): el uso en productos propietarios o SaaS requiere licencia comercial; la AGPL impone obligaciones de liberacion de codigo en servicios en red.
+- El modelo esta especializado exclusivamente en parsing de direcciones; no debe usarse para tareas generativas, razonamiento o codigo.
+- Longitud maxima de entrada de 128 unidades de byte: direcciones muy largas o con texto adicional deben truncarse o segmentarse antes.
+- El alcance de los binarios de codigo postal y anclajes incluidos en este repositorio es el locale estadounidense (`postcode-us.bin`, `postcode-prefix-us.bin`, `pair-index-us.bin`); otros locales requieren sus propios artefactos.
+- Riesgo de errores en direcciones con formatos atipicos, abreviaturas no vistas en entrenamiento o mezclas de idiomas dentro de una misma direccion.
+- La cobertura de 14 idiomas corresponde al grafo global compartido; el rendimiento por locale concreto no se detalla en la informacion disponible.
+- No se han publicado metricas de evaluacion en el extracto disponible, por lo que no es posible verificar la calidad declarada (`accuracy`, `f1`) antes de desplegar en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sister-software/mailwoman-en-us
-- Demo en navegador (Space): https://huggingface.co/spaces/sister-software/mailwoman
-- Geocoder y mapa: https://earth.mailwoman.post
+- Demo en navegador: https://huggingface.co/spaces/sister-software/mailwoman
+- Geocodificador y mapa: https://earth.mailwoman.post
 - Documentacion: https://mailwoman.post/docs
 - Codigo fuente: https://github.com/sister-software/mailwoman
-- Paquete npm principal: https://www.npmjs.com/package/mailwoman
-- Paquete npm de pesos: https://www.npmjs.com/package/@mailwoman/neural-weights-en-us
+- Paquete npm `mailwoman`: https://www.npmjs.com/package/mailwoman
+- Paquete npm `@mailwoman/neural-weights-en-us`: https://www.npmjs.com/package/@mailwoman/neural-weights-en-us
 - Dataset de entrenamiento: https://huggingface.co/datasets/sister-software/mailwoman-osm-training-extract

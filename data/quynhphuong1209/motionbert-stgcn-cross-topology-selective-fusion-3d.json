@@ -66,34 +66,28 @@
   "renamed_at": "2026-12-21T12:33:41.282Z",
   "benchmarks": [
     {
-      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
-      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
-      "metric": "Gated Fusion Mean Fold LOPO Balanced Accuracy (%)",
-      "value": 61.31
+      "task": "Shoulder exercise reference agreement",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
+      "metric": "Dynamic fusion at 100% coverage, Mean fold balanced accuracy (%)",
+      "value": 61.83
     },
     {
-      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
-      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
-      "metric": "Gated Fusion Accuracy @ 100% Coverage (%)",
-      "value": 80.19
+      "task": "Shoulder exercise reference agreement",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
+      "metric": "Dynamic fusion at 100% coverage, Pooled balanced accuracy (%)",
+      "value": 57.19
     },
     {
-      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
-      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
-      "metric": "Selective Fusion Accuracy @ 80% Coverage (%)",
-      "value": 86.67
+      "task": "Shoulder exercise reference agreement",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
+      "metric": "Dynamic fusion at 100% coverage, Pooled accuracy (%)",
+      "value": 79.87
     },
     {
-      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
-      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
-      "metric": "Selective Fusion Accuracy @ 75% Coverage (%)",
-      "value": 87.64
-    },
-    {
-      "task": "Shoulder Rehabilitation Exercise Quality (3D-Aware Dual-Topology)",
-      "dataset": "HUPH Shoulder Rehab Cohort (4 patients, 8 raw videos, 863 windows, LOPO)",
-      "metric": "Gated Fusion Macro-F1",
-      "value": 0.6103
+      "task": "Shoulder exercise reference agreement",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
+      "metric": "Dynamic fusion at 100% coverage, Pooled macro-F1",
+      "value": 0.5717
     }
   ],
   "sources": []

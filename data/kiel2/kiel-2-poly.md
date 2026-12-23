@@ -2,55 +2,50 @@
 
 ## Resumen
 
-Kiel-2-Poly es un modelo de embeddings de texto multilingüe publicado por el usuario kiel2 en Hugging Face. Se trata de un ajuste (finetune) del modelo base `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`, orientado a tareas de similitud semántica entre frases, recuperación de información y agrupamiento (clustering) en varios idiomas.
+Kiel-2-Poly es un modelo de embeddings de texto multilingue publicado por el usuario kiel2 en Hugging Face, construido como un ajuste fino de `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`. Su funcion es proyectar frases y parrafos en un espacio vectorial denso de 768 dimensiones optimizado para similitud semantica entre idiomas, recuperacion de informacion y agrupamiento (clustering). Se distribuye bajo la libreria `sentence-transformers` con pesos en safetensors y licencia Apache 2.0.
 
-El modelo proyecta frases y párrafos a un espacio vectorial denso de 768 dimensiones, utilizando similitud coseno como función de comparación. Su arquitectura subyacente es XLM-RoBERTa (MPNet en el modelo base), con una capa de pooling de media sobre la última capa oculta. La longitud máxima de secuencia es de 128 tokens, lo que lo limita a fragmentos cortos y no a documentos extensos.
+El modelo se apoya en una arquitectura XLM-RoBERTa (transformer encoder) con pooling por media sobre la ultima capa oculta, y una longitud maxima de secuencia de 128 tokens. Con 278 millones de parametros y un repositorio de 1,1 GB, esta pensado para tareas de busqueda semantica y comparacion de textos en entornos multilingues, no para generacion.
 
-Es relevante porque los modelos de embeddings multilingües de este tipo son la base de sistemas de búsqueda semántica, RAG y deduplicación de textos en entornos con múltiples idiomas. Sin embargo, el repositorio presenta muy poca actividad (5 descargas, 0 likes) y no incluye información sobre licencia ni sobre los idiomas concretos soportados, lo que limita su evaluación para producción.
+Su relevancia actual es limitada pero concreta: es un modelo derivado de un backbone ampliamente usado, con etiqueta "kiel-branded", 45 descargas y 0 likes en el momento de la consulta, lo que indica un uso experimental o interno mas que una adopcion comunitaria amplia. Aun asi, resulta util como referencia para quien necesite un encoder multilingue ligero con salida de 768 dimensiones y despliegue sencillo via Sentence Transformers o Text Embeddings Inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (transformer encoder) con pooling de media |
+| Arquitectura | XLM-RoBERTa (transformer encoder) con pooling por media |
 | Parametros totales | 278.043.648 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud máxima de secuencia) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers, no documentada por el autor) |
-| Idiomas soportados | no disponibles (el modelo base es multilingüe, pero el autor no detalla la cobertura) |
-| Licencia | no disponible |
+| Longitud de contexto | 128 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | multilingue (idiomas concretos no disponibles) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Dimension de embedding | 768 |
-| Funcion de similitud | similitud coseno |
-| Libreria | sentence-transformers |
-| Tamano del repositorio | 1.1 GB |
 
 ## Arquitectura y entrenamiento
 
-Kiel-2-Poly se construye sobre `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`, un modelo basado en XLM-RoBERTa con arquitectura de encoder transformer. La configuración completa que documenta el autor es un `SentenceTransformer` compuesto por un módulo `Transformer` con arquitectura `XLMRobertaModel` (tarea `feature-extraction`, salida `last_hidden_state`) seguido de un módulo `Pooling` con `embedding_dimension` de 768, `pooling_mode` de media e `include_prompt` activado.
+El modelo sigue la arquitectura `SentenceTransformer` con dos modulos: un `XLMRobertaModel` para extraccion de caracteristicas (salida `last_hidden_state`) y una capa de `Pooling` con `pooling_mode: mean`, `embedding_dimension: 768` e `include_prompt: True`. La similitud entre embeddings se calcula mediante similitud coseno. La longitud maxima de secuencia es de 128 tokens, lo que limita el tratamiento de documentos largos sin troceado previo.
 
-No se dispone de información sobre el proceso de entrenamiento específico del finetune: no se indican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de aprendizaje contrastivo, RLHF o DPO. El autor tampoco documenta innovaciones técnicas adicionales más allá de la herencia del modelo base. La model card incluye únicamente la referencia al paper original de Sentence-BERT (Reimers y Gurevych, EMNLP 2019) como cita metodológica.
+No se dispone de informacion sobre el proceso de entrenamiento especifico de este ajuste: no se documentan el numero de tokens, la composicion del dataset, ni si hubo tecnicas de contraste, RLHF o DPO. El modelo base, `paraphrase-multilingual-mpnet-base-v2`, procede del trabajo Sentence-BERT (Reimers y Gurevych, 2019), citado en la model card mediante el articulo arXiv 1908.10084. Tampoco se detallan innovaciones tecnicas adicionales mas alla del ajuste sobre el backbone multilingue.
 
 ## Capacidades
 
-- Generación de embeddings densos de 768 dimensiones para frases y párrafos cortos (hasta 128 tokens).
-- Similitud semántica entre frases mediante similitud coseno.
-- Recuperación de información semántica (semantic search) y ranking de candidatos.
-- Agrupamiento (clustering) de textos por similitud semántica.
-- Capacidad multilingüe heredada del modelo base, aunque el autor no especifica los idiomas cubiertos.
-- Extracción de características (`feature-extraction`) mediante la API de sentence-transformers.
-- Compatible con `text-embeddings-inference` y con endpoints compatibles del Hub.
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades de visión o audio: es un modelo exclusivamente de embeddings.
+- Generacion de embeddings densos de 768 dimensiones para frases y parrafos.
+- Similitud semantica multilingue mediante similitud coseno.
+- Recuperacion de informacion (retrieval) y busqueda semantica.
+- Agrupamiento (clustering) de textos por proximidad vectorial.
+- Extraccion de caracteristicas (`feature-extraction`) a partir de la ultima capa oculta.
+- Compatibilidad con `text-embeddings-inference` y endpoints compatibles.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica en bases documentales multilingües: el modelo genera vectores de 768 dimensiones para consultas y fragmentos, permitiendo recuperar pasajes relevantes por similitud coseno en un índice vectorial (FAISS, Qdrant, pgvector). Adecuado para fragmentos de hasta 128 tokens.
-- Deduplicación y agrupamiento de contenidos: agrupar noticias, tickets o reseñas semánticamente equivalentes en distintos idiomas mediante clustering sobre los embeddings generados.
-- Componente de recuperación en pipelines RAG: indexar fragmentos cortos de documentación y recuperar los más cercanos a la pregunta del usuario antes de pasarlos a un LLM generador.
-- Clasificación de textos por similitud con prototipos: asignar categorías comparando el embedding de cada texto con embeddings de referencia de cada clase, sin necesidad de entrenar un clasificador supervisado.
-- Detección de paráfrasis y similitud entre frases: comparar pares de frases para identificar reformulaciones, útil en control de calidad de traducciones o en moderación de contenido duplicado.
-- Sistemas de recomendación basados en contenido: representar ítems textuales (descripciones de productos, artículos) como vectores y recomendar los más similares al historial del usuario.
-- Filtrado semántico en pipelines de datos: descartar documentos casi duplicados antes de entrenar otros modelos, reduciendo redundancia en el corpus.
+- Busqueda semantica multilingue: indexar articulos o documentos en varios idiomas y recuperar los mas cercanos a una consulta gracias a los embeddings de 768 dimensiones y la similitud coseno.
+- Deteccion de duplicados y parafrasis: comparar pares de frases para identificar textos equivalentes, como en los ejemplos de la model card sobre noticias reescritas.
+- Clustering de feedback de usuarios: agrupar comentarios o tickets por tematica usando la distancia entre embeddings, util para priorizar incidencias.
+- Deduplicacion de datasets: filtrar registros repetidos o casi identicos en corpus multilingues antes de entrenar otros modelos.
+- Sistemas de recomendacion de contenido: calcular la similitud entre la consulta del usuario y el catalogo de articulos o productos descritos en texto.
+- RAG ligero con troceado: usar el modelo como retriever en pipelines de recuperacion aumentada, siempre que los fragmentos se mantengan por debajo de 128 tokens.
 
 ## Benchmarks y rendimiento
 
@@ -58,39 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,1 GB para los 278 millones de parámetros, más overhead de activaciones.
-- En fp16/bf16: aproximadamente 0,56 GB de pesos, más overhead; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para GPUs de gama alta.
-- Cabe en GPU consumer (incluso en GPUs de gama baja) y puede ejecutarse en CPU para cargas moderadas.
-- Opciones de despliegue: `sentence-transformers` (Python), `text-embeddings-inference` (mencionado en los tags del Hub), y endpoints compatibles del Hub. No se documenta soporte explícito de llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput estimados: no disponibles (el autor no publica mediciones).
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1,1 GB para los 278 millones de parametros, mas overhead de activaciones.
+- En fp16/bf16: alrededor de 0,6 GB de pesos, adecuado para GPUs consumer modestas.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia por lotes pequenos; RTX 3060, RTX 4090, A100 o H100 son validas, aunque el modelo no requiere hardware de gama alta.
+- Cabe en GPU consumer: si, incluidas GTX 1660, RTX 2060 y superiores.
+- Opciones de despliegue: Sentence Transformers, Text Embeddings Inference (TEI), endpoints compatibles de Hugging Face; no se documentan variantes GGUF para llama.cpp ni soporte explicito en Ollama o vLLM.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dimension de salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kiel-2-Poly | 278M | 128 tokens | 768 | no disponible | Hugging Face (kiel2/Kiel-2-Poly) |
-| paraphrase-multilingual-mpnet-base-v2 | ~278M | 128 tokens | 768 | Apache 2.0 (modelo base de sentence-transformers) | Hugging Face (sentence-transformers) |
-| multilingual-e5-base | ~278M | 512 tokens | 768 | MIT | Hugging Face (intfloat) |
-| LaBSE | ~471M | 256 tokens | 768 | Apache 2.0 | Hugging Face (sentence-transformers) |
+| Kiel-2-Poly | 278 M | 128 tokens | 768 | Apache 2.0 | Hugging Face (kiel2/Kiel-2-Poly) |
+| paraphrase-multilingual-mpnet-base-v2 | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Hugging Face (modelo base) |
+| Otros encoders multilingues | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Kiel-2-Poly comparte arquitectura y dimensión de embedding con su modelo base, pero no documenta mejoras medibles ni licencia. Frente a `multilingual-e5-base` ofrece menos contexto (128 frente a 512 tokens) y carece de benchmarks publicados. Frente a LaBSE tiene menos parámetros y menor contexto. La ausencia de licencia y de evaluaciones lo sitúa por detrás de las alternativas establecidas para uso en producción.
+La unica comparacion directa disponible es con su modelo base, `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`, del que hereda arquitectura y dimension de salida. No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es un riesgo legal relevante para producción.
-- Idiomas soportados no documentados: aunque el modelo base es multilingüe, el autor no especifica la cobertura real del finetune.
-- Longitud máxima de 128 tokens: inadecuado para documentos largos; requiere fragmentación previa.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente al modelo base ni frente a alternativas.
-- Actividad muy baja en el Hub (5 descargas, 0 likes): no hay señales de mantenimiento, soporte ni validación por la comunidad.
-- Riesgo de alucinación no aplica directamente (no es un modelo generativo), pero sí existe riesgo de recuperar fragmentos semánticamente cercanos pero incorrectos en tareas de búsqueda.
-- Sesgos conocidos: no disponibles; se heredan los del modelo base XLM-RoBERTa/MPNet, no documentados por el autor.
-- Al ser un finetune sin documentación del proceso, no se puede verificar qué datos se usaron ni si hubo contaminación o sobreajuste a dominios concretos.
+- Ventana de contexto muy corta (128 tokens): textos mas largos deben trocearse, lo que puede degradar la calidad de la representacion.
+- Riesgo de alucinacion no aplica directamente al no ser un modelo generativo, pero si puede producir similitudes erroneas en dominios muy especializados.
+- Sesgos conocidos: no disponibles; al derivar de un backbone multilingue entrenado con datos web, es previsible que herede sesgos del modelo base, aunque no se documentan.
+- Idiomas soportados: se indica "multilingue" pero no se enumeran los idiomas concretos ni su cobertura.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene revisar las condiciones del modelo base.
+- Caveat para produccion: el modelo tiene muy poca traccion (45 descargas, 0 likes) y no se han publicado benchmarks; se recomienda validarlo en el dominio objetivo antes de desplegarlo.
+- La model card enlaza a un repositorio distinto (`kieltech-models/Kiel-2-Poly`) del ID publicado (`kiel2/Kiel-2-Poly`), lo que puede indicar una publicacion duplicada o en migracion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/Kiel-2-Poly
 - Modelo base: https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2
-- Documentación de Sentence Transformers: https://sbert.net
-- Repositorio Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
+- Documentacion de Sentence Transformers: https://sbert.net
+- Repositorio en GitHub: https://github.com/huggingface/sentence-transformers
 - Paper Sentence-BERT: https://arxiv.org/abs/1908.10084
+- Repositorio alternativo citado en la model card: https://huggingface.co/kieltech-models/Kiel-2-Poly

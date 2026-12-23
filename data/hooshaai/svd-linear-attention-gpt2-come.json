@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "e-leiloes.pt",
-      "url": "https://www.e-leiloes.pt/",
-      "snippet": "e-leiloes.pt - Leilões Online de Imóveis (Apartamentos, Moradias, Terrenos, Armazéns, etc), Veículos (Automóveis, Ligeiros, …"
-    },
-    {
-      "title": "HOOSHA AI — Frontier Artificial Intelligence & Open Research",
-      "url": "https://hooshaai.github.io/",
-      "snippet": "Hoosha AI — Frontier research laboratory pioneering sub-quadratic attention, continuous flow matching, and verified cognitive scaling architectures."
-    },
-    {
-      "title": "Leilão eletrónico | Tribunais.org.pt",
-      "url": "https://tribunais.org.pt/Dividas/Acao-executiva/Leilao-eletronico",
-      "snippet": "Qualquer pessoa pode consultar o e-leilões.pt. Como consultar Para aceder ao e-leiloes.pt, precisa de: aceder à página do e …"
-    },
-    {
-      "title": "Substack - Hoosha AI",
-      "url": "https://hooshaai.substack.com/",
-      "snippet": "Deep dives into ML/AI papers. Mostly coding on the side. Click to read Hoosha AI 🧠, by 🧠 Hoosha AI, a Substack publication. Launched a month ago."
-    },
-    {
-      "title": "e-leiloes.pt",
-      "url": "https://e-leiloes.pt/gestao/leiloesonline.aspx",
-      "snippet": "Ordem dos Solicitadores e dos Agentes de Execução© 2026 - Todos os Direitos Reservados (*)"
-    }
-  ]
+  "sources": []
 }

@@ -2,63 +2,62 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-MoE-A0.6B-int8-mlx es una cuantizacion en 8 bits con cuantizacion afín de MLX del modelo bayliner1980/Qwen3.5-0.8B-MoE-A0.6B, realizada por el usuario staccs. Se trata de una variante de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con arquitectura hibrida que combina capas Gated DeltaNet y capas de atencion completa, disenada para generacion de texto conversacional en ingles.
+Qwen3.5-0.8B-MoE-A0.6B-int8-mlx es una cuantización en 8 bits (afín, grupo 64) del modelo bayliner1980/Qwen3.5-0.8B-MoE-A0.6B, publicada por el usuario staccs. Se trata de una variante de tipo Mixture-of-Experts (MoE) de la familia Qwen3.5, con 0,8B parámetros totales y aproximadamente 0,6B activos por token, orientada a generación de texto en inglés y ejecutable mediante la librería MLX en Apple Silicon.
 
-El modelo base tiene 24 capas (18 Gated DeltaNet y 6 de atencion completa), 28 expertos con top-14 activos, y un vocabulario de 248.320 tokens con embeddings atados. La cuantizacion reduce el checkpoint de 1,41 GB en BF16 a 769 MiB en safetensors (826 MB de directorio), manteniendo routers, gates, normas, convoluciones y proyecciones in_proj_a/b en BF16 para preservar la calidad.
+El modelo base emplea una arquitectura híbrida de 24 capas: 18 capas Gated DeltaNet y 6 capas de atención completa, con 28 expertos y top-14 por token, y un vocabulario de 248.320 entradas con LM-head atado. La cuantización reduce el tamaño de 1,41 GB (BF16) a 826 MB en disco (769 MiB en `model.safetensors`), manteniendo en BF16 los routers, gates, normas, convoluciones y proyecciones `in_proj_a/b`.
 
-Su relevancia radica en que ofrece un punto de cuantizacion casi sin perdida de calidad para Apple Silicon (MLX / FreeToken-metal), con incrementos de rendimiento medidos de hasta un 48,5% en decodificacion respecto a BF16, lo que lo hace adecuado para despliegue local en equipos con memoria unificada de Apple.
+Su relevancia radica en que ofrece un punto de compromiso calidad/velocidad para inferencia local en Mac: según las mediciones del autor, la versión int8 alcanza 222,6 tok/s a 2048 tokens de contexto frente a 149,9 tok/s de BF16, con una coincidencia top-1 del 100% en 20 prompts de siguiente token y una divergencia KL media de 0,0114 bits.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE (18 capas Gated DeltaNet + 6 capas de atencion completa) |
-| Parametros totales | 0,8B (según nombre del modelo; recuento sin verificar) |
-| Parametros activos | 0,6B (según nombre del modelo; recuento sin verificar) |
-| Longitud de contexto | Hasta 64K (se menciona cache KV int8 a 64K); contexto nativo no disponible |
-| Tipos de cuantizacion | MLX affine int8, group size 64 (embedding/LM-head, expertos enrutados, proyecciones de atencion/GDN y gate/up del experto compartido en int8; routers, gates, normas, convs e in_proj_a/b en BF16) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Híbrida transformer MoE: 18 capas Gated DeltaNet + 6 capas de atención completa, 28 expertos con top-14 |
+| Parámetros totales | 0,8B (según nombre del modelo; recuento sin verificar) |
+| Parámetros activos | 0,6B (según nombre del modelo; MoE) |
+| Longitud de contexto | No disponible de forma explícita; el autor reporta mediciones hasta 64K con caché KV int8 |
+| Tipos de cuantización | Int8 afín, group size 64 (MLX); existe también una variante int4 del mismo autor |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX), 769 MiB en `model.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura Mixture-of-Experts hibrida de 24 capas, donde 18 capas usan Gated DeltaNet (un mecanismo de atencion lineal/estado recurrente) y 6 capas usan atencion completa. Dispone de 28 expertos con top-14 activos por token, y un vocabulario de 248.320 tokens con embeddings y LM-head atados. La cuantizacion se realizo con la herramienta `tools/quantize_checkpoint.py` de FreeToken-metal PR #27, de forma determinista (el checkpoint int4 resultante es byte-identico por SHA-256 al usado en benchmarks).
+El modelo base es un MoE híbrido de 24 capas que combina 18 capas Gated DeltaNet (atención lineal con estado recurrente) y 6 capas de atención completa, con 28 expertos y enrutamiento top-14, vocabulario de 248.320 tokens y LM-head atado a los embeddings. Esta combinación busca reducir el coste de atención en contextos largos manteniendo capacidad expresiva mediante el componente MoE.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de esta ficha es la cuantizacion afín int8 con group size 64, que mantiene en BF16 las componentes sensibles (routers, gates, normas, convoluciones y proyecciones in_proj_a/b) para minimizar la perdida de calidad. Se reporta tambien el uso de kernel fusionado de decodificacion MoE afín (PR #29) y una cabeza LM codiciosa exacta con sombra de 2 bits (PR #26), que acelera la decodificacion manteniendo identidad token a token.
+La cuantización se realizó con `tools/quantize_checkpoint.py` del PR #27 de FreeToken-metal, en modo afín a 8 bits con grupo 64. Se cuantizan embeddings/LM-head, expertos enrutados, proyecciones de atención/GDN y las proyecciones gate/up del experto compartido; los routers, gates, normas, convoluciones y proyecciones `in_proj_a/b` permanecen en BF16. No se dispone de información sobre el dataset de entrenamiento, número de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y generacion de codigo (capacidades inferidas del tipo de modelo, no verificadas en la informacion disponible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas a ingles segun la model card.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
-- Contexto largo: se menciona gestion de cache KV int8 a 64K tokens.
+- Generación de texto en inglés con pipeline `text-generation` y uso conversacional.
+- Razonamiento y continuaciones de hasta 48 tokens verificadas en las pruebas del autor (coincidencia de prefijo medio de 28,2/48 tokens frente a BF16).
+- Ejecución eficiente en Apple Silicon mediante MLX y FreeToken-metal, con kernels fusionados de decodificación MoE afín.
+- Soporte de contexto largo: el autor reporta mediciones a 32K y 64K con caché KV int8 (opcional y con pérdida).
+- Servidor con concurrencia acotada (`ftm serve --max-running-requests 32`), con throughput agregado medido hasta 441,9 tok/s a concurrencia 32.
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en Apple Silicon: el modelo puede ejecutarse con FreeToken-metal en MacBook Pro con memoria unificada, ofreciendo decodificacion de ~222 tok/s a 2048 tokens de contexto en int8, adecuado para chat interactivo sin dependencia de la nube.
-- Generacion de texto en aplicaciones de escritorio para macOS: al usar MLX y safetensors, se integra en aplicaciones nativas de Apple Silicon con consumo reducido de memoria (769 MiB de pesos).
-- Prototipado de pipelines de generacion de texto en ingles: util para desarrolladores que necesitan un modelo pequeno y rapido para pruebas de concepto antes de escalar a modelos mayores.
-- Servicio de inferencia con concurrencia acotada: el servidor `ftm serve` soporta hasta 32 peticiones concurrentes con rendimiento agregado de hasta 441,9 tok/s en int8, adecuado para entornos de desarrollo o equipos pequenos.
-- Investigacion en cuantizacion de MoE: el checkpoint sirve como referencia reproducible (cuantizador determinista, metricas KL y coincidencia top-1) para estudiar el impacto de la cuantizacion afín int8 en modelos MoE.
-- Evaluacion de decodificacion especulativa y kernels fusionados: permite medir el efecto de kernels afín de MoE y cabezas LM exactas en hardware Apple, con datos de throughput a 2048, 8192 y 32768 tokens.
+- Inferencia local en Mac: el modelo cabe en 826 MB y se ejecuta con MLX en Apple Silicon (M5 Pro, M3 Pro), lo que permite desplegar generación de texto en portátiles sin GPU dedicada.
+- Asistentes conversacionales en inglés de baja latencia: con 222,6 tok/s a 2048 tokens de contexto, es adecuado para chatbots interactivos en local donde la latencia percibida es crítica.
+- Procesamiento de documentos largos en local: las mediciones a 32K y 64K con caché KV int8 (164,9 tok/s a 32K con pesos int8) permiten resumir o extraer información de textos extensos sin salir del dispositivo.
+- Servicio multiusuario ligero: el servidor FreeToken-metal soporta hasta 32 peticiones concurrentes con 441,9 tok/s agregados, útil para prototipos de API interna.
+- Evaluación y experimentación con arquitecturas MoE híbridas: al ser un checkpoint pequeño con 28 expertos top-14, sirve para estudiar enrutamiento y comparar Gated DeltaNet frente a atención completa en un entorno controlado.
+- Generación de texto en pipelines de CI o pruebas: su tamaño reducido y la cuantización determinista (SHA-256 reproducible en int4 según el autor) facilitan tests reproducibles de inferencia.
+- Base para ajuste fino o destilación en Apple Silicon: al estar en formato MLX y safetensors, puede cargarse en flujos de trabajo locales de experimentación.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a la fuente BF16 (20 prompts de siguiente token + 5 continuaciones codiciosas de 48 tokens):
+Calidad frente a la fuente BF16 (20 prompts de siguiente token + 5 continuaciones greedy de 48 tokens):
 
-| Metrica | Valor |
-|---|---:|
-| Coincidencia top-1 de siguiente token vs BF16 | 20 / 20 |
-| Divergencia KL (bits) media / maxima | 0,0114 / 0,066 |
-| Continuaciones codiciosas de 48 tokens identicas | 2 / 5 |
-| Prefijo comun medio | 28,2 / 48 tokens |
+| Métrica | Valor |
+|---|---|
+| Coincidencia top-1 siguiente token vs BF16 | 20 / 20 |
+| Divergencia KL (bits) media / máxima | 0,0114 / 0,066 |
+| Continuaciones greedy de 48 tokens idénticas | 2 / 5 |
+| Prefijo común medio | 28,2 / 48 tokens |
 
-Rendimiento de decodificacion (Qwen3.5-0.8B-MoE, codicioso, CommandGraph activado, MacBook Pro M5 Pro 24 GB, FreeToken-metal):
+Throughput de decodificación (greedy, CommandGraph activado, MacBook Pro M5 Pro 24 GB):
 
 | Pesos | @2048 tok/s | @8192 tok/s | @32768 tok/s |
 |---|---:|---:|---:|
@@ -66,48 +65,45 @@ Rendimiento de decodificacion (Qwen3.5-0.8B-MoE, codicioso, CommandGraph activad
 | int8 (este repo) | 222,6 (+48,5%) | 205,3 (+43,4%) | 164,9 (+38,1%) |
 | int4 | 302,2 (+101,6%) | 267,3 (+86,7%) | 202,8 (+69,8%) |
 
-Con el kernel fusionado de decodificacion MoE afín (PR #29): int8 alcanza 280,4 tok/s @2048 y 251,5 @8192 (+12,5% / +10,9% sobre la ruta previa). Con la cabeza LM exacta (PR #26, sombra de 2 bits + verificacion exacta): ~319 tok/s @2048 y ~286 @8192, con salida identica token a token en 240/240 tokens probados.
+Con el kernel fusionado de decodificación MoE afín (PR #29): 280,4 tok/s a 2048 y 251,5 tok/s a 8192. Con el head greedy exacto (PR #26, `FTMETAL_FAST_LM_HEAD=1`): ~319 tok/s a 2048 y ~286 tok/s a 8192, con salida idéntica en 240/240 tokens probados.
 
-Barrido de concurrencia acotada (mac1, `ftm serve --max-running-requests 32 --num-token 32768 --linear-state-checkpoints 4`, prompts de ~890 tokens): decodificacion agregada int8 de 170,6 / 237,8 / 305,3 / 375,6 / 409,9 / 441,9 tok/s a concurrencia 1/2/4/8/16/32 (BF16: 128,8 / 196,9 / 262,6 / 346,7 / 398,1 / 444,3).
+Concurrencia acotada (mac1, prompts de ~890 tokens): decodificación agregada int8 de 170,6 / 237,8 / 305,3 / 375,6 / 409,9 / 441,9 tok/s a concurrencia 1/2/4/8/16/32 (BF16: 128,8 / 196,9 / 262,6 / 346,7 / 398,1 / 444,3).
 
-Contexto largo: con cache KV int8 (rama `feat/kv-quant`) a 64K, se pasa de 136,0 tok/s (pesos int8 automatico) a 163,2 tok/s (+20,0%).
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Contexto largo con caché KV int8 a 64K: 136,0 tok/s con pesos int8 automático frente a 163,2 tok/s con KV int8 (+20,0%), aunque la caché KV int8 es con pérdida y no está activada por defecto.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 769 MiB de pesos en int8 (826 MB de directorio); el modelo base BF16 ocupa 1,41 GB. La memoria adicional depende del contexto y de la cache KV (int8 KV cache disponible como opcion no predeterminada).
-- GPU recomendadas: Apple Silicon con Metal (medido en MacBook Pro M5 Pro 24 GB y M3 Pro 36 GB). No se reportan mediciones en GPU NVIDIA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada; no hay datos para GPU de consumo NVIDIA.
-- Opciones de despliegue: FreeToken-metal (`ftm serve`), con soporte de MLX; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput estimados: ~222 tok/s @2048 en int8 sin kernels extra; hasta ~319 tok/s @2048 con cabeza LM exacta; hasta 441,9 tok/s agregados con concurrencia 32.
+- VRAM/almacenamiento: 826 MB en disco (769 MiB en `model.safetensors`); el autor no reporta cifras de VRAM, pero el tamaño permite ejecución en memoria unificada de Apple Silicon.
+- GPU recomendadas: Apple Silicon con Metal (medido en MacBook Pro M5 Pro 24 GB y M3 Pro 36 GB). No se documenta soporte para GPU NVIDIA.
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon; no hay datos de ejecución en GPUs de consumo NVIDIA.
+- Opciones de despliegue: MLX con FreeToken-metal (`ftm serve --model-path ... --port 1934`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia/throughput: 222,6 tok/s a 2048 tokens de contexto con int8 en M5 Pro (hasta ~319 tok/s con el head exacto del PR #26); 441,9 tok/s agregados a concurrencia 32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-MoE-A0.6B-int8-mlx (este) | 0,8B totales / 0,6B activos | hasta 64K (KV int8) | ~222 tok/s @2048 en M5 Pro (int8) | Apache-2.0 | Hugging Face, MLX |
-| Qwen3.5-0.8B-MoE-A0.6B (BF16) | 0,8B totales / 0,6B activos | no disponible | ~150 tok/s @2048 en M5 Pro | Apache-2.0 | Hugging Face |
-| Qwen3.5-0.8B-MoE-A0.6B int4 | 0,8B totales / 0,6B activos | no disponible | ~302 tok/s @2048 en M5 Pro | Apache-2.0 | Hugging Face |
-| Qwen3.5-0.8B denso | no disponible | no disponible | no evaluado frente a este modelo | no disponible | no disponible |
+| Qwen3.5-0.8B-MoE-A0.6B-int8-mlx (este) | 0,8B totales / 0,6B activos | Hasta 64K medido con KV int8 | 222,6 tok/s @2048 (M5 Pro) | Apache-2.0 | Hugging Face, MLX |
+| bayliner1980/Qwen3.5-0.8B-MoE-A0.6B (BF16) | 0,8B totales / 0,6B activos | Igual que el base | 149,9 tok/s @2048 (M5 Pro) | Apache-2.0 | Hugging Face |
+| Variante int4 del mismo modelo | 0,8B totales / 0,6B activos | Igual que el base | 302,2 tok/s @2048 (M5 Pro) | Apache-2.0 | Hugging Face, MLX |
+| Qwen3.5-0.8B denso | 0,8B | No disponible | No evaluado por el autor | No disponible | No disponible |
 
-La model card indica explicitamente que no se ha evaluado frente al Qwen3.5-0.8B denso original.
+El autor indica explícitamente que no se ha evaluado frente al Qwen3.5-0.8B denso original.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion int8 no es bit-exacta: solo 2 de 5 continuaciones codiciosas de 48 tokens coinciden con BF16, con un prefijo comun medio de 28,2 tokens.
-- El modelo solo soporta ingles; no hay evidencia de capacidades multilingues.
-- Las mediciones son de una sola maquina (Apple M5 Pro 24 GB / M3 Pro 36 GB) y exclusivamente en Apple Silicon con Metal; no hay datos para otras plataformas.
-- La cache KV int8 es con perdida y no esta activada por defecto.
-- El recuento de parametros (0,8B / 0,6B) no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad.
-- Licencia Apache-2.0: permite uso comercial con atribucion, pero el modelo base y sus derivados deben cumplir las condiciones de la licencia.
-- La model card recomienda int8 como punto de preservacion de calidad; int4 implica una perdida de calidad visible.
-- No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K) que permitan comparar capacidades de razonamiento o codigo.
+- La cuantización int8 no es bit-exacta: solo 2 de 5 continuaciones greedy de 48 tokens coinciden con BF16 y el prefijo común medio es de 28,2/48 tokens.
+- La caché KV int8 (64K) es con pérdida y no está activada por defecto.
+- El modelo solo está documentado para inglés; no hay datos de rendimiento multilingüe.
+- Las mediciones son de una sola máquina (M5 Pro 24 GB y M3 Pro 36 GB) y exclusivas de Apple Silicon con Metal; no hay datos para CUDA.
+- El recuento de parámetros (0,8B/0,6B) proviene del nombre del modelo y está marcado como no verificado.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni datos de entrenamiento del modelo base.
+- Aunque la licencia es Apache-2.0, conviene verificar las condiciones de los componentes de FreeToken-metal usados para la cuantización y el servidor.
+- El modelo tiene muy pocas descargas (29) y ningún like en el momento de la consulta, lo que reduce la evidencia comunitaria sobre su fiabilidad en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/staccs/Qwen3.5-0.8B-MoE-A0.6B-int8-mlx
+- Modelo en Hugging Face: https://huggingface.co/staccs/Qwen3.5-0.8B-MoE-A0.6B-int8-mlx
 - Modelo base: https://huggingface.co/bayliner1980/Qwen3.5-0.8B-MoE-A0.6B
 - Repositorio FreeToken-metal: https://github.com/FlashML-org/FreeToken-metal
-- Fork con kernel de cuantizacion: https://github.com/staccDOTsol/FreeToken-metal
+- Fork con el kernel MoE (rama `quant-moe-kernel`): https://github.com/staccDOTsol/FreeToken-metal

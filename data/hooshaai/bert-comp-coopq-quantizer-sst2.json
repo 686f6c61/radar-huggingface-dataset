@@ -58,5 +58,11 @@
       "value": 91.63
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Python Web Frameworks: Reflex, Streamlit, Dash, Gradio and More",
+      "url": "https://reflex.dev/blog/top-python-web-frameworks/",
+      "snippet": "Jan 9, 2026 · Compare eight Python frameworks for dashboards, pandas apps, chat, model interfaces, internal tools, and APIs, with …"
+    }
+  ]
 }

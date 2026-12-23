@@ -2,123 +2,108 @@
 
 ## Resumen
 
-Qwen2.5-Coder-1.5B-Instruct (LiteRT-LM) es la conversión al runtime on-device LiteRT-LM de Google del modelo Qwen2.5-Coder-1.5B-Instruct, desarrollado originalmente por Alibaba Cloud (equipo Qwen). La conversión la mantiene la organización comunitaria litert-community y su objetivo es llevar un modelo de código de 1,54 mil millones de parámetros a dispositivos móviles y edge con un rendimiento conversacional, no meramente funcional. El artefacto empaquetado ocupa 1,12 GB, lo que lo hace viable en teléfonos de gama alta actuales.
+Qwen2.5-Coder-1.5B-Instruct en formato LiteRT-LM es una conversión del modelo de código Qwen2.5-Coder-1.5B-Instruct de Alibaba (Qwen) realizada por la comunidad litert-community, empaquetada en el formato `.litertlm` para el runtime LiteRT-LM de Google (el nuevo nombre de TensorFlow Lite). El objetivo es ejecutar un modelo de generación de código de 1.540 millones de parámetros en dispositivos de gama móvil y edge, con un peso de solo 1,12 GB tras cuantización int4.
 
-El modelo base es un transformer decoder-only especializado en generación de código, con 1,5B parámetros y una ventana de contexto nativa de 32.768 tokens (aunque el bundle LiteRT-LM limita el presupuesto de KV a 4096 tokens). La conversión aplica cuantización int4 blockwise de tamaño de bloque 32 sobre las capas lineales, con embeddings en int8 externalizados en su propia sección del bundle, técnica que evita la duplicación de la tabla de embeddings por firma de prefill y reduce el tamaño de 2,53 GB a 1,12 GB.
+El modelo resuelve el problema de llevar asistencia de código a dispositivos sin GPU de datacenter: al ser un modelo de código, las respuestas son cortas y frecuentes, por lo que la tasa de decodificación determina directamente la experiencia de usuario. Con 1,5B parámetros y cuantización int4 blockwise-32, el modelo cabe en un móvil de gama alta y se ejecuta a velocidad conversacional, con tasas medidas de 44,3 tokens/s en decodificación sobre GPU de Galaxy S26.
 
-Su relevancia actual radica en que demuestra que un modelo de asistencia de código puede ejecutarse íntegramente en un teléfono con tasas de decodificación de 44,3 tok/s en GPU (Galaxy S26, LiteRT-LM v0.19.0) y 137,8 tok/s en un Apple M4 Max con Metal. Para asistentes de código, donde las respuestas son cortas y frecuentes, la tasa de decodificación determina directamente la experiencia de usuario.
+La relevancia actual radica en que LiteRT-LM permite inferencia on-device con aceleración GPU (WebGPU en navegador, Metal en macOS, GPU móvil en Android), y esta conversión concreta está optimizada para ese escenario. El modelo base es Apache 2.0, lo que facilita su integración comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-Coder-1.5B-Instruct), convertido a LiteRT-LM |
-| Parametros totales | 1,54B (1.543M aprox. segun nomenclatura del autor) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base; presupuesto KV de 4096 tokens en el bundle LiteRT-LM |
-| Tipos de cuantizacion | int4 blockwise-32 + OCTAV en capas lineales, int8 en embeddings (externalizados) |
-| Idiomas soportados | No disponible (la model card no los detalla; hereda los del modelo base Qwen2.5-Coder) |
+| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-Coder-1.5B-Instruct) |
+| Parámetros totales | 1.540 millones (1,54B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (presupuesto KV del bundle); el modelo base Qwen2.5-Coder-1.5B soporta 32.768 tokens |
+| Tipos de cuantización | int4 blockwise-32 + OCTAV en capas lineales, embedding int8 (externalizado) |
+| Idiomas soportados | no disponible en la información proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM); tamano 1,12 GB |
-| Runtime requerido | litert-lm >= 0.16; en Android, ruta GPU requiere >= 0.19.0 |
-| Firmas de prefill | 6 (1024, 256, 64, 16, 4, 1 tokens) |
-| Tokenizer | Incluido en el bundle, con marcadores ChatML de Qwen y system prompt por defecto del vendor |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
+| Tamaño del bundle | 1,12 GB por archivo |
+| Runtime mínimo | litert-lm ≥ 0.16 (GPU en Android requiere ≥ 0.19.0) |
+| Tamaño del repo | 4,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de Qwen2.5-Coder, la familia de modelos de código de Alibaba Cloud derivada de Qwen2.5. La conversión a LiteRT-LM se realizó con litert-torch 0.9.3; el archivo publicado el 2026-11-13 reescribe los grafos de prefill y decode para GPU mediante un script separado, sin modificar los pesos. La cuantización emplea int4 con bloques de 32 elementos en las capas lineales más la técnica OCTAV, mientras que la tabla de embeddings se almacena en int8 en una sección propia del bundle.
+El modelo es una conversión cuantizada del Qwen2.5-Coder-1.5B-Instruct original, sin cambios en los pesos respecto al modelo base. La conversión se realizó con `litert-torch` 0.9.3 (el antiguo `ai-edge-torch`), el conversor de PyTorch de LiteRT. El archivo publicado el 2026-11-13 tiene su grafo de prefill/decode reescrito para GPU por un script separado, manteniendo los pesos sin cambios.
 
-La decisión de externalizar los embeddings es técnicamente relevante: si la tabla se cuantizara inline, se duplicaría por cada una de las seis firmas de prefill y el archivo resultante pesaría 2,53 GB en lugar de 1,12 GB. El bundle incluye el tokenizer y la plantilla ChatML de Qwen con el system prompt por defecto del vendor, de modo que la renderización es byte-idéntica a la del modelo upstream para peticiones de un solo turno.
+La cuantización aplicada es int4 blockwise-32 con OCTAV en las capas lineales y embedding int8 externalizado, lo que reduce el modelo a 1,12 GB. El bundle incluye el tokenizador y las marcas ChatML de Qwen, incluyendo el prompt de sistema por defecto del proveedor ("You are Qwen, created by Alibaba Cloud. You are a helpful assistant."), con renderizado byte-idéntico al upstream para peticiones de un solo turno. Se configura con un presupuesto KV de 4.096 tokens y seis firmas de prefill (1024, 256, 64, 16, 4, 1).
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre si hubo RLHF o DPO en el modelo base dentro de la información proporcionada. La model card de la conversión no documenta esos detalles.
+Existe una variante `Qwen2.5-Coder-1.5B-Instruct_int4_long_prompt_fix.litertlm` con los mismos pesos, tokenizador y plantilla de chat, destinada a corregir un problema conocido de la versión original: en GPU y con configuración por defecto, el modelo puede copiar mal números largos cuando el prompt supera los ~2.048 tokens, sin emitir error.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes: la model card verifica funciones en Python (`fib`, `reverse_words`, `is_prime`, suma máxima de sublista contigua, `count_vowels`, `flatten`) ejecutadas contra aserciones, con 6/6 correctas.
-- Generación de texto general y respuestas a preguntas: supera una comprobación de sanidad de 8 preguntas con 8/8 en GPU de Galaxy S26, Pixel 11 Pro y Mac.
-- Razonamiento de código de alcance corto: suitable para autocompletado, funciones pequeñas y explicaciones breves.
-- Instrucciones en formato ChatML: soporta system prompt, mensajes de usuario y turnos multi-turno (limitado por el presupuesto KV de 4096 tokens).
-- Ejecución on-device: backend CPU y GPU (Metal en Apple, LiteRT GPU en Android), con WebGPU en navegador mediante la demo oficial.
-- Capacidades multilingües: no disponibles de forma explícita en la model card; heredadas del modelo base Qwen2.5-Coder, que soporta varios lenguajes naturales y de programación.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la información proporcionada.
+- Generación de código en múltiples lenguajes (el modelo base Qwen2.5-Coder está entrenado específicamente para código).
+- Generación de texto general y razonamiento básico.
+- Relleno de código y completado de funciones cortas.
+- Soporte de chat multi-turno mediante plantilla ChatML.
+- Capacidad multilingüe: no disponible en la información proporcionada (heredada del modelo base, no documentada en esta ficha).
+- Ejecución on-device con aceleración GPU (Metal, GPU móvil Android, WebGPU en navegador).
+- No se documenta soporte explícito de tool calling ni modo de razonamiento extendido en esta conversión.
 
 ## Casos de uso
 
-- Autocompletado de código en el editor: el modelo devuelve fragmentos cortos de forma constante, y con 44,3 tok/s de decodificación en GPU de Galaxy S26 la latencia percibida es aceptable para sugerencias inline sin salir del dispositivo.
-- Asistente de código offline en móvil: aplicaciones Android que necesitan generar funciones o explicar errores sin conexión, aprovechando el bundle de 1,12 GB y el runtime LiteRT-LM con backend GPU.
-- Generación de funciones utilitarias en producción: tareas acotadas como validación, parseo o transformaciones de datos, donde el test de código 6/6 con ejecución contra aserciones respalda la fiabilidad en ese rango de complejidad.
-- Enseñanza de programación en dispositivos de gama media: ejercicios guiados y explicaciones de código en un teléfono o tableta, sin coste de API ni dependencia de red.
-- Prototipado rápido en el navegador: la demo WebGPU de LiteRT-LM permite probar el modelo en Chrome headless sobre un Mac con una descarga de 1,12 GB, útil para evaluar antes de integrar.
-- Preprocesado de código en pipelines edge: normalización, generación de docstrings o resúmenes de fragmentos en dispositivos con recursos limitados, donde el prefill de 646 tok/s (Galaxy S26 GPU, v0.19.0) permite procesar prompts de hasta 1024 tokens con rapidez.
-- Filtrado y clasificación de snippets en el dispositivo: al mantener los datos en local, encaja en escenarios con requisitos de privacidad donde no se quiere enviar código a un servicio remoto.
+- Asistencia de código en el móvil: el modelo devuelve fragmentos cortos de código (funciones, snippets) con baja latencia, aprovechando su tasa de decodificación de 44,3 tokens/s en GPU de Galaxy S26, adecuada para autocompletado interactivo.
+- Autocompletado en IDE de escritorio: con Metal en Apple M4 Max se miden 137,8 tokens/s de decodificación, suficiente para sugerencias inline en editores locales sin depender de la nube.
+- Asistente de código en navegador: mediante la demo web de LiteRT-LM con WebGPU, el modelo se ejecuta en Chrome headless sobre un Mac, permitiendo un asistente de código sin instalación ni backend.
+- Generación de funciones pequeñas verificadas: el modelo pasa un test de 6 funciones (fib, reverse_words, is_prime, suma máxima de sublista contigua, count_vowels, flatten) ejecutadas contra aserciones, lo que lo hace apto para tareas de generación de utilidades cortas con verificación automatizada.
+- Aplicaciones edge sin conectividad: en dispositivos Android con GPU, el modelo funciona completamente offline con 1,12 GB de huella, útil para entornos con requisitos de privacidad o sin red.
+- Prototipado de pipelines de código en CI ligero: al ser Apache 2.0 y ejecutable en CPU (47,1 tokens/s en M4 Max), puede integrarse en scripts de generación de código de bajo coste en máquinas sin GPU dedicada.
+- Educación y demos interactivas: el tamaño reducido permite desplegarlo en portátiles y móviles para demostraciones de generación de código en tiempo real.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en Apple M4 Max con `litert-lm benchmark` (`-p 256 -d 256 --cache no`, máquina en silencio, serializado):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento medidos son de inferencia:
 
-| Backend | Prefill (256 tokens) | Decode | TTFT | Init |
-|---|---:|---:|---:|---:|
-| GPU (Metal) | 3037 tok/s | 137,8 tok/s | 0,099 s | 2,38 s |
-| CPU | 292 tok/s | 47,1 tok/s | 1,06 s | 2,87 s |
+| Escenario | Backend | Prefill | Decode | TTFT | Init |
+|---|---|---|---|---|---|
+| Apple M4 Max (litert-lm 0.16.0, -p 256 -d 256) | GPU (Metal) | 3037 tok/s | 137,8 tok/s | 0,099 s | 2,38 s |
+| Apple M4 Max (litert-lm 0.16.0, -p 256 -d 256) | CPU | 292 tok/s | 47,1 tok/s | 1,06 s | 2,87 s |
+| Galaxy S26 (LiteRT-LM 0.19.0) | GPU | 646 tok/s (prefill 1024) | 44,3 tok/s | no disponible | no disponible |
+| Galaxy S26 (LiteRT-LM 0.16.0, archivo anterior) | GPU | 206 tok/s | 10,1 tok/s | 1,18 s | no disponible |
+| Pixel 8a (LiteRT-LM 0.16.0, archivo anterior) | GPU | 84 tok/s | 12,0 tok/s | 540 ms | no disponible |
+| Galaxy S26 (LiteRT-LM 0.16.0, archivo anterior) | CPU | 106 tok/s | 29,7 tok/s | 2,14 s | no disponible |
 
-Rendimiento en Galaxy S26 (LiteRT-LM v0.19.0):
-
-| Backend | Prefill (1024 tokens) | Decode | TTFT |
-|---|---:|---:|---:|
-| GPU | 646 tok/s | 44,3 tok/s | no disponible |
-| CPU | no disponible | 29,7 tok/s (v0.16.0) | 2,14 s (v0.16.0) |
-
-Mediciones en dispositivos adicionales (archivos anteriores, LiteRT-LM 0.16.0):
-
-| Dispositivo | Backend | Decode | Prefill | TTFT |
-|---|---|---:|---:|---:|
-| Galaxy S26 | GPU | 10,1 tok/s | 206 tok/s | 1,18 s |
-| Pixel 8a | GPU | 12,0 tok/s | 84 tok/s | 540 ms |
-| Galaxy S26 | CPU | 29,7 tok/s | 106 tok/s | 2,14 s |
-
-En el M4 Max, el GPU decodifica 2,9 veces más rápido que el CPU; en Galaxy S26 con v0.19.0 la relación GPU/CPU es de 1,7 a 1,9 veces. El autor advierte que la relación GPU/CPU de un Mac no se traslada a un teléfono. Como referencia de escala, un bundle int4 de clase 3B convertido el mismo día y medido en la misma máquina alcanza 1241 tok/s de prefill, 86,3 tok/s de decode y 0,233 s de TTFT.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Pruebas de corrección: 8/8 en un chequeo de sanidad de 8 preguntas (GPU de Galaxy S26, Pixel 11 Pro y Mac, LiteRT-LM v0.19.0/0.19.2, 2026-11-14) y 6/6 en el test de código ejecutado contra aserciones (medido en un archivo anterior). En la prueba del archivo `long_prompt_fix`, copió correctamente un número de 48 dígitos en 9 de 9 prompts de ~2.300 a 3.600 tokens (RTX 5080 Laptop, LiteRT-LM 0.21.0); el archivo original acertó 0 de 9.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el bundle pesa 1,12 GB; el pico de memoria medido (`VmHWM`) en Galaxy S26 se reporta en la model card pero el valor no aparece completo en la información disponible. En la práctica, un dispositivo con 4 GB o más de RAM libre debería poder cargarlo.
-- GPU recomendadas: Apple Silicon (M4 Max medido con Metal), GPU integradas en SoC móviles de gama alta (Galaxy S26, Pixel 8a, Pixel 11 Pro) mediante LiteRT GPU. No se documentan requisitos para A100 o H100, ya que el modelo está pensado para edge.
-- Cabe en GPU de consumo: sí, en cualquier GPU de escritorio con al menos 2 GB de VRAM si se usa un runtime compatible; el formato `.litertlm` está orientado a LiteRT-LM, no a llama.cpp ni vLLM.
-- Opciones de despliegue: LiteRT-LM (CLI `litert-lm run`), LiteRT-LM Web con WebGPU, Android mediante `com.google.ai.edge.litert:litert`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Latencia y throughput: TTFT de 0,099 s en M4 Max GPU con prefill de 256 tokens; TTFT de 1,18 s en Galaxy S26 GPU con prefill de 206 tok/s (v0.16.0). Decode de 137,8 tok/s en M4 Max GPU y 44,3 tok/s en Galaxy S26 GPU (v0.19.0).
-- Tiempo de inicialización: 2,38 s en M4 Max GPU; 2,87 s en CPU. La model card advierte que el valor `Init time` del CLI cuenta dos veces la creación del motor (issue LiteRT-LM #4057).
+- VRAM/RAM estimada: 1,12 GB de pesos en int4, más el presupuesto KV de 4.096 tokens; el bundle completo ocupa 1,12 GB en disco.
+- GPU recomendadas: GPU móvil Android (Galaxy S26, Pixel 8a, Pixel 11 Pro), Apple Silicon con Metal (M4 Max medido), GPU de escritorio (RTX 5080 Laptop para el archivo long_prompt_fix).
+- Cabe en GPU de consumo: sí, en cualquier GPU con ≥ 2 GB de VRAM; también en CPU.
+- Opciones de despliegue: LiteRT-LM (`litert-lm run`), con backend GPU o CPU; demo web con WebGPU; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para el formato `.litertlm`.
+- Latencia y throughput: decodificación de 137,8 tok/s en GPU Metal (M4 Max) y 47,1 tok/s en CPU; 44,3 tok/s en GPU de Galaxy S26; TTFT de 0,099 s en GPU Metal y 1,06 s en CPU (M4 Max).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-Coder-1.5B-Instruct (LiteRT-LM) | 1,54B | 32.768 nativo; 4096 KV en bundle | `.litertlm`, LiteRT-LM | Apache 2.0 | 1,12 GB, optimizado para edge |
-| Qwen2.5-Coder-3B-Instruct (LiteRT-LM) | 3B aprox. | no disponible | `.litertlm`, LiteRT-LM | Apache 2.0 (heredada) | 3,43 GB, mismo org, otro contribuidor; prioriza capacidad sobre velocidad |
-| Qwen2.5-Coder-1.5B-Instruct (upstream) | 1,54B | 32.768 | safetensors, transformers | Apache 2.0 | Modelo original en FP/BF16, no optimizado para móvil |
+| litert-community/Qwen2.5-Coder-1.5B-Instruct (esta ficha) | 1,54B | 4.096 (bundle) / 32.768 (base) | Apache 2.0 | `.litertlm` | Hugging Face, 1.224 descargas |
+| litert-community/Qwen2.5-Coder-3B-Instruct | ~3B | no disponible | no disponible | `.litertlm` (3,43 GB) | Hugging Face |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct (base) | 1,54B | 32.768 | Apache 2.0 | safetensors | Hugging Face |
 
-La model card indica que los dos bundles LiteRT-LM (1.5B y 3B) no se han comparado en la misma máquina, por lo que no se emite juicio sobre su calidad relativa. La elección se plantea como capacidad (3B) frente a velocidad y huella (1.5B).
+La versión de 3B de la misma organización prioriza capacidad sobre velocidad y huella; la de 1,5B prioriza velocidad y tamaño. No se han comparado entre sí en la misma máquina, por lo que no hay afirmación sobre su calidad relativa.
 
 ## Limitaciones y advertencias
 
-- Modelo de 1,54B parámetros: capacidad limitada para razonamiento complejo, tareas de código de gran alcance o contextos que requieran comprensión profunda de repositorios completos.
-- Ventana de contexto efectiva de 4096 tokens en el bundle LiteRT-LM, muy inferior a los 32.768 del modelo base; inadmisible para conversaciones largas o archivos extensos.
-- Riesgo de alucinación inherente a modelos pequeños: el propio autor señala que una comprobación de conocimiento general no certifica nada para un modelo de código, de ahí el test con ejecución contra aserciones.
-- El test de código 6/6 se midió en un archivo anterior, no en el bundle actual; la model card no especifica la versión exacta.
-- La cuantización int4 puede degradar la calidad frente al modelo en BF16; no se aportan métricas comparativas de calidad entre ambas versiones.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-Coder-1.5B-Instruct, también Apache 2.0.
-- Requiere litert-lm >= 0.16; en Android la ruta GPU necesita >= 0.19.0. El soporte de otros runtimes (llama.cpp, vLLM, Ollama) no está documentado para este formato.
-- La relación GPU/CPU medida en un Mac no se traslada a teléfonos: el autor recomienda medir en el dispositivo objetivo.
-- El valor de `Init time` del CLI duplica el conteo de creación del motor (issue #4057), lo que puede inflar las cifras de arranque reportadas.
-- No se documentan sesgos específicos, idiomas soportados ni limitaciones multilingües en la información disponible.
+- Problema conocido en GPU: `Qwen2.5-Coder-1.5B-Instruct_int4.litertlm` puede copiar mal números largos cuando el prompt supera ~2.048 tokens, sin error. Usar `Qwen2.5-Coder-1.5B-Instruct_int4_long_prompt_fix.litertlm` en ese caso.
+- El archivo long_prompt_fix solo se probó en GPU con LiteRT-LM 0.21.0; no se ha probado en teléfono ni se ha medido su velocidad.
+- El presupuesto KV del bundle es de 4.096 tokens, muy inferior al contexto de 32.768 tokens del modelo base.
+- Requiere litert-lm ≥ 0.16; la ruta GPU en Android requiere ≥ 0.19.0.
+- Riesgo de alucinación inherente a modelos de 1,5B parámetros; el test de código de 6 funciones es una muestra pequeña.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial con atribución; sin restricciones adicionales documentadas.
+- El modelo está orientado a código y texto; no se documentan capacidades de visión, audio ni tool calling en esta conversión.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/Qwen2.5-Coder-1.5B-Instruct
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Modelo hermano 3B: https://huggingface.co/litert-community/Qwen2.5-Coder-3B-Instruct
+- Hermano 3B: https://huggingface.co/litert-community/Qwen2.5-Coder-3B-Instruct
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Demo web: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Qwen2.5-Coder-1.5B-Instruct
-- Benchmark de referencia (edge-compat): https://github.com/john-rocky/edge-compat/blob/main/cards/qwen25-coder-1.5b-int4/CARD.md
-- Benchmark Apple Silicon LLM: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
-- Issue LiteRT-LM #4057: https://github.com/google-ai-edge/LiteRT-LM/issues/4057
+- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Qwen2.5-Coder-1.5B-Instruct
+- Ficha edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/qwen25-coder-1.5b-int4/CARD.md
+- Benchmark Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Issue LiteRT-LM #4057: https://github.com/google-ai-edge/litert-lm/issues/4057

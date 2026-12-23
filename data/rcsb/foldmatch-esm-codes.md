@@ -2,90 +2,97 @@
 
 ## Resumen
 
-FoldMatch ESM3 residue codes es un conjunto de artefactos auxiliares publicado por RCSB (Research Collaboratory for Structural Bioinformatics) para su herramienta de búsqueda de proteínas FoldMatch. No es un modelo generativo al uso, sino un par de codificadores (encoders) que transforman los embeddings de ESM3 en códigos binarios compactos de 8 bytes por residuo, diseñados para sustituir a BLOSUM62 en la fase de scoring de alineamientos de secuencias. El repositorio alberga dos sistemas independientes: `esm-codes-v1`, orientado a alineamientos basados solo en secuencia, y `esm-codes-s8`, condicionado por estructura.
+FoldMatch ESM3 residue codes es un conjunto de artefactos de codificación de residuos proteicos publicados por RCSB PDB para su herramienta FoldMatch, un motor de búsqueda y alineamiento de secuencias y estructuras proteicas. El repositorio contiene dos sistemas de códigos (`esm-codes-v1` y `esm-codes-s8`) derivados de embeddings de ESM3, el modelo de lenguaje de proteínas de EvolutionaryScale. No es un modelo generativo al uso, sino un par de encoders entrenados que transforman cada residuo de una secuencia proteica en un código binario de 8 bytes (o una representación fp16 de 64 dimensiones para la consulta), de modo que el alineamiento Smith-Waterman sobre esos códigos reproduzca correspondencias estructurales calculadas con US-align.
 
-El sistema `esm-codes-v1` parte de ESM3 `esm3_sm_open_v1` (un transformer de proteínas con embeddings de 1536 dimensiones) y aplica una cadena de precisión fija: transformación lineal whitening en fp16/fp32, dos encoders de 1534→1024→64 con skip lineal y 3.471.360 parámetros en total, cuantización a bits por signo y empaquetado MSB-first en `uint8[L, 8]`. El scoring se realiza mediante Smith-Waterman sobre similitud coseno normalizada por filas y columnas, con penalizaciones de gap open 5.0 y extend 0.5, y produce E-values calibrados contra un panel de 1.000 secuencias UniRef50.
+El sistema `esm-codes-v1` opera sobre embeddings de ESM3 solo-secuencia (`esm3_sm_open_v1`) y se usa en `fm-search query sequences --scoring esm-codes` para calcular E-values calibrados, como alternativa a BLOSUM62. El sistema `esm-codes-s8` opera sobre embeddings condicionados por estructura y se usa en `fm-search query structure --scoring structure` para puntuar TM-scores. La relevancia actual reside en que sustituye una matriz de sustitución genérica (BLOSUM62) por una similitud aprendida que reproduce correspondencias estructurales reales, con calibración estadística de E-values y verificación de integridad por sha256.
 
-La relevancia actual del repositorio es acotada pero técnica: documenta un método de alineamiento sensible a estructura remota (F1 de 0.640 en pares CATH relacionados, 0.266 en remotos de validación) y fija revisiones con hashes sha256 para reproducibilidad. Está pensado exclusivamente para su uso dentro de FoldMatch, no como modelo independiente.
+El tamaño del repositorio es de 0,1 GB, con licencia MIT, y los archivos están diseñados para ser descargados por FoldMatch en una revisión fijada. No está pensado para uso fuera de FoldMatch: la cadena exacta de precisión (fp16, fp32 sin TF32, sin autocast) forma parte del método.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoders MLP (1534→1024→64) sobre embeddings de ESM3 `esm3_sm_open_v1` (transformer de proteínas) |
-| Parámetros totales | 3.471.360 (encoders); ESM3 subyacente no cuantificado en la información |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende de ESM3 y de la longitud de la secuencia proteica) |
-| Tipos de cuantización | Códigos binarios de 8 bytes por residuo (signo de 64 bits); query en fp16; transform en fp32 sin TF32 ni autocast |
-| Idiomas soportados | No aplica (modelo de proteínas, no de lenguaje natural) |
+| Arquitectura | Encoders MLP (1534 -> 1024 -> 64 con skip lineal) sobre embeddings de ESM3 (`esm3_sm_open_v1`), con alineamiento Smith-Waterman posterior |
+| Parametros totales | 3.471.360 (encoders `f_q` y `f_t` combinados) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (depende del límite de ESM3; los códigos se generan por residuo) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en fp32; la consulta se codifica en fp16) |
+| Idiomas soportados | no disponible (dominio proteico, no lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch, `weights_only=True`), `.npz` (NumPy, `allow_pickle=False`), `bundle.json`, `SHA256SUMS` |
+| Formato de pesos | PyTorch (`esm_codes_v1_encoders.pt`, `weights_only=True`), NumPy (`esm_codes_v1_scoring.npz`), JSON (`bundle.json`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer monolítico sino una cadena de transformación sobre las representaciones internas de ESM3. Se toma el `per_residue_embedding` de la salida del último bloque antes del LayerNorm final (filas 1..L, sin BOS ni EOS, matriz `[L, 1536]`). A continuación se aplica una transformación whitening (`zcw50_clean`) que descarta las dimensiones 1361 y 1489, dejando 1534 dimensiones, y proyecta mediante una matriz `M` de 1534×1534 con offset asociado. Sobre esa representación actúan dos encoders independientes `f_q` (query) y `f_t` (target), cada uno con estructura `lin(x) + fc2(GELU_exact(fc1(x)))` y skip lineal, en fp32 estricto. El target se binariza por signo y se empaqueta en `uint8[L, 8]`; la query se mantiene en fp16 con 64 dimensiones.
+El pipeline parte de ESM3 `esm3_sm_open_v1` en modo solo-secuencia, ejecutado a través de `rcsb/rcsb-esm` en el commit `636acb420daf674df37ab0220f56061a5de2f169`. Se extrae el tap `per_residue_embedding` (salida del último bloque antes del LayerNorm final), con filas 1..L tras eliminar BOS y EOS, de forma `[L, 1536]`. Las secuencias se normalizan previamente (se eliminan espacios ASCII, se pasan letras ASCII a mayúsculas y se rechazan caracteres no ASCII).
 
-El entrenamiento se realizó sobre embeddings de dominios CATH (modelo de investigación L2m_B8_s0, época 7), con el objetivo de reproducir correspondencias de residuos obtenidas por US-align. La función de pérdida combina entropía cruzada sobre objetivos US-align filtrados por distancia, destilación desde la similitud ESM3 blanqueada en precisión completa y un término de margen de Smith-Waterman. El pool de entrenamiento excluye todos los dominios de evaluación y sus superfamilias; el checkpoint y la configuración de Smith-Waterman se seleccionaron solo sobre pares de desarrollo. La calibración de E-values se fija con la versión `foldmatch-evalue-M8_s0-D_fmr-pnlU50s1000-M3t999-v1`, usando regresión lineal de λ y lnK sobre ln m en seis bins de longitud, con clamp fuera de ellos.
+Sobre ese embedding se aplica una transformación de blanqueado (`zcw50_clean`, sin folding): conversión a fp16, selección de 1534 dimensiones (se excluyen las dimensiones 1361 y 1489), resta de un offset fp32 y multiplicación por una matriz `M` fp32 de `[1534, 1534]`. Después, dos encoders `f_q` (consulta) y `f_t` (objetivo) con arquitectura `lin(x) + fc2(GELU_exact(fc1(x)))`, de 1534 a 1024 a 64 con skip lineal, en fp32 sin TF32, sin autocast y sin dropout. El código objetivo se obtiene binarizando `f_t(xw)_k >= 0` y empaquetando con `numpy.packbits` MSB-first en `uint8[L, 8]`, decodificado como `2*bit - 1`. La consulta se guarda como `fp16(f_q(xw))` de forma `[L, 64]`.
+
+El scoring (setting D) calcula similitud coseno entre la consulta y los códigos decodificados mediante GEMM fp32 por par, aplica z-scores por fila y columna (desviación poblacional; filas o columnas con std < 1e-6 contribuyen 0) y ejecuta Smith-Waterman sobre `z - 1.0` con gap open 5.0 y extend 0.5 (DP id `fmsw/1`). El score final es `S = S_f - S_r`, donde `S_r` alinea la similitud con filas invertidas. Los E-values se calibran con `S' = S - Q90(query)` (cuantil 0.9 sobre un panel fijo de 1.000 secuencias UniRef50) y `ln E = lnK(m) + ln m + ln N - lambda(m) S'`, con lambda y lnK lineales en ln m entre seis bins de longitud y clampados fuera de ellos. La versión de calibración es `foldmatch-evalue-M8_s0-D_fmr-pnlU50s1000-M3t999-v1`.
+
+Los encoders (modelo de investigación L2m_B8_s0, epoch 7) se entrenaron sobre embeddings de ESM3 solo-secuencia de dominios CATH para reproducir correspondencias de residuos de US-align, con entropía cruzada sobre objetivos US-align filtrados por distancia, destilación de la similitud ESM3 blanqueada en precisión completa y un término de margen Smith-Waterman. El pool de entrenamiento excluye cada dominio de evaluación y su superfamilia; el checkpoint y el setting de Smith-Waterman se eligieron solo con pares de desarrollo. El F1 de Smith-Waterman frente a US-align en el setting distribuido es 0,640 en pares CATH relacionados de validación, 0,266 en pares remotos de validación y 0,262 en pares remotos de test.
 
 ## Capacidades
 
-- Cálculo de códigos de residuos a partir de embeddings ESM3 solo-secuencia (`esm-codes-v1`) y condicionados por estructura (`esm-codes-s8`).
-- Alineamiento local Smith-Waterman sobre similitud coseno normalizada por filas y columnas, con score diferencial `S = S_f - S_r`.
-- Producción de E-values calibrados contra panel UniRef50 de 1.000 secuencias.
-- Scoring de candidatos de Stage-1 en FoldMatch (`--scoring esm-codes`).
-- Alternativa a BLOSUM62 para alineamientos sensibles a estructura remota.
-- No soporta tool calling, agentes, multilingüismo ni generación de texto: es un componente de scoring.
+- Codificación de residuos proteicos a partir de embeddings de ESM3 solo-secuencia (`esm-codes-v1`) y condicionados por estructura (`esm-codes-s8`).
+- Alineamiento Smith-Waterman sobre similitud de códigos con z-scores por fila y columna, en sustitución de BLOSUM62.
+- Cálculo de E-values calibrados mediante regresión lineal por bins de longitud sobre un panel UniRef50 de 1.000 secuencias.
+- Puntuación de TM-scores en búsqueda por estructura con `esm-codes-s8`.
+- Integración con FoldMatch: construcción de códigos por residuo junto a la base de datos de secuencias (`fm-search build sequences --residue-codes`) y scoring de candidatos de Stage 1 (`fm-search query sequences --scoring esm-codes`).
+- Verificación de integridad por sha256 de todos los archivos (`SHA256SUMS`, `bundle.json`).
+- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües: es un componente de scoring bioinformático, no un LLM.
 
 ## Casos de uso
 
-- Búsqueda de homólogos remotos en bases de datos proteicas: el sistema sustituye a BLOSUM62 en la fase de scoring de FoldMatch, permitiendo detectar relaciones estructurales que las matrices de sustitución clásicas no capturan (F1 de 0.266 en pares remotos de validación).
-- Anotación funcional de proteínas sin estructura experimental: al usar solo secuencia como entrada, se puede aplicar a genomas recién secuenciados para inferir plegamientos similares a dominios CATH conocidos.
-- Construcción de bases de datos de códigos de residuos: `fm-search build sequences --residue-codes` genera los códigos de 8 bytes por residuo junto a la base de secuencias, reutilizando el mismo pase de ESM3 que calcula los embeddings de cadena.
-- Búsqueda estructural con `esm-codes-s8`: para consultas con estructura resuelta, el sistema condicionado por estructura produce TM-scores frente a la base de datos, útil en pipelines de cribado estructural.
-- Reproducibilidad de pipelines bioinformáticos: los hashes sha256 y las revisiones fijas permiten reconstruir exactamente el scoring en entornos de producción o revisión por pares.
-- Evaluación comparativa de métodos de alineamiento: el repositorio expone la configuración de Smith-Waterman y la calibración, lo que facilita la comparación con BLOSUM62 u otros esquemas en estudios metodológicos.
+- Búsqueda de homólogos remotos en bases de datos proteicas: FoldMatch usa los códigos `esm-codes-v1` para puntuar los candidatos de Stage 1 con E-values calibrados, lo que permite detectar relaciones lejanas que BLOSUM62 puntúa peor, a coste de un almacenamiento de 8 bytes por residuo.
+- Anotación funcional de proteínas sin estructura conocida: al operar sobre embeddings de ESM3 solo-secuencia, el sistema puede asignar una consulta a dominios CATH o UniRef50 anotados sin necesidad de PDB experimental, usando el alineamiento Smith-Waterman sobre códigos.
+- Búsqueda por estructura con TM-score: `esm-codes-s8` puntúa consultas estructurales en `fm-search query structure --scoring structure`, útil para comparar modelos predichos (por ejemplo, AlphaFold) contra el PDB.
+- Integración en pipelines de bioinformática reproducibles: los archivos se descargan en una revisión fijada y se validan por sha256, lo que permite fijar versiones de calibración (`foldmatch-evalue-M8_s0-D_fmr-pnlU50s1000-M3t999-v1`) en flujos de análisis con trazabilidad.
+- Evaluación comparativa de matrices de sustitución: investigadores que quieran contrastar BLOSUM62 frente a una similitud aprendida que reproduce correspondencias US-align pueden usar el setting D y la calibración publicada como referencia reproducible.
+- Construcción de índices de búsqueda a escala: la codificación de 8 bytes por residuo y 64 dimensiones fp16 por residuo de consulta reduce el coste de almacenamiento y de GEMM fp32 por par, adecuado para bases de datos grandes tipo UniRef50.
+- Selección de checkpoints y settings en desarrollo de métodos de alineamiento: el repositorio documenta la partición de entrenamiento (exclusión de dominios de evaluación y superfamilias) y los F1 por conjunto, útil como base para experimentos de destilación estructural.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| F1 Smith-Waterman vs US-align, pares CATH relacionados (validación) | 0.640 |
-| F1 Smith-Waterman vs US-align, pares remotos (validación) | 0.266 |
-| F1 Smith-Waterman vs US-align, pares remotos (test) | 0.262 |
+| F1 Smith-Waterman vs US-align, pares CATH relacionados (validación) | 0,640 |
+| F1 Smith-Waterman vs US-align, pares remotos (validación) | 0,266 |
+| F1 Smith-Waterman vs US-align, pares remotos (test) | 0,262 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que el modelo no es de lenguaje natural.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible; el modelo no es un LLM y no aplica esa batería.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los encoders suman 3.471.360 parámetros (aprox. 14 MB en fp32), pero el coste real lo domina ESM3 `esm3_sm_open_v1`, cuyos requisitos no se detallan en la información disponible.
-- GPU recomendadas: no disponibles en la información proporcionada; ESM3 pequeño abierto suele ejecutarse en GPUs de consumo, pero no se confirma en la model card.
-- Cabe en GPU de consumo: probablemente sí para los encoders; para ESM3 depende del tamaño del modelo, no especificado.
-- Opciones de despliegue: uso vía FoldMatch (`fm-search build sequences --residue-codes`, `fm-search query sequences --scoring esm-codes`, `fm-search query structure --scoring structure`). No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; los encoders suman 3.471.360 parámetros (unos 13,9 MB en fp32), pero el coste dominante es la pasada de ESM3 `esm3_sm_open_v1` para generar los embeddings, cuyo requisito de VRAM no se detalla en el repositorio.
+- GPU recomendadas: no disponible; el método exige fp32 sin TF32 y sin autocast, por lo que se recomienda hardware con soporte fp32 completo, pero el repositorio no especifica modelos concretos.
+- Cabe en GPU consumer: no disponible como dato explícito; el tamaño de los encoders es pequeño, pero el requisito real depende de ESM3.
+- Opciones de despliegue: integración vía FoldMatch (`fm-search build sequences --residue-codes`, `fm-search query sequences --scoring esm-codes`, `fm-search query structure --scoring structure`); no se documentan servidores de inferencia tipo vLLM, llama.cpp, Ollama o TGI, que no aplican a este componente.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FoldMatch ESM3 residue codes | Encoders de scoring sobre ESM3 | 3,47 M (encoders) | No aplica | MIT | Hugging Face (rcsb/foldmatch-esm-codes) |
-| BLOSUM62 | Matriz de sustitución clásica | No aplica | No aplica | Dominio público | Ampliamente distribuida |
-| ESM3 `esm3_sm_open_v1` | Transformer de proteínas | No disponible | No disponible | No disponible en la información | Hugging Face (EvolutionaryScale/esm3-sm-open-v1) |
+| FoldMatch ESM3 residue codes (`esm-codes-v1`) | 3.471.360 (encoders) | no disponible | F1 0,640 / 0,266 / 0,262 vs US-align | MIT | Hugging Face (rcsb/foldmatch-esm-codes) |
+| BLOSUM62 (matriz de sustitución clásica) | 0 (matriz 20x20) | no aplica | no disponible en esta ficha | dominio público / uso libre | ampliamente distribuida |
+| ESM3 `esm3_sm_open_v1` (modelo base) | no disponible | no disponible | no disponible en esta ficha | no disponible en la información proporcionada | EvolutionaryScale/esm3-sm-open-v1 |
 
-No se dispone de datos de rendimiento comparativo directo entre estos sistemas en la información proporcionada.
+La comparativa con otros sistemas de códigos de residuos aprendidos (por ejemplo, variantes de embeddings proteicos para alineamiento) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los archivos no están pensados para usarse fuera de FoldMatch: la cadena exacta de precisión (fp16/fp32, sin TF32, sin autocast) forma parte del método y alterarla invalida los resultados.
-- El sistema depende de una revisión concreta de ESM3 (`rcsb/rcsb-esm@636acb42...`) y de un blob de pesos con sha256 específico; cambios en ESM3 rompen la reproducibilidad.
-- El rendimiento en pares remotos es modesto (F1 0.262–0.266), lo que limita su uso en escenarios de homología lejana sin validación adicional.
-- No es un modelo generativo ni de lenguaje: no admite tool calling, agentes, ni capacidades multilingües.
-- Riesgo de sesgo derivado del conjunto de entrenamiento CATH y del panel UniRef50, que pueden no representar familias proteicas poco estudiadas.
-- La calibración de E-values está limitada a longitudes dentro de los seis bins definidos; fuera de ellos se aplica clamp, lo que puede degradar la precisión de los E-values.
-- Aunque la licencia es MIT, el uso comercial debe verificar la licencia de ESM3 subyacente, no detallada en la información.
+- Los archivos no están pensados para usarse fuera de FoldMatch: la cadena exacta de precisión (fp16, fp32 sin TF32, sin autocast, sin dropout) forma parte del método y su alteración invalida la calibración.
+- El rendimiento en pares remotos es bajo (F1 0,266 en validación, 0,262 en test), por lo que la detección de homología lejana debe interpretarse con cautela.
+- Los E-values dependen de la versión de calibración fijada (`foldmatch-evalue-M8_s0-D_fmr-pnlU50s1000-M3t999-v1`) y del panel UniRef50 de 1.000 secuencias; cambiar el panel o los bins de longitud invalida los valores.
+- La normalización de secuencias rechaza caracteres no ASCII y elimina espacios, lo que puede afectar a entradas con anotaciones o formatos no estándar.
+- El entrenamiento excluye dominios de evaluación y superfamilias, pero no se documentan sesgos específicos del dataset CATH ni riesgos de alucinación (no es un modelo generativo).
+- Licencia MIT: permite uso comercial con atribución, pero el modelo base ESM3 subyacente tiene su propia licencia, no detallada en esta información.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un componente recién publicado y poco validado por la comunidad.
+- No se documentan idiomas ni capacidades fuera del dominio proteico; no debe emplearse como modelo de lenguaje.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rcsb/foldmatch-esm-codes
 - Repositorio FoldMatch: https://github.com/rcsb/foldmatch
 - ESM3 `esm3_sm_open_v1` (EvolutionaryScale): https://huggingface.co/EvolutionaryScale/esm3-sm-open-v1
-- Repositorio `rcsb/rcsb-esm` (revisión fijada): https://github.com/rcsb/rcsb-esm
+- Dependencia `rcsb/rcsb-esm` (commit fijado): https://github.com/rcsb/rcsb-esm/tree/636acb420daf674df37ab0220f56061a5de2f169

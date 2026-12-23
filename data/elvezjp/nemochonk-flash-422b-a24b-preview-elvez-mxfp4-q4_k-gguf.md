@@ -2,54 +2,50 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por Mistral AI, con 422.000 millones de parametros totales y aproximadamente 24.000 millones de parametros activos por token, segun se deduce de la nomenclatura "422B-A24B". La ficha que nos ocupa es una cuantizacion GGUF en formato MXFP4/Q4_K publicada por el usuario elvezjp bajo el identificador `elvezjp/NemoChonk-Flash-422B-A24B-Preview-ELVEZ-MXFP4-Q4_K-gguf`, orientada a inferencia local en hardware Apple Silicon (etiquetas `metal` e `ixv`) y servida mediante endpoints compatibles.
+NemoChonk-Flash-422B-A24B-Preview-ELVEZ-MXFP4-Q4_K-gguf es una cuantizacion en formato GGUF del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario elvezjp. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 433.775.133.995 parametros totales en el checkpoint y 24B parametros activos por token, disenado para tareas de image-text-to-text, es decir, entrada multimodal con texto e imagen y salida de texto.
 
-El modelo base tiene una ventana de contexto amplia (no especificada en los metadatos disponibles) y soporta entrada imagen-texto, lo que lo posiciona como un modelo multimodal de gran escala. Su relevancia radica en que permite ejecutar un modelo de 422B parametros en equipos con memoria unificada gracias a la cuantizacion MXFP4/Q4_K, reduciendo el peso del repositorio a 236,3 GB frente a los cientos de gigabytes que ocuparia en precision completa.
+La relevancia de esta publicacion radica en que ofrece una version cuantizada (etiquetada como MXFP4 y Q4_K en el nombre) pensada para ejecucion en hardware Apple Silicon mediante Metal e IXV, lo que reduce los requisitos de memoria frente al modelo original en precision completa. El repositorio ocupa 236,3 GB, coherente con un modelo de este tamano en cuantizacion de 4 bits. El acceso esta restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
-La licencia es la Mistral 5 Ecosystem Open Weight License, con acceso restringido (gated) en Hugging Face, lo que implica que cualquier uso requiere aceptar las condiciones del autor antes de descargar los pesos.
+El modelo esta etiquetado con los idiomas japones y ingles, y se distribuye bajo la licencia mistral-5-ecosystem-open-weight-license. No se dispone de datos publicados sobre el proceso de entrenamiento, la composicion del dataset ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer; detalles exactos no disponibles |
-| Parametros totales | 433.775.133.995 (~433,8B) segun metadatos del Hub |
-| Parametros activos | ~24B (deducido de la nomenclatura A24B; no confirmado en la informacion) |
+| Arquitectura | Mixture of Experts (MoE), segun los metadatos del modelo (A24B) |
+| Parametros totales | 433.775.133.995 |
+| Parametros activos | 24B (indicado por el sufijo A24B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4, Q4_K (GGUF) |
+| Tipos de cuantizacion | MXFP4 / Q4_K (segun el nombre del repositorio) |
 | Idiomas soportados | japones (ja), ingles (en) |
-| Licencia | mistral-5-ecosystem-open-weight-license (acceso restringido) |
+| Licencia | mistral-5-ecosystem-open-weight-license |
 | Formato de pesos | GGUF |
-| Tamano del repositorio | 236,3 GB |
-| Pipeline | image-text-to-text |
-| Modelo base | mistralai/NemoChonk-Flash-422B-A24B-Preview |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo sigue una arquitectura Mixture-of-Experts (MoE) de tipo transformer, con 433,8 mil millones de parametros totales y aproximadamente 24 mil millones activos por token. Esta configuracion permite alcanzar una capacidad de representacion propia de un modelo de 422B manteniendo un coste computacional por token cercano al de un modelo de 24B, lo que reduce drasticamente los requisitos de inferencia en comparacion con un modelo denso del mismo tamano.
+El modelo sigue una arquitectura de tipo Mixture of Experts (MoE), tal como indica el sufijo A24B del nombre y el recuento de parametros del Hub. Con 433.775.133.995 parametros totales y aproximadamente 24B activos por token, el modelo activa una fraccion reducida de sus expertos en cada paso de inferencia, lo que reduce el coste computacional por token en comparacion con un modelo denso de tamano equivalente. El pipeline declarado es image-text-to-text, lo que implica soporte multimodal de entrada (texto e imagen).
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). El modelo base es `mistralai/NemoChonk-Flash-422B-A24B-Preview`, y la cuantizacion publicada por elvezjp aplica MXFP4 y Q4_K para reducir el peso a 236,3 GB y facilitar su ejecucion en hardware con memoria unificada (etiquetas `metal` e `ixv`).
+La publicacion es una cuantizacion GGUF del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, orientada a ejecucion con Metal e IXV en plataformas Apple. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas especificas del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y japones.
-- Procesamiento multimodal imagen-texto (pipeline `image-text-to-text`).
-- Capacidad de codigo y matematicas: no confirmada explicitamente en la informacion disponible.
+- Generacion de texto a partir de entradas multimodales (texto e imagen), segun el pipeline image-text-to-text declarado.
+- Procesamiento de instrucciones en japones e ingles.
+- Razonamiento y generacion de codigo: no confirmado en la informacion disponible.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues limitadas a japones e ingles segun los metadatos.
-- Modo de razonamiento extendido (thinking mode): no disponible.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Capacidades multilingues limitadas a los idiomas declarados (ja, en).
+- Modo de razonamiento explicito (thinking mode): no disponible.
+- Capacidades de vision: si, por el pipeline image-text-to-text.
 
 ## Casos de uso
 
-- **Asistente multimodal en japones e ingles**: el modelo puede recibir imagenes junto con texto y generar respuestas en ambos idiomas, lo que lo hace adecuado para aplicaciones de atencion al cliente o documentacion tecnica bilingue con soporte visual.
-- **Analisis de documentos con imagenes**: gracias al pipeline image-text-to-text, puede extraer informacion de capturas, diagramas o formularios y resumirla en texto, integrandose en flujos de digitalizacion documental.
-- **Inferencia local en Apple Silicon**: la cuantizacion MXFP4/Q4_K y las etiquetas `metal` e `ixv` indican que el modelo esta pensado para ejecutarse en equipos Mac con memoria unificada, permitiendo prototipado sin depender de la nube.
-- **Servicio via endpoints compatibles**: la etiqueta `endpoints_compatible` sugiere que puede desplegarse detras de APIs compatibles con OpenAI, facilitando su integracion en aplicaciones existentes.
-- **Generacion de codigo asistida**: aunque no se confirma soporte especifico de tool calling, un modelo MoE de 24B activos es adecuado para autocompletado y generacion de codigo en entornos de desarrollo, siempre que se valide su rendimiento real.
-- **Investigacion sobre cuantizacion MoE**: este repositorio sirve como referencia practica para estudiar el impacto de MXFP4 y Q4_K en modelos MoE de gran escala, comparando calidad y velocidad frente al modelo base en precision completa.
-- **Traduccion y resumen bilingue ja/en**: el soporte nativo de japones e ingles permite tareas de traduccion, resumen y reescritura entre ambos idiomas en contextos empresariales.
+- Analisis de documentos escaneados con texto en japones e ingles: el modelo puede recibir imagenes de documentos y generar descripciones o extracciones textuales, aprovechando su soporte multimodal y su cobertura de ambos idiomas.
+- Atencion al cliente en japones e ingles: el modelo puede gestionar conversaciones multi-turno en los dos idiomas soportados, aunque la longitud de contexto no esta confirmada en la informacion disponible.
+- Descripcion automatica de imagenes en aplicaciones de accesibilidad: al ser un modelo image-text-to-text, puede generar texto alternativo para imagenes en entornos con usuarios japoneses o angloparlantes.
+- Ejecucion local en Apple Silicon: la cuantizacion GGUF con soporte Metal e IXV permite desplegar el modelo en equipos Mac con memoria unificada, sin depender de GPUs dedicadas de centro de datos.
+- Prototipado de pipelines multimodales: investigadores pueden evaluar el comportamiento del modelo base en tareas de imagen y texto antes de decidir un despliegue en produccion con el modelo sin cuantizar.
+- Clasificacion y etiquetado de contenido visual con salida textual: el modelo puede procesar lotes de imagenes y generar etiquetas o resumenes en texto para tareas de moderacion o catalogacion.
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el repositorio GGUF ocupa 236,3 GB, por lo que la inferencia requiere al menos esa cantidad de memoria disponible (memoria unificada en Apple Silicon o VRAM en GPUs). Con cuantizaciones Q4_K de menor bitwidth podria reducirse, pero no se dispone de cifras exactas por variante.
-- **GPU recomendadas**: no disponibles en la informacion. Por el tamano, se necesitarian configuraciones multi-GPU de gama alta (A100/H100 con 80 GB o superiores) o equipos Apple Silicon con memoria unificada de 256 GB o mas.
-- **Consumer GPU**: no cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB) en esta cuantizacion; requeriria offloading masivo o cuantizaciones mucho mas agresivas no listadas.
-- **Opciones de despliegue**: llama.cpp (formato GGUF), Ollama y servidores compatibles con endpoints; las etiquetas `metal` e `ixv` apuntan a despliegue en Apple Silicon.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 236,3 GB en cuantizacion de 4 bits (MXFP4 / Q4_K), por lo que se requiere memoria disponible del orden de esa cifra mas el overhead de contexto y activaciones.
+- GPU recomendadas: no disponible en la informacion proporcionada; el modelo esta orientado a Metal e IXV, lo que sugiere ejecucion en Apple Silicon con memoria unificada.
+- Cabe en consumer GPU: no es probable en GPUs de consumo convencionales con 24 GB o menos, dado el tamano del repositorio (236,3 GB); se requiere hardware con memoria unificada o VRAM muy elevada.
+- Opciones de despliegue: formato GGUF, compatible con llama.cpp y derivados (Ollama, entre otros) en plataformas que soporten Metal. No se confirma soporte de vLLM o TGI para esta cuantizacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview (GGUF MXFP4/Q4_K) | ~433,8B | ~24B | no disponible | Mistral 5 Ecosystem Open Weight License (gated) | Hugging Face, acceso restringido |
-| Modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview | ~433,8B | ~24B | no disponible | Mistral 5 Ecosystem Open Weight License | Hugging Face (gated) |
-| Alternativas MoE de gran escala (p. ej. familia Mistral Large / Mixtral) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview-ELVEZ-MXFP4-Q4_K-gguf | 433,8B totales / 24B activos | no disponible | mistral-5-ecosystem-open-weight-license | Gated en Hugging Face |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview (modelo base) | 433,8B totales / 24B activos | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| Alternativas MoE de ~400B: no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la informacion proporcionada solo cubre el modelo base y esta cuantizacion.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- **Acceso restringido**: el repositorio es gated; es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- **Licencia**: Mistral 5 Ecosystem Open Weight License; deben revisarse las restricciones de uso comercial y las obligaciones de atribucion antes de desplegar en produccion.
-- **Idiomas**: solo se declaran japones e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- **Riesgo de alucinacion**: no se han publicado evaluaciones de fidelidad; como todo LLM, puede generar contenido plausible pero incorrecto, especialmente en tareas de razonamiento o con imagenes ambiguas.
-- **Sesgos**: no se dispone de informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento.
-- **Contexto**: la longitud de contexto no esta especificada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- **Hardware**: el tamano de 236,3 GB limita su despliegue a equipos con gran cantidad de memoria; no es viable en GPUs de consumo estandar.
-- **Cuantizacion**: MXFP4/Q4_K puede introducir perdida de calidad frente al modelo base; no hay benchmarks que cuantifiquen esa degradacion.
-- **Madurez**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia (19 de diciembre de 2026), por lo que no hay validacion comunitaria.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; como modelo generativo multilingue y multimodal, existe riesgo de generar contenido incorrecto, especialmente en tareas de extraccion de texto de imagenes.
+- Limitaciones de contexto o idioma: solo se declaran japones e ingles; la longitud de contexto no esta confirmada.
+- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license puede imponer condiciones de uso comercial; es necesario revisar sus terminos antes de un despliegue en produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face para descargar el modelo.
+- Cuantizacion de 4 bits: la cuantizacion MXFP4 / Q4_K puede degradar la precision respecto al modelo base en tareas sensibles.
+- Repositorio con 1 descarga y 0 likes: no hay evidencia de uso comunitario ni validacion externa de la cuantizacion.
+- Tamano del repositorio (236,3 GB): requiere infraestructura de almacenamiento y memoria significativa.
 
 ## Enlaces
 
-- Hugging Face (cuantizacion): https://huggingface.co/elvezjp/NemoChonk-Flash-422B-A24B-Preview-ELVEZ-MXFP4-Q4_K-gguf
+- Hugging Face: https://huggingface.co/elvezjp/NemoChonk-Flash-422B-A24B-Preview-ELVEZ-MXFP4-Q4_K-gguf
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

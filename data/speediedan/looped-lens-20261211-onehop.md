@@ -2,88 +2,81 @@
 
 ## Resumen
 
-`looped-lens-20261211-onehop` (identificado internamente como onehop_U, P2-Q72b) es un artefacto de investigación publicado por el usuario speediedan en Hugging Face. No se trata de un modelo de lenguaje completo, sino de una "lente afín por visita" (per-visit affine lens): un conjunto de mapas lineales de rango completo `A_v h + b_v` que se aplican sobre las activaciones de un modelo base en cada una de sus visitas de bucle, y que se decodifican mediante la propia cabeza de salida del modelo. Forma parte del reto de interpretación Looped Lens (issue #190 del repositorio interpretune/looped-lens-dynamics).
+`looped-lens-20261211-onehop` es un artefacto de investigación publicado por el usuario speediedan en Hugging Face, no un modelo de lenguaje completo. Se trata de una "lente afín por visita" (per-visit affine lens) de rango completo, inicializada como identidad, pensada para el reto de interpretación Looped Lens (issue #190, P2-Q72b). La lente mapea el estado oculto de cada visita de un modelo base a través de su norma final y su cabeza de salida, y se decodifica con la propia cabeza del modelo.
 
-El objetivo concreto de esta variante es comprobar si un lector de coda (coda reader) entrenado únicamente con filas de un solo salto (one-hop) lee mejor las preguntas de un solo salto que el lector dividido de la variante #181. Para ello se entrenaron mapas afines inicializados en la identidad sobre 3.693 filas de un solo salto extraídas del almacén de estados #125/#137, con semilla 139 y 4 épocas en las visitas 43 a 47.
-
-Su relevancia es acotada: es una pieza de un experimento de interpretabilidad mecanicista, no un modelo desplegable. El repositorio ocupa 0,1 GB y no declara licencia, idiomas, pipeline ni resultados de benchmarks. Cualquier uso debe entenderse en el contexto del citado reto de investigación.
+El repositorio ocupa 0,1 GB y contiene pesos entrenados sobre un subconjunto de 3.693 filas "one-hop" de un almacén de estados de 88.552 filas (issues #125/#137), con semilla 139 y 4 épocas en las visitas 43 a 47. El objetivo de entrenamiento es la NLL del conjunto de nombres dorado ponderada por el peso de cada fila, y la pérdida NLL en hold-out cayó de 10,20 en la época 1 a 2,52 en la época 4. Su relevancia es metodológica: sirve para perfilar la "coda" por visita en NDIF y comparar lectores entrenados solo con respuestas one-hop frente a lectores divididos como el de #181.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lentes afines por visita (mapas de rango completo `A_v h + b_v`, inicializados en la identidad) sobre las activaciones de un modelo base, decodificadas por la cabeza del propio modelo |
-| Parametros totales | no disponible (el artefacto son los mapas afines entrenados; el tamaño del modelo base no se declara) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Lente afín por visita (mapa de rango completo A_v h + b_v, inicializado como identidad) aplicada al estado oculto del modelo base, seguida de la norma final y la cabeza del modelo |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 0,1 GB; la model card no especifica safetensors ni GGUF) |
+| Formato de pesos | no disponible (tamaño del repo: 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un transformer entrenado desde cero, sino un conjunto de lentes de interpretación. Para cada visita entrenada (43, 44, 45, 46 y 47) se aprende un mapa afín de rango completo `A_v h + b_v` que transforma el estado oculto `h` del modelo base y lo pasa por la normalización final y la cabeza de salida del propio modelo. La inicialización es la identidad, de modo que la lente parte del comportamiento nativo del modelo y se desvía de él solo en la medida en que el entrenamiento lo exige. No se utiliza ruta de bloques (no block path).
+La lente es un mapa afín de rango completo por visita entrenada, $A_v h + b_v$, inicializado como identidad y aplicado al estado oculto de cada visita del modelo base. La salida pasa por la norma final y la cabeza del propio modelo, sin ruta de bloque intermedia ("No block path"). Se entrenó sobre las filas one-hop del issue #137 (3.693 de 88.552 del almacén de estados de #125/#137), con semilla 139, 4 épocas y visitas 43, 44, 45, 46 y 47; se conservó la época 4, fijada en la preregistración de #190 antes de leer el ajuste.
 
-Los datos de entrenamiento son exclusivamente las filas de un solo salto del conjunto #137: 3.693 de las 88.552 filas del almacén de estados #125/#137, con el gold normalizado igual a la respuesta final. La composición es 2.388 filas mostfreq, 1.303 handoff y 2 hop3. Se entrenó con semilla 139 durante 4 épocas, manteniendo la época 4 (fijada en la preregistración de #190 antes de leer el ajuste). El objetivo es la NLL del conjunto de nombres gold, ponderada por el peso `w` de cada fila. La NLL gold de validación cayó de 10,20 en la época 1 a 2,52 en la época 4 para las visitas 43 a 47. El perfilado sobre pf1/practice se realizó mediante lecturas NDIF.
+El objetivo es la NLL del conjunto de nombres dorado ponderada por el peso $w$ de cada fila, restringida a filas cuyo gold normalizado coincide con la respuesta final (3.693 filas: mostfreq 2.388, handoff 1.303, hop3 2). La pérdida NLL en hold-out bajó de 10,20 en la época 1 a 2,52 en la época 4. El paquete se empaquetó el 2026-12-11 para perfilado de coda por visita en NDIF.
+
+Los datos de texto del almacén (88.552 preguntas, 31 familias) provienen de generadores propios (CC0 1.0, 38.206 filas), TwoHopFact (CC BY 4.0, 9.388), relaciones LRE (MIT, 8.648), Calc-MathQA sobre MathQA (Apache 2.0, 4.063), GSM8K (MIT, 3.831), listas de errores ortográficos de Wikipedia en WikiText-103 (CC BY-SA 4.0/3.0, 4.074), NorthEuraLex (CC BY 4.0, 3.588), Wikidata labels (CC0 1.0, 622), Concepticon (CC BY 4.0, 3.303), MuSiQue (CC BY 4.0, 2.224), MQuAKE (MIT, 1.892), Hopping Too Late (MIT, 1.465), TriviaQA (Apache 2.0, 2.121), Natural Questions open (CC BY-SA 3.0, 2.027) y ProPara (Apache 2.0, 1.574). No se usó ninguna pregunta del reto para entrenar.
 
 ## Capacidades
 
-- No es un modelo generativo: no produce texto, código ni respuestas de forma autónoma.
-- Proporciona lecturas interpretativas de las activaciones internas del modelo base en las visitas 43 a 47.
-- Decodifica estados ocultos mediante la cabeza del propio modelo base, sin cabeza auxiliar independiente.
-- Diseñado específicamente para evaluar la lectura de preguntas de un solo salto (formas de los datasets B y D).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: perfilado por visita sobre NDIF; sin modo thinking, visión ni audio.
+- No es un modelo generativo autónomo: es una lente de interpretabilidad que decodifica estados ocultos de un modelo base.
+- Lectura de estados ocultos por visita mediante un mapa afín de rango completo seguido de la norma final y la cabeza del modelo base.
+- Perfilado de la coda por visita en NDIF (issue #190, P2-Q72b).
+- Evaluación de si un lector entrenado solo con respuestas one-hop lee preguntas one-hop (formas de los datasets B/D) mejor que el lector dividido de #181.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües propias; depende íntegramente del modelo base sobre el que se aplique.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: aplicar la lente sobre las activaciones del modelo base en cada visita para inspeccionar qué información codifica el estado oculto en tareas de un solo salto.
-- Reproducción del experimento P2-Q72b: comparar la lectura de esta lente one-hop con la del lector dividido de #181 sobre los mismos conjuntos de evaluación.
-- Perfilado de coda en NDIF: ejecutar las lecturas remotas descritas en el issue #190 para caracterizar el comportamiento de la coda del modelo.
-- Validación de hipótesis sobre datos de entrenamiento: comprobar si restringir el entrenamiento a filas one-hop mejora la lectura de preguntas one-hop, midiendo la NLL gold en validación.
-- Auditoría de estados internos: usar los mapas afines para detectar en qué visitas el modelo representa la respuesta final frente a representaciones intermedias.
-- Base para experimentos derivados: servir de punto de partida para entrenar lentes con otras composiciones de datos (mostfreq, handoff, hop3) y comparar curvas de NLL.
+- Interpretabilidad mecanicista de un modelo base: aplicar la lente a los estados ocultos de las visitas 43 a 47 para inspeccionar qué información codifica cada visita antes de la norma final y la cabeza.
+- Comparación de lectores: medir si este lector one-hop supera al lector dividido de #181 en preguntas one-hop de los datasets B/D, usando la NLL del conjunto de nombres dorado como métrica.
+- Perfilado de coda en NDIF: ejecutar lecturas remotas sobre pf1/practice para caracterizar el comportamiento de la coda por visita.
+- Reproducción de experimentos del reto Looped Lens: reentrenar con la misma semilla (139), épocas (4) y visitas (43-47) para verificar la caída de NLL de 10,20 a 2,52.
+- Estudio de dinámica de capas recurrentes: usar el mapa afín por visita para analizar cómo evoluciona la representación a lo largo de las visitas del modelo base.
+- Auditoría de sesgo de datos: analizar las 3.693 filas one-hop (mostfreq, handoff, hop3) para entender qué tipos de pregunta domina el lector entrenado.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Epoca 1 | Epoca 4 |
-|---|---|---|
-| NLL gold de validacion (visitas 43-47) | 10,20 | 2,52 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo es la pérdida NLL en hold-out del conjunto de nombres dorado: 10,20 en la época 1 y 2,52 en la época 4 (visitas 43-47).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base sobre el que se apliquen las lentes, que no se especifica.
-- GPU recomendadas: no disponible por la misma razón; el perfilado se realizó mediante lecturas NDIF, lo que sugiere ejecución remota sobre infraestructura del modelo base.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el modelo base.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el artefacto se usa con el framework de interpretación del reto Looped Lens y con NDIF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repo ocupa 0,1 GB, pero la lente requiere cargar el modelo base para aplicar la norma final y la cabeza.
+- GPU recomendadas: no disponible.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: perfilado en NDIF (según la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Datos de entrenamiento | Visitas | NLL gold (epoca 4) | Licencia |
-|---|---|---|---|---|---|
-| onehop_U (este) | Lente afín identidad por visita | 3.693 filas one-hop (#137) | 43-47 | 2,52 | no disponible |
-| #181 split reader | Lector dividido | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información suficiente para comparar con otras alternativas fuera del reto Looped Lens.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| looped-lens-20261211-onehop | Lente afín por visita (lector one-hop) | no disponible | no disponible | NLL hold-out 2,52 (época 4) | no disponible | Hugging Face (0 descargas, 0 likes) |
+| Lector dividido de #181 | Lector dividido (referencia del reto) | no disponible | no disponible | no disponible | no disponible | Referenciado en issue #190 |
+| Modelo base del reto (P2-Q72b) | Modelo de lenguaje looped | no disponible | no disponible | no disponible | no disponible | No especificado en la ficha |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como tal.
-- Sesgos conocidos: el entrenamiento se limita a 3.693 filas one-hop, con fuerte predominio de mostfreq (2.388) sobre handoff (1.303) y hop3 (2), lo que puede sesgar la lente hacia ese tipo de filas.
-- Riesgo de sobreajuste a las visitas 43-47 y a la semilla 139; no se reportan métricas de generalización fuera de ese rango.
-- La NLL de validación de 2,52 no equivale a precisión de respuesta; no se publican métricas de exactitud.
-- Licencia no declarada: no hay autorización explícita para uso comercial.
-- Idiomas y contexto no declarados; cualquier uso multilingüe o de contexto largo queda fuera de lo documentado.
-- El artefacto depende de un modelo base no identificado en la model card; sin él, las lentes no son utilizables.
+- No es un modelo de lenguaje: no genera texto ni responde preguntas por sí solo; requiere el modelo base y su cabeza.
+- Entrenado únicamente con 3.693 filas one-hop (mostfreq 2.388, handoff 1.303, hop3 2), por lo que su cobertura fuera de ese régimen es muy limitada.
+- La licencia no está declarada en el repositorio; los datos de origen tienen licencias diversas (CC0, MIT, Apache 2.0, CC BY 4.0, CC BY-SA 3.0/4.0) que deben respetarse.
+- Sin datos de sesgo, alucinación ni idiomas; al depender del modelo base, hereda sus sesgos y limitaciones.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni validación externa.
+- El resultado de NLL en hold-out (2,52) corresponde a un conjunto muy específico y no es comparable con benchmarks estándar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/speediedan/looped-lens-20261211-onehop
-- Repositorio del reto: https://github.com/interpretune/looped-lens-dynamics (issue #190, P2-Q72b)
-- Referencias internas citadas en la model card: issues #125, #137, #181 y #190 del repositorio anterior.
+- TwoHopFact (arXiv:2402.16837): https://arxiv.org/abs/2402.16837
+- GSM8K (arXiv:2110.14168): https://arxiv.org/abs/2110.14168
+- Hopping Too Late (arXiv:2406.12775): https://arxiv.org/abs/2406.12775
+- Issue del reto Looped Lens #190 (interpretune/looped-lens-dynamics): no disponible como URL directa en la información proporcionada

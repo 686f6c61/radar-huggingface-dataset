@@ -2,93 +2,92 @@
 
 ## Resumen
 
-`outlier-flagship-qwen36-35b-a3b-v1` es un checkpoint de investigación publicado por Outlier-Ai, un artefacto derivado del modelo base Qwen/Qwen3.6-35B-A3B mediante técnicas de destilación y adaptadores LoRA. Se trata de un modelo de mezcla de expertos (MoE) con 34.660.610.752 parámetros totales, almacenado en formato safetensors con un repositorio de 349,4 GB. La model card lo etiqueta explícitamente como experimental y documenta un fallo de entrenamiento, además de calificarlo como "superseded" (reemplazado) dentro de la línea de productos del autor.
+`outlier-flagship-qwen36-35b-a3b-v1` es un checkpoint de investigación publicado por Outlier-Ai, derivado del modelo base Qwen/Qwen3.6-35B-A3B mediante técnicas de destilación y adaptadores LoRA. Se trata de un modelo de mezcla de expertos (MoE) orientado a generación de texto y conversación, etiquetado explícitamente como experimental y con un fallo de entrenamiento documentado por el propio autor.
 
-El modelo no forma parte de la oferta comercial actual de Outlier-Ai y se conserva únicamente por motivos de reproducibilidad e histórico. La propia model card indica que los números internos citados provienen de experimentos internos y no de las pruebas de lanzamiento oficiales, y que cualquier afirmación técnica de revisiones anteriores de la ficha debe considerarse provisional. Esto lo convierte en un objeto de estudio más que en una opción de despliegue en producción.
+El repositorio está marcado como obsoleto y superado ("superseded") por la propia model card: no forma parte de la línea de producto actual de Outlier (Nano 4B, Lite 9B, Quick 26B, Core 27B) y se conserva únicamente por reproducibilidad e interés histórico. El tamaño del repositorio es de 349,4 GB, lo que sugiere que contiene múltiples variantes de pesos o adaptadores, aunque el autor advierte que el recuento de parámetros no está verificado.
 
-Su relevancia actual es limitada: sirve como referencia de linaje técnico dentro de la familia Outlier y como ejemplo documentado de un intento de destilación sobre una arquitectura MoE de Qwen que no llegó a graduarse. Para evaluaciones prácticas conviene acudir a los modelos sucesores que la propia ficha enlaza.
+Su relevancia es limitada desde el punto de vista práctico: no se recomienda su descarga para producción, y la documentación disponible es escasa en cuanto a arquitectura interna, datos de entrenamiento y resultados de evaluación. Resulta útil como referencia de un linaje experimental de modelos MoE destilados sobre Qwen3.6.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Mezcla de expertos (MoE), tipo `qwen3_5_moe_text` |
-| Parametros totales | 34.660.610.752 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio contiene safetensors; la model card menciona variantes de cuantización no especificadas) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
+| Parametros totales | No disponible (el autor indica que el recuento no está verificado; el nombre sugiere 35B totales) |
+| Parametros activos | No disponible (el nombre sugiere A3B, es decir, ~3B activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3.6-35B-A3B, una arquitectura de mezcla de expertos de la familia Qwen 3.5/3.6, según la etiqueta `qwen3_5_moe_text`. El autor aplicó técnicas de destilación y adaptadores LoRA sobre dicho modelo base, aunque la model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La etiqueta `training-failure-documented` indica que el proceso de entrenamiento registró un fallo que el autor consideró relevante documentar, lo que refuerza el carácter de artefacto de investigación y no de modelo pulido.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) heredada de Qwen/Qwen3.6-35B-A3B, según la etiqueta `qwen3_5_moe_text` y el campo `base_model`. El autor indica que se aplicaron técnicas de destilación y adaptadores LoRA sobre el modelo base, pero no se detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-No se dispone de información sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, enrutamiento de expertos concreto) más allá de la designación MoE y del uso de destilación y LoRA. La model card advierte que el repositorio puede contener adaptadores experimentales, superposiciones o variantes de cuantización que no llegaron al producto comercial, por lo que la arquitectura efectiva de los pesos publicados podría diferir del modelo base en aspectos no documentados.
+La model card menciona explícitamente un "training-failure-documented" (fallo de entrenamiento documentado) y advierte que el artefacto puede contener adaptadores, superposiciones o variantes de cuantización experimentales que no llegaron al producto final. No se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, según el pipeline declarado `text-generation` y la etiqueta `conversational`.
-- Razonamiento y generación de código heredados del modelo base Qwen3.6-35B-A3B, si bien no se documentan evaluaciones propias.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo `language: en`.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generación de texto en inglés y conversación multi-turno (pipeline `text-generation`).
+- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen3.6, aunque no verificadas en este checkpoint.
+- Soporte de tool calling / function calling: no disponible de forma explícita en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Capacidades especiales (modo thinking, visión, audio): no disponible. El autor menciona "etiquetas think" solo de forma genérica en el ecosistema Qwen, sin confirmación para este checkpoint.
 
 ## Casos de uso
 
-- Reproducibilidad de experimentos de destilación sobre MoE: el checkpoint permite reproducir el linaje de entrenamiento documentado por Outlier-Ai y comparar el estado de los adaptadores LoRA con el modelo base Qwen3.6-35B-A3B.
-- Estudio de fallos de entrenamiento: la etiqueta `training-failure-documented` lo convierte en material útil para analizar qué configuraciones de destilación sobre arquitecturas MoE producen degradaciones o divergencias.
-- Investigación académica sobre adaptadores LoRA en modelos de 35B: sirve como punto de partida para experimentos controlados de ajuste fino, dado que el modelo base y la licencia Apache 2.0 permiten su uso académico.
-- Generación de texto en inglés para prototipos internos: puede emplearse en entornos de laboratorio para tareas de generación y conversación en inglés, siempre con validación humana y sin expectativas de rendimiento de producción.
-- Comparación de linajes dentro de la familia Outlier: útil para trazar la evolución entre este checkpoint y los modelos sucesores (Nano 4B, Lite 9B, Quick 26B, Core 27B) documentados en la model card.
-- Docencia y divulgación técnica: como ejemplo real de model card que documenta un fracaso de entrenamiento y el reemplazo de un modelo por versiones posteriores, útil en cursos sobre ciclo de vida de modelos.
+- Reproducibilidad de investigación: el repositorio se conserva para reproducir experimentos de destilación y LoRA sobre Qwen3.6-35B-A3B, útil para investigadores que estudien fallos de entrenamiento en modelos MoE.
+- Estudio de fallos de entrenamiento: al estar etiquetado como `training-failure-documented`, sirve como caso de análisis de qué salió mal en un pipeline de destilación con adaptadores.
+- Referencia histórica de linaje: permite comparar la evolución de la familia Outlier (de este flagship experimental a los modelos Nano, Lite, Quick y Core actuales).
+- Evaluación de adaptadores LoRA: investigadores que quieran inspeccionar cómo se comportan adaptadores sobre un MoE de ~35B pueden usar este checkpoint como punto de partida.
+- Base para experimentos de cuantización: el tamaño del repositorio (349,4 GB) sugiere múltiples variantes; puede servir para probar pipelines de cuantización sobre pesos MoE.
+- Docencia y formación: ejemplo práctico de model card que documenta un fallo de entrenamiento y marca un checkpoint como obsoleto, útil para enseñar buenas prácticas de documentación de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los números citados en revisiones anteriores provenían de experimentos internos y no de pruebas de lanzamiento, y que deben considerarse provisionales.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que los números de experimentos internos no corresponden a pruebas de release y no los incluye.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 34,66 mil millones de parámetros totales, una carga en precisión completa (bf16) requeriría del orden de 69 GB solo para pesos, antes de caché KV y overhead; una cuantización a 4 bits reduciría el requisito a aproximadamente 18-20 GB, aunque el autor no publica variantes cuantizadas verificadas.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, un despliegue en bf16 encajaría en A100 80 GB o H100 80 GB; en cuantización 4 bits podría caber en una RTX 4090 de 24 GB, pero sin garantía del autor.
-- ¿Cabe en GPU de consumo? Probablemente en RTX 4090 o RTX 3090 con cuantización agresiva, aunque no está verificado ni documentado.
-- Opciones de despliegue: no disponibles en la información proporcionada. El formato safetensors es compatible con vLLM, TGI y transformers, pero no se documenta soporte para llama.cpp u Ollama.
+- VRAM estimada para inferencia: no disponible. El autor advierte explícitamente que no se infiera el tamaño de pesos ni la VRAM a partir del recuento de parámetros sin verificar.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| outlier-flagship-qwen36-35b-a3b-v1 | 34,66 B (MoE) | no disponible | Apache 2.0 | Artefacto de investigación, reemplazado |
-| Qwen/Qwen3.6-35B-A3B (modelo base) | 35 B (MoE) | no disponible | no disponible en la información | Modelo base oficial de Qwen |
-| Outlier Core 27B | 27 B | no disponible | no disponible en la información | Nivel por defecto actual de Outlier-Ai |
-| Outlier Vision 35B-A3B | 35 B (MoE, multimodal) | no disponible | no disponible en la información | Nivel multimodal actual de Outlier-Ai |
+| outlier-flagship-qwen36-35b-a3b-v1 | No verificado (~35B MoE según nombre) | No disponible | Apache 2.0 | Obsoleto / experimental |
+| Outlier Quick 26B | 26B (según nombre) | No disponible | No disponible | En producción (Pro, Mac) |
+| Outlier Core 27B | 27B (según nombre) | No disponible | No disponible | En producción (Pro, Mac) |
+| Qwen/Qwen3.6-35B-A3B | ~35B MoE (según nombre) | No disponible | No disponible | Modelo base |
 
-La comparación con el modelo base es la más directa: este checkpoint parte de Qwen3.6-35B-A3B y añade adaptadores de destilación y LoRA, pero la model card no publica métricas que permitan cuantificar la ganancia o pérdida frente al original. Los modelos sucesores de Outlier-Ai se ofrecen como alternativas recomendadas por el propio autor.
+Los modelos de la línea actual de Outlier (Nano 4B, Lite 9B, Quick 26B, Core 27B) se distribuyen en formato MLX 4-bit y están orientados a ejecución local en Mac, mientras que este checkpoint es un artefacto de investigación en safetensors. No hay datos de rendimiento comparativo disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como "superseded": el propio autor recomienda no usarlo y dirigir a los niveles actuales de Outlier-Ai.
-- Artefacto de investigación con fallo de entrenamiento documentado (`training-failure-documented`), lo que implica riesgo de comportamientos degradados no caracterizados.
-- Los números de rendimiento citados en revisiones anteriores de la ficha son provisionales y provienen de experimentos internos, no de pruebas de lanzamiento.
-- Idiomas soportados limitados al inglés; no se documenta cobertura multilingüe.
-- Longitud de contexto no disponible, lo que impide planificar cargas con ventanas largas.
-- Posible presencia de adaptadores experimentales, superposiciones o variantes de cuantización no graduadas, según advierte la model card.
-- Riesgo de alucinación no cuantificado; sin benchmarks publicados no puede estimarse su fiabilidad.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la recomendación explícita del autor de no usarlo en producción desaconsejan cualquier despliegue real.
-- Sesgos conocidos: no disponible en la información proporcionada.
+- Checkpoint obsoleto: la propia model card lo declara superado y no recomendado para descarga ni producción.
+- Fallo de entrenamiento documentado: el autor etiqueta el modelo como `training-failure-documented`, lo que implica que el entrenamiento no completó los objetivos previstos.
+- Recuento de parámetros sin verificar: no se deben inferir tamaño de pesos ni requisitos de VRAM a partir del nombre o del tamaño del repositorio.
+- Solo inglés: el campo `language` restringe el soporte a inglés.
+- Sin benchmarks publicados: no hay evidencia de rendimiento verificable.
+- Riesgo de alucinación: no evaluado; al ser un checkpoint experimental con fallo de entrenamiento, el riesgo es potencialmente elevado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado experimental y obsoleto desaconseja su uso en producción.
+- Posibles adaptadores y variantes no graduadas: la model card advierte que puede contener artefactos experimentales no integrados en el producto final.
+- Sesgos conocidos: no documentados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Outlier-Ai/outlier-flagship-qwen36-35b-a3b-v1
+- Hugging Face: https://huggingface.co/Outlier-Ai/outlier-flagship-qwen36-35b-a3b-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Sitio del autor: https://outlier.host/
 - Outlier Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
 - Outlier Lite 9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
 - Outlier Quick 26B: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
 - Outlier Core 27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Outlier Vision 35B-A3B: https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
-- DeepSeek-R1-Distill-Qwen-7B (variante Outlier): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Qwen3-Coder-30B-A3B (variante Outlier): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+- Outlier Vision 3.8 27B: https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
+- Sitio del producto: https://outlier.host/
+- Red de expertos Outlier (posible entidad relacionada, no confirmada como la misma): https://outlier.ai/

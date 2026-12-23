@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Helios-Meridian-27B-lora-merged es un modelo de lenguaje de 27.781.427.952 parámetros (unos 27,8 mil millones) derivado de Qwen/Qwen3.8-27B mediante la fusión de dos adaptadores LoRA sobre el modelo base. Lo publica el usuario myjellylabs en Hugging Face bajo licencia Apache 2.0, en formato safetensors y precisión BF16, con un tamaño de repositorio de 55,6 GB repartido en 18 shards.
+Helios Meridian 27B Fast es un modelo de lenguaje denso de 27.781.427.952 parámetros (unos 27,8B) en precisión BF16, desarrollado por MyJellyLabs y publicado en Hugging Face como `myjellylabs/Helios-Meridian-27B-lora-merged`. Se trata de la variante "Fast" de la familia Helios Meridian 27B, obtenida mediante la fusión de un adaptador LoRA sobre el modelo base `Qwen/Qwen3.8-27B`, y está orientada a respuestas concisas y de baja latencia en chat interactivo y programación cotidiana.
 
-El modelo no es un entrenamiento desde cero, sino un "merge" (fusión de pesos) que combina el modelo base Qwen3.8-27B con un super-adapter ancla de rango 96 y un adaptador secundario de rango 8, aplicando una técnica de preservación de subespacio nulo por SVD. El resultado es un checkpoint listo para inferencia con una plantilla de chat parcheada que incluye un system prompt por defecto y un valor de `reasoning_effort` fijado en "medium".
+El modelo se presenta como un asistente de razonamiento, código y flujos agénticos con inferencia de doble modo: un modo directo (Thinking-OFF) y un modo de cadena de pensamiento estructurada (Thinking-ON), controlable mediante el parámetro `enable_thinking` y el ajuste `reasoning_effort` en la plantilla de chat. La ficha del Hub lo etiqueta con el pipeline `text-generation` y también con la etiqueta `image-text-to-text`, aunque la model card no documenta capacidades de visión.
 
-Su relevancia es limitada y experimental: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, orientado a explorar técnicas de fusión de adaptadores sobre modelos Qwen de última generación, no a un despliegue en producción.
+Su relevancia actual radica en que ofrece un modelo denso de casi 28B parámetros con licencia Apache 2.0, pesos en safetensors sin cuantización previa y compatibilidad declarada con `transformers`, `vLLM` y `SGLang`, lo que facilita su despliegue tanto en investigación como en entornos comerciales. No obstante, el repositorio es muy reciente (creado en diciembre de 2026) y cuenta con 25 descargas y 0 likes, por lo que no hay evidencia pública de adopción ni de evaluación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5/Qwen3.8; detalles internos no disponibles) |
+| Arquitectura | Transformer denso (familia Qwen3.5/Qwen3.8, segun tags `qwen3_5` y modelo base `Qwen/Qwen3.8-27B`) |
 | Parametros totales | 27.781.427.952 (~27,8B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; el checkpoint se publica en BF16 |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | BF16 nativo; la model card menciona 4-bit NF4 (`bitsandbytes`), GGUF y AWQ como opciones de despliegue, sin artefactos cuantizados publicados en el repo |
+| Idiomas soportados | Ingles (tag `en` en metadatos y model card); no se documentan otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 18 shards, sin `quantization_config`) |
+| Formato de pesos | safetensors (BF16, 18 shards, ~55,6 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen/Qwen3.8-27B, un transformer de la familia Qwen3.5/Qwen3.8 con 27,8 mil millones de parámetros. No se dispone de información detallada sobre número de capas, dimensión de atención, tipo de atención ni datos de preentrenamiento en la información proporcionada.
+El modelo es un transformer denso de aproximadamente 27,8B parámetros en BF16, derivado de `Qwen/Qwen3.8-27B` mediante la fusión de un adaptador LoRA (de ahí el sufijo `lora-merged`). La model card no detalla la arquitectura interna (número de capas, dimensiones de atención, tipo de atención o uso de atención lineal), ni el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de RLHF, DPO u otras fases de alineación.
 
-El proceso de construcción del checkpoint es una fusión de adaptadores LoRA, no un entrenamiento adicional. Se parte del modelo base en BF16 puro (18 shards, sin configuración de cuantización) y se combinan dos adaptadores: un "super-adapter" ancla (`harness-hub/Qwen3.8-27B-super-adapter`) con rango r=96, `lora_alpha=192.0`, `use_rslora=False`, peso 1.00 y 256 módulos; y un adaptador secundario (`myjellylabs/Helios-Meridian-27B-lora`) con rango r=8, `lora_alpha=16.0`, `use_rslora=False`, peso 0.30 y 256 módulos. La fusión se realiza con acumulación en FP32 seguida de una preservación de subespacio nulo derecho por SVD del ancla (`top_k_frac=0.5`), un tope de norma residual de 0.05 y un techo global de 0.18, con conversión final a BF16. Además, se parchea la plantilla de chat (`chat_template.jinja` y `tokenizer_config.json`) con un system prompt por defecto de Helios Meridian y `reasoning_effort` en "medium".
+La innovación técnica destacable documentada es el modo de inferencia dual: el modelo puede alternar entre respuestas directas (Thinking-OFF) y deliberación estructurada en cadena de pensamiento (Thinking-ON), con un parámetro `reasoning_effort` para controlar la profundidad del razonamiento. La model card menciona etiquetas think asociadas a este modo, pero no especifica el formato exacto ni el mecanismo de entrenamiento que lo habilita.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, heredados del modelo base Qwen3.8-27B.
-- Modo de razonamiento configurable mediante `reasoning_effort` (valor por defecto "medium" en la plantilla de chat parcheada).
-- Plantilla de chat con system prompt por defecto integrado.
-- Capacidades de código, matemáticas y multilingüismo: presumibles por herencia del modelo base, pero no documentadas explícitamente en la información disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto conversacional en inglés, con soporte de plantilla de chat (`apply_chat_template`).
+- Razonamiento multi-paso en modo Thinking-ON, con control de esfuerzo mediante `reasoning_effort`.
+- Generación y depuración de código, según la model card.
+- Cumplimiento de salidas estructuradas en JSON y adherencia a esquemas.
+- Flujos agénticos y de asistente técnico, según la model card.
+- Respuestas seguras y alineadas (refusals) según la model card.
+- No se documenta soporte explícito de tool calling o function calling, aunque la etiqueta `agentic` sugiere orientación a agentes.
+- No se documentan capacidades de visión, audio ni multimodalidad, pese a la etiqueta `image-text-to-text` del Hub.
 
 ## Casos de uso
 
-- Experimentación con técnicas de fusión de adaptadores: el checkpoint sirve como referencia reproducible para investigar cómo la preservación de subespacio nulo por SVD y los topes de norma afectan al comportamiento del modelo fusionado frente al base.
-- Evaluación comparativa de adaptadores LoRA: permite medir el efecto de un adaptador secundario de bajo rango (r=8, peso 0.30) sobre un ancla de rango alto (r=96, peso 1.00) en tareas de razonamiento y generación.
-- Prototipado de asistentes con system prompt fijado: la plantilla de chat parcheada con system prompt por defecto y `reasoning_effort` en "medium" facilita desplegar un asistente con comportamiento predefinido sin configuración adicional.
-- Generación de texto y razonamiento en entornos de investigación: al ser un modelo de ~27,8B en BF16 bajo Apache 2.0, puede usarse para tareas de generación y análisis en laboratorios con GPU de gama alta.
-- Base para cuantización posterior: al publicarse en BF16 sin `quantization_config`, es un punto de partida adecuado para generar versiones GGUF o cuantizadas con herramientas como llama.cpp.
-- Evaluación de riesgo de alucinación en modelos fusionados: útil para estudiar si la fusión de adaptadores introduce degradaciones respecto al base en tareas factuales.
+- Chat interactivo de baja latencia: la variante Fast está pensada para respuestas concisas en conversaciones multi-turno; con Thinking-OFF se reduce la latencia al evitar la cadena de pensamiento, adecuado para asistentes en tiempo real.
+- Asistente de programación en IDE: el modelo genera y depura código en inglés; su modo directo permite autocompletado y explicaciones rápidas, mientras que Thinking-ON sirve para depuración de errores complejos.
+- Generación de salidas estructuradas: su adherencia a JSON y esquemas lo hace apto para extracción de datos y validación de respuestas en pipelines de backend.
+- Automatización de flujos agénticos: la etiqueta `agentic` y el razonamiento multi-paso permiten encadenar tareas de planificación y ejecución en asistentes técnicos, siempre que se valide el soporte real de tool calling en pruebas propias.
+- Análisis técnico y documentación: puede resumir y analizar documentación técnica en inglés, con modo Thinking-ON para derivaciones complejas.
+- Investigación y experimentación con LoRA: al ser un merge de LoRA sobre Qwen3.8-27B, sirve como punto de partida para estudiar técnicas de fusión de adaptadores y ajuste fino posterior.
+- Despliegue en infraestructura modesta: con cuantización 4-bit NF4 puede ejecutarse en una GPU de 24 GB, lo que facilita prototipado en estaciones de trabajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 55,6 GB de pesos, por lo que se necesita al menos ~60 GB de VRAM para cargar el modelo completo en BF16 sin cuantizar.
-- GPU recomendadas para BF16: A100 80GB, H100 80GB o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 de 24 GB con sharding).
-- Cabe en GPU de consumo: no en BF16 en una sola GPU de 24 GB; sería necesario cuantizar (por ejemplo, a 4 bits, ~14-16 GB) para caber en una RTX 4090, aunque no se proporcionan versiones cuantizadas oficiales.
-- Opciones de despliegue: vLLM, TGI o llama.cpp tras conversión a GGUF; no se documentan configuraciones específicas en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en BF16: ~55-60 GB, según la model card (1× A100/H100 de 80 GB o 2× GPU de 40 GB).
+- VRAM estimada en 4-bit (NF4): cabe en una GPU de 24 GB con `bitsandbytes`, o en 2× GPU de 16 GB (por ejemplo, 2× T4), según la model card.
+- GPU recomendadas: A100 80 GB, H100 80 GB para BF16; RTX 4090 (24 GB) o 2× T4 para cuantización 4-bit.
+- Compatibilidad con GPU de consumo: sí, en cuantización 4-bit sobre una RTX 4090 de 24 GB; en BF16 no cabe en GPU de consumo.
+- Frameworks de despliegue: `transformers`, `vLLM` y `SGLang` según la model card; la cuantización GGUF mencionada sugiere compatibilidad con llama.cpp, aunque no se publican artefactos GGUF en el repo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Helios-Meridian-27B-lora-merged | ~27,8B | No disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.8-27B (base) | ~27,8B | No disponible | No disponible en la información | Hugging Face |
-| myjellylabs/Helios-Meridian-27B-lora | No disponible (adaptador) | No disponible | No disponible en la información | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Helios Meridian 27B Fast (este) | ~27,8B denso | No disponible | Apache 2.0 | Hugging Face, 25 descargas | Merge de LoRA sobre Qwen3.8-27B, modo Thinking dual |
+| Helios Meridian 27B Super | ~27B denso | No disponible | Apache 2.0 | Hugging Face (misma familia) | Variante equilibrada para razonamiento e ingeniería |
+| Helios Meridian 27B Super Thinking | ~27B denso | No disponible | Apache 2.0 | Hugging Face (misma familia) | Variante para razonamiento extendido multi-paso |
+| Qwen/Qwen3.8-27B (modelo base) | ~27B denso | No disponible | No disponible en la informacion | Hugging Face | Base sobre la que se fusiona el LoRA |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni de otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks ni de comparativas con modelos de otras familias (por ejemplo, Llama o Mistral de tamaño similar) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad.
-- La fusión de adaptadores puede introducir degradaciones no documentadas respecto al modelo base; no se han publicado evaluaciones.
-- No se documentan idiomas soportados ni longitud de contexto, lo que dificulta planificar su uso en producción.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Sesgos conocidos: no documentados; heredables del modelo base Qwen3.8-27B, cuyos sesgos no se detallan.
-- La plantilla de chat parcheada impone un system prompt por defecto y `reasoning_effort` en "medium", lo que puede alterar el comportamiento esperado si se integra en pipelines que asumen una plantilla estándar.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.8-27B podría tener condiciones adicionales no reflejadas en la información disponible; conviene verificar la licencia del base antes de un uso comercial.
-- Requiere hardware de gama alta (~60 GB de VRAM en BF16) o cuantización manual no oficial.
+- Sesgos conocidos: no documentados en la model card; al entrenarse principalmente en inglés, es probable un sesgo lingüístico hacia ese idioma.
+- Riesgo de alucinación: la propia model card advierte de posibles inexactitudes y recomienda verificar código, decisiones de seguridad, médicas o legales antes de producción.
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada y el soporte multilingüe no está confirmado (solo tag `en`).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y distribución con atribución y avisos de licencia; no hay restricciones adicionales documentadas.
+- Caveats para producción: el repositorio es muy reciente (diciembre de 2026), con 25 descargas y 0 likes, sin benchmarks públicos ni evaluación independiente; la etiqueta `image-text-to-text` del Hub no está respaldada por la model card, por lo que no debe asumirse capacidad multimodal.
+- El modelo es un merge de LoRA sobre Qwen3.8-27B; cualquier limitación del modelo base se hereda y no se documenta en la ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/myjellylabs/Helios-Meridian-27B-lora-merged
+- Hugging Face (este modelo): https://huggingface.co/myjellylabs/Helios-Meridian-27B-lora-merged
+- Helios Meridian 27B Super: https://huggingface.co/myjellylabs/Helios-Meridian-27B
+- Helios Meridian 27B Super Thinking: https://huggingface.co/myjellylabs/Helios-Meridian-27B-super-think
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Super-adapter ancla: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- Adaptador secundario: https://huggingface.co/myjellylabs/Helios-Meridian-27B-lora
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

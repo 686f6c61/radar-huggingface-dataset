@@ -2,100 +2,123 @@
 
 ## Resumen
 
-`loom-draft/jialinyyzz-humanizer-loom` es un paquete de despliegue para el runtime AMD Loom, no un modelo entrenado desde cero. Empaqueta el checkpoint GGUF cuantizado en Q4_K_M de `jialinyyzz/humanizer` (un modelo de 12B parámetros según el nombre del fichero `humanizer-12b-Q4_K_M.gguf`) como programas `.loom` y una tarjeta `model.json`, generados con la herramienta `loom-port` en el commit `85a695125d` sin intervención de un LLM en el proceso.
+`loom-draft/jialinyyzz-humanizer-loom` es un paquete de inferencia en formato Loom (ficheros `.loom` y un `model.json`) que empaqueta el checkpoint GGUF `humanizer-12b-Q4_K_M.gguf` del modelo base `jialinyyzz/humanizer`, un modelo de 12 mil millones de parametros cuantizado en Q4_K_M. No es un modelo nuevo: es una adaptacion del GGUF original para que pueda ejecutarse sobre el runtime Loom, orientado a GPUs AMD, concretamente a Strix Halo (APUs con memoria unificada). Lo genera `loom-port` a partir del GGUF sin modificar, sin intervencion de un LLM en el proceso.
 
-El objetivo es ejecutar ese GGUF sobre GPUs AMD con el stack ROCm/hrx-system, en concreto el APU Ryzen AI Max+ 395 «Strix Halo» (gfx1151), exponiendo una API compatible con OpenAI (`/v1/chat/completions`) mediante `loom-serve`. Es relevante porque ilustra el ecosistema emergente de paquetes portables para hardware AMD, aunque se trata de un borrador: el runtime publicado (hrx-loom 0.3.0 y Lemonade) todavía no puede servirlo y las mediciones de rendimiento y corrección no se han vuelto a medir.
+Su relevancia es acotada pero concreta: demuestra el estado del ecosistema Loom en diciembre de 2026 y publica mediciones de rendimiento frente a llama.cpp ROCm sobre el mismo GGUF y el mismo hardware. El paquete esta marcado como runtime en borrador: requiere compilar `loom-serve` desde un commit concreto de `loom-port`, porque las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servirlo.
 
-El repositorio ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta.
+Por lo demas, la informacion publicada es escasa: el repositorio ocupa 0.0 GB, no declara pipeline ni idiomas, y la model card no documenta la arquitectura del modelo subyacente ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del checkpoint base `jialinyyzz/humanizer`; no se detalla en la información proporcionada) |
-| Parametros totales | 12B (según el nombre del fichero `humanizer-12b-Q4_K_M.gguf`; no confirmado en la ficha) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 40.960 tokens por petición |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Arquitectura | no disponible (el paquete es un contenedor de inferencia Loom sobre un GGUF; la arquitectura del modelo base no se documenta) |
+| Parametros totales | 12B (segun el nombre del fichero `humanizer-12b-Q4_K_M.gguf`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens por peticion (limite del preset Loom) |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` y `weights.loom` |
-| Tokens máximos de salida | 4.096 (preset `max_tokens`) |
-| Concurrencia | 1 petición concurrente |
-| Modelo base | `jialinyyzz/humanizer` @ `2e57b65` |
-| Generador del paquete | loom-port `85a695125d`, contra ROCm/hrx-system `cffb8e5e85` |
-| Esquema de tarjeta | `loom-card/3` |
+| Formato de pesos | GGUF empaquetado como programa Loom (`.loom` + `model.json`) |
+| Tokens maximos de salida | 4.096 (preset `max_tokens`) |
+| Concurrencia | 1 peticion simultanea |
+| Modelo base | `jialinyyzz/humanizer` |
+| Herramienta de generacion | `loom-port` commit `85a695125d` |
+| Runtime objetivo | ROCm/hrx-system commit `cffb8e5e85`; GPU AMD Strix Halo |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo subyacente ni su proceso de entrenamiento: la ficha del paquete Loom solo documenta el empaquetado. Se sabe que el checkpoint de origen es `jialinyyzz/humanizer` en su variante `humanizer-12b-Q4_K_M.gguf`, un GGUF cuantizado en Q4_K_M de un modelo de 12B parámetros, y que el paquete se genera a partir de ese fichero sin modificar los pesos.
+No hay informacion disponible sobre la arquitectura interna del modelo base `jialinyyzz/humanizer`: la model card del paquete no describe si es un transformer denso, MoE o hibrido, ni el numero de capas, cabezas o dimension de embedding. Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo fases de RLHF o DPO. El nombre del fichero indica un checkpoint de 12B cuantizado en Q4_K_M, y la etiqueta `base_model:finetune:jialinyyzz/humanizer` del repositorio sugiere que el modelo original es a su vez un fine-tuning, pero se desconoce sobre que base.
 
-La innovación técnica del paquete no está en el modelo sino en el runtime: `loom-port` compila programas `.loom` específicos para el dispositivo AMD objetivo (gfx1151) y `loom-serve` los ejecuta con opciones como `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria). El paquete incluye `tokenizer.json`, `llm_config.json`, `model.json` con hashes sha256 de los ficheros fuente y un `REPORT.md` con la metodología de medición.
+Lo que si esta documentado es la capa de ejecucion. El paquete se genera con `loom-port`, que traduce el GGUF a programas `.loom` y anade una tarjeta `model.json` con el preset de servicio. El preset fija contexto de 40.960 tokens, `max_tokens` de 4.096 y concurrencia de 1. El rendimiento publicado se midio con dos ajustes concretos: `completion_spin_ns=4294967295`, que activa espera activa de las finalizaciones de GPU (consume CPU mientras hay trabajo en vuelo), y `--pool_backing=fixed`, que reserva el pool de memoria del preset por adelantado en lugar de crecer de forma elastica. No hay cabezal MTP en el GGUF ni drafter publicado para este modelo, por lo que la decodificacion especulativa no esta disponible.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno a través de una API compatible con OpenAI (`/v1/chat/completions`).
-- Ventana de contexto de 40.960 tokens por petición.
-- Hasta 4.096 tokens de salida por respuesta (límite del preset).
-- Concurrencia limitada a una petición simultánea.
-- Tool calling: no aplicable según la ficha del paquete.
-- Razonamiento / modo thinking: no aplicable.
-- Decodificación especulativa: no aplicable.
-- Entrada de imagen: no soportada por Loom, aunque el modelo de origen sí la soporta.
-- Entrada y salida de audio: no soportadas por Loom, aunque el modelo de origen sí las soporta.
-- Muestreo (temperatura, top_k, semilla): estado no determinado.
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 40.960 tokens por peticion, suficiente para documentos largos y conversaciones multi-turno extensas.
+- Salida limitada a 4.096 tokens por respuesta segun el preset.
+- Tool calling: no aplicable segun la model card.
+- Modo razonamiento o thinking: no aplicable.
+- Decodificacion especulativa: no aplicable.
+- Entrada de imagen: no soportada por Loom, aunque el modelo original si la tendria segun la propia model card.
+- Entrada y salida de audio: no soportadas por Loom, aunque el modelo original si las tendria.
+- Capacidades multilingues: no disponible.
+- Muestreo: estado no determinado en la documentacion.
 
 ## Casos de uso
 
-- Evaluación de modelos sobre hardware AMD Strix Halo: el paquete permite medir el rendimiento de un GGUF de 12B en Q4_K_M sobre el APU Ryzen AI Max+ 395 con el stack ROCm/hrx-system, sin depender de CUDA.
-- Prototipado de aplicaciones con API OpenAI: `loom-serve` expone `/v1/chat/completions`, de modo que un cliente existente puede apuntar a `http://127.0.0.1:8080` cambiando únicamente la URL base y el nombre del modelo.
-- Procesamiento de documentos largos: con 40.960 tokens de contexto por petición, el modelo puede resumir o analizar documentos extensos en una sola pasada, aunque con una sola petición concurrente.
-- Desarrollo de kernels y validación de portabilidad: el paquete incluye puertas de corrección (`kernel_tests`, `golden`, `kl`, `compare`) que permiten comparar la salida de Loom frente a llama.cpp sobre el mismo GGUF.
-- Integración con Lemonade: el comando `lemonade pull loom-draft/jialinyyzz-humanizer-loom` está previsto como vía de instalación, aunque el runtime publicado todavía no puede servir estos programas.
-- Banco de pruebas para el ecosistema Loom: al ser un paquete borrador generado con `loom-port`, sirve para validar el flujo de generación, empaquetado y servicio antes de que llegue una release estable de hrx-loom.
+- Servicio de chat local en AMD Strix Halo: el paquete esta pensado para ejecutarse en APUs con memoria unificada mediante `loom-serve` o Lemonade, ofreciendo un endpoint compatible con OpenAI en `127.0.0.1:8080`. Es adecuado porque el preset ya viene ajustado para ese hardware y publica metricas de decodificacion y prefill en el mismo.
+- Procesamiento de documentos largos: con 40.960 tokens de contexto y un prefill medido de 574,6 tok/s en documentos de 32k, el modelo puede ingerir contratos, informes o expedientes completos en una sola peticion.
+- Evaluacion comparativa de runtimes: el paquete incluye mediciones frente a llama.cpp ROCm b1412 sobre el mismo GGUF, lo que lo convierte en un banco de pruebas reproducible para comparar motores de inferencia en GPUs AMD.
+- Prototipado de pipelines de texto en local: al ser un unico fichero Q4_K_M de 12B con licencia MIT, se puede desplegar sin dependencias de nube para tareas de redaccion, resumen o reescritura.
+- Pruebas de integracion con la API OpenAI: al exponer `/v1/chat/completions`, se puede apuntar un cliente existente al endpoint local cambiando solo la URL base.
+- Experimentacion con el ecosistema Loom: util para desarrolladores que quieran validar el formato `.loom` y el flujo `loom-fetch` / `loom-serve` antes de que haya una release estable de `hrx-loom`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La ficha indica explícitamente que los resultados para este paquete «aún no se han vuelto a medir» en Strix Halo (gfx1151), y que todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como «not yet re-measured». Una puerta sin ejecución registrada no aporta evidencia.
+Rendimiento medido en runners AMD DevLab Dispatch Strix Halo con limite de potencia de 85 W, comparado con llama.cpp ROCm `llamacpp-rocm/b1412` usando el mismo GGUF, el mismo runner y los mismos prompts. Valores en tokens por segundo:
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decodificacion, prompt corto | no medido | no medido |
+| Decodificacion, contexto de 2k | 25,4 | +23 % |
+| Decodificacion, contexto de 32k | 17,5 | -9 % |
+| Prefill, documento de 1k | 1.001,6 | +39 % |
+| Prefill, documento de 2k | 1.000,3 | +35 % |
+| Prefill, documento de 8k | 931,5 | +28 % |
+| Prefill, documento de 16k | 775,7 | +18 % |
+| Prefill, documento de 32k | 574,6 | +5 % |
+| 4 flujos, decodificacion agregada | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+
+Notas de metodologia: los valores son la mediana de 3 sesiones (4 muestras para `decode_2k`, una muestra para el resto); Loom se cronometra desde el cliente y llama.cpp desde su servidor; llama.cpp se ejecuto con `-ngl 99 -cram 0 -c 65536 -np 1`; no se hizo barrido de ajustes en ninguno de los dos motores; un margen dentro de +-3 % se considera empate. El techo roofline no se calculo. Medicion realizada el 2026-12-20 en un runner X2-LA03-S02-D03, con `loom-serve` del commit `85a695125d` de `loom-port` sobre `hrx-system` `cffb8e5`.
+
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 12B parámetros en Q4_K_M, la estimación habitual ronda los 7-8 GB de pesos, más KV cache para 40.960 tokens de contexto; la ficha no publica cifras.
-- GPU objetivo: AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151), con memoria unificada del APU.
-- GPU recomendadas: no disponible; el paquete está orientado específicamente a AMD con ROCm/hrx-system, no a NVIDIA.
-- Despliegue: `loom-serve` (instalado vía `pipx install "hrx-loom[hf]==0.3.0"`), o Lemonade (`lemonade pull`), aunque el runtime publicado no puede servir estos programas todavía.
-- Runtime alternativo: es necesario compilar `loom-serve` desde el commit `85a695125d` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Latencia y throughput: no disponibles (no se han vuelto a medir).
-- Concurrencia: 1 petición simultánea.
+- VRAM estimada: no disponible de forma explicita. Con 12B parametros en Q4_K_M, la estimacion habitual ronda los 7-8 GB de pesos, pero la model card no publica cifra de memoria.
+- GPU objetivo: AMD Strix Halo (APU con memoria unificada), unica plataforma sobre la que se han publicado mediciones.
+- GPU recomendadas: no se documentan otras. El backend es ROCm (`amdgpu://`), por lo que no hay soporte declarado para CUDA.
+- Cabe en GPU de consumo: no disponible. Strix Halo es hardware de consumo profesional, pero no se confirma compatibilidad con GPUs discretas de consumo.
+- Opciones de despliegue: `loom-serve` (compilado desde el commit `85a695125d` de `loom-port`) y Lemonade mediante `lemonade pull`. Las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servirlo todavia.
+- Latencia y throughput: 25,4 tok/s de decodificacion a 2k de contexto y 17,5 tok/s a 32k; prefill entre 1.001,6 tok/s (documento de 1k) y 574,6 tok/s (documento de 32k), con 85 W de limite de potencia y espera activa de GPU.
+- Concurrencia: 1 peticion simultanea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `loom-draft/jialinyyzz-humanizer-loom` | 12B (según nombre del fichero) | 40.960 tokens | MIT | Paquete Loom borrador, solo AMD/Strix Halo |
-| `jialinyyzz/humanizer` (GGUF original) | 12B (según nombre del fichero) | no disponible | no disponible en la información proporcionada | GGUF estándar, ejecutable con llama.cpp |
-| Otros modelos de 12B en Q4_K_M | 12B | variable | variable | no disponible |
+La informacion disponible no permite una comparativa de calidad frente a otros modelos, porque no hay benchmarks del modelo base ni datos de arquitectura. La unica comparacion publicada es de motor de inferencia sobre el mismo modelo:
 
-No se dispone de datos de rendimiento comparativos publicados para este paquete, por lo que la comparativa se limita a parámetros, contexto, licencia y disponibilidad.
+| Aspecto | Loom (este paquete) | llama.cpp ROCm b1412 |
+|---|---|---|
+| Modelo | `humanizer-12b-Q4_K_M.gguf` | mismo GGUF |
+| Hardware | AMD Strix Halo, 85 W | mismo runner |
+| Decodificacion 2k | 25,4 tok/s | referencia (-23 %) |
+| Decodificacion 32k | 17,5 tok/s | referencia (+9 %) |
+| Prefill 1k | 1.001,6 tok/s | referencia (-39 %) |
+| Prefill 32k | 574,6 tok/s | referencia (-5 %) |
+| API | OpenAI-compatible | servidor llama.cpp |
+| Estado | runtime en borrador | release estable |
 
 ## Limitaciones y advertencias
 
-- Es un borrador de runtime: hrx-loom 0.3.0 publicado y Lemonade no pueden servir estos programas; hay que compilar `loom-serve` desde un commit concreto de loom-port.
-- Las mediciones de rendimiento y las puertas de corrección no se han vuelto a medir en Strix Halo; no hay evidencia de que la salida coincida con llama.cpp.
-- Concurrencia de una sola petición: no es adecuado para cargas con múltiples usuarios simultáneos.
-- La ficha del paquete no documenta sesgos, riesgo de alucinación ni idiomas soportados del modelo base; esa información debe consultarse en `jialinyyzz/humanizer`.
-- Loom no soporta entrada de imagen ni audio, aunque el modelo de origen sí lo hace: esas capacidades se pierden en este paquete.
-- Tool calling, modo thinking y decodificación especulativa no son aplicables en este paquete.
-- El muestreo (temperatura, top_k, semilla) está marcado como «no determinado».
-- Licencia MIT según la ficha, pero conviene verificar la licencia del checkpoint base antes de uso comercial en producción.
-- El repositorio ocupa 0.0 GB y no registra descargas ni likes; es un artefacto experimental sin validación de la comunidad.
+- Runtime en borrador: los programas se generaron con `loom-port` `85a695125d` contra `hrx-system` `cffb8e5e85`; `hrx-loom` 0.3.0 y Lemonade no pueden servirlos. Es necesario compilar `loom-serve` desde ese commit con Bazel.
+- Sin evidencia de correccion: las puertas `kernel_tests`, `golden`, `compare` y `kl` figuran como "no evidence" en la model card; no hay verificacion publicada de que la salida coincida con la referencia de llama.cpp.
+- Decodificacion especulativa no disponible: no hay cabezal MTP en el GGUF ni drafter publicado para este modelo.
+- Concurrencia limitada a 1 peticion simultanea y salida maxima de 4.096 tokens por respuesta.
+- Sin soporte de vision ni audio en Loom, pese a que el modelo original las tendria.
+- Licencia MIT en el paquete, pero la licencia y condiciones del modelo base `jialinyyzz/humanizer` no se detallan en la informacion disponible; conviene verificarlas antes de uso comercial.
+- Sin datos de sesgos, idiomas soportados ni riesgo de alucinacion documentados.
+- El rendimiento publicado corresponde a un unico tipo de hardware (Strix Halo a 85 W) y a un borrador de runtime; los margenes frente a llama.cpp varian entre +39 % y -9 % segun la metrica.
+- El paquete no incluye otros niveles de cuantizacion, solo Q4_K_M.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/loom-draft/jialinyyzz-humanizer-loom
+- Repositorio en Hugging Face: https://huggingface.co/loom-draft/jialinyyzz-humanizer-loom
 - Modelo base: https://huggingface.co/jialinyyzz/humanizer
-- Repositorio loom-port (commit usado): https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
-- Sistema ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentación de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de referencia (DevLab Dispatch run 50571342844): https://github.com/loom-fun/loom-port/actions/runs/50571342844

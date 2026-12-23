@@ -2,96 +2,96 @@
 
 ## Resumen
 
-jaxchess-teacher-r10x128 es una red neuronal de política y valor para ajedrez desarrollada por el usuario unionpan dentro del proyecto JAX Chess. Se trata de un modelo de 3.403.302 parámetros con arquitectura residual de 10 bloques y 128 canales, entrenado mediante aprendizaje supervisado sobre 7,0 millones de posiciones etiquetadas por Stockfish 19. Su función principal es servir como profesor para experimentos posteriores de autoaprendizaje por juego propio del proyecto.
+`unionpan/jaxchess-teacher-r10x128` es una red neuronal convolucional residual de 3,4 millones de parámetros desarrollada por el usuario unionpan dentro del proyecto JAX Chess. No es un modelo de lenguaje: es una red policy-value para ajedrez que predice, dada una posición, la probabilidad de cada jugada legal y la distribución de resultado (victoria, tablas, derrota).
 
-El modelo predice, dada una posición de ajedrez, la probabilidad de cada movimiento legal (4.168 acciones posibles) y las probabilidades de victoria, tablas o derrota. Se distribuye como un archivo NumPy (`model.npz`, 13,6 MB en float32) junto con `chessnet.py`, que implementa la inferencia y una búsqueda PUCT opcional, de modo que puede ejecutarse de forma autónoma con NumPy y python-chess sin necesidad de JAX ni de GPU.
+La red tiene 10 bloques residuales de 128 canales con normalización por capas y squeeze-and-excitation, y se entrenó por aprendizaje supervisado sobre 7,0 millones de posiciones etiquetadas con Stockfish 19 (20.000 nodos y 5 variantes principales por posición). Su función dentro del proyecto es servir de profesor para experimentos posteriores de autoaprendizaje, y se distribuye con inferencia autónoma en NumPy más python-chess.
 
-Es relevante ahora porque documenta de forma reproducible y con detalle inusual todo el proceso de entrenamiento (datos, etiquetado, hiperparámetros y coste computacional) en un modelo pequeño de ajedrez: 1,13 horas de GPU para el entrenamiento y unas 7 horas de etiquetado con 12 procesos de Stockfish. Con una búsqueda de 64 nodos puntúa aproximadamente 160 Elo por debajo de Stockfish 19 limitado a 1.000 nodos por jugada en el grupo de motores de referencia, lo que corresponde al nivel de un motor débil.
+Su relevancia es práctica: el repositorio incluye `chessnet.py`, que implementa la codificación de observaciones, el forward pass y una búsqueda PUCT opcional, de modo que puede ejecutarse sin frameworks de deep learning. El propio autor advierte de que juega a nivel de motor débil: con búsqueda de 64 nodos queda unos 160 Elo por debajo de Stockfish 19 limitado a 1.000 nodos por jugada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red residual convolucional con 10 bloques, 128 canales, convoluciones 3x3, normalización por capas y squeeze-and-excitation |
+| Arquitectura | Red residual convolucional (10 bloques, 128 canales, convoluciones 3x3, layer normalisation, squeeze-and-excitation) con cabezas policy y value |
 | Parametros totales | 3.403.302 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; el modelo evalúa posiciones individuales de tablero) |
-| Tipos de cuantizacion | no disponible (pesos en float32; la evaluación del proyecto usó inferencia float16) |
-| Idiomas soportados | no disponible (dominio específico de ajedrez) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; la entrada es una posición de ajedrez de 8x8x21 planos) |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en float32 (13,6 MB) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | NumPy `.npz` (archivo `model.npz`, 13,6 MB, float32) |
+| Formato de pesos | `model.npz` (archivo NumPy con cabecera JSON de arquitectura) |
 
 ## Arquitectura y entrenamiento
 
-La red es un policy-value network de ajedrez con un tronco de 10 bloques residuales de 128 canales, convoluciones 3x3, normalización por capas y módulos squeeze-and-excitation. La entrada son 21 planos de 8x8 (piezas, repetición, derechos de enroque, captura al paso, reloj de medio movimiento y un plano constante), siempre con el tablero visto desde el lado que mueve y con las filas invertidas cuando juegan las negras. La cabeza de política calcula productos escalares entre embeddings de 64 dimensiones de casilla de origen y destino, con una capa lineal separada para las subpromociones (72 acciones), produciendo logits sobre 4.168 acciones enmascarados a los movimientos legales. La cabeza de valor tiene 128 unidades ocultas y una softmax sobre victoria, tablas y derrota; el valor escalar es `p(win) - p(loss)` y se convierte a centipeones con `cp = ln((1+v)/(1-v))/0.00368208`.
+El tronco consta de 10 bloques residuales de 128 canales con convoluciones 3x3, normalización por capas y módulos squeeze-and-excitation. La cabeza de política calcula productos escalares entre embeddings de 64 dimensiones de casilla de origen y destino, con una capa lineal separada para las subpromociones; produce logits sobre 4.168 acciones, enmascarados a las jugadas legales. La cabeza de valor tiene 128 unidades ocultas y una softmax sobre victoria, tablas y derrota. La entrada son 21 planos de 8x8 (piezas, repetición, derechos de enroque, al paso, contador de medio movimiento y una constante), siempre desde el punto de vista del bando al que le toca mover, con los rangos reflejados cuando juegan las negras. El valor es `p(win) - p(loss)` y se convierte a centipeones mediante `cp = ln((1 + v) / (1 - v)) / 0.00368208`.
 
-El entrenamiento fue supervisado sobre 7.027.303 posiciones de entrenamiento, con 140.235 de validación y 139.874 de test. Las fuentes son partidas de Lichess de enero de 2014 (33%), partidas exploratorias guiadas por motor (32%), finales aleatorios (14%), desequilibrios materiales (13%) y aperturas aleatorias (8%). Las etiquetas provienen de Stockfish 19 con 20.000 nodos y 5 variantes principales por posición, a un hilo; el objetivo de política es la softmax sobre las evaluaciones de los 5 movimientos candidatos con temperatura de 50 centipeones, y el objetivo de valor es la estimación propia de victoria/tablas/derrota de Stockfish. La optimización usó AdamW, tasa de aprendizaje 0,001 con 1.000 pasos de calentamiento y decaimiento coseno, weight decay 0,0001, recorte de gradiente de norma 1, lote de 1.024 y 40.000 pasos, con un coste de 1,13 horas de GPU en una Quadro RTX 6000. Los splits se hacen por partida de origen para evitar fugas entre conjuntos.
+El entrenamiento usó 7.027.303 posiciones de entrenamiento, 140.235 de validación y 139.874 de test, con partición por partida de origen para evitar fugas. Las fuentes fueron partidas de Lichess de enero de 2014 (33%), partidas exploratorias guiadas por motor (32%), finales aleatorios (14%), desequilibrios materiales (13%) y aperturas aleatorias (8%). Las etiquetas provienen de Stockfish 19 con 20.000 nodos y 5 variantes principales por posición, un hilo; el objetivo de política es la softmax sobre las evaluaciones de las 5 jugadas candidatas con temperatura de 50 centipeones, y el objetivo de valor es la estimación win/draw/loss del propio Stockfish. La optimización empleó AdamW con tasa 0,001, 1.000 pasos de warm-up y decaimiento coseno, weight decay 0,0001, recorte de gradiente a norma 1, lote de 1.024 y 40.000 pasos. El coste fue de 1,13 horas de GPU en una Quadro RTX 6000, más unas 7 horas de etiquetado con 12 procesos de Stockfish.
 
 ## Capacidades
 
-- Evaluación de posiciones de ajedrez: predice probabilidades de cada movimiento legal (4.168 acciones) y probabilidades de victoria, tablas y derrota.
-- Búsqueda PUCT opcional integrada en `chessnet.py`, con número de nodos configurable (`--nodes 1` devuelve solo la evaluación de la red).
-- Análisis de partidas completas: la opción `--pgn game.pgn` recorre la línea principal y emite un objeto JSON por posición.
-- Detección de mate inmediato durante la búsqueda, informando `search_mate_in` en lugar de `search_cp`.
-- Interfaz de Python (`Network.evaluate`, `Network.forward`, `Search.run`) con entrada por lotes de forma `[batch, 8, 8, 21]`.
-- Inferencia autónoma con NumPy y python-chess, sin dependencias de JAX ni de GPU.
-- No dispone de generación de texto, tool calling, capacidades multilingües, visión ni audio: es un modelo específico de ajedrez.
+- Evaluación de posiciones de ajedrez: probabilidades por jugada legal (4.168 acciones enmascaradas) y distribución win/draw/loss.
+- Búsqueda PUCT opcional implementada en `chessnet.py`, con número de nodos configurable (`--nodes 1` devuelve solo la red).
+- Análisis de partidas completas: `--pgn` recorre la línea principal y emite un objeto JSON por posición.
+- Detección de mate inmediato en la búsqueda, informando `search_mate_in` en lugar de `search_cp`.
+- Inferencia por lotes: `Network.forward` acepta observaciones de forma `[batch, 8, 8, 21]` y devuelve logits de política, valor y probabilidades win/draw/loss.
+- Integración con python-chess mediante `Network.evaluate(board)`, usando la pila de jugadas para el plano de repetición.
+- Ejecución en navegador mediante la demo pública en Pyodide y TensorFlow.js.
+- No dispone de capacidades de lenguaje, visión, audio, tool calling ni razonamiento multi-paso fuera del árbol de búsqueda.
 
 ## Casos de uso
 
-- Análisis de partidas propias: procesar un PGN con `--pgn` para obtener, posición a posición, el movimiento preferido por la red, su valor en centipeones y la distribución de victoria/tablas/derrota, útil para revisar errores en partidas de club.
-- Entrenamiento de un modelo de autoaprendizaje: usar esta red como profesor inicial en un bucle de juego propio, tal como plantea el proyecto JAX Chess, aprovechando que ya está entrenada sobre etiquetas de Stockfish 19.
-- Generación de datos etiquetados a bajo coste: sustituir parte del etiquetado con Stockfish por inferencias de la red en posiciones donde solo se necesita una política aproximada, dado que la red ocupa 13,6 MB y corre en CPU.
-- Práctica de ajedrez con búsqueda configurable: ajustar el número de nodos PUCT (por ejemplo 64 o 256) para obtener un rival de fuerza intermedia-baja, con nivel calibrado por los resultados de torneo del proyecto.
-- Resolución de problemas tácticos: la suite de 260 puzzles del proyecto muestra que la búsqueda de 64 nodos reproduce el veredicto de la búsqueda de dispositivo en el 98,5% de los casos, lo que permite usar la versión autónoma para cribar ejercicios.
-- Investigación en arquitecturas de policy-value networks: el código `chessnet.py` y `config.json` documentan cada plano de entrada y cada índice de acción, lo que facilita reproducir o modificar la arquitectura en experimentos académicos.
-- Integración en herramientas de análisis ligero: al no requerir GPU ni JAX, puede incrustarse en scripts de Python o servicios pequeños que evalúen posiciones concretas con latencia baja.
+- Análisis de partidas en lote: procesar ficheros PGN con `--pgn` para obtener, posición a posición, jugada preferida, valor en centipeones, distribución win/draw/loss y variante principal, útil para construir bases de anotaciones automáticas.
+- Etiquetado de posiciones para entrenamiento: la red actúa como profesor en el proyecto JAX Chess para generar objetivos de política y valor en experimentos de autoaprendizaje posteriores, reduciendo el coste frente a etiquetar todo con Stockfish.
+- Motor de ajedrez embebido en aplicaciones: al depender solo de NumPy y python-chess y pesar 13,6 MB, puede integrarse en herramientas de escritorio o scripts sin GPU ni frameworks de deep learning.
+- Búsqueda de jugadas en entorno de navegador: la demo pública ejecuta `chessnet.py` en Pyodide con el forward pass en TensorFlow.js, lo que permite ofrecer análisis de posiciones sin instalación en el cliente.
+- Evaluación de posiciones para estudios y puzzles: el autor reporta que la búsqueda de `chessnet.py` coincide con la búsqueda en dispositivo en el 98,5% de 260 puzzles a 64 nodos, y en todos los 520 puzzles comprobados con la política sola.
+- Banco de pruebas para investigación en MCTS: la búsqueda PUCT configurable por nodos y la salida de visitas y valores q permiten comparar variantes de búsqueda sobre una política fija.
+- Filtrado y priorización de posiciones: usar el valor en centipeones y la distribución win/draw/loss para seleccionar posiciones críticas o desequilibradas en un conjunto de datos antes de un análisis más costoso.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Torneo de 128 partidas, búsqueda de 64 nodos, frente a red bootstrap original con 64 nodos | 128 victorias, 0 tablas, 0 derrotas |
-| Fuerza relativa | Aproximadamente 160 Elo por debajo de Stockfish 19 limitado a 1.000 nodos por jugada, con búsqueda de 64 nodos |
-| Suite de puzzles, 64 nodos | El veredicto coincide con la búsqueda de dispositivo en el 98,5% de 260 puzzles |
-| Suite de puzzles, solo política | Coincidencia en los 520 puzzles comprobados |
+| Elo relativo frente a Stockfish 19 (1.000 nodos) | Aproximadamente 160 Elo por debajo, con búsqueda de 64 nodos, en un grupo de motores de referencia |
+| Concordancia con la búsqueda en dispositivo (puzzles) | 98,5% de 260 puzzles a 64 nodos; 100% de 520 puzzles con la política sola |
+| Posiciones de entrenamiento / validación / test | 7.027.303 / 140.235 / 139.874 |
+| Coste de entrenamiento | 1,13 horas de GPU (Quadro RTX 6000) más ~7 horas de etiquetado |
 
-Los datos de torneo se obtuvieron con la búsqueda de dispositivo del repositorio de entrenamiento en float16, sobre 64 aperturas jugadas con ambos colores, extraídas de partidas de Lichess no vistas y filtradas para que Stockfish 19 a 200.000 nodos las evaluara a menos de 60 centipeones de la igualdad, con partidas limitadas a 400 plies. La model card indica que las puntuaciones son relativas entre motores y no reclama comparación con Elo humano. La información disponible está truncada en la segunda fila de la tabla de torneos, por lo que no se dispone del resto de resultados.
+El autor indica explícitamente que las cifras son ratings relativos de motores y que no se reclama comparación con ratings humanos. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo ocupa 13,6 MB en float32 y funciona con NumPy y python-chess, sin GPU.
-- VRAM: no aplica en la versión autónoma; la evaluación del proyecto usó inferencia float16 en GPU dentro del repositorio de entrenamiento.
-- GPU recomendadas: no hay requisitos específicos; el entrenamiento se realizó en una Quadro RTX 6000, y cualquier GPU con soporte de JAX sirve para la búsqueda de dispositivo.
-- Cabe en cualquier equipo consumer, incluidos portátiles sin GPU dedicada, dado el tamaño reducido de los pesos.
-- Opciones de despliegue: `chessnet.py` como script de línea de comandos o módulo de Python; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este modelo.
-- Latencia y throughput: no disponible; no se publican cifras de latencia ni de posiciones por segundo.
+- Inferencia en CPU: viable, ya que la red tiene 3,4 millones de parámetros en float32 y el repositorio ocupa 0,0 GB según Hugging Face (el archivo de pesos son 13,6 MB).
+- VRAM estimada: no disponible; por el tamaño de los pesos, el uso de memoria es mínimo y no requiere GPU.
+- GPU recomendadas: no aplica; el entrenamiento se realizó en una Quadro RTX 6000, pero la inferencia distribuida es en NumPy.
+- Cabe en cualquier GPU de consumo e incluso en CPU sin aceleración, dado el tamaño del modelo.
+- Opciones de despliegue: ejecución directa con `python chessnet.py`, uso como biblioteca desde Python (`Network`, `Search`) y ejecución en navegador vía Pyodide y TensorFlow.js. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El autor solo reporta el acuerdo de veredictos entre la búsqueda local y la búsqueda en dispositivo, no tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jaxchess-teacher-r10x128 | 3.403.302 | no aplica | ~160 Elo por debajo de Stockfish 19 a 1.000 nodos (búsqueda de 64 nodos) | MIT | Hugging Face, 0 descargas |
-| Red bootstrap original de JAX Chess | no disponible | no aplica | Derrotada 128-0 por este modelo en 128 partidas | no disponible | proyecto JAX Chess |
-| Stockfish 19 (referencia de etiquetado) | no disponible (motor clásico) | no aplica | Referencia de fuerza; 20.000 nodos por etiqueta | GPL | distribución pública del motor |
+| jaxchess-teacher-r10x128 | 3.403.302 | Posición 8x8x21 planos | ~160 Elo por debajo de Stockfish 19 a 1.000 nodos (búsqueda de 64 nodos) | MIT | Hugging Face, demo en navegador |
+| Stockfish 19 (referencia de etiquetado) | No disponible | Motor clásico con búsqueda | Referencia del proyecto; 20.000 nodos para etiquetar | No disponible en la información | No disponible en la información |
+| Checkpoints iniciales de JAX Chess | No disponible | Posición | Comparados en torneos de 128 partidas con 64 nodos; resultados no detallados en la información | No disponible | Repositorio del proyecto |
 
-No se dispone de datos de otros modelos de ajedrez comparables en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para comparar con otras redes policy-value de ajedrez de terceros.
 
 ## Limitaciones y advertencias
 
-- Fuerza limitada: el modelo juega al nivel de un motor débil, aproximadamente 160 Elo por debajo de Stockfish 19 a 1.000 nodos con búsqueda de 64 nodos; no es adecuado como referencia de análisis de alto nivel.
-- Sesgos de entrenamiento: los datos mezclan partidas humanas de Lichess, partidas exploratorias, finales aleatorios y aperturas aleatorias; el rendimiento puede degradarse en posiciones fuera de esa distribución.
-- Riesgo de alucinación en el sentido de evaluaciones erróneas: la política y el valor son aproximaciones supervisadas a Stockfish 19 y pueden fallar en posiciones tácticas complejas o con material inusual.
-- La model card no reclama comparación con Elo humano; las cifras de torneo son relativas entre motores.
-- Licencia MIT: permite uso comercial y modificación, pero conviene revisar la licencia de python-chess y de cualquier dataset derivado de Lichess si se redistribuyen datos.
-- El repositorio tiene 0 descargas y 0 likes, y el tamaño declarado es 0,0 GB pese a que el archivo de pesos pesa 13,6 MB; verificar la integridad con los checksums SHA-256 de `config.json`.
-- La información de benchmarks está parcialmente truncada en la model card, por lo que faltan resultados de torneos adicionales.
-- No hay soporte multilingüe ni de texto: el modelo solo procesa posiciones de ajedrez.
+- Nivel de juego débil: con búsqueda de 64 nodos queda unos 160 Elo por debajo de Stockfish 19 limitado a 1.000 nodos; no es un sustituto de un motor de análisis fuerte.
+- Las cifras de Elo son relativas a un grupo de motores de referencia y no equivalen a ratings humanos.
+- Sesgos de datos: el entrenamiento depende de partidas de Lichess de enero de 2014, partidas exploratorias guiadas por motor y posiciones sintéticas; la distribución de posiciones no representa el ajedrez de alto nivel ni todos los estilos.
+- Riesgo de evaluación inexacta en posiciones fuera de la distribución de entrenamiento, especialmente aperturas poco frecuentes o finales atípicos.
+- El valor se calibra en la escala de centipeones usada durante el entrenamiento; comparaciones directas con evaluaciones de otros motores requieren conversión.
+- La búsqueda PUCT implementada en `chessnet.py` puede diferir de la búsqueda en dispositivo del repositorio de entrenamiento en un pequeño porcentaje de casos (98,5% de acuerdo en 260 puzzles a 64 nodos).
+- Licencia MIT: permite uso comercial y modificación, pero no incluye garantía alguna ni soporte del autor.
+- No es un modelo de lenguaje: no admite prompts en lenguaje natural ni tareas de texto, visión o audio.
+- El repositorio se creó en diciembre de 2026 y tiene 38 descargas y 0 likes; no hay evidencia de validación por terceros en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/unionpan/jaxchess-teacher-r10x128
-- Repositorio de pesos y código: https://huggingface.co/unionpan/jaxchess-teacher-r10x128/tree/main
-- Archivo de configuración: https://huggingface.co/unionpan/jaxchess-teacher-r10x128/blob/main/config.json
-- Script de inferencia: https://huggingface.co/unionpan/jaxchess-teacher-r10x128/blob/main/chessnet.py
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/unionpan/jaxchess-teacher-r10x128
+- Demo en navegador (Hugging Face Spaces): https://huggingface.co/spaces/unionpan/jaxchess-lab
+- Demo alternativa: https://yunianpan.com/chess-lab/

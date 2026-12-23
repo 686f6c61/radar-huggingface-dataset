@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Sec365 RCA-1 es un modelo de lenguaje de tipo mixture-of-experts (MoE) de 128,2 millones de parámetros totales (33,8 millones activos por token) entrenado desde cero por el autor Sec365. No parte de ningún modelo base de terceros: tokenizer, arquitectura y entrenamiento son propios, implementados en PyTorch puro. Su propósito es actuar como política de un agente ReAct que diagnostica la causa raíz de tormentas de alarmas en una red 5G simulada, llamando a herramientas (consultas de alarmas, KPIs, topología y resúmenes de especificaciones 3GPP) y devolviendo las hipótesis de fallo ranqueadas junto con el elemento de red culpable.
+Sec365 RCA-1 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de 128 millones de parámetros (33,8 millones activos por token) entrenado desde cero en PyTorch puro por el equipo Sec365. Su proposito no es la generacion de texto general, sino actuar como la politica de un agente ReAct especializado en diagnosticar la causa raiz de tormentas de alarmas en una red 5G simulada, identificando tanto la clase de fallo (10 categorias) como el elemento de red responsable.
 
-El modelo aborda un problema concreto de operaciones de red: la avalancha de alarmas correlacionadas que dificulta identificar la falla origen. En lugar de entrenar un clasificador, se le enseña a imitar el comportamiento de un profesor scriptado con acceso privilegiado a las evidencias del simulador, viendo únicamente las observaciones devueltas por las herramientas. Sobre 100 escenarios de test nunca usados para seleccionar el checkpoint, alcanza una precisión de clase de fallo (FLA@1) de 0,970 y de clase más nodo raíz de 0,770.
+El modelo emplea una arquitectura decoder-only con 18 capas (8 densas y 10 MoE), 14 expertos con enrutamiento top-2, GQA, RoPE y SwiGLU, con una ventana de contexto de 3.072 tokens. Se entreno mediante ajuste supervisado sobre 2.000 episodios generados por un profesor scriptado con acceso privilegiado a las evidencias del simulador, partiendo de una inicializacion aleatoria de 53M de parametros que crecio hasta los 128M finales.
 
-Es relevante como ejemplo de modelo pequeño y especializado (SLM) entrenado de forma íntegra con recursos de consumo —todo el proceso corrió en una RTX 3060 de 12 GB— y publicado bajo licencia Apache-2.0. Conviene subrayar que opera exclusivamente dentro de su propio simulador y andamiaje ReAct, y que no transfiere a datos de red reales.
+Su relevancia radica en que demuestra que un modelo pequeno entrenado desde cero puede igualar a un profesor basado en reglas en la clasificacion de la clase de fallo (FLA@1 de 0,970 en los 100 escenarios de test no usados para seleccion de checkpoint), todo ello entrenado en una unica RTX 3060 de 12 GB. Es un caso de estudio de agentes ReAct con tool calling en un dominio vertical muy acotado como es la operacion de redes 5G.
 
 ## Especificaciones tecnicas
 
@@ -18,86 +18,91 @@ Es relevante como ejemplo de modelo pequeño y especializado (SLM) entrenado de 
 | Longitud de contexto | 3.072 tokens |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
+| Licencia | Apache-2.0 (segun model card; los metadatos del Hub indican cc-by-nc-4.0, existe discrepancia) |
 | Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con mezcla de expertos dispersa: 18 capas en total, de las cuales 8 son densas y 10 son MoE con 14 expertos y enrutamiento top-2. Incorpora atención con grouped-query attention (GQA) y RoPE, activación SwiGLU y una ventana de contexto de 3.072 tokens. El entrenamiento fue por ajuste supervisado sobre 2.000 episodios generados por un profesor scriptado (un conjunto de reglas con acceso directo a las evidencias del simulador), con un total de 4,4 millones de tokens, de los que 1 millón fueron supervisados. La función de pérdida solo computa los segmentos `Thought:` y `Action:`, de modo que el modelo aprende el formato de razonamiento y la llamada a herramientas, no las observaciones.
+El modelo es un transformer decoder-only con mezcla de expertos: 18 capas en total, de las cuales 8 son densas y 10 son capas MoE con 14 expertos y enrutamiento top-2. Incorpora Grouped Query Attention (GQA) con RoPE y activacion SwiGLU. El tokenizer es propio, entrenado por el autor, sin dependencia de modelos base de terceros.
 
-El proceso de entrenamiento usó crecimiento progresivo de parámetros: arrancó con 53 millones de parámetros desde inicialización aleatoria, ajustó en 500 episodios, creció a 93M y luego a 128M copiando bloques y expertos (con ruido pequeño en expertos y enrutadores nuevos), y finalmente entrenó tres épocas sobre los 2.000 episodios. Todos los datos son 100% sintéticos, generados por el simulador del propio proyecto. Las dependencias declaradas son PyTorch, tokenizers, safetensors y networkx.
+El entrenamiento se realizo desde cero con una estrategia de crecimiento progresivo: arranco con 53M de parametros desde inicializacion aleatoria, ajustado en 500 episodios de un profesor scriptado; despues crecio a 93M y finalmente a 128M copiando bloques y expertos con ruido pequeno en expertos y routers nuevos. La fase final consistio en tres epocas sobre 2.000 episodios (4,4 millones de tokens, 1 millon supervisados), con la perdida calculada unicamente sobre los segmentos `Thought:` y `Action:`. El profesor es un conjunto de reglas con acceso directo a las evidencias del simulador, mientras que el modelo solo ve las observaciones devueltas por las herramientas. Todo el entrenamiento se ejecuto en una RTX 3060 de 12 GB.
+
+Los datos de entrenamiento son 100% sinteticos, generados por el simulador 5G SA del propio proyecto (6 sitios). Las 10 clases de fallo son: `fiber_cut`, `handover_failure`, `ue_drop_coverage`, `ric_xapp_conflict`, `amf_overload`, `cell_misconfig`, `clock_sync_loss`, `du_crash_loop`, `slice_misconfig` y `external_interference`.
 
 ## Capacidades
 
-- Generación de texto estructurada en formato ReAct: produce líneas `Thought:` y acciones en JSON con `tool` y `args`.
-- Llamada a herramientas (tool calling): `query_alarms`, `get_KPI`, `check_topology`, `lookup_3gpp_spec` y `final_answer`.
-- Razonamiento multi-paso: encadena varios turnos de observación-acción (4,4 turnos de media por episodio) hasta cerrar con una respuesta final.
-- Diagnóstico de causa raíz sobre 10 clases de fallo: `fiber_cut`, `handover_failure`, `ue_drop_coverage`, `ric_xapp_conflict`, `amf_overload`, `cell_misconfig`, `clock_sync_loss`, `du_crash_loop`, `slice_misconfig` y `external_interference`.
-- Salida de hasta 3 hipótesis ranqueadas con clase de fallo, elemento de red, categoría y confianza.
-- Capacidades multilingües: no disponible (entrenado y declarado solo en inglés).
-- Capacidades de visión, audio o modo thinking: no disponibles.
+- Generacion de texto estructurado en el formato ReAct: escribe una linea `Thought:` seguida de una accion en JSON.
+- Tool calling / function calling con cinco herramientas: `query_alarms`, `get_KPI`, `check_topology`, `lookup_3gpp_spec` y `final_answer`.
+- Razonamiento multi-paso para agentes: encadena observaciones de herramientas hasta emitir una respuesta final con hasta 3 hipotesis ranqueadas, incluyendo clase de fallo, elemento de red, categoria y confianza.
+- Clasificacion de causa raiz sobre 10 clases de fallo en redes 5G simuladas.
+- Capacidad de consultar resumenes de especificaciones 3GPP/O-RAN mediante la herramienta `lookup_3gpp_spec`.
+- Soporte multilingue limitado al ingles (segun metadatos del Hub).
+- No dispone de vision, audio ni modo de razonamiento extendido con etiquetas think.
 
 ## Casos de uso
 
-- Diagnóstico de tormentas de alarmas en laboratorio: el modelo lee el resumen inicial de alarmas y consulta KPIs y topología para identificar la falla origen en un entorno 5G simulado, útil para validar runbooks antes de desplegarlos en producción.
-- Evaluación de andamiajes de agentes ReAct: sirve como política de referencia reproducible (las 100 trayectorias de los escenarios 100–199 se reproducen byte a byte en la misma GPU y semilla) para comparar cambios en el prompt de sistema o en las herramientas.
-- Generación de datos sintéticos de diagnóstico: al operar contra un simulador, permite producir trazas de razonamiento etiquetadas para entrenar o evaluar modelos mayores de operaciones de red.
-- Formación de ingenieros de operaciones: el formato `Thought:`/`Action:` explícito hace visible la cadena de evidencia (alarmas, KPIs, dependencias topológicas) que justifica cada hipótesis, lo que resulta didáctico en escenarios de post-mortem simulados.
-- Investigación en modelos pequeños especializados: con 128M parámetros totales y 33,8M activos, es un banco de pruebas asequible para estudiar enrutamiento MoE, crecimiento de parámetros y ajuste supervisado sobre trazas de agente en una sola GPU de consumo.
-- Prototipado de asistentes de operaciones con tool calling: el modelo demuestra un protocolo JSON de acciones sobre herramientas de red que puede reutilizarse como especificación de interfaz en sistemas propios.
-- Pruebas de robustez de protocolos de agente: la comparación documentada con Qwen2.5-3B-Instruct sin ajuste (0 de 40 episodios llegaron a `final_answer`) permite medir cuánto aporta el ajuste frente a un LLM genérico en un protocolo estricto.
+- Diagnostico automatizado de tormentas de alarmas en simuladores 5G: el modelo actua como politica de un agente ReAct que consulta alarmas, KPIs y topologia para emitir una hipotesis de causa raiz con hasta 3 candidatas. Es adecuado porque su entrenamiento replica exactamente este protocolo y el entorno de herramientas.
+- Investigacion en agentes ReAct de dominio vertical: sirve como referencia reproducible para estudiar como un modelo de 128M entrenado desde cero puede aprender un protocolo de tool calling complejo (4,4 turnos de media por episodio) sin depender de un LLM base.
+- Generacion de datos sinteticos de entrenamiento para RCA: el modelo y su profesor scriptado pueden usarse para producir trazas etiquetadas en el simulador, utiles para entrenar o evaluar otros agentes de operacion de red.
+- Validacion de pipelines de operaciones de red (O&M) en entornos de laboratorio: permite probar flujos de diagnostico sobre las 10 clases de fallo (corte de fibra, sobrecarga de AMF, perdida de sincronizacion, etc.) antes de trasladar logica a sistemas reales.
+- Educacion y formacion en operacion de redes 5G: el modelo puede ilustrar el proceso de diagnostico paso a paso (consultar alarmas, comprobar KPIs, revisar topologia) en escenarios simulados con resultados reproducibles.
+- Benchmark de agentes en telecomunicaciones: los 200 escenarios de test (20 por clase) y las metricas FLA@1, FLA@3 y clase+elemento proporcionan un banco de pruebas concreto para comparar politicas de agente en este dominio.
+- Analisis de conflictos RIC/xApp y errores de configuracion de slices: el modelo cubre clases de fallo especificas (`ric_xapp_conflict`, `slice_misconfig`) que en redes reales son dificiles de reproducir, por lo que el simulador y el agente permiten estudiarlas de forma controlada.
 
 ## Benchmarks y rendimiento
 
 | Conjunto | FLA@1 | FLA@3 | Clase + elemento |
 |---|---|---|---|
-| Escenarios 100–199 (n = 100), nunca usados en la selección del checkpoint | 0,970 ± 0,033 | 0,990 | 0,770 ± 0,082 |
+| Escenarios 100–199 (n = 100), nunca usados en seleccion de checkpoint | 0,970 ± 0,033 | 0,990 | 0,770 ± 0,082 |
 | Todos los 200 escenarios | 0,955 ± 0,029 | 0,965 | 0,740 ± 0,061 |
 | Profesor scriptado (reglas con acceso privilegiado), 200 escenarios | 0,960 ± 0,027 | 0,975 | 0,880 ± 0,045 |
-| Qwen2.5-3B-Instruct como agente, sin ajuste (escenarios 0–39) | 0,000 | 0,000 | 0,000 |
+| Qwen2.5-3B-Instruct como agente sin ajuste (escenarios 0–39) | 0,000 | 0,000 | 0,000 |
 
-Los intervalos ± son intervalos binomiales de 95%. Los escenarios 0–39 se usaron para elegir el checkpoint, por lo que la cifra limpia es la de los escenarios 100–199. En la clase de fallo el modelo empata con el profesor que imitó; en el elemento exacto queda 14 puntos por detrás (0,740 frente a 0,880), principalmente en fallos de célula, donde células vecinas del mismo sitio se confunden. El resultado de Qwen2.5-3B (ningún episodio llegó a `final_answer`) muestra que el protocolo no es trivial, no que RCA-1 supere a un LLM ajustado.
+Los intervalos ± son intervalos binomiales de 95%. Los escenarios 0–39 se usaron para seleccionar el checkpoint, por lo que la cifra limpia es la de los escenarios 100–199. El modelo empata con el profesor en la clase de fallo y queda 14 puntos por detras en la identificacion del elemento exacto, principalmente en fallos de celula donde celulas vecinas del mismo sitio se confunden.
 
-Acertos por clase en los 200 escenarios (clase correcta / clase y elemento correctos, de 20):
+Acertos por clase en los 200 escenarios (clase correcta / clase y elemento correctos, de 20 por clase):
 
 | Fallo | RCA-1 | Profesor |
 |---|---|---|
 | `slice_misconfig` | 20 / 20 | 20 / 20 |
-| `du_crash_loop` | no disponible (tabla truncada en la información) | no disponible |
+| `du_crash_loop` | 19 / 19 | 20 / no disponible |
 
-El resto de filas por clase no está disponible en la información proporcionada. Cada episodio tarda unos 30 segundos tanto en una RTX 3060 como en una CPU i5-10400F.
+El resto de clases no aparece en la informacion disponible. La comparacion con Qwen2.5-3B-Instruct (quantizado en 4 bits y sin ajuste al protocolo) muestra 0,000 en las tres metricas porque ninguno de los 40 episodios llego a `final_answer`; esto indica que el protocolo no es trivial, no que RCA-1 sea superior a un LLM ajustado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 128,2M parámetros totales y pesos en safetensors (repo de 0,5 GB), la inferencia en fp32 requiere aproximadamente 0,5 GB de pesos más overhead de activaciones y caché KV para 3.072 tokens; una GPU de 4 GB es suficiente y 12 GB dan margen amplio.
-- GPU recomendadas: RTX 3060 de 12 GB es la plataforma usada por el autor; cualquier GPU consumer con 4 GB o más (RTX 3050, RTX 4060, etc.) debería bastar. No se documenta uso en A100 o H100, aunque el modelo cabe holgadamente.
-- Cabe en GPU de consumo: sí, con amplio margen; también se ejecutó en CPU (i5-10400F) con latencia comparable.
-- Opciones de despliegue: PyTorch nativo (librería declarada); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ni pesos GGUF.
-- Latencia y throughput: aproximadamente 30 segundos por episodio completo (4,4 turnos de media) en RTX 3060 y en CPU i5-10400F. La decodificación es muestreada con temperatura 0,3; en otra GPU o en CPU las trayectorias cambian aunque la estadística no debería variar.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 128M de parametros en safetensors el modelo ocupa aproximadamente 0,5 GB en el repositorio, por lo que en fp32 rondaria los 0,5 GB y en fp16 unos 0,25 GB de pesos.
+- GPU recomendadas: el autor entreno en una RTX 3060 de 12 GB; por tamano cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.).
+- Cabe en GPU consumer: si, incluida una RTX 3060 de 12 GB.
+- Opciones de despliegue: el repositorio usa PyTorch, tokenizers, safetensors y networkx; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: cada episodio (4,4 turnos de media) tarda aproximadamente 30 s tanto en una RTX 3060 como en una CPU i5-10400F.
+- Reproducibilidad: ejecutar el repositorio en los escenarios 100–199 en la misma GPU (RTX 3060, semilla 42) reproduce las 100 trayectorias byte a byte; la decodificacion es muestreada con temperatura 0,3, por lo que en otra GPU o en CPU las trayectorias cambian aunque la estadistica no deberia cambiar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sec365 RCA-1 | 128,2M totales / 33,8M activos | 3.072 | Agente ReAct de RCA en 5G simulado | Apache-2.0 | Hugging Face |
-| Qwen2.5-3B-Instruct | 3.000M (aprox.) | no disponible en la información | LLM generalista de instrucciones | no disponible en la información | Hugging Face |
-| Profesor scriptado (referencia interna) | basado en reglas | no aplica | RCA con acceso privilegiado a evidencias | no aplica | interno del proyecto |
+| Sec365 RCA-1 | 128M totales / 33,8M activos | 3.072 tokens | FLA@1 0,970 en escenarios 100–199 | Apache-2.0 (model card) / cc-by-nc-4.0 (metadatos Hub) | Hugging Face |
+| Qwen2.5-3B-Instruct (sin ajuste al protocolo) | 3.000M | no disponible | 0,000 en FLA@1, FLA@3 y clase+elemento (escenarios 0–39) | no disponible | Hugging Face |
+| Profesor scriptado (referencia, no es un LM) | no aplica | no aplica | FLA@1 0,960, clase+elemento 0,880 en 200 escenarios | no disponible | interno del proyecto |
 
-La comparación directa con Qwen2.5-3B-Instruct se limita al protocolo de agente: sin ajuste y cuantizado en 4 bits, no completó ningún episodio de los 40 probados (0,000 en FLA@1), lo que evidencia que el formato ReAct y las herramientas requieren ajuste específico. No se dispone de otros modelos comparables de la misma categoría (SLM especializado en RCA de telecomunicaciones) en la información proporcionada.
+No se dispone de informacion sobre otros modelos comparables en la misma categoria (agentes RCA para telecomunicaciones).
 
 ## Limitaciones y advertencias
 
-- Solo funciona dentro de su propio simulador y andamiaje ReAct; el autor declara explícitamente que no transfiere a datos de red reales.
-- Entrenado exclusivamente con datos sintéticos (100% generados por el simulador), por lo que los sesgos reflejan las reglas del profesor scriptado y la distribución del simulador, no la realidad operativa.
-- Confusión entre células vecinas del mismo sitio en fallos de célula, lo que explica la brecha de 14 puntos en precisión de elemento exacto frente al profesor (0,740 frente a 0,880).
-- Contexto limitado a 3.072 tokens, suficiente para el resumen de alarmas del simulador pero restrictivo para tormentas de mayor volumen.
-- Solo idioma inglés; no se declaran capacidades multilingües.
-- Riesgo de alucinación en la clase o el elemento cuando la evidencia de las herramientas es ambigua; el modelo emite hasta 3 hipótesis con confianza, lo que mitiga parcialmente el problema.
-- Reproducibilidad dependiente del hardware y la semilla: las trayectorias byte a byte solo se garantizan en RTX 3060 con semilla 42; en CPU u otra GPU la decodificación muestreada produce trayectorias distintas.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de validación en redes reales desaconseja su despliegue en producción sin un ajuste y una evaluación propios.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso externo ni de mantenimiento posterior.
+- Dominio extremadamente acotado: el modelo solo funciona dentro de su propio simulador y andamiaje ReAct, y no transfiere a datos de red reales.
+- Datos 100% sinteticos: el rendimiento en escenarios reales o en simuladores distintos no esta validado.
+- Riesgo de confusion en la identificacion del elemento: la precision clase+elemento es de 0,770 frente a 0,880 del profesor, con confusiones entre celulas vecinas del mismo sitio.
+- Idioma: solo soporta ingles segun los metadatos del Hub.
+- Discrepancia de licencia: la model card indica Apache-2.0, pero los metadatos del Hub indican cc-by-nc-4.0 (no comercial). Antes de un uso comercial debe aclararse cual prevalece.
+- Decodificacion muestreada (temperatura 0,3): las trayectorias no son deterministas entre GPUs o en CPU, aunque las estadisticas agregadas deberian mantenerse.
+- Dependencia de herramientas externas: el modelo asume la disponibilidad de `query_alarms`, `get_KPI`, `check_topology`, `lookup_3gpp_spec` y `final_answer` con el formato exacto del simulador.
+- No es un modelo de proposito general: no debe usarse para generacion de texto, codigo o conversacion fuera de su protocolo ReAct.
+- Sin datos publicados sobre sesgos, alucinacion fuera de dominio ni comportamiento con prompts adversariales.
+- El modelo no ha sido comparado con un LLM ajustado al mismo protocolo, por lo que la ventaja frente a alternativas ajustadas no esta establecida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sec365/sec365-rca-1
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Hugging Face: https://huggingface.co/Sec365/sec365-rca-1
+- DOI: https://doi.org/10.57967/hf/12691
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion proporcionada.

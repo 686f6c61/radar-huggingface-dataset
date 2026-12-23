@@ -2,86 +2,88 @@
 
 ## Resumen
 
-F5-CaTTS es un modelo de síntesis de voz (text-to-speech) zero-shot desarrollado por BSC-LT (Barcelona Supercomputing Center) y entrenado íntegramente con más de 10.600 horas de habla espontánea en catalán. Se basa en la arquitectura F5-TTS, un modelo no autorregresivo que combina un Diffusion Transformer (DiT) con entrenamiento mediante Conditional Flow Matching (CFM), y se ofrece en dos variantes: Base-V1 (~337M parámetros) y Small (~158M parámetros). El modelo genera espectrogramas mel de alta resolución a 24 kHz con 100 bins mel, que deben ser procesados por un vocoder neuronal externo como Vocos.
+F5-CaTTS es un modelo de síntesis de voz (text-to-speech) zero-shot desarrollado por el grupo BSC-LT (Barcelona Supercomputing Center). Se trata del primer modelo TTS público entrenado íntegramente con más de 10.000 horas de habla espontánea en catalán, lo que le permite generar voz natural con cualquier timbre deseado a partir de una muestra de referencia. El modelo se basa en la arquitectura F5-TTS, un transformer de difusión no autorregresivo (DiT) entrenado mediante Conditional Flow Matching (CFM) con una formulación de infilling de voz guiada por texto.
 
-La relevancia de F5-CaTTS radica en que es el primer modelo TTS zero-shot público entrenado exclusivamente con habla espontánea en catalán, un idioma con recursos limitados en tecnologías de voz. Al ser zero-shot, permite clonar cualquier voz a partir de una muestra de referencia sin necesidad de reentrenamiento, lo que lo hace útil para aplicaciones de locución, doblaje y accesibilidad en catalán. El modelo está publicado bajo licencia OpenRAIL y su tamaño de repositorio es de 7,9 GB.
+La relevancia de este modelo radica en su enfoque zero-shot: no requiere un modelo de duración explícito, ni un codificador de texto separado, ni un alineador de fonemas, ya que aprende el alineamiento texto-voz de forma implícita mediante in-context learning. Se publican dos variantes: Base-V1 (~337M parámetros) y Small (~158M parámetros), ambas con tokenizador a nivel de carácter y salida en espectrogramas mel de 24 kHz con 100 bins, que deben procesarse con un vocoder neuronal como Vocos. El modelo está orientado a la generación de habla espontánea en catalán, un idioma con recursos limitados en el ámbito TTS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) no autorregresivo con Conditional Flow Matching (CFM) |
+| Arquitectura | DiT (Diffusion Transformer) no autorregresivo con Conditional Flow Matching y bloques ConvNeXt V2 |
 | Parametros totales | ~337M (Base-V1) / ~158M (Small) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Catalán (ca) |
-| Licencia | OpenRAIL |
-| Formato de pesos | No disponible (repositorio de 7,9 GB; probablemente safetensors/checkpoints PyTorch) |
+| Idiomas soportados | Catalan (ca) |
+| Licencia | openrail |
+| Formato de pesos | No disponible (tamano del repo: 7,9 GB; incluye checkpoints de ambas variantes) |
 
 ## Arquitectura y entrenamiento
 
-F5-CaTTS se basa en F5-TTS, una arquitectura TTS no autorregresiva que emplea un Diffusion Transformer (DiT) entrenado mediante Conditional Flow Matching (CFM). El procedimiento de entrenamiento se formula como una tarea de speech infilling guiada por texto: el modelo procesa representaciones de caracteres mediante bloques ConvNeXt V2, que se combinan con representaciones de voz ruidosas y enmascaradas. Este enfoque permite aprender implícitamente la alineación texto-voz mediante in-context learning, sin necesidad de un modelo de duración explícito, un codificador de texto separado ni un alineador de fonemas. La variante Base-V1 tiene una dimensión oculta de 1024, profundidad de 22 capas, 16 cabezas de atención y 4 capas ConvNeXt; la variante Small tiene dimensión 768, profundidad de 18 capas, 12 cabezas y 4 capas ConvNeXt. Ambas usan tokenizador a nivel de carácter (126 símbolos) y generan espectrogramas mel a 24 kHz con 100 canales mel, hop length de 256, ventana de 1024 y FFT de 1024.
+F5-CaTTS emplea la arquitectura F5-TTS, un modelo de difusión no autorregresivo basado en un Diffusion Transformer (DiT) entrenado con Conditional Flow Matching. El procedimiento de entrenamiento se formula como una tarea de infilling de voz guiada por texto: las representaciones de caracteres se procesan mediante bloques ConvNeXt V2 y se combinan con representaciones de voz ruidosas y enmascaradas. Este diseño permite aprender el alineamiento texto-voz de forma implícita mediante in-context learning, sin necesidad de un modelo de duración, un codificador de texto separado ni un alineador de fonemas.
 
-El entrenamiento se realizó sobre el dataset CAT-TRAIN, compuesto por 3.645.217 clips de audio a 48 kHz que suman 10.612 horas de audio, extraídos de más de 23.000 horas de emisiones de televisión y radio de 3Cat-CCMA y Radiostar Terrassa. Las transcripciones se generaron automáticamente con Whisper Large v3 en catalán con puntuación, sin supervisión humana. Se filtraron muestras con música sin voz, solapamiento de habla, transcripciones corruptas y repeticiones excesivas. El conjunto de test (CAT-TEST) consta de aproximadamente 8 horas de audio de programas cuyos hablantes no aparecen en el resto del corpus. El entrenamiento se llevó a cabo en GPUs NVIDIA H100 (12 GPUs para Base-V1 y 8 para Small), con 80 épocas, learning rate máximo de 7,5e-5 tras 20.000 actualizaciones de warm-up y decaimiento lineal posterior, grad accumulation de 1 y max_grad_norm de 1,0.
+La variante Base-V1 tiene una dimensión oculta de 1024, 22 capas de transformer, 16 cabezas de atención y 4 capas ConvNeXt. La variante Small tiene dimensión oculta de 768, 18 capas, 12 cabezas y 4 capas ConvNeXt. Ambas usan tokenizador de caracteres con un vocabulario de 126 símbolos y producen espectrogramas mel de 24.000 Hz, 100 canales mel, hop length de 256, ventana de 1.024 y FFT de 1.024, con tipo de espectrograma `vocos`.
+
+El entrenamiento se realizó sobre el dataset CAT-TRAIN, compuesto por 3.645.217 clips de audio a 48 kHz que suman 10.612 horas de audio. Los datos provienen de más de 23.000 horas de habla espontánea de programas de televisión y radio cedidos por 3Cat-CCMA y Radiostar Terrassa, procesados con un pipeline interno de segmentación, limpieza, filtrado, mejora y transcripción automática mediante Whisper Large v3 en catalán. Se filtraron muestras con música sin voz, solapamiento de habla, transcripciones corruptas o repeticiones excesivas. El conjunto de test (CAT-TEST) contiene aproximadamente 8 horas de audio de programas cuyos hablantes no aparecen en el resto del corpus.
+
+El entrenamiento siguió de cerca la configuración del paper original de F5-TTS: learning rate máximo de 7,5e-5 tras warm-up de 20.000 actualizaciones, con decaimiento lineal posterior, 80 épocas, grad accumulation de 1 y max_grad_norm de 1,0. Base-V1 se entrenó con 12 GPUs NVIDIA H100 (batch size por GPU de 25.600 frames, max_samples 56) y Small con 8 GPUs H100 (batch size por GPU de 38.400 frames, max_samples 32).
 
 ## Capacidades
 
-- Síntesis de voz zero-shot en catalán: genera habla natural a partir de texto y una muestra de voz de referencia, sin reentrenamiento.
-- Generación de espectrogramas mel de alta resolución a 24 kHz con 100 bins mel, procesables por vocoders neuronales como Vocos.
-- Habla espontánea: entrenado con habla espontánea real (no solo lectura), lo que captura prosodia y entonación naturales.
-- Alineación texto-voz implícita mediante in-context learning, sin modelo de duración ni alineador de fonemas.
-- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión, audio de entrada más allá de la referencia de voz).
-- Capacidad multilingüe limitada al catalán.
+- Síntesis de voz zero-shot en catalán: genera voz con cualquier timbre a partir de una muestra de referencia, sin reentrenamiento.
+- Generación de habla espontánea y natural, entrenada específicamente con habla espontánea (no solo lectura).
+- Salida en espectrogramas mel de alta resolución (24 kHz, 100 bins) que requieren un vocoder neuronal externo (por ejemplo, Vocos) para obtener audio.
+- Tokenización a nivel de carácter, lo que simplifica el procesamiento de texto de entrada.
+- No requiere modelo de duración, codificador de texto separado ni alineador de fonemas.
+- Capacidad de alineamiento texto-voz implícito mediante in-context learning.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del catalán.
 
 ## Casos de uso
 
-- Locución y doblaje en catalán: el modelo puede generar voces sintéticas naturales a partir de una muestra de referencia, adecuado para doblaje de vídeo, audiolibros y contenido audiovisual en catalán gracias a su entrenamiento con habla espontánea.
-- Accesibilidad y lectores de pantalla: integración en aplicaciones de lectura de texto a voz para personas con discapacidad visual, aprovechando la naturalidad del habla espontánea y la capacidad zero-shot para adaptar la voz del usuario.
-- Asistentes de voz en catalán: despliegue en sistemas de atención al cliente o asistentes virtuales que requieran respuestas habladas naturales en catalán, con la posibilidad de elegir la voz mediante una muestra de referencia.
-- Generación de contenido educativo: creación de materiales didácticos narrados en catalán con voces naturales, útil para plataformas educativas y editoriales.
-- Prototipado de interfaces conversacionales: evaluación rápida de experiencias de voz en catalán sin necesidad de grabar locuciones profesionales, gracias a la clonación zero-shot.
-- Investigación en TTS para lenguas de bajos recursos: base para experimentos de adaptación y mejora de síntesis de voz en catalán, dado que el modelo y el pipeline de datos están documentados.
-- Producción de pódcasts y audiolibros: generación de narraciones en catalán con voces personalizadas a partir de muestras cortas, reduciendo costes de producción.
+- Audiolibros y narración en catalán: el modelo puede generar voz natural para textos largos en catalán con el timbre deseado a partir de una muestra de referencia, aprovechando su entrenamiento con habla espontánea para evitar una entonación artificial.
+- Asistentes de voz y sistemas de atención al cliente en catalán: permite construir interfaces conversacionales con voces personalizadas sin necesidad de entrenar un modelo por cada locutor, gracias a la capacidad zero-shot.
+- Doblaje y locución para medios audiovisuales: los datos de entrenamiento provienen de televisión y radio, por lo que el modelo está adaptado al registro de medios y puede usarse para generar locuciones con distintos perfiles de voz.
+- Accesibilidad y lectura de contenido para personas con discapacidad visual: conversión de texto a voz en catalán con calidad natural para aplicaciones de lectura de pantalla o dispositivos de asistencia.
+- Generación de contenidos educativos y materiales didácticos en catalán: producción de audio para cursos, podcasts o recursos formativos con voces variadas sin coste de grabación por locutor.
+- Prototipado de productos de voz en catalán: evaluación rápida de experiencias de usuario basadas en voz con diferentes timbres antes de contratar locuciones profesionales.
+- Investigación en TTS para lenguas de recursos limitados: el modelo sirve como base para experimentos de adaptación, evaluación de métricas y desarrollo de técnicas de síntesis en catalán.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación sobre 350 frases extraídas de *La creació d'Eva i altres contes* de Josep Carner i Puig-Oriol (Project Gutenberg), con métricas como Word Error Rate, pero los valores numéricos no aparecen en la información proporcionada.
+La model card menciona una evaluación sobre un conjunto de test de 350 frases extraídas de *La creació d'Eva i altres contes* de Josep Carner i Puig-Oriol (Project Gutenberg), con métricas que incluyen Word Error Rate (WER), pero los resultados numéricos no están disponibles en la información proporcionada.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de ~337M parámetros en precisión FP32 requiere aproximadamente 1,3 GB solo para pesos, más memoria para activaciones y el vocoder; en FP16/BF16 rondaría 0,7 GB de pesos. La variante Small (~158M) requeriría aproximadamente la mitad.
-- GPU recomendadas: el entrenamiento se realizó en NVIDIA H100, pero para inferencia no se especifican GPUs recomendadas. Por el tamaño del modelo, es probable que funcione en GPUs consumer como RTX 3090 o RTX 4090, aunque no hay datos confirmados.
-- ¿Cabe en consumer GPU? No disponible de forma explícita; por el número de parámetros es plausible en GPUs con 8-16 GB de VRAM, pero no confirmado.
-- Opciones de despliegue: no se especifican en la información proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI; el modelo requiere un vocoder externo como Vocos).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, los tamaños de los checkpoints (~337M y ~158M parámetros) sugieren que la inferencia en precisión completa o media precisión puede caber en GPUs de consumo, pero no se confirma en la documentación.
+- GPU recomendadas: no disponible. El entrenamiento se realizó con NVIDIA H100 (12 GPUs para Base-V1, 8 para Small), pero no se especifican requisitos de inferencia.
+- Cabe en consumer GPU: no confirmado en la información disponible.
+- Opciones de despliegue: no disponible. El modelo requiere un vocoder neuronal externo (se menciona Vocos como ejemplo) para convertir los espectrogramas mel en audio.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia contextual, F5-CaTTS se basa en F5-TTS (modelo original en inglés/multilingüe de SWivid), pero no se han proporcionado datos comparativos de rendimiento, parámetros o licencia de alternativas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| F5-CaTTS (Base-V1) | ~337M | No disponible | No disponible | OpenRAIL | Hugging Face (BSC-LT) |
-| F5-CaTTS (Small) | ~158M | No disponible | No disponible | OpenRAIL | Hugging Face (BSC-LT) |
-| F5-TTS (original) | No disponible | No disponible | No disponible | No disponible | GitHub (SWivid) |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia, el modelo se basa en F5-TTS (arquitectura original), pero no se incluyen datos comparativos de rendimiento, parámetros o licencias frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en catalán: no soporta otros idiomas.
-- Las transcripciones del dataset se generaron automáticamente con Whisper sin corrección humana, lo que puede introducir errores en el texto de entrenamiento.
-- El dataset CAT-TRAIN proviene de emisiones de televisión y radio; no se garantiza que los segmentos no se solapen.
-- El modelo genera espectrogramas mel, no audio directamente: requiere un vocoder neuronal externo (por ejemplo, Vocos) para producir audio final, lo que añade una dependencia y posible fuente de artefactos.
-- Riesgo de alucinación y artefactos en la síntesis de voz: no se documentan métricas de evaluación numéricas en la información disponible.
-- Licencia OpenRAIL: incluye restricciones de uso responsable; es necesario revisar los términos completos antes de uso comercial.
-- No se especifican sesgos conocidos ni limitaciones de contexto en la documentación proporcionada.
-- El número de descargas (11) y likes (4) es bajo, lo que sugiere un modelo reciente o poco adoptado; la madurez en producción no está contrastada.
+- El modelo solo soporta catalán; no se dispone de información sobre otros idiomas.
+- La calidad de la síntesis depende de la muestra de referencia proporcionada para el modo zero-shot; no se detallan requisitos mínimos de la muestra.
+- El modelo genera espectrogramas mel, no audio directamente: es necesario un vocoder externo (como Vocos), lo que añade una dependencia y un paso adicional en el pipeline.
+- Las transcripciones del dataset de entrenamiento se generaron automáticamente con Whisper sin supervisión humana, lo que puede introducir errores en los datos de entrenamiento.
+- No se garantiza que los segmentos del conjunto CAT-TRAIN no se solapen, según indica la propia model card.
+- Riesgo de alucinación y sesgos: no se dispone de información específica en la documentación proporcionada.
+- Restricciones de licencia: la licencia es openrail; no se detallan en la información disponible las condiciones específicas para uso comercial.
+- El número de descargas (25) y likes (4) es bajo, lo que sugiere un modelo reciente o poco adoptado; no se dispone de información sobre mantenimiento o soporte.
+- La evaluación se realizó sobre un conjunto de test limitado (350 frases), lo que puede no reflejar el rendimiento en dominios muy distintos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BSC-LT/F5-CaTTS
-- Paper F5-TTS (arXiv): https://arxiv.org/pdf/2410.06885
-- Repositorio F5-TTS (GitHub): https://github.com/SWivid/F5-TTS
-- Vocos (vocoder mel 24 kHz): https://huggingface.co/charactr/vocos-mel-24khz
-- Whisper Large v3 catalán con puntuación: https://huggingface.co/BSC-LT/whisper-large-v3-ca-punctuated-3370h
+- Repositorio F5-TTS: https://github.com/SWivid/F5-TTS
+- Paper F5-TTS (arXiv:2410.06885): https://arxiv.org/pdf/2410.06885
+- Vocoder Vocos: https://huggingface.co/charactr/vocos-mel-24khz
+- Whisper Large v3 en catalán: https://huggingface.co/BSC-LT/whisper-large-v3-ca-punctuated-3370h
 - Texto de evaluación (Project Gutenberg): https://www.gutenberg.org/cache/epub/17219/pg17219.txt

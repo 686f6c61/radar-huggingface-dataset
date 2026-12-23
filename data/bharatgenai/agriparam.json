@@ -28,7 +28,6 @@
     "base_model:bharatgenai/Param-1-2.9B-Instruct",
     "base_model:finetune:bharatgenai/Param-1-2.9B-Instruct",
     "license:apache-2.0",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 11,

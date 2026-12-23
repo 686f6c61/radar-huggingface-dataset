@@ -2,52 +2,49 @@
 
 ## Resumen
 
-Tvelsis-1-4B es un ajuste fino (fine-tuning) del modelo Nanbeige4.2-3B, publicado por el equipo SysTeam en formato GGUF cuantizado. El modelo, con 4.169.800.704 parametros totales, esta orientado a tareas de agente, tool calling y generacion de codigo, y se distribuye con soporte para ingles y ruso. La ficha de Hugging Face lo etiqueta como "forever-ai" y lo vincula a un dataset propio de ajuste, SysTeam/Tvelsis-Dataset-v2, entrenado mediante QLoRA sobre el modelo base.
+Tvelsis-1-4B-GGUF es la distribucion en formato GGUF del modelo Tvelsis-1-4B, publicado por SysTeam (organizacion asociada a la etiqueta "forever-ai"). Se trata de un ajuste fino mediante QLoRA sobre el modelo base Nanbeige/Nanbeige4.2-3B, orientado a generacion de texto conversacional, uso como agente, tool calling y programacion, con soporte declarado para ingles y ruso. El repositorio pesa 2,6 GB e incluye pesos cuantizados listos para inferencia con librerias compatibles con GGUF.
 
-El modelo base Nanbeige4.2-3B pertenece a la familia Nanbeige, una serie de modelos compactos de tipo transformer denso. Tvelsis-1-4B hereda esa arquitectura y anade un ajuste supervisado orientado a comportamiento agentico (llamadas a herramientas, razonamiento multi-paso y generacion de codigo), segun las etiquetas declaradas en el repositorio. El contexto maximo, el numero de tokens de entrenamiento y la composicion exacta del dataset no se detallan en la informacion disponible.
+El modelo no es un entrenamiento desde cero: parte de un backbone de aproximadamente 3B parametros (segun el identificador del modelo base) y anade adaptaciones especificas para tareas de agente y codigo. El acceso al repositorio esta restringido (gated) y la licencia es de tipo "mixed-see-model-card", lo que obliga a revisar la model card antes de cualquier uso comercial. Con tan solo 5 descargas y 1 like en el momento de la consulta, se trata de un modelo de nicho y poca traccion, por lo que la validacion independiente es practicamente inexistente.
 
-La relevancia de este lanzamiento es limitada pero concreta: se trata de un modelo pequeno (4B) cuantizado en GGUF, pensado para despliegue local y para flujos de agentes con tool calling en entornos donde el ruso y el ingles son los idiomas de trabajo. El acceso esta restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de descargar los pesos.
+Su relevancia practica es limitada pero concreta: ofrece una opcion ligera, cuantizada y desplegable en hardware modesto para flujos de agente y tool calling en entornos bilingues ingles-ruso, siempre que el usuario acepte las condiciones de acceso y asuma la falta de benchmarks publicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Nanbeige4.2-3B) |
-| Parametros totales | 4.169.800.704 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no especificadas en la informacion disponible) |
-| Idiomas soportados | en, ru |
-| Licencia | other / mixed-see-model-card (acceso restringido, requiere aceptar condiciones) |
+| Arquitectura | Transformer (derivada de Nanbeige4.2-3B; detalles especificos no disponibles) |
+| Parametros totales | No disponible con verificacion (el identificador indica 4B; el modelo base es de 3B; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Idiomas soportados | Ingles (en), ruso (ru) |
+| Licencia | Other / mixed-see-model-card (acceso restringido, gated) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-Tvelsis-1-4B se construye sobre Nanbeige4.2-3B, un transformer denso de aproximadamente 3-4 mil millones de parametros. El ajuste se realizo mediante QLoRA, una tecnica de fine-tuning con cuantizacion de bajo rango que reduce los requisitos de memoria durante el entrenamiento y permite adaptar modelos base en hardware modesto. El dataset de ajuste es SysTeam/Tvelsis-Dataset-v2, de composicion no detallada en la informacion disponible; las etiquetas del repositorio indican que el enfasis esta en tool calling, comportamiento de agente y generacion de codigo.
+La informacion disponible indica que Tvelsis-1-4B se obtiene mediante QLoRA sobre Nanbeige/Nanbeige4.2-3B, un modelo base de aproximadamente 3B parametros. No se detalla la arquitectura interna del backbone (numero de capas, dimensiones, tipo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa). Tampoco se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
-No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la mezcla de datos, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, modos de razonamiento explicitos) mas alla de las propias del modelo base. El formato de publicacion es GGUF, lo que sugiere que el objetivo principal es la inferencia local con llama.cpp u Ollama mas que el entrenamiento o el ajuste posterior.
+El dataset de ajuste se identifica como SysTeam/Tvelsis-Dataset-v2. Las etiquetas del repositorio apuntan a un enfoque de agente con tool calling y codigo, lo que sugiere que el dataset incluye trazas de llamadas a herramientas y ejemplos de programacion, aunque no se publica su composicion ni su tamano. La distribucion GGUF es una conversion de los pesos ajustados, no un entrenamiento adicional.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y ruso.
-- Tool calling / function calling, segun las etiquetas del repositorio.
-- Comportamiento de agente y razonamiento multi-paso (etiqueta "agent").
-- Generacion de codigo (etiqueta "coding").
-- Ajuste especifico para flujos de agentes ("forever-ai").
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- Capacidades multimodales: no disponibles.
-- Capacidades de audio o vision: no disponibles.
-- Modo de razonamiento explicito: no documentado en la informacion disponible.
+- Generacion de texto conversacional multi-turno (pipeline text-generation, etiqueta conversational).
+- Soporte declarado de tool calling / function calling (etiqueta tool-calling).
+- Uso orientado a agentes (etiqueta agent), presumiblemente con razonamiento multi-paso, aunque no se documenta el mecanismo.
+- Generacion de codigo (etiqueta coding).
+- Capacidades multilingues limitadas a ingles y ruso.
+- No se declara soporte de vision, audio, modo thinking ni otras modalidades.
 
 ## Casos de uso
 
-- Agentes de automatizacion con tool calling: el modelo puede invocar funciones externas (APIs, bases de datos, herramientas de sistema) en flujos multi-paso, aprovechando su ajuste especifico para comportamiento agentico.
-- Asistente de codigo en local: al estar en formato GGUF y con 4B de parametros, puede ejecutarse en estaciones de trabajo sin GPU dedicada para autocompletado, explicacion de codigo y generacion de fragmentos en ingles y ruso.
-- Atencion al cliente en ruso e ingles: modelo conversacional compacto adecuado para despliegues con presupuesto de hardware limitado, siempre que el contexto requerido no supere la ventana no documentada.
-- Automatizacion de tareas de desarrollo (CI/CD): integracion como paso de generacion de parches o revision de codigo mediante tool calling, aunque requiere validacion humana por el riesgo de alucinacion.
-- Prototipado rapido de agentes: su tamano reducido permite iterar en local con Ollama o llama.cpp antes de escalar a modelos mayores.
-- Procesamiento de documentacion tecnica bilingue (en/ru): resumenes y extraccion de informacion en entornos donde ambos idiomas son relevantes.
-- Educacion y experimentacion: modelo asequible para estudiar tecnicas de QLoRA y despliegue GGUF en hardware de consumo.
+- Asistente conversacional bilingue ingles-ruso: el modelo puede gestionar dialogos multi-turno en ambos idiomas, adecuado para soporte interno o prototipos donde se requiera alternar entre ingles y ruso sin cambiar de modelo.
+- Agente con llamadas a herramientas: gracias a la etiqueta tool-calling, puede integrarse en flujos donde deba invocar APIs o funciones externas (consultas a bases de datos, calculos, busquedas) y encadenar varias llamadas.
+- Generacion asistida de codigo en entornos ligeros: util para autocompletado o generacion de fragmentos en editores y scripts, siempre que el hardware no permita modelos mayores.
+- Prototipado de pipelines de agentes en local: al estar en GGUF, puede ejecutarse con llama.cpp u Ollama en estaciones de trabajo sin GPU dedicada, lo que facilita pruebas de concepto de agentes antes de escalar a modelos mayores.
+- Traduccion y reescritura ingles-ruso: el soporte bilingue permite tareas de traduccion basica o adaptacion de textos entre ambos idiomas, aunque sin garantias de calidad por falta de benchmarks.
+- Automatizacion de tareas de texto en servidores con recursos limitados: su tamano reducido y formato cuantizado permiten desplegarlo en contenedores o maquinas modestas para clasificacion, resumen o extraccion de informacion.
+- Educacion e investigacion sobre ajuste fino: al documentarse el uso de QLoRA sobre un base de 3B, sirve como referencia practica para estudiar el flujo completo de ajuste y cuantizacion GGUF.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 4B en GGUF, las cuantizaciones tipicas (Q4_K_M, Q5_K_M, Q8_0) suelen ocupar entre 2,5 y 4,5 GB, aunque las variantes concretas publicadas no se detallan.
-- GPU recomendadas: no especificadas en la informacion disponible.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo y el formato GGUF, aunque no se confirma con datos oficiales.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; la etiqueta "endpoints_compatible" sugiere uso via endpoints HTTP.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El recuento de parametros del repositorio no esta verificado y el identificador (4B) difiere del tamano del modelo base (3B). Como referencia orientativa, un modelo de 3-4B en GGUF de 4 bits suele ocupar entre 2 y 3 GB de memoria, pero no se confirma con datos del repositorio. El tamano del repo es de 2,6 GB, lo que sugiere que las cuantizaciones incluidas caben en ese rango.
+- GPU recomendadas: no disponibles. Por el tamano del repo, es plausible su ejecucion en GPUs consumer con 6-8 GB de VRAM, pero no hay confirmacion oficial.
+- Cabe en GPU consumer: probablemente si, en tarjetas con 6-8 GB o mas, aunque no se especifica.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF. La etiqueta endpoints_compatible sugiere compatibilidad con endpoints de inferencia estandar, aunque no se detalla cuales.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Tvelsis-1-4B | 4.169.800.704 | no disponible | en, ru | other (gated) | GGUF |
-| Nanbeige4.2-3B (base) | ~3B | no disponible | no disponible | no disponible | safetensors y otros |
-| Qwen2.5-3B | ~3B | no disponible en esta ficha | multilingue | no disponible en esta ficha | safetensors, GGUF |
-| Llama-3.2-3B | ~3B | no disponible en esta ficha | multilingue | no disponible en esta ficha | safetensors, GGUF |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Tvelsis-1-4B-GGUF | No verificado (base 3B) | No disponible | en, ru | Other (gated) | GGUF | Ajuste QLoRA orientado a agente y codigo |
+| Nanbeige/Nanbeige4.2-3B | ~3B | No disponible | No disponible | No disponible | No disponible | Modelo base del que deriva Tvelsis |
+| Alternativas GGUF de 3-4B | No disponible | No disponible | No disponible | No disponible | GGUF | No se dispone de datos concretos para comparar |
 
-Los datos de los modelos comparables no se han verificado en la informacion proporcionada; se incluyen como referencia de categoria (modelos densos de 3-4B) y deben contrastarse con sus fichas oficiales.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas; los datos de rendimiento, contexto y licencia de los modelos comparables no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Licencia mixta ("mixed-see-model-card"): es imprescindible revisar la model card completa para confirmar si se permite uso comercial, ya que la licencia del modelo base y la del ajuste pueden imponer restricciones distintas.
-- Idiomas limitados a ingles y ruso; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones o documentos largos.
-- Riesgo de alucinacion inherente a modelos de 4B, especialmente en tareas de codigo y tool calling, donde un error de invocacion puede tener consecuencias en produccion.
-- Sesgos no evaluados: no se han publicado analisis de sesgo en la informacion disponible.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- El modelo base Nanbeige4.2-3B es poco conocido fuera de la comunidad china, lo que limita la documentacion y el soporte de terceros.
-- Fecha de creacion futura en los metadatos (2026-12-06), lo que puede indicar metadatos inconsistentes o un lanzamiento programado.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- Licencia "other / mixed-see-model-card": las condiciones de uso comercial no estan claras y deben revisarse en la model card antes de cualquier despliegue en produccion.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad en tareas de agente, codigo o tool calling.
+- Recuento de parametros no verificado y discrepancia entre el identificador (4B) y el modelo base (3B), lo que dificulta estimar requisitos de hardware con precision.
+- Contexto maximo no documentado: no se puede planificar el uso en tareas que requieran ventanas largas.
+- Soporte limitado a ingles y ruso; no se declara cobertura de castellano ni de otros idiomas.
+- Riesgo de alucinacion y sesgos: no documentados, pero esperables en un ajuste fino de bajo presupuesto sin evaluacion publica.
+- Traccion minima (5 descargas, 1 like): no hay comunidad que haya validado el modelo ni reportado problemas.
+- Al ser una cuantizacion GGUF, puede haber perdida de calidad respecto a los pesos originales, aunque no se especifica el metodo de cuantizacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SysTeam/Tvelsis-1-4B-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
-- Dataset de ajuste: https://huggingface.co/datasets/SysTeam/Tvelsis-Dataset-v2
+- Dataset: https://huggingface.co/datasets/SysTeam/Tvelsis-Dataset-v2
+- No se han encontrado en la busqueda web enlaces relevantes al modelo (los resultados corresponden a empresas no relacionadas con el proyecto).

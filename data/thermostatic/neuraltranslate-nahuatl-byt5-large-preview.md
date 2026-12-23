@@ -2,111 +2,96 @@
 
 ## Resumen
 
-NeuralTranslate Nahuatl ByT5-Large (Preview) es un modelo de traduccion automatica neuronal especializado en lenguas nahuas (nahuatl y pipil) desarrollado por el usuario Thermostatic. Se trata de un fine-tuning del modelo byte-level google/byt5-large, un encoder-decoder de 1.228 millones de parametros que trabaja directamente sobre bytes UTF-8 en lugar de tokens subword, lo que le permite manejar la morfologia aglutinante y la ortografia variable de las lenguas nahuas sin depender de un vocabulario predefinido.
+NeuralTranslate Nahuatl ByT5-Large Preview es un modelo de traduccion automatica neuronal encoder-decoder de tipo byte-level, desarrollado por el usuario Thermostatic y afinado a partir de `google/byt5-large`. Su proposito es la traduccion entre castellano e ingles y ocho variedades de la familia linguistica nahua (nahuatl clasico y moderno, pipil y otras variantes identificadas por codigos ISO como `nah`, `nhe`, `nhw`, `azz`, `nlv`, `nhn`, `nci` y `ppl`). El modelo emplea una arquitectura T5 sin tokenizador (ByT5), lo que le permite procesar texto a nivel de byte y manejar de forma robusta ortografias ruidosas, variantes no vistas y diacriticos poco consistentes.
 
-El modelo se presenta como una linea base compacta (4,6 GiB) dentro de una familia que incluye variantes basadas en Qwen de 4B y 35B-A3B. Resuelve el problema de la traduccion entre espanol/ingles y varias variedades vivas del nahuatl (nhe, nhw, azz, nlv, nhn, nci) y el pipil (ppl), un caso de bajos recursos donde los modelos multilingues genericos rinden mal. Su relevancia radica en que, segun la model card, supera al SOTA publicado en AmericasNLP 2023 (27,25 ChrF) con solo 1,23B de parametros y aventaja a MADLAD-400-10B-MT en el benchmark Meta BOUQuET.
-
-La arquitectura es un transformer encoder-decoder estandar de T5 con tokenizacion byte-level (ByT5), contexto de 1.024 bytes y licencia Apache 2.0. Es un modelo en fase preview, con cero descargas y cero likes en el momento de la consulta.
+Con 1.228.183.552 parametros (aproximadamente 1,23 mil millones) y un tamano de repositorio de 4,9 GB en formato safetensors, se posiciona como una alternativa compacta frente a modelos de traduccion multilingue de mayor tamano como MADLAD-400. Segun la model card, alcanza 29,36 chrF++ en un conjunto de desarrollo sin fuga de datos y 29,07 chrF++ en el test bloqueado de Meta BOUQuET, superando a MADLAD-400-10B-MT en +11,89 chrF++ y al SOTA publicado de AmericasNLP 2023 en +1,55 chrF. Es relevante ahora porque cubre un nicho de lenguas indigenas con pocos recursos donde los modelos generalistas rinden mal, y lo hace con una huella de memoria moderada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5, variante ByT5 byte-level) |
+| Arquitectura | T5 encoder-decoder byte-level (ByT5) |
 | Parametros totales | 1.228.183.552 (1,23B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (ByT5-large usa tipicamente 1.024 bytes de entrada/salida) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, probablemente BF16/FP32) |
-| Idiomas soportados | nah, nhe, nhw, azz, nlv, nhn, nci (nahuatl), ppl (pipil), es, en |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el ejemplo de la model card usa `max_length=512` en entrada y `max_new_tokens=256` en salida) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el ejemplo usa `torch.bfloat16`) |
+| Idiomas soportados | nah, nhe, nhw, azz, nlv, nhn, nci, ppl, es, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repo | 4,9 GB |
-| Modelo base | google/byt5-large |
-| Pipeline | translation |
-| Fecha de creacion | 2026-12-08 |
+| Formato de pesos | safetensors (tamano del repo: 4,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/byt5-large, un T5 encoder-decoder que opera sobre secuencias de bytes UTF-8 (vocabulario de 256 simbolos) en lugar de tokens SentencePiece. Esta eleccion elimina el problema de vocabulario fuera de dominio para lenguas con ortografia no estandarizada y captura morfologia aglutinante a nivel de byte. El entrenamiento se realizo en dos fases segun la model card: una fase de continued pre-training (CPT) con corrupcion de spans de byte siguiendo el esquema de Xue et al. (2022), con 15% de ruido y span medio de 20 bytes, sobre 484.000 documentos nahuas mas 126.000 documentos seculares de anneal, durante 2.400 pasos x 128 = 307.000 documentos.
+El modelo es un ByT5-Large: un transformer encoder-decoder de tipo T5 que opera directamente sobre bytes UTF-8 en lugar de sobre tokens subword. Al prescindir de tokenizador, evita problemas de segmentacion en lenguas con ortografia variable o poco normalizada, algo especialmente util en nahuatl, donde conviven convenciones coloniales, modernas e INALI. La model card no detalla el numero de cabezas de atencion ni la dimension oculta, pero al derivar de `google/byt5-large` se corresponde con la configuracion estandar de ese checkpoint.
 
-La segunda fase fue un fine-tuning supervisado de traduccion (MT SFT) de 4,0 epocas sobre 143.258 pares paralelos vivos con etiquetas explicitas de variedad, usando pesos maestros FP32 con autocast BF16, label smoothing de 0,1 y restauracion del mejor checkpoint de validacion. El autor declara zero-leakage: todos los corpus y pares se deduplicaron contra las referencias de dev/test con claves normalizadas NFKD + INALI, y el 0% del texto nahuatl objetivo es generado por modelo. No se menciona RLHF ni DPO.
+El entrenamiento se describe en dos fases. La primera es un preentrenamiento continuado (CPT) con corrupcion de spans a nivel de byte sobre 307.000 documentos nahuas, aplicando el esquema de Xue et al. 2022 con un 15 % de ruido y una longitud media de span de 20 bytes. La segunda fase es un ajuste supervisado de traduccion automatica (MT SFT) sobre 143.258 pares paralelos con fuga cero, usando `label_smoothing=0.1`. La model card declara un 0 % de objetivos sinteticos en nahuatl y un 0 % de fuga de benchmarks, verificado con un pipeline propio denominado LeakGuardV4 con deduplicacion NFKD e INALI frente a todos los splits de desarrollo, test y contraste. No se menciona el uso de RLHF ni DPO en esta variante.
 
 ## Capacidades
 
-- Traduccion bidireccional espanol/ingles <-> variedades nahuas (nhe, nhw, azz, nlv, nhn, nci) y pipil (ppl).
-- Traduccion entre variedades nahuas y desde/hacia nahuatl.
-- Manejo de ortografia variable y morfologia aglutinante gracias a la tokenizacion byte-level.
-- Generacion de texto condicionada por etiquetas de variedad (variety tags) para dirigir la salida a una variante concreta.
-- Decodificacion por beam search (beam=5) y greedy; el autor reporta resultados con ambas.
-- No dispone de tool calling, function calling, modo thinking, vision ni audio: es un seq2seq de traduccion puro.
-- Capacidad multilingue limitada a los 10 codigos de idioma listados.
+- Traduccion automatica bidireccional entre castellano o ingles y ocho variedades nahuas (`es↔nah`, `en↔nah` y variantes `nhe`, `azz`, `nlv`, etc.).
+- Procesamiento byte-level sin tokenizador, lo que aporta robustez ante erratas, variantes ortograficas y caracteres diacriticos inconsistentes.
+- Generacion de texto condicionada por prompt con prefijo del tipo `translate es to nah (azz): ...`.
+- Decodificacion configurable: la model card reporta resultados con `beam=5` y modo greedy, y menciona reranking externo con un modelo de calidad (`Tlahtolli-QE-4B`) que mejora +0,36 chrF++ sobre beam-8 top-1.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al conjunto de idiomas listado; no hay indicacion de soporte para otras lenguas fuera de las diez declaradas.
 
 ## Casos de uso
 
-- Traduccion de documentacion administrativa y sanitaria al nahuatl: el modelo puede traducir espanol a variedades como nhe o azz para servicios publicos en comunidades nahuablantes, con la ventaja de que su tokenizacion byte-level tolera ortografias inconsistentes en los textos de entrada.
-- Localizacion de interfaces y contenido digital: integrable en pipelines de traduccion para aplicaciones moviles o webs dirigidas a hablantes de nahuatl, dado su tamano compacto (4,6 GiB) que permite despliegue en una sola GPU consumer.
-- Preservacion y digitalizacion de patrimonio linguistico: traduccion de textos coloniales o contemporaneos entre nahuatl y espanol para proyectos de archivo, aprovechando el entrenamiento sobre corpus seculares vivos.
-- Investigacion en traduccion de bajos recursos: linea base reproducible y ligera para comparar tecnicas de CPT byte-level frente a modelos multilingues grandes como MADLAD-400.
-- Educacion bilingue: generacion de materiales de apoyo espanol-nahuatl para escuelas en regiones con hablantes de variedades como nlv o nhn.
-- Traduccion pipil-espanol: cobertura de una lengua en peligro critico (ppl) donde pocos modelos comerciales ofrecen soporte, util para ONG y proyectos de revitalizacion.
-- Evaluacion comparativa de decode strategies: al reportar resultados con beam=5 y greedy, sirve como referencia para estudiar el impacto de la decodificacion en lenguas de bajos recursos.
+- Traduccion de documentacion administrativa y educativa al nahuatl: el modelo puede traducir textos en castellano a variedades modernas (`nhe`, `azz`, `nlv`) para programas publicos o materiales escolares, aprovechando su robustez ante ortografias no normalizadas.
+- Digitalizacion y traduccion de corpus coloniales: al operar a nivel de byte, tolera grafias historicas irregulares y diacriticos inconsistentes, lo que facilita traducir actas, cronicas o testamentos en nahuatl clasico hacia castellano.
+- Sistemas de atencion ciudadana bilingue: integrado como servicio de traduccion en un backend (por ejemplo, con `transformers` y `AutoModelForSeq2SeqLM`), permite atender consultas en nahuatl y responder en castellano con latencia moderada en GPU pequena.
+- Herramientas de preservacion linguistica: generacion de pares paralelos y glosarios para variedades con pocos recursos, usando el modelo como traductor base y un modelo de calidad (QE) para filtrar y priorizar candidatos.
+- Investigacion en traduccion de lenguas indigenas: el modelo sirve como linea base reproducible con metricas publicadas (chrF++ en dev y test bloqueado, ChrF oficial de AmericasNLP) para comparar nuevas tecnicas de aumento de datos o ajuste fino.
+- Despliegue en entornos con recursos limitados: con 1,23B parametros y pesos en bfloat16 (aproximadamente 2,5 GB), cabe en GPU de consumo y en CPU para traduccion por lotes no interactiva, lo que lo hace viable en laboratorios o instituciones sin infraestructura de gran escala.
+- Traduccion de subtitulos o contenido breve en ingles hacia nahuatl: el soporte `en↔nah` permite localizar material audiovisual o articulos divulgativos a variedades nahuas concretas.
 
 ## Benchmarks y rendimiento
 
-Datos extraidos de la model card. Las metricas son chrF++ salvo donde se indica ChrF oficial de AmericasNLP.
+La model card reporta una tabla comparativa evaluada con el mismo pipeline de `sacrebleu` y prompts por defecto. Los datos relevantes para este modelo son los siguientes (chrF++ salvo indicacion):
 
-| Modelo | Parametros | Decoding | dev (14 splits) | BOUQuET test (12 splits) | AmericasNLP es->nah (ChrF) |
-|---|---|---:|---:|---:|---:|
-| NeuralTranslate Qwen4-35B-A3B | 35B (3B) | MBR@8 | 34,44 | 33,34 | 34,93 |
-| NeuralTranslate Qwen4-35B-A3B | 35B (3B) | Greedy | 33,94 | 32,84 | 33,94 |
-| NeuralTranslate Qwen3.5-4B | 4B | Greedy | 32,16 | 32,12 | no disponible |
-| **NeuralTranslate ByT5-Large (este modelo)** | **1,23B** | **beam=5** | **29,36** | **29,07** | **28,80** |
-| SOTA publicado AmericasNLP 2023 | no disponible | no disponible | no disponible | no disponible | 27,25 |
-| Qwen4-35B-A3B base zero-shot | 35B (3B) | Greedy | 19,84 | no disponible | 21,11 |
-| google/madlad400-3b-mt | 3B | beam=4 | 18,34 | 17,54 | 18,69 |
-| google/madlad400-10b-mt | 10B | beam=4 | 17,75 | 17,18 | 17,95 |
+| Modelo | Parametros | Decodificacion | Dev ALL (14 splits) | Dev →NAH (Raw / INALI) | Dev NAH→ | Locked Test ALL (3.600 sents) | Test →NAH (Raw / INALI) | Test NAH→ | AMNLP es→nah (ChrF) |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| ByT5-Large Preview (este modelo) | 1,23B | beam=5 | 29,36 | 25,47 / 27,90 | 33,25 | 29,07 | 25,15 / 27,42 | 32,99 | 28,80 |
+| AmericasNLP 2023 SOTA publicado | — | — | — | — | — | — | — | — | 27,25 |
+| google/madlad400-3b-mt | 3B | beam=4 | 18,34 | 15,19 / 17,16 | 21,49 | 17,54 | 14,16 / 16,40 | 20,92 | 18,69 |
+| google/madlad400-10b-mt | 10B | beam=4 | 17,75 | 16,09 / 17,84 | 19,41 | 17,18 | 15,45 / 17,34 | 18,91 | 17,95 |
 
-Desglose por direccion (dev, beam=5): ->NAH raw 25,47 / INALI 27,90; NAH-> 33,25. En test BOUQuET: ->NAH raw 25,15 / INALI 27,42; NAH-> 32,99. En la variedad azz (Sierra de Puebla) el modelo alcanza 33,74 raw / 34,83 INALI en dev. No se han publicado resultados en MMLU, HumanEval ni GSM8K, ya que no son tareas relevantes para un modelo de traduccion.
+La model card tambien menciona que con reranking mediante `Tlahtolli-QE-4B` el modelo alcanza 29,55 chrF++ en desarrollo (+0,36 sobre beam-8 top-1). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo esta orientado exclusivamente a traduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, aproximadamente 2,5 GB de pesos mas overhead de activaciones; el repo ocupa 4,9 GB (probablemente FP32). En FP16/BF16 cabe en GPUs con 6-8 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para BF16 con batch moderado; A100/H100 para evaluacion a gran escala o throughput alto.
-- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y similares.
-- Opciones de despliegue: transformers (pipeline de translation), TGI, vLLM (soporte T5 limitado, verificar), llama.cpp/GGUF solo si existe conversion (no confirmada), ONNX Runtime. El autor ofrece un Space en ZeroGPU.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB en bfloat16 o float16 para los pesos; con overhead de activaciones y beams, entre 3 y 4 GB en GPU.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como RTX 3060, RTX 4060, RTX 4090; tambien A100, H100 o L4 para despliegue en servidor.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas (por ejemplo, RTX 3050 8GB, RTX 3060, RTX 4060, RTX 4090).
+- Opciones de despliegue: `transformers` con `AutoModelForSeq2SeqLM` (ejemplo oficial en la model card); no se documentan conversiones a GGUF, ONNX ni integraciones con vLLM, llama.cpp, Ollama o TGI, aunque al ser un T5 estandar es compatible con frameworks que soportan encoder-decoder de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La model card menciona que es adecuado para CPU o GPU pequenas, pero no aporta cifras de latencia ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (test BOUQuET) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NeuralTranslate ByT5-Large (este) | 1,23B | no disponible | 29,07 | Apache 2.0 | Hugging Face |
-| NeuralTranslate Qwen3.5-4B | 4B | no disponible | 32,12 | no disponible | Hugging Face |
-| NeuralTranslate Qwen4-35B-A3B | 35B (3B) | no disponible | 33,34 | no disponible | Hugging Face |
-| google/madlad400-10b-mt | 10B | no disponible | 17,18 | no disponible (verificar) | Hugging Face |
-| google/madlad400-3b-mt | 3B | no disponible | 17,54 | no disponible (verificar) | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento (chrF++ dev / test) | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| NeuralTranslate Nahuatl ByT5-Large Preview | 1,23B | no disponible | 29,36 / 29,07 | Apache 2.0 | Hugging Face |
+| NeuralTranslate Nahuatl Qwen3.5-4B KL-SDOA Preview | 4B | no disponible | 35,33 / 35,06 | no disponible en la informacion | Hugging Face |
+| NeuralTranslate Nahuatl 35B-A3B Preview | 35B (3B activos) | no disponible | 34,44 (MBR@8) / 33,34 | no disponible en la informacion | Hugging Face |
+| google/madlad400-3b-mt | 3B | no disponible | 18,34 / 17,54 | Apache 2.0 (segun el modelo base) | Hugging Face |
+| google/madlad400-10b-mt | 10B | no disponible | 17,75 / 17,18 | Apache 2.0 (segun el modelo base) | Hugging Face |
 
-Este modelo ofrece la mejor relacion calidad/tamano de la familia para traduccion nahuatl: con 1,23B supera a MADLAD-400-10B-MT en mas de 11 puntos chrF++ en el test BOUQuET, aunque queda por detras de las variantes Qwen de la misma familia.
+El ByT5-Large es la opcion mas ligera del ecosistema NeuralTranslate y ofrece una calidad muy superior a MADLAD-400 pese a tener menos parametros, a costa de quedar por debajo del modelo Qwen3.5-4B del mismo autor (aproximadamente 6 chrF++ menos). Su ventaja frente a los modelos basados en Qwen es el enfoque byte-level y la ausencia de tokenizador, que simplifica el manejo de ortografias ruidosas.
 
 ## Limitaciones y advertencias
 
-- Es una version preview: el autor no garantiza estabilidad ni calidad en produccion.
-- Cero descargas y cero likes en el momento de la consulta; no hay validacion independiente de los resultados reportados.
-- Los benchmarks son autoinformados por el autor; no se han replicado de forma externa.
-- El contexto es limitado (ByT5-large opera tipicamente sobre 1.024 bytes), insuficiente para documentos largos sin segmentacion.
-- Cobertura limitada a 10 codigos de idioma; no traduce a otras lenguas indigenas ni a idiomas mayoritarios distintos de es/en.
-- Riesgo de alucinacion y de traducciones morfologicamente incorrectas en variedades con pocos datos (ppl, nci).
-- Sesgos derivados del corpus: predominio de registros seculares vivos y posible infrarrepresentacion de variantes dialectales minoritarias.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base google/byt5-large y de los corpus de entrenamiento.
-- No soporta tool calling, agentes ni razonamiento multi-paso; su uso esta acotado a traduccion.
+- La model card etiqueta el modelo como "preview", por lo que puede haber cambios en versiones posteriores y no se garantiza estabilidad de la API ni de los pesos.
+- Riesgo de alucinacion en traduccion: como todo modelo seq2seq, puede generar traducciones plausibles pero incorrectas en frases largas o con vocabulario especializado; la model card no reporta tasas de error humano.
+- Cobertura limitada a diez idiomas y a las variedades nahuas declaradas; no se garantiza buen rendimiento en otras lenguas indigenas ni en nahuatl con ortografias muy alejadas de las del entrenamiento.
+- Sesgos conocidos: no se documentan analisis de sesgo en la informacion proporcionada; el corpus de entrenamiento procede de fuentes seculares auditadas, pero no se detalla su composicion demografica ni dialectal completa.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `google/byt5-large` tiene su propia licencia que conviene verificar antes de redistribuir o desplegar en produccion.
+- Limitaciones de contexto: no se especifica la longitud maxima de contexto; el ejemplo usa 512 bytes de entrada, y al ser byte-level la longitud efectiva en caracteres es menor que en modelos con tokenizador.
+- El rendimiento reportado depende de prompts especificos (`translate es to nah (azz): ...`); usar otros formatos puede degradar la calidad.
+- No se documentan resultados de benchmarks fuera de traduccion, por lo que no debe asumirse capacidad de razonamiento, codigo o matematicas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-byt5-large-preview
+- Modelo en Hugging Face: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-byt5-large-preview
 - Modelo base: https://huggingface.co/google/byt5-large
-- Variante Qwen4-35B-A3B: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen4-35b-a3b-preview
-- Variante Qwen3.5-4B: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-preview
-- Demo interactiva (Space): https://huggingface.co/spaces/Thermostatic/neuraltranslate-nahuatl-preview
-- Paper de referencia ByT5 / span corruption: Xue et al. (2022), "ByT5: Towards a token-free future with pre-trained byte-to-byte models" (https://arxiv.org/abs/2105.13626)
-- Benchmark Meta BOUQuET: no disponible enlace directo en la informacion proporcionada
-- Shared task AmericasNLP: no disponible enlace directo en la informacion proporcionada
+- Modelo flagship 4B del mismo autor: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-klsdoa-preview
+- Modelo MADLAD-400-3B-MT: https://huggingface.co/google/madlad400-3b-mt
+- Modelo MADLAD-400-10B-MT: https://huggingface.co/google/madlad400-10b-mt

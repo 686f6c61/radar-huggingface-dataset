@@ -5,7 +5,7 @@
   "author": "netprojects",
   "url": "https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-3bit",
   "created_at": "2026-12-22T10:44:32.000Z",
-  "updated_at": "2026-12-22T10:47:15.000Z",
+  "updated_at": "2026-12-23T11:47:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

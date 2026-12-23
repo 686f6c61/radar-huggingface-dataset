@@ -2,84 +2,89 @@
 
 ## Resumen
 
-`tts-hub/fullband_melgan-en-libritts` es un modelo de generación de audio publicado en Hugging Face por el usuario `tts-hub`, cuyo nombre indica que se trata de un vocoder MelGAN de banda completa entrenado sobre el corpus LibriTTS en inglés. Los vocoders MelGAN convierten representaciones acústicas intermedias (habitualmente espectrogramas mel) en formas de onda de audio, y son la etapa final de muchas arquitecturas de síntesis de voz (TTS) de dos etapas.
+Full-band MelGAN (English, LibriTTS) es un vocoder neuronal desarrollado por Erogol (Coqui) que convierte espectrogramas mel de 80 bandas en audio de 24 kHz. Se entrenó sobre el subconjunto `train-clean-360` del dataset multi-hablante LibriTTS y se publica bajo licencia MPL 2.0 en el repositorio `tts-hub/fullband_melgan-en-libritts`.
 
-La información disponible es mínima: el repositorio no incluye pipeline declarado, idiomas declarados ni descripción técnica en la model card, que se limita a la declaración de licencia MPL-2.0. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (18 de diciembre de 2026), lo que sugiere una publicación reciente y sin validación comunitaria.
+El modelo resuelve la segunda etapa de un pipeline TTS: recibe la representación mel que produce un modelo acústico (por ejemplo, Tacotron 2) y la reconstruye como forma de onda. Aunque se entrenó solo con voz en inglés, la model card lo describe como vocoder universal y se utiliza por defecto con los modelos `tts_models/es/mai/tacotron2-DDC` y `tts_models/fr/mai/tacotron2-DDC` de Coqui TTS.
 
-Su relevancia es limitada y condicionada: puede ser útil como componente de un pipeline TTS en inglés si se confirma que el checkpoint es funcional y compatible con el formato esperado por el framework de inferencia, pero no hay evidencia publicada de calidad, latencia ni rendimiento. Cualquier evaluación debe hacerse de forma empírica antes de considerarlo en producción.
+Su relevancia práctica es doble: por un lado, es el vocoder por defecto de varios modelos TTS en español y francés de Coqui; por otro, el checkpoint se ha re-guardado en formato zipfile de PyTorch para poder cargarse con `weights_only=True` en PyTorch 2.16 y posteriores, sin cambios en su contenido. El repositorio ocupa 0,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MelGAN (vocoder generativo, según el nombre del modelo; detalles no disponibles) |
+| Arquitectura | GAN generativa (MelGAN full-band) para síntesis de forma de onda a partir de espectrograma mel |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica a un vocoder) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el nombre sugiere inglés, sin confirmar) |
-| Licencia | MPL-2.0 |
-| Formato de pesos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible (checkpoint en PyTorch zipfile, sin variantes GGUF/ONNX publicadas) |
+| Idiomas soportados | inglés (entrenamiento); uso declarado como vocoder universal para otros idiomas |
+| Licencia | MPL 2.0 |
+| Formato de pesos | checkpoint de PyTorch en formato zipfile (compatible con `weights_only=True` en PyTorch 2.16+) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del repositorio indica un vocoder MelGAN de banda completa ("fullband") entrenado con el corpus LibriTTS en inglés. MelGAN es una arquitectura de red generativa adversarial (GAN) basada en convoluciones, diseñada para sintetizar formas de onda a partir de espectrogramas mel de forma rápida y no autorregresiva. La variante "fullband" suele implicar que el modelo opera sobre el espectro completo de frecuencias en lugar de una banda limitada, lo que permite mayor fidelidad en agudos.
+MelGAN es una red generativa adversarial (GAN) que actúa como vocoder: un generador convolucional transforma el espectrograma mel de 80 bandas en una forma de onda de 24 kHz, mientras un discriminador multi-escala supervisa la fidelidad de la señal durante el entrenamiento. La variante "full-band" de este checkpoint (referencia arXiv:2005.05106) opera a 24 kHz de frecuencia de muestreo, frente a las variantes de banda limitada habituales.
 
-No se dispone de información sobre el número de parámetros, la composición exacta del dataset de entrenamiento, el número de tokens o pasos de entrenamiento, la función de pérdida, ni si se aplicaron técnicas de refinamiento posteriores. Tampoco se documenta la tasa de muestreo de salida ni la configuración de la ventana de análisis mel, datos críticos para integrar el vocoder en un pipeline TTS.
+El entrenamiento se realizó sobre el subconjunto `train-clean-360` de LibriTTS, un corpus multi-hablante de habla inglesa (licencia CC BY 4.0). No se dispone de datos sobre número de tokens, número de pasos, composición exacta del dataset ni uso de técnicas de refinamiento adicionales. El checkpoint original se publicó en la release `v0.6.1_models` de Coqui TTS y se ha re-guardado en el formato zipfile de PyTorch sin modificar su contenido.
 
 ## Capacidades
 
-- Conversión de representaciones acústicas (presumiblemente espectrogramas mel) en audio, si el checkpoint es funcional y compatible con el framework de inferencia esperado.
-- Síntesis de voz en inglés, según indica el nombre del modelo (no confirmado por la model card).
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documenta soporte multilingüe.
-- No se documentan capacidades de razonamiento, visión, audio de entrada ni modo de pensamiento.
-- No se documenta control de prosodia, clonación de voz ni condicionamiento por hablante.
+- Conversión de espectrogramas mel de 80 bandas a audio de 24 kHz (síntesis de forma de onda).
+- Integración con modelos acústicos de Coqui TTS como vocoder independiente.
+- Uso declarado como vocoder universal: aunque se entrenó con inglés, puede emplearse con modelos acústicos de otros idiomas (español y francés en la configuración por defecto de Coqui).
+- Compatible con la API de Coqui TTS (`TTS.api`), tanto como vocoder por defecto como especificado mediante `vocoder_name`.
+- Carga segura con `weights_only=True` en PyTorch 2.16 y posteriores.
+- No es un modelo de texto: no realiza generación de lenguaje, tool calling, razonamiento ni capacidades multimodales de texto.
 
 ## Casos de uso
 
-- Integración como etapa final de un pipeline TTS en inglés: el vocoder recibiría el espectrograma mel generado por un modelo acústico y produciría la forma de onda. Es el uso natural de un MelGAN y el único claramente coherente con el nombre del repositorio, aunque requeriría validar la compatibilidad de formato.
-- Prototipado de sistemas de lectura en voz alta: para pruebas internas de un asistente que lea texto en inglés, siempre que se verifique primero la calidad de la salida y la tasa de muestreo.
-- Generación de audio para datasets sintéticos de entrenamiento: si el vocoder produce audio inteligible, podría usarse para aumentar datos de ASR o de modelos de voz, con las cautelas habituales sobre calidad y sesgos.
-- Investigación en vocoders: como punto de partida o baseline para comparar variantes de MelGAN de banda completa frente a HiFi-GAN u otros vocoders.
-- Evaluación comparativa de arquitecturas generativas de audio: el modelo puede servir como referencia experimental en estudios de calidad perceptual (MOS) frente a otros vocoders.
-- Demostraciones educativas de síntesis de voz en dos etapas: útil para ilustrar el papel del vocoder en arquitecturas TTS, dado que el repositorio es pequeño y de licencia permisiva.
-- No se recomienda su uso en producción sin una evaluación previa, dado que no hay benchmarks, ni documentación de calidad, ni evidencia de descargas o uso comunitario.
+- Síntesis de voz en español con Tacotron 2: el modelo se carga automáticamente como vocoder por defecto de `tts_models/es/mai/tacotron2-DDC`, de modo que un pipeline `TTS("tts_models/es/mai/tacotron2-DDC")` produce audio a 24 kHz sin configuración adicional.
+- Síntesis de voz en francés con Tacotron 2: mismo caso para `tts_models/fr/mai/tacotron2-DDC`, donde el vocoder está integrado por defecto.
+- Reutilización con otros modelos acústicos: se puede combinar con cualquier modelo acústico de Coqui que emita espectrogramas mel de 80 bandas mediante `vocoder_name="vocoder_models/universal/libri-tts/fullband-melgan"`.
+- Generación de audiolibros y narración: al ser un vocoder universal y operar a 24 kHz, permite convertir texto largo en audio de calidad aceptable para lectura sintética en pipelines por lotes.
+- Prototipado de sistemas TTS multilingües: sirve como vocoder compartido entre modelos acústicos de distintos idiomas, reduciendo el número de componentes a mantener en un stack TTS.
+- Integración en aplicaciones de accesibilidad: lectura de texto en voz alta en aplicaciones de escritorio o web que ya usan Coqui TTS, aprovechando que es el vocoder por defecto de varios modelos.
+- Migración a PyTorch reciente: al estar re-guardado en formato zipfile, permite cargar el checkpoint con `weights_only=True` en PyTorch 2.16+, evitando fallos de carga en entornos actualizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MOS, MCD, PESQ, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los vocoders MelGAN suelen ser modelos ligeros (del orden de millones de parámetros), pero no se conoce el tamaño real de este checkpoint.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por la naturaleza de MelGAN es plausible que quepa en GPUs de consumo, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: no documentadas. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con frameworks de TTS como Coqui TTS o ESPnet.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 0,1 GB, lo que sugiere un modelo pequeño, pero no se confirma el tamaño exacto de parámetros ni el pico de memoria en inferencia.
+- GPU recomendadas: no disponible. Al ser un vocoder convolucional de tamaño reducido (repo de 0,1 GB), es previsible que funcione en GPU consumer, pero no hay datos publicados que lo confirmen.
+- Cabe en GPU consumer: no disponible de forma explícita; el tamaño del repositorio (0,1 GB) es compatible con GPUs de gama baja, pero no se aporta medición.
+- Opciones de despliegue: Coqui TTS (librería `coqui`), con la API `TTS.api`; no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI (no aplican a un vocoder).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Frecuencia de muestreo | Idioma de entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tts-hub/fullband_melgan-en-libritts | Vocoder MelGAN (según nombre) | no disponible | no aplica | MPL-2.0 | Hugging Face, 0 descargas |
-| HiFi-GAN (vocoder de referencia) | Vocoder GAN | no disponible en esta ficha | no aplica | habitualmente MIT | Ampliamente disponible |
-| MelGAN original (vocoder de referencia) | Vocoder GAN | no disponible en esta ficha | no aplica | MIT (según publicación original) | Disponible en repositorios de investigación |
+| Full-band MelGAN (English, LibriTTS) | Vocoder MelGAN | 24 kHz | Inglés (LibriTTS) | MPL 2.0 | Hugging Face `tts-hub/fullband_melgan-en-libritts` |
+| Vocoder MelGAN estándar de Coqui TTS | Vocoder MelGAN | no disponible | no disponible | MPL 2.0 (según release original) | Coqui TTS |
+| HiFi-GAN (vocoder alternativo en Coqui TTS) | Vocoder GAN | no disponible | no disponible | no disponible | Coqui TTS |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la tabla anterior es orientativa y no debe interpretarse como una evaluación de rendimiento.
+No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparables en la información proporcionada; la comparativa se limita a tipo, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay model card descriptiva, ni pipeline declarado, ni idiomas declarados, ni formato de pesos.
-- Riesgo de que el checkpoint no sea directamente utilizable: sin información sobre el formato de entrada (mel spectrogram), tasa de muestreo y normalización, la integración requiere ingeniería inversa.
-- Sesgos desconocidos: el corpus LibriTTS contiene audiolibros en inglés con una distribución demográfica concreta; no se documenta ningún análisis de sesgo.
-- Riesgo de alucinación acústica o artefactos: los vocoders GAN pueden generar artefactos en segmentos silenciosos o fuera de distribución; no hay evaluación publicada.
-- Limitación de idioma: el nombre sugiere inglés; no se declara soporte de otros idiomas.
-- Licencia MPL-2.0: permite uso comercial y modificación, pero exige compartir las modificaciones de los archivos cubiertos bajo la misma licencia y conservar los avisos de copyright; conviene revisar las obligaciones antes de redistribuir.
-- Sin evidencia de uso comunitario (0 descargas, 0 likes): no hay señales de que el modelo haya sido validado por terceros.
-- Fecha de creación muy reciente (18 de diciembre de 2026): posible publicación incompleta o en curso.
+- Entrenado únicamente con habla inglesa (LibriTTS `train-clean-360`); el uso con otros idiomas se declara como vocoder universal, pero no hay evaluación publicada de calidad en español, francés u otros idiomas.
+- No es un modelo de texto ni de lenguaje: no debe evaluarse con benchmarks de NLP (MMLU, HumanEval, GSM8K, etc.).
+- Riesgo de artefactos de audio propios de vocoders GAN (ruido, inestabilidad en entradas fuera de distribución); no se documentan métricas objetivas (MOS, PESQ) en la información disponible.
+- Requiere un modelo acústico previo que genere espectrogramas mel de 80 bandas; por sí solo no convierte texto en voz.
+- Licencia MPL 2.0: permite uso comercial, pero impone obligaciones de copyleft a nivel de archivo y de distribución del código fuente modificado; conviene revisar el cumplimiento antes de integrarlo en productos propietarios.
+- El dataset LibriTTS está bajo CC BY 4.0, con obligación de atribución.
+- El checkpoint solo se distribuye en formato PyTorch zipfile; no hay variantes cuantizadas ni exportaciones ONNX/GGUF documentadas.
+- La model card indica que el contenido del checkpoint no ha cambiado respecto a la release original, solo el formato de guardado; no se han publicado evaluaciones tras el re-guardado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tts-hub/fullband_melgan-en-libritts
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Paper Full-band MelGAN: https://arxiv.org/abs/2005.05106
+- Dataset LibriTTS: https://www.openslr.org/60/
+- Release original de Coqui TTS (v0.6.1_models): https://github.com/coqui-ai/TTS/releases/v0.6.1_models/
+- Documentación de Coqui TTS: https://coqui-tts.readthedocs.io
+- Perfil del autor original: https://huggingface.co/erogol
+- Licencia CC BY 4.0 del dataset: https://creativecommons.org/licenses/by/4.0/

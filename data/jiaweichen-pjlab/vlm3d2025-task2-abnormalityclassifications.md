@@ -2,99 +2,100 @@
 
 ## Resumen
 
-VLM3D2025-Task2-AbnormalityClassifications (denominado CT_CLS8 en la documentación del autor) es un sistema de clasificación de anomalías en volúmenes de tomografía computarizada (TC) desarrollado por el equipo Medical Image Insights para la pista de Multi-Abnormality Classification del reto VLM3D@MICCAI 2025. No se trata de un modelo de lenguaje: es un pipeline de clasificación de imagen médica 3D que combina segmentación anatómica con un ensemble de tres clasificadores de región de interés (ROI) entrenados sobre el dataset CT-RATE.
+VLM3D2025-Task2-AbnormalityClassifications (denominado CT_CLS8 en la documentación del autor) es un ensemble de tres checkpoints de clasificación de anomalías en TC de tórax 3D, presentado por el equipo Medical Image Insights junto con la Universidad Jiaotong de Shanghái, la Universidad Jiaotong de Xi'an y la Universidad de Tsinghua al track VLM3D@MICCAI 2025, tarea 2 (clasificación multi-anomalía). El modelo ocupa el puesto número 3 de la clasificación oficial del reto.
 
-El sistema obtiene el puesto número 3 en la clasificación oficial del reto. Su funcionamiento consiste en ejecutar TotalSegmentator sobre el volumen de TC, recortar siete ROIs anatómicas, aplicar tres checkpoints clasificadores con sus máscaras de clase y promediar las salidas sigmoideas. El repositorio ocupa 3,1 GB e incluye el checkpoint de TotalSegmentator necesario para la inferencia.
+El pipeline no es un modelo único de extremo a extremo: ejecuta TotalSegmentator para segmentar la anatomía, recorta siete regiones de interés (ROI) y aplica tres clasificadores específicos por ROI con sus máscaras de clase, promediando las salidas sigmoideas de los tres checkpoints. Está entrenado y evaluado sobre el conjunto CT-RATE, un corpus de TC torácicos con informes radiológicos asociados.
 
-Es relevante para investigadores en imagen médica que necesiten un baseline reproducible y con resultados publicados en un benchmark de clasificación multietiqueta de TC torácico/abdominal, aunque su licencia CC BY-NC 4.0 restringe el uso a fines no comerciales.
+Su relevancia radica en que proporciona una línea base reproducible y con pesos abiertos para clasificación multi-etiqueta de hallazgos torácicos en volúmenes 3D, un problema donde la mayoría de los modelos públicos se limitan a imagen 2D o a texto. La licencia CC BY-NC 4.0 restringe su uso a fines no comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de segmentación (TotalSegmentator) + ensemble de 3 clasificadores de ROI con cabezas de clasificación y máscaras de clase |
+| Arquitectura | Ensemble de 3 clasificadores por ROI sobre segmentación anatómica previa (TotalSegmentator); arquitectura de red concreta no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada volumétrica 3D, no texto) |
+| Longitud de contexto | no aplica (clasificación de imagen, no modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin salida textual) |
+| Idiomas soportados | no disponible (tarea de clasificación de imagen) |
 | Licencia | CC BY-NC 4.0 (solo uso no comercial) |
-| Formato de pesos | checkpoints PyTorch (.ckpt); segmentador en formato nnU-Net/TotalSegmentator |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`); incluye checkpoint de TotalSegmentator en `total_segmentator/Dataset665_Totalsegmentator_v201_Anatomy/` |
 | Tamano del repositorio | 3,1 GB |
-| Dataset de entrenamiento | CT-RATE (ibrahimhamamci/CT-RATE) |
-| Tarea | Clasificación multietiqueta de anomalías en TC |
+| Tarea (pipeline) | image-classification |
+| Dataset de entrenamiento/evaluación | CT-RATE (`ibrahimhamamci/CT-RATE`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un ensemble de tres checkpoints (`epoch=263-crop_resume`, `epoch=371-crop_cls_head` y `epoch=92-crop_cls_head-f`) que operan sobre recortes de siete ROIs anatómicas. La inferencia encadena primero TotalSegmentator (versión v2.0.1, dataset 665) para localizar las regiones, recorta cada ROI, aplica cada clasificador con su máscara de clase correspondiente y promedia las probabilidades sigmoideas de los tres modelos para producir la predicción final multietiqueta.
+El sistema es un ensemble de tres checkpoints denominados `epoch=263-crop_resume-val_F1=0.00.ckpt`, `epoch=371-crop_cls_head-val_F1=0.00.ckpt` y `epoch=92-crop_cls_head-f-val_F1=0.00.ckpt`. En inferencia se ejecuta primero TotalSegmentator sobre el volumen de TC, se recortan siete ROIs anatómicas, se aplican los tres clasificadores de ROI con sus máscaras de clase correspondientes y se promedian las salidas sigmoideas para obtener la predicción multi-etiqueta final.
 
-El entrenamiento se realizó sobre el dataset CT-RATE, un corpus multimodal de TC 3D con informes asociados. La model card no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de ajuste fino específicas más allá de las indicadas en los nombres de checkpoint (crop, resume, cls_head). No se documentan innovaciones como decodificación especulativa ni atención lineal, dado que no es un modelo generativo de texto.
+El entrenamiento y la evaluación utilizan el dataset CT-RATE. La model card no detalla el número de tokens, la composición exacta del dataset, el esquema de aumentación de datos ni si se empleó algún tipo de ajuste fino supervisado o refuerzo. El contexto metodológico del trabajo asociado (arXiv:2612.21761, "Diagnose Before Reporting: Anatomy-Guided Diagnostic Priors for 3D Chest CT Report Generation") sugiere que los clasificadores de anomalías actúan como priors diagnósticos guiados por anatomía para la generación de informes, pero los detalles de esa integración no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Clasificación multietiqueta de anomalías en volúmenes de TC 3D.
+- Clasificación multi-etiqueta de anomalías en volúmenes de TC de tórax 3D.
 - Segmentación anatómica previa mediante TotalSegmentator para localizar siete ROIs.
-- Ensemble de tres clasificadores con promediado de salidas sigmoideas.
-- Procesamiento de volúmenes CT-RATE en formato compatible con el pipeline oficial.
-- Soporte de inferencia por lotes sobre el conjunto `valid_fixed` de CT-RATE.
-- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multilingües.
-- No incluye modo thinking, visión 2D genérica ni procesamiento de audio.
+- Predicción por ROI con máscaras de clase específicas y agregación por promedio de sigmoides de tres checkpoints.
+- Salida probabilística por clase (sigmoid), apta para umbralización ajustable.
+- No es un modelo generativo de texto: no soporta tool calling, agentes, razonamiento multi-paso ni conversación.
+- Capacidades multilingües: no aplica.
+- Capacidades especiales: ensemble de tres checkpoints para reducir varianza en la predicción.
 
 ## Casos de uso
 
-- Investigación en clasificación de anomalías torácicas: sirve como baseline reproducible para comparar nuevos métodos sobre CT-RATE, ya que el pipeline y los checkpoints están publicados y el resultado local (Macro F1 0.6129) es verificable.
-- Evaluación comparativa en retos MICCAI: útil para equipos que participen en ediciones futuras del reto VLM3D o en benchmarks similares y necesiten una referencia con ranking oficial (puesto 3).
-- Prototipado de sistemas de triaje radiológico: el ensemble puede integrarse en un flujo de prelectura que marque volúmenes con posibles anomalías para revisión prioritaria por radiólogos, siempre en contexto de investigación no comercial.
-- Generación de etiquetas débiles para curación de datasets: las predicciones multietiqueta pueden usarse para preanotar volúmenes de TC y acelerar la revisión manual en proyectos de anotación.
-- Estudio de ensembles en imagen médica 3D: permite analizar el efecto del promediado de tres checkpoints y de las máscaras de clase sobre el rendimiento final.
-- Desarrollo de pipelines de segmentación + clasificación: el código de inferencia en `code/classification/inference/` sirve de plantilla para encadenar TotalSegmentator con clasificadores posteriores en otras tareas anatómicas.
+- Triaje automatizado de estudios de TC torácico: el modelo clasifica anomalías multi-etiqueta sobre volúmenes 3D, lo que permite priorizar en una cola de lectura aquellos estudios con mayor probabilidad de hallazgos relevantes.
+- Segunda lectura en radiología: al producir probabilidades por clase, puede señalizar hallazgos que el radiólogo podría pasar por alto, siempre como apoyo y no como diagnóstico autónomo.
+- Generación de informes asistida: los priors diagnósticos del clasificador pueden alimentar un modelo de generación de informes (el trabajo asociado incluye la tarea 1 de generación de informes) para condicionar el texto a los hallazgos detectados.
+- Investigación en imagen médica 3D: línea base reproducible con pesos abiertos para comparar métodos de clasificación multi-anomalía sobre CT-RATE.
+- Construcción de datasets etiquetados: uso del modelo para pre-etiquetar volúmenes y acelerar la anotación humana en estudios retrospectivos.
+- Control de calidad de pipelines de segmentación: al depender de TotalSegmentator, permite detectar volúmenes con segmentaciones anómalas antes de la clasificación.
+- Evaluación de robustez de ensembles: los tres checkpoints permiten estudiar la variabilidad entre modelos y el efecto del promediado en F1 macro y micro.
 
 ## Benchmarks y rendimiento
 
-Evaluación local sobre CT-RATE `valid_fixed` (3.039 volúmenes de TC), según la model card:
+Evaluación local sobre CT-RATE `valid_fixed` (3.039 volúmenes de TC):
 
 | Metrica | Valor |
 |---|---:|
-| Macro F1 | 0.6129 |
-| Micro F1 | 0.6363 |
-| Macro precision | 0.5774 |
-| Macro recall | 0.6578 |
+| Macro F1 | 0,6129 |
+| Micro F1 | 0,6363 |
+| Macro precision | 0,5774 |
+| Macro recall | 0,6578 |
 
-Ranking oficial del reto VLM3D 2025 (CT Abnormality Classification): puesto 3. No se han publicado en la información disponible resultados comparativos con otros modelos en la tabla de benchmarks.
+Puesto oficial en el leaderboard del reto: número 3 en VLM3D 2025 CT Abnormality Classification. No se han publicado en la información disponible resultados comparativos con otros modelos en la misma tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el repositorio pesa 3,1 GB, lo que sugiere que el conjunto de pesos cabe en GPUs de consumo, pero el procesamiento de volúmenes TC 3D y la ejecución de TotalSegmentator elevan los requisitos de memoria.
-- GPU recomendadas: no especificadas por el autor; por el tipo de carga (segmentación 3D + clasificación) se recomienda al menos una GPU con 16-24 GB de VRAM, aunque no se confirma en la documentación.
-- ¿Cabe en GPU de consumo? No confirmado; el tamaño de pesos es reducido, pero la segmentación 3D de volúmenes completos puede requerir más memoria de la disponible en GPUs de gama media.
-- Opciones de despliegue: inferencia mediante el código oficial en `code/classification/inference/` con PyTorch y nnU-Net/TotalSegmentator; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 3,1 GB, lo que da una cota inferior del espacio en disco necesario para pesos y checkpoint de TotalSegmentator.
+- GPU recomendadas: no disponibles. La inferencia sobre volúmenes de TC 3D con segmentación previa (TotalSegmentator) y tres clasificadores suele requerir GPU con memoria suficiente para procesar volúmenes completos o parcheados; no se especifica el mínimo.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: código de inferencia en `code/classification/inference/` del repositorio GitHub; se debe definir `CT_CLS_CKPT_DIR` apuntando a `ct_cls8/` y configurar `nnUNet_results` hacia el directorio de TotalSegmentator incluido. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (clasificación de anomalías en TC 3D sobre CT-RATE) con parámetros, contexto o licencia verificables. La model card únicamente referencia el modelo hermano del mismo equipo para generación de informes (VLM3D2025-Task1-ReportGeneration), que resuelve una tarea distinta.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia cualitativa, el propio reto VLM3D@MICCAI 2025 tarea 2 define la categoría (clasificación multi-anomalía en TC torácico 3D), y el modelo ocupa el puesto 3 del leaderboard oficial, pero no se detallan los modelos rivales ni sus métricas.
 
-| Modelo | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|
-| VLM3D2025-Task2-AbnormalityClassifications | Clasificación de anomalías en TC | CC BY-NC 4.0 | Hugging Face |
-| VLM3D2025-Task1-ReportGeneration | Generación de informes | no disponible | Hugging Face |
-| Otros modelos comparables | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VLM3D2025-Task2-AbnormalityClassifications | no disponible | no aplica | Macro F1 0,6129; Micro F1 0,6363 (valid_fixed) | CC BY-NC 4.0 | Pesos en Hugging Face |
+| Alternativas del reto VLM3D 2025 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorización; TotalSegmentator y dependencias upstream conservan sus propias licencias, que deben revisarse por separado.
-- Los resultados publicados (Macro F1 0.6129) son de evaluación local sobre `valid_fixed`, no de un conjunto de test independiente; pueden no generalizar a otras cohortes.
-- El sistema depende de la calidad de la segmentación de TotalSegmentator; errores en la localización de ROIs degradan la clasificación posterior.
-- No se incluyen imágenes, informes, identificadores de pacientes ni CSVs de etiquetas de CT-RATE en el repositorio; es necesario obtener el dataset por separado y cumplir sus términos.
-- No es un modelo de propósito general: solo clasifica anomalías en TC dentro del esquema de etiquetas de CT-RATE.
-- No se documentan sesgos demográficos ni análisis de subgrupos; en imagen médica esto es un riesgo relevante para cualquier uso clínico.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de falsos positivos y negativos en la clasificación multietiqueta.
-- No apto para uso clínico directo sin validación externa, regulatoria y supervisión médica.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial. TotalSegmentator y las dependencias upstream conservan sus propias licencias, que deben revisarse por separado.
+- El repositorio no incluye imágenes de CT-RATE, informes, identificadores de pacientes ni CSVs de etiquetas; el usuario debe obtener CT-RATE por su cuenta y respetar sus términos.
+- Los nombres de checkpoint muestran `val_F1=0.00`, lo que sugiere que el F1 registrado durante el entrenamiento no reflejaba la métrica final del reto; conviene validar el rendimiento en el propio conjunto antes de usarlo en producción.
+- El rendimiento reportado (Macro F1 0,6129) es una evaluación local sobre `valid_fixed`, no una validación externa; la generalización a otros escáneres, protocolos o poblaciones no está demostrada.
+- La clasificación es multi-etiqueta y probabilística: requiere umbralización y no sustituye el juicio de un radiólogo. Riesgo de falsos positivos y falsos negativos en un contexto clínico.
+- Dependencia fuerte de TotalSegmentator: errores de segmentación anatómica degradan directamente la clasificación.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
+- Sesgos conocidos: no disponibles en la información proporcionada; cabe esperar sesgos derivados de la distribución de CT-RATE.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jiaweichen-pjlab/VLM3D2025-Task2-AbnormalityClassifications
-- Dataset CT-RATE: https://huggingface.co/datasets/ibrahimhamamci/CT-RATE
-- Código: https://github.com/yinghemedical/VLM3D-2025
+- Hugging Face: https://huggingface.co/jiaweichen-pjlab/VLM3D2025-Task2-AbnormalityClassifications
+- Paper (arXiv): https://arxiv.org/abs/2612.21761
+- Repositorio de código: https://github.com/yinghemedical/VLM3D-2025
+- Pesos de la tarea 1 (generación de informes): https://huggingface.co/yinghemedical/VLM3D2025-Task1-ReportGeneration
 - Leaderboard oficial del reto: https://research.forithmus.com/challenges/ct-abnormality-classification#leaderboard
-- Modelo hermano (generación de informes): https://huggingface.co/jiaweichen-pjlab/VLM3D2025-Task1-ReportGeneration
+- Dataset CT-RATE: https://huggingface.co/datasets/ibrahimhamamci/CT-RATE

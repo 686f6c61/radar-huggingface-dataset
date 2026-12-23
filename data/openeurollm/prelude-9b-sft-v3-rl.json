@@ -96,12 +96,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 9093567488,
   "parameters_human": "9.09B",
-  "storage_bytes": 72786531651,
-  "storage_human": "72.8 GB",
+  "storage_bytes": 90973712739,
+  "storage_human": "91.0 GB",
   "context_length": null,
   "base_model": "openeurollm/prelude-9b-sft-v3",
   "formats": [

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "naiss-se/ting-nemotron35-8b-specialist-skol-onh",
+  "slug": "naiss-se-ting-nemotron35-8b-specialist-skol-onh",
+  "author": "naiss-se",
+  "url": "https://huggingface.co/naiss-se/ting-nemotron35-8b-specialist-skol-onh",
+  "created_at": "2026-12-22T21:11:33.000Z",
+  "updated_at": "2026-12-22T21:11:46.000Z",
+  "license": "open-model-data-workflow-1.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "safetensors",
+    "swedish",
+    "lora",
+    "decision-model",
+    "skolinspektionen",
+    "onh",
+    "naiss",
+    "ting",
+    "sv",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+    "base_model:adapter:nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 730644368,
+  "storage_human": "731 MB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

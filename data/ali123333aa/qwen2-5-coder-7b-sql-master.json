@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ali123333aa/qwen2.5-coder-7b-sql-master",
+  "slug": "ali123333aa-qwen2-5-coder-7b-sql-master",
+  "author": "ali123333aa",
+  "url": "https://huggingface.co/ali123333aa/qwen2.5-coder-7b-sql-master",
+  "created_at": "2026-12-23T11:09:16.000Z",
+  "updated_at": "2026-12-23T11:09:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "text-generation-inference",
+    "unsloth",
+    "qwen2",
+    "trl",
+    "en",
+    "base_model:Goekdeniz-Guelmez/Josiefied-Qwen2.5-Coder-7B-Instruct-abliterated-v1",
+    "base_model:finetune:Goekdeniz-Guelmez/Josiefied-Qwen2.5-Coder-7B-Instruct-abliterated-v1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 334436334,
+  "storage_human": "334 MB",
+  "context_length": null,
+  "base_model": "Goekdeniz-Guelmez/Josiefied-Qwen2.5-Coder-7B-Instruct-abliterated-v1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

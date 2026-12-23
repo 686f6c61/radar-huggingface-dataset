@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-12B-NVFP4",
   "created_at": "2026-12-21T05:13:31.000Z",
-  "updated_at": "2026-12-21T05:16:14.000Z",
+  "updated_at": "2026-12-22T10:37:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": 11959730224,
   "parameters_human": "11.96B",

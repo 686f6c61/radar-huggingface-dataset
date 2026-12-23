@@ -2,48 +2,50 @@
 
 ## Resumen
 
-El repositorio `ytdata/MoE_ablations` es un conjunto de adaptadores LoRA publicados por el usuario `ytdata` sobre el modelo base `microsoft/Phi-4-multimodal-instruct`. No se trata de un modelo preentrenado desde cero, sino de un artefacto experimental orientado a la tarea de reconocimiento automatico del habla (ASR) en ingles, tal y como indica su pipeline declarado en Hugging Face. El nombre sugiere que contiene ablaciones relacionadas con una arquitectura de mezcla de expertos (MoE) aplicada sobre el modelo base, aunque la model card no detalla el alcance exacto de dichas ablaciones.
+`ytdata/MoE_ablations` es un repositorio de adaptadores LoRA y pesos derivados de `microsoft/Phi-4-multimodal-instruct`, publicado por el usuario `ytdata` en Hugging Face. El nombre del repositorio y sus etiquetas (`ablation`, `lora`, `automatic-speech-recognition`) indican que se trata de un conjunto de experimentos de ablación orientados a tareas de reconocimiento automático de voz sobre el modelo multimodal de Microsoft, no de un modelo base entrenado desde cero.
 
-El interes de esta publicacion es limitado y muy especifico: sirve como material reproducible para estudiar como afectan distintas configuraciones de adaptadores LoRA (posiblemente variantes de enrutamiento o de expertos) al rendimiento en transcripcion sobre Phi-4-multimodal. No es un modelo listo para produccion ni un checkpoint generalista, y su acceso esta restringido mediante gating en Hugging Face.
+El pipeline declarado es `automatic-speech-recognition` y el idioma soportado es únicamente inglés. El repositorio ocupa 13,7 GB, lo que es coherente con pesos derivados de un modelo multimodal de varios miles de millones de parámetros, aunque la información pública disponible no detalla la composición exacta de los ficheros ni la arquitectura interna de los adaptadores.
 
-Con cero descargas y cero likes en el momento de la consulta, y sin licencia declarada, debe tratarse como un experimento academico o de investigacion interna mas que como un recurso estable. La ficha siguiente documenta lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que la informacion proporcionada no cubre.
+Su relevancia es limitada y muy específica: se trata de un artefacto de investigación con 0 descargas y 0 likes, acceso restringido (gated) y sin licencia declarada. Es útil únicamente como referencia para quienes estudian ablaciones de mezcla de expertos (MoE) o adaptaciones LoRA sobre Phi-4-multimodal en tareas de ASR, y no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptadores LoRA sobre microsoft/Phi-4-multimodal-instruct) |
-| Parametros totales | no disponible (el repo pesa 6.1 GB; el numero de parametros del adaptador no se especifica) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base, no declarada en la informacion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 6.1 GB, probablemente safetensors de adaptadores, sin confirmar) |
+| Arquitectura | Adaptadores LoRA sobre `microsoft/Phi-4-multimodal-instruct` (arquitectura base multimodal tipo transformer; detalles de la ablación MoE no disponibles) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (repo de 13,7 GB; se infiere safetensors por el modelo base, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica unicamente que se trata de adaptadores LoRA sobre `microsoft/Phi-4-multimodal-instruct`, un modelo multimodal de Microsoft. El tag `asr` y el pipeline `automatic-speech-recognition` confirman que el entrenamiento se ha orientado a transcripcion de audio en ingles. El tag `ablation` y el nombre del repositorio (`MoE_ablations`) apuntan a una bateria de experimentos de ablacion, presumiblemente comparando variantes de mezcla de expertos o de configuracion de adaptadores, pero no se detalla cuantos adaptadores contiene el repo, cuantos tokens de audio se usaron ni que estrategia de entrenamiento (supervisado, congelacion de capas, etc.) se aplico.
+El modelo se construye como un adaptador LoRA sobre `microsoft/Phi-4-multimodal-instruct`, un modelo multimodal de Microsoft que combina procesamiento de texto, visión y audio. Las etiquetas del repositorio (`lora`, `ablation`, `asr`, `phi-4-multimodal`) sugieren que el trabajo consiste en una serie de ablaciones para evaluar variantes de adaptación —posiblemente con componentes de mezcla de expertos, dado el nombre `MoE_ablations`— aplicadas a la tarea de reconocimiento automático de voz.
 
-No hay informacion sobre el dataset de entrenamiento, el numero de pasos, la composicion de las muestras de audio, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica concreta (decodificacion especulativa, atencion lineal, enrutamiento disperso) mas alla de la referencia generica a MoE en el nombre. Todo ello debe considerarse no disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas concretas. Tampoco se documenta si los adaptadores se entrenaron con datos propios del autor o con corpus públicos de ASR. Toda la información sobre el procedimiento de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles, segun el pipeline declarado.
-- Herencia de las capacidades multimodales del modelo base Phi-4-multimodal-instruct (vision y audio), aunque no se confirma que los adaptadores las preserven.
-- No se documenta soporte de tool calling ni de function calling en la informacion proporcionada.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- Capacidades multilingues: solo ingles declarado; el resto de idiomas no disponible.
-- No se documenta modo de razonamiento explicito (etiquetas think) ni otras capacidades especiales.
+- Reconocimiento automático de voz (ASR) en inglés, según el pipeline declarado.
+- Adaptación mediante LoRA sobre un modelo multimodal base, lo que en principio permite heredar las capacidades del modelo base (texto, visión, audio) siempre que los adaptadores no las degraden.
+- No se documenta soporte de tool calling, function calling ni uso como agente.
+- No se documenta modo de razonamiento explícito ni etiquetas think.
+- Capacidades multilingües: únicamente inglés declarado; no hay evidencia de soporte para otros idiomas.
+- No se documentan capacidades de visión o audio más allá de lo heredado del modelo base, sin confirmación en la model card.
 
 ## Casos de uso
 
-- Investigacion sobre ablaciones de adaptadores: el repositorio permite reproducir y comparar variantes de LoRA sobre Phi-4-multimodal para estudiar su efecto en ASR, siempre que se acepte el gating de acceso.
-- Experimentos academicos de ASR en ingles: util como punto de partida para medir el impacto de configuraciones MoE sobre un modelo multimodal ya entrenado, sin necesidad de reentrenar desde cero.
-- Analisis de robustez de transcripcion: comparar las distintas variantes del repo frente a audios con ruido o acentos para identificar que configuracion degrada menos.
-- Docencia y divulgacion: material practico para explicar como se construyen y evaluan adaptadores LoRA sobre modelos multimodales en un entorno controlado.
-- Base para fine-tuning posterior: si alguna de las variantes muestra buen comportamiento en un dominio concreto, puede servir como inicializacion para un ajuste especifico (siempre respetando la licencia del modelo base, que no se detalla aqui).
-- Reproducibilidad de experimentos: al estar el modelo base identificado, un equipo puede replicar el pipeline de evaluacion ASR y contrastar resultados con los publicados.
+- Investigación en ablaciones de adaptadores LoRA: el repositorio sirve para reproducir o comparar variantes de adaptación sobre Phi-4-multimodal en tareas de ASR, útil en entornos académicos que estudian el efecto de distintas configuraciones de LoRA o de mezcla de expertos.
+- Evaluación de transferencia multimodal a ASR: permite analizar cómo un modelo multimodal preentrenado se adapta a transcripción de voz en inglés y qué componentes del adaptador son responsables de la mejora.
+- Punto de partida para fine-tuning posterior: un investigador podría cargar los adaptadores como inicialización para sus propios experimentos de ASR, siempre que acepte las condiciones de acceso restringido.
+- Comparación de técnicas de eficiencia paramétrica: al ser un artefacto de ablación, resulta adecuado para estudios comparativos entre LoRA, MoE y otras variantes sobre el mismo modelo base.
+- Reproducibilidad de experimentos: el repositorio puede servir para verificar resultados publicados por el autor en un contexto de investigación, no para despliegue.
+- Docencia y formación: como ejemplo práctico de cómo se estructura un repositorio de adaptadores LoRA sobre un modelo multimodal de Microsoft.
+
+No se recomienda su uso en producción: sin licencia declarada, con acceso restringido y sin documentación de rendimiento, no hay garantías de calidad ni de cumplimiento legal.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base Phi-4-multimodal-instruct y de la precision de carga, datos que no se detallan.
-- GPU recomendadas: no disponible; al tratarse de un modelo multimodal con adaptadores, se requeriria al menos una GPU con memoria suficiente para el base, pero no se especifica cual.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 13,7 GB, lo que sugiere que los pesos completos o los adaptadores combinados con el modelo base requieren al menos una GPU con 16-24 GB de VRAM en precisión reducida, pero no hay datos confirmados.
+- GPU recomendadas: no disponible. Por el tamaño del modelo base Phi-4-multimodal, cabría esperar compatibilidad con A100, H100 o RTX 4090 en configuraciones cuantizadas, sin confirmación.
+- Compatibilidad con GPU de consumo: no confirmada; probablemente requiere cuantización para GPUs de 24 GB o menos.
+- Opciones de despliegue: no disponible. Al ser adaptadores LoRA sobre un modelo de Microsoft, el despliegue habitual sería mediante la librería `transformers` con PEFT, pero no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ytdata/MoE_ablations | no disponible | no disponible | ASR (en) sobre Phi-4-multimodal | no disponible | Gated en Hugging Face |
-| microsoft/Phi-4-multimodal-instruct | no disponible en la informacion | no disponible | Multimodal (texto, vision, audio) | no disponible en la informacion | Publico en Hugging Face |
-| Whisper (variantes de OpenAI) | no disponible en la informacion | no disponible | ASR multilingue | no disponible en la informacion | Publico |
+| `ytdata/MoE_ablations` | No disponible | No disponible | No disponible | No disponible | Gated, 0 descargas |
+| `microsoft/Phi-4-multimodal-instruct` | No disponible en la informacion | No disponible | No disponible | No disponible | Publico en Hugging Face |
+| Otros adaptadores LoRA para ASR sobre Phi-4 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa es limitada porque la informacion proporcionada no incluye especificaciones cerradas de los modelos alternativos. No se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
+La comparativa se limita al modelo base del que deriva, ya que no se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio esta gated y requiere aceptar condiciones en Hugging Face, lo que limita su uso inmediato.
-- Licencia no declarada: no se puede asumir permiso para uso comercial ni para redistribucion; es imprescindible verificar la licencia del modelo base y del adaptador antes de cualquier despliegue.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad ASR, por lo que no debe usarse en produccion sin una evaluacion propia.
-- Cero adopcion: sin descargas ni likes, no hay senales de validacion por parte de la comunidad.
-- Idioma limitado al ingles: no apto para transcripcion en castellano u otros idiomas sin un ajuste adicional.
-- Riesgo de alucinacion: inherente a los modelos generativos multimodales; en ASR puede manifestarse como transcripciones inventadas en segmentos con ruido.
-- Sesgos: no documentados; al no haber model card detallada, se desconocen los sesgos de los datos de entrenamiento.
-- Ambiguedad del nombre MoE: no se confirma que el modelo implemente realmente una arquitectura de mezcla de expertos o si el termino se refiere solo al diseno experimental.
-- Fecha de creacion futura (2026-12-11): conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el repositorio, lo que limita su uso y reproducibilidad.
+- Licencia no disponible: no se especifican términos de uso comercial, por lo que no debe emplearse en producción sin aclarar la licencia con el autor.
+- Idioma único: solo inglés; no hay soporte documentado para castellano ni otros idiomas.
+- Sin benchmarks ni documentación de rendimiento: no es posible evaluar su calidad frente a alternativas.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad.
+- Riesgo de alucinación y sesgos: no evaluados; al derivar de un modelo multimodal de Microsoft, hereda los sesgos del modelo base, pero no hay análisis específico.
+- Naturaleza experimental: el nombre `MoE_ablations` indica que se trata de un artefacto de investigación, no de un modelo estable ni mantenido.
+- Sin información sobre cuantizaciones ni formatos de pesos: dificulta la planificación de despliegue.
 
 ## Enlaces
 

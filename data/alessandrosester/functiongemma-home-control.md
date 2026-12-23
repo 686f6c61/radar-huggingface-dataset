@@ -1,84 +1,91 @@
 # alessandrosester/functiongemma-home-control
 
 ## Resumen
+FunctionGemma Home Control es un derivado especializado en function calling para domotica del modelo Google FunctionGemma 270M IT. Lo publica Alessandro Sester como adaptacion independiente que fusiona un adaptador LoRA propio (version 1.0.02) sobre la revision base `39eccb091651513a5dfb56892d3714c1b5b8276c` y lo convierte a LiteRT-LM en INT8 dinamico.
 
-`alessandrosester/functiongemma-home-control` es un repositorio de Hugging Face publicado por el usuario alessandrosester que, por su nombre, apunta a un modelo derivado o ajustado de la familia Gemma orientado a control del hogar mediante function calling. Sin embargo, la informacion disponible es minima: la model card solo contiene la declaracion de licencia (`license: gemma`) y no incluye descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
+El modelo resuelve un problema acotado: interpretar consultas de solo lectura en italiano, ingles, frances, espanol y aleman contra un esquema de herramientas restringido que proporciona la aplicacion anfitriona. Con 270 millones de parametros y una ventana de 1024 tokens, esta disenado para inferencia local en CPU, no para chat general ni para analisis de imagen.
 
-El repositorio no registra descargas ni likes en el momento de la consulta, y no se ha publicado informacion sobre el pipeline, los idiomas soportados ni los pesos. La busqueda web realizada no ha devuelto resultados relacionados con este modelo concreto.
-
-Por todo ello, esta ficha documenta lo que se puede verificar del repositorio y marca explicitamente como "no disponible" cualquier dato tecnico no confirmado. No debe asumirse que el modelo funcione en produccion sin una evaluacion directa por parte del usuario.
+Su relevancia actual es practica: demuestra que un modelo de menos de 300 M de parametros, cuantizado a 8 bits y empaquetado en un artefacto de 284.131.328 bytes (unos 0,3 GB), puede ejecutar seleccion de herramientas en un dispositivo domestico sin GPU, siempre que la aplicacion valide nombres de herramienta, argumentos y permisos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | gemma |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer derivado de Google FunctionGemma 270M IT (no se detalla la configuracion interna en la informacion disponible) |
+| Parametros totales | 270 M (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens (runtime LiteRT-LM 0.20.1) |
+| Tipos de cuantizacion | INT8 dinamico (conversion LiteRT-Torch 0.11.1 y LiteRT-LM Builder 0.21.0); adaptador fusionado en FP32 antes de cuantizar |
+| Idiomas soportados | Italiano, ingles, frances, espanol y aleman |
+| Licencia | Gemma Terms of Use (con Gemma Prohibited Use Policy) |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
+El artefacto parte de Google FunctionGemma 270M IT, un modelo transformer pequeno orientado a function calling. Sobre esa base se aplico un adaptador LoRA de domotica (Home Control 1.0.02) que se fusiono en precision FP32 y se convirtio despues a INT8 dinamico para el runtime LiteRT-LM. No se realizo entrenamiento nuevo durante la conversion: la informacion disponible indica explicitamente que no hubo training adicional en esta fase.
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los resultados de busqueda. El nombre del repositorio sugiere una relacion con la familia Gemma de Google y una especializacion en control del hogar mediante llamadas a funciones, pero no hay datos que confirmen el modelo base, el numero de parametros, la longitud de contexto ni el proceso de ajuste (fine-tuning, RLHF, DPO u otros).
-
-Tampoco se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados ni posibles innovaciones tecnicas como decodificacion especulativa o atencion lineal. Cualquier afirmacion al respecto seria especulativa.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO. Lo que si se documenta es el proceso de evaluacion: conjuntos sinteticos multilingues independientes comparando la base, el adaptador 1.0.02 y el adaptador 1.0.04, con un registro de herramientas acotado (scoped tool registry) propio de Home Control. Tampoco se distribuyen los archivos de entrenamiento ni los datasets originales.
 
 ## Capacidades
-
-- No se han documentado capacidades especificas en la model card.
-- Por el nombre del repositorio, es plausible que el modelo este orientado a function calling o control de dispositivos del hogar, pero no hay evidencia publicada que lo confirme.
-- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues, vision, audio ni modos de razonamiento extendido.
-- No se ha publicado informacion sobre el pipeline de la tarea (text-generation, text2text-generation, etc.).
+- Seleccion de herramientas (tool calling) de solo lectura contra un esquema restringido proporcionado por la aplicacion.
+- Comprension de consultas en italiano, ingles, frances, espanol y aleman.
+- Generacion de llamadas con nombre de herramienta y argumentos en formato estructurado.
+- Razonamiento de un solo paso orientado a elegir la herramienta correcta; no se documenta razonamiento multi-paso ni modo de pensamiento.
+- Capacidad multilingue limitada a los cinco idiomas listados.
+- No incluye vision, audio ni chat general: la model card indica expresamente que no realiza analisis de imagen ni conversacion abierta.
+- No se documenta soporte de agentes autonomos ni ejecucion de herramientas: durante la evaluacion no se ejecuto ninguna herramienta.
 
 ## Casos de uso
-
-Dado que no hay documentacion tecnica ni ejemplos de uso, los siguientes escenarios son hipotesis basadas en el nombre del repositorio y deben validarse antes de cualquier despliegue:
-
-- Control de dispositivos del hogar mediante lenguaje natural: si el modelo implementa function calling, podria traducir ordenes como "apaga las luces del salon" en llamadas estructuradas a una API domotica. Requiere verificacion empirica.
-- Integracion en asistentes de voz locales: un modelo pequeno ajustado a function calling podria ejecutarse en un dispositivo domestico para interpretar comandos y invocar acciones. No hay datos de tamano ni latencia que lo confirmen.
-- Automatizacion de rutinas: el modelo podria generar secuencias de llamadas a funciones para escenas predefinidas (por ejemplo, "modo noche"). Sin documentacion, no es posible garantizar la fiabilidad.
-- Prototipado de agentes de domotica: util como punto de partida para experimentar con function calling en un dominio concreto, siempre que se evalue su precision.
-- Evaluacion comparativa de ajustes de Gemma: el repositorio puede servir como referencia para estudiar tecnicas de fine-tuning sobre modelos Gemma en tareas de control.
-- Investigacion sobre alucinacion en function calling: al no haber benchmarks publicados, el modelo puede emplearse como caso de estudio para medir la tasa de llamadas erroneas en un dominio acotado.
-
-En todos los casos, la ausencia de model card detallada y de resultados de evaluacion impide recomendar su uso en produccion sin una validacion previa.
+- Consulta de estado de dispositivos del hogar: el modelo traduce una pregunta como "esta encendida la luz del salon" a una llamada de lectura sobre la herramienta correspondiente, con 1024 tokens de contexto suficientes para el historial breve de la sesion.
+- Asistente de voz o texto en tablet Android: al ser un artefacto INT8 de 0,3 GB ejecutable en CPU con LiteRT-LM, encaja en un dispositivo domestico sin GPU dedicada, siempre que la aplicacion valide las llamadas.
+- Panel de control multilingue: un mismo binario atiende usuarios que preguntan en espanol, frances, aleman, italiano o ingles, reduciendo el numero de modelos desplegados.
+- Enrutado de intenciones en un broker de domotica: el modelo actua como primera capa que decide que herramienta de lectura invocar y con que argumentos, antes de que la logica de negocio consulte el estado real.
+- Filtrado de peticiones no validas: en las pruebas se midio la tasa de falsos positivos en casos negativos (cero en el conjunto de aceptacion de 20 casos), lo que permite descartar solicitudes fuera de dominio antes de tocar el hardware.
+- Integracion en aplicaciones con esquema de herramientas acotado: util cuando el conjunto de funciones es pequeno y estable y se puede declarar por aplicacion, que es el escenario para el que se diseno el adaptador.
+- Prototipado de interfaces de lenguaje natural para dispositivos: permite validar flujos de consulta en local antes de invertir en modelos mayores.
 
 ## Benchmarks y rendimiento
+Los datos disponibles provienen de evaluaciones internas del autor con conjuntos sinteticos y un registro de herramientas acotado, no de benchmarks publicos estandar.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Conjunto de evaluacion | Base | Adaptador 1.0.02 | Adaptador 1.0.04 |
+|---|---|---|---|
+| Suite de 35 casos | 26/35 | 33/35 | 32/35 |
+| Suite de aceptacion post-conversion (20 casos) | no disponible | 19/20 (93,33 % en 15 casos positivos, sin llamadas invalidas ni falsos positivos en 5 negativos) | no disponible |
+
+Notas de la evaluacion: en CPU de Mac, la version INT8 devolvio inicialmente 33/35 con una llamada invalida; tras mejoras de enrutado lexico en espanol y aleman, la misma suite alcanzo 35/35. El unico fallo de la suite de aceptacion de 20 casos fue un dispositivo omitido en una consulta de lectura en frances con dos dispositivos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks equivalentes en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se han publicado pesos ni formatos confirmados.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada: el artefacto pesa 284.131.328 bytes (unos 0,3 GB) en INT8, por lo que la huella de pesos ronda los 300 MB; el consumo total depende del runtime LiteRT-LM y del contexto de 1024 tokens.
+- GPU recomendadas: no se requieren; el runtime documentado es LiteRT-LM 0.20.1 en CPU.
+- Cabe en GPU de consumo: no aplica como requisito; el objetivo declarado es inferencia local en CPU.
+- Opciones de despliegue: LiteRT-LM 0.20.1 (runtime documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `.litertlm` no es directamente compatible con ellos.
+- Latencia y throughput: no disponibles. La model card indica que la cualificacion en tablet Android fisica, la latencia y el uso de recursos quedan pendientes de verificar.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable. El modelo parece pertenecer a la familia Gemma, pero se desconocen su tamano, contexto y rendimiento, por lo que no es posible compararlo con alternativas concretas como Gemma 2, Gemma 3 u otros modelos ajustados para function calling.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FunctionGemma Home Control (este) | 270 M | 1024 tokens | Function calling de solo lectura para domotica, 5 idiomas, INT8 LiteRT-LM | Gemma Terms of Use | Hugging Face, 9 descargas, 0 likes |
+| Google FunctionGemma 270M IT (base) | 270 M | no disponible en la informacion | Function calling generalista en italiano | Gemma Terms of Use | Hugging Face (modelo base referenciado) |
+| Adaptador Home Control 1.0.04 | 270 M | 1024 tokens (mismo runtime) | Variante posterior del adaptador; 32/35 en la suite de 35 casos frente a 33/35 de 1.0.02 | Gemma Terms of Use | No se distribuye como artefacto en este repositorio |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| alessandrosester/functiongemma-home-control | no disponible | no disponible | gemma | repositorio Hugging Face sin descargas registradas |
-| Alternativas de la familia Gemma | no disponible en esta ficha | no disponible en esta ficha | gemma | no disponible en esta ficha |
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La model card no contiene descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso; cualquier integracion requiere inspeccionar los archivos del repositorio.
-- No hay resultados de benchmarks ni evaluaciones publicadas, por lo que se desconoce la tasa de acierto en function calling y el riesgo de alucinacion.
-- El repositorio registra 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- La licencia es `gemma`, lo que implica las restricciones de uso establecidas por Google para la familia Gemma; es necesario revisar los terminos completos antes de un uso comercial.
-- No se han publicado idiomas soportados; no debe asumirse un buen rendimiento en castellano sin pruebas.
-- La fecha de creacion y actualizacion del repositorio es 2026-12-18, sin historial posterior que indique mantenimiento.
-- No se ha encontrado informacion adicional en la busqueda web; los resultados devueltos no guardan relacion con el modelo.
+- Puede emitir llamadas a herramientas incorrectas o incompletas; la aplicacion debe validar nombres, esquema de argumentos, usuario, permisos del hogar y la relacion entre la peticion y las llamadas propuestas.
+- Los resultados de evaluacion miden el modelo junto con el acotado de herramientas de produccion y no son generalizables a esquemas de herramientas arbitrarios.
+- No es un modelo de chat general ni de analisis de imagen; su uso esta limitado a seleccion de herramientas basada en texto.
+- No debe emplearse para comandos fisicos autonomos, control de hardware critico para la seguridad ni otros usos prohibidos por la Gemma Prohibited Use Policy.
+- Ventana de contexto de solo 1024 tokens, insuficiente para conversaciones largas o historiales extensos.
+- Cobertura linguistica limitada a cinco idiomas; el resto no esta soportado.
+- La evaluacion se hizo con conjuntos sinteticos y sin ejecutar herramientas; el rendimiento real en dispositivo Android fisico, latencia y consumo de recursos no estan verificados.
+- Restricciones de licencia: el uso y la redistribucion exigen cumplir la seccion 3.2 de los Gemma Terms of Use y la politica de usos prohibidos incorporada.
+- El repositorio solo distribuye el modelo convertido, la documentacion y la licencia; no incluye archivos de entrenamiento ni datasets.
+- El modelo es un derivado independiente; Google FunctionGemma es el modelo original y sus autores reciben atribucion.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/alessandrosester/functiongemma-home-control
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la busqueda web realizada.
+- Hugging Face: https://huggingface.co/alessandrosester/functiongemma-home-control
+- Modelo base: https://huggingface.co/google/functiongemma-270m-it
+- Licencia (LICENSE.md): https://huggingface.co/alessandrosester/functiongemma-home-control/blob/main/LICENSE.md
+- Politica de usos prohibidos (prohibited-use.md): https://huggingface.co/alessandrosester/functiongemma-home-control/blob/main/prohibited-use.md
+- Aviso legal (NOTICE): https://huggingface.co/alessandrosester/functiongemma-home-control/blob/main/NOTICE
+- Artefacto INT8: https://huggingface.co/alessandrosester/functiongemma-home-control/blob/main/functiongemma-home-control-1.0.02-int8.litertlm

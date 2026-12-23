@@ -25,11 +25,10 @@
     "dataset:guymorlan/levanti",
     "license:cc-by-sa-4.0",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 76372338,
   "parameters_human": "76.4M",

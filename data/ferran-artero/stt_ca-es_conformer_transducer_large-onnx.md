@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Conversión a formato ONNX del modelo de reconocimiento automático del habla (ASR) `projecte-aina/stt_ca-es_conformer_transducer_large`, desarrollado originalmente por el Projecte AINA (Language Technologies Unit, Barcelona Supercomputing Center) a partir de `nvidia/stt_es_conformer_transducer_large`. Esta versión, publicada por Ferran Artero Merino en el marco de una beca ValgrAI en el VRAIN (Universitat Politècnica de València), está pensada para ejecutarse en el navegador mediante `onnxruntime-web`, aunque también funciona con `onnxruntime` en Python y Node.
+Conversión a ONNX del modelo de reconocimiento automático del habla (ASR) `projecte-aina/stt_ca-es_conformer_transducer_large`, desarrollado originalmente por el Projecte AINA (Language Technologies Unit del Barcelona Supercomputing Center) a partir de `nvidia/stt_es_conformer_transducer_large`. El modelo realiza transcripción de voz en catalán (incluyendo valenciano y balear) y castellano mediante una arquitectura Conformer-Transducer (RNN-T).
 
-El modelo resuelve el problema de la transcripción de voz en catalán (incluyendo valenciano y balear) y castellano en entornos sin servidor, con un tamaño de repositorio de 0,7 GB y un encoder cuantizado a 8 bits de 191 MB que es el que se emplea en producción web. Es el motor del proyecto abierto `subtitols-ca`, una herramienta que genera subtítulos en catalán íntegramente dentro del navegador.
+La aportación de esta ficha es la exportación a formato ONNX en dos piezas (encoder y decoder+joint) y la cuantización de los pesos del encoder a 8 bits (esquema MatMulNBits con bloques de 64), lo que reduce el encoder de 481 MB a 191 MB manteniendo las activaciones en float32. El objetivo es ejecutar el reconocimiento de voz directamente en el navegador con `onnxruntime-web`, aunque también funciona con `onnxruntime` en Python o Node.
 
-La relevancia actual reside en la combinación de un modelo Conformer-Transducer de calidad con una exportación ONNX optimizada para WASM, lo que permite inferencia local en el cliente sin enviar audio a servidores externos, con una calidad medida de 9,4 % de WER en un conjunto de 38 frases en valenciano y balear.
+Es relevante porque permite ASR de calidad en cliente sin servidor, con WER en torno al 9-10 % en pruebas con acentos valenciano y balear, y con paridad exacta de resultados entre la ejecución WASM en navegador y Python. Es el motor de la herramienta abierta Subtitula't, orientada a generar subtítulos en catalán localmente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Conformer-Transducer (RNN-T), encoder Conformer + decoder LSTM + joint |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio procesable por tramas de 40 ms) |
-| Tipos de cuantización | int8 en pesos del encoder (MatMulNBits, bloques de 64) con activaciones float32; float32 completo disponible |
-| Idiomas soportados | catalán (valenciano, balear) y español |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio procesada por tramos; salida del encoder con una trama cada 40 ms) |
+| Tipos de cuantizacion | float32 y q8w (pesos a 8 bits con MatMulNBits, bloques de 64; activaciones float32) |
+| Idiomas soportados | catalan (valenciano, balear) y castellano (ca, es) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (encoder.q8w.onnx, encoder.onnx, decoder_joint.onnx) |
+| Formato de pesos | ONNX (encoder.q8w.onnx, encoder.onnx, decoder_joint.onnx); tokens SentencePiece en tokens.txt |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Conformer-Transducer (RNN-T) con encoder Conformer que procesa espectrogramas log-mel de 80 bandas y produce representaciones de 512 dimensiones a razón de una trama cada 40 ms. El decoder es una LSTM con estados de 640 dimensiones y el joint proyecta la salida del encoder y del decoder a logits sobre un vocabulario de 256 piezas SentencePiece más el token blank (índice 256). La decodificación es greedy, con un máximo de 10 símbolos por trama y transición a la trama siguiente cuando gana el blank.
+El modelo es un Conformer-Transducer (RNN-T): un encoder Conformer que procesa espectrogramas log-mel de 80 bandas a 16 kHz y produce representaciones de 512 dimensiones con una trama cada 40 ms, un decoder LSTM con estados de 640 dimensiones y una capa joint que emite logits sobre un vocabulario de 257 símbolos (256 piezas SentencePiece más el token blank en el índice 256). La decodificación es greedy, con un máximo de 10 símbolos por trama y transición a la trama siguiente cuando gana el blank sin actualizar estado ni último token.
 
-Esta conversión no aporta información sobre el entrenamiento original (número de tokens, composición del dataset, uso de RLHF/DPO); esos datos corresponden al modelo base `projecte-aina/stt_ca-es_conformer_transducer_large`. La innovación técnica de esta versión es la exportación a ONNX en dos piezas (encoder y decoder+joint) y la cuantización de los pesos del encoder a 8 bits mediante MatMulNBits con bloques de 64, manteniendo las activaciones en float32, lo que reduce el tamaño del encoder de 481 MB a 191 MB sin pérdida apreciable de calidad (WER de 9,4 %–10,2 % frente a 9,9 % del float32). Se incluye además Silero VAD v5 (MIT) para detección de actividad de voz, validado junto al motor.
+El preprocesado replica el de NeMo: preénfasis 0,97, ventana de Hann de 400 muestras, n_fft 512, salto de 160, 80 bandas mel, `log(x + 2^-24)` y normalización por banda. El paquete incluye `mel_fb.npy` y `finestra.npy` para reproducir exactamente el espectrograma, además de una copia de Silero VAD v5 (MIT) con la que se ha validado el motor. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO; el modelo base deriva de `nvidia/stt_es_conformer_transducer_large` y fue adaptado por el Projecte AINA al catalán y castellano.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en catalán y español, con cobertura de variantes dialectales valenciana y balear.
-- Generación de transcripciones con marcas de tiempo a nivel de palabra (según la implementación del motor de referencia).
-- Ejecución en navegador mediante `onnxruntime-web` (WASM multihilo), con resultados idénticos a `onnxruntime` en Python.
-- Ejecución también en Python y Node con `onnxruntime`.
-- Detección de actividad de voz (VAD) integrada mediante Silero VAD v5 para segmentar audio y rescatar frases perdidas.
-- Procesamiento de audio con espectrograma log-mel calculado según la configuración de NeMo (preénfasis 0,97, ventana Hann de 400 muestras, n_fft 512, salto de 160 a 16 kHz, 80 bandas, log(x + 2^-24), normalización por banda).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo puramente ASR.
-- No dispone de capacidades de visión, audio generativo ni thinking mode.
+- Reconocimiento automático del habla (ASR) en catalán y castellano, con cobertura de variantes valenciana y balear.
+- Transcripción con marcas de tiempo a nivel de palabra (la implementación de referencia de Subtitula't genera "paraules amb temps").
+- Ejecución en navegador mediante `onnxruntime-web` (WASM multihilo) y en Python o Node mediante `onnxruntime`.
+- Detección de actividad de voz (VAD) integrada a través de Silero VAD v5 incluido en el paquete.
+- Decodificación greedy sobre transducer con gestión de estados LSTM por trama.
+- No soporta tool calling, agentes, visión, audio generativo ni modos de razonamiento; es un modelo exclusivamente de transcripción.
 
 ## Casos de uso
 
-- Subtitulado en el navegador: el modelo se integra en `subtitols-ca` para generar subtítulos en catalán de vídeos directamente en el cliente, sin enviar audio a servidores, gracias al encoder cuantizado de 191 MB y a la ejecución WASM multihilo.
-- Transcripción de reuniones y entrevistas en catalán y castellano: el motor completo con VAD y rescate de frases alcanza 7,0 % de WER en un vídeo de noticias en balear con música, adecuado para actas y notas de voz.
-- Accesibilidad para contenido audiovisual: generación de subtítulos automáticos en valenciano y balear para plataformas que necesitan cubrir variantes dialectales del catalán.
-- Aplicaciones web offline o de privacidad estricta: al ejecutarse con `onnxruntime-web`, el audio no abandona el dispositivo, lo que encaja en entornos sanitarios, jurídicos o educativos con requisitos de confidencialidad.
-- Procesamiento por lotes en Python/Node: la misma exportación ONNX permite transcribir archivos de audio en pipelines de backend con `onnxruntime`, reutilizando el código del motor de referencia.
-- Prototipado rápido de interfaces de voz: el decoder_joint de 17 MB y el encoder de 191 MB permiten desplegar un motor ASR ligero en aplicaciones de escritorio o electrónica embebida con recursos limitados.
-- Investigación en ASR de bajo recurso: la licencia CC-BY-4.0 y la disponibilidad de pesos float32 e int8 facilitan la experimentación y la comparación de técnicas de cuantización.
+- Subtitulado en navegador: integrar el encoder `q8w` y el `decoder_joint` con `onnxruntime-web` para generar subtítulos en catalán de vídeos o audio del usuario sin enviar datos a un servidor, como hace Subtitula't.
+- Transcripción de reuniones y notas de voz en catalán/castellano: procesar audio de 16 kHz, aplicar VAD para segmentar y transcribir con marcas de tiempo por palabra para alinear con el audio.
+- Accesibilidad web: añadir subtítulos en tiempo real o diferidos a contenidos audiovisuales en catalán dentro de una aplicación web progresiva, aprovechando la ejecución WASM.
+- Procesado por lotes en Python: usar `onnxruntime` con el encoder en float32 o q8w para transcribir archivos de audio en pipelines de datos (por ejemplo, corpus de entrevistas o archivos de radio).
+- Investigación en dialectología: analizar transcripciones de habla valenciana y balear con un modelo ajustado a esas variantes, teniendo en cuenta que normaliza algunas formas dialectales.
+- Integración en aplicaciones de atención al ciudadano: transcripción local de consultas orales en catalán y castellano en administraciones públicas, con la ventaja de que el audio no sale del dispositivo.
+- Validación de calidad de ASR: usar el par encoder float32 / q8w para comparar impacto de cuantización en WER con datos propios.
 
 ## Benchmarks y rendimiento
 
-Resultados de calidad publicados en la model card, medidos sobre 38 frases grabadas (19 en valenciano y 19 en balear) y un vídeo de noticias en balear con música de 2,8 minutos:
+Resultados publicados en la model card (WER sobre 38 frases grabadas, 19 en valenciano y 19 en balear):
 
-| Configuración | WER 38 frases |
+| Configuracion | WER 38 frases |
 |---|---|
 | NeMo → ONNX float32 | 9,9 % |
-| Encoder q8w (esta versión) | 9,4 % – 10,2 % según la decodificación |
-| Motor completo de subtitols-ca (VAD + rescate de frases) | 9,4 % en frases; 7,0 % en el vídeo |
+| Encoder q8w (este) | 9,4 % – 10,2 % según la decodificación |
+| Motor completo de Subtitula't (VAD + rescate de frases) | 9,4 % en frases; 7,0 % en un vídeo de noticias en balear con música (2,8 min) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a un modelo ASR.
+No se han publicado resultados de benchmarks estándar (MMLU, Common Voice, Fleurs, etc.) en la información disponible. La model card indica que la ejecución en navegador (WASM multihilo) produce exactamente el mismo resultado que con `onnxruntime` en Python.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el encoder q8w ocupa 191 MB y el decoder_joint 17 MB; en float32 el encoder sube a 481 MB. El consumo real de memoria depende del backend y de la longitud del audio.
-- GPU recomendadas: no se especifican; el modelo está optimizado para CPU y WASM. Cualquier GPU con soporte de `onnxruntime` (CUDA, ROCm, DirectML) puede acelerar la inferencia.
-- Cabe en GPU de consumo: sí, con amplio margen; también en CPU de portátil y en navegador.
-- Opciones de despliegue: `onnxruntime-web` (WASM multihilo) en navegador, `onnxruntime` en Python y Node, y el motor de referencia de `subtitols-ca`.
-- Latencia y throughput: no disponibles de forma numérica; la model card indica que el navegador con WASM multihilo produce exactamente el mismo resultado que `onnxruntime` en Python, pero no publica cifras de latencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; el encoder q8w ocupa 191 MB y el decoder_joint 17 MB, por lo que el peso en memoria de los pesos es de unos 208 MB más activaciones y buffers de espectrograma.
+- GPU recomendadas: no disponible; el diseño está orientado a CPU y navegador. En servidor, cualquier GPU con suficiente memoria para los pesos y activaciones puede ejecutar `onnxruntime` con backend CUDA o TensorRT.
+- Cabe en GPU de consumo: sí, con amplio margen (pesos q8w de ~208 MB); también en CPU y en navegador mediante WASM.
+- Opciones de despliegue: `onnxruntime-web` (navegador, WASM multihilo), `onnxruntime` en Python y Node; no se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este formato de modelo ASR.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la salida del encoder es una trama cada 40 ms de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Formato |
+| Modelo | Arquitectura | Idiomas | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ferran-artero/stt_ca-es_conformer_transducer_large-onnx (este) | Conformer-Transducer | ca, es | no disponible | CC-BY-4.0 | ONNX (int8 y float32) |
-| projecte-aina/stt_ca-es_conformer_transducer_large | Conformer-Transducer | ca, es | no disponible | CC-BY-4.0 | NeMo |
-| nvidia/stt_es_conformer_transducer_large | Conformer-Transducer | es | no disponible | no disponible en la información | NeMo |
+| ferran-artero/stt_ca-es_conformer_transducer_large-onnx (este) | Conformer-Transducer (RNN-T) | ca, es | ONNX (q8w y float32) | CC-BY-4.0 | Hugging Face, repo de 0,7 GB |
+| projecte-aina/stt_ca-es_conformer_transducer_large | Conformer-Transducer (RNN-T) | ca, es | NeMo (no ONNX) | CC-BY-4.0 | Hugging Face |
+| nvidia/stt_es_conformer_transducer_large | Conformer-Transducer (RNN-T) | es | NeMo | no disponible en la información | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada; la única comparación cuantitativa publicada es la del propio modelo base frente a su exportación ONNX (9,9 % frente a 9,4 %–10,2 % de WER).
+El modelo base de AINA y el de NVIDIA comparten arquitectura y procedencia, pero no están exportados a ONNX ni cuantizados para navegador. No se dispone de comparativas de rendimiento con otros modelos ASR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo normaliza algunas formas dialectales, por ejemplo "varen" → "van", lo que puede alterar la fidelidad de transcripciones que requieran preservar la variante original.
-- Riesgo de alucinación inherente a los modelos ASR, especialmente en audio con ruido, música o habla solapada; el WER medido en el vídeo con música es del 7,0 % con el motor completo, pero puede degradarse en condiciones peores.
-- Cobertura lingüística limitada a catalán (valenciano, balear) y español; no se garantiza un rendimiento adecuado en otras lenguas.
-- La licencia CC-BY-4.0 permite uso comercial siempre que se atribuya adecuadamente al Projecte AINA, al BSC y al autor de la conversión; Silero VAD se distribuye bajo MIT con su propio aviso de licencia.
-- La cuantización int8 del encoder puede introducir pequeñas variaciones de calidad según la estrategia de decodificación (9,4 %–10,2 % de WER), por lo que conviene validar en el dominio de producción.
-- No es un modelo de propósito general: no soporta tool calling, agentes ni razonamiento; su uso debe limitarse a transcripción de voz.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria adicional más allá de la model card.
+- Sesgos y normalización dialectal: el modelo normaliza algunas formas dialectales, por ejemplo "varen" → "van", lo que puede afectar a transcripciones que requieran fidelidad literal al habla valenciana o balear.
+- Riesgo de alucinación en ASR: no se documenta, pero como todo modelo transducer puede producir sustituciones o inserciones en audio ruidoso; la model card reporta 7,0 % de WER en un vídeo con música usando el motor completo con VAD.
+- Limitaciones de idioma: cobertura declarada solo para catalán y castellano; no hay datos de rendimiento en otras lenguas.
+- Restricciones de licencia: CC-BY-4.0 exige atribución al Projecte AINA y al autor de la conversión; el componente Silero VAD tiene licencia MIT separada.
+- Caveat de producción: la cuantización q8w introduce una variación de WER de hasta ~0,8 puntos respecto a float32 según la decodificación; para aplicaciones sensibles puede preferirse `encoder.onnx` en float32 (481 MB).
+- El paquete incluye ficheros auxiliares (`mel_fb.npy`, `finestra.npy`, `tokens.txt`, `config.json`) necesarios para reproducir el preprocesado; no son opcionales.
+- El modelo está pensado para decodificación greedy; no se documentan modos de decodificación con haz (beam search) ni LM externo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ferran-artero/stt_ca-es_conformer_transducer_large-onnx
+- Hugging Face: https://huggingface.co/ferran-artero/stt_ca-es_conformer_transducer_large-onnx
 - Modelo base: https://huggingface.co/projecte-aina/stt_ca-es_conformer_transducer_large
-- Modelo original de NVIDIA: https://huggingface.co/nvidia/stt_es_conformer_transducer_large
-- Repositorio subtitols-ca: https://github.com/ferran-artero/subtitols-ca
-- Motor de referencia en Python: https://github.com/ferran-artero/subtitols-ca/tree/main/eines/motor_ref
-- Motor en JavaScript: https://github.com/ferran-artero/subtitols-ca/tree/main/web/js/motor
-- Scripts de conversión: https://github.com/ferran-artero/subtitols-ca/tree/main/eines/models
+- Modelo NVIDIA de referencia: https://huggingface.co/nvidia/stt_es_conformer_transducer_large
+- Repositorio Subtitula't: https://github.com/ferran-artero/subtitula-t
+- Motor de referencia en Python: https://github.com/ferran-artero/subtitula-t/tree/main/eines/motor_ref
+- Motor en JavaScript: https://github.com/ferran-artero/subtitula-t/tree/main/web/js/motor
+- Conversión de modelos: https://github.com/ferran-artero/subtitula-t/tree/main/eines/models
 - Silero VAD: https://github.com/snakers4/silero-vad
 - Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/

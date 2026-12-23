@@ -2,120 +2,102 @@
 
 ## Resumen
 
-Gemma 4 E4B es un modelo de lenguaje compacto de aproximadamente 4B de parametros efectivos desarrollado originalmente por Google DeepMind (checkpoint `google/gemma-4-E4B-it`) y redistribuido por Desert Ant Labs en formato propietario `.antk` para su SDK multiplataforma. Esta ficha cubre la conversion publicada por Desert Ant Labs, que empaqueta los pesos cuantizados para ejecucion nativa en Apple Silicon, iPhone, CUDA, Vulkan y CPU.
+Gemma 4 E4B es un modelo de lenguaje compacto de Google DeepMind con 4B de parametros efectivos, disenado para chat local en dispositivos. Este repositorio, publicado por desert-ant-labs, no contiene el modelo original sino sus pesos convertidos al formato `.antk` del Desert Ant SDK, una libreria de inferencia multiplataforma que cubre iOS, macOS, tvOS, visionOS, Android, Linux y Windows con backends Metal, CUDA, Vulkan y CPU. El modelo base es `google/gemma-4-E4B-it`, bajo licencia Apache-2.0.
 
-El modelo resuelve el problema del despliegue local de un LLM conversacional en dispositivos con 8 GB o mas de memoria, incluyendo telefonos. Su rasgo diferencial es la cuantizacion agresiva combinada con embeddings por capa (PLE) en streaming desde almacenamiento mapeado en memoria, lo que reduce la memoria GPU activa a 2,13 GB en la edicion Silver. Incluye cabezas de decodificacion especulativa (Assistant MTP de Google y EAGLE-3) que aceleran la generacion con paridad greedy del 100 % respecto a la decodificacion no especulativa.
+La relevancia de esta publicacion radica en que empaqueta el modelo en dos ediciones cuantizadas de menos de 4 bits (Silver, 5,59 GB, y Standard NL4, 5,75 GB) junto con dos cabezas de decodificacion especulativa (MTP de Google y EAGLE-3), lo que permite ejecutar un modelo de 4B efectivos en equipos con 8 GB o mas de memoria, incluidos telefonos. El SDK reporta 113 tokens/s en un Mac mini M6 y 539 tokens/s en una RTX 5090 con drafting activado.
 
-La relevancia actual radica en que demuestra que un modelo de 4B puede alcanzar velocidades de 356 tok/s en RTX 5090 y 37 tok/s en iPhone con calidad cercana al checkpoint BF16 original en tareas de razonamiento, matematicas y codigo.
+El estado declarado es Beta, con 143 descargas y 0 likes en el momento de la consulta. El repositorio ocupa 27,5 GB, muy por encima del tamano de los pesos individuales, lo que sugiere que conserva ediciones y versiones historicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura base de Gemma 4 E4B-it, con embeddings por capa y cuantizacion no lineal) |
-| Parametros totales | 4B efectivos (segun el model card, "4B-effective") |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (modelo base Gemma 4 E4B-it; detalles internos no disponibles en la informacion proporcionada) |
+| Parametros totales | No disponible (el nombre indica 4B efectivos; el total no se especifica) |
+| Parametros activos | 4B efectivos (segun denominacion E4B; no se confirma si es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit NL4 (Standard) y sub-4-bit Silver (3-bit FFN AWQ+GPTQ, 4-bit attention, PLE de 8 bits) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | Sub-4-bit mixta NL3/NL4 (Silver: capas 0-23 y 41 a 4 bits, FFN interiores 24-40 a 3 bits, atencion a 4 bits); 4-bit no lineal NL4 con embeddings PLE a 8 bits (Standard); cabezas draft MTP y EAGLE-3 a 4 bits |
+| Idiomas soportados | Ingles y multilingue (sin listado de idiomas concretos) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.antk` (formato propietario de Desert Ant SDK) |
-| Tamano del repositorio | 10,9 GB |
-| Plataformas soportadas | iOS, macOS, tvOS, visionOS, Linux, Windows |
-| Libreria | desert-ant |
-| Estado | Beta |
+| Formato de pesos | `.antk` (formato propietario del Desert Ant SDK); tokenizer en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `google/gemma-4-E4B-it`, un transformer de aproximadamente 4B de parametros efectivos entrenado por Google DeepMind. Desert Ant Labs no ha entrenado el modelo: su aportacion es la conversion a `.antk` y la cuantizacion optimizada para inferencia local. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el checkpoint original.
+La informacion disponible no describe la arquitectura interna del modelo base: no se detalla si emplea atencion estandar o alguna variante, ni el numero de capas, dimensiones o cabezas. Si se deduce de la descripcion de las cuantizaciones que el modelo tiene al menos 42 capas (se mencionan las capas 0-23, 24-40 y 41), con capas que poseen KV cache y capas FFN interiores, y que usa embeddings PLE (per-layer embeddings) a 8 bits en la edicion Standard. El modelo base es instruction-tuned (`-it`), pero no se especifican los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO.
 
-La innovacion tecnica principal de esta distribucion es la combinacion de cuantizacion no lineal (NL4) con embeddings por capa (PLE) en 8 bits, que se transmiten en streaming desde almacenamiento mapeado en memoria. Esto permite mantener la memoria GPU activa en 2,13 GB con la edicion Silver, apta para iPhone de 8 GB. Se incluyen dos cabezas de decodificacion especulativa: Assistant MTP (51,0 MB) y EAGLE-3 en 4-bit NL4 (90,2 MB), que segun las mediciones del autor mantienen paridad greedy del 100 % con la decodificacion estandar (1024/1024 tokens en escritorio, 512/512 en iPhone).
+La innovacion tecnica destacable de este repositorio es el soporte de decodificacion especulativa mediante dos cabezas draft: el asistente MTP de Google (51,0 MB) y una cabeza EAGLE-3 cuantizada a 4 bits NL4 (90,2 MB). Segun las mediciones del autor, el drafting eleva el rendimiento de 360 a 539 tokens/s en RTX 5090 y de 56,7 a 113 tokens/s en Mac mini M6, es decir, aproximadamente un 50% y un 100% de mejora respectivamente. Tambien se menciona un modo de razonamiento ("thinking mode") accesible desde la guia del SDK, aunque no se detallan sus caracteristicas.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en local.
-- Razonamiento y matematicas (GSM8K del 85,5 % en BF16 upstream, 89,0 % en Silver).
-- Generacion de codigo (HumanEval del 80,49 % en BF16 upstream, 75,0 % en Silver).
-- Modo thinking (mencionado en la guia del SDK; en la evaluacion GSM8K se desactiva con `enable_thinking=False`).
-- Decodificacion especulativa con cabezas Assistant MTP y EAGLE-3.
-- Streaming de tokens en Swift (`llm.stream`).
-- Seleccion explicita de backend (CUDA, Metal, Vulkan, CPU).
-- Capacidades multimodales: no disponibles en este repositorio (solo pesos de texto; los encoders multimodales del checkpoint original no se incluyen).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional en ingles y multilingue, orientada a chat diario, redaccion y resumen.
+- Modo de razonamiento ("thinking mode") documentado en la guia del SDK; no se especifica si usa etiquetas think.
+- Decodificacion especulativa con cabezas draft MTP y EAGLE-3 para acelerar la generacion.
+- Streaming de tokens mediante API Swift (`LLM.stream`) y Kotlin (`llm.stream`).
+- Sesiones multi-turno con gestion de contexto por parte del SDK.
+- Ejecucion en iOS, macOS, tvOS, visionOS, Android, Linux y Windows con backends Metal, CUDA, Vulkan y CPU.
+- Entrada exclusivamente de texto: no se mencionan capacidades de vision, audio ni tool calling en la informacion proporcionada.
 
 ## Casos de uso
 
-- Chat local en escritorio: el modelo puede gestionar conversaciones multi-turno en macOS, Linux y Windows con 8 GB o mas de memoria, usando la edicion Silver con 2,13 GB de GPU activa. Adecuado para asistentes personales sin conexion.
-- Asistente en iPhone: la edicion Silver cabe en iPhone de 8 GB y ofrece 25,6 tok/s sostenidos, lo que permite chat en tiempo real en movilidad sin depender de la nube.
-- Resumen y redaccion en portatiles: con 60,8 tok/s en Apple M6 y 135,4 tok/s en M3 Ultra, el modelo es adecuado para tareas de escritura y resumen interactivas.
-- Generacion de codigo asistida en local: HumanEval del 75 % en Silver permite autocompletado y generacion de funciones en editores, con privacidad total al no enviar codigo a servidores externos.
-- Razonamiento matematico en dispositivos: GSM8K del 89 % en Silver con decodificacion greedy lo hace util para tutoria o resolucion de problemas paso a paso en local.
-- Despliegue en GPU de consumo con decodificacion especulativa: en RTX 5090 alcanza 531,4 tok/s con EAGLE-3, apto para prototipado rapido de aplicaciones conversacionales.
-- Integracion en apps Swift/iOS: el paquete Swift `desert-ant-core` (version 7.0.0) permite cargar el modelo con `LLM.load(.gemma4E4B)` y transmitir respuestas, adecuado para apps nativas de Apple.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye pesos NL4 y Silver con hashes SHA-256, util para investigacion sobre el impacto de la cuantizacion en calidad.
+- Chat local en portatiles y sobremesas: con 5,59 GB de pesos en la edicion Silver, el modelo cabe en equipos con 8 GB o mas de memoria y permite conversaciones privadas sin conexion, lo que lo hace adecuado para asistencia personal y redaccion.
+- Asistentes integrados en aplicaciones iOS y Android: el SDK expone APIs nativas Swift y Kotlin, de modo que una app movil puede cargar el modelo y ofrecer resumenes o chat sin depender de la nube.
+- Resumen de documentos en el dispositivo: la model card lo recomienda explicitamente para summarization en telefonos y ordenadores, evitando enviar contenido sensible a servidores externos.
+- Redaccion asistida sin conexion: para entornos con conectividad limitada o requisitos de privacidad (aulas, sanidad, administracion), el modelo genera y reescribe texto localmente.
+- Aceleracion de inferencia en servidores de borde: con la cabeza EAGLE-3 y drafting activado se alcanzan 539 tokens/s en una RTX 5090, lo que permite servir a varios usuarios concurrentes en hardware de gama alta de consumo.
+- Evaluacion comparativa de motores de inferencia: el repositorio incluye cifras de Desert Ant, llama.cpp y MLX sobre el mismo modelo, util para decidir el runtime en funcion del dispositivo (por ejemplo, llama.cpp es mas rapido en RTX 5090 con 626 frente a 539 tokens/s, mientras Desert Ant lidera en Mac mini M6 con 113 frente a 108 y 50,0).
+- Integracion en pipelines de CI para benchmarking: el comando `da bench gemma-4-e4b --share` permite medir el rendimiento del modelo en cada dispositivo de forma reproducible.
 
 ## Benchmarks y rendimiento
 
-Calidad (NVIDIA CUDA, decodificacion greedy, mismo tokenizador y harness):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo proporciona mediciones de velocidad de decodificacion:
 
-| Motor | Precision / Tamano | MMLU (570, 5-shot) | GSM8K (200, greedy) | HumanEval (164, pass@1) |
-|---|---|---|---|---|
-| Upstream BF16 (`google/gemma-4-E4B-it`) | BF16 | 62,46 % (356/570) | 85,50 % (171/200) | 80,49 % (132/164) |
-| `llama.cpp` Q4_K_M | 4-bit Q4_K_M (4,98 GB) | 59,47 % (339/570) | 86,00 % (172/200) | 79,88 % (131/164) |
-| Desert Ant Standard (NL4) | 4-bit NL4 (5,61 GB) | 55,96 % (319/570) | 84,00 % (168/200) | 75,00 % (123/164) |
-| Desert Ant Silver | Sub-4-bit (5,12 GB, 2,13 GB GPU activa) | 56,32 % (321/570) | 89,00 % (178/200) | 75,00 % (123/164) |
+| Dispositivo | Desert Ant (tokens/s) | llama.cpp (tokens/s) | MLX (tokens/s) |
+|---|---:|---:|---:|
+| NVIDIA RTX 5090 (32 GB, CUDA) | 539 | 626 | no disponible |
+| Mac Studio M3 Ultra (96 GB) | 221 | no disponible | no disponible |
+| Mac mini M5 Pro (24 GB) | 154 | no disponible | no disponible |
+| MacBook Pro M4 Max (36 GB) | 138 | no disponible | no disponible |
+| Mac mini M6 (32 GB) | 113 | 108 | 50,0 |
+| AMD Radeon 780M (30 GB, Vulkan) | 63,7 | 61,7 | no disponible |
+| Mac mini M1 (16 GB) | 40,9 | no disponible | no disponible |
 
-Velocidad de decodificacion (B=1, Desert Ant Silver salvo indicacion):
-
-| Dispositivo (backend) | Plain (tok/s) | Especulativa (tok/s) | Cabeza especulativa | Huella de memoria |
-|---|---|---|---|---|
-| NVIDIA RTX 5090 (CUDA) | 356,7 | 531,4 | EAGLE-3 | 5,93 GB VRAM (Standard NL4: 358,6 tok/s plain) |
-| Apple M6 (Metal) | 60,8 | 130,7 | Assistant MTP | 2,13 GB GPU activa mmap, 224 MB RAM sucia |
-| Apple M3 Ultra (Metal) | 135,4 | 234,3 | Assistant MTP | 2,13 GB GPU activa mmap, 462 MB RAM sucia |
-| iPhone 18 Pro (Metal) | 37,3 burst (25,6 sostenido) | 34,5 sostenido | EAGLE-3 | 2,13 GB GPU activa mmap, 262 MB RAM sucia |
-| AMD Radeon 780M (Vulkan) | 29,5 | 77,3 | Assistant MTP | 2,13 GB GPU activa mmap |
-
-Paridad greedy del 100 % entre decodificacion especulativa y no especulativa: 1024/1024 tokens en escritorio y 512/512 en iPhone.
+Metodologia declarada: 256 tokens generados tras cuatro prompts (codigo, matematicas, JSON y prosa, de 50-61 tokens cada uno), decodificacion greedy sin token de parada; cada cifra es la media de las medianas de los cuatro prompts sobre 5 ejecuciones alternas (3 en Vulkan y para MLX en Mac mini M6; 9 para llama.cpp en RTX 5090). Sin drafting, Desert Ant obtiene 360 tokens/s en RTX 5090 (frente a 271 de llama.cpp Q4_K_M y 282 de UD-Q3_K_XL), 56,7 en Mac mini M6 (frente a 48,3 de llama.cpp y 50,0 de MLX) y 27,7 en Radeon 780M (frente a 24,7 de llama.cpp).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5,93 GB en RTX 5090 con Standard NL4; 2,13 GB de GPU activa con Silver (streaming de PLE desde mmap).
-- Memoria del sistema: 8 GB o mas recomendados para ejecucion comoda; Silver cabe en iPhone de 8 GB.
-- GPU recomendadas: NVIDIA RTX 5090 (CUDA, 356,7 tok/s plain), Apple M3 Ultra y M6 (Metal), iPhone 18 Pro (Metal), AMD Radeon 780M (Vulkan, 29,5 tok/s).
-- GPU de consumo: si, cabe en GPU de consumo con 6 GB o mas de VRAM (Standard NL4) y en telefonos de 8 GB (Silver).
-- Opciones de despliegue: Desert Ant SDK 7.0 (Swift, CLI `da run` / `da bench`), con backends CUDA, Metal, Vulkan y CPU. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio (aunque los benchmarks comparan contra `llama.cpp` Q4_K_M, no se indica que sea un formato soportado por este repo).
-- Latencia y throughput: ver tabla de rendimiento anterior; los datos son medianas limpias de 4 prompts x 3 ejecuciones en hardware ocioso.
+- VRAM estimada: los pesos ocupan 5,59 GB (Silver) o 5,75 GB (Standard); con overhead de KV cache y runtime, se recomienda un minimo de 8 GB de memoria unificada o VRAM.
+- GPU recomendadas: NVIDIA RTX 5090 (32 GB) para maximo rendimiento (539 tokens/s con drafting); AMD Radeon 780M via Vulkan (63,7 tokens/s).
+- Apple Silicon: Mac Studio M3 Ultra (221 tokens/s), Mac mini M5 Pro (154), MacBook Pro M4 Max (138), Mac mini M6 (113) y Mac mini M1 (40,9). Cabe en cualquier Mac con 8 GB o mas.
+- Moviles: soporte declarado para iOS, iPadOS, tvOS, visionOS y Android, aunque no se publican cifras de rendimiento en estos dispositivos.
+- Despliegue: SDK Desert Ant (CLI, Swift, Kotlin) con backends Metal, CUDA, Vulkan y CPU. El modelo tambien esta disponible en llama.cpp (cuantizaciones Q4_K_M y UD-Q3_K_XL) y MLX, segun las comparativas del autor.
+- Latencia y throughput: ver tabla de benchmarks; el drafting aporta entre un 50% y un 100% de mejora segun dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | GSM8K | HumanEval | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Gemma 4 E4B (upstream BF16) | 4B efectivos | No disponible | 62,46 % | 85,50 % | 80,49 % | Apache-2.0 | Hugging Face |
-| Gemma 4 E4B Desert Ant Silver | 4B efectivos (sub-4-bit) | No disponible | 56,32 % | 89,00 % | 75,00 % | Apache-2.0 | Hugging Face (`.antk`) |
-| Gemma 4 E4B Desert Ant Standard NL4 | 4B efectivos (4-bit) | No disponible | 55,96 % | 84,00 % | 75,00 % | Apache-2.0 | Hugging Face (`.antk`) |
-| `llama.cpp` Q4_K_M (mismo modelo base) | 4B efectivos (4-bit) | No disponible | 59,47 % | 86,00 % | 79,88 % | Apache-2.0 | Hugging Face (GGUF) |
-
-No se dispone de datos de otros modelos de la misma categoria (por ejemplo, otros 4B como Qwen o Llama) en la informacion proporcionada. La comparativa se limita a las distintas cuantizaciones del mismo checkpoint base.
+No se dispone de datos de modelos comparables de la misma categoria en la informacion proporcionada. La unica comparacion disponible es entre motores de inferencia sobre el mismo modelo (Desert Ant frente a llama.cpp y MLX), recogida en la seccion de benchmarks. Como referencia de categoria, el modelo base es Gemma 4 E4B-it de Google DeepMind, pero no se aportan especificaciones de alternativas como Llama, Qwen o Phi de tamano equivalente.
 
 ## Limitaciones y advertencias
 
-- Los pesos cuantizados 4-bit y sub-4-bit Silver son con perdida respecto al checkpoint BF16 original: MMLU cae entre 6 y 6,5 puntos porcentuales en Desert Ant frente al upstream, y HumanEval cae unos 5,5 puntos.
-- El repositorio contiene solo pesos de texto; los encoders multimodales del checkpoint original de Gemma 4 no se incluyen.
-- La cuantizacion Silver usa 3-bit en FFN y 4-bit en atencion, lo que puede degradar tareas sensibles a precision numerica.
-- El formato `.antk` es propietario de Desert Ant Labs y requiere su SDK; no es directamente portable a vLLM, llama.cpp, Ollama o TGI.
-- Estado Beta: la API y el formato pueden cambiar entre versiones.
-- No se dispone de informacion sobre sesgos, riesgos de alucinacion, idiomas soportados ni restricciones adicionales de licencia mas alla de Apache-2.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay validacion comunitaria independiente.
-- La licencia Apache-2.0 permite uso comercial, pero el formato propietario y el SDK pueden imponer condiciones adicionales no detalladas en la informacion disponible.
-- La model card esta truncada en la seccion de limitaciones ("Capabili..."), por lo que puede haber caveats adicionales no recogidos aqui.
+- Estado Beta: el autor lo declara explicitamente; no se recomienda para produccion sin validacion previa.
+- Formato propietario: los pesos `.antk` solo funcionan con el Desert Ant SDK, lo que introduce dependencia de un runtime concreto; para otros motores hay que usar el modelo base o conversiones de terceros.
+- Sin datos de calidad: no hay benchmarks de precision (MMLU, HumanEval, GSM8K) que permitan evaluar la degradacion introducida por la cuantizacion sub-4-bit.
+- Cuantizacion agresiva: la edicion Silver usa 3 bits en las capas FFN interiores (24-40), lo que puede afectar a la calidad en tareas sensibles; la edicion Standard NL4 es una alternativa mas conservadora.
+- Idiomas: la model card lista "en" y "multilingual" sin detallar que idiomas; no hay garantia de buen rendimiento en castellano.
+- Contexto desconocido: no se especifica la longitud de contexto, dato critico para planificar conversaciones largas o resumenes de documentos extensos.
+- Sin tool calling documentado: no se menciona soporte de function calling ni de agentes, por lo que no es adecuado para flujos que requieran invocacion de herramientas.
+- Sesgos y alucinaciones: no se documenta informacion sobre sesgos ni tasas de alucinacion; al ser un modelo de 4B efectivos, cabe esperar mayor propension a errores facticos que en modelos mayores.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Google DeepMind y del SDK Desert Ant.
+- Repositorio de 27,5 GB: incluye versiones historicas y ediciones; hay que seleccionar explicitamente los ficheros necesarios (Silver o Standard mas las cabezas draft).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/desert-ant-labs/gemma4-e4b
-- Modelo base upstream: https://huggingface.co/google/gemma-4-E4B-it
-- Pesos version v0.2.0: https://huggingface.co/desert-ant-labs/gemma4-e4b/tree/v0.2.0
-- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
-- Guia del LLM: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/llm.md
-- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
+- Repositorio en Hugging Face: https://huggingface.co/desert-ant-labs/gemma4-e4b
+- Pesos version v0.2.2: https://huggingface.co/desert-ant-labs/gemma4-e4b/tree/v0.2.2
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Repositorio desert-ant-core: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Documentacion del modelo en el repo: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/gemma4-e4b.md
+- Guia del SDK LLM: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/llm.md
+- CLI de Desert Ant: https://github.com/Desert-Ant-Labs/desert-ant-cli
+- Instalador (macOS/Linux): https://desertant.com/install.sh
+- Instalador (Windows): https://desertant.com/install.ps1
+- Grafica de velocidad: https://raw.githubusercontent.com/Desert-Ant-Labs/desert-ant-core/main/docs/models/assets/gemma4-e4b/speed-sdk-7.0.3.png

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-CyberSec-Text-Classification-ModernBert-Base es un clasificador binario de texto desarrollado por RISys-Lab (Khalifa University, University of Bonn y University of Milan) que distingue documentos relevantes para ciberseguridad frente a contenido general. Se construye sobre ModernBERT-base, un encoder transformer bidireccional de 149,6 millones de parametros optimizado para eficiencia y contexto largo, y se publica bajo licencia Apache 2.0.
+CyberSec-Text-Classification-ModernBert-Base es un clasificador binario de textos desarrollado por RISys-Lab (Khalifa University, University of Bonn y University of Milan) que distingue contenido de ciberseguridad frente a contenido general. Se construye mediante fine-tuning de answerdotai/ModernBERT-base, un encoder transformer bidireccional optimizado para eficiencia y contexto largo, y se publica bajo licencia Apache 2.0.
 
-El modelo resuelve un problema concreto de curacion de datos a gran escala: filtrar corpus web masivos para construir conjuntos de preentrenamiento especializados en ciberseguridad. En concreto, se empleo para procesar aproximadamente 17,2 billones de tokens de subconjuntos de Common Crawl (2013-2024) y derivar CyberFineWeb, un corpus de 11,7 mil millones de tokens. Forma parte de los recursos open source del proyecto RedSage, presentado en ICLR 2026.
+El modelo resuelve un problema de filtrado a gran escala: identificar documentos relevantes de ciberseguridad dentro de corpus web masivos y no estructurados como FineWeb. Segun la model card, se empleo para filtrar aproximadamente 17,2 billones de tokens de subconjuntos de Common Crawl (2013-2024) y construir el corpus CyberFineWeb de 11,7 mil millones de tokens, destinado al preentrenamiento continuo de LLMs especializados en ciberseguridad.
 
-Su relevancia actual radica en que ofrece un filtro de dominio reproducible y entrenado con etiquetas derivadas de categorias de foro, tags y metadatos (Reddit, StackExchange, arXiv y articulos web), en lugar de anotaciones generadas por LLM, lo que reduce el sesgo de destilacion y facilita la auditoria del proceso de curacion.
+Forma parte del proyecto RedSage, presentado en ICLR 2026, y es relevante ahora porque ofrece una alternativa ligera (149,6 millones de parametros) y de codigo abierto para curar datasets de dominio sin depender de anotaciones generadas por LLM. Su salida es una etiqueta `cybersec` o `non-cybersec`.
 
 ## Especificaciones tecnicas
 
@@ -14,41 +14,41 @@ Su relevancia actual radica en que ofrece un filtro de dominio reproducible y en
 |---|---|
 | Arquitectura | ModernBERT-base (transformer encoder bidireccional) con cabeza de clasificacion binaria |
 | Parametros totales | 149.606.402 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de ModernBERT-base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; entrenado con textos de 128 tokens o mas |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el dataset de entrenamiento procede de fuentes en ingles mayoritariamente, pero no se declara) |
-| Licencia | apache-2.0 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de answerdotai/ModernBERT-base, un encoder transformer bidireccional disenado para combinar eficiencia computacional con soporte de contexto largo, y le anade una cabeza de clasificacion binaria para la tarea ciberseguridad / no ciberseguridad. El entrenamiento se realizo con el optimizador Adam, tasa de aprendizaje 2e-5, un 10 % de warmup y 2 epocas.
+El modelo parte de ModernBERT-base, un encoder transformer bidireccional disenado para eficiencia computacional y rendimiento en contextos largos, al que se anade una cabeza de clasificacion binaria para la tarea ciberseguridad frente a no ciberseguridad. El repositorio ocupa 1,8 GB y los pesos suman 149.606.402 parametros.
 
-Los datos provienen del dataset RISys-Lab/cybersec-topic-classification-dataset-filtered. Antes del filtrado contaba con 9,27 millones de muestras de entrenamiento y 459.000 de validacion; tras eliminar textos muy cortos para reducir ambiguedad, quedo en 4,62 millones de entrenamiento y 2.460 de validacion. Las etiquetas se obtuvieron de categorias de foro, tags y metadatos de palabras clave en Reddit, StackExchange, arXiv y articulos web, sin anotacion generada por LLM. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un encoder de clasificacion.
+El entrenamiento se realizo sobre el dataset RISys-Lab/cybersec-topic-classification-dataset-filtered. Las muestras etiquetadas proceden de Reddit, StackExchange, arXiv y articulos web, y las etiquetas se derivaron de categorias de foro, etiquetas y metadatos de palabras clave, no de anotaciones generadas por LLM. El conjunto original contenia 9,27 millones de muestras de entrenamiento y 459.000 de validacion; tras eliminar textos muy cortos para reducir ambiguedad, quedo en 4,62 millones de entrenamiento y 2.460 de validacion. Se uso el optimizador Adam con tasa de aprendizaje 2e-5, un 10 % de warmup y 2 epocas de entrenamiento. La model card no detalla el numero total de tokens vistos ni si hubo tecnicas adicionales como destilacion o decodificacion especulativa.
 
 ## Capacidades
 
-- Clasificacion binaria de texto: determina si un documento es relevante para ciberseguridad.
-- Procesamiento de documentos largos gracias a la arquitectura ModernBERT, orientada a contexto extendido.
-- Filtrado de corpus a gran escala (se uso sobre 17,2 billones de tokens de Common Crawl).
-- Inferencia rapida y economica al tratarse de un encoder de 149,6 M de parametros.
-- Integracion sencilla en pipelines de Hugging Face mediante la tarea text-classification.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un clasificador.
+- Clasificacion binaria de texto en dos etiquetas: `cybersec` y `non-cybersec`.
+- Deteccion de contenido tecnico de ciberseguridad, incluyendo vulnerabilidades, exploits, analisis de seguridad y articulos tecnicos del dominio.
+- Procesamiento de textos de 128 tokens o mas; el rendimiento en textos muy cortos es menos fiable segun el autor.
+- Integracion directa con la pipeline `text-classification` de Hugging Face Transformers.
+- No dispone de generacion de texto, razonamiento conversacional, tool calling, capacidades de agente, vision ni audio.
+- No se documentan capacidades multilingues especificas; el idioma no esta declarado en los metadatos.
 
 ## Casos de uso
 
-- Curacion de corpus para preentrenamiento de LLM de dominio: filtrar volcados de Common Crawl o FineWeb para retener solo documentos de ciberseguridad antes de entrenar un modelo especializado, tal como se hizo para construir CyberFineWeb.
-- Construccion de datasets de investigacion en seguridad: etiquetar automaticamente articulos de arXiv, hilos de StackExchange o posts de Reddit para crear conjuntos anotados reproducibles.
-- Enrutamiento de contenido en plataformas tecnicas: decidir si una consulta o publicacion debe dirigirse a un foro o canal de seguridad frente a uno general.
-- Moderacion y triaje de reportes: prefiltrar grandes volumenes de tickets o informes para separar los relacionados con incidentes de seguridad de los que no lo son.
-- Alimentacion de pipelines RAG especializados: seleccionar que documentos entran en un indice vectorial de ciberseguridad y descartar ruido web.
-- Monitorizacion de fuentes abiertas: clasificar articulos y publicaciones nuevas para detectar contenido tecnico de seguridad relevante en flujos de noticias o feeds.
-- Investigacion academica sobre sesgos de curacion: comparar filtros basados en metadatos frente a filtros generados por LLM en tareas de seleccion de dominio.
+- Curacion de corpus para preentrenamiento de LLMs de ciberseguridad: filtrar grandes volumenes de texto web (como FineWeb o Common Crawl) para retener solo documentos relevantes del dominio, tal como se hizo para construir CyberFineWeb con 11,7 mil millones de tokens.
+- Construccion de datasets especializados: etiquetar automaticamente articulos, hilos de foro y papers para crear conjuntos de entrenamiento o evaluacion en seguridad.
+- Enrutamiento de consultas en buscadores tecnicos: decidir si una consulta o documento pertenece al ambito de ciberseguridad antes de enviarlo a un indice especializado.
+- Moderacion y triaje de contenido en plataformas de seguridad: priorizar reportes o publicaciones tecnicas relevantes frente a ruido general.
+- Filtrado de fuentes para sistemas de inteligencia de amenazas: descartar contenido no tecnico en pipelines de ingestion de noticias y boletines.
+- Analisis de repositorios de conocimiento: clasificar documentacion interna o tickets para separar material de seguridad del resto.
+- Investigacion academica en NLP de dominio: obtener un baseline reproducible y ligero para experimentos de clasificacion tematica en ciberseguridad.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el conjunto de validacion de 2.460 muestras procedentes de articulos web:
+Evaluacion sobre un conjunto de validacion de 2.460 muestras procedentes de articulos web, segun la model card:
 
 | Metrica | Valor |
 |---|---|
@@ -57,41 +57,35 @@ Evaluacion sobre el conjunto de validacion de 2.460 muestras procedentes de arti
 | Recall | 90,2 % |
 | F1 Score | 91,4 % |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros clasificadores.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,6 GB solo para pesos (149,6 M de parametros), mas activaciones segun la longitud de secuencia.
-- En FP16/BF16: alrededor de 0,3 GB de pesos; en cuantizacion de 8 bits, unos 0,15 GB.
-- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para lotes pequenos.
-- Despliegue mediante transformers (pipeline de text-classification), Text Embeddings Inference (TEI) o servidores de inferencia compatibles con modelos de clasificacion de Hugging Face.
-- Throughput y latencia estimados: no disponibles en la informacion proporcionada; al ser un encoder de 149,6 M de parametros se espera un rendimiento alto por lote en GPU, pero no hay cifras publicadas.
-- Tamano del repositorio en el Hub: 1,8 GB, lo que incluye pesos y artefactos adicionales.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 149,6 millones de parametros en precision completa (fp32) serian aproximadamente 0,6 GB solo de pesos, y en fp16 alrededor de 0,3 GB, mas el overhead de activaciones y batch.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para inferencia en fp16; no se especifican modelos concretos en la informacion proporcionada.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna (por ejemplo, series RTX 30/40) puede ejecutarlo con batches amplios.
+- Opciones de despliegue: pipeline `text-classification` de Transformers; no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI, aunque al ser un encoder pequeno en safetensors es compatible con servidores de inferencia basados en Transformers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CyberSec-Text-Classification-ModernBert-Base | 149,6 M | no disponible | Clasificacion binaria de ciberseguridad | Apache 2.0 | Hugging Face (RISys-Lab) |
-| answerdotai/ModernBERT-base (modelo base) | 149,6 M | contexto largo (heredado) | Encoder general, sin cabeza de clasificacion | Apache 2.0 | Hugging Face |
-| Clasificadores de dominio basados en BERT-base | ~110 M | 512 tokens tipicos | Clasificacion generica | variable | Hugging Face |
-
-No se dispone en la informacion proporcionada de comparativas numericas frente a otros clasificadores de ciberseguridad, por lo que la comparacion se limita a parametros, licencia y disponibilidad.
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia estructural, el modelo base answerdotai/ModernBERT-base comparte arquitectura y tamano (149,6 millones de parametros) pero no esta especializado en clasificacion de ciberseguridad; no se dispone de metricas comparativas publicadas en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Sensibilidad al contexto: el modelo se entreno excluyendo textos muy cortos, por lo que su rendimiento puede degradarse en fragmentos breves o ambiguos.
-- Sesgo temporal: identifica contenido de ciberseguridad segun tendencias observadas hasta finales de 2024; amenazas o terminologia emergentes posteriores pueden no estar representadas.
-- Riesgo de doble uso: el clasificador esta disenado para detectar contenido tecnico de seguridad ofensiva, lo que conlleva riesgo de uso indebido fuera de contextos defensivos o educativos.
-- Precision y recall no perfectos (92,8 % y 90,2 %): en filtrado a gran escala se produciran falsos positivos y falsos negativos, con impacto acumulado sobre corpus de billones de tokens.
-- Idiomas: no se declara el conjunto de idiomas soportados; el entrenamiento procede de fuentes mayoritariamente en ingles.
-- Licencia Apache 2.0: permite uso comercial, pero el autor advierte explicitamente del riesgo de doble uso.
-- Al ser un clasificador binario no genera texto ni ofrece explicaciones; requiere un pipeline adicional para interpretar sus salidas.
+- Sensibilidad al contexto: el modelo se entreno excluyendo textos muy cortos, por lo que las predicciones sobre entradas breves son menos fiables.
+- Sesgo temporal: el clasificador refleja tendencias de datos web hasta finales de 2024; amenazas o terminologia emergentes posteriores pueden no estar representadas.
+- Riesgo de doble uso: el modelo identifica contenido tecnico de seguridad ofensiva, lo que conlleva riesgo de uso indebido fuera de contextos defensivos o educativos.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion (precision 92,8 % y recall 90,2 % en validacion).
+- Idiomas soportados no declarados: no hay garantia de rendimiento fuera del idioma o idiomas predominantes en los datos de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial con atribucion, sin restricciones adicionales documentadas.
+- Para produccion conviene validar el umbral de decision y el rendimiento en la distribucion concreta de textos del caso de uso, dado que las metricas publicadas corresponden a un conjunto de validacion especifico de articulos web.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RISys-Lab/CyberSec-Text-Classification-ModernBert-Base
-- Organizacion RISys-Lab: https://huggingface.co/RISys-Lab
-- Dataset de entrenamiento: https://huggingface.co/datasets/RISys-Lab/cybersec-topic-classification-dataset-filtered
+- Hugging Face: https://huggingface.co/RISys-Lab/CyberSec-Text-Classification-ModernBert-Base
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Paper RedSage (OpenReview, ICLR 2026): https://openreview.net/forum?id=W4FAenIrQ2
+- Dataset: https://huggingface.co/datasets/RISys-Lab/cybersec-topic-classification-dataset-filtered
+- Organizacion RISys-Lab: https://huggingface.co/RISys-Lab
+- Paper (OpenReview): https://openreview.net/forum?id=W4FAenIrQ2
+- Project page RedSage: https://risys-lab.github.io/RedSage/

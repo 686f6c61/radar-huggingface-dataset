@@ -2,96 +2,89 @@
 
 ## Resumen
 
-kecil-sean2-malay es un modelo de síntesis de voz (TTS) de un solo hablante para bahasa melayu (malayo), publicado por el usuario Suarify bajo el paraguas del proyecto KecilTTS. Se distribuye en formato ONNX a 24 kHz y está pensado para generar audio conversacional en malayo a partir de texto, con un front-end propio que incluye G2P (grafema a fonema) malayo, normalizador de texto y léxicos. El modelo se presenta como un "student" destilado de un "teacher" propietario, con un tamaño muy reducido: 34,8 MB en fp32 y 8,5 MB en int8.
+kecil-sean2-malay es un modelo de síntesis de voz (text-to-speech) en formato ONNX desarrollado por Suarify, orientado a la generación de voz de un único hablante en bahasa melayu (malayo). El modelo forma parte del proyecto KecilTTS y produce audio mono a 24 kHz a partir de texto en malayo, incluyendo un front-end propio con G2P (grafema a fonema) para malayo, normalizador de texto y léxicos.
 
-El modelo resuelve el caso concreto de generar voz sintética en malayo para asistentes y servicios de atención, con un sesgo claro hacia frases conversacionales y de mostrador de servicio. Su relevancia radica en que es un TTS de huella mínima (34,8 MB) que puede ejecutarse en CPU con onnxruntime, lo que lo hace apto para despliegues ligeros o embebidos. No obstante, la información pública es muy escasa: el repositorio ocupa 0,0 GB, no declara pipeline, licencia ni idiomas en los metadatos, y no hay descargas ni likes.
+Con un peso de 34,8 MB en fp32 (8,5 MB en int8), es un modelo muy ligero pensado para despliegue en entornos con recursos limitados, como servicios de atención al cliente, sistemas de respuesta por voz o aplicaciones embebidas. Su relevancia radica en cubrir el malayo, un idioma con menos recursos que el inglés o el español, con métricas publicadas de error de carácter (CER) en distintos escenarios.
 
-La model card es la única fuente técnica disponible y en ella se detallan métricas de error de caracteres (CER) por categoría, el nivel de salida y las limitaciones conocidas. No se especifican arquitectura interna, número de parámetros ni datos de entrenamiento más allá de la mención al teacher y al proceso de destilación.
+La información disponible es escasa: no se detalla la arquitectura interna, el número de parámetros, la licencia exacta ni los datos de entrenamiento. Las métricas publicadas en la model card se centran en la calidad de la síntesis por tipo de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS tipo student destilado, exportado a ONNX) |
+| Arquitectura | no disponible (modelo ONNX de TTS, KecilTTS) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | fp32 (model.onnx, 34,8 MB) e int8 (model_int8.onnx, 8,5 MB) |
-| Idiomas soportados | bahasa melayu (malayo); ingles y code-switching con rendimiento degradado |
-| Licencia | no disponible (la model card remite a comprobar las licencias del checkpoint base y del teacher; permiso de voz solo para la voz del propietario) |
+| Idiomas soportados | Bahasa melayu (malayo); mal rendimiento en inglés y code-switching |
+| Licencia | no disponible (sujeto a los términos del repositorio) |
 | Formato de pesos | ONNX (model.onnx, model_int8.onnx) |
-| Frecuencia de muestreo | 24 kHz, mono, float32 |
-| Tamano del repositorio | 0,0 GB (según metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo (tipo de encoder, decoder o vocoder). La model card indica que se trata de un modelo "student" destilado de un "teacher" y que esta release carece de etapa de vocoder GAN, lo que se atribuye a una "textura robótica" en algunas palabras. El front-end incluye G2P malayo, normalizador y léxicos, empaquetados en el directorio `kecil_tts/`. El archivo `manifest.json` contiene la procedencia (teacher, filas, pasos, selección de checkpoint), pero esos datos no se reproducen en la información disponible.
+La model card no describe la arquitectura interna del modelo (no se especifica si es un transformer, un modelo acústico tipo VITS, un vocoder neuronal o una combinación). Se indica que el paquete incluye un front-end (`kecil_tts/`) con G2P para malayo, normalizador de texto, léxicos y runtime, y que el grafo ONNX incorpora una ganancia fija de x1,35 (+2,61 dB), lo que sitúa la salida en torno a -36,9 dBFS RMS / -37,2 LUFS.
 
-El grafo incorpora una ganancia fija de x1,35 (+2,61 dB), de modo que la salida queda en torno a -36,9 dBFS RMS y -37,2 LUFS, unos 16 dB por debajo del teacher de entrenamiento de forma deliberada. No se documentan número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el hablante utilizado ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas más allá de la integración de la normalización de ganancia en el propio grafo.
 
 ## Capacidades
 
-- Síntesis de voz (TTS) de un solo hablante en bahasa melayu a 24 kHz.
-- Generación de audio conversacional en malayo con CER de 0,055 en frases conversacionales.
-- Lectura de números con CER de 0,096, equivalente al teacher.
-- Frases cortas de mostrador de servicio con buena calidad.
-- Front-end integrado: G2P malayo, normalizador de texto y léxicos.
-- Ejecución en CPU mediante onnxruntime con hilos configurables (`threads=2` en el ejemplo).
-- Salida normalizada en ganancia dentro del grafo, sin clipping a x1,35.
+- Síntesis de voz (text-to-speech) de un único hablante en bahasa melayu a 24 kHz, salida mono float32.
+- Front-end de G2P para malayo, normalizador de texto y léxicos incluidos en el paquete.
+- Buena calidad en conversación en malayo (CER 0,055) y en números (CER 0,096).
+- Rendimiento aceptable en líneas cortas de servicio al cliente.
+- Ejecución mediante ONNX Runtime con control de hilos (`threads=2` en el ejemplo).
 - No se documenta soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- Soporte multilingüe limitado: el inglés y los préstamos léxicos obtienen CER 0,202, y las frases con code-switching CER 0,325.
 
 ## Casos de uso
 
-- Asistentes de voz para atención al cliente en malayo: el modelo está entrenado y evaluado específicamente en frases conversacionales de mostrador de servicio (CER 0,055), por lo que encaja en respuestas cortas de un turno.
-- Anuncios y avisos en aeropuertos o estaciones: la model card incluye como ejemplo una frase de salida de vuelo con hora y fecha, y el modelo mantiene CER 0,096 en números, adecuado para este tipo de locuciones.
-- Sistemas de megafonía o avisos pregrabados en malayo: al ser un ONNX de 34,8 MB ejecutable en CPU, puede integrarse en dispositivos de bajo consumo sin GPU.
-- Pruebas de concepto y prototipos de TTS en malayo: el tamaño reducido y el CLI `infer.py` permiten generar audio en minutos sin infraestructura pesada.
-- Generación de audio para aplicaciones educativas o de accesibilidad en malayo: útil para leer contenido textual corto, siempre que no incluya nombres raros, marcas o números largos.
-- Evaluación comparativa de destilación TTS: el par student/teacher y las métricas CER por categoría permiten estudiar la degradación de un modelo destilado frente a su profesor en condiciones controladas.
+- Atención al cliente telefónica automatizada: el modelo puede generar respuestas habladas en malayo para líneas cortas de servicio, donde la model card indica buen rendimiento, integrándose en un sistema de IVR con ONNX Runtime.
+- Anuncios y avisos de transporte: la model card incluye como ejemplo la lectura de horarios de vuelo ("Penergangan berlepas..."), lo que lo hace adecuado para locuciones de aeropuertos, estaciones o megafonía con números y horas.
+- Asistentes de voz embebidos: con 34,8 MB en fp32 y 8,5 MB en int8, puede desplegarse en dispositivos con poca memoria, como Raspberry Pi o sistemas Android locales.
+- Sistemas de accesibilidad: lectura en voz alta de texto en malayo para aplicaciones de lectura de pantalla o notificaciones, aprovechando el normalizador de texto incluido.
+- Mensajes de confirmación en comercio electrónico: generación de confirmaciones de pedido o recordatorios con números (CER 0,096 en números) para llamadas o mensajes de voz.
+- Prototipado de interfaces conversacionales: el CLI `infer.py` y la API Python permiten generar muestras WAV rápidamente para evaluar la calidad antes de integrar el modelo en producción.
+- Contenido educativo en malayo: narración de textos breves o ejercicios, siempre que se evite el code-switching con inglés, donde el modelo rinde peor.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de error de caracteres (CER) por categoría, comparadas con el teacher. No se aportan MMLU, HumanEval ni GSM8K por tratarse de un modelo TTS.
+Los únicos datos publicados en la model card son métricas de error de carácter (CER) por tipo de texto:
 
-| Categoria | CER del modelo | CER del teacher | Ratio |
-|---|---|---|---|
-| Conversacional BM | 0,055 | no disponible | no disponible |
-| Números | 0,096 | igual al teacher (valor no disponible) | ~1x |
-| Inglés / préstamos | 0,202 | no disponible | 4,4x teacher |
-| Code-switching | 0,325 | no disponible | 4,5x teacher |
+| Escenario | CER |
+|---|---|
+| Conversación en bahasa melayu | 0,055 |
+| Números | 0,096 |
+| Inglés / préstamos léxicos | 0,202 |
+| Frases con code-switching | 0,325 |
 
-Nivel de salida: -36,9 dBFS RMS / -37,2 LUFS, con ganancia fija de x1,35 (+2,61 dB) integrada en el grafo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para CPU con onnxruntime.
-- Tamaño en disco: 34,8 MB (fp32) y 8,5 MB (int8).
-- GPU recomendadas: no se documentan; al ser un ONNX de 34,8 MB, cualquier GPU consumer podría ejecutarlo, pero no hay datos de rendimiento en GPU.
-- Cabe en cualquier GPU consumer y en CPU de gama baja; el ejemplo usa `threads=2`.
-- Opciones de despliegue: onnxruntime (Python), con dependencias `onnxruntime`, `numpy` y `soundfile`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: muy baja; el modelo fp32 ocupa 34,8 MB y el int8 8,5 MB, por lo que cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con ONNX Runtime. Cualquier GPU con soporte ONNX Runtime (RTX 4090, A100, H100) puede ejecutarlo, aunque el cuello de botella será el front-end G2P y el runtime, no el modelo.
+- Cabe en GPU consumer: sí, en cualquier modelo, e incluso en CPU y dispositivos embebidos.
+- Opciones de despliegue: ONNX Runtime (con configuración de hilos), CLI `infer.py` y API Python `KecilTTS`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo TTS ONNX.
+- Latencia y throughput: no disponibles. El ejemplo usa `threads=2`, lo que sugiere ejecución en CPU con paralelismo limitado.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los TTS multilingües open source habituales (por ejemplo, familias tipo VITS o Piper) no se mencionan en la model card ni se aportan métricas cruzadas, por lo que la comparación cuantitativa no está disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| kecil-sean2-malay | no disponible | no aplica | no disponible | ONNX | Hugging Face (Suarify) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no menciona alternativas de TTS en malayo ni ofrece comparaciones con otros sistemas. Por tanto, la comparativa se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy degradado en inglés y préstamos (CER 0,202, 4,4x el teacher) y en code-switching (CER 0,325, 4,5x el teacher).
-- Debilidad con nombres raros, marcas y números largos.
-- Textura robótica en algunas palabras por ausencia de etapa de vocoder GAN en esta release.
-- Nivel de salida deliberadamente bajo (-36,9 dBFS RMS); requiere aplicar ganancia aguas abajo.
-- La variante int8 (8,5 MB) no está probada como equivalente a fp32.
-- Licencia no declarada en los metadatos; la model card solo cubre el permiso de la voz del propietario y remite a comprobar las licencias del checkpoint base y del teacher antes de redistribuir más allá del uso interno.
-- Sin descargas ni likes en el momento de la consulta; sin pipeline declarado en Hugging Face.
-- No hay información sobre sesgos, alucinación (no aplica directamente a TTS) ni restricciones comerciales explícitas.
+- Rendimiento deficiente en inglés y préstamos léxicos (CER 0,202) y especialmente en frases con code-switching (CER 0,325).
+- Dificultades con nombres raros, marcas y números largos, según la propia model card.
+- Textura robótica en algunas palabras.
+- La cuantización int8 (8,5 MB) no está probada como equivalente en calidad a fp32; la model card recomienda fp32.
+- La salida tiene un nivel bajo (-36,9 dBFS RMS / -37,2 LUFS) por la ganancia fija x1,35 del grafo; puede requerir ganancia adicional aguas abajo.
+- Licencia no disponible explícitamente; la model card remite a los términos del repositorio y restringe el uso a aplicaciones legítimas de voz, prohibiendo suplantación o fraude.
+- Riesgo de uso indebido para clonación de voz o fraude, aunque el modelo es de un único hablante.
+- No se documentan sesgos conocidos ni limitaciones de contexto (no aplica a un modelo TTS).
+- Para producción, conviene validar la calidad en el dominio concreto (nombres propios, números largos) y considerar la ganancia de salida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Suarify/kecil-sean2-malay
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

@@ -2,111 +2,111 @@
 
 ## Resumen
 
-UniFace-weights es un repositorio espejo (mirror) de los pesos del proyecto UniFace, una librería de código abierto desarrollada por el usuario yakhyo que agrupa 67 modelos ONNX dedicados al análisis facial integral. El repositorio no contiene un modelo de lenguaje ni una red neuronal única, sino una colección de pesos especializados que cubren siete tareas distintas de visión por computador sobre rostros: detección facial, reconocimiento, landmarks faciales, segmentación (face parsing), estimación de mirada, estimación de pose de cabeza y anti-spoofing.
+UniFace weights es un repositorio espejo de pesos preentrenados en formato ONNX para la librería UniFace, un conjunto de herramientas de visión por computador centrado en el análisis facial. Lo mantiene el desarrollador yakhyo y agrupa 70 ficheros de modelos que cubren tareas como detección de rostros, reconocimiento facial, landmarks faciales, segmentación de piel y rasgos, estimación de mirada, estimación de pose de cabeza y detección de ataques de presentación (anti-spoofing).
 
-La relevancia de este repositorio radica en su función de agregador y espejo de pesos procedentes de múltiples proyectos upstream (InsightFace, MediaPipe, AdaFace, EdgeFace, MODNet, entre otros), normalizados bajo una nomenclatura interna y verificados por SHA256 en la descarga. La librería UniFace descarga primero desde GitHub Releases y recurre a este repositorio de Hugging Face como fallback cuando GitHub no está accesible, sin requerir token de autenticación.
+No es un modelo generativo ni un LLM: es una colección de redes convolucionales y arquitecturas ligeras especializadas, cada una procedente de un proyecto upstream distinto (RetinaFace, SCRFD, ArcFace, AdaFace, EdgeFace, PIPNet, MODNet, MiniFASNet, MobileGaze, entre otros). El repositorio actúa como respaldo de descarga para la librería UniFace, que primero intenta bajar los pesos desde GitHub Releases y recurre a Hugging Face cuando GitHub no está accesible, verificando la integridad con SHA256.
 
-Es importante subrayar que este repositorio no es un modelo generativo ni un LLM: no tiene parámetros totales únicos, ni longitud de contexto, ni capacidades de generación de texto. Se trata de un conjunto de artefactos de inferencia para pipelines de visión artificial. El tamaño del repositorio es de 3,7 GB y la licencia es mixta por modelo (mixed-per-model), con componentes permisivos, copyleft y de solo investigación no comercial.
+Su relevancia radica en que centraliza en un único lugar un ecosistema fragmentado de modelos faciales en ONNX, con trazabilidad de licencias por fichero. Esa trazabilidad es crítica porque las licencias son heterogéneas: algunas permiten uso comercial (MIT, Apache-2.0, BSD-3-Clause) y otras están restringidas a investigación no comercial (InsightFace, SCRFD, SegFormer sobre CelebAMask-HQ). El repositorio ocupa 4,2 GB y no requiere token de Hugging Face para su descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Coleccion heterogenea de redes CNN (RetinaFace, SCRFD, ArcFace, AdaFace, EdgeFace, MobileGaze, BiSeNet, MODNet, MiniFASNet, YOLOv5-Face, entre otras) |
-| Parametros totales | no disponible (67 modelos independientes; el tamano varia por modelo) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelos de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | mixed-per-model (permisiva MIT/Apache-2.0/BSD-3-Clause, GPL-3.0 y non-commercial research only segun el modelo) |
-| Formato de pesos | ONNX (67 archivos, principalmente ONNX) |
+| Arquitectura | Colección de CNN y arquitecturas ligeras especializadas por tarea (RetinaFace, SCRFD, ArcFace, AdaFace, EdgeFace, HyperFace, AuraFace, PIPNet, BiSeNet, SegFormer, MODNet, MiniFASNet, eDifFIQA, MobileGaze, 6DRepNet-style) |
+| Parametros totales | No disponible (70 ficheros independientes; el tamaño varía por modelo, desde variantes MobileNet/EdgeFace XXS hasta ResNet-101) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelos de visión, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No aplica (procesamiento de imagen) |
+| Licencia | Mixta por modelo (`mixed-per-model`); incluye MIT, Apache-2.0, BSD-3-Clause y licencias solo para investigación no comercial |
+| Formato de pesos | ONNX (70 ficheros, principalmente ONNX) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia: es un contenedor de pesos de terceros. Cada familia de modelos tiene su propia arquitectura y su propio régimen de entrenamiento, documentado en el proyecto upstream correspondiente. Entre las familias incluidas figuran detectores faciales como RetinaFace (variantes MobileNet-0.25, MobileNet-0.50, MobileNet v1/v2, ResNet-18/34/50), CenterFace, BlazeFace y SCRFD (10G y 500M); reconocedores como ArcFace (MobileNet y ResNet), AdaFace (IR-18, IR-50, IR-101), HyperFace IR-50, AuraFace R100 y EdgeFace (XXS, XS gamma 0.6, S gamma 0.5, Base); modelos de landmarks como PIPNet (ResNet-18 con 68 y 98 puntos) y el modelo de 106 puntos de InsightFace; segmentación facial con BiSeNet (ResNet-18/34) y matting con MODNet (photographic y webcam); estimación de mirada con MobileGaze (ResNet-18/34/50, MobileNetV2, MobileOne-S0); estimación de pose de cabeza estilo 6DRepNet (ResNet-18/34/50, MobileNetV2, MobileNetV3 small/large); anti-spoofing con MiniFASNet v1se y v2; y evaluación de calidad de imagen facial con eDifFIQA (t, s, m, l).
+El repositorio no define una arquitectura única, sino que reúne pesos de múltiples familias de modelos de visión. Para detección de rostros incluye RetinaFace (variantes MobileNet 0.25/0.5, MobileNet v1/v2, ResNet-18/34/50), CenterFace, BlazeFace y SCRFD (500M, 2.5G y 10G con keypoints). Para reconocimiento facial incluye ArcFace (MobileNet y ResNet), AdaFace (IR-18, IR-50, IR-101), HyperFace IR-50, AuraFace R100 y EdgeFace (XXS, XS, S, Base). Para landmarks faciales incorpora PIPNet (ResNet-18 sobre WFLW-98 y 300W/CelebA-68), Face Mesh y Face Landmarker de MediaPipe, y landmarks de 106 puntos de InsightFace.
 
-La innovación técnica del repositorio no reside en el entrenamiento sino en la ingeniería de distribución: nomenclatura interna por clave de modelo (no por nombre de asset original), verificación SHA256 en la descarga, y mecanismo de fallback automático GitHub → Hugging Face. La nomenclatura interna es necesaria porque cinco basenames (`mobilenetv2.onnx`, `mobilenetv3_small.onnx`, `mobilenetv3_large.onnx`, `resnet18.onnx`, `resnet34.onnx`) aparecen en dos repositorios fuente distintos con pesos diferentes, de modo que un espejo keyed por nombre original no podría albergar los 67 modelos.
+El resto de tareas se cubre con FaceAttribNet (atributos faciales, de Qualcomm AI Hub Models), segmentación facial con BiSeNet (ResNet-18/34) y SegFormer sobre CelebAMask-HQ, matting con MODNet (variantes photographic y webcam), anti-spoofing con MiniFASNet (v1se y v2), evaluación de calidad de imagen facial con eDifFIQA (T/S/M/L), estimación de mirada con MobileGaze (ResNet-18/34/50, MobileNetV2, MobileOne-S0) y estimación de pose de cabeza con modelos estilo 6DRepNet (ResNet-18/34/50, MobileNetV2, MobileNetV3 small/large).
+
+No se dispone de información sobre los datasets de entrenamiento concretos, el número de tokens o muestras, ni sobre procesos de ajuste fino o alineación. La model card solo menciona que SCRFD se entrenó sobre WIDER FACE y que la segmentación SegFormer se entrenó sobre CelebAMask-HQ, ambos datasets restringidos a investigación no comercial. Los ficheros se nombran según la clave interna de UniFace y no según el nombre original del asset, porque cinco basenames (`mobilenetv2.onnx`, `mobilenetv3_small.onnx`, `mobilenetv3_large.onnx`, `resnet18.onnx`, `resnet34.onnx`) aparecen en dos repositorios fuente distintos con pesos diferentes.
 
 ## Capacidades
 
-- Deteccion facial en imagenes: RetinaFace, CenterFace, BlazeFace y SCRFD (10G y 500M).
-- Reconocimiento facial (embedding e identidad): ArcFace, AdaFace, HyperFace, AuraFace y EdgeFace.
-- Deteccion de landmarks faciales: PIPNet con 68 y 98 puntos, y modelo de 106 puntos de InsightFace.
-- Segmentacion facial (face parsing): BiSeNet ResNet-18/34.
-- Matting de retrato: MODNet en variantes photographic y webcam.
-- Estimacion de mirada (gaze estimation): MobileGaze con backbones ResNet y MobileNet.
-- Estimacion de pose de cabeza: modelos estilo 6DRepNet con backbones ResNet y MobileNet.
-- Anti-spoofing / deteccion de vida: MiniFASNet v1se y v2.
-- Evaluacion de calidad de imagen facial: eDifFIQA en cuatro tamanos (t, s, m, l).
-- Atributos faciales: FaceAttribNet (procedente de Qualcomm AI Hub).
-- Deteccion facial adicional: YOLOv5-Face (n, s, m).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: no es un modelo de lenguaje.
+- Detección de rostros en imagen, con variantes que incluyen keypoints faciales (SCRFD con `kps`, RetinaFace, CenterFace, BlazeFace).
+- Reconocimiento e identificación facial mediante embeddings (ArcFace, AdaFace, EdgeFace, HyperFace, AuraFace).
+- Extracción de landmarks faciales: 68 puntos (PIPNet sobre 300W/CelebA), 98 puntos (PIPNet sobre WFLW) y 106 puntos (InsightFace), además de Face Mesh y Face Landmarker de MediaPipe.
+- Segmentación facial: parsing de regiones (piel, ojos, cejas, labios, pelo, etc.) con BiSeNet y SegFormer; matting de primer plano con MODNet.
+- Estimación de mirada (gaze estimation) con MobileGaze.
+- Estimación de pose de cabeza (pitch, yaw, roll) con modelos estilo 6DRepNet.
+- Anti-spoofing / detección de ataques de presentación con MiniFASNet.
+- Evaluación de calidad de imagen facial (FIQA) con eDifFIQA.
+- Clasificación de atributos faciales (edad, género) con FaceAttribNet y el modelo `age_gender` de InsightFace.
+- Distribución en ONNX, lo que permite inferencia en CPU, GPU y aceleradores compatibles con ONNX Runtime.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje; no es un modelo conversacional.
 
 ## Casos de uso
 
-- Verificacion de identidad en onboarding digital: combinando un detector (RetinaFace o SCRFD) con un reconocedor (ArcFace o EdgeFace) y un modulo de anti-spoofing (MiniFASNet) se puede construir un pipeline de KYC que detecte el rostro, extraiga el embedding y compruebe que se trata de una persona real, todo con pesos ONNX ejecutables en CPU o GPU.
-- Control de acceso fisico: un detector ligero (BlazeFace o SCRFD-500M) junto con un reconocedor EdgeFace o AdaFace permite autenticacion facial en tiempo real en dispositivos de borde, dado el reducido coste computacional de las variantes MobileNet.
-- Analisis de atencion y comportamiento en video: MobileGaze y los modelos de pose de cabeza permiten estimar hacia donde mira un usuario, util en estudios de UX, conduccion o vigilancia de fatiga.
-- Edicion y retoque fotografico: BiSeNet (face parsing) y MODNet (matting) permiten segmentar regiones faciales y recortar el retrato con precision para herramientas de edicion, filtros o generacion de avatares.
-- Animacion de avatares y motion capture facial: los landmarks de PIPNet (68/98 puntos) y el modelo de 106 puntos permiten transferir expresiones faciales a un avatar o a un rig 3D.
-- Moderacion de contenido y deteccion de deepfakes: el modulo de anti-spoofing (MiniFASNet) y la evaluacion de calidad (eDifFIQA) ayudan a filtrar imagenes sinteticas o de baja calidad en pipelines de moderacion.
-- Analisis demografico agregado: el modelo Age/Gender de InsightFace permite estimar edad y genero (con las restricciones de licencia no comercial indicadas mas abajo).
+- Control de acceso y verificación de identidad: combinando un detector (SCRFD o RetinaFace) con un modelo de reconocimiento (ArcFace, AdaFace o EdgeFace) se obtiene un pipeline de verificación 1:1 o identificación 1:N. La disponibilidad de variantes ligeras (EdgeFace XXS, MobileNet) permite despliegue en dispositivos de borde.
+- Análisis de atención y comportamiento en aplicaciones de conducción o UX: los modelos MobileGaze y 6DRepNet permiten estimar hacia dónde mira el usuario y la orientación de su cabeza en tiempo real, útil para sistemas de monitorización de fatiga o estudios de atención.
+- Detección de fraude en procesos de onboarding KYC: MiniFASNet permite detectar ataques de presentación (fotos impresas, pantallas, máscaras) antes de ejecutar el reconocimiento facial, reduciendo el riesgo de suplantación.
+- Edición y retoque de imagen o vídeo: MODNet (matting) y BiSeNet (parsing) permiten separar el rostro del fondo y segmentar regiones faciales para aplicar efectos, filtros o reemplazos de fondo en aplicaciones de fotografía.
+- Anonimización y privacidad en vídeo: el detector de rostros y el parsing permiten localizar y desenfocar o pixelar caras y regiones identificativas en grabaciones, cumpliendo requisitos de privacidad.
+- Evaluación de calidad de imagen en pipelines de captura: eDifFIQA permite puntuar la calidad de una imagen facial antes de aceptarla en un sistema de registro o verificación, descartando capturas borrosas o mal iluminadas.
+- Investigación en visión por computador: el repositorio sirve como banco de pesos ONNX listos para usar en experimentos de detección, reconocimiento, landmarks y análisis facial, con la ventaja de estar verificado por SHA256 y disponible como respaldo de GitHub.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, latencia ni comparativas numéricas para ninguno de los 70 modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; al tratarse de 67 modelos ONNX independientes, cada uno tiene su propio perfil de memoria. Las variantes MobileNet/EdgeFace XXS son aptas para CPU y dispositivos de borde; las variantes ResNet-50/101 y AuraFace R100 requieren GPU para inferencia en tiempo real.
-- GPU recomendadas: no especificadas por el autor. Por tamano de backbone, las variantes ResNet-18/34 caben en GPUs consumer (GTX 1660, RTX 3060, RTX 4090); las variantes ResNet-50/101 y AuraFace R100 se benefician de A100/H100 en escenarios de alto throughput.
-- Cabe en GPU consumer: si, las variantes ligeras (MobileNet, EdgeFace XXS/XS, BlazeFace, SCRFD-500M) caben holgadamente; las variantes pesadas requieren al menos una GPU con varios GB de VRAM, aunque el autor no publica cifras exactas.
-- Opciones de despliegue: ONNX Runtime (formato nativo), y por extension cualquier runtime compatible con ONNX (TensorRT, OpenVINO, DirectML). La libreria UniFace gestiona la descarga y verificacion automatica de pesos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma agregada. Al tratarse de modelos ONNX independientes, el consumo depende del modelo concreto: las variantes MobileNet/EdgeFace XXS pueden ejecutarse en CPU con poca memoria, mientras que las variantes ResNet-101 (AdaFace, ArcFace, AuraFace R100) requieren más recursos.
+- GPU recomendadas: no se especifican. Los modelos ONNX son compatibles con ONNX Runtime en CPU y GPU; las variantes ligeras están pensadas para dispositivos de borde y las variantes ResNet-50/101 para GPU de escritorio o servidor.
+- Cabe en GPU de consumo: sí, las variantes ligeras (MobileNet, EdgeFace XXS/XS, MiniFASNet, MODNet) caben sin problema en GPU de consumo e incluso en CPU; las variantes ResNet-50/101 requieren más memoria pero siguen siendo manejables en GPU de consumo modernas.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, TensorRT, DirectML), integración directa a través de la librería UniFace, y cualquier runtime compatible con ONNX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo / proyecto | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo / colección | Tipo | Tareas cubiertas | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UniFace-weights (este repo) | Coleccion de 67 modelos ONNX de vision facial | no disponible (variable) | no aplica | Mixta por modelo | Hugging Face + GitHub Releases |
-| InsightFace model zoo | Coleccion de modelos de reconocimiento y deteccion facial | variable | no aplica | Non-commercial research only | GitHub + descarga automatica |
-| MediaPipe Face Mesh / BlazeFace | Modelos de deteccion y malla facial | variable (ligeros) | no aplica | Apache-2.0 | Google AI Edge |
-| DeepFace (libreria) | Wrapper de multiples modelos de reconocimiento facial | variable | no aplica | MIT (libreria) | PyPI |
+| UniFace weights (este repo) | Colección de 70 modelos ONNX | Detección, reconocimiento, landmarks, parsing, matting, gaze, head pose, anti-spoofing, FIQA, atributos | ONNX | Mixta por modelo (MIT, Apache-2.0, BSD-3-Clause, solo investigación) | Hugging Face (espejo) y GitHub Releases |
+| InsightFace model zoo | Colección de modelos | Detección, reconocimiento, landmarks, atributos | ONNX y otros | Código MIT, pesos solo investigación no comercial | GitHub y descarga automática |
+| MediaPipe Face (Google) | Colección de soluciones | Detección, Face Mesh, Face Landmarker | TFLite / ONNX (vía conversión) | Apache-2.0 | Google AI Edge |
+| DeepFace (librería) | Framework que envuelve múltiples modelos | Detección, reconocimiento, atributos, emoción | Varios backends | MIT (librería); licencias variables por modelo | GitHub / PyPI |
 
-La comparativa es aproximada: UniFace se distingue por agregar en un unico repositorio pesos de multiples familias (deteccion, reconocimiento, landmarks, parsing, gaze, pose, anti-spoofing) con verificacion SHA256 y fallback automatico, mientras que InsightFace se centra en deteccion y reconocimiento, y MediaPipe en malla facial y deteccion ligera. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La ventaja diferencial de UniFace weights frente a InsightFace es la trazabilidad explícita de licencias por fichero y la mezcla de familias bajo una misma interfaz. Frente a MediaPipe, cubre más tareas (anti-spoofing, gaze, FIQA) pero no ofrece la misma integración móvil de primera parte. Frente a DeepFace, no es un framework de alto nivel sino un repositorio de pesos para una librería concreta.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; cualquier uso conversacional es inviable.
-- Licencia mixta: los pesos de ArcFace, SCRFD, Age/Gender y 106-point landmarks proceden de InsightFace y son de solo investigacion no comercial; no deben usarse en productos comerciales.
-- Componentes GPL-3.0: YOLOv5-Face y XSeg derivan de proyectos GPL-3.0, lo que impone obligaciones de distribucion sobre obras derivadas; la aplicabilidad de GPL a pesos de modelos es un tema juridico no resuelto.
-- Riesgo de sesgo: los modelos de reconocimiento facial y de atributos (edad/genero) pueden presentar sesgos demograficos segun los datos de entrenamiento upstream, no documentados en este repositorio.
-- Alucinacion: no aplica en el sentido linguistico, pero los modelos de estimacion (gaze, pose, edad) pueden producir predicciones erroneas con oclusiones, iluminacion adversa o rostros no frontales.
-- Restricciones de contexto e idioma: no aplica; son modelos de vision.
-- El repositorio es un espejo, no la fuente primaria: la disponibilidad y actualizacion dependen del proyecto UniFace en GitHub.
-- Los nombres de archivo no coinciden con los assets originales; los usuarios deben consultar la tabla de licencias del README antes de usar cualquier peso en produccion.
+- Licencias heterogéneas: la librería UniFace es MIT, pero los pesos no. Cuatro modelos de InsightFace (`arcface_mnet`, `arcface_resnet`, `age_gender`, `2d_106`) y tres de SCRFD (`scrfd_500m_kps`, `scrfd_2.5g_kps`, `scrfd_10g_kps`) están restringidos a investigación no comercial. La segmentación SegFormer sobre CelebAMask-HQ también está restringida a investigación no comercial. Revisar la tabla de licencias antes de usar cualquier peso en un producto.
+- No es un modelo generativo ni de lenguaje: no tiene capacidades de razonamiento, tool calling ni conversación. No debe evaluarse con benchmarks de LLM.
+- Riesgo de sesgo: los modelos de reconocimiento y atributos faciales pueden presentar sesgos demográficos según los datasets de entrenamiento (no documentados en la model card). Especial precaución con `age_gender` y modelos de reconocimiento en aplicaciones de decisión automatizada.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero sí existe riesgo de falsos positivos y falsos negativos en detección, reconocimiento y anti-spoofing, especialmente con condiciones de iluminación, oclusión o baja resolución.
+- Dependencia de la librería UniFace: los ficheros se nombran por la clave interna de UniFace, no por el nombre original del asset. Usarlos fuera de la librería requiere mapear manualmente los nombres.
+- Repositorio espejo: la fuente primaria es GitHub Releases; este repositorio es un respaldo. La versión de los pesos puede quedar desincronizada si el upstream se actualiza sin actualizar el espejo.
+- Sin datos de rendimiento: no hay benchmarks publicados, por lo que la selección entre variantes debe hacerse por pruebas propias.
+- Restricciones de uso comercial: además de las licencias no comerciales, el uso de reconocimiento facial en espacios públicos o en decisiones automatizadas está sujeto a regulación (RGPD, AI Act) que debe evaluarse independientemente de la licencia del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/yakhyo/uniface-weights
-- Proyecto UniFace en GitHub: https://github.com/yakhyo/uniface
-- Tabla de licencias del README: https://huggingface.co/yakhyo/uniface-weights/blob/main/README.md#licenses
-- RetinaFace PyTorch (yakhyo): https://github.com/yakhyo/retinaface-pytorch
+- Repositorio en Hugging Face: https://huggingface.co/yakhyo/uniface-weights
+- Librería UniFace: https://github.com/yakhyo/uniface
+- RetinaFace PyTorch: https://github.com/yakhyo/retinaface-pytorch
 - CenterFace: https://github.com/Star-Clouds/CenterFace
-- MediaPipe Face Mesh ONNX (yakhyo): https://github.com/yakhyo/mediapipe-face-mesh-onnx
+- MediaPipe Face Mesh ONNX: https://github.com/yakhyo/mediapipe-face-mesh-onnx
 - AdaFace: https://github.com/mk-minchul/AdaFace
-- HyperFace ONNX (yakhyo): https://github.com/yakhyo/hyperface-onnx
-- AuraFace v1 (fal): https://huggingface.co/fal/AuraFace-v1
-- AuraFace ONNX (yakhyo): https://github.com/yakhyo/auraface-onnx
-- EdgeFace (Idiap): https://github.com/otroshi/edgeface
+- HyperFace ONNX: https://github.com/yakhyo/hyperface-onnx
+- AuraFace ONNX: https://github.com/yakhyo/auraface-onnx
+- EdgeFace: https://github.com/otroshi/edgeface
 - PIPNet: https://github.com/jhb86253817/PIPNet
 - Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models
-- Face Parsing (yakhyo): https://github.com/yakhyo/face-parsing
+- Face Parsing: https://github.com/yakhyo/face-parsing
 - MODNet: https://github.com/ZHKKKe/MODNet
 - Silent-Face-Anti-Spoofing: https://github.com/minivision-ai/Silent-Face-Anti-Spoofing
 - eDifFIQA: https://github.com/LSIbabnikz/eDifFIQA
-- Gaze Estimation (yakhyo): https://github.com/yakhyo/gaze-estimation
-- Head Pose Estimation (yakhyo): https://github.com/yakhyo/head-pose-estimation
+- Gaze Estimation: https://github.com/yakhyo/gaze-estimation
+- Head Pose Estimation: https://github.com/yakhyo/head-pose-estimation
 - InsightFace: https://github.com/deepinsight/insightface
-- YOLOv5-Face: https://github.com/deepcam-cn/yolov5-face
-- DeepFaceLab (XSeg): https://github.com/iperov/DeepFaceLab
+- SCRFD PyTorch: https://github.com/yakhyo/scrfd-pytorch
+- WIDER FACE: http://shuoyang1213.me/WIDERFACE/
+- CelebAMask-HQ: https://github.com/switchablenorms/CelebAMask-HQ

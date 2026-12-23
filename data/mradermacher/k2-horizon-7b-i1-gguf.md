@@ -2,114 +2,104 @@
 
 ## Resumen
 
-K2-Horizon-7B es un modelo de lenguaje denso de tipo decoder-only desarrollado por IFM, presentado como el miembro intermedio de la familia K2-Horizon. Se distribuye bajo licencia Apache-2.0 y su rasgo más distintivo es una ventana de contexto nativa de 524.288 tokens (512K), disponible desde las fases de midtraining. La model card del autor describe la familia como "open-weights" y publica el registro de datos de preentrenamiento y midtraining empleados.
+K2-Horizon-7B-i1-GGUF es la coleccion de cuantizaciones GGUF con calibracion imatrix del modelo K2-Horizon-7B, un modelo denso de aproximadamente 9.000 millones de parametros publicado por IFM (Instituto de Fundamentos de Modelos) y cuantizado por mradermacher. El modelo base esta entrenado sobre los conjuntos de datos IFM/TxT360-v2, IFM/Code-Reasoning, IFM/Math-Reasoning y IFM/Pretrain-Behaviors, lo que indica un enfasis explicito en razonamiento de codigo, matematicas y comportamientos conversacionales.
 
-La ficha que nos ocupa, `mradermacher/K2-Horizon-7B-i1-GGUF`, no es el modelo original, sino una recuantización en formato GGUF realizada por mradermacher a partir de los pesos de `IFM/K2-Horizon-7B`. Incluye cuantizaciones generadas con matriz de importancia (imatrix), lo que mejora la calidad respecto a las cuantizaciones estáticas equivalentes, y cubre un rango que va desde IQ1_S (2,6 GB) hasta Q6_K (7,5 GB).
+La relevancia de este repositorio es practica: ofrece el modelo en formato GGUF en un rango amplio de niveles de cuantizacion (desde IQ1_S de 2,6 GB hasta Q6_K de 7,5 GB), lo que permite ejecutarlo en hardware de consumo y en servidores sin GPU dedicada mediante llama.cpp u Ollama. La licencia Apache 2.0 y su condicion de modelo de pesos abiertos lo hacen apto para uso comercial sin restricciones adicionales conocidas.
 
-Es relevante ahora porque permite ejecutar un modelo de 7B con contexto de 512K en hardware de consumo mediante llama.cpp u Ollama, algo poco habitual en su categoría: la mayoría de los modelos abiertos de 7-8B de referencia se quedan en 32K o 128K tokens de contexto.
+El modelo esta orientado exclusivamente al idioma ingles segun los metadatos del Hub, y no se dispone de informacion publicada sobre su arquitectura interna, longitud de contexto o resultados de benchmarks en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso |
-| Parametros totales | 8.999.178.240 (segun safetensors del modelo base); la familia lo comercializa como "7B" |
+| Arquitectura | Transformer denso (detalle interno no disponible) |
+| Parametros totales | 8.999.178.240 (aproximadamente 9.000 millones) |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 524.288 tokens (512K) nativo desde la fase de midtraining |
-| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Idiomas soportados | ingles (en) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (este repositorio); el modelo base se distribuye en safetensors |
-| Tamano del repositorio | 108,7 GB (suma de todas las cuantizaciones) |
-| Fecha de publicacion | 14 de octubre de 2026 (recuantizacion); modelo base publicado el 3 de septiembre de 2026 |
-| Descargas / likes | 2 descargas, 0 likes |
+| Formato de pesos | GGUF (cuantizado con imatrix); el modelo base en safetensors no forma parte de este repo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe K2-Horizon-7B como un modelo denso decoder-only, sin mezcla de expertos ni arquitecturas hibridas (SSM, Mamba u otras). El tamano real de parametros, 8.999.178.240 segun los tensores en safetensors, queda ligeramente por encima de la etiqueta comercial "7B". No se detalla en el material disponible el numero de capas, cabezas de atencion, dimension oculta ni si se emplea atencion lineal, ventanas deslizantes o decodificacion especulativa.
+K2-Horizon-7B es un modelo denso de aproximadamente 9.000 millones de parametros, segun los metadatos del Hub. La model card del repositorio de cuantizacion no detalla la arquitectura interna (numero de capas, dimensiones de atencion, tipo de normalizacion ni si emplea atencion lineal o decodificacion especulativa), por lo que esos datos deben considerarse no disponibles en la informacion proporcionada.
 
-El autor del modelo publica dos conjuntos de datos asociados al entrenamiento: `IFM/K2-Horizon-Pretrain-Data` e `IFM/K2-Horizon-Midtrain-Data`. La model card menciona que el contexto de 524.288 tokens es nativo "desde las etapas de midtraining en adelante", lo que sugiere una extension progresiva de la ventana durante el entrenamiento. No se especifica el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF, DPO o similares. Tampoco se documentan innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.).
+Los conjuntos de datos declarados para el modelo base son IFM/TxT360-v2, IFM/Code-Reasoning, IFM/Math-Reasoning y IFM/Pretrain-Behaviors. Esta combinacion sugiere un entrenamiento en dos fases: una base de preentrenamiento general (TxT360-v2) y fases especificas de razonamiento en codigo y matematicas, ademas de datos orientados a comportamientos de preentrenamiento. No se especifica el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La unica intervencion tecnica documentada en este repositorio es la cuantizacion con imatrix. La model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, y agradece a @nicoboss el acceso al supercomputador utilizado para generar las cuantizaciones con matriz de importancia a partir del fichero `K2-Horizon-7B.imatrix.gguf`.
+La cuantizacion de este repositorio emplea el metodo i1 de mradermacher con fichero imatrix (importance matrix), que calibra la perdida de precision por capa en funcion de la activacion observada en un corpus de calibracion. El autor indica que las cuantizaciones IQ suelen ofrecer mejor relacion calidad/tamano que las cuantizaciones no-IQ de tamano equivalente, y que Q4_K_M es la opcion recomendada por equilibrio entre velocidad y calidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con la etiqueta `conversational` declarada en el repositorio.
-- Contexto largo: ventana nativa de 524.288 tokens, apta para procesar documentos extensos, repositorios de codigo completos o historiales largos sin truncado.
-- Razonamiento y codigo: la familia declara evaluacion en pruebas de tipo agentic, coding, long-context y reasoning, si bien no se publican cifras.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (la familia menciona evaluacion "agentic", sin detalle).
-- Capacidades multilingues: limitadas al ingles; no se declara soporte de otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
-- Inferencia local: al ser un modelo denso de ~9B cuantizado a GGUF, es ejecutable en CPU y GPU consumer mediante llama.cpp y compatibles.
+- Generacion de texto conversacional en ingles, con soporte de plantillas de chat (el tag conversational aparece en los metadatos).
+- Razonamiento en codigo, respaldado por el conjunto IFM/Code-Reasoning del entrenamiento.
+- Razonamiento matematico, respaldado por el conjunto IFM/Math-Reasoning.
+- Capacidades de razonamiento multi-paso derivadas de los datos de entrenamiento orientados a reasoning.
+- Ejecucion local en CPU y GPU mediante llama.cpp, Ollama y otros runtimes compatibles con GGUF.
+- Compatibilidad con endpoints (tag endpoints_compatible en el Hub).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o modo thinking explicito: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios de codigo completos: con 512K tokens de contexto, el modelo puede ingerir un arbol de fuentes entero en una sola pasada y responder preguntas de arquitectura, dependencias o deuda tecnica sin necesidad de trocear el codigo en fragmentos.
-- Atencion al cliente automatizada: la ventana larga permite mantener conversaciones multi-turno con historial completo y documentacion de producto adjunta, reduciendo la perdida de contexto que obliga a resumir en modelos de 8K o 32K.
-- Revision documental juridica o financiera: procesamiento de contratos, informes anuales o expedientes extensos en una unica invocacion, con extraccion de clausulas y resumenes estructurados.
-- Generacion de codigo en produccion: integrable en pipelines de CI/CD mediante llama.cpp o bindings de Python para tareas de revision de diffs, generacion de tests o explicacion de errores.
-- Despliegue local en estaciones de trabajo: las cuantizaciones IQ2/IQ3 (3-5 GB) y Q4_K_M (5,7 GB) permiten ejecutar el modelo en portatiles y equipos sin GPU dedicada, con degradacion de calidad controlada.
-- Asistentes RAG sobre bases de conocimiento internas: el contexto de 512K admite concatenar recuperaciones de multiples documentos sin recortes agresivos, mejorando la fidelidad de las respuestas.
-- Procesamiento por lotes en servidores modestos: un unico modelo denso de ~9B cuantizado permite servir tareas de clasificacion, resumen y extraccion sin necesidad de infraestructura multi-GPU.
+- Asistente de codigo en local: el modelo puede integrarse en un IDE o en un flujo de revision de codigo ejecutandose en una estacion de trabajo con GPU de consumo, usando la cuantizacion Q4_K_M (5,7 GB) para mantener latencia baja y calidad cercana al modelo original.
+- Generacion de codigo en pipelines de CI/CD: con la cuantizacion Q5_K_M o Q6_K en un servidor con GPU, puede emplearse para generar tests, documentacion o parches automaticos en tareas de integracion continua, aprovechando el entrenamiento en Code-Reasoning.
+- Tutoria o resolucion de problemas matematicos en ingles: el modelo esta entrenado con Math-Reasoning, por lo que es adecuado para explicar pasos intermedios en problemas de algebra, calculo o estadistica en entornos educativos.
+- Despliegue en portatiles o equipos sin GPU dedicada: las cuantizaciones IQ2_M (3,6 GB) o IQ3_M (4,5 GB) permiten ejecutar el modelo en CPU con llama.cpp u Ollama, util para prototipado y pruebas de concepto.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 25 niveles de cuantizacion mas el fichero imatrix, lo que permite medir empiricamente el impacto de la cuantizacion en perplejidad y calidad de respuesta para un caso de uso concreto.
+- Generacion de texto en ingles para tareas de analisis o resumen: con la cuantizacion Q6_K (7,5 GB) en una GPU de 12-16 GB se obtiene una calidad practicamente equivalente a la del modelo sin cuantizar.
+- Base para fine-tuning ligero o destilacion: al estar bajo licencia Apache 2.0 y en formato GGUF, puede servir como referencia para experimentos de evaluacion, aunque para fine-tuning conviene partir del modelo base IFM/K2-Horizon-7B en safetensors.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. La documentacion de la familia K2-Horizon afirma que el modelo ha sido "evaluado en benchmarks de tipo agentic, coding, long-context y reasoning", pero no se adjuntan cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba, ni en la model card del modelo base ni en la de esta recuantizacion.
-
-| Benchmark | K2-Horizon-7B | Alternativas comparables |
-|---|---|---|
-| MMLU | no disponible | no disponible en esta ficha |
-| HumanEval | no disponible | no disponible en esta ficha |
-| GSM8K | no disponible | no disponible en esta ficha |
-| Long-context | no disponible | no disponible en esta ficha |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de cuantizacion no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes, ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (solo pesos, sin cache KV ni overhead del runtime):
-  - IQ1_S: 2,6 GB | IQ1_M: 2,8 GB | IQ2_XXS: 3,0 GB | IQ2_XS: 3,2 GB | IQ2_S: 3,4 GB | IQ2_M: 3,6 GB
-  - Q2_K_S: 3,7 GB | Q2_K: 3,9 GB | IQ3_XXS: 3,9 GB | IQ3_XS: 4,2 GB | Q3_K_S: 4,4 GB | IQ3_S: 4,4 GB | IQ3_M: 4,5 GB | Q3_K_M: 4,7 GB | Q3_K_L: 5,0 GB
-  - IQ4_XS: 5,2 GB | Q4_0: 5,5 GB | IQ4_NL: 5,5 GB | Q4_K_S: 5,5 GB | Q4_K_M: 5,7 GB | Q4_1: 5,9 GB
-  - Q5_K_S: 6,4 GB | Q5_K_M: 6,6 GB | Q6_K: 7,5 GB
-- GPU consumer: las cuantizaciones de 2,6 a 4,5 GB caben en tarjetas de 6-8 GB (GTX 1660, RTX 3050/4060). Q4_K_M y superiores encajan en 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4060 Ti 16 GB). Q6_K requiere 8-12 GB libres.
-- GPU profesional: A100 40/80 GB, H100, L40S o A6000 permiten servir el modelo con contexto largo y lotes concurrentes.
-- Cache KV: no se dispone de la configuracion de capas y cabezas, por lo que no puede calcularse con precision. Con 524.288 tokens de contexto la cache KV crecera de forma muy significativa y probablemente dominara el consumo de VRAM en GPU consumer; se recomienda cuantizar la cache (Q8_0 o Q4) o reducir la ventana efectiva en esos equipos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y text-generation-webui para los ficheros GGUF. Para vLLM o TGI se recomienda partir de los pesos originales en safetensors de `IFM/K2-Horizon-7B`.
-- Latencia y throughput estimados: no disponible. No se han publicado mediciones de tokens por segundo para ninguna de las cuantizaciones.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - i1-IQ1_S (2,6 GB): cabe en GPU de 4 GB o en CPU con 6-8 GB de RAM.
+  - i1-IQ2_M (3,6 GB): cabe en GPU de 6 GB.
+  - i1-IQ3_M (4,5 GB): cabe en GPU de 8 GB.
+  - i1-Q4_K_M (5,7 GB): recomendado; cabe en GPU de 8 GB con margen para contexto moderado.
+  - i1-Q5_K_M (6,6 GB): requiere GPU de 10-12 GB.
+  - i1-Q6_K (7,5 GB): requiere GPU de 12-16 GB.
+- Overhead adicional: debe sumarse el espacio para la cache KV, que depende de la longitud de contexto configurada (no disponible en la informacion proporcionada).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090 para las cuantizaciones Q4_K_M a Q6_K; A100 o H100 no son necesarias para un modelo de 9.000 millones de parametros, pero permiten mayor throughput y contextos mas largos.
+- Cabe en consumer GPU: si, desde una GTX 1660 6 GB con cuantizaciones IQ2/IQ3 hasta una RTX 4090 con Q6_K y contexto extendido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF; vLLM y TGI no consumen GGUF de forma nativa, por lo que para esos motores habria que usar el modelo base IFM/K2-Horizon-7B en safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| K2-Horizon-7B (i1-GGUF) | 8,999 B | 524.288 tokens | Apache-2.0 | GGUF (24 cuantizaciones), safetensors del base | no disponible |
-| Qwen2.5-7B | 7,6 B | 128K (32K nativo, ampliable) | Apache-2.0 | safetensors, GGUF (comunidad) | no comparable aqui |
-| Llama-3.1-8B | 8,0 B | 128K | Llama 3.1 Community License | safetensors, GGUF (comunidad) | no comparable aqui |
-| Mistral-7B-Instruct-v0.3 | 7,2 B | 32K | Apache-2.0 | safetensors, GGUF (comunidad) | no comparable aqui |
+| K2-Horizon-7B-i1-GGUF (este) | ~9.000 M | no disponible | Apache 2.0 | GGUF (25 cuantizaciones) | Entrenado en Code-Reasoning y Math-Reasoning; solo ingles |
+| IFM/K2-Horizon-7B (modelo base) | ~9.000 M | no disponible | Apache 2.0 | safetensors | Version sin cuantizar; necesaria para vLLM/TGI y fine-tuning |
+| mradermacher/K2-Horizon-7B-GGUF | ~9.000 M | no disponible | Apache 2.0 | GGUF (cuantizaciones estaticas) | Mismo modelo con cuantizaciones sin imatrix; alternativa a este repo |
+| Otros modelos densos de ~7-9B en GGUF | 7.000-9.000 M | no disponible | variable | GGUF | No se dispone de datos comparativos de rendimiento en la informacion proporcionada |
 
-La ventaja diferencial de K2-Horizon-7B en esta tabla es la ventana de contexto, cuatro veces mayor que la de Llama-3.1-8B y Qwen2.5-7B y dieciseis veces mayor que la de Mistral-7B. La licencia Apache-2.0 lo sitúa al mismo nivel permisivo que Qwen2.5 y Mistral, y por encima de Llama-3.1 en cuanto a restricciones de uso comercial. No se dispone de datos de rendimiento que permitan comparar calidad.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de K2-Horizon-7B con alternativas de la misma categoria, por lo que la comparativa se limita a aspectos estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo declara soporte de ingles (`en`). El rendimiento en castellano u otros idiomas no esta verificado y previsiblemente sera inferior.
-- Sin datos de benchmarks: no hay cifras publicadas de MMLU, HumanEval, GSM8K ni pruebas de contexto largo, lo que dificulta estimar su calidad frente a alternativas consolidadas.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; especialmente relevante en tareas facticas y en contextos largos, donde la atencion puede diluirse.
-- Cuantizaciones extremas: las versiones IQ1_S, IQ1_M e IQ2_XXS degradan la calidad de forma notable. La propia model card las etiqueta como "for the desperate" o "mostly desperate" y advierte de calidad muy baja en Q2_K_S.
-- Licencia: Apache-2.0 permite uso comercial sin restricciones adicionales, pero conviene verificar que el modelo base `IFM/K2-Horizon-7B` mantiene la misma licencia, ya que esta ficha se refiere a una recuantizacion derivada.
-- Contexto largo y memoria: aunque el contexto nativo sea de 512.288 tokens, en hardware consumer la cache KV puede agotar la VRAM mucho antes de alcanzar esa longitud. Es necesario ajustar `n_ctx` y cuantizar la cache.
-- Repositorio con muy poca traccion: 2 descargas y 0 likes en el momento de redactar esta ficha; existe una version estatica de cuantizaciones en `mradermacher/K2-Horizon-7B-GGUF` con un publico potencialmente mayor.
-- Estado del ecosistema: al ser un modelo reciente (septiembre de 2026), el soporte en frameworks de terceros puede no estar maduro.
+- Idioma: el modelo esta declarado solo para ingles (en); su rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera inferior.
+- Longitud de contexto: no disponible en la informacion proporcionada; debe verificarse en la model card del modelo base IFM/K2-Horizon-7B antes de disenar aplicaciones con contexto largo.
+- Benchmarks: no hay resultados publicados en la informacion disponible, por lo que no es posible validar cuantitativamente su calidad frente a modelos de tamano similar.
+- Cuantizacion: las cuantizaciones de baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "mostly desperate". Para produccion se recomienda Q4_K_M o superior.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje de 9.000 millones de parametros, puede generar contenido plausible pero incorrecto, especialmente en tareas de codigo o matematicas sin verificacion posterior.
+- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada; el entrenamiento en un corpus mayoritariamente en ingles puede introducir sesgos culturales y linguisticos.
+- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base y los datasets de entrenamiento pueden tener sus propias condiciones que conviene revisar.
+- Formato: al ser GGUF, no es directamente compatible con vLLM o TGI; para esos motores debe usarse el modelo base en safetensors.
+- Repositorio de 108,7 GB: descargar el repositorio completo es innecesario; conviene descargar solo el fichero de cuantizacion deseado.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta recuantizacion): https://huggingface.co/mradermacher/K2-Horizon-7B-i1-GGUF
-- Cuantizaciones estaticas del mismo autor: https://huggingface.co/mradermacher/K2-Horizon-7B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/K2-Horizon-7B-i1-GGUF
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-7B
-- Pagina de resumen y descargas de mradermacher: https://hf.tst.eu/model#K2-Horizon-7B-i1-GGUF
-- Dataset de preentrenamiento: https://huggingface.co/datasets/IFM/K2-Horizon-Pretrain-Data
-- Dataset de midtraining: https://huggingface.co/datasets/IFM/K2-Horizon-Midtrain-Data
-- Ficha en ModelScope: https://www.modelscope.cn/models/IFM/K2-Horizon-7B-GGUF
-- Ficha en AI/TLDR: https://ai-tldr.dev/models/k2-horizon-7b/
-- Ficha en local-ai-zone: https://local-ai-zone.github.io/models/k2-horizon-7b.html
-- Peticiones y FAQ de mradermacher: https://huggingface.co/mradermacher/model_requests
-- README de referencia de TheBloke para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas de Artefact2 sobre tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/K2-Horizon-7B-GGUF
+- Pagina de overview del autor para este modelo: https://hf.tst.eu/model#K2-Horizon-7B-i1-GGUF
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Web del autor (nethype GmbH): https://www.nethype.de/

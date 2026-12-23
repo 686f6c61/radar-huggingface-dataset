@@ -2,74 +2,75 @@
 
 ## Resumen
 
-LaDrive_vjepa2.1 es un modelo publicado en Hugging Face por el usuario Sta8is bajo licencia Apache 2.0. Por el identificador y el nombre, se trata presumiblemente de un modelo basado en la arquitectura V-JEPA 2.1 de Meta, orientada a representaciones de video auto-supervisadas, aunque la model card no proporciona ninguna descripcion tecnica que lo confirme.
+LaDrive (V-JEPA 2.1-L) es un modelo world-action para conduccion autonoma end-to-end desarrollado por Efstathios Karypidis y colaboradores (repositorio Sta8is), presentado en el articulo arXiv:2612.25437. Su propuesta central es mantener congelado un modelo fundacional de vision (V-JEPA 2.1 ViT-L/16) y aprender sobre sus caracteristicas un espacio de prediccion compacto: un tokenizador comprime las features del VFM y un unico transformer world-action predice conjuntamente latentes futuros de la escena y acciones del ego mediante flow matching, planificando un horizonte de 4 segundos en un solo forward pass.
 
-La informacion disponible es minima: la model card solo contiene la declaracion de licencia, sin detalles sobre arquitectura, datos de entrenamiento, parametros, contexto ni capacidades. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no consta pipeline asignado ni idiomas declarados.
-
-Por todo ello, esta ficha se redacta con la informacion disponible y marca explicitamente como "no disponible" todos los datos que el autor no ha publicado. No debe asumirse ninguna capacidad ni rendimiento sin verificacion adicional por parte del usuario.
+El modelo se entrena exclusivamente con demostraciones de conduccion (NAVSIM navtrain), usando una unica camara frontal, sin etiquetas de percepcion ni supervision de planning-score. Es relevante porque demuestra que un enfoque simplificado sobre un VFM congelado puede abordar la conduccion end-to-end, reduciendo la necesidad de anotaciones costosas y de arquitecturas complejas. El checkpoint publicado ocupa 2.8 GB e incluye los pesos del VFM congelado y las estadisticas de features.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere V-JEPA 2.1, sin confirmar) |
+| Arquitectura | V-JEPA 2.1 ViT-L/16 congelado como encoder + tokenizador de features + transformer world-action con flow matching |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (horizonte de planificacion de 4 segundos en un forward pass) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | en (segun model card; el modelo procesa vision, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch checkpoint (`model.ckpt`) y `.pth` para estadisticas de features |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del repositorio, `LaDrive_vjepa2.1`, sugiere una relacion con V-JEPA 2.1, un modelo de representaciones de video auto-supervisado desarrollado por Meta, pero no hay confirmacion en los datos proporcionados sobre si se trata de un fine-tuning, una adaptacion o un modelo derivado.
+LaDrive combina un encoder de vision fundacional congelado (V-JEPA 2.1 ViT-L/16, con capas 5-11-17-23 segun el nombre del fichero de estadisticas) con un tokenizador que comprime las features del VFM y un transformer world-action que predice de forma conjunta los latentes futuros de la escena y las acciones del ego. La prediccion se realiza con flow matching sobre un horizonte de 4 segundos en un unico forward pass. El tokenizador se entrena end-to-end junto con el predictor, moldeado por supervision de forecasting de escena y de accion.
 
-Tampoco hay informacion sobre el numero de tokens o clips de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Todos estos apartados deben considerarse no disponibles.
+El entrenamiento utiliza unicamente demostraciones de conduccion del split navtrain de NAVSIM, con una sola camara frontal, sin etiquetas de percepcion ni supervision de planning-score. El checkpoint publicado incluye los pesos del VFM congelado y las estadisticas por canal (media/desviacion tipica) de las features, de modo que la evaluacion no requiere los pesos originales del VFM ni un fichero de estadisticas separado.
 
 ## Capacidades
 
-- No se han documentado capacidades en la model card.
-- No consta soporte de generacion de texto, codigo, matematicas ni vision en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta soporte multilingue.
-- No consta ninguna capacidad especial (modo thinking, audio, etc.).
+- Prediccion de acciones de conduccion end-to-end (trayectoria del ego) a partir de una camara frontal.
+- Prediccion conjunta de latentes futuros de la escena (world model) y acciones (world-action model).
+- Planificacion de un horizonte de 4 segundos en un solo forward pass mediante flow matching.
+- Aprendizaje a partir de demostraciones de conduccion sin etiquetas de percepcion ni planning-score.
+- Evaluacion en NAVSIM con metricas PDMS y EPDMS.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues de texto: es un modelo de vision y accion para robotics/conduccion.
 
 ## Casos de uso
 
-- Evaluacion de representaciones de video: si el modelo confirma ser una variante de V-JEPA 2.1, podria emplearse para extraer embeddings de video en tareas de clasificacion o recuperacion, aunque esta aplicacion no esta verificada en la informacion disponible.
-- Fine-tuning para tareas de vision por computador: el modelo podria servir como base para adaptaciones especificas, pero no hay datos sobre su rendimiento que respalden esta recomendacion.
-- Investigacion academica: util como objeto de estudio por su licencia permisiva Apache 2.0, aunque la ausencia de documentacion limita su reproducibilidad.
-- Integracion en pipelines de analisis de video: solo viable tras una evaluacion propia del usuario, dado que no hay benchmarks publicados.
-- Prototipado experimental: el bajo numero de descargas y la falta de documentacion sugieren que no es un modelo listo para produccion.
-- Comparativas de arquitecturas: puede interesar a investigadores que estudien variantes de V-JEPA, siempre que verifiquen primero la naturaleza real de los pesos.
+- Investigacion en conduccion end-to-end: servir como baseline reproducible sobre NAVSIM para comparar enfoques de world-action models frente a pipelines con percepcion explicita, gracias a su evaluacion estandarizada con PDMS y EPDMS.
+- Planificacion de trayectorias en simulacion: el modelo genera acciones del ego para un horizonte de 4 segundos en un forward pass, adecuado para bucles de simulacion cerrada en NAVSIM.
+- Desarrollo de world models para robotics: la prediccion de latentes futuros de la escena permite estudiar forecasting visual como senal auxiliar en sistemas de conduccion.
+- Fine-tuning sobre nuevos datasets de conduccion: el checkpoint incluye las estadisticas de features necesarias para iniciar un entrenamiento (`FEAT_STATS=<path> bash scripts/train_navsim.sh ladrive_vjepa`), lo que facilita adaptar el modelo a otros conjuntos de demostraciones.
+- Prototipado de sistemas de camara unica: al requerir solo una camara frontal, es util para investigar configuraciones de bajo coste de sensores en vehiculos.
+- Evaluacion comparativa de encoders de vision fundacionales: al mantener el VFM congelado, permite aislar el efecto del tokenizador y del predictor sobre el rendimiento final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona scripts de evaluacion en NAVSIM para PDMS y EPDMS (`eval_navtest.sh`), pero no incluye cifras numericas de resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ocupa 2.8 GB, por lo que la inferencia en precision completa requeriria al menos esa cantidad mas el overhead de activaciones.
+- GPU recomendadas: no disponible. Por el tamano del checkpoint (2.8 GB) es plausible que quepa en GPUs consumer de gama alta (por ejemplo, RTX 3090/4090 con 24 GB), aunque no hay confirmacion en la informacion proporcionada.
+- Opciones de despliegue: el repositorio oficial en GitHub proporciona scripts de evaluacion con PyTorch (`eval_navtest.sh`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables ni resultados que permitan establecer una comparacion con alternativas de la misma categoria.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparativas con otros modelos de conduccion end-to-end o world-action models.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion tecnica, por lo que no es posible evaluar sesgos conocidos.
-- Riesgo de alucinacion: no evaluable sin documentacion ni benchmarks.
-- Limitaciones de contexto o idioma: no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el origen de los datos de entrenamiento impide verificar el cumplimiento de derechos de terceros.
-- El repositorio registra 0 descargas y 0 likes, lo que sugiere que el modelo no ha sido validado por la comunidad.
-- No se recomienda su uso en produccion sin una evaluacion independiente previa.
+- Entrenado unicamente en NAVSIM navtrain con una camara frontal; su generalizacion a otros entornos, sensores o paises no esta validada en la informacion disponible.
+- No se han publicado cifras de benchmarks (PDMS/EPDMS) en la model card, por lo que no es posible verificar su rendimiento relativo.
+- No dispone de etiquetas de percepcion ni supervision de planning-score: el modelo no produce salidas interpretables de percepcion (objetos, carriles, etc.).
+- El modelo esta orientado a investigacion en conduccion y robotics; no hay evidencia de validacion en produccion ni certificaciones de seguridad.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero el autor no ofrece garantias.
+- El repositorio tiene muy pocas descargas (29) y ningun like, lo que sugiere una validacion comunitaria limitada.
+- No soporta texto ni tareas de lenguaje; las etiquetas de idioma (`en`) de la model card no implican capacidades linguisticas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sta8is/LaDrive_vjepa2.1
+- Paper: https://arxiv.org/abs/2612.25437
+- GitHub: https://github.com/Sta8is/LaDrive
+- Documentacion de checkpoints: https://github.com/Sta8is/LaDrive/blob/main/docs/checkpoints.md

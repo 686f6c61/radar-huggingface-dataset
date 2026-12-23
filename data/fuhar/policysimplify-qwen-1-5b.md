@@ -2,97 +2,82 @@
 
 ## Resumen
 
-`Fuhar/policysimplify-qwen-1.5b` es un modelo publicado en Hugging Face por el usuario Fuhar que, por su nombre, parece un ajuste fino (fine-tuning) del modelo Qwen de 1.500 millones de parametros orientado a simplificar politicas o documentos normativos. El repositorio ocupa 0,1 GB, lo que es coherente con un checkpoint en safetensors de un modelo de ese tamano en precision de 16 bits o cuantizado.
+PolicySimplify (Qwen2.5-1.5B LoRA) es un adaptador LoRA de bajo rango entrenado sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct, desarrollado por el usuario Fuhar. Su proposito es reescribir comunicados de prensa del gobierno indio (PIB, Press Information Bureau) en lenguaje llano para estudiantes y lectores primerizos, estructurando cada respuesta en tres secciones fijas: "In simple words", "Who benefits and how" y "Example". El adaptador se publica bajo licencia Apache 2.0 y ocupa aproximadamente 0,1 GB en el repositorio.
 
-La model card esta practicamente vacia: se trata de la plantilla autogenerada por Hugging Face con todos los campos marcados como "[More Information Needed]". No hay informacion sobre datos de entrenamiento, licencia, idiomas, arquitectura concreta ni evaluaciones. El unico metadato tecnico relevante es que usa la libreria `transformers` y el formato `safetensors`, y que el repositorio es compatible con endpoints de inferencia.
+El modelo aborda un problema concreto de accesibilidad informativa: los comunicados oficiales indios emplean terminologia administrativa densa que dificulta su comprension a la poblacion general. Al ser un adaptador LoRA sobre un modelo de 1.500 millones de parametros, su huella de memoria es reducida y puede ejecutarse en hardware de consumo, lo que facilita su despliegue en entornos educativos o de divulgacion.
 
-Su relevancia actual es limitada: se trata de un modelo con cero descargas y cero likes, sin documentacion tecnica, por lo que cualquier evaluacion seria debe hacerse con cautela y verificando el checkpoint directamente antes de usarlo en produccion.
+Su relevancia actual reside en que demuestra un caso de ajuste fino eficiente (QLoRA en 4 bits, rango 16, 2 epocas, unos 12 minutos en una GPU T4 de Colab) con solo 410 ejemplos, manteniendo los hechos especificos del texto fuente (nombres, fechas y eventos) que el modelo base tiende a omitir.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (por el nombre, presumiblemente Qwen de 1.5B, arquitectura transformer decoder-only) |
-| Parametros totales | No disponible (presumiblemente 1.500 millones por el sufijo "1.5b" del nombre) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo contiene safetensors; no se listan variantes GGUF ni cuantizaciones) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 0,1 GB |
-| Compatibilidad con endpoints | Si (tag `endpoints_compatible`) |
+| Arquitectura | Transformer (adaptador LoRA sobre Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1,5 mil millones (modelo base) mas adaptador LoRA de rango 16 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | QLoRA 4-bit durante el entrenamiento; cuantizacion de inferencia no especificada |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura, los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El nombre del modelo sugiere que deriva de un Qwen de 1.500 millones de parametros, pero no se confirma en la documentacion.
+El modelo es un adaptador LoRA de rango 16 montado sobre Qwen/Qwen2.5-1.5B-Instruct, un transformer causal de 1.500 millones de parametros. El entrenamiento se realizo con QLoRA en precision de 4 bits, durante 2 epocas y con una tasa de aprendizaje de 2e-4, sobre una GPU T4 de Google Colab en aproximadamente 12 minutos.
 
-Tampoco se documenta ninguna innovacion tecnica (decodificacion especulativa, atencion lineal, modos de razonamiento, etc.). La unica referencia tecnica presente en los tags es el paper `arxiv:1910.09700`, que corresponde a Lacoste et al. (2019) sobre el calculo de impacto medioambiental, incluido en la plantilla estandar de model card de Hugging Face, no a un paper del modelo.
+El conjunto de datos de ajuste consta de unos 410 comunicados de prensa del PIB con sus correspondientes versiones simplificadas, publicados en el dataset Fuhar/policysimplify-dataset. Las respuestas de entrenamiento fueron generadas por un LLM (Gemini) y solo parcialmente revisadas a mano, segun reconoce el autor. No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto: presumiblemente si, al ser un modelo de lenguajes basado en transformers, aunque no esta documentado.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Tarea especifica inferida del nombre: simplificacion de politicas o textos normativos, no confirmada por la documentacion.
+- Generacion de texto en ingles orientada a la simplificacion de lenguaje administrativo.
+- Reescritura estructurada en tres secciones obligatorias: "In simple words", "Who benefits and how" y "Example".
+- Preservacion de hechos especificos del texto fuente (nombres, fechas y eventos), a diferencia del modelo base.
+- Seguimiento de formato: en 10 comunicados de prueba, el modelo base siguio el formato en 0/10 casos y el adaptador en 10/10.
+- Soporte de conversacion mediante plantilla de chat del modelo base (apply_chat_template).
+- Capacidades de tool calling, agentes, vision, audio o razonamiento multi-paso: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-Los casos de uso que se enumeran a continuacion son hipotesis basadas en el nombre del modelo y en su tamano (presumiblemente 1,5B), no en documentacion del autor. Deben validarse experimentalmente antes de adoptarlos.
-
-- Simplificacion de politicas internas de empresa: el modelo podria recibir un fragmento de una politica corporativa y devolver una version en lenguaje llano; su tamano reducido permite desplegarlo en una GPU consumer o incluso en CPU para procesar documentos por lotes.
-- Resumen de normativa para atencion al cliente: dado un texto regulatorio, generar una explicacion breve para agentes; requiere validar que el modelo no invente obligaciones legales.
-- Preprocesado en pipelines de RAG: usar el modelo como reescritor o simplificador de fragmentos recuperados antes de pasarlos a un modelo mayor, reduciendo coste de inferencia.
-- Generacion de borradores de comunicados: convertir notas legales en borradores de correos o avisos para usuarios, siempre con revision humana.
-- Clasificacion y etiquetado de clausulas: con un ajuste adicional, el modelo podria etiquetar fragmentos normativos por tipo de obligacion; su tamano de 1,5B facilita el fine-tuning en una sola GPU.
-- Prototipado rapido de asistentes legales internos: al caber en memoria de una RTX 4090, es adecuado para experimentar con prompts y comparar salidas antes de escalar a un modelo mayor.
-- Despliegue en entornos con recursos limitados: al ocupar 0,1 GB el repositorio, puede servirse en instancias pequenas con `transformers` o convertirse a GGUF para llama.cpp si se confirma la arquitectura.
+- Divulgacion educativa de politicas publicas: el modelo transforma comunicados del PIB en explicaciones de tres apartados aptas para estudiantes, manteniendo los datos concretos del texto original.
+- Portales de transparencia gubernamental: integrado en un pipeline que recibe comunicados oficiales y publica resumenes en lenguaje llano, reduciendo la barrera terminologica para ciudadanos.
+- Material didactico para aulas: profesores pueden convertir anuncios oficiales en ejemplos de lectura comprensiva con la seccion "Example" ya generada.
+- Primer contacto con noticias gubernamentales: lectores primerizos obtienen una version simplificada antes de consultar el comunicado completo, con la advertencia de verificar contra la fuente.
+- Prototipado de asistentes de simplificacion textual: al ser un adaptador ligero (0,1 GB) sobre un modelo de 1,5B, sirve como base para experimentar con tecnicas de ajuste fino eficiente en entornos con recursos limitados.
+- Generacion de fichas resumen para boletines internos: organizaciones que reciben comunicados del PIB pueden producir resúmenes estructurados con los campos de beneficios y ejemplo ya delimitados.
+- Investigacion sobre LoRA y QLoRA: el repositorio documenta un caso reproducible de ajuste con 410 ejemplos y 12 minutos de entrenamiento en T4, util como referencia metodologica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta una evaluacion cualitativa sobre 10 comunicados de prensa reservados:
+
+| Metrica | Modelo base (Qwen2.5-1.5B-Instruct) | PolicySimplify (LoRA) |
+|---|---|---|
+| Seguimiento del formato de tres partes | 0/10 | 10/10 |
+| Preservacion de hechos especificos | Tiende a omitirlos y escribir una historia generica | Los mantiene (nombres, fechas, eventos) |
 
 ## Requisitos de hardware
 
-Los requisitos son estimaciones basadas en el tamano inferido (1,5B) y no en datos del autor.
-
-- VRAM estimada para inferencia en fp16: aproximadamente 3-4 GB (pesos mas cache KV).
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 2 GB.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 1-1,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090 o superiores son suficientes.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas.
-- Opciones de despliegue: `transformers` (confirmado por la libreria declarada); vLLM, TGI, llama.cpp u Ollama solo si se confirma la arquitectura y se convierte a los formatos correspondientes.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo de 1,5B en 4 bits, la huella es reducida y cabe en GPU de consumo, aunque no se proporcionan cifras concretas.
+- GPU recomendadas: el entrenamiento se realizo en una T4 de Colab; para inferencia se sugiere cualquier GPU con memoria suficiente para un modelo de 1,5B (no se especifican modelos concretos en la informacion).
+- Cabe en GPU de consumo: si, segun el autor el entrenamiento cupo en una T4 gratuita de Colab; no se detallan modelos de consumo como RTX 4090.
+- Opciones de despliegue: transformers junto con peft (PeftModel.from_pretrained), segun el ejemplo de la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales conocidas de modelos de tamano similar.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Fuhar/policysimplify-qwen-1.5b | No disponible (presumiblemente 1,5B) | No disponible | No disponible | Hugging Face, sin descargas |
-| Qwen2.5-1.5B | 1,5B | 32.768 tokens (segun documentacion publica del modelo base) | Apache 2.0 (segun documentacion publica) | Hugging Face, ampliamente usado |
-| SmolLM2-1.7B | 1,7B | 8.192 tokens (segun documentacion publica) | Apache 2.0 (segun documentacion publica) | Hugging Face |
-| Gemma 2 2B | 2,6B | 8.192 tokens (segun documentacion publica) | Gemma Terms of Use | Hugging Face |
-
-La comparativa con Qwen2.5-1.5B es la mas relevante si se confirma que el modelo deriva de esa familia, pero no hay evidencia en la model card de que sea asi.
+No se han publicado comparativas con modelos alternativos en la informacion disponible. El unico punto de comparacion documentado es el modelo base Qwen2.5-1.5B-Instruct, frente al cual el adaptador mejora el seguimiento del formato (10/10 frente a 0/10) y la retencion de hechos especificos en los 10 comunicados de prueba.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, riesgos de alucinacion ni limitaciones de contexto o idioma.
-- La licencia no esta declarada, lo que impide determinar si el uso comercial es legalmente seguro; debe contactarse con el autor o inspeccionar los archivos del repositorio antes de usarlo en produccion.
-- El modelo tiene cero descargas y cero likes, sin evidencia de validacion por parte de la comunidad.
-- No hay informacion sobre la procedencia de los datos de entrenamiento ni sobre el modelo base exacto, lo que impide evaluar riesgos de contaminacion de benchmarks o de memorizacion de datos.
-- El nombre sugiere una tarea muy especifica (simplificar politicas); usarlo fuera de ese dominio puede producir resultados pobres o inventar contenido normativo.
-- No se han publicado evaluaciones; cualquier uso en produccion requiere una bateria propia de pruebas.
-- El repositorio ocupa 0,1 GB, lo que es coherente con un checkpoint de 1,5B, pero conviene verificar que los pesos estan completos y no truncados.
+- Es un modelo pequeno y puede cometer errores factuales; el autor cita como ejemplo un numero incorrecto de aniversario de nacimiento. Debe verificarse siempre contra el comunicado original.
+- Las respuestas de entrenamiento fueron generadas por un LLM (Gemini) y solo parcialmente revisadas a mano, lo que puede introducir sesgos o imprecisiones en el estilo y el contenido.
+- Solo soporta ingles; no se ha validado para otros idiomas.
+- No apto para uso legal ni oficial, segun advierte el autor.
+- La licencia Apache 2.0 permite uso comercial, pero la calidad factual no esta garantizada.
+- No se documentan sesgos conocidos, longitud de contexto efectiva ni restricciones adicionales de uso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Fuhar/policysimplify-qwen-1.5b
-- Paper referenciado en los tags (calculo de impacto medioambiental, no del modelo): https://arxiv.org/abs/1910.09700
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Fuhar/policysimplify-qwen-1.5b
+- Dataset de entrenamiento: https://huggingface.co/datasets/Fuhar/policysimplify-dataset
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

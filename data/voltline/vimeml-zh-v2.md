@@ -2,93 +2,84 @@
 
 ## Resumen
 
-VimeML Chinese v2 es una familia de modelos decoder-only de tipo GPT compacto desarrollada por Voltline para motores de entrada de pinyin en chino simplificado. A diferencia de un LLM conversacional, el modelo resuelve tres tareas dentro de un IME (input method editor): generacion de frases completas a partir de pinyin (completo, iniciales o mixto) condicionada al texto previo al cursor, reranking de los candidatos que produce el motor (librime con rime-ice en el cliente Vime) y prediccion de frases tras el cursor.
+VimeML Chinese v2 es una familia de modelos decoder-only en chino simplificado disenados especificamente para metodos de entrada por pinyin. Desarrollada por Voltline, la familia incluye tres variantes (20M, 200M y 800M parametros) que comparten un tokenizador SentencePiece de 12.288 piezas y un mismo formato de prompt. El modelo realiza tres tareas: generacion de frases completas a partir de pinyin (completo, iniciales o mixto) condicionada al contexto previo al cursor, reranking de candidatos de un metodo de entrada (librime con rime-ice en el cliente Vime) y prediccion de frases tras el cursor.
 
-La familia incluye tres tamanos con el mismo tokenizer de 12.288 piezas y el mismo formato de prompt: `vimeml-zh-v2-20m` (20.036.736 parametros, empaquetado en Core ML INT8 para iPhone), `vimeml-zh-v2-200m` (193.625.088 parametros, PyTorch para escritorio) y `vimeml-zh-v2-800m` (776.524.928 parametros, PyTorch para escritorio). El contexto es de solo 128 tokens, coherente con su uso como componente de baja latencia dentro de un teclado.
-
-La relevancia actual reside en que demuestra que un modelo diminuto, entrenado especificamente y destilado desde un profesor de 200M, puede sustituir heuristicas de IME en produccion, incluido un despliegue en dispositivo movil con cuantizacion INT8 y cache KV por bloques. La version 2 anade generacion de frases y prediccion, capacidades ausentes en `vimeml-tiny-zh-v1`, que solo hacia reranking.
+La relevancia de esta version radica en que v2 amplia las capacidades de v1 (que solo hacia reranking y prediccion) anadiendo generacion completa de frases, y en que la variante de 20M se distribuye empaquetada en Core ML con cuantizacion INT8 para ejecucion en iPhone, mientras que las variantes de 200M y 800M se distribuyen en PyTorch para escritorio. No es un modelo de instrucciones ni de chat: la tokenizacion, el diccionario de lecturas, la busqueda beam y el rescoring se ejecutan fuera de la red neuronal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, d_model 384, 9 capas, 6 cabezas, SwiGLU 960, RMSNorm, posiciones aprendidas, embeddings atados (variante 20m) |
+| Arquitectura | Transformer decoder-only (tiny GPT), d_model 384, 9 capas, 6 cabezas, SwiGLU 960, RMSNorm, posiciones aprendidas, embeddings atados |
 | Parametros totales | 20.036.736 (20m) / 193.625.088 (200m) / 776.524.928 (800m) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | FP32 (PyTorch) e INT8 block-32 (Core ML en el 20m) |
+| Tipos de cuantizacion | INT8 block32 (Core ML para 20m); FP32 para los pesos PyTorch |
 | Idiomas soportados | Chino simplificado (zh) |
-| Licencia | GPL-3.0-or-later, con excepcion para App Store (`LICENSE-EXCEPTION`) |
-| Formato de pesos | `weights.pt` / `model.pt` (FP32 state_dict), `.mlpackage` Core ML multifuncion, `tokenizer.model` SentencePiece |
+| Licencia | GPL-3.0-or-later (con excepcion para App Store) |
+| Formato de pesos | PyTorch (`.pt` FP32) y Core ML `.mlpackage` (INT8 block32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con posiciones aprendidas y embeddings atados, sin integracion en `AutoModel` de Transformers ni `trust_remote_code`: la tokenizacion, el diccionario de lecturas pinyin, la busqueda por beam search y el rescoring se ejecutan fuera de la red. El tokenizer es SentencePiece unigram de 12.288 piezas compartido con v1, con ids especiales de tarea (CTX 4, READ 5, OUT 6). El entrenamiento es por etapas encadenadas: pretraining de lenguaje sobre FineWeb2 `cmn_Hani` y LCCC (844.730 actualizaciones) heredado de `vimeml-tiny-zh-v1`; aprendizaje de tareas pinyin (60.000 actualizaciones) con pares generados a partir de texto web y lecturas automaticas, incluyendo pinyin completo, abreviaturas mixtas, solo iniciales y errores de teclado; destilacion a nivel de token desde un profesor de 200M con el mismo tokenizer (30.000 actualizaciones) para recuperar capacidad de modelado de lenguaje; post-entrenamiento coloquial `colloq-c40` (30.000 actualizaciones) con un 40,6 % de ventanas de texto conversacional (FineWeb2, Douban, MMChat, Tieba) filtradas por reglas y por un LLM; y reutilizacion de palabras nuevas `rs-p05` (10.000 actualizaciones) que ensena a preferir un nombre o termino raro ya presente en el contexto frente a un homofono comun.
+El modelo es un transformer decoder-only de arquitectura compacta tipo tiny GPT, con d_model de 384, 9 capas, 6 cabezas de atencion, SwiGLU de dimension 960, RMSNorm, posiciones aprendidas y embeddings atados. El tokenizador es SentencePiece unigram con 12.288 piezas, con tokens especiales para tareas (CTX, READ, OUT) y un token de continuacion incremental de un byte (`CONT_ID = 37`). El prompt sigue el formato `[BOS, CTX] + contexto + [READ] + teclas + [OUT]`, con hasta 64 caracteres de contexto a la izquierda.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el empaquetado: el `.mlpackage` de Core ML es multifuncion (`logits`, `scored`, `score`, `prefix`) sobre una unica copia de pesos, con cache KV por lotes y cuantizacion INT8 por bloques de 32, lo que permite beam search y scoring de frases en un iPhone dentro de un teclado.
+El entrenamiento se realizo en seis etapas secuenciales: pretraining de modelo de lenguaje sobre FineWeb2 `cmn_Hani` y LCCC (844.730 actualizaciones); tareas de pinyin (60.000 actualizaciones) con pinyin completo, abreviaturas mixtas, iniciales y errores de teclado; destilacion a nivel de token desde el profesor de 200M (30.000 actualizaciones); post-entrenamiento coloquial con parrafos de FineWeb2, Douban, MMChat y Tieba (30.000 actualizaciones); reutilizacion de palabras nuevas para nombres PER/LOC/ORG (10.000 actualizaciones); y estabilizacion incremental con KL y el marcador de prefijo parcial `<CONT>` (4.000 actualizaciones). La generacion usa busqueda beam restringida (beam 16, topk 10, lambda 1.6) con autoscoring, y decodificacion deslizante incremental por consenso.
 
 ## Capacidades
 
-- Generacion pinyin-a-frase: acepta pinyin completo, iniciales o mezcla y devuelve la frase completa condicionada al texto previo al cursor.
-- Reranking contextual de candidatos de IME (librime con rime-ice en el cliente Vime).
-- Prediccion de frase tras el cursor.
-- Reutilizacion de palabras nuevas: prefiere un nombre o termino poco frecuente que ya aparecio en el contexto frente a un homofono habitual.
-- Modelado de lenguaje suficiente para rescoring de sus propios candidatos, recuperado mediante destilacion.
-- Tolerancia a errores de tecleo en la entrada pinyin.
-- No es un modelo de instrucciones ni de chat; no soporta tool calling ni razonamiento multi-paso.
-- Sin capacidades de vision ni audio.
-- Multilingue limitado: solo chino simplificado.
+- Generacion de frases completas a partir de pinyin (completo, iniciales o mixto) condicionada al contexto previo al cursor.
+- Reranking de candidatos de metodos de entrada (librime con rime-ice).
+- Prediccion de frases tras el cursor.
+- Decodificacion incremental por pulsacion de tecla con marcador de prefijo parcial.
+- Reutilizacion de nombres propios nuevos (PER/LOC/ORG) introducidos en el contexto.
+- Modelado de lenguaje en chino simplificado con ventana de 128 tokens.
+- No soporta tool calling, function calling, agentes ni modo thinking.
+- No es un modelo de instrucciones ni de chat.
 
 ## Casos de uso
 
-- Teclado movil en iOS: el paquete Core ML INT8 del 20m se carga en el cliente Vime y ejecuta beam search y scoring de frases en dispositivo, sin llamadas a servidor, con un contexto de 128 tokens suficiente para la ventana de escritura.
-- Escritorio con IME basado en Rime: el 200m o el 800m en PyTorch se integran en el pipeline de librime para rerankear candidatos y predecir la siguiente frase, usando el diccionario `vime_pinyin.dict.yaml` compartido.
-- Redaccion rapida en chino: la generacion pinyin-a-frase permite escribir solo iniciales y obtener oraciones completas, util en movil donde el tecleo completo es lento.
-- Correccion de homofonos: la etapa `rs-p05` hace que el modelo prefiera un nombre propio o termino tecnico recien introducido frente a un homofono comun, lo que reduce errores en textos con jerga o nombres propios.
-- Prediccion de continuacion en chats: el post-entrenamiento coloquial con turnos de Douban, MMChat y Tieba lo hace adecuado para sugerir la siguiente frase en conversaciones informales.
-- Investigacion en IME neuronal: el repositorio incluye `source/`, `infer.py` y `verify_release.py`, lo que permite reproducir generacion, reranking y prediccion y auditar el inventario con SHA256.
-- Despliegue en dispositivos con recursos limitados: el 20m en INT8 es el punto de entrada para probar IME neuronal en hardware Apple sin GPU dedicada.
+- Metodo de entrada en iPhone: la variante 20M en Core ML INT8 se integra en el cliente Vime para generacion de frases, reranking y prediccion en tiempo real con latencia baja gracias a su tamano reducido y al paquete multifuncion con KV-cache por lotes.
+- Reranking de candidatos en escritorio: la variante 200M o 800M puede reordenar los candidatos de librime/rime-ice segun el contexto previo, mejorando la precision frente a un diccionario estatico.
+- Prediccion de texto tras el cursor: el modelo sugiere continuaciones de frase en editores o campos de texto, aprovechando los 64 caracteres de contexto a la izquierda.
+- Generacion de frases para usuarios con pinyin abreviado: soporta iniciales y abreviaturas mixtas, util para usuarios que escriben rapido con solo las iniciales.
+- Correccion de errores de teclado: el modelo fue entrenado con errores de teclado junto a ventanas de LM, por lo que puede recuperar la frase intended cuando el usuario teclea mal.
+- Reutilizacion de nombres propios: en conversaciones o documentos donde se introduce un nombre PER/LOC/ORG, el modelo puede reutilizarlo en la generacion posterior.
+- Despliegue en dispositivos con recursos limitados: la variante 20M en INT8 block32 cabe en memoria de iPhone y permite inferencia local sin conexion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye ficheros `evaluation/summary.json` por modelo con resultados agregados de test, alineacion y latencia, pero sus cifras no se detallan en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye ficheros `evaluation/summary.json` con resultados agregados de test, ciegos, alineacion y latencia para 20m, 200m y 800m, pero no se proporcionan cifras concretas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- 20m: pensado para iPhone con Core ML; el paquete INT8 block-32 con cache KV por lotes cabe holgadamente en memoria movil. Tambien ejecutable en FP32 en CPU.
-- 200m: PyTorch en escritorio; inferencia en CPU viable, GPU no imprescindible.
-- 800m: PyTorch en escritorio; recomendable GPU consumer (por ejemplo RTX 4090) para baja latencia, aunque el contexto de 128 tokens mantiene el coste por paso bajo.
-- Despliegue: el repositorio no usa vLLM, llama.cpp, Ollama ni TGI; se ejecuta con el codigo propio en `source/` mediante `infer.py --model 20m|200m|800m`, y en iOS con Core ML.
-- Latencia y throughput: no disponibles en la informacion proporcionada; los datos agregados estan en los `summary.json` del repositorio.
+- VRAM estimada para inferencia: 20M en FP32 ~80 MB, en INT8 ~20 MB; 200M en FP32 ~775 MB; 800M en FP32 ~3,1 GB.
+- GPU recomendadas: no disponible; el modelo es pequeno y puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, todas las variantes caben en cualquier GPU consumer (RTX 3060 o superior) e incluso en CPU.
+- Opciones de despliegue: Core ML (20m, iPhone), PyTorch con el codigo incluido en `source/` y `infer.py`; no es compatible con `AutoModel` de Transformers, vLLM, llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponible (los ficheros `evaluation/summary.json` contienen datos de latencia, pero no se detallan en la informacion proporcionada).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vimeml-zh-v2-20m | 20,0M | 128 | IME pinyin, reranking, prediccion | GPL-3.0-or-later | Hugging Face, Core ML y PyTorch |
-| vimeml-zh-v2-200m | 193,6M | 128 | IME pinyin, reranking, prediccion | GPL-3.0-or-later | Hugging Face, PyTorch |
-| vimeml-zh-v2-800m | 776,5M | 128 | IME pinyin, reranking, prediccion | GPL-3.0-or-later | Hugging Face, PyTorch |
-| vimeml-tiny-zh-v1 | no disponible | no disponible | Solo reranking y prediccion | no disponible | Hugging Face |
+| VimeML Chinese v2 (20m/200m/800m) | 20M / 193M / 776M | 128 tokens | Pinyin a frase, reranking, prediccion | GPL-3.0-or-later | Hugging Face, Core ML, PyTorch |
+| vimeml-tiny-zh-v1 | no disponible | no disponible | Reranking y prediccion | no disponible | Hugging Face |
+| Modelos de LM chino generalistas | no disponible | no disponible | Generacion de texto general | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de IME neuronal en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo chino simplificado; no soporta otros idiomas ni entrada en alfabeto latino.
-- Contexto de 128 tokens: no apto para documentos largos ni conversaciones multi-turno extensas.
-- No es un modelo de instrucciones ni de chat; no responde a prompts genericos ni soporta tool calling.
-- Riesgo de alucinacion en la generacion de frases: al ser un modelo de lenguaje pequeno puede producir continuaciones plausibles pero incorrectas, especialmente con nombres propios no vistos.
-- Sesgos: el entrenamiento usa texto web y conversacional (FineWeb2, Douban, MMChat, Tieba) filtrado por reglas y por LLM; pueden persistir sesgos de ese corpus.
-- Licencia GPL-3.0-or-later con excepcion para App Store: el uso comercial fuera de esa excepcion exige cumplir la GPL, lo que puede condicionar la integracion en productos propietarios.
-- El checkpoint de entrenamiento no se incluye; el repositorio contiene solo pesos de inferencia en FP32 y los paquetes Core ML.
-- La tokenizacion, el diccionario de lecturas, el beam search y el rescoring viven fuera de la red, por lo que una integracion incorrecta del pipeline externo degrada la calidad.
-- El modelo 20m depende de Core ML para el despliegue movil optimizado; en otras plataformas hay que usar el state_dict FP32.
+- Contexto muy limitado: 128 tokens, con hasta 64 caracteres de contexto a la izquierda; no apto para tareas de contexto largo.
+- Solo chino simplificado; no soporta otros idiomas.
+- No es un modelo de instrucciones ni de chat; no soporta tool calling ni agentes.
+- Riesgo de alucinacion en la generacion de frases, aunque la busqueda beam restringida y el rescoring mitigan parcialmente este riesgo.
+- Licencia GPL-3.0-or-later con excepcion para App Store; el uso comercial fuera de esa excepcion requiere cumplir con GPL-3.0.
+- Requiere ejecutar codigo externo para tokenizacion, diccionario de lecturas, beam search y rescoring; no hay integracion `trust_remote_code` ni `AutoModel`.
+- El modelo es especifico para metodos de entrada por pinyin; su uso fuera de ese dominio no esta soportado.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Voltline/vimeml-zh-v2
-- Modelo predecesor: https://huggingface.co/Voltline/vimeml-tiny-zh-v1
-- Diccionario de lecturas pinyin (Rime): `readings/vime_pinyin.dict.yaml` dentro del repositorio
-- Codigo fuente y scripts: `source/` e `infer.py` dentro del repositorio
-- Verificacion de release: `verify_release.py`, `RELEASE.json`, `SHA256SUMS.txt` dentro del repositorio
-- Licencia y excepcion: `LICENSE`, `LICENSE-EXCEPTION`, `NOTICE.md` dentro del repositorio
+- Modelo v1: https://huggingface.co/Voltline/vimeml-tiny-zh-v1

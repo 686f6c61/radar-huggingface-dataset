@@ -2,84 +2,85 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GGUF Q4_K_M del modelo Ornith-1.5-9B, publicada por Aquaduck como empaquetado de hosting. El modelo base, desarrollado por ornith-ai, es un transformer denso de aproximadamente 9.400 millones de parámetros orientado a generación de código y razonamiento agéntico, con una ventana de contexto nativa de 262.144 tokens. Aquaduck añade además shards de capas intermedias (layer-package-v1) para permitir carga escalonada en entornos multi-nodo o con memoria limitada.
+`aquaduck/Ornith-1.5-9B-GGUF` es un repositorio de cuantizacion en formato GGUF del modelo causal de lenguaje Ornith-1.5-9B, desarrollado originalmente por ornith-ai. Aquaduck actua unicamente como anfitrion: no entrena ni recuantiza el modelo, sino que redistribuye el GGUF Q4_K_M publicado por ornith-ai y lo empaqueta en dos fragmentos ("layer shards") que dividen las 32 capas del transformer en dos mitades de 16 capas cada una.
 
-La relevancia de este lanzamiento radica en que ofrece una versión cuantizada de un modelo con contexto extremadamente largo (262K tokens) en un formato compatible con llama.cpp y ecosistemas derivados, lo que permite ejecutarlo en hardware de consumo. El repositorio incluye tanto el archivo GGUF completo como dos mitades de capas (0-15 y 16-31) para despliegue por etapas, aunque estas últimas no son modelos autónomos y requieren el sistema de carga de Aquaduck.
+El modelo base tiene aproximadamente 9.400 millones de parametros, una ventana de contexto nativa de 262.144 tokens y una arquitectura transformer con atencion por grupos (GQA, 16 cabezas de consulta y 4 de clave-valor), 32 capas y dimension oculta de 4096. Su relevancia practica reside en que ofrece una ventana de contexto muy grande en un tamano que puede ejecutarse en una sola GPU de consumo con cuantizacion de 4 bits, y en que el empaquetado por capas permite carga escalonada o distribuida en varios nodos mediante el formato propietario `aqd layer-package-v1`.
+
+Este repositorio no aporta mejoras de calidad respecto al GGUF original: el archivo completo `Ornith-1.5-9B-Q4_K_M.gguf` (~5,63 GB) es un GGUF estandar compatible con llama.cpp, mientras que los fragmentos `*-layers-*.gguf` solo son utiles con la aplicacion de escritorio de Aquaduck.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Ornith-1.5-9B), GQA con 16 cabezas Q y 4 cabezas KV, 32 capas, dimension oculta 4096 |
-| Parametros totales | 9.4B segun la model card; el safetensors base indica 4.476.899.584 (~4.48B) — discrepancia no resuelta |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens (contexto nativo) |
-| Tipos de cuantizacion | Q4_K_M (unico formato en este repo) |
-| Idiomas soportados | Multilingue (sin lista especifica en la documentacion) |
-| Licencia | other (hereda de ornith-ai/ornith-1.5-9b; fuentes externas citan MIT, pero la model card no lo confirma) |
-| Formato de pesos | GGUF (Q4_K_M), safetensors en el modelo base |
+| Arquitectura | Transformer causal con GQA (16 cabezas Q / 4 cabezas KV), 32 capas, dimension oculta 4096 |
+| Parametros totales | ~9,4B (metadatos del Hub: 4.476.899.584 parametros de pesos completos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens (nativa) |
+| Tipos de cuantizacion | Q4_K_M (unica cuantizacion en este repo); el repo fuente de ornith-ai puede ofrecer otras |
+| Idiomas soportados | multilingue (segun model card; lista concreta no disponible) |
+| Licencia | other (heredada de ornith-ai/ornith-1.5-9b) |
+| Formato de pesos | GGUF (archivo completo + 2 fragmentos por capas, formato `layer-package-v1`) |
 
 ## Arquitectura y entrenamiento
 
-Ornith-1.5-9B es un modelo de lenguaje causal denso, sin mezcla de expertos, construido sobre una arquitectura derivada de Qwen3.5 segun fuentes externas. Emplea atencion con consultas agrupadas (GQA) con 16 cabezas de consulta y 4 cabezas de clave/valor, 32 capas y una dimension oculta de 4096. Su caracteristica mas destacada es la ventana de contexto nativa de 262.144 tokens, que lo posiciona para tareas que requieren procesar documentos muy extensos o historiales de conversacion largos.
+El modelo es un transformer causal de tipo decoder-only con atencion por grupos (GQA) de 16 cabezas de consulta y 4 de clave-valor, 32 capas y dimension oculta de 4096. La model card indica que soporta modos de "thinking" e "instruct" mediante plantilla de chat, lo que sugiere un ajuste posterior orientado a razonamiento y conversacion, aunque la informacion disponible no detalla el proceso de alineamiento (RLHF, DPO u otro).
 
-No se dispone de informacion publica sobre el proceso de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card de este repositorio indica explicitamente que no se trata de un fine-tune, sino de una cuantizacion del modelo base. La cuantizacion Q4_K_M fue realizada por el ecosistema Unsloth/llama.cpp y posteriormente empaquetada por Aquaduck, que ademas genero los shards de capas intermedias cortando el GGUF completo en dos mitades contiguas (capas 0-15 y 16-31) sin alterar los pesos.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas concretas. Este repositorio, en particular, no implica ningun entrenamiento: los pesos provienen de ornith-ai/ornith-1.5-9b, la cuantizacion Q4_K_M de ornith-ai/Ornith-1.5-9B-GGUF, y Aquaduck solo anade el empaquetado en dos fragmentos contiguos (capas 0-15 y 16-31) con indices de fin exclusivos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional, con soporte de modos thinking e instruct segun la plantilla de chat del modelo base.
-- Generacion de codigo y razonamiento agéntico, segun las fuentes externas que describen el modelo como orientado a tareas de programacion y agentes.
-- Procesamiento de contexto muy largo (262K tokens), adecuado para documentos extensos, repositorios de codigo completos o historiales de conversacion prolongados.
-- Capacidades multilingues, aunque no se detallan los idiomas concretos.
-- Soporte de tool calling y function calling: no confirmado en la documentacion disponible, pero la orientacion agéntica del modelo base sugiere compatibilidad; debe verificarse en la model card de ornith-ai/ornith-1.5-9b.
-- Carga escalonada mediante shards de capas (solo con el sistema Aquaduck Arc), que permite servir el modelo en dos etapas en dispositivos con memoria limitada.
+- Generacion de texto y conversacion multi-turno (etiqueta `conversational` en el repo).
+- Modos "thinking" e "instruct" seleccionables mediante la plantilla de chat del modelo base.
+- Ventana de contexto de 262.144 tokens, adecuada para documentos largos y conversaciones extensas.
+- Soporte multilingue segun la model card del base (lista de idiomas no disponible).
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Soporte de tool calling, agentes o vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programacion local: el modelo puede completar, revisar y generar codigo en multiples lenguajes gracias a su entrenamiento orientado a tareas de desarrollo, ejecutandose en una GPU de consumo con la cuantizacion Q4_K_M.
-- Agente autonomo de navegacion de repositorios: con 262K tokens de contexto, puede ingerir un repositorio completo de tamano medio y responder preguntas sobre arquitectura, dependencias o bugs sin necesidad de RAG externo.
-- Analisis de documentacion tecnica extensa: ideal para resumir o extraer informacion de manuales, especificaciones o normativas de cientos de paginas en una sola pasada.
-- Atencion al cliente automatizada con historial largo: el contexto nativo permite mantener conversaciones multi-turno muy prolongadas sin perder informacion relevante, reduciendo la necesidad de sistemas de memoria externa.
-- Desarrollo de pipelines de CI/CD con generacion de codigo: puede integrarse en entornos de integracion continua para generar tests, documentar cambios o sugerir parches, siempre que se valide la salida antes de aplicarla.
-- Despliegue en dispositivos con recursos limitados: gracias a los shards de capas, el modelo puede servirse en dos etapas en hardware con poca VRAM, aunque requiere el ecosistema Aquaduck para esta modalidad.
+- Analisis de documentos extensos: con 262.144 tokens de contexto, el modelo puede ingerir libros completos, expedientes o bases de codigo y responder preguntas sobre ellos sin trocear el contenido, lo que reduce la perdida de contexto entre fragmentos.
+- Asistente conversacional local: el GGUF Q4_K_M (~5,63 GB) cabe en una GPU de consumo de 8-12 GB, permitiendo desplegar un chatbot multilingue en estacion de trabajo sin conexion a servicios en la nube.
+- Generacion de texto en modo "thinking": la plantilla de chat del base permite activar razonamiento paso a paso para tareas de analisis o planificacion, utiles en entornos donde se necesita trazabilidad del razonamiento.
+- Prototipado rapido con llama.cpp: al ser un GGUF estandar, se puede integrar en pipelines de evaluacion o demos con llama.cpp, Ollama o servidores compatibles sin conversion adicional.
+- Carga distribuida en varios nodos: los fragmentos de capas 0-15 y 16-31 permiten, con la aplicacion Aquaduck, repartir el modelo entre dos dispositivos, util en entornos con VRAM limitada por nodo.
+- Despliegue en escritorio gestionado: la aplicacion Aquaduck descarga automaticamente el archivo asignado desde el catalogo de modelos, lo que simplifica la distribucion de un modelo de 9B a usuarios finales sin conocimientos tecnicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio remite a la del modelo base (ornith-ai/ornith-1.5-9b) para cualquier evaluacion, y una fuente externa menciona una discrepancia entre los resultados locales y los benchmarks publicados, pero sin ofrecer cifras concretas. No se proporcionan datos de MMLU, HumanEval, GSM8K ni otras pruebas estandar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay evaluaciones separadas para el GGUF alojado ni para los fragmentos, y remite a la model card de ornith-ai/ornith-1.5-9b.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M pesa aproximadamente 5.63 GB, por lo que se necesita al menos 7-8 GB de VRAM para cargar el modelo completo con overhead de contexto. Con contexto de 262K tokens, la memoria requerida crece significativamente; para contextos largos se recomienda al menos 16 GB de VRAM.
-- GPU recomendadas: RTX 3060 12GB, RTX 4070, RTX 4090, o GPUs de datacenter como A10 o L4. Para contextos maximos, se recomienda una GPU con 24 GB o mas.
-- En consumer GPU: si, cabe en tarjetas con 12 GB o mas para contextos moderados. Para contextos cercanos al maximo, se necesitan 24 GB o mas.
-- Opciones de despliegue: llama.cpp (compatible con GGUF), Ollama, y el cliente de escritorio Aquaduck para la carga escalonada. vLLM puede soportar GGUF en versiones recientes, pero no esta confirmado para este modelo.
-- Latencia y throughput: no disponibles. Dependen del hardware, la longitud del contexto y el backend utilizado.
+- VRAM estimada para inferencia: ~5,6 GB para los pesos en Q4_K_M, mas overhead de contexto KV; con ventanas muy largas (hasta 262.144 tokens) el coste de la cache KV crece de forma significativa y puede superar ampliamente el de los pesos.
+- GPU recomendadas: RTX 4090 (24 GB) o superior para contexto largo; A100/H100 para servidores con ventanas completas o lotes grandes.
+- Cabe en GPU de consumo: si, en tarjetas de 8-12 GB para contextos moderados; en 24 GB con margen amplio para contexto extendido.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, servidores compatibles con GGUF) para el archivo completo; los fragmentos `*-layers-*.gguf` requieren la aplicacion de escritorio Aquaduck y no funcionan en llama.cpp estandar.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|
-| Ornith-1.5-9B (este repo) | 9.4B (segun card) | 262.144 | other (posible MIT) | GGUF Q4_K_M | Codigo y agente |
-| Qwen2.5-7B-Instruct | 7.6B | 131.072 | Apache 2.0 | Safetensors, GGUF | Generalista |
-| Llama-3.1-8B-Instruct | 8.0B | 131.072 | Llama 3.1 Community | Safetensors, GGUF | Generalista |
-| DeepSeek-Coder-V2-Lite | 16B (MoE, 2.4B activos) | 16.384 | DeepSeek License | Safetensors, GGUF | Codigo |
+No se dispone de datos de rendimiento del modelo ni de especificaciones verificadas de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A nivel estructural, el modelo se situa en la categoria de transformers densos de ~9B con contexto muy largo (262.144 tokens) y cuantizacion GGUF Q4_K_M, comparable en tamano a otros modelos densos de 7-9B, pero sin cifras publicadas que permitan contrastar calidad.
 
-No se dispone de datos de rendimiento comparativos fiables. La principal ventaja de Ornith-1.5-9B frente a alternativas de tamano similar es su contexto nativo de 262K tokens, muy superior a los 128K de Qwen2.5-7B o Llama-3.1-8B. Sin embargo, la licencia "other" y la falta de benchmarks publicados dificultan su adopcion en entornos corporativos sin una evaluacion previa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ornith-1.5-9B (este repo, GGUF Q4_K_M) | ~9,4B | 262.144 | other | Hugging Face (aquaduck y ornith-ai) |
+| Alternativas de ~7-9B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q4_K_M puede degradar la calidad de las respuestas frente a la version en precision completa, especialmente en tareas de razonamiento complejo o generacion de codigo.
-- Los shards de capas incluidos en este repositorio no son modelos completos: no funcionan con llama.cpp estandar y solo son utilizables con el sistema de carga de Aquaduck.
-- La licencia "other" es ambigua: la model card indica que hereda la del modelo base, pero no especifica los terminos exactos. Algunas fuentes externas citan MIT, pero no esta confirmado. Se recomienda revisar la licencia de ornith-ai/ornith-1.5-9b antes de uso comercial.
-- No se han publicado evaluaciones de sesgos, alucinaciones o riesgos especificos para este modelo. La model card remite a la del modelo base, que tampoco detalla estos aspectos en la informacion disponible.
-- La discrepancia entre los parametros declarados (9.4B) y el peso del safetensors base (~4.48B) no esta explicada y podria indicar un error en la documentacion o una arquitectura con embeddings compartidos.
-- El contexto de 262K tokens requiere una gestion cuidadosa de memoria: en hardware de consumo, el uso de la ventana completa puede provocar desbordamiento de VRAM o latencias muy altas.
+- La cuantizacion Q4_K_M puede degradar la calidad respecto a las versiones de mayor precision del modelo base.
+- Sesgos conocidos: no disponibles; la model card remite a los del modelo base ornith-ai/ornith-1.5-9b.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplican las advertencias generales de los modelos de lenguaje.
+- Los fragmentos `*-layers-*.gguf` no son modelos completos y no funcionan en llama.cpp estandar: solo sirven para carga escalonada con Aquaduck.
+- La licencia es "other" y hereda las restricciones del modelo base; no se detallan los terminos, por lo que debe revisarse la model card de ornith-ai/ornith-1.5-9b antes de uso comercial.
+- Es obligatorio usar la plantilla de chat del modelo base (incluidos los modos thinking/instruct); otros formatos de prompt produciran resultados incorrectos.
+- El contexto de 262.144 tokens implica un consumo de memoria KV elevado; en hardware de consumo habra que limitar la ventana efectiva.
+- El repositorio es una redistribucion de terceros (Aquaduck) y no cuenta con evaluaciones propias ni garantias de mantenimiento.
 
 ## Enlaces
 
-- Repositorio de este modelo: https://huggingface.co/aquaduck/Ornith-1.5-9B-GGUF
-- Modelo base (safetensors): https://huggingface.co/ornith-ai/ornith-1.5-9b
-- Fuente de cuantizacion GGUF: https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF
-- Articulo sobre resultados locales y brecha de benchmarks: https://www.mindstudio.ai/blog/ornith-1-5-9b-local-test
-- Guia de ejecucion local (hardware y benchmarks): https://atomic.chat/blog/guides/how-to-run-ornith-1-5-locally
-- Perfil de Aquaduck en Hugging Face: https://huggingface.co/aquaduck
+- Repositorio Hugging Face: https://huggingface.co/aquaduck/Ornith-1.5-9B-GGUF
+- Modelo base: https://huggingface.co/ornith-ai/ornith-1.5-9b
+- GGUF fuente (cuantizacion Q4_K_M): https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF
+- Perfil del anfitrion: https://huggingface.co/aquaduck
+- llama.cpp: https://github.com/ggml-org/llama.cpp

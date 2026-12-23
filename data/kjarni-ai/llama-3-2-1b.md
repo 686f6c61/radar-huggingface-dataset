@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Llama-3.2-1B es un modelo de lenguaje de 1.235.814.400 parámetros desarrollado por Meta y publicado en septiembre de 2024. Se trata del modelo base (pretrained) de la familia Llama 3.2, entrenado sobre hasta 9 billones de tokens y con una ventana de contexto de hasta 128.000 tokens. Es un transformer decoder-only multilingüe que cubre oficialmente inglés, alemán, francés, italiano, portugués, hindi, español y tailandés.
+`kjarni-ai/Llama-3.2-1B` es un espejo byte a byte de los pesos originales de `meta-llama/Llama-3.2-1B` (revisión `4e20de362430cd3b72f300e6b0f18e50e7166e08`), el modelo base preentrenado de 1.235.814.400 parámetros publicado por Meta en septiembre de 2024. No incorpora ningún ajuste fino, cambio de tokenizador ni modificación de arquitectura: el único contenido distinto respecto al repositorio original es el README que sustituye a la model card de Meta y un fichero `NOTICE` añadido.
 
-El repositorio analizado, kjarni-ai/Llama-3.2-1B, no es un fine-tuning ni una variante: es una réplica byte a byte del checkpoint original de Meta (revisión `4e20de362430cd3b72f300e6b0f18e50e7166e08`), reempaquetada por Kjarni para que sus pruebas de paridad frente a PyTorch puedan ejecutarse sin cuenta ni token de Hugging Face. Solo se sustituye la model card original por un README propio y se añade un fichero NOTICE; se omite la carpeta `original/` con el checkpoint PyTorch porque los pesos safetensors contienen el mismo modelo.
+El propósito del repositorio es operativo, no de investigación: sirve para que las pruebas de paridad de Kjarni (comparación capa por capa frente a la implementación de PyTorch) puedan descargar los pesos sin requerir cuenta ni token de Hugging Face. Se trata, por tanto, de un checkpoint de continuación de texto, no de un modelo de chat: no sigue instrucciones y debe usarse la variante `kjarni-ai/Llama-3.2-1B-Instruct` para ese fin.
 
-Su relevancia es doble: por un lado, sirve como referencia canónica del modelo base de 1B de Meta para validación numérica de implementaciones alternativas; por otro, al ser un modelo pretrained y no Instruct, continúa texto en lugar de seguir instrucciones, por lo que no es adecuado para chat directo. Para ese uso, el propio autor remite a kjarni-ai/Llama-3.2-1B-Instruct.
+Su relevancia actual es doble: por un lado, ofrece un punto de acceso sin fricción a un modelo multilingüe de 1,24 B parámetros con ventana de 128 000 tokens y licencia Llama 3.2; por otro, documenta un caso de uso poco habitual en el ecosistema, la verificación numérica de un runtime propio (en este caso, escrito en Rust) frente a la referencia de PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2), pesos safetensors |
-| Parametros totales | 1.235.814.400 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Hasta 128.000 tokens |
-| Tipos de cuantizacion | No disponible (el repositorio publica pesos safetensors sin cuantizar) |
-| Idiomas soportados | Ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes |
-| Licencia | Llama 3.2 Community License (Copyright Meta Platforms, Inc.) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Llama 3.2, modelo base preentrenado) |
+| Parametros totales | 1.235.814.400 (1,24 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 000 tokens (según model card de Meta) |
+| Tipos de cuantizacion | no disponible en la model card; los pesos publicados están en safetensors sin cuantizar |
+| Idiomas soportados | en, de, fr, it, pt, hi, es, th (8 idiomas oficiales) |
+| Licencia | Llama 3.2 Community License (con Acceptable Use Policy) |
+| Formato de pesos | safetensors (repositorio de 2,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura transformer decoder-only característica de la familia Llama 3.2, con atención causal estándar y los mismos hiperparámetros que el checkpoint original de Meta. Según la model card, fue preentrenado sobre hasta 9 billones de tokens y soporta lecturas de hasta 128.000 tokens de contexto. No se dispone de información detallada en el material proporcionado sobre la composición exacta del dataset, el reparto por idioma ni las fases de alineación (RLHF/DPO), que corresponden al modelo Instruct y no a esta variante base.
+La arquitectura es la de Llama 3.2 1B: un transformer decoder-only con atención por grupos (GQA), normalización RMSNorm y activaciones SwiGLU, en la configuración de 1,24 B parámetros. No hay innovaciones añadidas por el autor del repositorio: el modelo es exactamente el checkpoint base de Meta, sin destilación, sin poda y sin cuantización aplicada a los ficheros publicados. El repositorio omite la carpeta `original/` con el checkpoint de PyTorch porque los safetensors contienen el mismo modelo.
 
-La innovación técnica relevante en este repositorio no está en el modelo en sí, sino en el empaquetado: se conservan los pesos safetensors idénticos al original y se elimina la carpeta `original/` con el checkpoint PyTorch, de modo que el tamaño del repositorio queda en 2,5 GB. Esta decisión facilita la descarga y el uso en pipelines de validación que comparan capa por capa la salida de implementaciones alternativas (en este caso, el runtime Kjarni) con la de PyTorch.
+Según la model card de Meta referenciada, el preentrenamiento se realizó sobre hasta 9 billones (9 T) de tokens, con una ventana de contexto de hasta 128 000 tokens. No se detalla en la información disponible la composición del dataset, la mezcla de idiomas ni si hubo fases de RLHF o DPO; al tratarse de un modelo base preentrenado, lo esperable es que no las haya, pero no se confirma explícitamente. Tampoco se documentan técnicas de decodificación especulativa ni mecanismos de atención lineal.
 
 ## Capacidades
 
-- Generación de texto por continuación: al ser un modelo pretrained, completa secuencias a partir de un prefijo, sin seguir instrucciones ni mantener un rol de asistente.
-- Modelo base para fine-tuning: punto de partida para ajuste supervisado, LoRA o instrucción sobre tareas concretas.
-- Capacidades multilingües en ocho idiomas oficiales (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés).
-- Contexto largo de hasta 128.000 tokens, útil para tareas de continuación sobre documentos extensos.
-- Referencia de paridad numérica: permite validar la corrección de implementaciones de inferencia alternativas frente a PyTorch.
-- No incluye soporte nativo de tool calling ni de function calling en esta variante base.
-- No incorpora modo de razonamiento explícito ni etiquetas think; tampoco capacidades de visión o audio.
-- No está diseñado para razonamiento multi-paso orientado a agentes sin un ajuste posterior.
+- Generación de texto autoregresiva por continuación de secuencia (no es un modelo de instrucciones).
+- Razonamiento y conocimiento general heredados del preentrenamiento de Llama 3.2 1B.
+- Capacidad multilingüe oficial en inglés, alemán, francés, italiano, portugués, hindi, español y tailandés.
+- Contexto largo de hasta 128 000 tokens, útil para tareas de continuación sobre documentos extensos.
+- No soporta tool calling ni function calling de forma nativa: es un modelo base sin ajuste de instrucciones.
+- No soporta agentes ni razonamiento multi-paso guiado, por la misma razón.
+- No dispone de modo de razonamiento explícito (thinking mode), visión, audio ni otras modalidades.
+- La decodificación puede controlarse con greedy decoding o muestreo con temperatura, top-k y top-p, además de penalización por repetición (1.1 por defecto en la CLI de Kjarni).
 
 ## Casos de uso
 
-- Validación de runtimes de inferencia: usar el modelo como referencia para comparar, capa por capa, la salida de una implementación alternativa (Kjarni, llama.cpp, etc.) con la de PyTorch, detectando desviaciones numéricas en pesos y activaciones.
-- Punto de partida para fine-tuning supervisado: ajustar el modelo base sobre un corpus de dominio (legal, médico, técnico) para tareas de continuación o clasificación mediante cabezas adicionales.
-- Generación de texto asistida en dominios concretos: completar documentos, resúmenes o borradores a partir de prefijos, con la ventaja de su ventana de 128.000 tokens para contexto largo.
-- Experimentación académica: servir como línea base de 1B parámetros en estudios de escalado, comparativas de tokenizadores o análisis de sesgos multilingües.
-- Pruebas de infraestructura y CI: integrar el modelo en pipelines de integración continua para verificar que un nuevo backend de inferencia reproduce resultados deterministas.
-- Prototipado de aplicaciones multilingües: construir demos de continuación de texto en los ocho idiomas soportados antes de pasar a un modelo ajustado para instrucciones.
-- Evaluación de cuantizaciones: cuantizar el checkpoint y medir la degradación de perplejidad frente a los pesos originales, usando este repositorio como referencia sin cuantizar.
+- Verificación de paridad de runtimes propios: el caso de uso declarado por el autor. Un desarrollador que implemente inferencia de Llama 3.2 en Rust, C++ o Go puede descargar este repositorio sin token y comparar capa por capa la salida frente a PyTorch, usando decodificación greedy para obtener resultados deterministas y reproducibles.
+- Evaluación de infraestructura de descarga y caché: al ser un checkpoint de 2,5 GB sin autenticación, sirve para probar pipelines de descarga, verificación de integridad y almacenamiento en entornos de CI donde no se pueden gestionar credenciales de Hugging Face.
+- Generación de texto de dominio general en inglés: continuación de párrafos, titulares, descripciones de producto o resúmenes extractivos cuando no se requiere seguir instrucciones y se acepta el formato de completion.
+- Completado de texto en aplicaciones de escritura asistida: con 128 000 tokens de contexto, el modelo puede continuar textos largos manteniendo coherencia local, siempre que la aplicación gestione el prompt como texto plano y no como conversación.
+- Prototipado de aplicaciones multilingües: al cubrir ocho idiomas, permite experimentar con continuación de texto en español, francés, alemán, italiano, portugués, hindi y tailandés antes de invertir en un modelo ajustado.
+- Base para ajuste fino posterior: al ser un checkpoint base limpio y sin modificar, es un punto de partida adecuado para SFT o LoRA sobre datos propios, evitando los sesgos de formato conversacional de una variante instruct.
+- Benchmark de latencia en hardware modesto: con 1,24 B parámetros, permite medir throughput y latencia de runtimes (Kjarni, llama.cpp, vLLM) en GPU de consumo o incluso CPU, como referencia de escalado frente a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card oficial de Meta (meta-llama/Llama-3.2-1B) para datos de entrenamiento, benchmarks, uso previsto y evaluaciones de seguridad, pero no reproduce cifras en este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio remite explícitamente a la model card de `meta-llama/Llama-3.2-1B` para datos de entrenamiento, benchmarks, uso previsto y evaluaciones de seguridad, pero no reproduce ninguna cifra.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión original (bf16/fp16): en torno a 2,5 GB solo para pesos, más overhead de activaciones y caché KV, que crece con la longitud de contexto.
-- En cuantización de 8 bits: aproximadamente 1,3 GB de pesos; en 4 bits, en torno a 0,7 GB, siempre añadiendo el coste de la caché KV.
-- GPU recomendadas para producción: A100, H100 o L40S para servir con contexto largo; para desarrollo, cualquier GPU consumer con 8 GB o más es suficiente en cuantización.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, especialmente con cuantización de 4 u 8 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y el propio runtime Kjarni; también es posible usar transformers con PyTorch como referencia.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del backend, la cuantización y la longitud de contexto.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 2,5 GB solo para pesos, más overhead de KV cache; con 128 000 tokens de contexto la KV cache crece de forma significativa y puede superar los pesos en configuraciones de contexto máximo.
+- VRAM estimada en cuantización de 8 bits: en torno a 1,3-1,5 GB de pesos; en 4 bits, alrededor de 0,7-0,9 GB. Estas cifras son estimaciones por tamaño de parámetros, no datos publicados por el autor.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para contexto corto en BF16; A100, H100 o L40S para contextos largos y serving concurrente.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, e incluso en GPUs de 4-6 GB con cuantización.
+- Opciones de despliegue: el runtime nativo es Kjarni (versión 0.9.5 probada), con CLI y binding en Rust; también es compatible con el ecosistema estándar de Llama 3.2 (llama.cpp, Ollama, vLLM, TGI) al tratarse de pesos safetensors sin modificar, aunque esto último no se documenta en la model card.
+- Latencia y throughput estimados: no disponibles; no se publican mediciones en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| kjarni-ai/Llama-3.2-1B (este) | 1,24 B | 128.000 | Llama 3.2 Community License | Hugging Face, safetensors | Réplica byte a byte del base de Meta; orientado a paridad |
-| meta-llama/Llama-3.2-1B | 1,24 B | 128.000 | Llama 3.2 Community License | Hugging Face, safetensors y PyTorch | Checkpoint original de Meta |
-| kjarni-ai/Llama-3.2-1B-Instruct | 1,24 B | 128.000 | Llama 3.2 Community License | Hugging Face | Variante ajustada para instrucciones y chat |
-| Gemma 2 2B | 2,6 B | 8.192 | Gemma Terms of Use | Hugging Face | Alternativa de Google en rango similar; contexto menor |
-| Qwen2.5-1.5B | 1,5 B | 32.768 | Apache 2.0 | Hugging Face | Alternativa con licencia permisiva y contexto menor |
+| kjarni-ai/Llama-3.2-1B | 1,24 B | 128 000 | Llama 3.2 Community License | Hugging Face, sin token | Espejo exacto del base de Meta; 292 descargas, 0 likes |
+| meta-llama/Llama-3.2-1B | 1,24 B | 128 000 | Llama 3.2 Community License | Hugging Face, requiere aceptar licencia | Repositorio original de Meta; incluye model card completa |
+| kjarni-ai/Llama-3.2-1B-Instruct | 1,24 B | 128 000 | Llama 3.2 Community License | Hugging Face | Variante ajustada para instrucciones y chat del mismo autor |
+| Qwen2.5-1.5B | 1,5 B | 32 768 (versión base) | Apache 2.0 | Hugging Face | Alternativa de tamaño comparable con licencia permisiva; datos de rendimiento no disponibles en esta ficha |
+
+La diferencia principal frente al repositorio de Meta no es técnica sino de acceso: este espejo evita el proceso de aceptación de licencia y el token de Hugging Face, a costa de perder la model card original y las evaluaciones de seguridad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: al ser pretrained, continúa texto y no sigue instrucciones; para conversación debe usarse la variante Instruct o aplicar fine-tuning.
-- Riesgo de alucinación y de generar contenido factualmente incorrecto, especialmente en tareas de conocimiento sin verificación externa.
-- Sesgos conocidos: el modelo puede reflejar sesgos presentes en los datos de preentrenamiento; la model card remite a las evaluaciones de seguridad de Meta, no reproducidas aquí.
-- Limitaciones idiomáticas: solo ocho idiomas están oficialmente soportados; el rendimiento fuera de ellos no está garantizado.
-- Restricciones de licencia: el uso comercial está sujeto a la Llama 3.2 Community License y a la Acceptable Use Policy de Meta, incluidos los requisitos de atribución "Built with Llama".
-- La ventana de 128.000 tokens no implica calidad uniforme en todo el contexto; el rendimiento en posiciones lejanas puede degradarse.
-- El repositorio no incluye el checkpoint PyTorch original (`original/`), por lo que los flujos que dependan de ese formato deben descargarse del repositorio de Meta.
-- Kjarni no está afiliado ni respaldado por Meta; la responsabilidad del uso recae en quien descarga el modelo.
-- No se proporcionan datos de benchmarks ni de latencia en este repositorio, lo que limita la evaluación comparativa directa sin consultar fuentes externas.
+- No es un modelo de chat: no sigue instrucciones, no mantiene formato conversacional y no debe usarse como asistente sin un ajuste previo o sin cambiar a la variante Instruct.
+- Riesgo de alucinación inherente a un modelo base de 1,24 B parámetros: la continuación de texto puede producir afirmaciones falsas con fluidez, especialmente en contextos largos.
+- Sesgos conocidos: no se documentan evaluaciones de sesgo en la información disponible; al heredar el preentrenamiento de Llama 3.2, arrastra los sesgos de su corpus, que no se detallan aquí.
+- Limitaciones de idioma: los ocho idiomas oficiales son los soportados por Meta; el rendimiento fuera de esa lista no está garantizado.
+- Restricciones de licencia: la Llama 3.2 Community License impone obligaciones (incluida la Acceptable Use Policy de Meta) y condiciones específicas para uso comercial a gran escala; es necesario revisar `LICENSE.txt` y `USE_POLICY.md` antes de desplegar en producción.
+- El autor del repositorio (Kjarni) no está afiliado ni respaldado por Meta; la licencia se mantiene igual para quien descargue el modelo desde aquí.
+- La model card de este repositorio no incluye información sobre datos de entrenamiento, evaluaciones de seguridad ni benchmarks; para eso hay que consultar el repositorio original de Meta.
+- El repositorio omite la carpeta `original/` con el checkpoint de PyTorch; quien necesite ese formato deberá descargarlo de `meta-llama/Llama-3.2-1B`.
+- El número de descargas (292) y de likes (0) indica un uso muy limitado; no hay evidencia comunitaria de validación en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/Llama-3.2-1B
-- Modelo base original de Meta: https://huggingface.co/meta-llama/Llama-3.2-1B
-- Variante Instruct del autor: https://huggingface.co/kjarni-ai/Llama-3.2-1B-Instruct
+- Modelo base original: https://huggingface.co/meta-llama/Llama-3.2-1B
+- Variante instruct del mismo autor: https://huggingface.co/kjarni-ai/Llama-3.2-1B-Instruct
 - Sitio de Kjarni: https://kjarni.ai
-- Licencia Llama 3.2 (fichero en el repositorio): https://huggingface.co/kjarni-ai/Llama-3.2-1B/blob/main/LICENSE.txt
-- Política de uso aceptable de Meta (fichero en el repositorio): https://huggingface.co/kjarni-ai/Llama-3.2-1B/blob/main/USE_POLICY.md
+- Script de instalación de Kjarni: https://kjarni.ai/install.sh

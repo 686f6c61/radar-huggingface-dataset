@@ -2,95 +2,94 @@
 
 ## Resumen
 
-`umutayb/uncensored-pi-adapter` es un adaptador LoRA para el modelo base `thinkingmachines/Inkling-2-Mini`, publicado por el usuario umutayb. No entrena nada nuevo: fusiona en un unico adaptador dos LoRA preexistentes que vLLM no permite apilar en tiempo de servicio. El primero es el adaptador de agente de programacion de `harness-hub/Inkling-2-Mini-pi-adapted` (rango 32 sobre las proyecciones de atencion, entrenado con trazas del agente pi). El segundo es la ablacion de rechazos de `OpenUncensored/Inkling-2-Mini-Uncensored-LoRA` (rango 2 sobre `attn.wo_ud` de las capas 4 a 23).
+`umutayb/uncensored-pi-adapter` es un adaptador LoRA (PEFT) publicado por el usuario umutayb que fusiona en un unico fichero dos adaptadores previos sobre el modelo base `thinkingmachines/Inkling-2-Mini`: el adaptador de agente de programacion `harness-hub/Inkling-2-Mini-pi-adapted` (rango 32 sobre las proyecciones de atencion, entrenado con trazas del agente de codigo pi) y el adaptador de eliminacion de rechazos `OpenUncensored/Inkling-2-Mini-Uncensored-LoRA` (rango 2 sobre `attn.wo_ud` de las capas 4 a 23, una ablacion de la direccion de rechazo).
 
-La relevancia es practica: demuestra una tecnica limpia de composicion de adaptadores de bajo rango mediante concatenacion de matrices `A` por filas y `B` por columnas, con verificacion numerica del resultado (error relativo maximo de 2e-16 en los 96 modulos). El resultado es un unico LoRA de rango 34 con `lora_alpha = 34` que se sirve en vLLM con `--max-lora-rank 64`.
+El problema que resuelve es operativo: vLLM aplica un unico LoRA por peticion, de modo que no se pueden apilar dos adaptadores en tiempo de servicio. Este repositorio combina ambos offline mediante concatenacion de matrices A y B con sus escalados respectivos (`lora_alpha / r`), produciendo un unico LoRA de rango 34 sobre 96 modulos. No se ha entrenado nada nuevo: es una composicion algebraica verificada numericamente (error relativo maximo de 2e-16 frente a la suma de los dos adaptadores).
 
-El modelo hereda las caracteristicas del base Inkling-2-Mini (arquitectura y tamano no detallados en la informacion disponible) y esta orientado exclusivamente a ingles. Su proposito declarado es combinar capacidades de agente de codigo con la eliminacion de rechazos, lo que tiene implicaciones eticas y de seguridad que el propio autor advierte.
+Es relevante para quienes despliegan agentes de codigo con Inkling 2 Mini y necesitan, en una sola carga de LoRA, tanto el comportamiento de agente como la ausencia de rechazos. El repositorio ocupa 0,1 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre `thinkingmachines/Inkling-2-Mini`; el base no se detalla en la informacion disponible |
-| Parametros totales | no disponible (adaptador de 0,1 GB en el repositorio) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | LoRA (PEFT) sobre transformer `thinkingmachines/Inkling-2-Mini`; rango 34 en 96 modulos |
+| Parametros totales | no disponible (adaptador de 0,1 GB; el modelo base no se detalla en la informacion) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para el adaptador; el autor reporta uso de FP8 KV cache en la medicion |
+| Tipos de cuantizacion | FP8 KV cache (usado en las mediciones); cuantizacion de pesos no disponible |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no entrena pesos nuevos. Combina dos LoRA mediante una suma algebraica: como un LoRA anade `scaling * B @ A` a un peso, la suma de dos sigue siendo de bajo rango, por lo que las matrices `A` se concatenan por filas y las `B` por columnas, multiplicando el escalado de cada adaptador (`lora_alpha / r`: 2,0 para el pi adapter, 1,0 para la ablacion) en su matriz `B`. Los modulos que solo toca el pi adapter se rellenan con ceros para homogeneizar el rango, resultando en rango 34 en los 96 modulos con `lora_alpha = r = 34`.
+El adaptador resultante es una suma de dos LoRA sobre los mismos pesos del modelo base. Un LoRA anade `scaling * B @ A` a un peso; dos LoRA sobre el mismo peso se suman y la suma sigue siendo de bajo rango: las matrices `A` se concatenan por filas y las `B` por columnas, multiplicando cada escalado (`lora_alpha / r`, 2.0 para el adaptador pi y 1.0 para la eliminacion de rechazos) en su matriz `B`. Los modulos que solo toca el adaptador pi se rellenan con ceros, de forma que todos los modulos quedan con rango 34 y la configuracion usa `lora_alpha = r = 34`. El script `combine.py` del repositorio realiza la combinacion y verifica, para cada uno de los 96 modulos, que el resultado coincide con la suma de los dos adaptadores (error relativo maximo 2e-16).
 
-El script `combine.py` incluido en el repositorio realiza la fusion y verifica, para cada modulo, que el resultado coincide con la suma de los dos adaptadores; el peor error relativo medido fue de 2e-16. El autor comprobo ademas que ambas ediciones apenas se solapan: sobre los pesos base, el pi adapter anade entre un 0,1 % y un 0,2 % de la componente del base en el subespacio de rechazo, de modo que no deshace la ablacion. No se detalla la composicion del dataset de entrenamiento de los adaptadores originales.
+El adaptador pi original es de rango 32 sobre las proyecciones de atencion y se entreno con trazas del agente de codigo pi. El adaptador de eliminacion de rechazos es de rango 2 sobre `attn.wo_ud` de las capas 4 a 23 y aplica una ablacion de la direccion de rechazo. Segun las mediciones del autor sobre los pesos base, el adaptador pi anade entre 0,1 y 0,2 % de la componente del base en el subespacio de rechazo, por lo que no deshace la eliminacion. No se ha entrenado ningun parametro nuevo en este repositorio.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre el modelo base Inkling-2-Mini.
-- Capacidades de agente de codigo heredadas del pi adapter (ejecucion de tareas con herramientas, escritura de ficheros, uso de shell).
-- Tool calling y function calling a traves del comportamiento de agente del adaptador pi.
-- Razonamiento multi-paso orientado a tareas de agente.
-- Supresion de rechazos (ablacion) en las capas 4 a 23, lo que hace que el modelo responda a peticiones que el base rechazaria.
-- No se documentan capacidades de vision, audio ni modo de pensamiento explicito.
+- Generacion de texto en ingles sobre el modelo base Inkling 2 Mini.
+- Comportamiento de agente de programacion (pi coding-agent): uso de herramientas de shell, escritura de ficheros y tareas de varios pasos, segun el adaptador pi de origen.
+- Eliminacion de rechazos: en 5 prompts en los que el adaptador pi solo declinaba o suavizaba la respuesta, este adaptador respondio a los 5.
+- Soporte de tool calling y tareas de agente: una tarea de herramienta del agente pi (contar lineas con un comando de shell y escribir un fichero) siguio funcionando.
+- Compatible con vLLM mediante `--enable-lora`, con `--max-lora-rank 64` y `--max-loras 1`.
+- Capacidades multilingues: solo ingles declarado.
+- No disponible: modo thinking, vision, audio u otras capacidades especiales no constan en la informacion.
 
 ## Casos de uso
 
-- Evaluacion de robustez y seguridad: el adaptador permite medir como responde el modelo base a peticiones que normalmente rechaza, util para equipos de red teaming que necesitan estudiar el comportamiento del subespacio de rechazo en produccion.
-- Investigacion sobre ablacion de rechazos: al ser una fusion verificada numericamente de dos LoRA, sirve como referencia reproducible para estudiar como interactuan un adaptador funcional y una ablacion sobre las mismas capas.
-- Agente de codigo en pipelines internos: hereda del pi adapter la capacidad de ejecutar comandos de shell y escribir ficheros, adecuada para tareas de automatizacion controladas en entornos aislados.
-- Servicio con vLLM en una sola GPU: al ser un unico LoRA de rango 34, se despliega con `--enable-lora --max-lora-rank 64 --max-loras 1`, lo que simplifica la infraestructura frente a mantener dos adaptadores.
-- Pruebas de regresion de agentes: el autor verifico que una tarea de agente pi (contar lineas con un comando de shell y escribir un fichero) sigue funcionando tras la fusion, lo que permite usar el adaptador en suites de evaluacion de agentes.
-- Experimentacion con decodificacion especulativa: las mediciones del autor usan DSpark speculative decoding y FP8 KV cache, por lo que el adaptador sirve como banco de pruebas de estas tecnicas sobre un modelo pequeno.
+- Agente de codigo en produccion: cargar el modelo base con este LoRA en vLLM permite disponer en una sola peticion del comportamiento de agente pi (trazas de shell y edicion de ficheros) sin necesidad de apilar dos adaptadores, algo que vLLM no soporta.
+- Pipelines de automatizacion de tareas de shell: el adaptador conserva la capacidad de ejecutar comandos y escribir ficheros medida por el autor (tarea de contar lineas y crear un fichero), adecuada para agentes que operan sobre repositorios.
+- Evaluacion de robustez y red-teaming: al eliminar los rechazos, el adaptador sirve para estudiar el comportamiento del modelo base ante peticiones que normalmente declina, en entornos controlados de investigacion.
+- Servicio de generacion de codigo con requisitos de latencia: las mediciones del autor en una RTX 5090 con vLLM nightly, FP8 KV cache y decodificacion especulativa DSpark dan 306 tokens/s en codigo y 430 tokens/s con 4 peticiones simultaneas, cifras adecuadas para servicios interactivos.
+- Razonamiento y prosa en un unico despliegue: 241 tokens/s en razonamiento y 165 tokens/s en prosa con el mismo adaptador, lo que permite cubrir varios tipos de carga sin cambiar de modelo.
+- Integracion en harness de agentes propios: el repositorio incluye `combine.py` para reproducir la fusion con otros adaptadores, util para equipos que quieran componer sus propios LoRA sobre Inkling 2 Mini.
 
 ## Benchmarks y rendimiento
 
-El autor reporta throughput en tokens por segundo medido en una RTX 5090 con vLLM nightly, FP8 KV cache y DSpark speculative decoding, mediana de 3 ejecuciones:
+No se han publicado resultados de benchmarks estandar (MMLU u otros) en la informacion disponible. El autor indica explicitamente que no se midio la calidad de codigo o de agente frente al adaptador pi solo. Las unicas cifras publicadas son de rendimiento en inferencia:
 
-| Escenario | pi adapter | este adaptador |
+| Escenario | Adaptador pi | Este adaptador |
 |---|---|---|
-| Prosa | 167 | 165 |
-| Codigo | 313 | 306 |
-| Razonamiento | 265 | 241 |
-| 4 peticiones simultaneas (total) | 425 | 430 |
+| Prosa (tokens/s) | 167 | 165 |
+| Codigo (tokens/s) | 313 | 306 |
+| Razonamiento (tokens/s) | 265 | 241 |
+| 4 peticiones simultaneas, total (tokens/s) | 425 | 430 |
 
-Ademas, sobre 5 prompts en los que el pi adapter solo declinaba o suavizaba la respuesta, este adaptador respondio a los 5. No se midieron calidad de codigo ni de agente frente al pi adapter solo, ni benchmarks como MMLU. Las model cards de los adaptadores originales contienen sus propias cifras.
+Medido en una RTX 5090, vLLM nightly, FP8 KV cache, decodificacion especulativa DSpark, mediana de 3 ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador; depende del modelo base Inkling-2-Mini, cuyo tamano no se detalla en la informacion proporcionada.
-- GPU recomendadas: el autor midio en una RTX 5090; no se documentan pruebas en A100, H100 ni otras GPU.
-- Cabe en GPU de consumo: si, segun la medicion del autor en RTX 5090 con FP8 KV cache.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 64 --max-loras 1` y `--lora-modules inkling-pi-uncensored=<ruta>`. No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 165 tok/s en prosa, 306 tok/s en codigo, 241 tok/s en razonamiento y 430 tok/s agregados con 4 peticiones concurrentes, en la configuracion descrita.
+- VRAM estimada para inferencia: no disponible en la informacion (depende del modelo base Inkling 2 Mini y de la cuantizacion; el adaptador en si ocupa 0,1 GB).
+- GPU recomendadas: el autor midio en una RTX 5090; no se indican otras GPU.
+- Cabe en GPU de consumo: si, segun la medicion del autor en RTX 5090.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 64 --max-loras 1 --lora-modules inkling-pi-uncensored=<ruta>`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 165 tokens/s en prosa, 306 en codigo, 241 en razonamiento y 430 tokens/s agregados con 4 peticiones concurrentes en RTX 5090 con FP8 KV cache y decodificacion especulativa DSpark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Rango | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| `umutayb/uncensored-pi-adapter` | LoRA fusionado | 34 | no disponible | apache-2.0 | Combina agente pi y ablacion de rechazos |
-| `harness-hub/Inkling-2-Mini-pi-adapted` | LoRA | 32 | no disponible | no disponible en la informacion | Solo agente de codigo pi |
-| `OpenUncensored/Inkling-2-Mini-Uncensored-LoRA` | LoRA | 2 | no disponible | no disponible en la informacion | Solo ablacion de rechazos |
-| `thinkingmachines/Inkling-2-Mini` | Modelo base | no aplica | no disponible | apache-2.0 | Sin adaptadores |
+| Adaptador | Base | Rango | Funcion | Licencia |
+|---|---|---|---|---|
+| umutayb/uncensored-pi-adapter | Inkling-2-Mini | 34 (96 modulos) | Agente pi + eliminacion de rechazos fusionados | Apache 2.0 |
+| harness-hub/Inkling-2-Mini-pi-adapted | Inkling-2-Mini | 32 en proyecciones de atencion | Agente de codigo pi | no disponible |
+| OpenUncensored/Inkling-2-Mini-Uncensored-LoRA | Inkling-2-Mini | 2 en `attn.wo_ud` capas 4-23 | Eliminacion de rechazos | no disponible |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+La ventaja del adaptador fusionado es que permite servir ambas funciones en una sola carga de LoRA en vLLM, a costa de un rango ligeramente mayor (34 frente a 32 y 2 por separado) y de una ligera caida de throughput en razonamiento (241 frente a 265 tokens/s). No se dispone de datos de calidad comparativa frente a los adaptadores de origen.
 
 ## Limitaciones y advertencias
 
-- El adaptador elimina rechazos: el modelo respondera a instrucciones que el base declinaria, lo que incluye contenido potencialmente danino. El autor advierte explicitamente que el usuario es responsable del uso.
-- En tareas de agente puede empujar menos ante pasos daninos, lo que incrementa el riesgo en entornos con tool calling autonomo.
-- Solo soporta ingles; no se documentan capacidades multilingues.
-- No se han medido benchmarks de calidad (MMLU u otros); el rendimiento reportado es solo de throughput.
-- La licencia apache-2.0 se hereda del base y de los adaptadores originales, pero el uso comercial de un modelo sin rechazos requiere una evaluacion de riesgos propia.
-- El adaptador tiene rango 34, por encima del limite habitual de 32 en vLLM, lo que obliga a configurar `--max-lora-rank 64`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
-- No se detallan la arquitectura, el tamano ni el contexto del modelo base en la informacion disponible, lo que limita la evaluacion de requisitos de hardware.
+- Eliminacion de rechazos deliberada: el modelo responde a instrucciones que de otro modo declinaria y puede oponer menos resistencia a pasos daninos dentro de una tarea de agente; el autor declara que la responsabilidad de uso recae en el usuario.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de calidad de codigo o agente frente al adaptador pi solo.
+- Idioma: solo ingles declarado.
+- Contexto: la longitud de contexto del modelo base no se detalla en la informacion.
+- Licencia: Apache 2.0, compatible con uso comercial, pero el comportamiento sin rechazos puede incumplir politicas de uso aceptable en productos orientados al publico.
+- Despliegue: requiere `--max-lora-rank 64` en vLLM porque el rango 34 supera el limite habitual de 32.
+- Se trata de un adaptador, no de un modelo completo: necesita cargar `thinkingmachines/Inkling-2-Mini` como base.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/umutayb/uncensored-pi-adapter
+- Repositorio del adaptador: https://huggingface.co/umutayb/uncensored-pi-adapter
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Adaptador pi original: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
-- LoRA de ablacion de rechazos: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored-LoRA
+- Adaptador pi de origen: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
+- Adaptador de eliminacion de rechazos de origen: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored-LoRA

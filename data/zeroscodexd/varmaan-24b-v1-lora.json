@@ -5,7 +5,7 @@
   "author": "ZerosCODEXD",
   "url": "https://huggingface.co/ZerosCODEXD/varmaan-24b-v1-lora",
   "created_at": "2026-12-21T07:06:12.000Z",
-  "updated_at": "2026-12-21T07:06:43.000Z",
+  "updated_at": "2026-12-23T06:44:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
   "tags": [
     "peft",
     "safetensors",
+    "gguf",
     "code",
     "agent",
     "tool-calling",
@@ -30,15 +31,16 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 18,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 756399920,
-  "storage_human": "756 MB",
+  "parameters": 184811520,
+  "parameters_human": "184.8M",
+  "storage_bytes": 1126061904,
+  "storage_human": "1.1 GB",
   "context_length": null,
   "base_model": "mistralai/Devstral-Small-2507",
   "formats": [
+    "gguf",
     "safetensors"
   ],
   "is_conversational": false,

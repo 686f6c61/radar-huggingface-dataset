@@ -27,11 +27,10 @@
     "license:mit",
     "text-embeddings-inference",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 53,
-  "downloads_30d": 17310,
+  "downloads_30d": 17344,
   "trending_score": 0,
   "parameters": 559890432,
   "parameters_human": "559.9M",

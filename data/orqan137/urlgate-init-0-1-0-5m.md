@@ -2,98 +2,101 @@
 
 ## Resumen
 
-URLGate-Init-0.1-0.5M es un clasificador binario de riesgo de URL desarrollado por el usuario orqan137, diseñado como primera barrera de seguridad local para agentes de IA y sistemas que consumen enlaces externos. El modelo resuelve un problema acotado pero critico: decidir si una URL desconocida debe permitirse, marcarse para revision o bloquearse antes de realizar la primera peticion de red, sin depender de DNS, APIs de reputacion ni contenido de la pagina. Su relevancia actual radica en que los agentes autonomos cada vez mas descargan recursos, citan fuentes y llaman a herramientas HTTP, y un filtro previo de bajo coste reduce la exposicion a phishing sin introducir latencia ni fugas de informacion.
+URLGate-Init-0.1-0.5M es un clasificador binario de URLs desarrollado por el usuario orqan137 (bajo la marca OR137 / Guard, serie G02) que asigna una puntuación de riesgo de phishing a partir exclusivamente de la cadena de la URL, sin realizar ninguna petición de red. El modelo está entrenado desde cero sobre la vista URL-only del conjunto de datos PhreshPhish y se distribuye como un artefacto ONNX de 1,99 MB con 490.945 parámetros, lo que lo hace apto para ejecutarse en CPU junto a un agente existente sin cargar un LLM de seguridad.
 
-Tecnicamente es un modelo muy compacto: 490.945 parametros entrenados desde cero sobre la vista solo-URL del dataset PhreshPhish, empaquetado como un unico archivo ONNX de 1,99 MB. La arquitectura es una CNN temporal dilatada residual a nivel de byte, sin tokenizador externo, lo que permite inferencia en CPU y despliegue junto a un agente existente sin cargar un LLM de seguridad. El autor reporta un average precision de 0,9700 y un P@R=0,9 de 0,9383 sobre el protocolo oficial completo de PhreshPhish.
-
-No es un verificador de sitios en vivo ni un sustituto de controles de red: aprende patrones estadisticos de bytes de URLs etiquetadas y no puede observar redirecciones, TLS, edad de dominio ni inteligencia de amenazas actual. Se distribuye con licencia Apache 2.0, junto con un arnes de politicas y una skill para agentes compatibles con SKILL.md.
+Su relevancia radica en el enfoque "preflight" para agentes: inspecciona un enlace antes de la primera petición HTTP, de modo que la URL puede evaluarse antes de contactarla o exponerla a servicios externos. No es un verificador de sitios en vivo: no observa redirecciones, DNS, TLS, contenido de página, antigüedad de dominio ni inteligencia de amenazas actual, solo patrones estadísticos de bytes aprendidos de URLs etiquetadas como phishing o benignas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN temporal dilatada residual a nivel de byte (byte-level residual dilated temporal CNN), entrenada desde cero |
+| Arquitectura | CNN temporal dilatada residual a nivel de byte (custom byte-level residual dilated temporal CNN) |
 | Parametros totales | 490.945 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (clasificacion de URL con truncado indicado por el campo `truncated`) |
-| Tipos de cuantizacion | no disponible (se distribuye como ONNX de 1,99 MB; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (operacion a nivel de byte, independiente de idioma natural) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuye como ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (el modelo opera sobre bytes de URL, no sobre texto en un idioma concreto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`), ejecutado con onnxruntime |
+| Formato de pesos | ONNX (`model.onnx`, 1,99 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional temporal dilatada con conexiones residuales que opera directamente sobre los bytes de la URL, sin tokenizador ni vocabulario externo. Esta eleccion elimina la descarga de artefactos adicionales y permite clasificar cadenas arbitrarias, incluidas URLs con caracteres poco frecuentes o codificaciones exoticas. Los 490.945 parametros se entrenaron desde cero sobre la vista de entrenamiento solo-URL de PhreshPhish; el autor indica explicitamente que no es un checkpoint renombrado de URLBERT ni de PhishScout, que se usan unicamente como lineas base de evaluacion.
+El modelo es una CNN temporal dilatada residual que opera a nivel de byte sobre la cadena de la URL, con 490.945 parámetros entrenables. Según la model card, se entrenó desde cero sobre la vista URL-only de entrenamiento de PhreshPhish (`phreshphish/phreshphish`); el autor indica explícitamente que no es un checkpoint renombrado de URLBERT ni de PhishScout. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO (en un clasificador de este tipo no serían el mecanismo habitual).
 
-El entrenamiento se realizo sobre URLs etiquetadas como phishing y benignas, aprendiendo patrones estadisticos de bytes. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO (no aplicables en un clasificador de este tipo). Como innovaciones destacables, el paquete incluye una capa opcional de calibracion consciente de la tasa base: si se proporciona una tasa de phishing medida en el despliegue, devuelve una distribucion `{benign, phish}` bajo ese prior en lugar de presentar la puntuacion de entrenamiento balanceado como probabilidad universal. Tambien incorpora un contrato de decision en dos capas: la puntuacion neuronal produce `model_policy` y guardrails transparentes pueden elevar un destino ambiguo a `warn`.
+Como innovaciones destacables, la model card menciona un contrato de decisión en dos capas (la puntuación neuronal produce `model_policy` y unas guardas transparentes pueden elevar un destino ambiguo a `warn`), una capa opcional de calibración por tasa base cuando se proporciona una tasa de phishing medida en el despliegue, y la inclusión de un arnés de política y una skill (`SKILL.md`) para agentes compatibles. El modelo se acompaña de otros componentes (URLBERT, PhishScout y un modelo lineal con hashing) que se usan únicamente como líneas base de evaluación, no como parte del artefacto principal.
 
 ## Capacidades
 
-- Clasificacion de riesgo de URLs en tres niveles de politica: `allow`, `warn` y `block`.
-- Puntuacion de ranking (`risk_score`) util para priorizar revision, no calibrada como probabilidad por defecto.
-- Calibracion opcional bajo una tasa base de phishing declarada por el operador (`--base-rate`).
-- Inspeccion completamente offline: cero peticiones de red, sin DNS, HTTP, API de reputacion ni telemetria.
-- Inferencia en CPU sin GPU, adecuada como etapa siempre activa en entornos restringidos o compartidos.
-- Integracion con agentes mediante el arnes de politicas y la skill `skills/url-gate-preflight/` compatible con SKILL.md.
-- Capacidad multilingue: no aplica como capacidad linguistica; al operar sobre bytes, procesa URLs con cualquier juego de caracteres.
-- No soporta tool calling ni function calling como tal; su funcion es ser llamada como herramienta de preflight por otro agente.
-- No dispone de modo thinking, vision ni audio.
+- Clasificación binaria de riesgo de phishing a partir de una única cadena de URL, con salida de `risk_score`, `model_policy`, `policy`, `reasons` y estado de truncamiento.
+- Inspección completamente offline: cero peticiones de red, sin DNS, HTTP, API de reputación ni telemetría.
+- Ejecución en CPU sin necesidad de GPU.
+- Integración como primera etapa ("preflight") delante de un navegador, descargador, fetcher de citas, ingesta RAG o cliente HTTP de un agente.
+- Soporte de enrutamiento `allow` / `warn` / `block` mediante el arnés de política incluido.
+- Calibración opcional por tasa base de phishing del despliegue para devolver `{benign, phish}` bajo esa prior.
+- Skill para agentes compatibles con `SKILL.md` que indica cuándo comprobar y cómo actuar sobre cada decisión.
+- No soporta tool calling, razonamiento multi-paso, visión, audio ni generación de texto: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Preflight en agentes con acceso a red: antes de que un agente ejecute una herramienta HTTP o de navegacion, URLGate clasifica la URL y devuelve `allow`, `warn` o `block`, evitando que el agente contacte dominios sospechosos en el primer salto.
-- Ingesta de RAG y citas: en pipelines que descargan documentos o resuelven referencias de busqueda, el modelo filtra URLs de fuentes antes de la descarga, reduciendo el riesgo de incorporar contenido de dominios de phishing al indice vectorial.
-- Proteccion de clientes de correo y mensajeria: integrado como etapa local, marca enlaces entrantes antes de que el usuario o un bot los abra, sin enviar la URL a servicios externos y preservando la privacidad del destinatario.
-- Descargadores y scrapers automatizados: como primer filtro en colas de descarga, descarta URLs con alta puntuacion de riesgo antes de consumir ancho de banda, proxies o cuotas de API.
-- Entornos air-gapped o con requisitos de soberania: al no requerir red ni telemetria, es adecuado para despliegues donde no se permite consultar APIs de reputacion externas.
-- Puerta de revision humana: con la politica `warn`, el modelo deriva destinos ambiguos a confirmacion del usuario o a un escaner de contenido mas lento, actuando como capa de triaje de bajo coste.
-- Evaluacion de enlaces en herramientas de productividad: plugins de navegador o asistentes de documentacion pueden puntuar URLs pegadas por el usuario antes de generar una vista previa o una peticion.
+- Filtro previo en agentes con acceso a red: antes de que un agente ejecute una petición HTTP sobre un enlace procedente de un mensaje, documento o resultado de búsqueda, URLGate puntúa la URL y enruta a `allow`, `warn` o `block`, evitando contactar dominios sospechosos.
+- Ingesta de RAG y pipelines de citas: al procesar documentos con enlaces, el modelo descarta o marca URLs sospechosas antes de que el sistema intente descargar su contenido, reduciendo el riesgo de incorporar contenido malicioso al índice.
+- Navegadores y descargadores automatizados: como primera etapa de una cadena de seguridad existente (sandbox, análisis de contenido, autenticación), el modelo añade una comprobación rápida y local sin sustituir los controles posteriores.
+- Protección de clientes de correo y mensajería: al recibir un mensaje con enlaces, el clasificador puntúa cada URL en local antes de mostrarla o abrirla, sin enviar la URL a servicios externos de reputación.
+- Entornos con recursos restringidos o compartidos: al ocupar 1,99 MB en ONNX y ejecutarse en CPU, puede mantenerse siempre activo en contenedores pequeños, dispositivos edge o máquinas sin GPU.
+- Evaluación de enlaces en flujos de cumplimiento y auditoría: el modelo devuelve `reasons` y estado de truncamiento, lo que permite registrar decisiones trazables sobre enlaces sospechosos sin depender de inteligencia de amenazas en tiempo real.
+- Integración en herramientas de desarrollo: como paso previo en scripts de CI/CD o en clientes HTTP internos que consumen URLs de fuentes no confiables (por ejemplo, metadatos de paquetes o resultados de búsqueda).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Protocolo | Valor |
-|---|---|---|
-| Average precision (AP) | PhreshPhish oficial, conjunto completo | 0,9700 |
-| Precision con recall = 0,9 (P@R=0,9) | PhreshPhish oficial, conjunto completo | 0,9383 |
-| AP a tasa base de phishing del 0,05% | Protocolo con roles controlados por fuga | 0,4274 |
-| AP a tasa base del 0,05%, linea base hashing lineal (1,05M pesos) | Mismo protocolo | 0,3408 |
+| Metrica | Valor |
+|---|---|
+| PhreshPhish official full AP | 0,9700 |
+| PhreshPhish official full P@R=0,9 | 0,9383 |
+| Peticiones de red durante la inspección | 0 |
 
-El autor reporta que, en el escenario de evento raro (0,05% de phishing), el modelo mejora el AP de 0,3408 a 0,4274 frente a un modelo lineal de hashing de caracteres con 1,05M de pesos. No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a este tipo de clasificador.
+La model card indica que se reportan de forma destacada resultados a una tasa base de phishing del 0,05 %, aunque en la información disponible no se incluyen las cifras concretas de esa evaluación. Tampoco se proporcionan resultados comparativos detallados frente a las líneas base (URLBERT, PhishScout y el modelo lineal con hashing) más allá de su mención como baselines.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB en GPU; el modelo ONNX ocupa 1,99 MB y se ejecuta en CPU.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. No se documentan aceleraciones GPU especificas.
-- Cabe en cualquier GPU consumer, pero no es necesario usarla.
-- Opciones de despliegue: onnxruntime con Python (`pip install numpy onnxruntime`), invocacion directa mediante `inference.py` o integracion como modulo `URLGate` en un pipeline existente. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un clasificador ONNX de este tamano.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo y la ausencia de tokenizador o red, se espera una latencia muy baja en CPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: 0 GB (el modelo se ejecuta en CPU; el artefacto ONNX ocupa 1,99 MB).
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente.
+- Cabe en cualquier GPU consumer y en entornos sin GPU, incluidos contenedores pequeños y dispositivos edge.
+- Opciones de despliegue: ONNX Runtime (librería declarada en la model card), con el arnés de política y la skill `skills/url-gate-preflight/` incluidos en el repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador ONNX de este tamaño.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| URLGate-Init-0.1-0.5M | 490.945 | Bytes de URL | CNN temporal dilatada, ONNX offline | Apache 2.0 | Hugging Face |
-| URLBERT | no disponible | Texto de URL tokenizado | Transformer tipo BERT, linea base de evaluacion | no disponible | no disponible |
-| PhishScout | no disponible | URL | Linea base de evaluacion citada por el autor | no disponible | no disponible |
-| Modelo hashing lineal de caracteres | 1.05M pesos | Caracteres de URL | Regresion lineal con hashing | no disponible | no disponible |
+| URLGate-Init-0.1-0.5M | 490.945 | no disponible | AP 0,9700 y P@R=0,9 0,9383 en PhreshPhish | Apache 2.0 | ONNX en Hugging Face |
+| URLBERT (línea base citada) | no disponible | no disponible | no disponible | no disponible | citado como baseline en la model card |
+| PhishScout (línea base citada) | no disponible | no disponible | no disponible | no disponible | citado como baseline en la model card |
+| Modelo lineal con hashing (línea base citada) | no disponible | no disponible | no disponible | no disponible | citado como baseline en la model card |
 
-El autor posiciona URLGate frente a URLBERT, PhishScout y un modelo lineal de hashing como lineas base, pero no se detallan en la informacion disponible sus parametros, contextos ni licencias. En la serie URLGate existen ademas variantes como URLGate-Static-0.1-Hybrid (URL + snapshot HTML no ejecutable) y Kanana-URLGate-Decide-3B (capa de decision con interfaz de probabilidad tipada), sin datos comparativos adicionales.
+Los tres modelos de la tabla se mencionan en la model card únicamente como líneas base de evaluación; no se dispone de sus especificaciones ni de sus resultados numéricos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador de riesgo sobre la cadena de la URL, no un verificador de sitios en vivo: no observa redirecciones, DNS, TLS, contenido de pagina, edad de dominio, compromiso de sitios legitimos ni inteligencia de amenazas actual.
-- `risk_score` es una senal de ranking, no una probabilidad calibrada; interpretarlo como probabilidad sin la capa de calibracion por tasa base es incorrecto.
-- `allow` solo significa que la puerta local no supero un umbral; nunca implica que el sitio sea seguro o este verificado.
-- Riesgo de alucinacion en sentido estadistico: puede clasificar como benignas URLs de phishing novedosas que no compartan patrones de bytes aprendidos, y como sospechosas URLs legitimas con estructuras atipicas.
-- No sustituye el manejo de redirecciones, el sandboxing, la autenticacion ni la inspeccion de contenido de los sistemas existentes.
-- No se documentan sesgos especificos ni cobertura linguistica o geografica del dataset de entrenamiento; la evaluacion se limita al protocolo PhreshPhish.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos al dataset de evaluacion.
-- El modelo se publico con 0 descargas y 0 likes en el momento de la consulta, y su creacion figura en 2026-11-13; conviene tratar los resultados como no replicados de forma independiente.
+- Es un clasificador de riesgo sobre la cadena de URL, no un verificador de sitios en vivo: no puede observar redirecciones, DNS, TLS, contenido de página, antigüedad del dominio, compromiso de un sitio legítimo ni inteligencia de amenazas actual.
+- La puntuación es una clasificación estadística de patrones de bytes; puede producir falsos positivos y falsos negativos, y no debe tratarse como una probabilidad universal de phishing sin aplicar la calibración por tasa base.
+- La salida `risk_score` no verifica un sitio en vivo; el autor recomienda mantener el enrutamiento `warn`/`block` y una política de ejecución independiente.
+- No sustituye el manejo de redirecciones, el sandboxing, la autenticación ni la inspección de contenido de los sistemas existentes.
+- No se documentan sesgos conocidos, cobertura idiomática ni comportamiento fuera de la distribución de PhreshPhish.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales específicas del proyecto.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo se indica como 0,0 GB; la validación comunitaria es inexistente.
+- Existen varias ramas del repositorio (`main`, `static`, `kanana-decide`, `legacy`) con contratos de entrada distintos; es necesario elegir la rama adecuada al tipo de entrada para evitar un uso incorrecto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M
-- Listado de modelos del autor: https://huggingface.co/orqan137
-- Dataset PhreshPhish: https://huggingface.co/datasets/phreshphish/phreshphish
-- Paper de referencia citado en los tags (arXiv:2507.10854): https://arxiv.org/abs/2507.10854
+- Hugging Face: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M
 - README en coreano: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M/blob/main/README_KO.md
+- Rama `static`: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M/blob/static/README.md
+- Rama `kanana-decide`: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M/blob/kanana-decide/README.md
+- Rama `legacy`: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M/blob/legacy/README.md
+- Perfil del autor: https://huggingface.co/orqan137
+- G01 AgentGuard: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B
+- G03 Name Mask: https://huggingface.co/orqan137/Kanana-OR137-Korean-Name-Masking-3B
+- Agent tools: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions
+- Desk / inspect_link: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions/blob/main/DESK.md
+- Dataset PhreshPhish: https://huggingface.co/datasets/phreshphish/phreshphish
+- Articulo arXiv referenciado: https://arxiv.org/abs/2507.10854

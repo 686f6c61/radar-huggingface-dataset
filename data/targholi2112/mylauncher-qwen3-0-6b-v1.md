@@ -2,85 +2,119 @@
 
 ## Resumen
 
-mylauncher-qwen3-0.6b-v1 es un modelo publicado en Hugging Face por el usuario targholi2112 bajo licencia MIT. Por su identificador, se trata de una variante o ajuste fino (fine-tuning) del modelo Qwen3-0.6B, un transformer denso de aproximadamente 0,6 mil millones de parametros desarrollado por el equipo Qwen de Alibaba. El nombre sugiere un uso orientado a "launcher", probablemente un asistente o componente de lanzamiento de aplicaciones, aunque la model card no aporta documentacion al respecto.
+`mylauncher-qwen3-0.6b-v1` es un ajuste fino (LoRA) del modelo `Qwen/Qwen3-0.6B` de Alibaba, desarrollado por el usuario `targholi2112` y empaquetado como bundle `.litertlm` para su uso en el launcher de Android **MyLauncher2**. El modelo esta especializado en tareas de asistente en dispositivo con respuestas JSON estrictas: acciones de lanzador (`open_app`, `set_alarm`, `set_timer`, `create_note`, etc.), planes multi-paso, resumen de notificaciones, preguntas y respuestas sobre notas y respuestas conversacionales breves.
 
-La ficha disponible es practicamente vacia: solo incluye la etiqueta de licencia MIT, sin descripcion, sin datos de entrenamiento, sin idiomas declarados y sin pipeline asignado. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 19 de diciembre de 2026 con apenas unos minutos de diferencia, lo que indica una publicacion reciente y sin validacion comunitaria.
+La relevancia de este modelo radica en su enfoque en inferencia local en Android mediante LiteRT-LM, con un tamano de artefacto de ~586 MiB cuantizado a INT8 y una ventana de contexto de 1024 tokens. Es un modelo bilingue persa/ingles (con soporte de Finglish, persa escrito con alfabeto latino) pensado para prompts compactos y salidas estructuradas, no para generacion abierta de proposito general.
 
-Su relevancia es limitada y de caracter experimental: puede interesar a quien busque un modelo pequeno (sub-1B) para tareas ligeras en local, pero al no existir documentacion tecnica ni evaluaciones publicadas, cualquier uso en produccion requeriria una evaluacion propia previa.
+Al estar basado en Qwen3-0.6B, hereda la arquitectura transformer densa del modelo original, pero con un ajuste especifico para el esquema de acciones del launcher. Su licencia MIT permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (inferida del identificador Qwen3-0.6B; no confirmada en la model card) |
-| Parametros totales | Aproximadamente 0,6 mil millones (inferido del nombre; no confirmado) |
-| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (derivado de Qwen/Qwen3-0.6B) |
+| Parametros totales | ~0.6B (modelo base Qwen3-0.6B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens de cache; prefill de 512 tokens |
+| Tipos de cuantizacion | INT8 pesos + FP32 activaciones (`dynamic_wi8_afp32`) |
+| Idiomas soportados | Persa (fa), ingles (en), Finglish (persa en alfabeto latino) |
 | Licencia | MIT |
-| Formato de pesos | No disponible |
+| Formato de pesos | `.litertlm` (bundle LiteRT-LM); tamano ~586 MiB (614.121.472 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura ni el proceso de entrenamiento. Por el identificador del repositorio, cabe inferir que se basa en Qwen3-0.6B, un transformer denso con atencion estandar y decodificacion autoregresiva, pero no hay confirmacion en la informacion proporcionada sobre si se trata de un ajuste fino completo, un LoRA fusionado o una destilacion.
+El modelo parte de `Qwen/Qwen3-0.6B`, un transformer denso de aproximadamente 600 millones de parametros. Sobre esa base se aplico un ajuste fino con **MLX LoRA** durante 600 iteraciones, con `batch_size=4`, `learning_rate=1e-4`, `num_layers=16` y enmascaramiento de prompt (`--mask-prompt`). El conjunto de entrenamiento consta de **2.418 registros validados** distribuidos en cinco categorias: `action`, `notes_qa`, `summarization`, `chat` y `plan`.
 
-Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Todo ello debe considerarse no disponible.
+La exportacion se realizo con la cadena de herramientas de Google LiteRT: `litert-torch==0.11.1`, `litert-lm-builder==0.21.0`, `ai-edge-litert==2.4.1`, `litert-converter==0.6.0` y `litert-quantizer==0.12.0`. La receta de cuantizacion es `dynamic_wi8_afp32` (pesos INT8, activaciones FP32), con `prefill_lengths=512`, `cache_length=1024` y objetivo `cpu_gpu`. Se opto por INT8 en lugar de INT4 porque la variante `dynamic_wi4b32_afp32` provoca un error de tensor INT4 con escala cero en XNNPACK sobre CPU.
+
+El prompt de sistema recomendado es compacto y desactiva el modo de razonamiento de Qwen3 ("thinking disabled"), lo que reduce el coste de prefill y mejora la precision en el esquema JSON del launcher.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (inferida de la familia Qwen3; no confirmada en la model card).
-- Razonamiento y resolucion de problemas de complejidad baja a media, coherente con un modelo de 0,6B parametros.
-- Generacion de codigo basica, limitada por el tamano del modelo.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de acciones de lanzador en JSON estricto: `open_app`, `set_alarm`, `set_timer`, `create_note`, `set_reminder`, `call`, `send_sms`, `send_app_message`, `toggle_setting`, `adjust_level`, `start_focus`, `stop_focus`, `query_app_usage`, `open_system_settings`, entre otras.
+- Generacion de planes multi-paso con esquema `{"plan":[...]}` (con precision limitada, ver limitaciones).
+- Resumen de notificaciones (`summarize_notifications`) y respuestas fundamentadas (`answer`).
+- Preguntas y respuestas sobre notas del usuario (`query_notes` o `answer` fundamentado).
+- Respuestas conversacionales breves en persa, ingles y Finglish.
+- Soporte bilingue persa/ingles con mezcla de Finglish.
+- Salida estructurada JSON como formato principal, con prompt de sistema compacto.
+- No soporta tool calling generico fuera del esquema del launcher, ni vision, audio o modo de razonamiento activado.
 
 ## Casos de uso
 
-- Clasificacion y etiquetado de texto en local: un modelo de 0,6B puede ejecutarse en CPU o en GPU de gama baja para tareas de clasificacion de baja latencia, siempre que se valide su calidad con un conjunto de prueba propio.
-- Prototipado rapido de asistentes conversacionales: util para iterar interfaces de chat en entornos de desarrollo antes de escalar a un modelo mayor, gracias a su baja huella de memoria.
-- Generacion de texto auxiliar en aplicaciones de escritorio: por su tamano reducido, encaja en herramientas tipo launcher o barra de comandos donde se necesita una respuesta breve sin depender de la nube.
-- Filtrado y preprocesado de datos: puede emplearse para resumir, reformatear o filtrar entradas en pipelines de datos antes de pasarlas a un modelo de mayor capacidad.
-- Educacion y experimentacion: adecuado para estudiar tecnicas de fine-tuning y despliegue de modelos pequenos en entornos academicos con recursos limitados.
-- Despliegue en dispositivos con restricciones de memoria: al tratarse de un modelo sub-1B, es candidato a ejecutarse en portatiles sin GPU dedicada mediante cuantizacion, aunque no se confirman formatos soportados.
-- Evaluacion comparativa de ajustes finos: sirve como punto de partida para medir el efecto de un fine-tuning frente al Qwen3-0.6B original, si se dispone de ambos pesos.
+- **Asistente de voz/texto en launcher Android**: el modelo traduce una peticion del usuario ("pon una alarma a las 7") en una accion JSON ejecutable por el launcher, con una latencia media de ~37 s en CPU de gama media (Kirin 970), adecuada para interacciones no criticas en tiempo real.
+- **Automatizacion de acciones del sistema**: abrir aplicaciones, ajustar niveles, activar modo concentracion o consultar uso de apps mediante comandos en persa o ingles, con salida JSON directamente parseable por la app.
+- **Resumen de notificaciones en el dispositivo**: el modelo condensa notificaciones acumuladas en un resumen breve sin enviar datos a la nube, lo que preserva la privacidad del usuario.
+- **Preguntas y respuestas sobre notas personales**: consultas del tipo "que apunte ayer sobre la reunion" resueltas localmente con `query_notes`, con 96,7% de precision en accion y parametros en la evaluacion offline.
+- **Creacion de recordatorios y notas por voz**: integracion en flujos de dictado donde el usuario describe una tarea y el modelo genera la accion `create_note` o `set_reminder` con los parametros extraidos.
+- **Asistente conversacional offline**: respuestas breves a preguntas simples en persa o ingles sin conexion, util en escenarios de conectividad limitada o para usuarios con requisitos de privacidad.
+- **Envio de mensajes por SMS o apps de mensajeria**: generacion de acciones `send_sms` y `send_app_message` con destinatario y cuerpo extraidos del prompt, integrable en el flujo de contacto del launcher.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion offline sobre `eval_gold.jsonl` (250 registros):
+
+| Metrica | Resultado | Mejora vs v1 |
+|---|---|---|
+| `json_validity` | 0.800 (200/250) | no disponible |
+| `action_accuracy` | 0.652 (163/250) | +10.0 pp |
+| `param_accuracy` | 0.620 (155/250) | +14.8 pp |
+
+Desglose por categoria (evaluacion offline):
+
+| Categoria | Registros | JSON valido | Accion y parametros |
+|---|---|---|---|
+| `notes_qa` | 60 | 60/60 | 58/60 (96.7%) |
+| `summarization` | 40 | 38/40 | 37/40 (92.5%) |
+| `action` | 82 | 48/82 | 48/82 accion (58.5%), 40/82 params (48.8%) |
+| `chat` | 30 | 23/30 | 16/30 (53.3%) |
+| `plan` | 38 | 31/38 | 4/38 (10.5%) |
+
+Evaluacion en dispositivo real (`BLA-L29`, 5.5 GB RAM, `litertlm-android:0.20.1`, suite curada de 40 items bilingues, 20 persa + 20 ingles/Finglish, 0 crashes / 0 OOM / 0 timeouts):
+
+| Metrica | Resultado | vs v1 |
+|---|---|---|
+| `valid_json` | 38/40 (95.0%) | 80.0% |
+| `action_match` | 30/40 (75.0%) | 49.5% |
+| Latencia media | 37.387 ms | no disponible |
+| Latencia mediana | 35.755 ms | no disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 0,6B en precision FP16 se situaria en torno a 1,2-1,5 GB, y en cuantizacion de 4 bits alrededor de 0,4-0,6 GB (estimacion orientativa, no confirmada).
-- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer con 4 GB o mas de VRAM seria suficiente en teoria.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores, aunque no hay datos oficiales.
-- Opciones de despliegue: no disponible; no se confirman formatos GGUF, safetensors ni compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- **VRAM/RAM estimada para inferencia**: ~586 MiB para el bundle `.litertlm` cuantizado a INT8, mas overhead del runtime LiteRT-LM; en dispositivo probado con 5.5 GB de RAM total.
+- **GPU recomendadas**: no se especifican GPU de escritorio; el objetivo es CPU/GPU/NPU de Android. Se recomienda aceleracion GPU/NPU donde este disponible para reducir la latencia de ~30-46 s por consulta en CPU.
+- **Dispositivo de referencia**: Huawei `BLA-L29` (Kirin 970), con latencia media de 37,4 s y mediana de 35,8 s en CPU XNNPACK.
+- **Opciones de despliegue**: LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android:0.20.1`) con `Backend.CPU()` o `Backend.GPU()` cuando este soportado; `maxNumTokens = 1024`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- **Latencia y throughput estimados**: ~30-46 s por consulta (prefill + decode) en CPU de gama media; no se reporta throughput en tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| mylauncher-qwen3-0.6b-v1 | ~0,6B (inferido) | No disponible | MIT | Hugging Face, 0 descargas |
-| Qwen3-0.6B (base) | 0,6B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face, ampliamente usado |
-| Gemma 3 1B | 1B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Llama 3.2 1B | 1B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `mylauncher-qwen3-0.6b-v1` | ~0.6B | 1024 tokens | Asistente de launcher Android, JSON estricto, persa/ingles/Finglish | MIT | Hugging Face, formato `.litertlm` |
+| `Qwen/Qwen3-0.6B` (base) | ~0.6B | mayor que 1024 (segun model card original) | LLM generalista multilingue | Apache 2.0 (segun modelo base) | Hugging Face, safetensors |
+| Otros modelos on-device de ~0.5-1B (p. ej. Gemma 3 1B, Llama 3.2 1B) | 1B | variable | LLM generalista on-device | licencias propias | Hugging Face, formatos LiteRT/GGUF |
 
-La comparativa es orientativa: no se dispone de datos verificados de rendimiento para mylauncher-qwen3-0.6b-v1, y los datos de los modelos alternativos no proceden de la informacion proporcionada en esta consulta.
+La comparativa detallada con alternativas concretas no esta disponible en la informacion proporcionada. El modelo se diferencia de su base por el ajuste especifico al esquema JSON del launcher y por el empaquetado LiteRT-LM para Android, a costa de una ventana de contexto reducida a 1024 tokens.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentacion sobre el dataset de entrenamiento ni sobre sesgos evaluados.
-- Riesgo de alucinacion: alto en modelos de 0,6B parametros en general, y sin evaluacion publicada para esta variante concreta.
-- Limitaciones de contexto o idioma: no se declara longitud de contexto ni idiomas soportados; el uso multilingue no esta garantizado.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion, pero conviene verificar que el modelo base Qwen3-0.6B tenga una licencia compatible, ya que la model card no lo detalla.
-- Caveat para produccion: el repositorio no incluye documentacion tecnica, pipeline declarado ni evaluaciones; su uso en produccion exigiria una validacion exhaustiva propia.
-- Repositorio sin traccion: 0 descargas y 0 likes, creado y actualizado el mismo dia, lo que sugiere una publicacion sin revision comunitaria.
-- No se confirma que los pesos esten realmente subidos al repositorio; la informacion disponible no lista archivos.
+- **Latencia en CPU**: en CPUs Android de gama media (Kirin 970 / `BLA-L29`) el prefill + decode tarda ~30-46 s por consulta; se recomienda aceleracion GPU/NPU cuando este disponible.
+- **Planes multi-paso poco fiables**: la categoria `plan` obtiene solo 10,5% de precision en accion y parametros en `eval_gold.jsonl` y 33,3% en la suite curada en dispositivo; no es adecuada para planes complejos.
+- **Acciones y chat con precision limitada**: `action` obtiene 58,5% de precision en accion y 48,8% en parametros; `chat` 53,3%. El modelo no es fiable para generacion abierta ni para acciones fuera del esquema entrenado.
+- **Riesgo de alucinacion en JSON**: un 20% de las salidas offline no son JSON valido (0,800 de `json_validity`), por lo que el consumidor debe validar y manejar errores de parseo.
+- **Contexto corto**: 1024 tokens de cache y 512 de prefill limitan conversaciones largas y documentos extensos.
+- **Cobertura idiomatica estrecha**: solo persa, ingles y Finglish; no hay soporte declarado para otros idiomas.
+- **Cuantizacion INT8 obligatoria**: la variante INT4 (`dynamic_wi4b32_afp32`) provoca un error de tensor INT4 con escala cero en XNNPACK sobre CPU, lo que impide reducir mas el tamano del artefacto en ese backend.
+- **Licencia MIT**: permite uso comercial sin restricciones significativas, pero el modelo base Qwen3-0.6B tiene su propia licencia (Apache 2.0 segun la model card original) que conviene verificar.
+- **Madurez**: 10 descargas y 0 likes en Hugging Face; no hay pipeline declarado ni resultados de benchmarks estandar publicados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/targholi2112/mylauncher-qwen3-0.6b-v1
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- LiteRT-LM (runtime Android): no disponible en la informacion proporcionada
+- Paper o blog del autor: no disponible en la informacion proporcionada
+- Repositorio de MyLauncher2: no disponible en la informacion proporcionada

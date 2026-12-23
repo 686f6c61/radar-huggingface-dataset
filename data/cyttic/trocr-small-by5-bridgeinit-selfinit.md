@@ -2,104 +2,107 @@
 
 ## Resumen
 
-trocr-small-BY5-bridgeinit-selfinit es un modelo de reconocimiento óptico de caracteres (OCR) basado en la arquitectura TrOCR en su variante small, desarrollado por el usuario cyttic. Se trata de un ajuste fino (fine-tuning) del checkpoint cyttic/trocr-hebrew-small-untrained, un modelo TrOCR small orientado a hebreo que aún no había sido entrenado. El resultado es un modelo vision-encoder-decoder para la tarea image-text-to-text, es decir, recibe una imagen de texto y genera la transcripción correspondiente.
+`cyttic/trocr-small-BY5-bridgeinit-selfinit` es un modelo de reconocimiento óptico de caracteres (OCR) basado en la arquitectura TrOCR (Vision Encoder-Decoder) y publicado por el usuario cyttic en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo base `cyttic/trocr-hebrew-small-untrained`, orientado a la transcripción de texto en imágenes hacia texto, con especial atención al hebreo según la nomenclatura del modelo base.
 
-El modelo tiene 235.097.600 parámetros y un tamaño de repositorio de 2,8 GB, lo que lo sitúa en la gama ligera de modelos OCR. La relevancia de esta ficha es limitada pero concreta: se trata de un experimento de investigación sobre inicialización de puentes (bridge init) y autoinicialización en el ajuste fino de TrOCR para hebreo, con resultados de evaluación todavía muy pobres (CER de 0,7729 y WER de 1,1879), lo que indica que el modelo no es apto para uso en producción sin un entrenamiento adicional sustancial.
+El modelo cuenta con 235.097.600 parámetros y un tamaño de repositorio de 2,8 GB, con pesos en formato safetensors y compatibilidad con la librería `transformers`. Su pipeline declarado es `image-text-to-text`. La relevancia de esta ficha radica en documentar un modelo experimental de OCR cuyo rendimiento actual (CER de 0,7729 y WER de 1,1879) indica que se encuentra en una fase temprana de entrenamiento, con métricas que sugieren un desempeño todavía muy limitado para uso en producción.
 
-La licencia MIT facilita su reutilización y experimentación, pero la ausencia de documentación sobre el dataset de entrenamiento, los idiomas soportados y los casos de uso previstos limita seriamente su evaluación. Esta ficha recoge toda la información disponible y señala explícitamente los datos que el autor no ha publicado.
+La licencia es CC BY-NC-SA 4.0, lo que restringe el uso comercial. El modelo fue creado en septiembre de 2026 y actualizado en diciembre de 2026, con 21 descargas registradas.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-encoder-decoder (TrOCR small) |
+| Arquitectura | Vision Encoder-Decoder (TrOCR) |
 | Parámetros totales | 235.097.600 |
 | Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers) |
-| Idiomas soportados | no disponible (el modelo base está orientado a hebreo) |
-| Licencia | MIT |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (el modelo base sugiere hebreo) |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TrOCR, un diseño vision-encoder-decoder en el que un encoder visual procesa la imagen del texto y un decoder autorregresivo genera la secuencia de caracteres. La variante small reduce el número de parámetros respecto a las versiones base y large, lo que abarata la inferencia a costa de capacidad. El checkpoint parte de cyttic/trocr-hebrew-small-untrained, un modelo sin entrenar, y aplica una estrategia de inicialización denominada en el nombre del modelo como bridge init y self init, presumiblemente orientada a estabilizar el arranque del ajuste fino.
+El modelo emplea la arquitectura TrOCR, un esquema vision-encoder-decoder típico de OCR basado en transformer: un codificador de visión procesa la imagen de entrada y un decodificador de texto genera la transcripción correspondiente. El modelo parte del checkpoint `cyttic/trocr-hebrew-small-untrained`, que según su nombre está orientado al reconocimiento de texto hebreo.
 
-El entrenamiento se realizó durante 1 época con un total de 15.500 pasos, batch size efectivo de 16 (batch 8 con acumulación de gradientes de 2), learning rate de 5e-5 con scheduler lineal y 1.550 pasos de warmup, optimizador AdamW fused y precisión mixta nativa AMP. El dataset de entrenamiento no está documentado ("unknown dataset" en la model card). La pérdida de validación descendió de 6,5331 a 6,0410 a lo largo del entrenamiento, con un CER que osciló entre 0,7657 y 0,7982 y un WER entre 1,1255 y 1,2820, sin una mejora clara y sostenida más allá del paso 8.000.
+El entrenamiento se realizó con los siguientes hiperparámetros: learning rate de 5e-05, batch size de entrenamiento de 8 (16 con acumulación de gradientes de 2), batch size de evaluación de 8, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal con 1550 pasos de warmup, 1 época completa y precisión mixta nativa (AMP). Se registraron 15.500 pasos de entrenamiento. El dataset de entrenamiento no está especificado en la model card ("unknown dataset"). No se menciona el uso de RLHF, DPO ni técnicas de alineación adicionales.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de texto, generando la transcripción como texto.
-- Pipeline image-text-to-text de transformers, integrable mediante AutoProcessor y VisionEncoderDecoderModel.
-- Entrenamiento con métricas de CER y WER, lo que permite evaluar la calidad de transcripción carácter a carácter y palabra a palabra.
-- No hay evidencia documentada de soporte de tool calling ni function calling.
-- No hay evidencia documentada de capacidades de agente ni de razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; el modelo base está orientado a hebreo y el autor no declara idiomas.
-- No se documentan modos especiales como thinking mode, visión general, audio ni otras modalidades.
+- Reconocimiento óptico de caracteres (OCR): transcripción de texto presente en imágenes a texto plano.
+- Procesamiento image-to-text mediante pipeline `image-text-to-text` de `transformers`.
+- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
+- Capacidad multilingüe: no confirmada; el modelo base sugiere orientación al hebreo, pero no se declaran idiomas soportados.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de razonamiento (thinking): no disponible.
+- Visión: sí (es un modelo de visión por definición).
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en inicialización de modelos OCR: el modelo sirve como punto de partida para estudiar el efecto de bridge init y self init en el ajuste fino de TrOCR, comparando curvas de pérdida y CER frente a inicializaciones aleatorias.
-- Reproducción de experimentos de OCR en hebreo: dado que el checkpoint base es hebreo, puede emplearse como referencia en pipelines de investigación que evalúen la viabilidad de TrOCR small para esta lengua, siempre con la advertencia de que el CER actual (0,7729) es demasiado alto para uso real.
-- Baseline para comparativas académicas: útil como línea base de bajo coste computacional (235 M de parámetros) frente a modelos OCR más grandes en estudios de escalado.
-- Pruebas de integración del pipeline image-text-to-text de transformers: permite validar el flujo de carga, preprocesado y generación en entornos de desarrollo antes de sustituir el modelo por uno entrenado.
-- Docencia y formación: ejemplo práctico de ajuste fino de un vision-encoder-decoder con métricas CER y WER, adecuado para talleres sobre evaluación de OCR.
-- Generación de datos sintéticos de entrenamiento: aunque con baja calidad, puede usarse para producir transcripciones aproximadas que luego se filtren manualmente en la construcción de datasets de OCR.
-- No se recomienda su uso en atención al cliente, generación de código, matemáticas ni ninguna tarea de texto general, ya que no es un modelo de lenguaje y no ha sido entrenado para ello.
+- Digitalización de documentos hebreos: el modelo podría emplearse para transcribir documentos escaneados en hebreo a texto editable, aunque las métricas actuales (CER 0,7729) indican que requeriría un ajuste adicional antes de ser fiable en producción.
+- Experimentación en investigación de OCR: sirve como punto de partida para estudiar el efecto de inicializaciones específicas (bridge init, self init) en el ajuste fino de TrOCR, dado que el nombre del modelo sugiere variantes de inicialización.
+- Fine-tuning posterior sobre dominios concretos: al ser un modelo pequeño (235M parámetros) y con licencia abierta no comercial, es adecuado como base para experimentos académicos de adaptación a otros alfabetos o dominios documentales.
+- Pruebas de pipeline de OCR en entornos de investigación: integrable en flujos de `transformers` para validar arquitecturas vision-encoder-decoder con datasets propios.
+- Benchmarking de técnicas de inicialización: el modelo permite comparar el impacto de distintas estrategias de inicialización (bridge init, self init) frente a otros checkpoints de la misma familia.
+- Prototipado académico de transcripción de manuscritos o textos históricos: con un ajuste adicional y datasets específicos, podría adaptarse a colecciones documentales concretas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (conjunto de evaluación no especificado):
+Los resultados declarados por el autor en la model card (conjunto de evaluación) son:
 
 | Métrica | Valor |
 |---|---|
-| Loss (evaluación) | 6,0410 |
+| Loss | 6,0410 |
 | CER | 0,7729 |
 | WER | 1,1879 |
 
-Evolución durante el entrenamiento (extracto):
+Evolución durante el entrenamiento (extracto de la tabla de la model card):
 
-| Paso | Validation loss | CER | WER |
-|---|---|---|---|
-| 2000 | 6,5331 | 0,7890 | 1,2575 |
-| 8000 | 6,1586 | 0,7657 | 1,1255 |
-| 12000 | 6,0781 | 0,7771 | 1,1789 |
-| 15500 | 6,0410 | 0,7729 | 1,1879 |
+| Training Loss | Epoch | Step | Validation Loss | CER | WER |
+|---|---|---|---|---|---|
+| 13,5321 | 0,1290 | 2000 | 6,5331 | 0,7890 | 1,2575 |
+| 12,6771 | 0,2581 | 4000 | 6,3124 | 0,7675 | 1,1423 |
+| 12,8559 | 0,3871 | 6000 | 6,2843 | 0,7982 | 1,2820 |
+| 12,5482 | 0,5161 | 8000 | 6,1586 | 0,7657 | 1,1255 |
+| 12,3941 | 0,6452 | 10000 | 6,1102 | 0,7802 | 1,1589 |
+| 12,5326 | 0,7742 | 12000 | 6,0781 | 0,7771 | 1,1789 |
+| 12,4375 | 0,9032 | 14000 | 6,0520 | 0,7742 | 1,2098 |
+| 12,1724 | 1,0000 | 15500 | 6,0410 | 0,7729 | 1,1879 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible. Un WER superior a 1 indica que el número de errores a nivel de palabra supera el número de palabras de referencia, lo que confirma que el modelo no ha convergido a una calidad utilizable.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible. Las métricas de CER (0,7729) y WER (1,1879) son elevadas y sugieren un rendimiento pobre en la tarea de OCR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los pesos (235 M de parámetros) más memoria para activaciones y el encoder visual; en la práctica, menos de 2 GB en fp16.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son suficientes y en la mayoría de casos sobredimensionadas.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para lotes pequeños.
-- Opciones de despliegue: transformers con VisionEncoderDecoderModel y TrOCRProcessor; exportación a ONNX para inferencia optimizada; no se documenta soporte específico de vLLM, TGI, llama.cpp ni Ollama, que están orientados a modelos de lenguaje y no a este pipeline.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: con 235M parámetros, en FP32 se requieren aproximadamente 0,94 GB solo para pesos; en FP16/BF16 unos 0,47 GB; en cuantización de 8 bits unos 0,24 GB. El tamaño del repositorio (2,8 GB) sugiere que puede incluir checkpoints adicionales u otros artefactos.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para inferencia en precisión reducida; modelos como RTX 3060, RTX 4090, A100 o H100 son más que suficientes.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (incluso integradas con suficiente memoria compartida).
+- Opciones de despliegue: `transformers` (pipeline `image-text-to-text`), endpoints de Hugging Face. No se declara soporte explícito para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER/WER publicados | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| trocr-small-BY5-bridgeinit-selfinit | 235 M | no disponible | CER 0,7729 / WER 1,1879 | MIT | Hugging Face |
-| microsoft/trocr-small-printed | no disponible en la información | no disponible | no disponible | MIT | Hugging Face |
-| microsoft/trocr-base-printed | no disponible en la información | no disponible | no disponible | MIT | Hugging Face |
-| cyttic/trocr-hebrew-small-untrained | no disponible en la información | no disponible | no disponible (sin entrenar) | no disponible | Hugging Face |
+| cyttic/trocr-small-BY5-bridgeinit-selfinit | 235M | no disponible | CER 0,7729 / WER 1,1879 | CC BY-NC-SA 4.0 | Hugging Face |
+| cyttic/trocr-hebrew-small-untrained | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| TrOCR small (Microsoft, referencia) | ~62M-334M según variante | no disponible | no disponible en esta ficha | MIT (según variante) | Hugging Face |
 
-La comparación cuantitativa con alternativas no es posible con los datos proporcionados; los modelos de Microsoft se citan como referencia de la misma familia arquitectónica, pero sus métricas no se han incluido en la información disponible.
+No se dispone de datos suficientes para una comparativa detallada con alternativas; la información proporcionada no incluye benchmarks de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Calidad insuficiente para producción: CER de 0,7729 y WER de 1,1879 indican que el modelo falla en la mayoría de caracteres y palabras; no debe desplegarse en ningún flujo real sin reentrenamiento.
-- Dataset de entrenamiento no documentado: el autor indica "unknown dataset", lo que impide evaluar sesgos, cobertura lingüística y posibles problemas de licencia de los datos.
-- Idiomas no declarados: aunque el modelo base es hebreo, no se confirma qué lenguas cubre el ajuste fino ni si el modelo funciona fuera de ese ámbito.
-- Riesgo elevado de alucinación en la transcripción: con pérdidas de validación superiores a 6, es probable que el decoder genere secuencias incoherentes o repetitivas.
-- Documentación incompleta: la model card está generada automáticamente y deja sin cubrir las secciones de descripción, usos previstos y datos de entrenamiento.
-- Licencia MIT: permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre la calidad y el origen de los datos de entrenamiento, no verificados por el autor.
-- Sin métricas de benchmarks comparativas: no hay resultados en MMLU, HumanEval, GSM8K ni otros estándares, ya que no es un modelo de lenguaje general.
-- Modelo de investigación con 20 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad.
+- Rendimiento muy limitado: CER de 0,7729 y WER de 1,1879 indican que el modelo comete errores en la mayoría de caracteres y palabras; no es apto para uso en producción sin un ajuste adicional sustancial.
+- Dataset de entrenamiento desconocido: la model card indica "unknown dataset", lo que impide evaluar sesgos y cobertura.
+- Idiomas no declarados: no se especifican los idiomas soportados; el modelo base sugiere hebreo, pero no está confirmado.
+- Licencia restrictiva: CC BY-NC-SA 4.0 prohíbe el uso comercial y exige compartir bajo la misma licencia las obras derivadas.
+- Model card incompleta: secciones de descripción, usos previstos y datos de entrenamiento marcadas como "More information needed".
+- Riesgo de alucinación en OCR: como todo modelo generativo de texto, puede producir transcripciones plausibles pero incorrectas, especialmente con entradas degradadas.
+- Sin soporte declarado de tool calling, agentes ni modo de razonamiento.
+- Longitud de contexto no documentada, lo que dificulta planificar el procesamiento de documentos largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cyttic/trocr-small-BY5-bridgeinit-selfinit
+- Hugging Face: https://huggingface.co/cyttic/trocr-small-BY5-bridgeinit-selfinit
 - Modelo base: https://huggingface.co/cyttic/trocr-hebrew-small-untrained
-- Perfil del autor: https://huggingface.co/cyttic

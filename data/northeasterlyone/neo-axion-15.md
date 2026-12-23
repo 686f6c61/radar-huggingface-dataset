@@ -1,90 +1,112 @@
 # northeasterlyone/neo-axion-15
 
 ## Resumen
-Neo Axion 15 es un modelo de síntesis de voz (text-to-speech) especializado en turco, desarrollado por Northeasterly One. Se presenta como un sistema íntegramente propio: el modelo acústico, el generador de voz (NeoStyle), el codificador semántico Neo-BERT, el modelo de pausas, el limpiador de ruido y el conversor de fonemas turcos se han entrenado o escrito con datos propios del autor, sin reutilizar pesos de terceros. La versión Axion 15 corresponde al mejor checkpoint (paso 94.000) de un entrenamiento sobre aproximadamente 120 horas de audio previas más el conjunto Neo Veri 60 (~45,7 horas adicionales con filtrado de calidad Q15).
 
-El modelo emplea una arquitectura basada en StyleTTS2 (referencia arXiv:2306.07691) con 200.811.067 parámetros totales y se distribuye en formato PyTorch/safetensors (0,8 GB). Genera audio a 24 kHz con sonoridad normalizada a -18 LUFS y pico real ≤ -1 dBTP, e incorpora control expresivo mediante etiquetas de emoción en el texto (`[nötr]`, `[sevinçle]`, `[heyecanla]`, `[fısıltıyla]`, etc.), tres estilos predefinidos (normal, alegre, energético) y un modo automático.
+Neo Axion 15 es un modelo de síntesis de voz (text-to-speech) centrado en turco, desarrollado por Northeasterly One. Se trata de un sistema TTS completo que integra un modelo acústico y un generador de voz propios (NeoStyle), un codificador de estilo basado en Neo-BERT, un modelo de pausas, un limpiador de ruido y un conversor de texto a fonemas turco, todo entrenado o escrito con datos propios del autor.
 
-Su relevancia radica en cubrir el turco con un sistema de alta calidad y control prosódico fino: pausas dependientes de la puntuación, alargamiento de vocales, énfasis con `*palabra*`, normalización de números, horas, fechas, porcentajes, moneda y abreviaturas, y una única voz (la del hablante Neo) entrenada con su consentimiento. La licencia OpenRAIL permite uso comercial con atribución obligatoria.
+El modelo destaca por su control emocional y de estilo: ofrece tres estilos base (`normal`, `neşeli`, `enerjik`, más `oto`) y etiquetas de emoción insertables en el texto como `[nötr]`, `[sevinçle]`, `[üzgün]` o `[fısıltıyla]`, además de pausas controladas por puntuación, alargamiento de vocales y énfasis mediante `*palabra*`. La versión 15 corresponde a un punto de control de 94.000 pasos de entrenamiento y añade el corpus Neo Veri 60 (unos 45,7 horas adicionales).
+
+Con 200.811.067 parámetros y un tamaño de repositorio de 0,8 GB, es un modelo de tamaño contenido, orientado a síntesis en tiempo real con salida a 24 kHz y capacidad de generación en streaming. Su licencia OpenRAIL-M permite uso comercial con atribución obligatoria, tras resolverse en diciembre de 2026 una incidencia temporal sobre la licencia de un corpus intermedio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (modelo acústico + generador neuronal NeoStyle + codificador Neo-BERT) |
+| Arquitectura | StyleTTS2 (modelo acustico y generador de voz NeoStyle) con codificador de estilo Neo-BERT |
 | Parametros totales | 200.811.067 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; no aplica ventana de contexto de texto) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | turco (tr) |
-| Licencia | OpenRAIL (Neo Axion OpenRAIL-M, atribución obligatoria) |
-| Formato de pesos | safetensors / PyTorch |
+| Licencia | Neo Axion OpenRAIL-M 1.0 (openrail), uso comercial permitido con atribucion obligatoria |
+| Formato de pesos | safetensors (PyTorch) |
+| Frecuencia de muestreo | 24 kHz |
+| Nivel de sonido | -18 LUFS, pico real <= -1 dBTP |
+| Version / checkpoint | Axion 15, paso 94.000 |
+| Tamano del repositorio | 0,8 GB |
 
 ## Arquitectura y entrenamiento
-El sistema se compone de varios módulos entrenados de forma conjunta: un modelo acústico basado en la arquitectura StyleTTS2, un generador de voz denominado NeoStyle, un codificador semántico Neo-BERT que alimenta la prosodia (incluida una "tarjeta de emoción por palabra"), un modelo de pausas, un limpiador de ruido y un conversor de fonemas turco. El entrenamiento parte de aproximadamente 120 horas de audio (conjunto v3 más grabaciones del hablante y lecturas dirigidas) y añade Neo Veri 60, unas 45,7 horas de párrafos, conversación, lectura difícil, habla emocional y narración de rol, filtradas con criterio de calidad Q15. El checkpoint publicado corresponde al paso 94.000 de la fase Axion 15.
 
-Entre las innovaciones técnicas destacan las pérdidas específicas de melodía y ritmo: varianza global de rango tonal, extremos percentiles 5-95, movimiento tonal intra-palabra y dispersión de duración de fonemas. La selección de estilo no usa un promedio de clips, sino una referencia directa: para cada emoción y estilo se elige un único clip real (15 grupos, 180 clips, puntuados según la calidad del resultado sintetizado). También se entrenó un codificador de instrucciones que no superó la puerta de calidad del producto y permanece desactivado. El sistema incluye generación en streaming (`tts.akis()`) con una latencia del primer audio de aproximadamente 1166 ms en una NVIDIA RTX PRO 6000 Blackwell Server Edition.
+El modelo sigue la arquitectura StyleTTS2, una familia de modelos TTS que combina un modelo acústico con un generador neuronal de forma de onda. La descripción del autor indica que el modelo acústico y el generador de voz (denominado NeoStyle) son propios, al igual que el codificador de estilo basado en Neo-BERT, el modelo de pausas, el limpiador de ruido y el conversor de texto a fonemas turco. No se incluyen pesos de terceros.
+
+El entrenamiento de la versión 15 corresponde a un checkpoint de 94.000 pasos. Respecto a Axion 14 Plus, se añadió el corpus Neo Veri 60, con aproximadamente 45,7 horas de audio (párrafos, conversación, lectura difícil, habla emocional y narración de roles) filtrado con el criterio de calidad Q15. También se incorporaron pérdidas específicas para melodía y ritmo: varianza global de intervalos de tono, extremos del percentil 5-95, movimiento de tono intra-palabra y dispersión de duración de fonemas.
+
+Otra innovación destacable es el uso de referencias directas: cada emoción y estilo toma su prosodia de un único clip real seleccionado (15 grupos, 180 clips, puntuados con el resultado de la síntesis), en lugar de promediar varios clips como hacía la versión anterior. El modelo incluye además un codificador de instrucciones que fue entrenado pero permanece desactivado porque no superó la puerta de calidad del producto.
 
 ## Capacidades
-- Síntesis de voz en turco con una única voz (Neo) a 24 kHz, -18 LUFS y pico real ≤ -1 dBTP.
-- Tres estilos predefinidos: `normal`, `neşeli` (alegre) y `enerjik` (energético), más modo automático (`oto`).
-- Etiquetas de emoción en el texto: `[nötr]`, `[sevinçle]`, `[neşeyle]`, `[coşkuyla]`, `[heyecanla]`, `[şaşırarak]`, `[üzgün]`, `[sakin]`, `[ciddi]`, `[gergin]`, `[yorgun]`, `[kızgın]`, `[fısıltıyla]`, `[gülerek]`, `[anlatarak]`.
-- Control de pausas según puntuación: `.` 0,55 s; `?` 0,60 s; `!` 0,55 s; `…` 0,70 s; párrafo 0,90 s.
-- Alargamiento de vocales largas mediante diccionario más multiplicador de duración ×1,7 (por ejemplo, "haa-rika", "hâlâ", "kararname").
-- Énfasis léxico con `*palabra*` e inserción de sonidos intermedios como `[gülme]`.
-- Normalización de lectura de números, horas, fechas, porcentajes, moneda, teléfonos y abreviaturas en turco.
-- Generación en streaming por fragmentos mediante `tts.akis()`.
-- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente text-to-speech.
+
+- Síntesis de voz en turco a 24 kHz con salida de audio en formato WAV.
+- Tres estilos base (`normal`, `neşeli`, `enerjik`) y modo automático (`oto`).
+- Etiquetas de emoción insertables en el texto: `[nötr]`, `[sevinçle]`, `[neşeyle]`, `[coşkuyla]`, `[heyecanla]`, `[şaşırarak]`, `[üzgün]`, `[sakin]`, `[ciddi]`, `[gergin]`, `[yorgun]`, `[kızgın]`, `[fısıltıyla]`, `[gülerek]`, `[anlatarak]`.
+- Tarjeta de emoción por palabra: Neo-BERT deriva la prosodia del contexto léxico.
+- Pausas controladas por puntuación: `.` 0,55 s, `?` 0,60 s, `!` 0,55 s, `…` 0,70 s, párrafo 0,90 s.
+- Alargamiento de vocales mediante diccionario y factor de duración x1,7 (por ejemplo "haa-rika", "hâlâ").
+- Énfasis de palabra mediante `*palabra*` y sonidos intercalados como `[gülme]`.
+- Normalización de texto turco: números, horas, fechas, porcentajes, moneda, teléfonos y abreviaturas.
+- Generación en streaming mediante `tts.akis()`, con primer audio en torno a 1166 ms en una NVIDIA RTX PRO 6000 Blackwell Server Edition.
+- No dispone de soporte de tool calling, agentes, visión ni audio de entrada; es exclusivamente un modelo de texto a voz.
 
 ## Casos de uso
-- Audiolibros y narración en turco: el modelo aplica pausas por párrafo (0,90 s) y por signo de puntuación, además de etiquetas como `[anlatarak]`, lo que permite narrar textos largos con un ritmo natural sin postprocesado manual.
-- Asistentes de voz y atención al cliente: al generar el primer fragmento en aproximadamente 1166 ms con streaming, puede integrarse en diálogos interactivos donde la latencia inicial es crítica.
-- Locución publicitaria y promociones: los estilos `enerjik` y `neşeli` junto con `[coşkuyla]` permiten producir anuncios con tono comercial sin contratar grabación de estudio.
-- Contenido educativo y e-learning: la lectura correcta de números, fechas, porcentajes y moneda ("%25", "1.250 TL", "29 Ekim'de") lo hace adecuado para materiales didácticos turcos generados automáticamente.
-- Accesibilidad y lectores de pantalla: síntesis de alta inteligibilidad (WER normalizado del 1,35 % en Freya-TR-Eval) para convertir artículos y documentos en audio.
-- Doblaje y audiodescripción: el control de emoción por segmento permite ajustar el tono de cada frase de un guion, con etiquetas distintas por intervención.
-- Prototipado de videojuegos y aplicaciones: voces susurradas (`[fısıltıyla]`), cansadas (`[yorgun]`) o sorprendidas (`[şaşırarak]`) para personajes, con licencia que permite uso comercial bajo atribución.
+
+- Audiolibros y narración en turco: el modelo permite insertar etiquetas de emoción y pausas por párrafo, lo que facilita la producción de narraciones largas con variedad prosódica sin intervención manual en cada frase.
+- Atención al cliente automatizada: la salida a 24 kHz con -18 LUFS y pico <= -1 dBTP cumple niveles de emisión de voz listos para telefonía o IVR, y la normalización de números, fechas y horas evita errores de lectura en datos dinámicos.
+- Generación de contenido para redes y vídeo: los estilos `neşeli` y `enerjik` más las etiquetas de emoción permiten producir locuciones con tono comercial o publicitario de forma reproducible.
+- Accesibilidad y lectura de pantalla: el streaming (`tts.akis()`) con un primer audio de aproximadamente 1,2 s en GPU permite leer texto en pantalla con baja latencia percibida.
+- Sistemas de anuncios y megafonía: la normalización de horas, porcentajes y moneda cubre avisos de transporte, comercio y servicios públicos con lectura correcta de cifras.
+- Doblaje y prototipado de personajes: la combinación de etiquetas de emoción, énfasis y sonidos intercalados (`[gülme]`) sirve para generar borradores de voz para animación o videojuegos antes de una grabación humana.
+- Pruebas de integración continua de pipelines de audio: al instalarse vía `pip install neo-axion` y descargar los pesos automáticamente desde Hugging Face, puede integrarse en tests que validen la generación de audio en cada compilación.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Neo Axion 15 | Axion 14 Plus |
-|---|---|---|
-| Freya-TR-Eval (WER normalizado) | 1,35 % | 1,48 % |
-| Freya-TR-Eval (UTMOS v1) | 3,90 | 3,86 |
+Los únicos datos de evaluación publicados en la información disponible son los de Freya-TR-Eval, comparando con la versión anterior:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de síntesis de voz y no de lenguaje.
+| Metrica | Axion 14 Plus | Axion 15 |
+|---|---|---|
+| Freya-TR-Eval, WER normalizado | 1,48 % | 1,35 % |
+| Freya-TR-Eval, UTMOS v1 | 3,86 | 3,90 |
+| Primer audio en streaming | no disponible | ~1166 ms (RTX PRO 6000 Blackwell Server Edition) |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de síntesis de voz y no de un modelo de lenguaje.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 200,8 millones de parámetros en precisión completa el peso de los tensores ronda los 0,8 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo, aunque el consumo real depende de los módulos auxiliares (Neo-BERT, generador, limpiador de ruido).
-- GPU recomendadas: el autor reporta mediciones en NVIDIA RTX PRO 6000 Blackwell Server Edition; no se especifican requisitos mínimos ni otras GPU validadas.
-- Cabe en GPU de consumo: previsiblemente sí por tamaño de pesos, pero no hay confirmación oficial en la información disponible.
-- Opciones de despliegue: biblioteca PyTorch (library_name: pytorch); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: primer audio en streaming de aproximadamente 1166 ms en la GPU citada; no se publican cifras de throughput (caracteres o segundos de audio por segundo).
+
+- VRAM estimada para inferencia: no disponible de forma explícita; con 200,8 millones de parámetros y pesos en safetensors de un repositorio de 0,8 GB, la huella en memoria es reducida y cabe con holgura en GPU de consumo.
+- GPU recomendadas: el autor reporta mediciones en una NVIDIA RTX PRO 6000 Blackwell Server Edition; no se publican requisitos mínimos ni comparativas con otras GPU.
+- Compatibilidad con GPU de consumo: por el tamaño del modelo (0,8 GB de repositorio), es esperable que quepa en cualquier GPU de consumo moderna, aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: paquete Python `neo-axion` (o `northeasterlyone` para toda la familia) instalable desde PyPI, con interfaz de línea de comandos (`neo-axion konus ...`) y API Python (`neo_axion.konus`, `neo_axion.yukle`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: primer audio en streaming de aproximadamente 1166 ms en la GPU citada; no se publican cifras de throughput ni de latencia para otros equipos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idioma | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Neo Axion 15 | 200.811.067 | Turco | no aplica | OpenRAIL (atribución) | Hugging Face |
-| Axion 14 Plus (misma familia) | no disponible | Turco | no aplica | OpenRAIL | Hugging Face (versión previa) |
-| Alternativas TTS turcas de terceros | no disponible | Turco | no aplica | no disponible | no disponible |
+No se han publicado en la información disponible comparativas con otros modelos TTS (por ejemplo, XTTS, Bark, Piper o modelos StyleTTS2 de terceros). Los únicos datos comparativos son internos, frente a la versión anterior Axion 14 Plus:
 
-No se dispone en la información proporcionada de datos de otros modelos TTS comparables (parámetros, contexto, rendimiento o licencia), por lo que la comparación externa queda como no disponible.
+| Aspecto | Axion 14 Plus | Axion 15 |
+|---|---|---|
+| Checkpoint | Fase 2, paso 52.000 | Paso 94.000 |
+| Datos de entrenamiento | ~120 h (v3) + grabaciones + lectura dirigida | + Neo Veri 60 (~45,7 h) |
+| Estilos y emociones | 3 estilos + emoción automática desde texto | + etiquetas de emoción en el texto + tarjeta de emoción por palabra |
+| Fuente de estilo | Promedio de 48 clips | Referencia directa de un único clip real |
+| Pausas | Espacio fijo breve entre frases | Controladas por puntuación (0,55-0,90 s) |
+| Streaming | No | Sí, `tts.akis()` |
+| WER normalizado (Freya-TR-Eval) | 1,48 % | 1,35 % |
+| UTMOS v1 (Freya-TR-Eval) | 3,86 | 3,90 |
 
 ## Limitaciones y advertencias
-- Una sola voz: no permite clonación ni selección de hablantes; todo el audio suena como el hablante Neo.
-- Solo turco: no hay soporte multilingüe documentado.
-- El codificador de instrucciones por lenguaje natural se entrenó pero está desactivado por no superar la puerta de calidad del producto.
-- Riesgo de alucinación prosódica: las etiquetas de emoción y el énfasis pueden producir resultados poco naturales en textos atípicos o con puntuación ambigua.
-- Licencia OpenRAIL con atribución obligatoria para uso comercial; prohíbe suplantar a personas reales sin consentimiento, fraude y presentar las salidas como palabras de una persona real (Anexo A de la licencia).
-- Uso responsable: el autor exige indicar que el audio ha sido generado por inteligencia artificial al compartirlo.
-- Sin datos publicados sobre sesgos, robustez ante ruido de entrada (no aplica, es TTS) ni comportamiento en dominios muy especializados.
-- No hay información sobre cuantizaciones ni sobre rendimiento en hardware de consumo, lo que limita la planificación de despliegues en producción.
+
+- Idioma único: el modelo solo soporta turco; no hay datos de rendimiento en otros idiomas.
+- Una sola voz: el modelo está entrenado con la voz de una única persona (Neo), con su consentimiento, por lo que no permite clonación de voz ni selección de hablante.
+- Riesgo de alucinación y errores de pronunciación: no se publican tasas de error para palabras poco frecuentes, nombres propios o extranjerismos; el WER normalizado de 1,35 % corresponde a un conjunto de evaluación concreto (Freya-TR-Eval) y no garantiza el mismo comportamiento en dominios arbitrarios.
+- Codificador de instrucciones desactivado: la función de habla guiada por instrucciones fue entrenada pero no superó la puerta de calidad del producto y está deshabilitada.
+- Restricciones de licencia: el uso comercial está permitido bajo Neo Axion OpenRAIL-M 1.0, pero con atribución obligatoria. El código del paquete Python es MIT, mientras que los pesos se rigen por la licencia del modelo.
+- Uso responsable: la licencia prohíbe explícitamente suplantar a personas reales sin consentimiento, fraude, contenido engañoso y presentar las salidas como palabras de una persona real. Los audios generados deben identificarse como producidos por inteligencia artificial.
+- Historial de licencia: entre el 13 de noviembre y el 17 de diciembre de 2026 el modelo se ofreció temporalmente bajo una licencia experimental no comercial mientras se aclaraba la licencia de un corpus intermedio; la incidencia se resolvió y el modelo volvió a OpenRAIL-M, pero conviene revisar el archivo ATIF.md y la licencia vigente antes de desplegarlo en producción.
+- Sin datos de cuantización ni de despliegue en entornos sin GPU: no se documentan opciones de ejecución en CPU ni requisitos mínimos de hardware.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/northeasterlyone/neo-axion-15
-- Demo (Space) con ejemplos de audio: https://huggingface.co/spaces/northeasterlyone/neo-axion-15
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/northeasterlyone/neo-axion-15
 - Paper de referencia de la arquitectura StyleTTS2: https://arxiv.org/abs/2306.07691
-- Ejemplos de audio (normal): https://huggingface.co/northeasterlyone/neo-axion-15/resolve/main/ornekler/ornek_01_normal.wav
-- Ejemplos de audio (emociones): https://huggingface.co/northeasterlyone/neo-axion-15/resolve/main/ornekler/ornek_04_duygu.wav
+- Archivo de atribución: https://huggingface.co/northeasterlyone/neo-axion-15/blob/main/ATIF.md
 - Licencia: https://huggingface.co/northeasterlyone/neo-axion-15/blob/main/LICENSE
+- Ejemplos de audio: https://huggingface.co/northeasterlyone/neo-axion-15/tree/main/ornekler

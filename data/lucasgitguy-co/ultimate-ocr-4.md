@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Ultimate-OCR-4 es un modelo especializado en reconocimiento optico de caracteres (OCR) y reconocimiento de escritura manuscrita (HTR, por sus siglas en ingles) desarrollado por Lucasgitguy-co. Se trata de un ajuste fino del modelo Ultimate-OCR-v3, que a su vez parte de la familia Qwen3.5, y esta orientado a la transcripcion literal de texto manuscrito y de campos de formularios impresos. El modelo resuelve el problema de leer escritura humana con fidelidad, incluyendo errores ortograficos del autor original, en lugar de normalizarlos o corregirlos.
+Ultimate-OCR-4 es un modelo de reconocimiento óptico de caracteres (OCR) y transcripción de escritura manuscrita (HTR) desarrollado por Lucasgitguy-co, especializado en lectura de líneas manuscritas en inglés y campos de formularios impresos. Se construye como un ajuste fino (fine-tuning) de Ultimate-OCR-v3, que a su vez deriva de la familia Qwen 3.5, y se distribuye como un modelo multimodal de tipo image-text-to-text con 852.985.920 parámetros.
 
-El modelo tiene 852.985.920 parametros (aproximadamente 853 millones) y se distribuye bajo licencia Apache 2.0. Se entreno mediante un LoRA de rango 16 sobre las capas de lenguaje, fusionado posteriormente en los pesos, sobre un conjunto de 16.130 ejemplos que combina lineas manuscritas en ingles de IAM y GNHK con campos de formulario de FUNSD. El resultado es una mejora sustancial en la tasa de error de caracteres (CER) frente a su predecesor y frente a alternativas como TrOCR-large-handwritten o GLM-OCR.
+El modelo resuelve un problema concreto: la transcripción fiable de escritura manual real, incluyendo notas fotografiadas en condiciones no controladas (GNHK) y formularios escaneados (FUNSD), manteniendo la ortografía original del autor (incluidos errores). Su relevancia radica en que mejora de forma sustancial a su predecesor y a alternativas como TrOCR-large-handwritten o GLM-OCR en las métricas publicadas por el autor (CER de 2,63 % en IAM, 6,07 % en GNHK y 3,49 % en FUNSD).
 
-Es relevante ahora porque demuestra que un modelo de menos de mil millones de parametros, ajustado de forma eficiente sobre un A10G, puede superar a baselines especializados en HTR en ingles, manteniendo la capacidad de lectura de formularios impresos. Ademas, se publican variantes en GGUF, MLX y OpenVINO, lo que facilita su despliegue en entornos muy diversos.
+Se publica bajo licencia Apache 2.0, con variantes en GGUF, MLX y OpenVINO, y una versión paralela (Ultimate-OCR-4-Autocorrect) que devuelve el texto con ortografía y gramática corregidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), basado en Qwen3.5 con ajuste LoRA fusionado |
-| Parametros totales | 852.985.920 (aproximadamente 853 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (incluye cuantizaciones dinamicas calibradas), MLX, OpenVINO |
-| Idiomas soportados | no disponible (los datos de entrenamiento son en ingles) |
+| Arquitectura | Transformer multimodal (familia Qwen 3.5, tag `qwen3_5`), pipeline image-text-to-text |
+| Parametros totales | 852.985.920 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con cuantizaciones dinámicas calibradas (`calibration/`); también MLX y OpenVINO |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (original), GGUF, MLX, OpenVINO |
+| Formato de pesos | Safetensors (repo original), GGUF, MLX, OpenVINO |
 
 ## Arquitectura y entrenamiento
 
-Ultimate-OCR-4 es un modelo image-text-to-text construido sobre la arquitectura de la familia Qwen3.5, con un pipeline de vision-lenguaje que procesa imagenes de lineas o campos y genera la transcripcion correspondiente. El ajuste se realizo mediante un LoRA de rango 16 aplicado exclusivamente a las capas de lenguaje, que posteriormente se fusiono en los pesos finales. El entrenamiento se ejecuto en una unica GPU Modal A10G.
+El modelo parte de Ultimate-OCR-v3 y se ajusta con LoRA de rango 16 aplicado a las capas de lenguaje, fusionado posteriormente en los pesos. El entrenamiento se realizó en una única pasada sobre 16.130 ejemplos: 6.430 líneas del conjunto de entrenamiento de IAM (escritura manuscrita inglesa), 5.918 líneas de las páginas de entrenamiento de GNHK (notas manuscritas fotografiadas en entornos reales) y 3.782 campos de formulario impreso de FUNSD heredados de v3 para preservar la capacidad de lectura de formularios. El ajuste se ejecutó en una GPU Modal A10G.
 
-El conjunto de entrenamiento consta de 16.130 ejemplos en una sola pasada: 6.430 lineas manuscritas en ingles del conjunto de entrenamiento de IAM, 5.918 lineas de paginas de entrenamiento de GNHK (notas manuscritas fotografiadas en condiciones reales) y 3.782 campos de formulario impresos de FUNSD, heredados de v3 para preservar la capacidad de lectura de formularios. El modelo aprende a copiar la ortografia del escritor, incluyendo errores, en lugar de normalizarla. No se menciona el uso de RLHF o DPO en la informacion disponible.
+El objetivo del ajuste es doble: reducir el error de transcripción en escritura manuscrita y conservar la ortografía original del autor, incluidas las faltas. Existe una puerta de liberación (release gate) definida antes del entrenamiento que exigía menor CER que v3 en IAM y GNHK y un CER en FUNSD como máximo 0,30 puntos por encima de v3; las tres condiciones se cumplieron. No se especifica en la información disponible si hubo RLHF, DPO u otras técnicas de alineación.
 
 ## Capacidades
 
-- Transcripcion de lineas de escritura manuscrita en ingles con fidelidad literal, incluyendo errores ortograficos del autor.
-- Lectura de campos de formularios impresos (FUNSD) manteniendo la capacidad heredada de v3.
-- Generacion de texto condicionada por imagen (image-text-to-text) mediante decodificacion greedy.
-- Deteccion de lineas (Mirage line boxes) en paginas completas cuando se usa el backend con `--json`, requiriendo rapidfuzz, huggingface_hub y cactus-compute 4.2.0.
-- Variante separada Ultimate-OCR-4-Autocorrect que devuelve el texto con ortografia y gramatica corregidas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; los datos de evaluacion y entrenamiento son en ingles.
-- Capacidades especiales: modo de lectura literal (sin correccion), backend transformers y backend con deteccion de lineas.
+- Transcripción de líneas de escritura manuscrita en inglés, incluyendo notas fotografiadas en condiciones reales (GNHK) y escritura de laboratorio (IAM).
+- Lectura de campos de formularios impresos (FUNSD).
+- Preservación de la ortografía original del autor, incluidas faltas de ortografía y errores gramaticales.
+- Detección de cajas de línea en página completa mediante la herramienta Mirage (`--json` con rapidfuzz, huggingface_hub y cactus-compute 4.2.0).
+- Modo conversacional (`conversational` en los tags del Hub).
+- Variante Ultimate-OCR-4-Autocorrect que devuelve el texto con ortografía y gramática corregidas.
+- Capacidad multilingüe: no disponible (solo inglés).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento (etiquetas think), visión general, audio: no disponible.
 
 ## Casos de uso
 
-- Digitalizacion de archivos manuscritos historicos: el modelo transcribe lineas de escritura manuscrita en ingles con un CER del 2,63% en IAM, lo que lo hace adecuado para proyectos de preservacion documental donde se requiere fidelidad al original, incluidos errores del escribiente.
-- Procesamiento de notas de campo fotografiadas: gracias a su entrenamiento con GNHK (CER del 6,07% en el conjunto de test), puede leer notas manuscritas capturadas con camara en condiciones no controladas, como las de inspecciones o trabajo de campo.
-- Extraccion de datos de formularios: mantiene la lectura de campos impresos de FUNSD con un CER del 3,49%, util para pipelines de captura de datos de formularios escaneados.
-- Revision forense o pericial de documentos: al copiar literalmente la ortografia del autor, permite comparar transcripciones con el original sin que el modelo "corrija" inadvertidamente el texto.
-- Generacion de transcripciones corregidas: usando la variante Ultimate-OCR-4-Autocorrect, se puede obtener una version con ortografia y gramatica normalizadas para publicacion o indexacion.
-- Despliegue en entornos con recursos limitados: con aproximadamente 853 M de parametros y variantes GGUF, MLX y OpenVINO, puede ejecutarse en hardware de consumo o en dispositivos Apple Silicon para tareas de OCR en local.
-- Integracion en pipelines de digitalizacion masiva: la deteccion de lineas en paginas completas mediante el backend con `--json` permite segmentar y transcribir documentos de varias lineas de forma automatizada.
+- Digitalización de notas manuscritas: el modelo transcribe líneas de notas fotografiadas con el móvil (GNHK) manteniendo la ortografía original, adecuado para archivar apuntes sin alterar el contenido del autor.
+- Procesamiento de formularios escaneados: lectura de campos de formulario impreso (FUNSD) con un CER declarado del 3,49 %, útil en pipelines de extracción de datos administrativos.
+- Archivado de manuscritos históricos o de investigación: transcripción de líneas de IAM con CER del 2,63 %, orientado a proyectos de humanidades digitales que necesitan fidelidad al original.
+- Generación de datasets etiquetados de HTR: uso del modelo para preanotar líneas manuscritas antes de revisión humana, aprovechando su bajo CER en escritura de laboratorio.
+- Corrección posterior en pipelines de digitalización: combinación con Ultimate-OCR-4-Autocorrect para obtener una segunda salida con ortografía y gramática normalizadas y comparar ambas versiones.
+- Extracción de texto en aplicaciones de accesibilidad: transcripción de notas manuscritas para convertir contenido en texto legible por lectores de pantalla, con despliegue en GGUF o MLX para entornos locales.
+- Detección y transcripción de líneas en página completa: uso de la integración con Mirage (`--json`) para obtener cajas de línea y texto en documentos completos antes de un OCR estructural posterior.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados miden la tasa de error de caracteres (CER, sensible a mayusculas, tras normalizacion de espacios) con decodificacion greedy, todos los modelos en el mismo entorno (Transformers 5.25.0). Menor es mejor.
+Datos declarados por el autor del modelo (CER, sensible a mayúsculas, tras normalización de espacios, decodificación greedy, Transformers 5.25.0). Menor es mejor.
 
-| Modelo | IAM test, 1.000 lineas | GNHK test, 600 lineas | FUNSD test, 200 campos |
+| Modelo | IAM test (1.000 líneas) | GNHK test (600 líneas) | FUNSD test (200 campos) |
 |---|---:|---:|---:|
-| TrOCR-large-handwritten | 5,87% | 19,84% | no disponible |
-| GLM-OCR | 4,24% | 9,02% | 4,37% |
-| Ultimate-OCR-v2 | no disponible | no disponible | 3,79% |
-| Ultimate-OCR-v3 | 3,89% | 7,69% | 3,71% |
-| Ultimate-OCR-4 | 2,63% | 6,07% | 3,49% |
+| TrOCR-large-handwritten | 5,87 % | 19,84 % | — |
+| GLM-OCR | 4,24 % | 9,02 % | 4,37 % |
+| Ultimate-OCR-v2 | — | — | 3,79 % |
+| Ultimate-OCR-v3 | 3,89 % | 7,69 % | 3,71 % |
+| **Ultimate-OCR-4** | **2,63 %** | **6,07 %** | **3,49 %** |
 
-La coincidencia exacta de linea pasa del 46,9% al 63,2% en IAM y del 40,8% al 49,5% en GNHK. En comparacion linea a linea con v3, Ultimate-OCR-4 mejora en 311 lineas de IAM y empeora en 67, mejora en 171 lineas de GNHK y empeora en 63, y mejora en 18 campos de FUNSD y empeora en 9. La puerta de liberacion se fijo antes del entrenamiento: CER inferior a v3 en IAM y GNHK, y CER de FUNSD como maximo 0,30 puntos por encima del de v3. Las tres condiciones se cumplieron.
+Coincidencia exacta de línea: pasa de 46,9 % a 63,2 % en IAM y de 40,8 % a 49,5 % en GNHK. Comparación línea a línea frente a v3: mejor en 311 líneas de IAM y peor en 67; mejor en 171 líneas de GNHK y peor en 63; mejor en 18 campos de FUNSD y peor en 9.
 
-Nota metodologica: los conjuntos de test de IAM y GNHK no son directamente comparables con benchmarks publicados, ya que se reconstruyeron las referencias a forma escrita y se aplicaron mascaras y filtros especificos. Los numeros cubren unicamente transcripcion de lineas y campos en ingles; no se midieron paginas completas, orden de lectura, tablas ni otros idiomas.
+Nota del autor: los conjuntos de test se construyeron con criterios propios (IAM con semilla 7231 y referencias unidas a forma escrita; GNHK con rotación EXIF, filtrado de líneas impresas/ilegibles/tachadas/matemáticas y enmascarado del fondo; FUNSD con los mismos 200 campos que v2 y v3), por lo que los números de IAM no son comparables con benchmarks publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con aproximadamente 853 M de parametros, en precision completa (fp16/bf16) el modelo ocupa del orden de 1,7 GB de pesos, y las cuantizaciones GGUF reducen sustancialmente ese requisito.
-- GPU recomendadas: el autor entreno en una Modal A10G; para inferencia es suficiente una GPU con al menos unos pocos GB de VRAM, aunque no se especifican minimos oficiales.
-- Cabe en GPU de consumo: si, dado el tamano del modelo y la disponibilidad de variantes GGUF, MLX y OpenVINO; no se detallan modelos concretos de GPU de consumo.
-- Opciones de despliegue: backend Transformers (con torch, torchvision, transformers y pillow), backend con deteccion de lineas Mirage (requiere rapidfuzz, huggingface_hub y cactus-compute 4.2.0), variantes GGUF para llama.cpp/Ollama, MLX para Apple Silicon y OpenVINO para inferencia optimizada en Intel.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 852.985.920 parámetros, en fp16 rondaría ~1,7 GB de pesos, y en cuantizaciones GGUF de 4-8 bits sería menor, pero el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponible. El entrenamiento se realizó en una Modal A10G, lo que sugiere que la inferencia cabe en GPUs de gama media.
+- Cabe en GPU de consumo: no confirmado en la información; el tamaño del repo (1,7 GB) y el número de parámetros lo hacen plausible en GPUs de consumo con cuantización, pero no hay datos oficiales.
+- Opciones de despliegue: Transformers (script `mirage_ocr.py`), GGUF (Ultimate-OCR-4-GGUF), MLX (Ultimate-OCR-4-MLX) y OpenVINO (Ultimate-OCR-4-OpenVINO).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER IAM | CER GNHK | CER FUNSD | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Ultimate-OCR-4 | ~853 M | no disponible | 2,63% | 6,07% | 3,49% | Apache 2.0 | HF (safetensors, GGUF, MLX, OpenVINO) |
-| Ultimate-OCR-v3 | no disponible | no disponible | 3,89% | 7,69% | 3,71% | Apache 2.0 | HF |
-| GLM-OCR | no disponible | no disponible | 4,24% | 9,02% | 4,37% | no disponible | HF |
-| TrOCR-large-handwritten | no disponible | no disponible | 5,87% | 19,84% | no disponible | MIT (segun el autor) | HF |
+| Modelo | Parámetros | Contexto | CER IAM | CER GNHK | CER FUNSD | Licencia |
+|---|---|---:|---:|---:|---:|---|
+| Ultimate-OCR-4 | 852.985.920 | No disponible | 2,63 % | 6,07 % | 3,49 % | Apache 2.0 |
+| Ultimate-OCR-v3 | No disponible | No disponible | 3,89 % | 7,69 % | 3,71 % | Apache 2.0 |
+| GLM-OCR | No disponible | No disponible | 4,24 % | 9,02 % | 4,37 % | No disponible |
+| TrOCR-large-handwritten | No disponible | No disponible | 5,87 % | 19,84 % | — | MIT (según el autor) |
 
-Ultimate-OCR-4 supera a los tres comparables en CER en los conjuntos medidos. Frente a TrOCR-large-handwritten la mejora es especialmente marcada en GNHK (6,07% frente a 19,84%). Frente a GLM-OCR la ventaja es menor pero consistente en las tres tareas. La comparacion con v3 muestra una mejora moderada pero validada con la puerta de liberacion predefinida.
+Ultimate-OCR-4 supera a su predecesor v3 en las tres métricas y a GLM-OCR y TrOCR-large-handwritten en IAM y GNHK según los datos declarados por el autor. No se dispone de comparación con otros modelos OCR multimodales de la familia Qwen 3.5 ni de cifras de contexto o parámetros de los competidores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado y evaluado unicamente en ingles; no se midieron otros idiomas ni se declaran idiomas soportados.
-- No se evaluaron paginas completas, orden de lectura ni tablas; los numeros cubren solo lineas y campos.
-- Sigue cometiendo errores de lectura en escrituras dificiles; el autor cita ejemplos como "2 find e-book ever & read" en lugar de "I find e-books easier to read".
-- Copia literalmente los errores ortograficos del autor, lo que puede no ser deseable en todos los flujos; para ello existe la variante Autocorrect.
-- Riesgo de alucinacion: no se documenta explicitamente, pero al ser un modelo generativo de texto condicionado por imagen existe riesgo de generar texto no presente en la imagen, especialmente en entradas de baja calidad.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: el modelo es Apache 2.0, pero los datos de entrenamiento incluyen IAM, cuya licencia de FKI es solo para investigacion no comercial (la etiqueta MIT del espejo Teklia cubre el reempaquetado, no los datos). Aunque los datos no se redistribuyen, el uso comercial del modelo derivado debe evaluarse con cautela.
-- Los conjuntos de test de IAM y GNHK no son comparables con benchmarks publicados debido a la reconstruccion de referencias y los filtros aplicados.
-- Las filas de IAM no se incluyen en `predictions.json` por las restricciones de la licencia de IAM.
+- Sesgos conocidos: no se documentan sesgos específicos; el modelo solo cubre inglés y conjuntos de escritura occidentales.
+- Riesgo de alucinación: el autor reconoce errores de lectura en escrituras difíciles (ejemplo citado: "2 find e-book ever & read" en lugar de "I find e-books easier to read"). No hay datos cuantitativos de alucinación.
+- Limitaciones de contexto o idioma: solo inglés; no se han medido páginas completas, orden de lectura, tablas ni otros idiomas.
+- Restricciones de licencia para uso comercial: el modelo es Apache 2.0, pero el conjunto IAM se usó para entrenamiento bajo términos de uso no comercial (FKI); el autor indica que no se redistribuye ningún dato de IAM. El uso comercial del modelo entrenado con IAM debe evaluarse con cautela.
+- Caveat para producción: los benchmarks son declarados por el autor (`verified: false` en el model-index) y los conjuntos de test no son comparables con los benchmarks publicados de IAM; las cifras deben interpretarse como comparación interna entre versiones del propio modelo.
+- El modelo copia la ortografía del autor; si se necesita texto normalizado, debe usarse Ultimate-OCR-4-Autocorrect o un postprocesado.
+- No se han publicado datos de latencia, throughput, VRAM ni longitud de contexto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4
-- Modelo base v3: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3
-- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-GGUF
-- Variante MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-MLX
-- Variante OpenVINO: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-OpenVINO
-- Variante Autocorrect: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
-- Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/ultimate-ocr-v4
-- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
-- TrOCR-large-handwritten: https://huggingface.co/microsoft/trocr-large-handwritten
-- GLM-OCR: https://huggingface.co/zai-org/GLM-OCR
+- Modelo base: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3
+- Variante autocorrect: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
+- GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-GGUF
+- MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-MLX
+- OpenVINO: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-OpenVINO
+- Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/ultimate-ocr-v4
+- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- TrOCR-large-handwritten (referencia): https://huggingface.co/microsoft/trocr-large-handwritten
+- GLM-OCR (referencia): https://huggingface.co/zai-org/GLM-OCR

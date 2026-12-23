@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Irodori-TTS v5-Small-MF-ONNX-int8 es una conversion a ONNX Runtime del modelo de sintesis de voz Aratako/Irodori-TTS-v5-Small-MF, publicada por el usuario withgumi. El modelo original, disenado y entrenado integramente por Aratako (Chihiro Arata), es un sistema text-to-speech en japones destilado con la tecnica MeanFlow, lo que le permite generar audio en solo 4 pasos de inferencia. Esta version concreta aplica cuantizacion dinamica INT8 por tensor a los ocho componentes del pipeline y exporta el modelo a opset 17 de ONNX con formas dinamicas.
+Irodori-TTS-v5-Small-MF-ONNX-int8 es una versión cuantizada y exportada a ONNX del modelo de síntesis de voz japonés Irodori-TTS v5-Small-MF, desarrollado originalmente por Aratako (Chihiro Arata) y convertido por el usuario withgumi. El objetivo es la inferencia en dispositivo (on-device), especialmente en Android, mediante ONNX Runtime. El modelo base es un TTS japonés destilado con MeanFlow en 4 pasos, lo que reduce el número de iteraciones necesarias para generar audio.
 
-El objetivo de esta variante es la inferencia en dispositivo (on-device), especialmente en Android mediante ONNX Runtime, sin necesidad de GPU dedicada ni de infraestructura en la nube. La conversion preserva la arquitectura completa del modelo original: frontends de texto, estilo y voz, codificador de hablante, codificador de prefijo, predictor de duracion, un transformer de difusion (DiT) y un decodificador DACVAE. El repositorio ocupa 1,7 GB y se distribuye bajo licencia MIT.
-
-Su relevancia actual reside en la combinacion de un modelo TTS destilado de pocos pasos con una cadena de cuantizacion INT8 completa y formas dinamicas, que permite sintetizar frases de hasta 10,24 segundos por utterance a velocidades superiores al tiempo real en hardware movil de gama alta, como un Snapdragon 8 Gen 3.
+La conversión exporta ocho componentes a ONNX (opset 17) y aplica cuantización dinámica INT8 por tensor a todos ellos salvo el decodificador DACVAE, que se mantiene en fp32 porque la versión INT8 elevaba el ruido de fondo entre 5 y 14 dB. El resultado ocupa aproximadamente 1,78 GB y permite inferencia más rápida que el tiempo real en un SoC móvil de gama alta (Snapdragon 8 Gen 3, 6 hilos). Es relevante ahora porque demuestra que un TTS neuronal de calidad puede ejecutarse localmente en teléfonos sin depender de la nube, con latencias de 1,3 a 5,5 segundos según la longitud del enunciado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline TTS multi-componente: frontends de texto/estilo/voz, speaker encoder, prefix encoder, duration predictor, DiT (difusion) y decodificador DACVAE; destilado MeanFlow de 4 pasos |
+| Arquitectura | TTS neuronal con DiT (diffusion transformer) destilado con MeanFlow (4 pasos), condicionado por texto, estilo y voz; decodificador DACVAE |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; limite practico de 256 frames (10,24 s) por utterance, con continuacion por prefijo para frases mas largas |
-| Tipos de cuantizacion | INT8 dinamica (per-tensor) en los ocho componentes |
-| Idiomas soportados | japones (ja) |
-| Licencia | MIT (pesos y codec); tokenizer bajo Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), con ejes dinamicos en DiT y decodificador DACVAE; incluye tokenizer.json y tokenizer_config.json |
+| Longitud de contexto | no disponible (secuencia del DiT dinámica; enunciados de más de 256 frames, 10,24 s, deben dividirse) |
+| Tipos de cuantizacion | INT8 dinámica por tensor (7 componentes) y fp32 (decodificador DACVAE) |
+| Idiomas soportados | japonés (ja) |
+| Licencia | MIT (pesos y códec); tokenizer bajo Apache 2.0 |
+| Formato de pesos | ONNX (opset 17), con tokenizer.json y tokenizer_config.json |
+| Tamano del repositorio | 1,9 GB (pesos ONNX aproximadamente 1,78 GB) |
+| Runtime objetivo | ONNX Runtime (probado con 1.31) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original sigue una arquitectura de sintesis de voz por difusion con destilacion MeanFlow, que reduce el muestreo a 4 pasos. La cadena se descompone en ocho modulos exportados de forma independiente a ONNX: tres frontends (texto, estilo y voz), un codificador de hablante que transforma un latente de referencia en condicion de speaker, un codificador de prefijo para continuacion de audio, un predictor de duracion, un DiT que modela la secuencia acustica y un decodificador DACVAE que convierte la representacion latente en forma de onda. La condicion de estilo y de voz permite controlar el habla mediante descripciones textuales y una referencia de audio.
+El modelo base Irodori-TTS v5-Small-MF es un sistema de síntesis de voz japonés cuya generación de audio se realiza mediante un DiT destilado con MeanFlow en 4 pasos, lo que reduce el coste de muestreo frente a modelos de difusión convencionales. La inferencia se organiza en varios módulos encadenados: frontends de texto, estilo y voz; un codificador de hablante que transforma un latente de referencia en condición de voz; un codificador de prefijo para continuaciones; un predictor de duración; el DiT propiamente dicho; y un decodificador DACVAE que convierte el latente en forma de onda.
 
-La innovacion de esta variante es de despliegue, no de entrenamiento: la conversion aplica cuantizacion dinamica INT8 por tensor a todos los componentes y declara como ejes dinamicos la longitud de secuencia del DiT y el numero de frames del decodificador. Esto elimina el padding fijo de 256 frames y genera cada utterance exactamente a la longitud predicha, lo que reduce computo y latencia en frases cortas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo original.
+La conversión a ONNX mantiene ejes dinámicos en la longitud de secuencia del DiT y en el número de frames del decodificador, de modo que cada enunciado se genera exactamente con la longitud predicha, sin relleno fijo de 256 frames. La cuantización INT8 dinámica se aplicó a los siete componentes restantes; el decodificador DACVAE se dejó en fp32 tras comprobar que la versión INT8 aumentaba el suelo de ruido entre 5 y 14 dB, con siseo audible y finales de palabra ásperos. El diseño y el entrenamiento del modelo original corresponden íntegramente a Aratako; esta ficha describe la conversión de withgumi.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en japones a partir de texto.
-- Control de estilo mediante caption textual (style frontend).
-- Control de timbre mediante caption de voz y referencia de hablante (voice frontend y speaker encoder).
-- Prediccion de duracion para ajustar la longitud del audio generado.
-- Generacion de utterances de hasta 256 frames (10,24 s); frases mas largas requieren division y continuacion por prefijo.
-- Inferencia en dispositivo con ONNX Runtime, incluido Android.
-- Generacion mas rapida que el tiempo real en hardware movil de gama alta.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada.
+- Síntesis de voz en japonés a partir de texto, con control de estilo y de voz mediante leyendas (captions) y un latente de referencia de hablante.
+- Predicción de duración por enunciado, con generación a la longitud exacta predicha gracias a los ejes dinámicos.
+- Continuación con prefijo para enunciados largos: los textos de más de 256 frames (10,24 s) deben dividirse y generarse con prefix continuation, usando el texto original unido como condición del DiT y prediciendo la duración solo a partir del texto nuevo.
+- Inferencia en dispositivo con ONNX Runtime, orientada a Android y otros entornos móviles.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz en aplicaciones Android: el modelo se ejecuta con ONNX Runtime en el dispositivo; en un Snapdragon 8 Gen 3 con 6 hilos, una confirmacion de 1,52 s se genera en aproximadamente 1,3 s, lo que permite respuestas habladas sin conexion.
-- Lectura de notificaciones y mensajes: frases cortas por debajo de 10,24 s caben en una sola utterance sin padding, con latencia baja gracias a las formas dinamicas del DiT y del decodificador.
-- Audiolibros o narracion de contenido: para parrafos largos se divide el texto y se usa la continuacion por prefijo (texto original unido como condicion del DiT, duracion predicha solo con el texto nuevo) para mantener coherencia entre fragmentos.
-- Accesibilidad para personas con discapacidad visual: sintesis local en japones en moviles y tablets sin depender de servicios en la nube, con licencia MIT que facilita su integracion en aplicaciones.
-- Prototipado de interfaces conversacionales: el control de estilo por caption permite generar variantes de tono para pruebas de UX sin reentrenar el modelo.
-- Sistemas de navegacion o avisos por voz en vehiculos: la inferencia en dispositivo evita la latencia de red y funciona con conectividad limitada.
-- Generacion de voces para contenido educativo o de entretenimiento con referencia de hablante propia, respetando las restricciones eticas de no clonar voces sin consentimiento.
+- Lectura de notificaciones y mensajes en Android: el modelo cabe en un repositorio de 1,78 GB y se ejecuta con ONNX Runtime en el propio teléfono, por lo que puede leer en voz alta notificaciones sin enviar texto a la nube y sin coste de red.
+- Asistentes de voz locales en japonés: con latencias de 1,3 s para interjecciones cortas y 3,4 s para frases de 5,36 s en un Snapdragon 8 Gen 3, es adecuado para respuestas conversacionales breves generadas en el dispositivo.
+- Accesibilidad para personas con discapacidad visual: la generación más rápida que el tiempo real permite narrar menús, avisos y contenido de pantalla en japonés con una voz consistente mediante el latente de referencia del hablante.
+- Aplicaciones de navegación y avisos por voz: la predicción de duración y la generación a longitud exacta evitan silencios de relleno, lo que encaja con avisos cortos y repetitivos.
+- Prototipado de voces y estilos: los frontends de estilo y voz permiten experimentar con variaciones de entonación y timbre usando captions, útil para equipos que diseñan interfaces de voz en japonés.
+- Integración en pipelines de CI o pruebas automatizadas de audio: al ser ONNX con ejes dinámicos, se puede ejecutar en entornos sin GPU para validar regresiones de pronunciación y duración de forma reproducible.
+- Educación y aprendizaje de japonés: la síntesis local permite generar frases de práctica con una voz de referencia fija sin depender de servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye mediciones de latencia en un Sony XQ-EC44 (Snapdragon 8 Gen 3) con 6 hilos y ONNX Runtime 1.31:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta mediciones de latencia en un Sony XQ-EC44 (Snapdragon 8 Gen 3) con 6 hilos y ONNX Runtime 1.31:
 
-| Duracion del audio | Tiempo de generacion | Relacion con tiempo real |
-|---|---|---|
-| 1,52 s | ~1,3 s | mas rapido que tiempo real |
-| 5,36 s | ~3,4 s | mas rapido que tiempo real |
-| 9,04 s | ~5,5 s | mas rapido que tiempo real |
+| Enunciado | Duracion del audio | Tiempo de generacion | Relacion con tiempo real |
+|---|---|---|---|
+| Interjeccion (acknowledgement) | 1,52 s | aproximadamente 1,3 s | mas rapido que tiempo real |
+| Frase normal | 5,36 s | aproximadamente 3,4 s | mas rapido que tiempo real |
+| Frase con numeros | 9,04 s | aproximadamente 5,5 s | mas rapido que tiempo real |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU movil: validado en Snapdragon 8 Gen 3 con 6 hilos y ONNX Runtime 1.31.
-- VRAM estimada: no disponible; el modelo esta pensado para ejecucion en CPU con ONNX Runtime.
-- GPU recomendadas: no disponible; no se documenta despliegue en GPU.
-- Cabe en hardware consumer: si, en telefonos Android de gama alta; no se documentan requisitos minimos de memoria RAM.
-- Opciones de despliegue: ONNX Runtime (incluido Android); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este pipeline TTS.
-- Latencia y throughput: ver tabla de benchmarks; todas las mediciones superan el tiempo real.
+- VRAM/RAM estimada: no disponible de forma explícita; el conjunto de pesos ONNX ocupa aproximadamente 1,78 GB, por lo que se necesita al menos esa cantidad de memoria más el espacio de trabajo del runtime.
+- GPU recomendadas: no se especifican; el objetivo declarado es la inferencia en CPU móvil con ONNX Runtime.
+- Cabe en GPU de consumo: no se documenta; el modelo está pensado para SoC móviles como Snapdragon 8 Gen 3 (Sony Xperia 1 VI / XQ-EC44).
+- Opciones de despliegue: ONNX Runtime (versión probada 1.31) en Android u otros entornos; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: en el dispositivo de referencia con 6 hilos, aproximadamente 1,3 s para 1,52 s de audio, 3,4 s para 5,36 s y 5,5 s para 9,04 s; todos por debajo del tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / limite | Idiomas | Licencia | Formato |
+| Modelo | Tipo | Tamano | Contexto / limite | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Irodori-TTS v5-Small-MF-ONNX-int8 | no disponible | 256 frames (10,24 s) por utterance | ja | MIT | ONNX INT8 |
-| Aratako/Irodori-TTS-v5-Small-MF | no disponible | 256 frames (10,24 s) por utterance | ja | MIT | no disponible (modelo original) |
-| Otras alternativas TTS open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Irodori-TTS-v5-Small-MF-ONNX-int8 (este) | TTS japones ONNX INT8, DiT MeanFlow 4 pasos | aproximadamente 1,78 GB | enunciados de hasta 256 frames (10,24 s) sin dividir | MIT (tokenizer Apache 2.0) | Hugging Face, inferencia on-device |
+| Aratako/Irodori-TTS-v5-Small-MF | TTS japones original, sin cuantizar | no disponible | no disponible | MIT | Hugging Face |
+| Otros TTS japoneses (p. ej. estilos VITS o modelos de difusion) | TTS neuronal | no disponible | no disponible | variable | no disponible |
 
-No se dispone de datos de rendimiento comparativo con otros modelos TTS en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de parámetros de los modelos comparables en la información proporcionada, por lo que la comparación se limita a formato, tamaño y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta japones; no se documenta multilingue.
-- Limite practico de 10,24 s por utterance; las frases mas largas deben dividirse y generarse con continuacion por prefijo, lo que anade complejidad al pipeline.
-- La cuantizacion INT8 dinamica puede introducir perdida de calidad respecto al modelo original en FP32; no se documentan metricas de calidad (MOS u otras).
-- Riesgo de alucinacion o artefactos acusticos en textos atipicos, aunque no se documenta explicitamente.
-- Restricciones eticas: prohibido clonar o suplantar voces de actores, celebridades, figuras publicas o particulares sin consentimiento explicito, y crear deepfakes o desinformacion.
-- Licencia MIT para pesos y codec, y Apache 2.0 para el tokenizer; revisar ambas al redistribuir.
-- Es un trabajo derivado: el diseno y entrenamiento corresponden al autor original, Aratako.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion de la comunidad.
+- Solo soporta japonés; no hay evidencia de capacidades multilingües.
+- Los enunciados de más de 256 frames (10,24 s) deben dividirse y generarse con prefix continuation; no se garantiza coherencia prosódica perfecta en las uniones.
+- La cuantización INT8 del decodificador DACVAE se descartó por elevar el suelo de ruido entre 5 y 14 dB; el archivo `dacvae_decoder.int8_dyn.onnx` sigue en el repositorio pero está superseded y es más ruidoso.
+- Riesgo de alucinación y errores de pronunciación en texto no visto, especialmente números y nombres propios; la model card menciona una prueba con frase de números pero no publica métricas de precisión.
+- Restricciones éticas heredadas del modelo original: no clonar ni suplantar la voz de locutores, celebridades, figuras públicas o particulares sin consentimiento explícito, ni crear deepfakes engañosos o desinformación.
+- Licencia MIT para pesos y códec, Apache 2.0 para el tokenizer; conviene revisar ambas al redistribuir.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la conversión es un trabajo derivado de terceros; no hay garantía de mantenimiento.
+- No se documentan métricas objetivas de calidad (MOS, WER) ni comparativas con otros TTS.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/withgumi/Irodori-TTS-v5-Small-MF-ONNX-int8
+- Hugging Face (este modelo): https://huggingface.co/withgumi/Irodori-TTS-v5-Small-MF-ONNX-int8
 - Modelo base: https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF
+- Repositorio y archivos ONNX: incluidos en la misma página de Hugging Face del modelo
+- No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible.

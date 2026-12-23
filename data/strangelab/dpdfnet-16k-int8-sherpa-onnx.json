@@ -1,0 +1,158 @@
+{
+  "schema": 2,
+  "id": "strangelab/DPDFNet-16k-INT8-sherpa-onnx",
+  "slug": "strangelab-dpdfnet-16k-int8-sherpa-onnx",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/DPDFNet-16k-INT8-sherpa-onnx",
+  "created_at": "2026-12-23T10:37:02.000Z",
+  "updated_at": "2026-12-23T10:37:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "sherpa-onnx",
+  "languages": [],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "dpdfnet",
+    "speech-enhancement",
+    "noise-suppression",
+    "denoising",
+    "microphone",
+    "real-time",
+    "streaming",
+    "int8",
+    "cpu",
+    "audio-to-audio",
+    "base_model:Ceva-IP/DPDFNet",
+    "base_model:quantized:Ceva-IP/DPDFNet",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2896114,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": "Ceva-IP/DPDFNet",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "INT8 file size in bytes",
+      "value": 2896114
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "Sherpa DPDFNet file size in bytes",
+      "value": 8791035
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "INT8 median CPU seconds per audio minute excluding flush",
+      "value": 1.64758
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "Stock median CPU seconds per audio minute excluding flush",
+      "value": 2.75661
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "Optimized FP32 median CPU seconds per audio minute excluding flush",
+      "value": 2.06285
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "INT8 CPU savings against stock (%)",
+      "value": 40.23
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "INT8 median of 95th percentile call duration (microseconds)",
+      "value": 281.45
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "Stock median of 95th percentile call duration (microseconds)",
+      "value": 500.04
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "INT8 mean STOI",
+      "value": 0.917834
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "Stock mean STOI",
+      "value": 0.917843
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "INT8 mean SI-SDR (dB)",
+      "value": 18.8671
+    },
+    {
+      "task": "Noise suppression in sherpa-onnx 2.0.4, 16 kHz mono, one M4 CPU thread",
+      "dataset": "64 test pairs from 2 speakers. Six warm passes over two blocks. Scores against clean references.",
+      "metric": "Stock mean SI-SDR (dB)",
+      "value": 18.878
+    },
+    {
+      "task": "Downstream word errors with Sherpa 80 ms Nemotron English INT8",
+      "dataset": "LibriSpeech test-other. 33 speakers, 33 unchanged clips and 33 with added noise at 5 dB.",
+      "metric": "Words in human references",
+      "value": 914
+    },
+    {
+      "task": "Downstream word errors with Sherpa 80 ms Nemotron English INT8",
+      "dataset": "LibriSpeech test-other. 33 speakers, 33 unchanged clips and 33 with added noise at 5 dB.",
+      "metric": "Word error rate after INT8 suppression (%)",
+      "value": 15.864
+    },
+    {
+      "task": "Downstream word errors with Sherpa 80 ms Nemotron English INT8",
+      "dataset": "LibriSpeech test-other. 33 speakers, 33 unchanged clips and 33 with added noise at 5 dB.",
+      "metric": "Word error rate after stock suppression (%)",
+      "value": 16.083
+    },
+    {
+      "task": "Downstream word errors with Sherpa 80 ms Nemotron English INT8",
+      "dataset": "LibriSpeech test-other. 33 speakers, 33 unchanged clips and 33 with added noise at 5 dB.",
+      "metric": "Word error rate without suppression (%)",
+      "value": 12.582
+    },
+    {
+      "task": "Downstream word errors with Sherpa 80 ms Nemotron English INT8",
+      "dataset": "LibriSpeech test-other. 33 speakers, 33 unchanged clips and 33 with added noise at 5 dB.",
+      "metric": "Normalized transcripts unchanged from stock (out of 66)",
+      "value": 43
+    }
+  ],
+  "sources": []
+}

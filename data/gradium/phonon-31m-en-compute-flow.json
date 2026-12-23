@@ -5,7 +5,7 @@
   "author": "gradium",
   "url": "https://huggingface.co/gradium/phonon-31m-en-compute-flow",
   "created_at": "2026-11-07T09:11:40.000Z",
-  "updated_at": "2026-11-13T07:48:01.000Z",
+  "updated_at": "2026-12-22T10:48:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 145,
+  "downloads_30d": 139,
   "trending_score": 0,
   "parameters": 18916352,
   "parameters_human": "18.9M",
@@ -54,19 +54,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Gradium: Real-Time Voice AI API for Voice Agents",
+      "title": "Gradium: Fastest Voice API for Voice AI Agents",
       "url": "https://gradium.ai/",
-      "snippet": "We use Gradium for the diversity of its voices and accents, its low latency, and its robustness under load. Choosing the right models …Read more"
-    },
-    {
-      "title": "Gradium, la nouvelle start-up française spécialiste d’IA vocale",
-      "url": "https://www.lemonde.fr/economie/article/2025/12/02/gradium-nouvelle-start-up-francaise-specialiste-d-ia-vocale_6655699_3234.html",
-      "snippet": "Dec 2, 2025 · La France et l’Europe comptent une start-up supplémentaire capable de créer ses propres modèles d’intelligence …Read more"
-    },
-    {
-      "title": "Gradium: Solving voice",
-      "url": "https://gradium.ai/blog/gradium",
-      "snippet": "Dec 2, 2025 · Today we're excited to launch Gradium, the core engine powering the next generation of voice products and interactions."
+      "snippet": "Built by the pioneers of voice AI Gradium translates years of peer-reviewed work into production-grade APIs that handle the hard …"
     },
     {
       "title": "Sign in · Gradium",
@@ -74,9 +64,19 @@
       "snippet": "Sign in · Gradium English"
     },
     {
-      "title": "“100 millions de dollars de financement” : Gradium, la pépite française ...",
-      "url": "https://www.usine-digitale.fr/start-up/financement/investissement/100-millions-de-dollars-de-financement-gradium-la-pepite-francaise-de-lia-vocale-accueille-nvidia-parmi-ses-investisseurs-et-setend-aux-etats-unis.ZDLFPAJCJBH6JHG5Z4HIFTPYG4.html",
-      "snippet": "Jul 8, 2026 · Gradium annonce ce jour franchir le cap des 100 millions de dollars de financement et élargir ainsi sa base d’investisseurs."
+      "title": "Gradium, la nouvelle start-up française spécialiste d’IA vocale",
+      "url": "https://www.lemonde.fr/economie/article/2025/12/02/gradium-nouvelle-start-up-francaise-specialiste-d-ia-vocale_6655699_3234.html",
+      "snippet": "Dec 2, 2025 · La France et l’Europe comptent une start-up supplémentaire capable de créer ses propres modèles d’intelligence …"
+    },
+    {
+      "title": "Text to Speech API: Natural, Low-Latency AI Voices - gradium.ai",
+      "url": "https://gradium.ai/text-to-speech",
+      "snippet": "#1 on Artificial Analysis, 74 ms to first audio Artificial Analysis averages time to first audio across every request and prompt length. Of …"
+    },
+    {
+      "title": "Gradium - GitHub",
+      "url": "https://github.com/gradium-ai",
+      "snippet": "Rust 172 Apache-2.0 41 2 13 Updated on Nov 16 examples Public Example apps and agents built using Gradium APIs and models."
     }
   ]
 }

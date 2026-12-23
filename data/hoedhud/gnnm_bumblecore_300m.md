@@ -2,68 +2,53 @@
 
 ## Resumen
 
-GNNM-BumbleCore-300M es un modelo de lenguaje decoder-only de tipo Transformer, desarrollado desde cero por Hoedhud dentro del ecosistema GajahMada AI (GajahMada Native Neural Model, release 2.9.1). Con 303,35 millones de parámetros entrenables y una ventana de contexto de 2.048 tokens, está orientado a generación de texto multilingüe con foco en indonesio y lenguas del sudeste asiático (indonesio, inglés, malayo, javanés y sundanés).
+GNNM-BumbleCore-300M es un modelo de lenguaje decoder-only de 303,35 millones de parámetros entrenado desde cero por el desarrollador Hoedhud para el ecosistema "GajahMada AI", una plataforma de inteligencia distribuida y "soberana" orientada al sudeste asiático. El modelo emplea una implementación nativa propia (librería `gajahmada-gnnm`) con atención de consultas agrupadas (GQA), RoPE, RMSNorm pre-normativa y SwiGLU, con una ventana de contexto de 2.048 tokens y un vocabulario BPE de 32.000 entradas.
 
-El modelo se presenta como una alternativa ligera y de código abierto (licencia Apache-2.0) para despliegues soberanos y distribuidos, con especial énfasis en dominios técnicos como ciberseguridad, OSINT, criptografía post-cuántica, computación cuántica, turismo y especificaciones de Bitcoin. Su arquitectura es una implementación nativa propia (no compatible con AutoModel de `transformers`), lo que obliga a usar la librería `gajahmada-gnnm` para su inferencia.
+Su relevancia radica en ser un experimento de modelo pequeño multilingüe (indonesio, inglés, malayo, javanés y sundanés) con especialización declarada en dominios poco habituales: ciberseguridad, OSINT, criptografía post-cuántica, turismo indonesio y propuestas de mejora de Bitcoin (BIPs). Se distribuye bajo licencia Apache-2.0 y está pensado para integrarse en el stack propietario de GajahMada (router de conversación, RAG híbrido, memoria persistente y orquestación de nodos), no como un modelo autónomo de propósito general.
 
-Es relevante ahora porque propone un modelo pequeño entrenado desde cero sobre un corpus curado de 21 datasets, con licencia permisiva y soporte de despliegue local, en un contexto donde la mayoría de los modelos pequeños disponibles son derivados de familias occidentales o chinas.
+La model card lo etiqueta explícitamente como experimental y advierte de que no es compatible con `transformers` estándar: requiere la implementación de inferencia de GajahMada y su tokenizador correspondiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only personalizado (GNNM) |
-| Parámetros totales | 303.350.784 (303,35 M) entrenables; 336.118.784 en pesos completos según metadatos del Hub |
-| Parámetros activos | No aplica (no es MoE) |
+| Parametros totales | 303.350.784 entrenables (336.118.784 según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantización | No disponible |
+| Tipos de cuantizacion | No disponible (solo se publican safetensors y PyTorch nativo en precisión completa) |
 | Idiomas soportados | Indonesio (id), inglés (en), malayo (ms), javanés (jv), sundanés (su) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | Safetensors (`model.safetensors`) y PyTorch nativo (`model.pt`) |
 
-Especificaciones adicionales de arquitectura:
-
-| Parámetro | Valor |
-|---|---|
-| Capas | 24 |
-| Dimensión oculta | 1.024 |
-| Atención | Grouped-Query Attention (16 cabezas Q / 4 cabezas KV) |
-| Dimensión feed-forward | 2.816 |
-| Normalización | Pre-Norm RMSNorm |
-| Codificación posicional | RoPE |
-| MLP | SwiGLU |
-| Vocabulario | 32.000 tokens (`gnnm-bpe-v1`, BPE byte-level sin pérdida) |
-| Librería | `gajahmada-gnnm` (no `transformers`) |
-| Tamaño del repositorio | 112,7 GB |
+Datos arquitectónicos adicionales: 24 capas, dimensión oculta 1.024, dimensión feed-forward 2.816, 16 cabezas de consulta y 4 cabezas KV (GQA), normalización RMSNorm pre-norm, RoPE y MLP SwiGLU. Vocabulario de 32.000 tokens (`gnnm-bpe-v1`, BPE a nivel de byte sin pérdida).
 
 ## Arquitectura y entrenamiento
 
-BumbleCore-300M es un Transformer decoder-only de 24 bloques con atención Grouped-Query (16 cabezas de consulta y 4 de clave-valor), normalización Pre-Norm RMSNorm, RoPE para codificación posicional y MLP SwiGLU con dimensión intermedia de 2.816. El vocabulario de 32.000 tokens se construyó con un tokenizador BPE byte-level propio denominado `gnnm-bpe-v1`, diseñado para no perder información en la tokenización de lenguas del sudeste asiático.
+El modelo sigue el diseño estándar de un transformer decoder-only moderno: bloques con RMSNorm pre-normativa, atención GQA con RoPE y MLP SwiGLU. La ratio de cabezas KV (4 frente a 16 de consulta) reduce el coste de memoria de la caché KV, algo relevante para despliegue en GPU de gama media. La implementación es nativa de GajahMada y no usa las clases `AutoModel` de Hugging Face, lo que implica que el formato de configuración y tokenizador son propios.
 
-El entrenamiento se realizó sobre una mezcla de 21 datasets públicos y curados, que incluyen corpus generales multilingües (FineWeb-2, C4, FineWeb-Edu, SEA-PILE-v1, Kalahi, id_newspapers_2018, finemath), datos de razonamiento matemático (GSM8K), evaluación en indonesio (IndoMMLU, TYDIQA) y datasets técnicos especializados en ciberseguridad, pentesting, OSINT, criptografía post-cuántica, computación cuántica tolerante a fallos, controles de seguridad, turismo indonesio y BIPs de Bitcoin. La model card no especifica el número exacto de tokens de entrenamiento ni si se aplicaron fases de RLHF, DPO o instruction tuning.
-
-No se documentan innovaciones técnicas destacadas más allá de la implementación nativa GNNM y el tokenizador propio. La model card menciona métricas de entrenamiento sincronizadas automáticamente desde `artifact_manifest.json`, pero no se publican valores concretos en la información disponible.
+Los datos de entrenamiento declarados en la model card cubren un conjunto amplio de fuentes: corpus generales y educativos multilingües (FineWeb-2, C4, FineWeb-Edu, SEA-PILE-v1, Kalahi, FineMath), prensa indonesia (id_newspapers_2018), matemáticas (GSM8K, FineMath), evaluación multilingüe (IndoMMLU, TyDiQA) y colecciones muy específicas de ciberseguridad, pentesting, OSINT, criptografía post-cuántica, computación cuántica, controles de seguridad, turismo indonesio y BIPs de Bitcoin. No se indica el número total de tokens de entrenamiento, la composición exacta por porcentaje ni si se aplicaron fases de RLHF, DPO o SFT. Tampoco se documenta ninguna innovación técnica más allá de la arquitectura base.
 
 ## Capacidades
 
 - Generación de texto autoregresiva en indonesio, inglés, malayo, javanés y sundanés.
-- Razonamiento matemático básico, apoyado por la inclusión de GSM8K y finemath en el entrenamiento.
-- Conocimiento técnico especializado en ciberseguridad, OSINT, pentesting, criptografía post-cuántica y computación cuántica.
-- Conocimiento de dominio sobre turismo indonesio y especificaciones Bitcoin (BIPs).
-- Comprensión lectora y respuesta a preguntas en indonesio (entrenado con IndoMMLU y TYDIQA).
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido (etiquetas think).
-- No se documenta soporte de agentes multi-paso, visión, audio ni otras modalidades.
-- La model card no confirma capacidades de instruction following ni de conversación multi-turno.
+- Razonamiento básico y resolución de problemas matemáticos elementales, con presencia de GSM8K y FineMath en el corpus de entrenamiento.
+- Conocimiento especializado declarado en ciberseguridad, pentesting, OSINT, criptografía post-cuántica, computación cuántica tolerante a fallos, controles de seguridad y BIPs de Bitcoin.
+- Comprensión lectora multilingüe (TyDiQA) y evaluación de conocimiento en indonesio (IndoMMLU) como parte de los datos.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; la orquestación de agentes reside en el control plane de GajahMada, no en los pesos.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Capacidades de visión, audio o multimodalidad: no disponibles.
 
 ## Casos de uso
 
-- Asistente técnico en ciberseguridad para equipos locales: el modelo incorpora datasets de pentesting, controles de seguridad y OSINT, por lo que puede responder consultas sobre procedimientos y conceptos en inglés e indonesio sin salir de un despliegue on-premise.
-- Chatbot de atención al ciudadano en Indonesia: con 2.048 tokens de contexto y entrenamiento en indonesio, javanés y sundanés, puede gestionar consultas informativas en lenguas regionales en aplicaciones de gobierno digital o turismo.
-- Soporte turístico regional: los datasets de turismo indonesio permiten construir un asistente de información turística para destinos locales, integrado en portales o apps móviles de bajo coste computacional.
-- Educación y divulgación en criptografía post-cuántica y computación cuántica: el modelo puede explicar conceptos básicos de estos dominios en inglés e indonesio, útil para materiales formativos o talleres.
-- Procesamiento de documentación técnica de Bitcoin: gracias al dataset de BIPs, puede resumir y responder preguntas sobre propuestas de mejora de Bitcoin en entornos de desarrollo.
-- Prototipado rápido de pipelines de generación de texto en entornos con recursos limitados: al ser un modelo de 300 M con licencia Apache-2.0, es adecuado para experimentación académica y pruebas de concepto en GPUs de consumo.
-- Evaluación comparativa de modelos pequeños multilingües: su naturaleza experimental y su tokenizador propio lo convierten en un caso de estudio para investigar el impacto del tokenizador y la mezcla de datos en lenguas de bajos recursos.
+- Asistente de ciberseguridad en indonesio: el modelo puede redactar explicaciones de controles de seguridad y guías de pentesting para equipos locales, aprovechando el corpus específico de seguridad y la ventana de 2.048 tokens para incluir contexto de un informe o checklist.
+- Triaje de alertas OSINT: integrado como generador de resúmenes dentro de un pipeline de recolección de fuentes abiertas, con la capa de RAG de GajahMada aportando los documentos recuperados y el modelo redactando la síntesis.
+- Atención al cliente en turismo indonesio: respuestas multi-turno sobre destinos, itinerarios y servicios locales, aprovechando el corpus de turismo indonesio y el soporte de malayo, javanés y sundanés para usuarios regionales.
+- Explicación educativa de conceptos de criptografía post-cuántica y computación cuántica: el modelo puede generar introducciones divulgativas para desarrolladores, con la advertencia de que un modelo de 303M tiene conocimiento factual limitado y requiere verificación.
+- Generación de borradores técnicos sobre BIPs de Bitcoin: ayuda a resumir o reformular propuestas dentro de un flujo de documentación, siempre con revisión humana por el riesgo de alucinación en detalles normativos.
+- Clasificación y etiquetado de texto multilingüe del sudeste asiático: al cubrir id, ms, jv y su, puede usarse como componente de preprocesado o enrutado de consultas en un sistema mayor, con coste de inferencia muy bajo.
+- Prototipado de pipelines RAG soberanos: como modelo pequeño y Apache-2.0, es adecuado para experimentar con recuperación aumentada y memoria persistente en entornos con recursos limitados antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -71,38 +56,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,7 GB solo para pesos (303 M × 2 bytes), más overhead de activaciones y KV cache; en la práctica, entre 1 y 2 GB para contexto completo de 2.048 tokens.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,4 GB para pesos; en 4 bits, alrededor de 0,2 GB (no se documentan formatos de cuantización soportados oficialmente).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo con holgura.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU con suficiente RAM.
-- Opciones de despliegue: la model card indica que requiere la implementación nativa GajahMada (`gajahmada-gnnm`) y el tokenizador/configuración correspondientes; no es compatible con `transformers` AutoModel. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,7 GB para pesos (303M parámetros × 2 bytes) más caché KV y activaciones; en la práctica, menos de 2 GB en total para contextos de 2.048 tokens.
+- VRAM estimada en FP32: aproximadamente 1,3 GB solo para pesos.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema, aunque el modelo está claramente sobredimensionado para GPUs de datacenter.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: el modelo no es compatible con `transformers` estándar; requiere la implementación nativa de GajahMada (`gajahmada-gnnm`) o el servidor de inferencia BumbleCore. No hay constancia de conversión a GGUF, por lo que llama.cpp, Ollama y LM Studio no son opciones directas sin una conversión manual. vLLM y TGI tampoco están soportados de forma nativa.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, en una RTX 4090 se esperaría un throughput alto, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Compatibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Compatibilidad |
 |---|---|---|---|---|---|
-| GNNM-BumbleCore-300M | 303,35 M | 2.048 | id, en, ms, jv, su | Apache-2.0 | Librería propia `gajahmada-gnnm` |
-| Qwen2.5-0.5B | ~494 M | 32.768 | Multilingüe (29+) | Apache-2.0 | `transformers`, GGUF, vLLM |
-| SmolLM2-360M | ~362 M | 8.192 | Principalmente inglés | Apache-2.0 | `transformers`, GGUF, vLLM |
-| Gemma 2 2B | ~2,6 B | 8.192 | Multilingüe | Gemma Terms | `transformers`, GGUF |
+| GNNM-BumbleCore-300M | 303M | 2.048 | id, en, ms, jv, su | Apache-2.0 | Solo runtime GajahMada |
+| Qwen2.5-0.5B | 494M | 32.768 | Multilingüe (29+) | Apache-2.0 | transformers, GGUF, vLLM |
+| SmolLM2-360M | 362M | 8.192 | Principalmente inglés | Apache-2.0 | transformers, GGUF, vLLM |
+| Gemma 2 2B | 2.600M | 8.192 | Multilingüe | Gemma Terms | transformers, GGUF, vLLM |
 
-BumbleCore-300M se posiciona en la franja de modelos sub-500M, con la particularidad de estar especializado en lenguas del sudeste asiático y dominios técnicos concretos, pero con una ventana de contexto notablemente más corta (2.048 tokens) y sin compatibilidad con el ecosistema estándar de inferencia. Los modelos comparables de Qwen y SmolLM ofrecen contextos mucho mayores y despliegue estándar, a cambio de menor especialización regional.
+La comparativa se basa en especificaciones públicas de esos modelos; no hay benchmarks del modelo de Hoedhud para comparar rendimiento real. Frente a alternativas del mismo rango, BumbleCore destaca por su cobertura de idiomas regionales indonesios y su especialización temática, pero pierde en longitud de contexto (2.048 frente a 8.192-32.768), en ecosistema de despliegue (no compatible con `transformers` ni GGUF) y en documentación de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como experimental por el propio autor; no hay evidencia publicada de evaluación rigurosa.
-- Ventana de contexto muy limitada (2.048 tokens), insuficiente para tareas de razonamiento largo, RAG con documentos extensos o conversaciones multi-turno prolongadas.
-- No es compatible con `transformers` AutoModel, lo que restringe el ecosistema de herramientas disponibles (vLLM, TGI, llama.cpp, Ollama no están documentados).
-- El repositorio ocupa 112,7 GB, muy por encima de lo esperable para un modelo de 300 M, lo que sugiere artefactos adicionales no detallados; conviene revisar antes de descargar.
-- Riesgo de alucinación inherente a modelos de este tamaño, especialmente en dominios técnicos especializados donde el corpus puede ser limitado.
-- Sesgos potenciales derivados de la mezcla de datasets: predominancia de contenido indonesio y de fuentes web no filtradas (C4, FineWeb-2).
-- No se documenta instruction tuning ni alineación (RLHF/DPO), por lo que el modelo puede requerir prompting cuidadoso para tareas conversacionales.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye sin garantías y con la etiqueta experimental.
-- La model card menciona servicios de pago y una promoción de tokens gratuitos hasta enero de 2027 en la API alojada; dichos términos son del proveedor y no afectan a la licencia de los pesos.
+- Modelo experimental: la propia model card lo etiqueta como tal y no publica métricas de evaluación, por lo que su calidad real es desconocida.
+- Riesgo de alucinación elevado: con 303M parámetros y sin datos de RLHF/DPO documentados, es esperable que invente hechos, cifras y referencias, especialmente en dominios técnicos como criptografía o BIPs.
+- Contexto muy corto (2.048 tokens): insuficiente para documentos largos, conversaciones extensas o tareas de razonamiento con muchas etapas.
+- Incompatibilidad con el ecosistema estándar: no funciona con `transformers`, vLLM, TGI, llama.cpp ni Ollama sin trabajo adicional de conversión; el despliegue queda atado a la implementación de GajahMada.
+- Sesgos potenciales: el corpus incluye prensa indonesia y datasets de la comunidad; no hay evaluación de sesgos publicada.
+- Idiomas: cobertura declarada de id, en, ms, jv y su; el rendimiento fuera de esos idiomas no está documentado y probablemente sea pobre.
+- Licencia Apache-2.0: permisiva para uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento (algunos como C4 o FineWeb tienen condiciones propias) si se va a redistribuir el modelo en producción.
+- Discrepancia en el recuento de parámetros: la model card indica 303,35M entrenables mientras que los metadatos del Hub reportan 336,12M totales; conviene verificar cuál corresponde a los pesos publicados.
+- Tamaño del repositorio de 120,7 GB: inusualmente grande para un modelo de 303M, lo que sugiere artefactos adicionales (checkpoints, assets) que deben revisarse antes de descargar.
+- La promoción de "token-free" hasta enero de 2027 se refiere al API alojado de GajahMada, no al uso local del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hoedhud/GNNM_bumblecore_300m
+- Modelo en Hugging Face: https://huggingface.co/Hoedhud/GNNM_bumblecore_300m
 - Repositorio fuente: https://github.com/hoed/gajahmada-ai
-- GajahMada Control Plane: https://gajahmada.vercel.app
+- Control plane de GajahMada: https://gajahmada.vercel.app

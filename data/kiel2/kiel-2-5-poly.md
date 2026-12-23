@@ -2,53 +2,55 @@
 
 ## Resumen
 
-Kiel-2.5-Poly es un modelo de embeddings densos multilingue desarrollado por KielTech, construido sobre `BAAI/bge-m3` y afinado mediante QLoRA acelerado con Unsloth. Su funcion es proyectar frases, bloques de codigo y descripciones de vulnerabilidades de seguridad en un espacio vectorial denso para tareas de similitud semantica, recuperacion y busqueda.
+Kiel-2.5-Poly es un modelo de embeddings densos multilingues desarrollado por KielTech, construido sobre el backbone `BAAI/bge-m3` y afinado mediante QLoRA acelerado con Unsloth. Convierte frases, bloques de codigo y descripciones de vulnerabilidades de seguridad en vectores densos de 768 dimensiones, con una longitud de contexto maxima de 8192 tokens y similitud coseno como funcion de comparacion.
 
-El modelo cubre tres dominios que rara vez se abordan conjuntamente en un mismo encoder: texto multilingue, codigo Python y razonamiento sobre seguridad (trazas de analisis de vulnerabilidades como JWT, SQLi, XSS y path traversal). Esto lo orienta a pipelines de RAG, auditoria automatizada de codigo y recuperacion cross-lingue.
+El modelo esta orientado a similitud semantica entre idiomas, generacion aumentada por recuperacion (RAG), auditoria automatica de codigo y razonamiento sobre seguridad. Su relevancia actual radica en que cubre de forma conjunta texto multilingue, codigo Python y trazas de razonamiento sobre vulnerabilidades (JWT, SQLi, XSS, path traversal) en un unico espacio vectorial, algo poco habitual en modelos de embeddings generalistas.
 
-La relevancia practica reside en que hereda la ventana de contexto de 8.192 tokens de bge-m3 y la reduce a un vector de 768 dimensiones, lo que abarata el almacenamiento en indices vectoriales frente a alternativas de mayor dimensionalidad. La licencia Apache 2.0 facilita su uso comercial.
+El repositorio ocupa 0,7 GB y la model card declara una dimension de salida de 768, aunque el ejemplo de codigo de la propia model card imprime una forma de `[3, 1024]`; esta discrepancia no se resuelve en la informacion disponible. El modelo acumula 55 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (backbone de `BAAI/bge-m3`), encoder tipo transformer |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Arquitectura | Transformer tipo XLM-RoBERTa (backbone `BAAI/bge-m3`), encoder de embeddings densos |
+| Parametros totales | no disponible (el recuento del Hub no esta verificado) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 8.192 tokens |
-| Tipos de cuantizacion | 4-bit (bitsandbytes, QLoRA en el ajuste); no se documentan otras |
-| Idiomas soportados | multilingue y ingles (etiquetas `multilingual`, `en`) |
+| Longitud de contexto | 8192 tokens |
+| Tipos de cuantizacion | 4-bit (QLoRA/bitsandbytes durante el afinado); cuantizaciones adicionales de inferencia no disponibles |
+| Idiomas soportados | multilingue y ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0,7 GB) |
-
-Datos adicionales: dimensionalidad de salida de 768, funcion de similitud coseno, pipeline `feature-extraction`, libreria `sentence-transformers`, compatible con Text Embeddings Inference (TEI) y endpoints.
+| Formato de pesos | safetensors |
+| Dimension de salida | 768 dimensiones (la model card muestra `[3, 1024]` en el ejemplo) |
+| Funcion de similitud | similitud coseno |
+| Libreria | sentence-transformers |
+| Tamano del repositorio | 0,7 GB |
+| Modelo base | BAAI/bge-m3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone XLM-RoBERTa de `BAAI/bge-m3`, un encoder transformer multilingue, y se ajusta con QLoRA en 4 bits mediante Unsloth. La funcion de perdida empleada es Multiple Negatives Ranking Loss, habitual en el entrenamiento de modelos de recuperacion densa con tripletas.
+Kiel-2.5-Poly es un encoder de tipo transformer basado en la familia XLM-RoBERTa, heredado del backbone `BAAI/bge-m3`, y se usa como modelo de extraccion de caracteristicas para generar embeddings densos. No es un modelo generativo: no produce texto, sino representaciones vectoriales de entradas de texto y codigo.
 
-El conjunto de ajuste consta de 40.000 muestras equilibradas en cuatro dominios: tripletas QQP (parafrasis y similitud semantica), corpus All-NLI (implicacion logica), CodeSearchNet (alineamiento entre codigo Python y documentacion) y un corpus curado de trazas de razonamiento sobre seguridad (analisis y mitigacion de vulnerabilidades en JWT, SQLi, XSS y path traversal). No se documentan datos sobre numero total de tokens de entrenamiento, composicion exacta por dominio ni fases adicionales de RLHF o DPO.
+El afinado se realizo sobre un conjunto de 40 000 muestras equilibrado entre cuatro dominios: tripletas de QQP para identificacion de parafrasis y similitud semantica, el corpus All-NLI para implicacion y razonamiento logico, CodeSearchNet para alineacion entre codigo Python y documentacion, y un corpus curado de trazas de razonamiento sobre seguridad (validacion de JWT, SQLi, XSS y path traversal). La optimizacion empleo Multiple Negatives Ranking Loss junto con QLoRA de 4 bits mediante Unsloth, lo que reduce el coste de memoria del entrenamiento. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas adicionales de alineamiento.
 
 ## Capacidades
 
 - Generacion de embeddings densos de 768 dimensiones para frases, parrafos y bloques de codigo.
-- Similitud semantica cross-lingue sobre texto multilingue.
-- Recuperacion densa para RAG sobre corpus multilingues.
-- Alineamiento codigo-documentacion en Python (heredado del ajuste con CodeSearchNet).
-- Recuperacion y comparacion de descripciones de vulnerabilidades y trazas de analisis de seguridad.
-- Compatible con indices vectoriales y con el pipeline de `sentence-transformers` (metodos `encode` y `similarity`).
-- Soporte de despliegue via Text Embeddings Inference y endpoints compatibles.
-- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso en el sentido de un LLM; su papel en un agente es el de recuperador.
+- Similitud semantica multilingue y recuperacion entre idiomas (cross-lingual retrieval).
+- Alineacion entre codigo Python y documentacion tecnica, orientada a busqueda de codigo.
+- Representacion de descripciones de vulnerabilidades y trazas de razonamiento sobre seguridad.
+- Soporte de contexto largo de hasta 8192 tokens, adecuado para documentos y fragmentos de codigo extensos.
+- Integracion con sentence-transformers y con Text Embeddings Inference (endpoints compatibles segun las etiquetas del repositorio).
+- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni audio: es exclusivamente un modelo de extraccion de caracteristicas.
 
 ## Casos de uso
 
-- RAG multilingue: indexar documentacion en varios idiomas y recuperar los fragmentos mas relevantes para la consulta del usuario, aprovechando la ventana de 8.192 tokens para trocear documentos largos sin perder contexto.
-- Busqueda semantica de codigo: localizar funciones o fragmentos Python relevantes a partir de una descripcion en lenguaje natural, gracias al ajuste sobre CodeSearchNet.
-- Auditoria de seguridad asistida: recuperar avisos, patrones y mitigaciones similares a una vulnerabilidad detectada (JWT mal validado, SQLi, XSS, path traversal) para alimentar un informe o un asistente de revision.
-- Deduplicacion y agrupacion de incidencias: comparar descripciones de tickets o alertas de seguridad y agrupar las que representan el mismo problema mediante similitud coseno.
-- Clasificacion y enrutado de consultas: usar los embeddings como entrada de un clasificador ligero para dirigir peticiones a colas o equipos especializados.
-- Construccion de indices vectoriales de bajo coste: al producir vectores de 768 dimensiones en lugar de otros mayores, reduce el espacio en memoria y el coste de busqueda en bases como FAISS, Qdrant o Milvus.
-- Filtrado previo en pipelines de revision de codigo: recuperar documentacion o fragmentos relacionados con un cambio propuesto antes de pasarlo a un revisor humano o a un LLM.
+- RAG multilingue: indexar una base documental en varios idiomas y recuperar fragmentos relevantes para una consulta en otro idioma gracias al espacio vectorial compartido y a la ventana de 8192 tokens.
+- Busqueda semantica de codigo: indexar funciones y docstrings Python para localizar implementaciones relevantes a partir de una descripcion en lenguaje natural, aprovechando el afinado sobre CodeSearchNet.
+- Auditoria de seguridad asistida: almacenar descripciones de vulnerabilidades y trazas de mitigacion (JWT, SQLi, XSS, path traversal) y recuperar casos similares ante un nuevo hallazgo.
+- Deduplicacion y agrupacion de incidencias: comparar tickets, alertas o informes mediante similitud coseno para detectar duplicados y agrupar por tematica.
+- Clasificacion y enrutado de consultas: usar los embeddings como entrada de un clasificador ligero para dirigir peticiones de soporte al equipo o al idioma correcto.
+- Filtrado de contenido en pipelines de datos: calcular similitud frente a conjuntos de referencia para descartar documentos duplicados o fuera de dominio antes del entrenamiento.
+- Motor de recomendacion documental: construir un indice vectorial y servir recomendaciones de articulos o fragmentos relacionados en funcion del historial del usuario.
 
 ## Benchmarks y rendimiento
 
@@ -56,40 +58,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un encoder XLM-RoBERTa de la familia bge-m3 en precision FP16 ocupa del orden de 1-2 GB de pesos; el repo ocupa 0,7 GB en safetensors. Cualquier cifra concreta debe medirse en el entorno de despliegue.
-- GPU recomendadas: no se especifican. Por tamano, el modelo es apto para GPU consumer (RTX 3060, RTX 4090) y para GPU de datacenter (A100, H100) cuando se requiere alto throughput por lotes.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 4 GB de VRAM en FP16; no confirmado por el autor.
-- Opciones de despliegue: `sentence-transformers`, Text Embeddings Inference (TEI) y endpoints compatibles; el autor no documenta recetas para llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles.
-- Nota operativa: el ejemplo de la model card incluye un parche de compatibilidad que simula el paquete `torchao` para satisfacer la comprobacion de version de PEFT. Conviene revisar la version de `peft`, `torchao` y `sentence-transformers` antes de desplegar, ya que ese parche es un workaround y no una dependencia estable.
+- VRAM estimada para inferencia: no disponible de forma exacta; con un repositorio de 0,7 GB en safetensors, la huella en precision completa es del orden de 1-2 GB, y en 4 bits o 8 bits cabe holgadamente en GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para inferencia; para lotes grandes o indexacion masiva se recomienda A100, H100 o L40S.
+- GPU de consumo: cabe en RTX 3060, RTX 4060, RTX 4070 y superiores; tambien es viable en CPU para volumenes moderados.
+- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (TEI), vLLM no aplica por ser un encoder, y servidores de embeddings compatibles con la API de Hugging Face Endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota: la model card incluye un parche que simula la version de `torchao` y crea modulos falsos para satisfacer comprobaciones de PEFT; esto indica que la carga puede requerir ese workaround en entornos con versiones de `torchao` incompatibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Dimension de salida | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kiel-2.5-Poly | no disponible | 8.192 tokens | 768 | Apache 2.0 | Ajuste sobre bge-m3 con foco en codigo Python y seguridad |
-| BAAI/bge-m3 | no disponible | 8.192 tokens | 1.024 | MIT | Modelo base; multilingue, denso, disperso y multi-vector |
-| Modelos de la familia bge-m3 ajustados | no disponible | 8.192 tokens | variable | variable | Depende del autor del ajuste |
-| Otros encoders multilingues de recuperacion | no disponible | variable | variable | variable | No se dispone de datos verificados en la informacion proporcionada |
+| Kiel-2.5-Poly | no disponible | 8192 tokens | 768 (ejemplo con 1024) | Apache 2.0 | Afinado con QLoRA sobre bge-m3, incluye dominio de seguridad y codigo |
+| BAAI/bge-m3 | no disponible en esta ficha | 8192 tokens | 1024 | MIT (segun el modelo base, no verificado aqui) | Modelo base multilingue de referencia para RAG |
+| Multilingual E5 (multilingual-e5-large) | no disponible en esta ficha | 512 tokens | 1024 | MIT (no verificado aqui) | Alternativa multilingue con contexto mas corto |
+| GTE-multilingual-base | no disponible en esta ficha | 8192 tokens | 768 | Apache 2.0 (no verificado aqui) | Alternativa multilingue de dimension 768 |
 
-La comparativa cuantitativa de rendimiento no esta disponible porque el autor no publica resultados de benchmarks.
+Los datos de los modelos comparables no proceden de la informacion proporcionada y deben verificarse en sus respectivas model cards antes de tomar decisiones.
 
 ## Limitaciones y advertencias
 
-- Modelo de embeddings, no generativo: no produce texto, no razona de forma autonoma y no soporta tool calling ni agentes.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de recuperaciones erroneas si el corpus de indexado es ruidoso o si la consulta cae fuera del dominio de ajuste.
-- Sesgos conocidos: no documentados por el autor; al heredar el backbone XLM-RoBERTa y los corpus de ajuste (QQP, All-NLI, CodeSearchNet), puede arrastrar los sesgos de esos conjuntos.
-- Cobertura de idiomas: la etiqueta declara `multilingual` y `en`, pero no se detalla la lista de idiomas evaluados ni su calidad relativa.
-- Dominio de codigo: el ajuste se realizo sobre Python (CodeSearchNet); el rendimiento en otros lenguajes de programacion no esta documentado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; conviene conservar el aviso de licencia y el archivo NOTICE si se redistribuye.
-- Caveat de produccion: el codigo de ejemplo de la model card parchea `importlib.metadata` y registra modulos falsos de `torchao` en `sys.modules`. Es un workaround fragil que puede romper con actualizaciones de dependencias; no debe copiarse tal cual a produccion sin revisar versiones.
-- Repo con muy poca traccion (8 descargas, 0 likes en el momento de la consulta) y sin evaluacion publica independiente; conviene validar el modelo en el dominio propio antes de adoptarlo.
-- La dimension de salida declarada en el texto es 768, mientras que el ejemplo de codigo imprime una forma `[3, 1024]`; hay una inconsistencia en la model card que debe verificarse ejecutando el modelo.
+- Es un modelo de embeddings, no generativo: no responde preguntas ni produce texto.
+- La model card declara 768 dimensiones, pero el ejemplo de codigo imprime `[3, 1024]`; conviene verificar la dimension real antes de dimensionar un indice vectorial.
+- El ejemplo de carga incluye un parche que falsea la version de `torchao` y crea modulos simulados; esto puede ocultar errores reales y no es recomendable en produccion sin revisar la compatibilidad de dependencias.
+- El afinado se realizo con QLoRA de 4 bits; no se documenta si los pesos publicados estan cuantizados o en precision completa, lo que afecta a la calidad y a los requisitos de memoria.
+- El soporte de idiomas se declara como multilingue e ingles, sin listado explicito de idiomas cubiertos; el rendimiento en idiomas distintos del ingles no esta cuantificado.
+- El dominio de seguridad se limita a los casos del corpus de entrenamiento (JWT, SQLi, XSS, path traversal); no hay garantia de generalizacion a otras clases de vulnerabilidad.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad frente al modelo base.
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de sus terminos; conviene revisar las obligaciones de la licencia del modelo base `BAAI/bge-m3`.
+- El repositorio tiene muy poca traccion (55 descargas, 0 likes) y el autor no es un laboratorio consolidado; el soporte y mantenimiento futuros no estan garantizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kiel2/Kiel-2.5-Poly
+- Repositorio en Hugging Face: https://huggingface.co/kiel2/Kiel-2.5-Poly
 - Modelo base: https://huggingface.co/BAAI/bge-m3
 - Libreria sentence-transformers: https://www.sbert.net/
 - Unsloth: https://github.com/unslothai/unsloth
 - Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- CodeSearchNet: https://github.com/github/CodeSearchNet
+- All-NLI: https://huggingface.co/datasets/facebook/anli

@@ -2,95 +2,95 @@
 
 ## Resumen
 
-ZONOS3-Small es un modelo omni multimodal nativo de audio y texto desarrollado por Zyphra, con 61 000 millones de parámetros totales y aproximadamente 3800 millones activos (arquitectura MoE latente). Procesa y genera audio y texto en un único modelo unificado, cubriendo síntesis de voz, clonación de voz, diseño de voz, reconocimiento automático del habla, traducción de voz, respuesta a preguntas sobre audio, generación de música y efectos de sonido, y continuación de audio y texto.
+ZONOS3-Small es un modelo omni multimodal de audio y lenguaje desarrollado por Zyphra, publicado bajo licencia Apache 2.0. Se trata de un Mixture-of-Experts (MoE) con 61.000 millones de parámetros totales y 3.900 millones activos, diseñado para unificar en un solo modelo generación de voz (TTS), reconocimiento automático del habla (ASR), traducción de voz y comprensión general de audio (Omni). Su backbone combina 48 capas híbridas de Gated DeltaNet con atención global y una arquitectura latent-MoE, acoplada al códec de audio Zyphra Audio Codec 1 (ZAC 1), que opera a 44,1 kHz con 15 fps y 10 codebooks.
 
-El modelo se apoya en un backbone híbrido Gated DeltaNet más atención con MoE latente, acoplado al códec neuronal de audio ZAC 1 (15 Hz, 44,1 kHz). Está entrenado conjuntamente en un formato de chat nativo audio-texto y en preentrenamiento de texto puro, con soporte declarado para más de 100 idiomas de habla y 195 idiomas de traducción. Se distribuye bajo licencia Apache 2.0 y se ejecuta mediante el motor de inferencia `zonos3` con servidor compatible con la API de OpenAI, orientado a GPU NVIDIA Hopper.
+La relevancia de ZONOS3-Small radica en que sustituye la habitual cadena de modelos especializados (un TTS, un ASR, un traductor y un modelo de comprensión de audio) por una única red any-to-any que además acepta instrucciones en lenguaje natural para controlar la entrega, el formato de salida y el diseño de voz. Cubre más de 100 idiomas de habla y 195 idiomas de traducción, con clonación de voz zero-shot de hasta 240 segundos de referencia y diseño de voz a partir de una descripción escrita.
 
-Su relevancia actual radica en que unifica en un solo checkpoint tareas que habitualmente requieren varios modelos especializados (TTS, ASR, traducción de voz, generación musical), con clonación de voz zero-shot y control de estilo mediante instrucciones en lenguaje natural.
+El modelo se distribuye en safetensors y GGUF, con un repositorio de 951,2 GB, y cuenta con motor de inferencia propio (`zonos3-serve`), librería Python, interfaz Studio y API alojada en Zyphra Inference Cloud. Para entornos de navegador, móvil o portátil, el autor recomienda ZONOS3-Mini y sus runtimes WebGPU y GGML.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Gated DeltaNet + atención con MoE latente; códec de audio neuronal ZAC 1 (15 Hz, 44,1 kHz) |
-| Parametros totales | 61B (según model card) |
-| Parametros activos | ~3,8B |
+| Arquitectura | Transformer híbrido Gated DeltaNet + atención global, con backbone latent-MoE de 48 capas y códec de audio ZAC 1 (15 fps, 10 codebooks, 44,1 kHz) |
+| Parametros totales | 61.000 millones |
+| Parametros activos | 3.900 millones |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio incluye safetensors y GGUF) |
-| Idiomas soportados | 100+ idiomas de habla; 195 idiomas de traducción (lista amplia en la model card, incluye es, en, fr, de, zh, ar, hi, etc.) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors y GGUF; no se detallan los esquemas concretos) |
+| Idiomas soportados | Más de 100 idiomas de habla y 195 idiomas de traducción; la model card lista 150 códigos ISO de idioma |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 | Pipeline | any-to-any |
-| Libreria | zonos3 |
-| Tamano del repositorio | 418,9 GB |
+| Librería | zonos3 (compatible con transformers) |
+| Tamaño del repositorio | 951,2 GB |
+| Datasets de entrenamiento | Zyphra/ZONOS3-dataset (audio de habla y etiquetas ASR), Zyphra/ZONOS3-Omni-Atlas (etiquetas de tareas de chat) |
 
 ## Arquitectura y entrenamiento
 
-ZONOS3-Small combina un backbone híbrido de Gated DeltaNet con capas de atención y un diseño de mezcla de expertos latente, lo que permite 61B parámetros totales con solo ~3,8B activos por token. El audio se representa mediante el códec neuronal ZAC 1, que opera a 15 Hz de tasa de tokens y 44,1 kHz de frecuencia de muestreo, permitiendo generar y consumir audio de alta fidelidad de forma nativa sin un pipeline separado de codificador/decodificador externo.
+ZONOS3-Small emplea un backbone de 48 capas que combina capas de Gated DeltaNet (una familia de modelos de estado recurrente con actualización delta) con capas de atención global, organizado como un Mixture-of-Experts latente en el que solo se activan 3.900 millones de parámetros por token de los 61.000 millones totales. La parte de audio se modela mediante el códec Zyphra Audio Codec 1 (ZAC 1), que representa el audio a 44,1 kHz con 10 codebooks y una tasa de 15 fotogramas por segundo, lo que permite generar y consumir audio de banda completa dentro del mismo espacio de tokens que el texto.
 
-El entrenamiento es conjunto sobre un formato de chat nativo audio-texto (`chat_format: v1`) y preentrenamiento de texto puro, lo que habilita tareas de habla, audio, música y texto dentro del mismo modelo. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; estos datos figuran como no disponibles. Tampoco se ha publicado todavía el informe técnico (arXiv y blog aparecen como "coming soon").
+El entrenamiento se apoya en dos conjuntos de datos publicados por el autor: Zyphra/ZONOS3-dataset, con audio de habla y etiquetas de ASR, y Zyphra/ZONOS3-Omni-Atlas, con etiquetas de tareas de chat. La model card no detalla el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. Como innovación destacable, el modelo unifica TTS, ASR, traducción de voz, captioning de audio, QA sobre audio, generación de sonido y generación musical en una sola red any-to-any, y controla el comportamiento de salida mediante instrucciones en lenguaje natural en el prompt de sistema en lugar de mediante cabeceras o modos separados.
 
 ## Capacidades
 
-- Síntesis de voz (TTS) a 44,1 kHz con streaming, incluyendo canto con letra.
-- Clonación de voz zero-shot desde un clip de referencia de 1 s a 240 s, con transcripción opcional y soporte fiable para utterances cortas de 1-3 palabras.
-- Diseño de voz y control de estilo mediante instrucciones en lenguaje natural (tono, ritmo, carácter), combinable con voz clonada.
-- TTS incremental en streaming sobre fragmentos de texto que llegan de forma progresiva, preservando la prosodia.
-- Reconocimiento automático del habla (ASR) para audio de cualquier duración (ventaneado a partir de 300 s), con diarización opcional `[speaker:k]`, marcas de pausa `[pause:x]` y etiquetas de sonido.
-- Traducción de voz a texto en 195 idiomas.
-- Respuesta a preguntas sobre audio, subtitulado/captioning de audio y escenas, y chat hablado multiturno con clips de voz, música, efectos de sonido y escenas.
-- Generación de música, efectos de sonido, ambientes y escenas mixtas a partir de un prompt de texto con duración opcional.
-- Continuación de audio y continuación de texto.
-- Soporte multilingüe amplio (más de 100 idiomas de habla, 195 de traducción).
-- Interfaz de servidor compatible con OpenAI mediante rutas HTTP/WS (`/v1/audio/speech`, `/v1/audio/speech/stream`, `/v1/audio/transcriptions`, `/v1/audio/translations`, `/v1/chat/completions`, `/v1/audio/generations`, `/v1/audio/continuations`, `/v1/completions`).
+- Generación de voz (TTS) controlable, con control de entrega y entorno de grabación mediante el prompt de sistema o el campo `instructions`.
+- Clonación de voz zero-shot a partir de uno o varios clips de referencia de hasta 240 segundos en total, con o sin transcripción.
+- Diseño de voz a partir de una descripción escrita en lenguaje natural (por ejemplo, un estilo susurrado cercano al micrófono).
+- Etiquetas inline en lenguaje natural para efectos y eventos no verbales, como risas, ladridos, suspiros o aclarado de garganta, junto con 65 eventos sonoros no verbales canónicos y pausas temporizadas con la sintaxis `[pause:x]`.
+- Generación de diálogos y escenas con múltiples hablantes mediante etiquetas `[speaker:1]`, `[speaker:2]`, cada uno con su propio clip de referencia o descripción inline.
+- Reconocimiento automático del habla (ASR) con formato de salida controlable por prompt: transcripción limpia, turnos de hablante, etiquetado de cambio de idioma, tarjetas de enunciado estructuradas en YAML o JSON y ASR descriptivo enriquecido.
+- Traducción de voz a 195 idiomas de destino.
+- Comprensión de audio (Omni): respuesta a preguntas abiertas y descripciones libres detalladas de eventos, hablantes y entorno de grabación.
+- Soporte de salidas estructuradas y uso de herramientas de audio en el formato de tool use de OpenAI.
+- Generación de paisajes sonoros no verbales a partir de texto, continuación de clips de audio en bruto y finalización de texto.
+- Cobertura multilingüe amplia: más de 100 idiomas de habla y 195 idiomas de traducción.
 
 ## Casos de uso
 
-- Atención al cliente con voz sintética: el modelo puede gestionar conversaciones multiturno y generar respuestas habladas a 44,1 kHz mediante `engine.speak`, con control de estilo por instrucciones para adaptar el tono al contexto del cliente y clonación de voz para mantener una identidad de marca consistente.
-- Audiolibros y narración automatizada: TTS con diseño de voz permite definir personajes y estilos narrativos por instrucciones; el streaming incremental (`WS /v1/audio/speech/stream`) reduce la latencia percibida al generar audio a medida que llega el texto.
-- Accesibilidad y subtitulado: ASR con diarización y marcas de pausa convierte grabaciones largas (ventaneado por encima de 300 s) en transcripciones estructuradas, útil para actas de reuniones, entrevistas o contenido audiovisual.
-- Traducción de contenidos audiovisuales: la ruta de traducción de voz a texto en 195 idiomas permite localizar podcasts, vídeos o llamadas sin un pipeline separado de ASR más traducción.
-- Generación de música y efectos para producción audiovisual: `engine.generate_audio` produce música, ambientes y SFX a 44,1 kHz a partir de un prompt de texto con duración opcional, integrable en herramientas de edición o videojuegos.
-- Asistentes de voz con comprensión de escena: el chat multimodal con clips de audio permite responder preguntas sobre sonidos, música o escenas, útil en sistemas de accesibilidad, análisis de contenido o agentes de voz.
-- Clonación de voz para doblaje y personalización: la clonación zero-shot desde clips de 1 a 240 s, con caché de prefijos de referencia en el servidor, facilita doblaje multilingüe y voces personalizadas en aplicaciones de lectura.
+- Atención al cliente con voz sintética: el modelo puede generar respuestas habladas en más de 100 idiomas con control de tono y entorno mediante el prompt de sistema, y mantener coherencia de voz entre turnos clonando un clip de referencia del agente.
+- Doblaje y localización de contenidos: combinando ASR con etiquetado de cambios de idioma y traducción de voz a 195 idiomas, es posible transcribir, traducir y resintetizar audio preservando el timbre original mediante clonación zero-shot.
+- Audiolibros y narración multi-personaje: las etiquetas `[speaker:1]`, `[speaker:2]` y las descripciones inline de personaje permiten producir escenas con varios hablantes y efectos sonoros sin un pipeline de voces separado.
+- Accesibilidad y subtitulado enriquecido: el ASR descriptivo puede generar tarjetas YAML o JSON con hablante, emoción, respiraciones y sonidos de fondo, útiles para subtítulos accesibles y para indexación semántica de archivos de audio.
+- Análisis forense o de calidad de grabaciones: las capacidades Omni permiten describir el entorno de grabación, identificar hablantes y resumir eventos de un clip, lo que resulta adecuado para triaje automático de material audiovisual.
+- Agentes de voz con uso de herramientas: el soporte de tool use en formato OpenAI y de salidas estructuradas permite integrar el modelo en asistentes que consultan APIs y devuelven respuestas habladas.
+- Generación de paisajes sonoros y música para producción audiovisual: la generación de audio no verbal a partir de texto y la continuación de clips permiten crear ambientes y fondos sonoros sin modelos adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas específicas de ASR, TTS o traducción; el informe técnico figura como "coming soon".
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 418,9 GB, pero el tamaño de los pesos por cuantización no se detalla.
-- GPU recomendadas: NVIDIA Hopper (H100/H200) según la model card, que indica ejecución en GPUs Hopper con el motor `zonos3`.
-- Cabe en GPU de consumo: no disponible; no se especifica soporte para RTX 4090 u otras GPUs consumer.
-- Opciones de despliegue: motor `zonos3` con servidor compatible con OpenAI (HTTP y WebSocket); el repositorio incluye pesos en safetensors y GGUF, lo que sugiere compatibilidad con runtimes GGUF, aunque no se detalla en la model card.
-- Latencia y throughput estimados: no disponible. Se menciona streaming de baja latencia para TTS incremental, sin cifras concretas.
+- VRAM estimada para inferencia: no disponible. La model card no publica cifras de VRAM; el repositorio ocupa 951,2 GB, pero ese tamaño corresponde al conjunto de artefactos publicados y no permite inferir el consumo de memoria en inferencia.
+- GPU recomendadas: no disponible. El autor no indica GPU concretas para ZONOS3-Small; sí recomienda ZONOS3-Mini y sus runtimes WebGPU y GGML para navegadores, móviles y portátiles, lo que sugiere que ZONOS3-Small está orientado a hardware de servidor.
+- Cabe en GPU de consumo: no disponible. Con 61.000 millones de parámetros totales y 3.900 millones activos, el modelo no está pensado para GPU de consumo según la propia recomendación del autor de usar ZONOS3-Mini en esos entornos.
+- Opciones de despliegue: motor nativo `zonos3-serve`, librería Python y Studio UI del repositorio github.com/Zyphra/ZONOS3-Small; pesos en GGUF para runtimes GGML; API alojada en Zyphra Inference Cloud; compatible con la librería `transformers` y con endpoints.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones comparables en la información proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoría (modelos omni audio-texto o TTS/ASR unificados). Los datos de parámetros, contexto y rendimiento de posibles competidores no figuran en la model card.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A modo de referencia estructural, el propio autor sitúa ZONOS3-Mini como alternativa para entornos ligeros (navegador, móvil y portátil) frente a ZONOS3-Small, orientado a servidor; no se detallan parámetros, contexto ni licencia de ZONOS3-Mini en la información disponible.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ZONOS3-Small | 61B totales / ~3,8B activos | no disponible | Apache 2.0 | Hugging Face, Zyphra Cloud (próximamente) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| ZONOS3-Small | 61.000 M totales / 3.900 M activos | no disponible | Apache 2.0 | Hugging Face, GitHub, Zyphra Inference Cloud |
+| ZONOS3-Mini | no disponible | no disponible | no disponible | Runtimes WebGPU y GGML según el autor |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se han publicado el informe técnico ni la composición del dataset de entrenamiento, por lo que no es posible evaluar sesgos de datos ni el equilibrio entre idiomas.
-- Riesgo de alucinación en tareas de ASR, traducción y QA sobre audio: no hay métricas publicadas que cuantifiquen la tasa de error por idioma.
-- El soporte multilingüe es amplio en número de idiomas, pero no se detalla la calidad relativa por idioma; los idiomas de bajos recursos pueden rendir peor.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del códec ZAC 1 y de los pesos GGUF si se redistribuyen.
-- Requiere GPU NVIDIA Hopper según la model card; el despliegue en hardware consumer no está documentado.
-- La clonación de voz plantea riesgos de suplantación y uso indebido; no se describen mecanismos de marca de agua o mitigación en la información disponible.
-- El modelo está en fase temprana: el repositorio muestra 0 descargas y 0 likes, y varios enlaces (arXiv, blog, Zyphra Cloud) aparecen como "coming soon".
-- La longitud de contexto no está especificada, lo que dificulta planificar aplicaciones con ventanas largas.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al tratarse de un modelo entrenado sobre datos de habla multilingües, es esperable variación de calidad entre idiomas y acentos, aunque no se cuantifica.
+- Riesgo de alucinación: no se publican tasas de error para ASR ni para las tareas Omni; en transcripción y descripción de audio conviene validar las salidas en aplicaciones críticas.
+- Limitaciones de contexto o idioma: la longitud de contexto no está disponible. La cobertura se declara para más de 100 idiomas de habla y 195 de traducción, pero no se detalla el rendimiento por idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y conservación del aviso de licencia; no se indican restricciones adicionales en la model card.
+- Caveats para producción: el tamaño del repositorio (951,2 GB) y la ausencia de cifras de VRAM, latencia y throughput obligan a medir el despliegue en el hardware objetivo antes de dimensionar infraestructura. El autor recomienda explícitamente ZONOS3-Mini para navegadores, móviles y portátiles, por lo que ZONOS3-Small debe tratarse como modelo de servidor. La clonación de voz zero-shot plantea riesgos de suplantación y requiere controles de consentimiento y trazabilidad en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Zyphra/ZONOS3-Small
-- GitHub (motor de inferencia y Studio UI): https://github.com/Zyphra/ZONOS3-Small
-- Blog de Zyphra (próximamente): https://www.zyphra.com/our-work/zonos3-small
-- Zyphra Cloud (próximamente): https://cloud.zyphra.com/models/zyphra/ZONOS3-Small
+- Blog de lanzamiento: https://www.zyphra.com/our-work/zonos3-small
+- Repositorio GitHub (motor de inferencia, librería Python y Studio UI): https://github.com/Zyphra/ZONOS3-Small
+- API alojada (Zyphra Inference Cloud): https://platform.zyphra.com/
+- Dataset de habla y ASR: https://huggingface.co/datasets/Zyphra/ZONOS3-dataset
+- Dataset de etiquetas de tareas de chat: https://huggingface.co/datasets/Zyphra/ZONOS3-Omni-Atlas
 - Discord de Zyphra: https://discord.gg/gTW9JwST8q
-- arXiv (próximamente): https://arxiv.org/abs/TODO

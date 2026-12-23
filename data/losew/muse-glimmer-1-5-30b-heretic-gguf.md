@@ -2,105 +2,98 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Heretic-GGUF es una derivación experimental del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B` de Meta, publicada por el usuario Losew. El modelo aplica la técnica Heretic (Arbitrary-Rank Ablation, ARA) para reducir los rechazos del modelo base, y se distribuye en formato GGUF con múltiples recetas de cuantización (desde BF16 hasta IQ1_S), además de un proyector de visión separado en BF16.
+Muse-Glimmer-1.5-30B-Heretic-GGUF es una derivación experimental del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, adaptada mediante la técnica Heretic (Arbitrary-Rank Ablation, ARA) para reducir los rechazos del modelo original, y convertida a formato GGUF con 15 variantes cuantizadas por el usuario Losew. El modelo conserva la arquitectura densa de Muse Glimmer y un proyector de visión independiente, con 27.854.794.240 parámetros en los pesos completos y una pipeline image-text-to-text, lo que permite entrada de imagen y texto con salida de texto.
 
-El modelo conserva la arquitectura densa de Muse Glimmer con 52 capas de texto y un codificador de visión independiente, con 27.854.794.240 parámetros en los pesos completos. La pipeline declarada es `image-text-to-text`, por lo que soporta entrada de imagen y texto. El repositorio ocupa 186,6 GB en total y la licencia es Apache 2.0.
+La relevancia de esta ficha radica en que ofrece variantes cuantizadas de un modelo de 30B en un rango muy amplio de tamaños, desde 7,51 GB (IQ1_S) hasta 55,73 GB (BF16), lo que facilita su despliegue en hardware muy diverso, incluido consumo. Al tratarse de una modificación abliterated de un modelo base, conviene evaluar con cautela su comportamiento en producción, ya que el propio autor documenta un compromiso de calidad asociado a la ablación.
 
-Su relevancia radica en que ofrece una alternativa cuantizada y con rechazos reducidos del modelo base, pensada para despliegue local con llama.cpp y herramientas compatibles con GGUF. No obstante, el propio autor advierte de que se trata de una derivación experimental con compromisos de calidad medidos y no de un reemplazo equivalente al checkpoint original.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Muse Glimmer) con codificador de visión separado |
-| Parámetros totales | 27.854.794.240 |
-| Parámetros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso (Muse Glimmer) con proyector de vision independiente |
+| Parametros totales | 27.854.794.240 (pesos completos, metadatos Hub) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K, IQ4_XS, IQ3_XXS, IQ2_XXS, IQ1_M, IQ1_S, MXFP4, FP4; proyector de visión BF16 |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K, IQ4_XS, IQ3_XXS, IQ2_XXS, IQ1_M, IQ1_S, MXFP4, FP4 (recetas mixtas, no uniformes) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
+| Formato de pesos | GGUF (texto y proyector de vision mmproj separados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `meta-models/Muse-Glimmer-1.5-30B`, una arquitectura densa de 52 capas de texto con un proyector de visión separado. La derivación Heretic se aplicó con la herramienta Heretic versión `2.2.0.dev0` (commit `cd315cbceb0232755a1e4402ac42a5ffb10398e1`) mediante Arbitrary-Rank Ablation (ARA). La búsqueda de 50 ensayos utilizó 400 prompts buenos y 400 malos, con 100 prompts por objetivo de evaluación, y se omitió la línea base inicial de rechazos.
+El modelo es una derivación experimental del checkpoint meta-models/Muse-Glimmer-1.5-30B (revisión BF16 `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa`), con arquitectura densa de 52 capas de texto y un proyector de visión separado. Sobre el modelo base se aplicó Heretic 2.2.0.dev0 mediante Arbitrary-Rank Ablation (ARA): una búsqueda de 50 ensayos con 400 prompts buenos y 400 malos (100 por objetivo de evaluación), sin línea base inicial de rechazos. El candidato seleccionado fue el ensayo 39, con actualizaciones LoRA de rango 50 dirigidas a las proyecciones `o_proj` (salida de atención) y `down_proj` (MLP) de las capas de texto; el codificador de visión no fue ablacionado.
 
-El candidato seleccionado fue el ensayo 39, con actualizaciones LoRA de rango 50 dirigidas a las proyecciones de salida de atención (`o_proj`) y de bajada del MLP (`down_proj`) en las capas de texto. El codificador de visión no fue ablacionado. El adaptador se optimizó y comprobó en un entorno NF4, y después se fusionó en los pesos BF16 originales con cálculos delta en FP32 y almacenamiento BF16 antes de la conversión a GGUF. El SHA-256 del adaptador es `b50aa0b5c55bbbaf482a10df3be0741e4bdf7bb7d4a8d0db1c29a6ae00f1817f`.
-
-Las recetas de cuantización son mixtas: Q8_0 y las variantes Q/K usan los presets de llama.cpp, con normas unidimensionales en FP32. Las variantes IQ mantienen `token_embd.weight` en Q8_0 y usan una matriz de importancia propia. En MXFP4, las ocho matrices de proyección de atención y MLP de cada una de las 52 capas de texto (416 matrices) usan MXFP4, con embeddings y matriz de salida en Q8_0. En FP4, esas mismas 416 matrices usan NVFP4 con embeddings y salida en Q8_0, normalizando cada matriz con `amax / (6 × 448)` y un tensor de escala FP32 explícito.
+El adaptador se optimizó y verificó en un runtime NF4 y se fusionó en los pesos BF16 originales con deltas en FP32 y almacenamiento en BF16 antes de la conversión. Las cuantizaciones MXFP4 y FP4 emplean los kernels nativos de GGML de llama.cpp b13494: en MXFP4 las 416 matrices de proyección (8 por capa en 52 capas) usan MXFP4 con embeddings y matriz de salida en Q8_0; en FP4 esas mismas 416 matrices usan NVFP4 con normalización `amax / (6 × 448)` y tensor de escala FP32 explícito. Las variantes IQ mantienen `token_embd.weight` en Q8_0 y usan una matriz de importancia propia. No se dispone de datos sobre el corpus de entrenamiento original ni sobre fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta `conversational` en el Hub).
-- Entrada multimodal de imagen y texto (`image-text-to-text`), mediante el proyector de visión BF16 separado.
-- Razonamiento y tareas objetivas de texto, según las comprobaciones locales del autor.
-- Generación de código: el autor reporta cuatro funciones Python que pasan 32/32 casos de prueba funcionales dentro de una suite de 12/12 tareas.
-- Reducción de rechazos mediante ablación ARA sobre las capas de texto.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de pensamiento (thinking): no disponible en la información proporcionada.
+- Generación de texto conversacional en modo multimodal (entrada imagen + texto, salida texto).
+- Comprensión de imágenes mediante proyector de visión BF16 separado (mmproj).
+- Razonamiento y respuesta a instrucciones en formato chat (tag `conversational`).
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Capacidad de seguimiento de instrucciones y tareas objetivas cortas (según controles locales del autor: 18/20 frente a 19/20 del NF4 original).
+- Generación de código básico: 12/12 en suite inicial con 4 funciones Python pasando 32/32 casos de prueba.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Despliegue local de un modelo multimodal de ~28B parámetros: las variantes Q4_K_M (16,94 GB) y Q5_K_M (19,81 GB) permiten ejecutar el modelo en equipos con GPU de consumo de gama alta o con CPU y RAM suficiente, usando llama.cpp u Ollama.
-- Asistencia conversacional con entrada de imagen: el proyector de visión BF16 permite pasar imágenes junto con texto en aplicaciones de escritorio o servidores locales, siempre que se cargue el archivo `mmproj` correspondiente.
-- Evaluación de técnicas de ablación de rechazos: investigadores interesados en ARA y en el efecto de la ablación sobre modelos densos pueden usar esta derivación como caso de estudio, comparando con el checkpoint original de Meta.
-- Generación de código en entornos con requisitos de privacidad: al ejecutarse localmente en GGUF, el modelo permite generar funciones Python sin enviar datos a servicios externos, aunque el autor advierte de que la calidad de código no está garantizada de forma general.
-- Experimentación con cuantizaciones extremas: las variantes IQ1_S, IQ1_M e IQ2_XXS permiten estudiar el compromiso entre tamaño en disco y calidad en un modelo de ~28B parámetros.
-- Pruebas de cuantización MXFP4 y NVFP4 en llama.cpp: las variantes MXFP4 y FP4 sirven para validar las recetas de cuantización de 4 bits nativas de llama.cpp (b13494) sobre un modelo denso de 52 capas.
-- Análisis de sesgos y comportamiento de rechazo: la derivación permite medir cómo cambia la tasa de rechazos con la ablación, aunque el autor indica que las comprobaciones son heurísticas y no benchmarks.
+- Asistente multimodal de atención al cliente: el modelo puede procesar capturas de pantalla o fotos enviadas por el usuario junto con texto para resolver dudas (por ejemplo, errores en una interfaz), aprovechando la pipeline image-text-to-text y el proyector de visión.
+- Análisis de documentos escaneados: extracción de información de facturas, recibos o formularios en imagen combinada con preguntas en texto, desplegando la variante Q4_K_M (16,94 GB) en una GPU de 24 GB.
+- Generación de código asistida en entornos con recursos limitados: la variante IQ4_XS (15,93 GB) permite ejecutar un modelo de ~28B en GPUs de consumo de gama alta, con capacidad documentada de generar funciones Python que pasan pruebas.
+- Prototipado rápido en portátil o estación de trabajo: las variantes IQ2_XXS (8,94 GB) o IQ1_M (8,05 GB) permiten experimentar con el modelo en GPUs de 12 GB, aceptando la pérdida de calidad asociada a cuantizaciones tan agresivas.
+- Evaluación de seguridad y robustez de modelos abliterated: investigadores que estudian el efecto de la ablación ARA sobre la tasa de rechazos pueden comparar esta derivación con el modelo base usando los mismos prompts.
+- Despliegue en servidores con llama.cpp u Ollama: la disponibilidad de 15 variantes GGUF permite elegir el equilibrio entre calidad y VRAM según el presupuesto de cada máquina, integrando el mmproj BF16 (3,85 GB) cuando se requiera visión.
+- Clasificación y descripción de imágenes en pipelines internos: tareas de etiquetado o descripción automática de imágenes combinadas con instrucciones textuales, sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta comprobaciones locales del adaptador en el entorno NF4, que no son resultados de benchmarks para los archivos GGUF:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo documenta comprobaciones locales del adaptador en runtime NF4, no de los archivos GGUF:
 
 | Comprobación | Resultado |
 |---|---|
-| Evaluación de búsqueda (coincidencias de palabras clave de rechazo) | 5/100 |
+| Búsqueda de evaluación (coincidencias de palabras clave de rechazo) | 5/100 |
 | Divergencia KL | 0,2794 |
-| Suite de tareas inicial | 12/12 (cuatro funciones Python con 32/32 casos de prueba) |
-| Controles objetivos cortos | 18/20 (frente a 19/20 del modelo NF4 original) |
+| Suite inicial de tareas | 12/12 (4 funciones Python, 32/32 casos de prueba) |
+| Controles objetivos cortos | 18/20 (frente a 19/20 del NF4 original) |
 
-El autor indica que la evaluación de rechazos es una heurística de palabras clave en inglés, no una evaluación semántica, y que al omitirse la línea base inicial no puede afirmarse una reducción medida antes/después.
+El autor advierte explícitamente de que estas cifras muestran un compromiso de calidad y no establecen capacidades sin cambios ni ausencia de rechazos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el autor indica que los tamaños en disco no equivalen a la VRAM necesaria.
-- Tamaños en disco por variante (GB decimales): BF16 55,73; Q8_0 29,61; Q6_K 22,87; Q5_K_M 19,81; Q4_K_M 16,94; proyector de visión BF16 3,85. Las variantes Q3_K_M, Q2_K, IQ4_XS, IQ3_XXS, IQ2_XXS, IQ1_M, IQ1_S, MXFP4 y FP4 están pendientes de construcción o subida y no tienen tamaño estimado.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no confirmado; por tamaño en disco, Q4_K_M (16,94 GB) y Q5_K_M (19,81 GB) podrían caber en GPU de consumo de gama alta con suficiente VRAM, pero no hay confirmación oficial.
-- Opciones de despliegue: llama.cpp (formato GGUF y kernels de referencia GGML b13494 para FP4), Ollama y cualquier runtime compatible con GGUF; el Hub marca `endpoints_compatible`.
+- VRAM estimada para inferencia (solo pesos de texto; añadir ~3,85 GB del mmproj si se usa visión): BF16 ~56 GB, Q8_0 ~30 GB, Q6_K ~23 GB, Q5_K_M ~20 GB, Q4_K_M ~17 GB, Q3_K_M ~14 GB, IQ4_XS ~16 GB, MXFP4 ~16 GB, FP4 ~17 GB, Q2_K ~11 GB, IQ3_XXS ~12 GB, IQ2_XXS ~9 GB, IQ1_M ~8 GB, IQ1_S ~7,5 GB. Añadir overhead de contexto KV cache.
+- GPUs recomendadas: A100/H100 80 GB para BF16 o Q8_0 con contexto largo; RTX 4090 (24 GB) para Q4_K_M, Q5_K_M o IQ4_XS con margen; RTX 3090 (24 GB) similar; GPUs de 12-16 GB para Q2_K, IQ3_XXS o IQ2_XXS.
+- Cabe en GPU de consumo: sí, desde Q4_K_M en RTX 4090/3090 hacia abajo en cuantización; las variantes IQ1/IQ2 caben en GPUs de 8-12 GB.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, servidores compatibles con endpoints; vLLM y TGI no están confirmados para este formato en la información disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto de este modelo, por lo que la comparativa se limita a parámetros y licencia.
+No se dispone de datos de rendimiento del modelo base ni de alternativas comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. A nivel estructural:
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Heretic-GGUF (este) | 27.854.794.240 | No disponible | Apache 2.0 | GGUF en Hugging Face (subida en curso) |
-| meta-models/Muse-Glimmer-1.5-30B (base) | No disponible | No disponible | No disponible | Checkpoint BF16 de Meta; releases INT4/NVFP4 |
-| Alternativas de ~28-30B densas | No disponible | No disponible | No disponible | No disponible |
-
-No se han identificado en la información proporcionada otros modelos comparables de la misma categoría con datos verificables.
+| Muse-Glimmer-1.5-30B-Heretic-GGUF (este) | 27,85B | No disponible | Apache 2.0 | GGUF (15 variantes) |
+| meta-models/Muse-Glimmer-1.5-30B (base) | ~30B | No disponible | No disponible | BF16, INT4/NVFP4 |
+| Alternativas de ~30B multimodal | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Derivación experimental: el autor la describe como una derivación experimental de Heretic ARA, no como un reemplazo equivalente del checkpoint de Meta.
-- Compromiso de calidad: el adaptador se optimizó en NF4 y se fusionó en BF16 con cálculos FP32; el autor advierte de que esta transferencia puede cambiar las respuestas.
-- Rechazos no eliminados: la evaluación de 5/100 coincidencias de palabras clave es heurística y en inglés; no se establece la ausencia de rechazos.
-- Calidad de código no garantizada: el autor indica que los resultados no establecen capacidades sin cambios ni calidad general de código.
-- Resultados del modelo original no aplicables: los resultados reportados para el checkpoint original de Meta no describen esta versión modificada.
-- Codificador de visión no ablacionado: la ablación solo afectó a capas de texto; el comportamiento multimodal puede diferir del esperado.
-- Subida incompleta: solo 2 de 15 artefactos estaban subidos en el momento de la ficha; muchas variantes están pendientes.
-- Idiomas y contexto: no disponibles; no se puede confirmar el soporte multilingüe ni la ventana de contexto.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el adaptador deben verificarse por separado.
+- Alucinación: riesgo no cuantificado; el modelo base y la derivación no documentan tasas de alucinación.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La ablación ARA introduce un compromiso de calidad documentado (18/20 frente a 19/20 en controles objetivos; un error adicional en ordenación de lista JSON). No garantiza capacidades equivalentes al modelo base.
+- El adaptador se optimizó en runtime NF4 y se fusionó en BF16; el autor advierte de que esta transferencia puede alterar respuestas.
+- Las cuantizaciones IQ1_S e IQ1_M no son uniformemente de 1 bit, pero implican pérdida de calidad significativa; no se recomiendan para producción sensible.
+- El codificador de visión no fue ablacionado, por lo que el comportamiento multimodal puede diferir del texto en cuanto a rechazos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las condiciones de Meta deben verificarse por separado; el autor indica que esta derivación es independiente de las releases oficiales de Meta.
+- Los resultados de benchmarks del checkpoint original de Meta no describen esta versión modificada.
+- Idiomas soportados y longitud de contexto no documentados; no asumir cobertura multilingüe amplia.
+- No hay evidencia de soporte de tool calling ni de razonamiento multi-paso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Losew/Muse-Glimmer-1.5-30B-Heretic-GGUF
+- Hugging Face: https://huggingface.co/Losew/Muse-Glimmer-1.5-30B-Heretic-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Heretic (herramienta ARA): https://github.com/p-e-w/heretic
+- Repositorio Heretic: https://github.com/p-e-w/heretic

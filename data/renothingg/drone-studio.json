@@ -5,7 +5,7 @@
   "author": "ReNothingg",
   "url": "https://huggingface.co/ReNothingg/drone-studio",
   "created_at": "2026-10-30T08:33:15.000Z",
-  "updated_at": "2026-11-15T15:25:29.000Z",
+  "updated_at": "2026-12-22T09:42:19.000Z",
   "license": "agpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -15,24 +15,33 @@
   ],
   "tags": [
     "ultralytics",
+    "coreml",
+    "drone",
+    "uav",
+    "pytorch",
+    "thermal-imaging",
+    "yolo26",
     "yolov8",
     "object-detection",
     "drone-detection",
-    "anti-uav",
     "small-object-detection",
+    "infrared",
     "ru",
+    "dataset:ReNothingg/Drones",
+    "dataset:aegean-ai/dut-anti-uav",
+    "dataset:VoyageWang/antiuav",
     "dataset:GabrieleMagrini/FRED",
+    "dataset:lgrzybowski/seraphim-drone-detection-dataset",
     "license:agpl-3.0",
-    "model-index",
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 455,
+  "downloads_30d": 466,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 99950663,
-  "storage_human": "100 MB",
+  "storage_bytes": 323825734,
+  "storage_human": "324 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -44,25 +53,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "DUT Anti-UAV (test)",
-      "metric": null,
-      "value": 0.928
-    },
-    {
-      "task": null,
-      "dataset": "Halmstad Drone Dataset (test)",
-      "metric": null,
-      "value": 0.856
-    },
-    {
-      "task": null,
-      "dataset": "Anti-UAV300 RGB (test)",
-      "metric": null,
-      "value": 0.959
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

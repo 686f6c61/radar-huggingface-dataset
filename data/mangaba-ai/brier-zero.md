@@ -2,58 +2,52 @@
 
 ## Resumen
 
-Brier-0 es un adaptador LoRA sobre el modelo cuantizado a 4 bits mlx-community/Qwen3-4B-Instruct-2507-4bit, desarrollado por mangaba-ai (Mangaba AI, en constitución, con titularidad registrada a nombre de su fundador Dheiver Santos). No es un modelo generativo de propósito general: es un modelo de decisión que produce etiquetas tipadas en portugués con probabilidades calibradas, orientado a tareas de clasificación y elección entre opciones predefinidas. Sucesor del Brier v5, incorpora una fase de destilación desde un modelo profesor de mayor tamaño (mangaba-titan, identificado como Qwen3.5-122B-A10B) servido en la infraestructura propia de Mangaba AI con 2 GPU NVIDIA L40S.
+Brier-0 es un modelo de clasificación de texto en portugués desarrollado por Mangaba AI, especializado en decisiones tipadas con probabilidades calibradas (esquema de puntuación de Brier). Se construye como un adaptador LoRA sobre el modelo base mlx-community/Qwen3-4B-Instruct-2507-4bit y se destila a partir de un modelo profesor de mayor tamaño, mangaba-titan (Qwen3.5-122B-A10B), servido en GPUs propias de Mangaba AI.
 
-La propuesta diferencial es doble. Por un lado, el ajuste optimiza explícitamente la calibración mediante la inclusión del Brier score en la pérdida y un mecanismo de consistencia entre dos órdenes de presentación de las opciones, lo que reduce el sesgo de posición del profesor y del alumno. Por otro, el paquete `brier` permite ejecutar el modelo en modo cascada (`zero`), consultando al profesor cuando la confianza del alumno cae por debajo de 0,9 (aproximadamente el 36 % de las preguntas), o en modo local puro (`zero-local`).
+El modelo resuelve la tarea de emitir decisiones estructuradas en portugués con tres tipos de salida: elección entre opciones (`choice`), puntuación numérica (`score`) y respuesta sí/no (`noul`). Su relevancia reside en la calibración probabilística: el error de calibración esperado (ECE) baja de 0,055 en la versión anterior (Brier v5) a 0,028 en el subconjunto sintético. El paquete `brier` permite además ejecutarlo en modo cascada, consultando al profesor cuando la confianza del alumno es inferior a 0,9.
 
-El modelo es relevante para equipos que necesitan decisiones estructuradas y auditables en portugués (enrutamiento de tickets, clasificación de sentimiento, puntuaciones escalares) con una huella de despliegue pequeña, pero su licencia es propietaria y el acceso está restringido mediante gate. El repositorio ocupa 0,1 GB y el modelo base es un transformer denso de 4 000 millones de parámetros en formato MLX de 4 bits.
+La arquitectura subyacente es la del Qwen3-4B-Instruct-2507 (transformer denso de 4.000 millones de parámetros en cuantización de 4 bits), sobre el que se aplica un ajuste LoRA. El repositorio ocupa 0,1 GB y la licencia es propietaria de Mangaba AI, con acceso bajo solicitud.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-4B-Instruct-2507) con adaptador LoRA; pesos base cuantizados a 4 bits en formato MLX |
-| Parámetros totales | 4 000 millones (modelo base); tamaño del adaptador no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer denso (Qwen3-4B-Instruct-2507) con adaptador LoRA |
+| Parametros totales | 4.000 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits (formato MLX del modelo base); no se detallan otras variantes |
-| Idiomas soportados | portugués (pt) |
-| Licencia | mangaba-ai-proprietaria (licencia "other" con acceso mediante gate) |
-| Formato de pesos | adaptador LoRA sobre pesos MLX de 4 bits; no se especifica safetensors ni GGUF |
-| Modelo base | mlx-community/Qwen3-4B-Instruct-2507-4bit |
-| Modelo profesor (destilación) | mangaba-titan (Qwen3.5-122B-A10B) |
-| Tareas soportadas | `choice`, `score`, `noul` (elección, puntuación y nulo) |
-| Tamaño del repositorio | 0,1 GB |
+| Tipos de cuantizacion | 4 bits (modelo base mlx-community/Qwen3-4B-Instruct-2507-4bit) |
+| Idiomas soportados | Portugués (pt, pt-br) |
+| Licencia | mangaba-ai-proprietaria (acceso bajo solicitud) |
+| Formato de pesos | no disponible (adaptador LoRA sobre base MLX en 4 bits) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4 000 millones de parámetros, en su versión cuantizada a 4 bits para MLX. Sobre esa base se aplica un ajuste LoRA que especializa el modelo en la emisión de decisiones tipadas con distribución de probabilidad sobre las opciones presentadas. La innovación principal no está en la arquitectura, sino en el procedimiento de destilación y en la función de pérdida.
+Brier-0 parte del modelo Qwen3-4B-Instruct-2507 en cuantización de 4 bits de la comunidad MLX, sobre el que se aplica un ajuste LoRA. La innovación principal es el proceso de destilación desde el profesor mangaba-titan (Qwen3.5-122B-A10B, servido en 2× NVIDIA L40S). El profesor se usa sin sesgo de posición: la distribución sobre las etiquetas se calcula como la media de dos órdenes de opciones distintas. La destilación se aplica solo en tareas de elección y sí/no, y únicamente cuando el profesor coincide con la etiqueta de referencia (oro); en tareas de escala el profesor es más débil que el alumno y no se destila.
 
-El entrenamiento combina datos etiquetados con destilación desde mangaba-titan. El profesor se consulta únicamente en las tareas donde es fuerte (elección y sí/no) y solo cuando su respuesta coincide con la etiqueta de referencia; en tareas de escala el profesor es más débil que el alumno y no se usa. Para eliminar el sesgo de posición, la distribución del profesor sobre las etiquetas se calcula como media de dos órdenes de presentación de las opciones. En los casos donde los anotadores discrepan, el objetivo pasa a ser la salida del profesor. La pérdida incorpora el Brier score y un término de consistencia entre dos órdenes de opciones. El umbral de cascada (0,9) se seleccionó exclusivamente sobre el conjunto de validación.
+Cuando los anotadores discrepan sobre la etiqueta de referencia, el objetivo de entrenamiento pasa a ser la predicción del profesor. La función de pérdida incluye el escore de Brier y un término de consistencia entre las dos órdenes de opciones. El modelo se ofrece en dos modos de uso: `zero-local` (solo los pesos del alumno) y `zero` (cascada que consulta al profesor cuando la confianza es inferior a 0,9, lo que ocurre en aproximadamente el 36 % de las preguntas). El umbral se seleccionó exclusivamente sobre el conjunto de validación.
 
 ## Capacidades
 
-- Clasificación con elección entre opciones (`choice`): devuelve la etiqueta seleccionada junto con probabilidades calibradas.
-- Puntuación escalar (`score`): asigna valores numéricos calibrados a un texto según criterios definidos.
-- Respuesta nula (`noul`): permite que el modelo decline decidir cuando ninguna opción es adecuada.
-- Calibración probabilística: el error de calibración esperado (ECE) en el conjunto sintético baja de 0,055 en v5 a 0,028 en Brier-0.
-- Cascada opcional: en preguntas de elección y sí/no con confianza inferior a 0,9 consulta al profesor vía endpoint compatible con OpenAI; sin clave o con el profesor caído, responde solo el alumno e informa del motivo en `cascata.falhas`.
-- Idioma: portugués exclusivamente.
-- No se documentan capacidades de generación libre, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso. El modelo está diseñado para emitir decisiones estructuradas, no texto abierto.
+- Clasificación de texto en portugués con salidas tipadas: `choice` (selección entre opciones), `score` (puntuación numérica) y `noul` (sí/no).
+- Probabilidades calibradas con escore de Brier; ECE de 0,028 en el subconjunto sintético.
+- Modo cascada opcional que delega en el profesor mangaba-titan cuando la confianza del alumno es baja (umbral 0,9).
+- Soporte de instrucciones y criterios por campo dentro de una misma consulta (por ejemplo, clasificar un texto en un sector concreto con definiciones por opción).
+- Uso mediante el paquete `brier` de Python, con endpoint compatible con OpenAI para el profesor.
+- Capacidades multilingües limitadas al portugués; no se documentan capacidades de visión, audio ni tool calling.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del cliente y un conjunto de sectores (`suporte`, `logistica`, etc.) y devuelve la etiqueta con probabilidad. El ejemplo de la model card ilustra exactamente este escenario; la calibración permite fijar umbrales de derivación a revisión humana.
-- Clasificación de sentimiento en portugués: útil para monitorización de reseñas y redes sociales, aunque la model card advierte que en tweetSentBR la cascada rinde peor que el modo local, por lo que se recomienda `zero-local` en ese dominio.
-- Puntuación de severidad o urgencia: la tarea `score` permite asignar valores calibrados a textos (por ejemplo, gravedad de una incidencia) y ordenar la cola de atención.
-- Filtrado previo en pipelines de atención al cliente: con un modelo de 4 000 millones de parámetros en 4 bits, el coste por decisión es bajo y permite clasificar grandes volúmenes antes de invocar modelos mayores.
-- Evaluación de respuestas en sistemas de anotación: la calibración explícita y el ECE bajo facilitan el uso como juez automático con umbrales de confianza documentados.
-- Detección de casos ambiguos: la opción `noul` y la cascada permiten derivar a un modelo mayor o a un humano las decisiones de baja confianza, reduciendo errores silenciosos en producción.
-- Clasificación de reclamaciones con daños: el dominio B2W (entregas y averías) está representado en el entrenamiento desde v5, por lo que el modelo es adecuado para ese tipo de textos, aunque esa misma inclusión invalida el B2W como benchmark limpio.
+- Clasificación de tickets de soporte: el modelo recibe el texto de una incidencia y un campo `choice` con criterios por departamento (por ejemplo, `suporte` frente a `logistica`), y devuelve la categoría con probabilidad calibrada; la calibración permite fijar umbrales de derivación a revisión humana.
+- Enrutamiento de solicitudes en atención al cliente: con salidas `choice` y `noul`, se puede decidir si una consulta requiere escalado o qué equipo debe atenderla, usando la confianza para activar la cascada cuando el alumno duda.
+- Evaluación de riesgo y fraude en portugués: la línea de modelos de Mangaba AI se orienta a decisión, riesgo y fraude; las salidas `score` permiten obtener puntuaciones numéricas calibradas sobre textos de clientes o transacciones descritas.
+- Análisis de sentimiento y redes sociales: el modelo se ha evaluado en tweetSentBR (68,8 % en modo local); en este dominio el modo `zero-local` es preferible al cascada, ya que el profesor es más débil que el alumno.
+- Moderación y etiquetado de contenido: las preguntas de tipo sí/no con probabilidades calibradas permiten establecer umbrales de revisión y medir la incertidumbre por caso.
+- Sistemas de decisión en producción con presupuesto de cómputo limitado: el alumno de 4 bits puede ejecutarse localmente y solo las consultas de baja confianza (~36 %) se envían al profesor, reduciendo coste y latencia media.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (mismos ítems de evaluación que la referencia Jev):
+Resultados publicados en la model card (mismos prompts que la referencia Jev, ítem a ítem):
 
 | Conjunto | Brier-0 cascada | Brier-0 local | Brier v5 | Jev (referencia) |
 |---|---|---|---|---|
@@ -63,40 +57,37 @@ Resultados publicados en la model card (mismos ítems de evaluación que la refe
 | B2W (n=500) | 74,8 % | 75,8 % | 75,8 % | 66,8 % |
 | tweetSentBR (n=250) | 66,0 % | 68,8 % | 70,8 % | 67,6 % |
 
-Advertencias del autor sobre estas cifras: el subconjunto limpio son 590 preguntas donde los anotadores coinciden; en las 189 restantes del sintético el oro está contestado y todos los modelos aciertan entre el 42 % y el 48 %. La diferencia de la cascada frente a Jev en el subconjunto limpio (+0,5) no es estadísticamente significativa. La cascada empeora en B2W y tweetSentBR porque en esos dominios el profesor es más débil que el alumno. La parte de entrenamiento de B2W está incluida en el entrenamiento desde v5, de modo que B2W no es una evaluación fuera de dominio. No se han medido todavía en Brier-0 la resistencia a inyección de prompts ni el comportamiento con textos largos; los datos existentes de esas pruebas corresponden a v5.
+Notas de la model card: el subconjunto limpio son 590 preguntas donde los anotadores coinciden; en las 189 restantes del conjunto sintético el oro está contestado y todos los modelos aciertan entre el 42 % y el 48 %. La diferencia cascada frente a Jev en el subconjunto limpio es de +0,5 puntos y no es significativa. La cascada empeora en B2W y tweetSentBR porque en esos dominios el profesor es más débil que el alumno. La parte de entrenamiento de B2W entra en el entrenamiento desde la versión v5, por lo que B2W es del mismo dominio. No se han medido aún en Brier-0 la resistencia a inyección de prompts ni el rendimiento con textos largos; las mediciones conocidas de esos aspectos son de la versión v5. El ECE en el conjunto sintético baja de 0,055 (v5) a 0,028.
 
 ## Requisitos de hardware
 
-- El modelo base es de 4 000 millones de parámetros en 4 bits, con un repositorio de 0,1 GB para el adaptador; los pesos base deben descargarse aparte.
-- VRAM estimada para inferencia local: el formato MLX de 4 bits apunta a Apple Silicon; no se publican requisitos de VRAM para GPU NVIDIA.
-- GPU recomendadas: no disponibles para inferencia local. El profesor de la cascada se sirve en 2 GPU NVIDIA L40S en la infraestructura de Mangaba AI, pero esa es la infraestructura del proveedor, no un requisito del alumno.
-- Despliegue: el paquete oficial es `brier` (instalación vía `pip install "brier @ git+https://github.com/Mangaba-ai/brier"`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- La cascada requiere la variable `BRIER_PROFESSOR_CHAVE` y un endpoint compatible con OpenAI; por defecto apunta a `https://llm-gpu.mangaba.ia.br/v1` con el modelo `mangaba-qwen35-122b`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un modelo base de 4.000 millones de parámetros en cuantización de 4 bits, el peso ocupa aproximadamente 2-3 GB, por lo que cabe en GPUs de consumo.
+- GPU recomendadas: no disponibles en la documentación; el profesor de la cascada se sirve en 2× NVIDIA L40S según la model card.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más de VRAM, dado el tamaño del modelo base en 4 bits.
+- Opciones de despliegue: paquete `brier` de Python (`pip install "brier @ git+https://github.com/Mangaba-ai/brier"`), con autenticación en Hugging Face para acceder al repositorio; el modo cascada requiere un endpoint compatible con OpenAI configurado mediante las variables `BRIER_PROFESSOR_URL`, `BRIER_PROFESSOR_MODELO` y `BRIER_PROFESSOR_CHAVE`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Brier-0 | 4 000 M (base) + LoRA | no disponible | Clasificación y decisión calibrada en portugués | Propietaria, acceso mediante gate | Hugging Face con solicitud |
-| Qwen3-4B-Instruct-2507 | 4 000 M | no disponible en esta ficha | Generación de propósito general | Según el modelo base (other) | Pública |
-| Brier v5 | no disponible | no disponible | Versión anterior del mismo modelo de decisión | Propietaria | No disponible en la información proporcionada |
-| Jev (referencia) | no disponible | no disponible | Modelo de decisión usado como referencia de evaluación | no disponible | no disponible |
-
-No se dispone de datos suficientes para comparar con clasificadores dedicados de la misma categoría (por ejemplo, modelos de sentimiento en portugués tipo BERTimbau) en parámetros, contexto o rendimiento.
+| Brier-0 (local) | 4.000 M (base, LoRA) | no disponible | 89,3 % sintético limpio; 78,6 % ASSIN2; 75,8 % B2W; 68,8 % tweetSentBR | Propietaria (acceso bajo solicitud) | Hugging Face con acceso aprobado |
+| Brier-0 (cascada) | 4.000 M + profesor 122B-A10B | no disponible | 92,0 % sintético limpio; 78,8 % ASSIN2; 74,8 % B2W; 66,0 % tweetSentBR | Propietaria | Requiere endpoint del profesor |
+| Brier v5 | 4.000 M (base, LoRA) | no disponible | 88,6 % sintético limpio; 78,6 % ASSIN2; 75,8 % B2W; 70,8 % tweetSentBR | Propietaria | Versión anterior de la misma línea |
+| Jev (referencia) | no disponible | no disponible | 91,5 % sintético limpio; 78,2 % ASSIN2; 66,8 % B2W; 67,6 % tweetSentBR | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria de Mangaba AI: el uso comercial requiere plan y autorización; el acceso está protegido por gate con campos de empresa y uso previsto.
-- La titularidad del modelo está registrada a nombre del fundador hasta la constitución formal de la empresa, lo que puede afectar a la seguridad jurídica de contratos de licencia.
-- Idioma limitado al portugués; no se documenta soporte de otros idiomas.
-- Riesgo de alucinación no evaluado en Brier-0: la resistencia a inyección de prompts y el comportamiento con textos largos no se han medido en esta versión.
-- La cascada empeora el rendimiento en B2W y tweetSentBR; para evaluación y redes sociales el autor recomienda explícitamente el modo `zero-local`.
-- El resultado en B2W no es una medida fuera de dominio porque su parte de entrenamiento está incluida en el corpus desde v5.
-- El subconjunto sintético limpio excluye 189 preguntas con anotación contestada, donde todos los modelos rinden entre el 42 % y el 48 %; el rendimiento en casos ambiguos es bajo.
-- La cascada depende de un endpoint externo; sin clave o con el profesor caído, la calidad cae al modo local, aunque el sistema lo notifica en `cascata.falhas`.
-- El formato MLX de 4 bits limita el despliegue a entornos Apple Silicon salvo conversión no documentada.
-- No se especifican sesgos conocidos ni composición detallada del dataset de entrenamiento.
+- Licencia propietaria de Mangaba AI: el uso comercial requiere acceso aprobado y está sujeto a los términos del repositorio; la titularidad está registrada a nombre del fundador hasta la constitución de la empresa.
+- El modelo base (mlx-community/Qwen3-4B-Instruct-2507-4bit) pertenece a sus autores y sigue su propia licencia (other), lo que condiciona el uso derivado.
+- Sesgos conocidos: no documentados de forma específica; al entrenarse y evaluarse principalmente en portugués de Brasil, el rendimiento en otras variantes del portugués o en otros idiomas no está garantizado.
+- Riesgo de alucinación: no evaluado en la documentación; al ser un modelo de clasificación con salidas restringidas, el riesgo se manifiesta como etiquetas incorrectas con confianza alta más que como texto inventado.
+- Limitaciones de contexto: la longitud de contexto no está documentada y el rendimiento con textos largos no se ha medido en Brier-0 (solo en v5).
+- Resistencia a inyección de prompts: no medida en Brier-0.
+- La cascada empeora el rendimiento en dominios como B2W y tweetSentBR; para evaluaciones y redes sociales se recomienda el modo `zero-local`.
+- El conjunto B2W es del mismo dominio que el entrenamiento desde la v5, por lo que sus resultados no son una medida limpia de generalización.
+- En el subconjunto sintético con oro contestado (189 preguntas), todos los modelos aciertan entre el 42 % y el 48 %, lo que indica un techo de rendimiento en esos casos.
+- El modo cascada depende de un endpoint externo; sin clave o con el profesor caído, responde solo el alumno y el motivo se registra en `cascata.falhas`.
 
 ## Enlaces
 
@@ -105,5 +96,7 @@ No se dispone de datos suficientes para comparar con clasificadores dedicados de
 - Repositorio del paquete `brier`: https://github.com/Mangaba-ai/brier
 - Licencia: https://github.com/Mangaba-ai/brier/blob/main/LICENSE
 - Informe técnico (Space): https://huggingface.co/spaces/mangaba-ai/brier-zero-artigo
-- Planes y licenciamiento: https://brier.mangaba.ia.br/pt#planos
-- Sitio de Mangaba AI: https://mangaba.ia.br
+- Planes: https://brier.mangaba.ia.br/#planos
+- Colección de la línea Decisión, riesgo y fraude: https://huggingface.co/collections/mangaba-ai/mangaba-ai-decisao-risco-e-fraude-6b0c19cc13450a8df1d30192
+- Web de Mangaba AI: https://mangaba.ia.br
+- Todos los modelos de Mangaba AI: https://huggingface.co/mangaba-ai

@@ -5,7 +5,7 @@
   "author": "VillanovaAI",
   "url": "https://huggingface.co/VillanovaAI/Timestral-28M-FT-Eurostat-Turnover-IT",
   "created_at": "2026-12-15T08:46:09.000Z",
-  "updated_at": "2026-12-15T08:46:20.000Z",
+  "updated_at": "2026-12-22T09:08:01.000Z",
   "license": "mistral-modified-mit",
   "license_family": "oss",
   "pipeline_tag": "time-series-forecasting",

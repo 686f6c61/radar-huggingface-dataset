@@ -2,108 +2,97 @@
 
 ## Resumen
 
-Matilda Quokka 1 40B es un modelo multimodal de razonamiento desarrollado por Maincode, publicado en dos repositorios: los pesos originales en `Maincode/Matilda-Quokka-1-40B` y esta version cuantizada en formato GGUF para su uso con llama.cpp. Acepta texto e imagenes como entrada y produce texto como salida, con un total de 39.098.816.256 parametros (aproximadamente 40B) y una arquitectura propietaria denominada `quokka`, descrita en los metadatos como `retrofit-transformer`.
+Matilda Quokka 1 40B es un modelo de razonamiento multimodal desarrollado por Maincode que acepta texto e imagenes como entrada y genera respuestas en texto. Con 39.523.515.648 parametros (aproximadamente 40B), emplea una arquitectura "retrofit-transformer" denominada `quokka`, que combina capas de atencion con un componente recurrente (el modelo mantiene un estado recurrente de 224 MiB por secuencia). El repositorio analizado contiene las cuantizaciones GGUF del modelo base `Maincode/Matilda-Quokka-1-40B`, preparadas para su uso con llama.cpp.
 
-El modelo destaca por incorporar un modo de razonamiento (thinking) activado por defecto que devuelve el contenido en el campo `reasoning_content`, soporte de tool calling mediante `tool_calls`, y una torre de vision separada que se distribuye como fichero `mmproj` en F16 (0,93 GB). La cuantizacion GGUF permite ejecutarlo desde GPUs de 12-16 GB hasta servidores de 48 GB o mas, con diez variantes de cuantizacion documentadas con su degradacion de perplejidad respecto a BF16.
+La relevancia de esta publicacion radica en que lleva un modelo de 40B con capacidades de vision y razonamiento a hardware de consumo mediante cuantizacion, con opciones que van desde 14,0 GB (IQ2_M) hasta 42,1 GB (Q8_0), y con un projector de imagen separado (`mmproj`) de 0,93 GB. Ademas, incorpora una cabeza de prediccion para decodificacion especulativa integrada en los propios ficheros GGUF, lo que acelera la generacion sin necesidad de un segundo modelo.
 
-Es relevante porque combina razonamiento, vision y tool calling en un modelo de 40B con licencia Apache 2.0, y porque su arquitectura `quokka` no esta soportada por llama.cpp estandar, Ollama ni LM Studio: requiere aplicar un parche incluido en el propio repositorio contra llama.cpp `b13085`.
+Un caveat importante: la arquitectura `quokka` no esta soportada por llama.cpp estandar, Ollama ni LM Studio; requiere aplicar un parche incluido en el repositorio contra llama.cpp `b13085`, o usar la imagen Docker preconstruida que proporciona el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | retrofit-transformer (arquitectura `quokka`, con capa Relay en float32 y estado recurrente) |
-| Parametros totales | 39.098.816.256 (aproximadamente 40B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (valor por defecto de llama-server); 32.768 recomendado en configuracion practica |
+| Arquitectura | Retrofit-transformer (`quokka`), con componente recurrente y capa "Relay" en float32 |
+| Parametros totales | 39.523.515.648 (~40B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion de ejemplo; el consumo es de ~96 KiB por token de contexto, 3 GiB a 32k) |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_XXS, IQ2_M; mmproj en F16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (pesos cuantizados) y mmproj GGUF F16 para la torre de vision |
-| Tamano del repositorio | 371,5 GB |
-| Modelo base | Maincode/Matilda-Quokka-1-40B |
-| Pipeline | image-text-to-text |
-| Metodo de cuantizacion | importance matrix (imatrix) en Q4_K_M y menores |
-
-Tabla de ficheros GGUF y su degradacion respecto a BF16:
-
-| Fichero | Tamano | Perplejidad vs BF16 | Mismo token top que BF16 | Uso recomendado |
-|---|---|---|---|---|
-| Q8_0 | 41,6 GB | +0,02% | 98,3% | GPUs de 48 GB o mas, servidores |
-| Q6_K | 32,2 GB | +0,19% | 97,2% | no especificado |
-| Q5_K_M | 28,1 GB | +0,64% | 95,8% | GPUs de 32 GB |
-| Q4_K_M | 24,3 GB | +0,78% | 94,4% | Solo CPU; mejor calidad en 4 bits |
-| Q4_K_S | 22,6 GB | +0,93% | 93,8% | Solo CPU, algo mas rapido |
-| IQ4_XS | 21,3 GB | +1,48% | 93,8% | GPUs de 24 GB (cabe completo con contexto de 32k) |
-| Q3_K_M | 19,6 GB | +4,92% | 89,8% | Solo CPU, mas rapido |
-| IQ3_XXS | 16,6 GB | +6,92% | 86,6% | GPUs de 16-20 GB |
-| IQ2_M | 13,7 GB | +15,5% | 81,6% | GPUs de 12-16 GB |
-| mmproj-F16 | 0,93 GB | n/a | n/a | Torre de vision, necesaria para entrada de imagen |
+| Formato de pesos | GGUF (llama.cpp); projector de imagen GGUF `mmproj` separado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se identifica en los metadatos como `retrofit-transformer` y la propia model card la denomina `quokka`. Los detalles internos no estan disponibles en la informacion proporcionada, pero si se conocen algunos elementos estructurales: existe una capa denominada Relay que se almacena siempre en float32 en todos los ficheros GGUF, y el modelo mantiene un estado recurrente de 224 MiB por secuencia, lo que indica un componente de tipo recurrente o SSM hibridado con la parte transformer. El consumo de memoria adicional por contexto es de aproximadamente 96 KiB por token (unos 3 GiB a 32k tokens).
+El modelo se describe como un "retrofit-transformer" de arquitectura `quokka`, un diseno hibrido que combina atencion con un mecanismo recurrente: el autor indica que cada secuencia necesita 224 MiB de estado recurrente, ademas de ~96 KiB por token de contexto. La capa denominada "Relay" se almacena en float32 en todos los ficheros GGUF. El modelo base es `Maincode/Matilda-Quokka-1-40B`, y esta publicacion contiene unicamente las cuantizaciones GGUF, no los pesos originales.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Si se documenta la existencia de un modo de razonamiento activado por defecto, con control mediante `enable_thinking` y `reasoning_effort` (que a valores bajos reduce aproximadamente a la mitad los tokens por respuesta). La torre de vision se distribuye como proyector separado (`mmproj`) y cada imagen consume un token por cada bloque de 32 x 32 pixeles de la imagen redimensionada; el procesador de Transformers del modelo admite hasta 16.384 tokens de imagen, aunque llama.cpp limita por defecto a 2.116 tokens (aproximadamente 1.470 x 1.470 pixeles).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Si se documenta que el modelo esta orientado al razonamiento (con modo de pensamiento activado por defecto, devuelto como `reasoning_content` y desactivable por peticion) y que cada fichero GGUF de texto incluye una pequena cabeza de prediccion entrenada sobre las propias salidas del modelo, que permite decodificacion especulativa (`--spec-type draft-mtp`) sin cargar un segundo modelo. Las cuantizaciones Q4_K_M y menores se generaron con importance matrix (imatrix).
 
 ## Capacidades
 
-- Generacion de texto con modo de razonamiento (thinking) activado por defecto, devuelto en el campo `reasoning_content`.
-- Control del razonamiento por peticion: `"chat_template_kwargs": {"enable_thinking": false}` lo desactiva y `{"reasoning_effort": "low"}` reduce el numero de tokens generados.
-- Entrada multimodal de imagenes y texto: soporta contenido `image_url` en estilo OpenAI con URLs `data:` en base64.
-- Tool calling / function calling: las llamadas se devuelven en el campo `tool_calls`.
-- Conversacion multiturno con plantilla de chat embebida en el fichero GGUF (activada con `--jinja`).
-- Capacidad de razonamiento multi-paso orientada a agentes, segun las etiquetas del repositorio (`reasoning`, `conversational`).
-- Contexto largo de hasta 262.144 tokens en llama-server, con 32.768 recomendado para uso practico en memoria contenida.
-- Capacidades multilingues: no disponible (no se declaran idiomas en los metadatos).
+- Generacion de texto y razonamiento con modo de pensamiento activado por defecto (etiquetas think), desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`.
+- Entrada multimodal de imagen y texto: procesa imagenes mediante el projector `mmproj` (F16, 0,93 GB) y responde en texto. Cada imagen consume un token por cada bloque de 32x32 pixeles de la imagen redimensionada.
+- Soporte de tool calling / function calling: las llamadas se devuelven como `tool_calls`.
+- Compatibilidad con endpoints estilo OpenAI (`/v1/chat/completions`), con contenido `image_url` en base64.
+- Conversacional multi-turno mediante plantilla de chat embebida (`--jinja`).
+- Decodificacion especulativa integrada mediante cabeza de prediccion MTP incluida en los GGUF de texto.
+- Capacidades multilingues: no disponible (no se documentan idiomas).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multiturno con una ventana de hasta 262k tokens, lo que permite mantener historiales largos de cliente, documentacion de producto y tickets previos en el mismo contexto sin truncar.
-- Analisis de documentos e imagenes: con `--mmproj` y `--image-max-tokens 4096` o hasta 16384, puede procesar paginas completas de documentos escaneados, facturas o capturas de pantalla y responder preguntas sobre su contenido.
-- Agentes con acceso a herramientas: el soporte nativo de `tool_calls` permite integrarlo en flujos donde el modelo decide invocar APIs, consultar bases de datos o ejecutar busquedas, con el modo de razonamiento activado para planificar pasos intermedios.
-- Asistente de programacion en local: al ejecutarse en GGUF con llama.cpp sobre GPUs de 24 GB (IQ4_XS) o 32 GB (Q5_K_M), puede desplegarse en estaciones de trabajo sin depender de APIs externas, con cuantizaciones que conservan entre el 93,8% y el 95,8% de coincidencia en el token top respecto a BF16.
-- Despliegue en servidores con GPU de 48 GB o mas: la variante Q8_0 (41,6 GB, +0,02% de perplejidad) ofrece practicamente la calidad de BF16 para servicios de inferencia en produccion con `llama-server`.
-- Procesamiento en CPU sin GPU: las variantes Q4_K_M y Q4_K_S estan pensadas para ejecucion en CPU; con un escritorio de doble canal DDR5 se estiman entre 2,5 y 3,5 tokens por segundo con Q4_K_M.
-- Razonamiento con presupuesto de tokens ajustado: mediante `reasoning_effort: low` o desactivando el thinking se obtienen respuestas aproximadamente la mitad de largas, adecuado para tareas de clasificacion o extraccion donde no se necesita cadena de razonamiento.
-- Contenedor Docker preconstruido: existe una imagen `maincodehq/matilda-quokka:quokka-1-40b-llama-server-cpu` con el parche de la arquitectura `quokka`, lo que facilita el despliegue en entornos sin compilacion propia.
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con imagenes adjuntas (capturas, fotos de productos, documentos) gracias a su ventana de 32k tokens y a la entrada `image_url` compatible con la API de OpenAI, integrándose en backends existentes sin cambios de protocolo.
+- Analisis de documentos y capturas en local: con `--image-max-tokens 4096` o hasta 16384 se pueden procesar paginas completas o imagenes grandes; adecuado para extraccion de informacion en entornos con requisitos de privacidad donde no se quiere enviar datos a la nube.
+- Asistente de codigo con razonamiento: el modo de pensamiento y el soporte de `tool_calls` permiten integrarlo en pipelines de CI/CD o editores para tareas de generacion y revision de codigo, con la cabeza MTP acelerando la generacion en servidores.
+- Despliegue en estaciones de trabajo con GPU de 24 GB: la cuantizacion IQ4_XS (21,5 GB) cabe completa en una GPU de 24 GB con contexto de 32k, lo que permite uso interactivo local con vision.
+- Servidores de inferencia en CPU: las variantes Q4_K_M (24,6 GB) y Q4_K_S (22,9 GB) estan pensadas para CPU; el autor recomienda los ficheros Q*_K frente a los IQ en CPU porque estos ultimos decodifican mas lento sin GPU.
+- Razonamiento agentico multi-paso: el modo thinking y el soporte de tool calling lo hacen apto para agentes que planifican y ejecutan llamadas a herramientas, con la posibilidad de desactivar el pensamiento por peticion para reducir latencia en pasos simples.
+- Clasificacion y descripcion de imagenes por lotes: mediante `llama-mtmd-cli` o `llama-server` con `--mmproj`, se pueden procesar imagenes en scripts de linea de comandos para etiquetado o descripcion automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo proporciona metricas de calidad de cuantizacion (perplejidad en WikiText-2 frente a BF16 y porcentaje de coincidencia en el token top), recogidas en la tabla de especificaciones tecnicas.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica metricas de calidad de cuantizacion frente a los pesos BF16 (perplejidad en WikiText-2 y porcentaje de coincidencia del token top):
+
+| Fichero | Tamano | Perplejidad vs BF16 | Mismo token top que BF16 | Uso recomendado |
+|---|---|---|---|---|
+| Q8_0 | 42,1 GB | +0,02% | 98,3% | GPUs de 48 GB+, servidores |
+| Q6_K | 32,6 GB | +0,19% | 97,2% | no especificado |
+| Q5_K_M | 28,6 GB | +0,64% | 95,8% | GPUs de 32 GB |
+| Q4_K_M | 24,6 GB | +0,78% | 94,4% | Solo CPU; mejor calidad 4-bit |
+| Q4_K_S | 22,9 GB | +0,93% | 93,8% | Solo CPU, algo mas rapido |
+| IQ4_XS | 21,5 GB | +1,48% | 93,8% | GPUs de 24 GB (cabe con contexto 32k) |
+| Q3_K_M | 19,8 GB | +4,92% | 89,8% | Solo CPU, mas rapido |
+| IQ3_XXS | 16,8 GB | +6,92% | 86,6% | GPUs de 16-20 GB |
+| IQ2_M | 14,0 GB | +15,5% | 81,6% | GPUs de 12-16 GB |
+
+La model card incluye ademas una tabla de velocidad (tokens por segundo) con decodificacion especulativa medida en una AMD Instinct MI355X y en CPU EPYC 9575F con 16 hilos, pero los valores concretos quedan truncados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde 13,7 GB (IQ2_M) hasta 41,6 GB (Q8_0) solo para los pesos; hay que sumar el proyector de vision (0,93 GB), aproximadamente 96 KiB por token de contexto (3 GiB a 32k) y 224 MiB de estado recurrente por secuencia.
-- GPUs recomendadas por cuantizacion: IQ2_M para GPUs de 12-16 GB; IQ3_XXS para 16-20 GB; IQ4_XS para 24 GB (cabe completo con contexto de 32k); Q5_K_M para 32 GB; Q8_0 para 48 GB o mas.
-- Cabe en GPU consumer: si, en tarjetas de 24 GB con IQ4_XS, y en 32 GB con Q5_K_M. En 12-16 GB solo con IQ2_M, que degrada la perplejidad un +15,5% y baja la coincidencia del token top al 81,6%.
-- Opciones de despliegue: llama.cpp con el parche `0001-quokka-architecture.patch` (contra `b13085`), `llama-server`, `llama-mtmd-cli`, imagen Docker preconstruida `maincodehq/matilda-quokka:quokka-1-40b-llama-server-cpu`, y build de Ollama contra el llama.cpp parcheado disponible en `MaincodeHQ/matilda-quokka`. llama.cpp estandar, Ollama y LM Studio no soportan la arquitectura `quokka` y fallan con `unknown model architecture: 'quokka'`.
-- Latencia y throughput estimados: en CPU de escritorio con DDR5 de doble canal, aproximadamente 2,5 a 3,5 tokens por segundo con Q4_K_M; en GPU que aloje el fichero completo, sensiblemente mas rapido (sin cifra concreta disponible). El rendimiento en CPU esta limitado por el ancho de banda de memoria, ya que la decodificacion lee todos los pesos una vez por token.
-- Ajustes recomendados: `-c 32768 -np 1` (sin ellos llama-server reserva los 262k de contexto para 4 peticiones paralelas, unos 66 GB en CPU), `--no-repack` en CPU para ahorrar unos 15 GB, `-t` igual a nucleos fisicos menos dos, y `-ctk q8_0 -ctv q8_0` en GPU para liberar espacio y cargar mas capas.
-- En CPU sin GPU se recomiendan los ficheros Q*_K frente a los IQ, porque estos ultimos requieren mas computo por peso y decodifican mas lento.
+- VRAM estimada para inferencia: depende de la cuantizacion, desde 14,0 GB (IQ2_M) hasta 42,1 GB (Q8_0), mas 0,93 GB del projector `mmproj` si se usa vision, mas ~96 KiB por token de contexto (3 GiB a 32k) y 224 MiB de estado recurrente por secuencia.
+- GPUs recomendadas: el autor indica Q8_0 para GPUs de 48 GB+ (A100 80GB, H100), Q5_K_M para GPUs de 32 GB, IQ4_XS para GPUs de 24 GB (RTX 4090, RTX 3090), IQ3_XXS para GPUs de 16-20 GB e IQ2_M para GPUs de 12-16 GB.
+- Cabe en consumer GPU: si, en RTX 4090/3090 con IQ4_XS (21,5 GB) y contexto de 32k; en GPUs de 16 GB con IQ3_XXS; en GPUs de 12 GB con IQ2_M (con perdida notable de calidad, +15,5% de perplejidad).
+- Opciones de despliegue: llama.cpp parcheado (compilacion propia con `0001-quokka-architecture.patch` contra `b13085`), imagen Docker preconstruida `maincodehq/matilda-quokka:quokka-1-40b-llama-server-cpu`, y recetas de imagen GPU y build de Ollama contra el llama.cpp parcheado en el repositorio GitHub del autor. llama.cpp estandar, Ollama y LM Studio no funcionan sin el parche (error `unknown model architecture: 'quokka'`).
+- Latencia y throughput: el autor publica mediciones de tokens por segundo con y sin decodificacion especulativa (2 tokens de borrador) en MI355X y EPYC 9575F, pero los valores no estan completos en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones publicadas en la informacion proporcionada que permitan contrastar este modelo con alternativas de la misma categoria. Los unicos datos comparativos disponibles son internos al propio repositorio (calidad de cada cuantizacion GGUF frente a los pesos BF16 del mismo modelo).
+No se dispone de datos de benchmarks ni de comparativas publicadas por el autor frente a otros modelos, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, los modelos de ~40B multimodales con licencia Apache 2.0 y cuantizaciones GGUF para llama.cpp son un nicho reducido; la comparativa detallada con alternativas concretas queda como no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La arquitectura `quokka` no esta soportada por llama.cpp estandar, Ollama ni LM Studio: es obligatorio aplicar el parche incluido en el repositorio o usar la imagen Docker preconstruida. Cualquier actualizacion de llama.cpp puede romper la compatibilidad con el parche, que esta hecho contra `b13085`.
-- La cuantizacion IQ2_M degrada la perplejidad un +15,5% y solo conserva el 81,6% de coincidencia en el token top respecto a BF16; no es adecuada para tareas sensibles a la precision.
-- La cuantizacion Q3_K_M ya supone un +4,92% de perplejidad y un 89,8% de coincidencia en el token top; por debajo de Q4 la degradacion es notable.
-- El modo de razonamiento esta activado por defecto, lo que incrementa el numero de tokens generados y la latencia; en produccion conviene evaluar `reasoning_effort: low` o `enable_thinking: false` segun la tarea.
-- La configuracion por defecto de llama-server reserva 262k de contexto para 4 peticiones paralelas (unos 66 GB en CPU); sin ajustar `-c` y `-np` el consumo de memoria es muy superior al esperado.
-- El limite por defecto de 2.116 tokens por imagen en llama.cpp reduce la resolucion efectiva (aproximadamente 1.470 x 1.470 pixeles); las imagenes mayores se reescalan, lo que puede perder detalle en documentos densos.
-- La torre de vision requiere el fichero `mmproj` adicional; sin el, el servidor funciona solo en modo texto.
-- No se declaran idiomas soportados en los metadatos, por lo que no hay garantia documentada de cobertura multilingue.
-- No hay informacion disponible sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como en cualquier modelo generativo, debe validarse la salida en aplicaciones criticas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar el cumplimiento de las obligaciones de atribucion y de la licencia del modelo base.
+- Requiere un build parcheado de llama.cpp: llama.cpp estandar, Ollama y LM Studio fallan con `unknown model architecture: 'quokka'`. Esto limita el ecosistema de herramientas disponibles hasta que la arquitectura se integre aguas arriba.
+- La cuantizacion IQ2_M degrada la perplejidad un +15,5% y solo conserva el 81,6% de coincidencia en el token top; no es recomendable para tareas sensibles a la precision.
+- En CPU sin GPU, los ficheros IQ decodifican mas lento que los Q*_K por el mayor coste computacional por peso.
+- El limite por defecto de llama.cpp para imagenes es de 2.116 tokens (aproximadamente 1.470x1.470 pixeles); imagenes mayores se redimensionan salvo que se aumente `--image-max-tokens`, con mayor coste de memoria y tiempo.
+- El estado recurrente consume 224 MiB por secuencia, lo que limita el numero de peticiones concurrentes en GPUs con poca memoria.
+- La cabeza de prediccion MTP anade 0,26 GB (Q4 y menores) o 0,45 GB (Q5_K_M, Q6_K, Q8_0) cuando se activa.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinacion en la informacion disponible.
+- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingue.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los pesos derivados deben cumplir las condiciones de la licencia (atribucion y aviso de cambios).
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/Maincode/Matilda-Quokka-1-40B-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/Maincode/Matilda-Quokka-1-40B
-- Repositorio GitHub con scripts de build, recetas de imagen GPU y build de Ollama: https://github.com/MaincodeHQ/matilda-quokka
-- llama.cpp (requiere el parche `llama.cpp/0001-quokka-architecture.patch` incluido en el repositorio GGUF, contra `b13085`): https://github.com/ggml-org/llama.cpp
-- Imagen Docker de llama-server con el parche: `maincodehq/matilda-quokka:quokka-1-40b-llama-server-cpu`
+- Repositorio GGUF: https://huggingface.co/Maincode/Matilda-Quokka-1-40B-GGUF
+- Modelo base: https://huggingface.co/Maincode/Matilda-Quokka-1-40B
+- Repositorio GitHub con scripts de build, recetas GPU y build de Ollama: https://github.com/MaincodeHQ/matilda-quokka
+- llama.cpp (requiere el parche `llama.cpp/0001-quokka-architecture.patch` incluido en el repositorio): https://github.com/ggml-org/llama.cpp
+- Imagen Docker CPU preconstruida: `maincodehq/matilda-quokka:quokka-1-40b-llama-server-cpu`

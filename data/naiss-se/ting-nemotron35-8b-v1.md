@@ -2,62 +2,64 @@
 
 ## Resumen
 
-`ting-nemotron35-8b-v1` es un modelo de decisión específicamente diseñado para administración pública sueca, desarrollado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) mediante post-entrenamiento sobre `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`. Con 8.489.553.920 parámetros en precisión BF16, no es un modelo generativo de chat al uso: emplea la arquitectura bidireccional Ministral 3 nativa de `NemotronForDecision` para puntuar preguntas tipadas (`noul`, booleana, y `choice`, de opción múltiple) en un único forward pass, con temperaturas calibradas por tipo de pregunta embebidas en `decision.json`.
+`ting-nemotron35-8b-v1` es un modelo de decisión administrativa en sueco desarrollado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) mediante post-entrenamiento sobre `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`. Con 8.489.553.920 parámetros en BF16, no es un modelo generativo de chat: emplea la arquitectura bidireccional Ministral 3 de `NemotronForDecision` (contexto de 128K) para puntuar preguntas tipadas `noul` (booleana) y `choice` (multiopción) en un único forward pass, con temperaturas calibradas por tipo de pregunta embebidas en `decision.json` (`choice: 1.6`, `noul: 2.2`).
 
-El modelo resuelve un problema concreto: la evaluación determinista y calibrada de expedientes administrativos (becas de estudios, revisiones, inspecciones escolares) sin recurrir a JSON de formato libre generado por un LLM. Su relevancia radica en que combina una precisión del 96,96 % en `SwedishDecisionBench v1` (5.949 preguntas held-out) con una calibración muy ajustada (ECE de 0,0088), lo que permite construir cascadas conformales con abstención humana controlada. Soporta contexto de 128K y está orientado a sueco e inglés.
+El problema que resuelve es la automatización fiable de decisiones en la administración pública sueca (CSN Studiemedel, Förvaltning Nästa Steg, ÖKS, ÖNH, Skolinspektionen), donde la salida debe ser una decisión estructurada y calibrada, no texto libre. Su relevancia radica en la combinación de precisión (96,96 % en held-out de 5.949 preguntas), calibración (ECE 0,0088) y soporte de conformal prediction, que permite enrutar casos inciertos a abstención humana.
+
+Se entrenó en Berzelius Hopper (NVIDIA H200) sobre el dataset `naiss-se/swedish-decision-bench-v1`, y se publica bajo licencia OpenMDW 1.1 con idiomas sv y en.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional Ministral 3 (`NemotronForDecision`) |
-| Parametros totales | 8.489.553.920 (8,49B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Ministral 3 bidireccional (`NemotronForDecision`), transformer con atención bidireccional |
+| Parametros totales | 8.489.553.920 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128K tokens |
 | Tipos de cuantizacion | BF16 (checkpoint publicado); no se documentan otras cuantizaciones |
-| Idiomas soportados | Sueco (sv) e inglés (en) |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors (repo de 17,0 GB) |
+| Idiomas soportados | sueco (sv), inglés (en) |
+| Licencia | OpenMDW 1.1 |
+| Formato de pesos | safetensors (repo de 17,0 GB, `custom_code`, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` y conserva la arquitectura bidireccional Ministral 3 de `NemotronForDecision`, pensada para scoring de preguntas estructuradas en lugar de generación autoregresiva libre. El post-entrenamiento consistió en un LoRA de 1 época en BF16 (r = 16, alpha = 32, dropout = 0,05) aplicado a todas las proyecciones lineales de atención y MLP (`q/k/v/o/gate/up/down_proj`), fusionado posteriormente en los pesos base mediante `merge_and_unload`. El entrenamiento se realizó en Berzelius Hopper (NVIDIA H200) sobre el dataset `naiss-se/swedish-decision-bench-v1`.
+El modelo parte de `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` y conserva la arquitectura bidireccional Ministral 3 de `NemotronForDecision`. A diferencia de un decoder autorregresivo, el modelo procesa conjuntamente el estado (`state`) y las preguntas tipadas (`noul`/`choice`) con sus criterios, y produce una puntuación por opción en un solo forward pass. Las temperaturas de calibración por tipo de pregunta (`choice: 1.6`, `noul: 2.2`) están escritas en `decision.json` y se aplican de forma nativa.
 
-La innovación principal es la calibración nativa por tipo de pregunta: las temperaturas `choice: 1.6` y `noul: 2.2` están escritas directamente en `decision.json`, de modo que el modelo produce puntuaciones calibradas sin post-procesado externo. Esto habilita predicción conformal y cascadas de abstención. No se documentan datos sobre número total de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+El post-entrenamiento se realizó en el clúster Berzelius (NVIDIA H200) de NAISS sobre `naiss-se/swedish-decision-bench-v1`. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO; esos datos figuran como no disponibles. Sí se documenta una auditoría de reproducibilidad de diciembre de 2026 que reporta tanto la precisión completa (n = 5.949) como la deduplicada (n = 5.554, excluyendo 395 solapamientos normalizados con el split de entrenamiento). El modelo se integra en una cascada conformal de tres niveles (`ting-saga-0.4b-v1 → ting-nemotron35-8b-v1 → ting-gemma4-31b-v1 → abstención humana`).
 
 ## Capacidades
 
-- Scoring de preguntas booleanas (`noul`) y de opción múltiple (`choice`) en un único forward pass, con salida tipada y calibrada.
-- Evaluación de expedientes administrativos con estado (`state`) y preguntas estructuradas (`questions`) con criterios explícitos.
-- Calibración por tipo de pregunta integrada en el checkpoint (ECE de 0,0088 en el benchmark).
-- Razonamiento contrafactual: 95,5 % de acierto en 200 contrafactuales `whatif` con edición mínima.
-- Capacidad de abstención controlada dentro de cascadas conformales (tasa de abstención humana del 1,9 % en la cascada de 3 niveles).
-- Soporte multilingüe limitado a sueco e inglés.
+- Puntuación de preguntas booleanas (`noul`) y de opción múltiple (`choice`) en un único forward pass, con salida estructurada y calibrada.
+- Calibración nativa por tipo de pregunta mediante temperaturas embebidas en `decision.json`.
+- Soporte de conformal prediction para umbrales de abstención y cobertura controlada.
+- Evaluación de contrafactuales `whatif` (ediciones mínimas del estado): 95,5 % de precisión.
+- Procesamiento de contexto largo (hasta 128K tokens) para expedientes administrativos extensos.
+- Capacidades multilingües limitadas a sueco e inglés.
 - Integración con el pipeline `decision` de `transformers >= 5.23.0`, además de vLLM y SGLang.
-- No se documentan capacidades de generación libre, tool calling, agentes multi-paso, visión ni audio.
+- No es un modelo de chat generativo: no se documenta tool calling, uso de agentes ni modo thinking.
 
 ## Casos de uso
 
-- Tramitación de becas de estudios (CSN Studiemedel): el modelo evalúa solicitudes con estado estructurado y responde preguntas booleanas de elegibilidad y preguntas de elección sobre el siguiente paso administrativo, con un 99,7 % de acierto held-out en esta agencia.
-- Revisión de apelaciones (ÖKS y ÖNH Överklagande): puntuación calibrada de recursos administrativos, donde la calibración permite derivar a revisión humana los casos con baja confianza en lugar de emitir una decisión automática.
-- Inspección escolar (Skolinspektionen Tillsyn): clasificación de expedientes de supervisión con 88,9 % de acierto, usando el modo `choice` para determinar la acción de seguimiento.
-- Cascada conformal de atención al ciudadano: el modelo actúa como Tier-1 entre un modelo pequeño (`ting-saga-0.4b-v1`) y uno grande (`ting-gemma4-31b-v1`), logrando un 97,28 % de precisión automatizada con un 98,08 % de cobertura y solo un 1,9 % de abstención humana.
-- Análisis de sensibilidad normativa: los contrafactuales `whatif` (95,5 % de acierto) permiten comprobar cómo cambia una decisión ante ediciones mínimas del estado, útil para auditoría de criterios.
-- Integración en pipelines de back-office: al ser un checkpoint BF16 autónomo con temperaturas calibradas en `decision.json`, puede desplegarse tras vLLM o SGLang sin capa de post-procesado, con una latencia media modelada de 96,1 ms en la cascada.
-- Evaluación de políticas públicas: el benchmark `SwedishDecisionBench v1` y el modelo permiten comparar criterios de decisión entre agencias con métricas estandarizadas (SDB Score, Macro-F1, ECE, AURC).
+- Tramitación de solicitudes de estudiemedel (CSN): el modelo evalúa el estado del solicitante (edad, nacionalidad, carga lectiva, créditos previos) y devuelve una decisión booleana calibrada de concesión con 99,7 % de precisión en el conjunto de evaluación, apta para pre-filtrado antes de revisión humana.
+- Resolución de recursos administrativos (ÖKS, ÖNH): puntúa preguntas de opción múltiple sobre el siguiente paso de tramitación, con 93,8 % y 69,6 % de precisión respectivamente, y permite derivar los casos de baja confianza a un nivel superior de la cascada.
+- Supervisión educativa (Skolinspektionen): clasifica expedientes de inspección mediante preguntas tipadas con 88,9 % de precisión, reduciendo el tiempo de triaje manual.
+- Enrutamiento en cascada conformal: al operar como Tier-1 de la cascada `ting-saga-0.4b-v1 → ting-nemotron35-8b-v1 → ting-gemma4-31b-v1 → humano`, procesa el 58,7 % del volumen con 97,28 % de precisión automatizada y 98,08 % de cobertura, con latencia media modelada de 96,1 ms.
+- Análisis de sensibilidad de normativa: los contrafactuales `whatif` (95,5 %) permiten comprobar cómo cambia una decisión ante ediciones mínimas del estado, útil para validar reglas administrativas antes de publicarlas.
+- Auditoría y control de calidad: la calibración (ECE 0,0088) y las métricas AURC (0,0022) y Sel@90% (99,23) permiten construir informes de fiabilidad por agencia y detectar derivas en producción.
+- Extracción de características: el pipeline declarado es `feature-extraction`, por lo que puede emplearse para representaciones de expedientes administrativos suecos en tareas downstream.
 
 ## Benchmarks y rendimiento
 
-Resultados en `SwedishDecisionBench v1` (5.949 preguntas held-out, modo `state_sees_own_question`):
+Resultados en `SwedishDecisionBench v1` (5.949 preguntas held-out, 200 contrafactuales `whatif`, modo `state_sees_own_question`):
 
 | Modelo | SDB Score | Acc (%) | Dedup Acc (n=5.554) | Macro-F1 (%) | ECE ↓ | AURC ↓ | Sel@90% | WhatIf (%) | q:noul | q:choice |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `ting-nemotron35-8b-v1` | 96,31 | 96,96 | 96,80 | 90,57 | 0,0088 | 0,0022 | 99,23 | 95,5 | 97,6 | 94,4 |
 | `ting-qwen35-4b-v1` | 94,30 | 95,16 | 94,81 | 85,66 | 0,0104 | 0,0042 | 98,60 | 93,0 | 96,1 | 91,5 |
 | `ting-gemma4-31b-v1` | 93,21 | 93,55 | 93,32 | 85,88 | 0,0174 | 0,0077 | 97,29 | 91,0 | 95,1 | 87,5 |
-| `NVIDIA-Nemotron-3.5-Decision-8B` (0-shot) | 81,14 | 78,13 | 76,85 | 73,74 | 0,0338 | 0,0639 | 82,01 | 81,5 | 82,1 | 63,1 |
+| `Nemotron-3.5-Decision-8B` (0-shot) | 81,14 | 78,13 | 76,85 | 73,74 | 0,0338 | 0,0639 | 82,01 | 81,5 | 82,1 | 63,1 |
 
-Precisión held-out por agencia (n = 5.949):
+Precisión por agencia (n = 5.949):
 
 | Modelo | CSN Studiemedel | Förvaltning Nästa Steg | ÖKS Överklagande | ÖNH Överklagande | Skolinspektionen Tillsyn |
 |---|---|---|---|---|---|
@@ -66,42 +68,43 @@ Precisión held-out por agencia (n = 5.949):
 | `ting-gemma4-31b-v1` | 95,2 % | 96,7 % | 89,6 % | 61,8 % | 88,8 % |
 | `Nemotron-3.5-Decision-8B` (0-shot) | 75,5 % | 83,8 % | 84,0 % | 68,6 % | 83,8 % |
 
-Frente al base zero-shot, el post-entrenamiento mejora el SDB en +15,17 puntos, la precisión held-out en +18,83 pp, el Macro-F1 en +16,83 pp y reduce el ECE 3,8×. La cascada conformal de tres niveles (`ting-saga-0.4b-v1 → ting-nemotron35-8b-v1 → ting-gemma4-31b-v1 → abstención humana`) alcanza un 97,28 % de precisión automatizada con un 98,08 % de cobertura. Todas las evaluaciones fueron internas de NAISS y no han sido verificadas por un tercero independiente.
+Frente al modelo base zero-shot, el post-entrenamiento supone +15,17 puntos de SDB, +18,83 pp de precisión, +16,83 pp de Macro-F1 y una reducción de ECE de 3,8×. La cascada de tres niveles alcanza 97,28 % de precisión automatizada con 98,08 % de cobertura (35,2 % Tier-0, 58,7 % Tier-1, 4,2 % Tier-2, 1,9 % abstención humana). Todas las evaluaciones fueron internas de NAISS y no verificadas por terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint publicado es BF16 de 8,49B parámetros (repo de 17,0 GB), por lo que requiere aproximadamente 17-18 GB de VRAM solo para pesos, más overhead de activaciones y contexto.
-- GPU recomendadas: H200 (usada para el entrenamiento en Berzelius), A100 40/80 GB, H100.
-- Cabe en GPU consumer: sí, en tarjetas con 24 GB o más (RTX 4090, RTX 3090) en BF16; no se documentan versiones cuantizadas que permitan reducir el requisito.
+- VRAM estimada para inferencia en BF16: aproximadamente 17 GB de pesos, más overhead de activaciones y KV cache; se recomienda GPU con 24 GB o más para contexto largo.
+- GPU recomendadas: NVIDIA H200 (usada en entrenamiento), H100, A100 80 GB. En consumer, una RTX 4090 (24 GB) es el mínimo razonable en BF16 para contextos moderados.
+- No se documentan cuantizaciones (GGUF, AWQ, GPTQ), por lo que el despliegue en GPUs de menos de 24 GB no está soportado oficialmente.
 - Opciones de despliegue: pipeline `decision` de `transformers >= 5.23.0` con `trust_remote_code=True`, vLLM y SGLang.
-- Latencia y throughput: latencia media modelada de 96,1 ms en la cascada de tres niveles; no se publican cifras de throughput por GPU.
+- Latencia y throughput: la model card solo reporta una latencia media modelada de 96,1 ms en la cascada completa; no se publican cifras de throughput por GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | SDB Score | Acc (%) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SDB Score | Acc (%) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `ting-nemotron35-8b-v1` | 8,49B | 128K | 96,31 | 96,96 | openmdw-1.1 | Hugging Face |
-| `ting-qwen35-4b-v1` | no disponible | no disponible | 94,30 | 95,16 | no disponible | Hugging Face |
-| `ting-gemma4-31b-v1` | 31B (según nombre) | no disponible | 93,21 | 93,55 | no disponible | Hugging Face |
-| `NVIDIA-Nemotron-3.5-Decision-8B` (0-shot) | 8B (según nombre) | no disponible | 81,14 | 78,13 | no disponible | Hugging Face |
+| `ting-nemotron35-8b-v1` | 8,49B | 128K | 96,31 | 96,96 | OpenMDW 1.1 | Hugging Face (62 descargas) |
+| `ting-qwen35-4b-v1` | no disponible | no disponible | 94,30 | 95,16 | no disponible | Hugging Face (cascada NAISS) |
+| `ting-gemma4-31b-v1` | no disponible | no disponible | 93,21 | 93,55 | no disponible | Hugging Face (cascada NAISS) |
+| `NVIDIA-Nemotron-3.5-Decision-8B` | 8B (base) | 128K | 81,14 | 78,13 | no disponible | Hugging Face (NVIDIA) |
 
-El modelo supera a `ting-qwen35-4b-v1` en +2,01 SDB y +4,91 pp de Macro-F1, y a `ting-gemma4-31b-v1` en +3,10 SDB y +4,69 pp de Macro-F1, con la única excepción de Förvaltning Nästa Steg, donde `ting-qwen35-4b-v1` obtiene 98,5 % frente al 98,1 % de este modelo.
+Frente a `ting-qwen35-4b-v1`, el modelo gana +2,01 de SDB y +4,91 pp de Macro-F1, con una única agencia donde el 4B supera ligeramente (Förvaltning Nästa Steg, 98,5 % frente a 98,1 %). Frente a `ting-gemma4-31b-v1`, gana +3,10 de SDB y +4,69 pp de Macro-F1 con una cuarta parte de parámetros. No se dispone de comparativas con modelos de decisión de otros proveedores.
 
 ## Limitaciones y advertencias
 
-- Las evaluaciones de `SwedishDecisionBench v1` son internas de NAISS y no han sido verificadas por un tercero independiente; la propia model card lo advierte.
-- El benchmark tiene 395 solapamientos normalizados con el split de entrenamiento; la precisión deduplicada (96,80 %) es ligeramente inferior a la completa.
-- Rendimiento desigual por agencia: ÖNH Överklagande cae al 69,6 %, muy por debajo del resto (CSN 99,7 %), lo que limita su uso autónomo en ese dominio.
-- El modelo es de scoring de preguntas tipadas (`noul`, `choice`), no un generador de texto libre; no sirve para diálogo abierto ni para tareas fuera de ese esquema.
-- Cobertura lingüística restringida a sueco e inglés; no se documenta soporte para otras lenguas.
-- Requiere `transformers >= 5.23.0` y `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio.
-- Licencia openmdw-1.1: deben revisarse sus términos antes de uso comercial en producción.
-- No se documentan riesgos de sesgo, tasas de alucinación ni comportamiento fuera del dominio administrativo sueco.
-- El checkpoint publicado es BF16 sin cuantizaciones oficiales, lo que eleva el requisito de VRAM a ~17-18 GB.
+- Evaluaciones internas de NAISS sin verificación externa independiente; la auditoría de reproducibilidad detectó 395 solapamientos normalizados con el entrenamiento, por lo que debe considerarse la precisión deduplicada (96,80 %).
+- Rendimiento desigual por agencia: ÖNH Överklagande cae al 69,6 %, muy por debajo del resto; no es adecuado como único mecanismo de decisión en ese dominio.
+- Riesgo de alucinación bajo en la tarea de puntuación estructurada, pero el modelo no es generativo y no debe usarse para redactar resoluciones ni explicaciones en texto libre.
+- Sesgos conocidos: no se documentan análisis de sesgo por género, edad u origen en la model card; el entrenamiento se limita a cinco agencias suecas, lo que puede introducir sesgo de dominio.
+- Cobertura lingüística restringida a sueco e inglés; no se garantiza comportamiento en otras lenguas.
+- Licencia OpenMDW 1.1: deben revisarse sus términos antes de uso comercial; la model card no detalla restricciones específicas.
+- Requiere `trust_remote_code=True` y `transformers >= 5.23.0`, lo que implica ejecutar código personalizado del autor.
+- No se publican cuantizaciones, por lo que el despliegue en hardware de consumo queda limitado a GPUs de 24 GB o más.
+- El modelo está pensado para integrarse en una cascada con abstención humana; usarlo de forma aislada sin umbral de confianza incrementa el riesgo de decisiones erróneas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/naiss-se/ting-nemotron35-8b-v1
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16
-- Dataset del benchmark: https://huggingface.co/datasets/naiss-se/swedish-decision-bench-v1
-- NAISS: https://www.naiss.se/
+- Dataset de evaluación: https://huggingface.co/datasets/naiss-se/swedish-decision-bench-v1
+- Hub de la cascada de tres niveles: https://huggingface.co/naiss-se/ting-cascade-v1
+- Artículo técnico: `paper/paper.pdf` dentro del repositorio del modelo (*Ting: Calibrated Swedish Administrative Decision Models, Conformal Cascades, and Precedent-Augmented Retrieval*)

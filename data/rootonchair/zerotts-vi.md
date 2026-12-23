@@ -2,79 +2,88 @@
 
 ## Resumen
 
-ZeroTTS (Vietnamese) es un modelo de síntesis de voz (text-to-speech) zero-shot para vietnamita, con soporte de cambio de código a inglés, desarrollado por ZeroWeight AI y empaquetado en formato GGUF por el usuario rootonchair. El modelo genera audio a 48 kHz en estéreo (2 canales) a partir de texto y una voz de referencia de solo 10 vectores latentes, lo que permite clonar voces sin necesidad de un ajuste fino por hablante. Su arquitectura combina un backbone de 202,3 M de parámetros con el decodificador de un códec de audio (MOSS-Audio-Tokenizer-Nano, 11,0 M), sumando 213,4 M de parámetros totales.
+ZeroTTS (Vietnamese) es un modelo de síntesis de voz (text-to-speech) zero-shot para vietnamita, con soporte de cambio de código a inglés, a 48 kHz y dos canales. Lo ha entrenado ZeroWeight AI y esta ficha corresponde a la conversión a GGUF publicada por el usuario rootonchair (repo `rootonchair/zerotts-vi`). El modelo resuelve la generación de voz natural en vietnamita a partir de texto y de una referencia de voz de solo 10 vectores latentes, sin necesidad de reentrenamiento por hablante.
 
-La relevancia de esta ficha radica en que el modelo está pensado para streaming y despliegue local: la salida se produce en tramas de 12,5 por segundo (16 códigos de 1024 valores por trama), lo que facilita la generación incremental de audio. Incluye ocho voces predefinidas (`maichi`, `baotrang`, `kimoanh`, `giahuy`, `huuduc`, `quangminh`, `tiendat`, `hamy`) y se distribuye con licencia MIT para el backbone, tokenizador y voces, y Apache-2.0 para el códec.
+La arquitectura combina un codificador de texto y un decodificador global de 9 capas cada uno con anchura 768, más un decodificador de profundidad de 4 capas, que alimentan el decodificador del códec MOSS-Audio-Tokenizer-Nano del equipo OpenMOSS. El total de parámetros es de 213,4 M (202,3 M del backbone y 11,0 M del decodificador del códec), con una ventana de texto de 8192 tokens BPE. El modelo genera 16 códigos de 1024 por trama a 12,5 tramas por segundo, lo que permite streaming de audio.
 
-El repositorio ocupa 1,7 GB y contiene un único fichero `zerotts.f32.gguf` con pesos en float32, lo que implica un despliegue más pesado en memoria que si se ofrecieran cuantizaciones reducidas. No se han publicado resultados de benchmarks ni métricas de calidad (MOS, WER) en la información disponible.
+Su relevancia actual radica en que ofrece TTS zero-shot de alta fidelidad (48 kHz estéreo) para un idioma con poca cobertura en modelos abiertos, en un único archivo GGUF de 2,6 GB con pesos en float32 y licencia MIT para el backbone, tokenizer y voces (Apache-2.0 para el códec).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone con text encoder y global decoder (9 capas cada uno, 768 de ancho) y depth decoder (4 capas); decodificador del códec MOSS-Audio-Tokenizer-Nano |
-| Parametros totales | 213.430.544 (202,3 M del backbone + 11,0 M del decodificador del códec) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada de texto de hasta 8192 tokens BPE; voz de referencia de 10 vectores latentes) |
-| Tipos de cuantizacion | Solo f32 en el fichero publicado (`zerotts.f32.gguf`); no se ofrecen otras cuantizaciones |
-| Idiomas soportados | Vietnamita (`vi`) con cambio de código a inglés |
-| Licencia | MIT (backbone, tokenizador y voces) y Apache-2.0 (códec) |
-| Formato de pesos | GGUF (377 tensores del backbone en f32 con nombres originales, 178 tensores del decodificador del códec en float32) |
+| Arquitectura | Codificador de texto y decodificador global (9 capas cada uno, 768 de anchura), decodificador de profundidad (4 capas) y decodificador del códec MOSS-Audio-Tokenizer-Nano |
+| Parámetros totales | 213,4 M (202,3 M backbone + 11,0 M decodificador del códec) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens BPE de texto de entrada; referencia de voz de 10 vectores latentes |
+| Tipos de cuantización | GGUF en float32 (f32); no se documentan otras cuantizaciones |
+| Idiomas soportados | Vietnamita (vi) con cambio de código a inglés |
+| Licencia | MIT (backbone, tokenizer y voces) y Apache-2.0 (códec) |
+| Formato de pesos | GGUF (`zerotts.f32.gguf`, 377 tensores de backbone + 178 del decodificador del códec) |
+| Frecuencia de salida | 48 kHz, 2 canales |
+| Voces incluidas | `maichi`, `baotrang`, `kimoanh`, `giahuy`, `huuduc`, `quangminh`, `tiendat`, `hamy` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de dos etapas típica de los sistemas TTS neuronales modernos basados en códecs de audio. La primera etapa es un backbone de tipo transformer con un text encoder y un global decoder de 9 capas y 768 unidades de ancho cada uno, más un depth decoder de 4 capas. El text encoder procesa hasta 8192 tokens BPE; el global decoder y el depth decoder producen la representación latente del audio a partir del texto y de una voz de referencia codificada en 10 vectores latentes, lo que habilita la síntesis zero-shot con clonación de voz. La segunda etapa es el decodificador del códec MOSS-Audio-Tokenizer-Nano (11,0 M de parámetros), que convierte las tramas latentes en audio PCM a 48 kHz y 2 canales.
+El modelo sigue un esquema de TTS neural basado en códecs de audio discretos. Un codificador de texto procesa hasta 8192 tokens BPE y, junto con una referencia de voz representada como 10 vectores latentes, alimenta un decodificador global de 9 capas (768 de anchura) y un decodificador de profundidad de 4 capas. La salida son 16 códigos de 1024 valores por trama a una tasa de 12,5 tramas por segundo, que el decodificador del códec MOSS-Audio-Tokenizer-Nano convierte en audio de 48 kHz y dos canales.
 
-La salida se estructura en tramas de 16 códigos de 1024 valores cada una, a una tasa de 12,5 tramas por segundo, lo que da una tasa de bits efectiva de 1600 valores por segundo antes de la decodificación del códec. En el empaquetado GGUF se conservan los tensores y claves originales del backbone sin cambios, y del códec solo se mantiene el decodificador con la normalización de pesos de las proyecciones del cuantizador plegada. El fichero registra los hashes SHA-256 de los ficheros originales del backbone y del códec (`zerotts.source.*`) para trazabilidad. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+En la conversión a GGUF se conservan las claves y tensores originales del backbone sin cambios y, del códec, solo se mantiene el decodificador con la normalización de pesos de las proyecciones del cuantizador plegada. El archivo GGUF registra el sha256 de los ficheros originales de backbone, códec y latentes de voz bajo claves `zerotts.source.*`, lo que permite verificar la procedencia. No se documentan en la model card el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz zero-shot en vietnamita a partir de una voz de referencia de 10 vectores latentes.
-- Cambio de código (code-switching) vietnamita-inglés dentro de la misma locución.
-- Audio de salida a 48 kHz en estéreo (2 canales), con calidad de muestreo superior a la habitual en TTS (16 o 24 kHz).
-- Generación en streaming: la salida se produce a 12,5 tramas por segundo, apta para reproducción incremental.
-- Ocho voces predefinidas incluidas en el fichero GGUF: `maichi`, `baotrang`, `kimoanh`, `giahuy`, `huuduc`, `quangminh`, `tiendat`, `hamy`.
+- Síntesis de voz zero-shot en vietnamita a partir de una referencia de voz de 10 vectores latentes.
+- Cambio de código (code-switching) entre vietnamita e inglés dentro de la misma locución.
+- Audio de salida a 48 kHz en dos canales.
+- Streaming: la tasa de 12,5 tramas por segundo y la estructura por tramas permiten generación incremental de audio.
+- Ocho voces predefinidas incluidas en el propio GGUF (`maichi`, `baotrang`, `kimoanh`, `giahuy`, `huuduc`, `quangminh`, `tiendat`, `hamy`).
 - Entrada de texto de hasta 8192 tokens BPE.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Audiolibros y narración en vietnamita: el modelo acepta textos de hasta 8192 tokens BPE y permite seleccionar entre ocho voces, lo que facilita narrar capítulos completos con una voz consistente y cambiar de voz por personaje.
-- Clonación de voz para doblaje: con solo 10 vectores latentes de referencia se puede reproducir la voz de un locutor en nuevas locuciones, útil para doblar contenido en vietnamita manteniendo la identidad vocal.
-- Asistentes de voz en streaming: la generación a 12,5 tramas por segundo y el formato GGUF permiten integrar el modelo en un pipeline de baja latencia que empieza a reproducir audio antes de completar la frase.
-- Contenido educativo con términos técnicos en inglés: el soporte de code-switching vietnamita-inglés evita pronunciaciones forzadas en cursos, tutoriales y vídeos donde aparecen términos técnicos en inglés.
-- Atención al cliente con voz de marca: las ocho voces predefinidas permiten fijar una voz corporativa estable para respuestas automáticas en vietnamita sin entrenar un modelo por cliente.
-- Prototipado de aplicaciones TTS locales: al distribuirse en un único GGUF de 1,7 GB, se puede ejecutar en entornos sin acceso a la nube para pruebas de concepto de locuciones en vietnamita.
-- Accesibilidad: generación de audio para personas con discapacidad visual a partir de documentos en vietnamita, con la ventaja de que el modelo corre en local y no requiere enviar el texto a un servicio externo.
+- Audiolibros y narración en vietnamita: el modelo acepta textos de hasta 8192 tokens BPE y permite seleccionar entre ocho voces, lo que facilita narrar capítulos largos con una voz consistente y cambiar de voz por personaje.
+- Atención al cliente con voz sintética: las ocho voces predefinidas permiten asignar timbres distintos a flujos de soporte; el streaming a 12,5 tramas por segundo reduce la latencia percibida en respuestas habladas.
+- Doblaje y locución con cambio de código: al soportar vietnamita con inserción de inglés, es adecuado para contenido técnico o comercial donde aparecen términos en inglés sin traducir.
+- Generación de avisos y locuciones dinámicas: integrado en un backend que reciba texto de un sistema (notificaciones, alertas, mensajes de estado) y devuelva audio a 48 kHz estéreo listo para difusión.
+- Prototipado de asistentes de voz en vietnamita: al ser un GGUF de 2,6 GB con pesos float32, se puede cargar en entornos de desarrollo para evaluar calidad de voz antes de invertir en infraestructura.
+- Accesibilidad y lectura de contenidos: conversión de artículos o documentación en vietnamita a audio para usuarios con discapacidad visual, aprovechando la ventana de 8192 tokens para procesar secciones completas.
+- Investigación en TTS zero-shot: la referencia de voz de solo 10 vectores latentes y la licencia MIT del backbone facilitan experimentos de clonación de voz y evaluación comparativa con otros códecs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas como MOS, WER/CER, similitud de hablante (SECS) ni comparaciones con otros sistemas TTS.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF en f32 ocupa 1,7 GB, por lo que se necesita aproximadamente esa cantidad de memoria más el overhead de ejecución (estimación orientativa de 2 a 3 GB de VRAM en total).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes. En entornos de servidor, A100, H100 o L4 no aportan ventaja significativa por el tamaño reducido del modelo, salvo por concurrencia.
-- Cabe en GPU de consumo: sí, en modelos con 4 GB o más de VRAM; también puede ejecutarse en CPU con latencia mayor.
-- Opciones de despliegue: el formato GGUF es compatible con llama.cpp y con motores derivados como Ollama, si bien la pipeline es text-to-speech y no de generación de texto, por lo que el soporte depende del runtime concreto. No se documentan integraciones con vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles. La tasa de tramas de 12,5 por segundo es una propiedad del formato de salida, no una medida de rendimiento en tiempo real.
+- VRAM estimada para inferencia: el archivo GGUF en float32 ocupa 2,6 GB en disco; en memoria se requiere aproximadamente esa cifra más el estado de inferencia y los búferes de audio, por lo que un presupuesto de 4 a 6 GB de VRAM es razonable para el modelo en f32.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes. Para despliegue en servidor, A100 o H100 no son necesarias dado el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en tarjetas consumer con 6 GB o más de VRAM.
+- Opciones de despliegue: al distribuirse como GGUF, es compatible con llama.cpp y con runtimes que carguen GGUF; no se documenta soporte específico de vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles. La tasa de 12,5 tramas por segundo del códec define la cadencia de generación de audio, pero no se publican cifras de latencia extremo a extremo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia cualitativa, los sistemas TTS zero-shot multilingües habituales (por ejemplo, familias como XTTS o F5-TTS) suelen operar a 16-24 kHz y con tamaños de parámetros en el rango de cientos de millones, mientras que ZeroTTS-VI destaca por su salida a 48 kHz estéreo y su empaquetado GGUF autocontenido; no obstante, no se han verificado métricas comparativas.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. A modo de referencia estructural, se puede contrastar con otros sistemas de TTS zero-shot abiertos, aunque sin cifras de rendimiento verificadas:
+
+| Modelo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ZeroTTS (Vietnamese) | 213,4 M | 8192 tokens BPE + 10 vectores de voz | MIT (backbone) / Apache-2.0 (códec) | GGUF en Hugging Face |
+| Alternativas de TTS zero-shot | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al estar entrenado para vietnamita con code-switching a inglés, el rendimiento en otros idiomas no está garantizado.
-- Riesgo de alucinación: en TTS se manifiesta como pronunciaciones incorrectas, omisiones o repeticiones de texto; no se han publicado métricas de fidelidad (WER/CER) que permitan cuantificarlo.
-- Limitaciones de contexto o idioma: la entrada de texto está limitada a 8192 tokens BPE y el modelo solo cubre vietnamita (con inglés como código secundario); no hay soporte documentado para otros idiomas.
-- Restricciones de licencia: el backbone, el tokenizador y las voces son MIT, pero el códec es Apache-2.0; hay que cumplir ambas licencias al redistribuir, incluyendo avisos de copyright y la licencia Apache-2.0 para el decodificador del códec.
-- Solo se publica una cuantización f32: no hay versiones f16, q8 o q4, lo que incrementa el uso de memoria y el ancho de banda frente a alternativas cuantizadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el empaquetado GGUF es de un tercero (rootonchair) sobre los checkpoints originales de ZeroWeight AI; conviene verificar los hashes `zerotts.source.*` antes de usarlo en producción.
-- No se documentan métricas de calidad subjetiva (MOS) ni pruebas de robustez ante textos largos o con caracteres especiales.
+- El modelo está entrenado únicamente para vietnamita con cambio de código a inglés; no se garantiza calidad en otros idiomas.
+- No se documentan sesgos conocidos, pero al ser un modelo de voz entrenado con datos de hablantes concretos puede heredar sesgos de pronunciación, acento y prosodia de esos datos.
+- Riesgo de alucinación en TTS: el modelo puede generar audio plausible pero incorrecto en textos ambiguos, con números, siglas o nombres propios poco representados.
+- La ventana de 8192 tokens BPE limita la longitud de texto por petición; textos más largos deben trocearse y gestionar la continuidad de la voz.
+- Solo se ofrece cuantización float32 en el repositorio; no hay versiones cuantizadas a menor precisión que reduzcan el uso de memoria, lo que limita el despliegue en dispositivos muy restringidos.
+- La licencia es MIT para backbone, tokenizer y voces, y Apache-2.0 para el códec; es necesario cumplir ambas al redistribuir o usar comercialmente.
+- El repo tiene 181 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es escasa.
+- No se documentan métricas de calidad (MOS, WER, similitud de hablante) ni pruebas de latencia en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/rootonchair/zerotts-vi
-- Checkpoints originales del backbone, tokenizador y voces: https://huggingface.co/zeroweight-ai/ZeroTTS-GGUF
+- Checkpoints originales del backbone y tokenizer: https://huggingface.co/zeroweight-ai/ZeroTTS-GGUF
+- Checkpoints originales de voces: https://huggingface.co/zeroweight-ai/ZeroTTS
 - Códec MOSS-Audio-Tokenizer-Nano: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Boulifa-48M es un modelo de traducción secuencia a secuencia de 47,8 millones de parámetros desarrollado por el usuario agbalu, especializado en la estandarización ortográfica del cabilio (taqbaylit, código `kab`), una lengua bereber de Argelia. El modelo convierte texto cabilio informal —escrito con teclado francés, dígrafos galos (`gh`, `kh`, `ch`), sustituciones numéricas de estilo arabizi (`3`, `7`, `5`) y clíticos sin guion— en ortografía latina canónica del cabilio. Resuelve un problema real de normalización de texto en una lengua de bajos recursos, donde las tablas de búsqueda estáticas fallan por la ambigüedad contextual de las sustituciones.
+Boulifa-48M es un modelo de traducción (normalización ortográfica) de 47,8 millones de parámetros desarrollado por agbalu para el idioma cabilio (taqbaylit, código `kab`). Su tarea es convertir texto cabilio informal —escrito con teclado francés, dígrafos galos (`gh`, `kh`, `ch`), sustituciones numéricas tipo arabizi (`3`, `7`, `5`) y clíticos sin guion— a la ortografía latina canónica del cabilio. La ambigüedad contextual de estas sustituciones (por ejemplo, `3` puede corresponder a `ɛ` o a `ɣ` según el contexto morfológico) hace que la tarea requiera transducción de secuencias y no una simple tabla de búsqueda.
 
-La arquitectura es un Conv-Transformer a nivel de carácter (`BoulifaForSeq2SeqLM`), con 6 capas de codificador y 6 de decodificador, dimensión oculta de 512, feed-forward de 1.536 con SwiGLU, 8 cabezas de atención con RoPE y un vástago convolucional 1D depthwise-separable con kernels 3 y 5. El vocabulario es de 128 ranuras de carácter (96 activos) con embeddings de entrada y salida atados.
+El modelo se entrena desde cero con una arquitectura Conv-Transformer carácter a carácter y una ventana de generación de hasta 512 tokens. Sobre 1.000 pares de prueba del conjunto `agbalu/KabStandard`, alcanza un 97,39 % de precisión por carácter, un 2,61 % de tasa de error por carácter (CER) y un 85,70 % de coincidencia exacta por frase en decodificación greedy libre, lo que supone una reducción del 75 % del CER frente a no modificar la entrada.
 
-Su relevancia actual radica en que aborda la normalización como una tarea de transducción de secuencias en lugar de un mapeo estático, alcanzando un 97,39 % de precisión a nivel de carácter y un 85,70 % de coincidencia exacta de frase en decodificación greedy libre, lo que supone una reducción del 75 % en la tasa de error de carácter frente a no modificar la entrada. Es un componente de preprocesado útil para pipelines de NLP en cabilio, curación de corpus y recuperación semántica.
+Es relevante ahora porque el cabilio es un idioma de bajos recursos con una ortografía estandarizada reciente y una presencia digital muy ruidosa; disponer de un normalizador ligero y desplegable en local permite limpiar corpus, preparar datos de entrenamiento y mejorar pipelines de recuperación o modelado del lenguaje sin depender de servicios externos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Conv-Transformer a nivel de carácter (`BoulifaForSeq2SeqLM`), encoder-decoder |
-| Parámetros totales | 47.797.760 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `max_length=512` en generación) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | cabilio (`kab`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con `custom_code` y `trust_remote_code=True`) |
+| Arquitectura | Conv-Transformer secuencia a secuencia a nivel de carácter |
+| Parametros totales | 47.797.760 (47,8 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; la generación de ejemplo usa `max_length=512` |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Cabilio (`kab`) |
+| Licencia | agbalu-community-model-1.0 (uso no comercial gratuito; uso empresarial requiere acuerdo comercial) |
+| Formato de pesos | safetensors (repo de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder a nivel de carácter. El codificador y el decodificador constan de 6 capas cada uno, con dimensión oculta de 512, dimensión feed-forward de 1.536 con activación SwiGLU y 8 cabezas de atención de dimensión 64. La atención propia incorpora Rotary Position Embeddings (RoPE). Antes del transformer, un vástago convolucional 1D depthwise-separable con kernels de tamaño 3 y 5 captura patrones locales de caracteres, lo que resulta adecuado para una tarea donde las sustituciones dependen de contextos morfológicos cortos. El vocabulario tiene 128 ranuras de carácter, de las cuales 96 están activas, con embeddings de entrada y salida atados.
+Boulifa-48M es un modelo seq2seq con encoder y decoder basados en convoluciones y atención (Conv-Transformer) que opera a nivel de carácter, no de subpalabras. Esta decisión encaja con la naturaleza del problema: la normalización ortográfica exige reescrituras locales y precisas de grafemas y dígrafos, y un vocabulario de caracteres evita fragmentaciones arbitrarias de los símbolos especiales del cabilio (`ɣ`, `ḥ`, `ḍ`, `ṭ`, `ɛ`, `ṣ`, `ẓ`, `ṛ`).
 
-El entrenamiento se realizó desde cero para la tarea de estandarización ortográfica, con label smoothing (el valor exacto no está disponible en la información proporcionada). No se especifican en la documentación disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; se trata de un modelo supervisado de traducción, no de un modelo de lenguaje instruido. Los datos de evaluación proceden del split de test de `agbalu/KabStandard`, con 1.000 pares sembrados. La innovación principal es tratar la normalización como transducción de secuencias para resolver ambigüedades contextuales que una tabla de búsqueda no puede desambiguar.
+El modelo se entrena desde cero sobre el corpus `agbalu/KabStandard`, que empareja texto informal con su forma canónica. No se dispone de datos públicos sobre el número exacto de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste fino con RLHF o DPO. El autor declara una evaluación en modo autoregresivo libre (`num_beams=1`, sin teacher forcing) sobre 1.000 pares reservados, lo que indica que el modelo se ha validado en condiciones de generación reales y no solo con decodificación forzada.
 
 ## Capacidades
 
-- Estandarización ortográfica del cabilio: convierte dígrafos franceses en caracteres canónicos (`gh` → `ɣ`, `kh` → `x`, `ch` → `c`, `ou` → `u`).
-- Resolución de sustituciones arabizi: `7` → `ḥ`, `3` → `ɛ` o `ɣ` según contexto morfológico, `5` → `x`.
+- Normalización ortográfica de texto cabilio informal a ortografía latina canónica.
+- Resolución contextual de dígrafos franceses: `gh` → `ɣ`, `kh` → `x`, `ch` → `c`, `ou` → `u`.
+- Conversión de sustituciones arabizi: `7` → `ḥ`, `3` → `ɛ` o `ɣ` según contexto, `5` → `x`.
 - Recuperación de consonantes enfáticas: `dh` → `ḍ`, `th` → `ṭ`.
-- Reinserción de guiones en clíticos (`dyeffegh` → `d-yeffeɣ`) y expansión de contracciones preposicionales (`g taddart` → `deg taddart`).
-- Preservación de entradas ya canónicas sin alteraciones no deseadas.
-- Generación autoregresiva libre (sin teacher forcing) con decodificación greedy.
-- Modelo específico de una sola tarea y una sola lengua: no es un modelo conversacional, no soporta tool calling, agentes, visión ni audio.
+- Reintroducción de guiones en clíticos (`dyeffegh` → `d-yeffeɣ`) y expansión de contracciones preposicionales (`g taddart` → `deg taddart`).
+- Preservación de entradas ya canónicas sin alteraciones innecesarias (identidad controlada).
+- Generación de texto secuencia a secuencia carácter a carácter con hasta 512 tokens de salida.
+- No soporta tool calling, function calling, agentes, visión ni audio.
+- Capacidad multilingüe limitada al cabilio; el propio autor marca como fuera de alcance el procesamiento de otros idiomas y la traducción a lenguas no bereberes.
 
 ## Casos de uso
 
-- Normalización de entrada en pipelines de NLP: preprocesar texto cabilio de redes sociales o SMS antes de parsing, etiquetado morfológico o recuperación semántica, de modo que las herramientas posteriores reciban ortografía canónica y reduzcan su tasa de error.
-- Curación de corpus para investigación: estandarizar texto aportado por usuarios para preparar datos de entrenamiento de modelos mayores en cabilio, con una coincidencia exacta de frase del 85,70 % que reduce la revisión manual.
-- Limpieza de datos para modelos de lenguaje: aplicar el modelo como paso previo a la tokenización de corpus cabilio, evitando que variantes ortográficas informales fragmenten el vocabulario.
-- Búsqueda y recuperación de información: normalizar consultas y documentos antes de indexar, de forma que una búsqueda escrita en arabizi encuentre documentos en ortografía canónica.
-- Moderación y análisis de contenido: convertir comentarios informales a forma canónica para aplicar lexicones y clasificadores entrenados sobre texto estándar.
-- Herramientas de escritura y teclados: integración en editores o teclados para sugerir la forma canónica de una palabra mientras el usuario escribe con teclado francés.
-- Preparación de datos para traducción automática: normalizar el lado cabilio de corpus paralelos antes de entrenar sistemas de traducción, dado que el modelo no traduce a otras lenguas.
+- Normalización previa a modelado del lenguaje: limpiar texto de redes sociales y SMS en cabilio antes de entrenar o hacer inferencia con modelos de lenguaje, de modo que el vocabulario canónico sea consistente y se reduzca la fragmentación de tokens.
+- Curación de corpus para investigación: estandarizar contribuciones de usuarios en repositorios de texto cabilio para construir datasets de entrenamiento y evaluación con ortografía homogénea.
+- Búsqueda y recuperación semántica: aplicar el normalizador a las consultas y a los documentos indexados para que variantes informales (`achimi`, `acimi`) colapsen en la misma forma canónica y mejoren el recall.
+- Preprocesado en pipelines de traducción automática: usar Boulifa-48M como etapa previa a un traductor cabilio-francés o cabilio-árabe, evitando que el traductor tenga que aprender a lidiar con ruido ortográfico.
+- Moderación y análisis de contenido en plataformas comunitarias: normalizar comentarios antes de clasificadores de toxicidad o de detección de temas, con un modelo de 48 M desplegable en CPU.
+- Herramientas de escritura para la comunidad: integrar el modelo en un corrector o teclado que sugiera la forma canónica mientras el usuario escribe en cabilio informal.
+- Preparación de datos para anotación lingüística: convertir transcripciones informales a ortografía estándar antes de enviarlas a anotadores humanos, reduciendo variabilidad entre anotaciones.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor (no verificados) sobre 1.000 pares del split de test de `agbalu/KabStandard`, con decodificación greedy libre (`num_beams=1`):
 
-| Sistema | Precisión de carácter | CER | Coincidencia exacta de frase |
+| Sistema | Precisión por carácter | CER | Coincidencia exacta por frase |
 |---|---|---|---|
 | Boulifa-48M | 97,39 % | 2,61 % | 85,70 % |
-| Línea base identidad (entrada sin modificar) | 89,70 % | 10,30 % | no disponible |
+| Línea base de identidad (entrada sin modificar) | 89,70 % | 10,30 % | No disponible |
 
-El autor indica una reducción del 75 % en la tasa de error de carácter respecto a la línea base. Los errores residuales se concentran en el 14,30 % de frases sin coincidencia exacta.
+El autor señala una reducción del 75 % del CER respecto a la línea base. La coincidencia exacta del 85,70 % implica que los errores residuales de carácter (2,61 % de CER) se concentran en el 14,30 % restante de las frases.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (47,8 M de parámetros, aproximadamente 191 MB de pesos) y en torno a 100 MB en fp16; el repositorio completo ocupa 0,2 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100. Cabe holgadamente en GTX 1650, RTX 3060, RTX 4090 o incluso CPU.
-- Cabe en GPU consumer: sí, en cualquier modelo con al menos 1 GB de VRAM; la inferencia en CPU es viable para volúmenes moderados.
-- Opciones de despliegue: `transformers` con `AutoModelForSeq2SeqLM` y `trust_remote_code=True`; requiere el código personalizado del repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp32: en torno a 190 MB solo para pesos (47,8 M × 4 bytes), más activaciones; cabe holgadamente en cualquier GPU consumer.
+- En fp16/bf16: aproximadamente 96 MB de pesos, con margen amplio incluso en GPUs de gama baja.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en cualquier GPU consumer (RTX 3060, RTX 4090, etc.). Para lotes grandes, una A100 o H100 no aporta ventajas significativas dado el tamaño del modelo.
+- Cabe en GPU consumer y en equipos sin GPU; el repo ocupa 0,2 GB.
+- Opciones de despliegue: `transformers` con `AutoModelForSeq2SeqLM` y `trust_remote_code=True` (el modelo usa código personalizado, por lo que la integración con vLLM, llama.cpp u Ollama no está garantizada y no se documenta en la información disponible).
+- Latencia y throughput estimados: no disponibles. Por el tamaño (48 M) y la generación carácter a carácter con `max_length=512`, se espera una latencia baja en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de estandarización ortográfica para cabilio en la documentación proporcionada. La alternativa práctica documentada es la línea base identidad (no normalizar), frente a la cual Boulifa-48M reduce el CER del 10,30 % al 2,61 %.
+No se han identificado en la información disponible modelos comparables de normalización ortográfica para cabilio. Como referencia de categoría (modelos seq2seq pequeños para tareas de normalización en idiomas de bajos recursos), se puede considerar la familia NLLB-200 destilada o ByT5-small, pero no se dispone de datos de rendimiento de esos modelos sobre `agbalu/KabStandard` para establecer una comparación cuantitativa.
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|
-| Boulifa-48M | 47,8 M | no disponible | Estandarización ortográfica cabilio | Apache 2.0 |
-| Línea base identidad | 0 | no aplica | Sin normalización (CER 10,30 %) | no aplica |
-| Otros modelos de normalización para cabilio | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Boulifa-48M | 47,8 M | Hasta 512 en generación | Normalización ortográfica cabilio | agbalu-community-model-1.0 (no comercial gratuita) | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola tarea y una sola lengua: no traduce a otras lenguas ni procesa idiomas distintos del cabilio; su uso fuera de ese ámbito está declarado fuera de alcance.
-- Riesgo de alucinación limitado por la naturaleza de la tarea, pero pueden aparecer sustituciones erróneas en contextos morfológicos ambiguos (por ejemplo, `3` como `ɛ` o `ɣ`, o `th` como grupo enfático frente a `t` + `h`).
-- El 14,30 % de frases del test no alcanzan coincidencia exacta; en producción conviene prever revisión o umbrales de confianza.
-- Requiere `trust_remote_code=True` y código personalizado, lo que implica revisar el código del repositorio antes de desplegarlo en entornos sensibles.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente.
-- No se documentan sesgos específicos, aunque al ser un modelo entrenado sobre un corpus concreto puede reproducir las convenciones ortográficas de ese corpus y no otras variantes aceptadas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar los avisos de licencia y atribución.
-- No se especifican la longitud máxima de contexto ni el comportamiento con entradas muy largas; el ejemplo de uso fija `max_length=512`.
+- Sesgos conocidos: no se documentan sesgos específicos, pero al entrenarse sobre un corpus comunitario puede reflejar las convenciones ortográficas de sus contribuyentes y no cubrir variantes dialectales del cabilio.
+- Riesgo de alucinación: al ser un modelo carácter a carácter orientado a reescritura, el riesgo principal es la alteración de texto ya canónico o la normalización incorrecta de formas ambiguas; el autor indica que las entradas canónicas se preservan, pero no hay métricas específicas de falsos positivos sobre texto correcto.
+- Limitaciones de contexto e idioma: solo cabilio (`kab`); el procesamiento de otros idiomas y la traducción a lenguas no bereberes están explícitamente fuera de alcance. La longitud máxima de generación documentada es de 512 tokens.
+- Restricciones de licencia: la licencia agbalu-community-model-1.0 permite uso personal no comercial, educativo, de investigación y comunitario; el uso empresarial, servicios de pago, trabajo para clientes y salidas monetizadas requieren un acuerdo comercial independiente. Se aplican además los términos de las dependencias subyacentes.
+- Caveats para producción: el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar ese código antes de desplegarlo. Los resultados de benchmarks son declarados por el autor y no están verificados. No hay datos publicados sobre cuantización, latencia ni throughput, por lo que el dimensionamiento en producción debe medirse empíricamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agbalu/Boulifa-48M
-- Dataset de evaluación: https://huggingface.co/datasets/agbalu/KabStandard
-- Perfil del autor: https://huggingface.co/agbalu
+- Licencia del modelo: https://huggingface.co/agbalu/Boulifa-48M/resolve/main/LICENSE-MODEL
+- Dataset de evaluación y entrenamiento: `agbalu/KabStandard` (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- Contacto para acuerdos comerciales: abderahmane.ainouche.ai@gmail.com

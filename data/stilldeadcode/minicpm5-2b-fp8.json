@@ -9,7 +9,7 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "radiance",
   "languages": [
     "en",
     "zh"
@@ -26,7 +26,7 @@
     "en",
     "zh",
     "base_model:openbmb/MiniCPM5-2B",
-    "base_model:finetune:openbmb/MiniCPM5-2B",
+    "base_model:drafter:openbmb/MiniCPM5-2B",
     "license:apache-2.0",
     "region:us"
   ],

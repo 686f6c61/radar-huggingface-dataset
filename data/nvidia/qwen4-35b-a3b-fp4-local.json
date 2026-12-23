@@ -29,13 +29,13 @@
     "modelopt",
     "region:us"
   ],
-  "likes": 19,
-  "downloads_30d": 354,
-  "trending_score": 18,
+  "likes": 20,
+  "downloads_30d": 1193,
+  "trending_score": 19,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
-  "storage_bytes": 145359417471,
-  "storage_human": "145.4 GB",
+  "storage_bytes": 152377305826,
+  "storage_human": "152.4 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [

@@ -2,56 +2,57 @@
 
 ## Resumen
 
-GALA-8-NVFP4 es una edicion de contexto largo del modelo multimodal Inkling 2 Mini, desarrollada y publicada por INTERPRETIC AI sobre el checkpoint base de Thinking Machines. Mantiene la arquitectura MoE, el codificador de vision y los pesos de expertos en formato NVFP4/MXFP8 sin recuantizar, pero sustituye el mecanismo de KV cache de las capas de atencion completa por un esquema comprimido propietario. El resultado es una reduccion de 8x en memoria KV: 2,25 KiB por token frente a 18 KiB del modelo original con KV en FP8.
+GALA-8-NVFP4 es una edicion de contexto largo del modelo multimodal Inkling 2 Mini, desarrollada y publicada por INTERPRETIC AI sobre el checkpoint base de Thinking Machines Lab. Su principal aportacion es la modificacion del mecanismo de KV cache en las capas de atencion completa, que reduce el consumo de memoria de 18 KiB a 2,25 KiB por token (una reduccion de 8x) sin evictar, podar ni aplicar ventanas a los tokens. El resultado es que un contexto de 1.048.576 tokens requiere 2,25 GiB de KV cache en lugar de 18 GiB, lo que permite ejecutar el millon de tokens en una unica RTX 5090 o incluso en una RTX 3090 de 24 GB.
 
-La relevancia practica es que un contexto completo de 1.048.576 tokens ocupa 2,25 GiB de KV de atencion completa, lo que permite ejecutarlo en una unica RTX 3090 de 24 GB con 1,94 millones de tokens de capacidad en cache GPU, sin eviccion, pruning ni ventanas deslizantes. El prefill se mantiene en torno a 6.000 tokens/s hasta 983K tokens, frente a la degradacion del modelo original y su incapacidad para cargar 512K en esa GPU.
-
-El checkpoint incluye soporte de entrada de imagen, modelo borrador DSpark para decodificacion especulativa y una ventana de contexto de 1.048.576 tokens. Requiere parches propios de vLLM para su layout de KV; la variante GGUF con parche de llama.cpp esta disponible por separado para GPUs de 12 GB y 16 GB.
+El modelo es un MoE multimodal con entrada de imagen y texto, cuantizado en NVFP4 y MXFP8, que conserva los pesos expertos originales sin recuantizar. Incluye un modelo borrador DSpark para decodificacion especulativa y mantiene la precision del modelo original en las pruebas oficiales (GSM8K 96,74%, MMLU 79,00%, recuperacion needle 12/12 entre 250K y 1M tokens). Su relevancia actual reside en que habilita inferencia de contexto millonario en GPU de consumo con un throughput de prefill estable en torno a 15.000 tokens/s.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas de atencion completa y capas de ventana deslizante; KV cache comprimido en capas de atencion completa |
+| Arquitectura | MoE multimodal con atencion completa comprimida y capas de ventana deslizante (base: Inkling 2 Mini) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | NVFP4 y MXFP8 en pesos de expertos; KV cache comprimido a 2,25 KiB/token |
+| Tipos de cuantizacion | NVFP4 y MXFP8 para pesos expertos; KV cache comprimida a 2,25 KiB/token |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo principal 20,24 GB + `mtp.safetensors` 0,64 GB) |
+| Formato de pesos | safetensors (model-00001-of-00001.safetensors 20,24 GB; mtp.safetensors 0,64 GB) |
 
 ## Arquitectura y entrenamiento
 
-GALA-8-NVFP4 parte de Inkling-2-Mini de Thinking Machines, un modelo MoE multimodal con pipeline `image-text-to-text`. INTERPRETIC AI modifica unicamente el mecanismo de KV de las capas de atencion completa: el cache pasa de 18 KiB por token (Inkling 2 Mini con KV FP8) a 2,25 KiB por token, una reduccion de 8,0x. Las capas de ventana deslizante conservan su buffer fijo de 1.024 tokens, cuyo tamano no crece con el contexto. No se evicta, poda ni aplica ventana al resto de tokens: todos permanecen en cache.
+GALA-8 parte de Inkling 2 Mini, un modelo MoE multimodal, y sustituye el mecanismo de KV de las capas de atencion completa por una representacion comprimida de 2,25 KiB por token. Las capas de ventana deslizante mantienen su buffer fijo de 1.024 tokens, cuyo tamano no crece con el contexto. El checkpoint conserva los pesos expertos en su formato original NVFP4 / MXFP8 sin recuantizar, y anade un modelo borrador DSpark (mtp.safetensors) para decodificacion especulativa.
 
-Los pesos de expertos mantienen el formato NVFP4/MXFP8 original y no se han recuantizado. El checkpoint incluye el modelo de lenguaje, el codificador de vision y los pesos de atencion comprimida en un unico safetensors de 20,24 GB, mas un modelo borrador DSpark de 0,64 GB para decodificacion especulativa. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; esos datos no estan disponibles. La innovacion tecnica destacable es el esquema de compresion de KV que permite contexto de 1M en una GPU consumer de 24 GB con prefill estable.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion tecnica destacable es la compresion del KV cache de las capas de atencion completa, que multiplica por 8 la capacidad efectiva de contexto en GPU: en una RTX 3090 el cache pasa de 340.277 a 1.939.562 tokens, y en una RTX 5090 alcanza 1.747.493 tokens con DSpark activado.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multimodal (entrada de imagen y texto).
-- Procesamiento de contexto largo de hasta 1.048.576 tokens con recuperacion tipo needle verificada entre 250K y 1M tokens (12/12).
+- Generacion de texto y razonamiento multimodal (image-text-to-text).
+- Entrada de imagenes junto con texto en la misma conversacion.
+- Contexto largo real de hasta 1.048.576 tokens sin eviccion ni ventanas.
+- Recuperacion de informacion en contexto largo: 12/12 en pruebas needle entre 250K y 1M tokens.
 - Razonamiento matematico (GSM8K 96,74%) y conocimiento general (MMLU 79,00%).
-- Comprension multimodal evaluada en MMMU Pro (64,34%).
-- Decodificacion especulativa mediante el modelo borrador DSpark incluido en el repositorio.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni modo de razonamiento con etiquetas think.
-- Idiomas soportados: no disponible.
+- Razonamiento multimodal (MMMU Pro 64,34% en configuracion estandar de 10 opciones).
+- Decodificacion especulativa mediante el modelo borrador DSpark.
+- Conversacion multi-turno (tag conversational).
+- Compatibilidad con la API OpenAI a traves de vLLM con los parches de INTERPRETIC.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios y documentacion extensa: con 1M tokens de contexto y prefill estable a ~6.000 tokens/s, el modelo puede ingerir codebases completos o manuales tecnicos en una sola pasada sin chunking ni recuperacion externa, manteniendo todos los tokens en cache.
-- Revision de contratos y expedientes legales largos: la ventana de 1M tokens permite cargar conjuntos de documentos completos y hacer preguntas de recuperacion exacta, con needle retrieval verificado hasta 1M tokens.
-- Atencion al cliente con historial prolongado: conversaciones multi-turno con contexto de cientos de miles de tokens caben en una RTX 3090 (1,94M tokens de capacidad KV), lo que evita perder informacion de interacciones previas.
-- Procesamiento de imagenes con contexto textual asociado: el pipeline image-text-to-text permite combinar capturas, diagramas o documentos escaneados con texto largo en una misma peticion.
-- Generacion asistida en pipelines con decodificacion especulativa: el borrador DSpark acelera la generacion en despliegues vLLM con parches de INTERPRETIC, adecuado para entornos de inferencia de baja latencia en GPU unica.
-- Evaluacion e investigacion de mecanismos de KV comprimido: el checkpoint sirve como referencia reproducible para estudiar el equilibrio entre compresion de cache, velocidad de prefill y precision en tareas de contexto largo.
-- Despliegue en estaciones de trabajo con GPU consumer: al caber un contexto de 1M en 24 GB, es viable ejecutar tareas de contexto largo en hardware no de datacenter, incluida la variante GGUF en GPUs de 12 GB y 16 GB.
+- Analisis de repositorios y documentacion extensa: el modelo puede procesar prompts de hasta 1M tokens en una sola pasada, lo que permite cargar un codebase completo o cientos de documentos sin fragmentar ni perder contexto entre fragmentos.
+- Revision de contratos y expedientes legales: con 2,25 GiB de KV para 1M tokens, se puede mantener un expediente completo en memoria en una RTX 3090 y consultar detalles concretos mediante recuperacion needle, que el modelo resuelve 12/12.
+- Atencion al cliente con historial largo: la ventana de 1M tokens permite conservar conversaciones multi-turno de gran extension y documentacion de producto sin truncar, manteniendo coherencia entre turnos.
+- Procesamiento de imagenes con contexto textual masivo: al ser image-text-to-text, admite flujos donde se combinan capturas, diagramas o paginas escaneadas con un gran corpus de texto de referencia en la misma peticion.
+- Analisis de series temporales o logs de sistema: el prefill estable a ~15.000 tokens/s hasta 1M permite ingerir logs extensos en decenas de segundos (70,8 s para 1M tokens en RTX 5090) y responder preguntas sobre ellos.
+- Despliegue en estaciones de trabajo con GPU de consumo: con una RTX 3090 de 24 GB se puede servir un contexto de 983K tokens con prefill de 5.885 tokens/s, habilitando asistentes locales sobre corpus privados sin salida a la nube.
+- Evaluacion de modelos y benchmarking interno: el checkpoint sirve como referencia de contexto largo para comparar tecnicas de compresion de KV frente al modelo original con el mismo protocolo (temperature=1.0, top_p=0.95, DSpark on).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con el mismo protocolo para ambos modelos (`temperature=1.0`, `top_p=0.95`, DSpark activado):
+Resultados de precision en conjuntos de prueba oficiales completos, mismo protocolo para ambos modelos (temperature=1.0, top_p=0.95, DSpark activado):
 
-| Benchmark | N | Inkling 2 Mini | GALA-8-NVFP4 |
+| Benchmark | N | Inkling 2 Mini | GALA-8 |
 |---|---:|---:|---:|
 | GSM8K | 1.319 | 96,44% | 96,74% |
 | MMLU (500 muestras) | 500 | 78,40% | 79,00% |
@@ -59,47 +60,55 @@ Resultados publicados en la model card, con el mismo protocolo para ambos modelo
 | MMMU Pro (estandar, 10 opciones) | 1.730 | 65,72% | 64,34% |
 | Needle retrieval, 250K-1M tokens | 12 | 12/12 | 12/12 |
 
-Rendimiento de prefill en una RTX 3090 (24 GB) con vLLM:
+Rendimiento de prefill en una RTX 5090 (32 GB), vLLM, peticion unica sin tokens en cache:
 
-| Longitud de prompt | Inkling 2 Mini | GALA-8-NVFP4 | Aceleracion |
-|---|---:|---:|---:|
-| 128K | 28,5 s (4.596 tok/s) | 20,4 s (6.420 tok/s) | 1,40x |
-| 256K | 79,3 s (3.306 tok/s) | 41,6 s (6.310 tok/s) | 1,91x |
-| 512K | no cabe | 85,5 s (6.129 tok/s) | - |
-| 983K | no cabe | 167,0 s (5.885 tok/s) | - |
+| Longitud de prompt | Inkling 2 Mini | GALA-8 |
+|---|---:|---:|
+| 4K | 17.089 tok/s | 19.019 tok/s (0,22 s) |
+| 32K | 14.516 tok/s | 17.992 tok/s (1,8 s) |
+| 128K | 8.396 tok/s | 16.786 tok/s (7,8 s) |
+| 512K | no cabe | 15.947 tok/s (32,9 s) |
+| 1M | no cabe | 14.824 tok/s (70,8 s) |
 
-Capacidad de KV en una RTX 3090: 340.277 tokens para Inkling 2 Mini frente a 1.939.562 tokens para GALA-8-NVFP4; contexto maximo que cabe, unos 340K frente a 1.048.576 tokens.
+Rendimiento de prefill en una RTX 3090 (24 GB):
+
+| Longitud de prompt | Inkling 2 Mini | GALA-8 |
+|---|---:|---:|
+| 32K | 6.512 tok/s | 5.332 tok/s (6,1 s) |
+| 128K | 4.596 tok/s | 6.420 tok/s (20,4 s) |
+| 256K | 3.306 tok/s | 6.310 tok/s (41,6 s) |
+| 512K | no cabe | 6.129 tok/s (85,5 s) |
+| 983K | no cabe | 5.885 tok/s (167,0 s) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 20,9 GB (20,24 GB de safetensors principal + 0,64 GB del borrador DSpark). En una RTX 3090 de 24 GB el checkpoint completo con contexto de 1M cabe, segun los datos de la model card.
-- GPU recomendadas: RTX 3090 (24 GB) es la GPU de referencia en las mediciones publicadas; no se aportan datos para A100, H100 ni otras GPUs de datacenter.
-- GPU consumer: si, en RTX 3090 de 24 GB con vLLM parcheado. La variante GALA-8-GGUF esta pensada para GPUs de 12 GB y 16 GB con llama.cpp parcheado.
-- Opciones de despliegue: vLLM con los parches de INTERPRETIC AI para el layout de KV (obligatorio; vLLM estandar no carga el checkpoint). llama.cpp y MLX estandar no son compatibles con este checkpoint; para llama.cpp debe usarse GALA-8-GGUF con su parche.
-- Latencia y throughput: prefill de ~6.000 tokens/s en RTX 3090 con vLLM, estable entre 128K y 983K tokens (6.420, 6.310, 6.129 y 5.885 tokens/s respectivamente). No se publican cifras de decodificacion.
+- VRAM para pesos: el repositorio ocupa 20,9 GB (20,24 GB el modelo principal y 0,64 GB el borrador DSpark).
+- VRAM para KV cache: 2,25 KiB por token; 2,25 GiB para 1M tokens, 0,28 GiB para 128K tokens.
+- GPU recomendadas: NVIDIA RTX 5090 (32 GB) para contexto completo de 1M tokens con DSpark; NVIDIA RTX 3090 (24 GB) para hasta 1.048.576 tokens con cache de 1.939.562 tokens.
+- GPU de 12 GB / 16 GB: requieren la variante GALA-8-GGUF con el parche de llama.cpp de INTERPRETIC.
+- Despliegue: exclusivamente vLLM v0.35.0 con los parches de INTERPRETIC (github.com/INTERPRETIC/gala-8-vllm). vLLM estandar, llama.cpp y MLX no pueden cargar este checkpoint.
+- Throughput estimado: ~15.000 tokens/s de prefill en RTX 5090 hasta 1M tokens; ~6.000 tokens/s en RTX 3090 entre 128K y 983K tokens. En nueve prompts de 1.048.575 tokens consecutivos el rendimiento se mantiene entre 14.954 y 14.981 tokens/s.
+- Latencia de primer token: 70,8 s para un prompt de 1M tokens en RTX 5090; 167,0 s para 983K en RTX 3090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Contexto | KV por token (atencion completa) | Licencia | Formato / despliegue |
-|---|---|---|---|---|
-| Inkling 2 Mini (FP8 KV) | 1M nominal, ~340K en RTX 3090 | 18 KiB | Apache 2.0 | safetensors, vLLM estandar |
-| GALA-6-NVFP4 | 1M | 2,75 KiB | Apache 2.0 | safetensors, vLLM parcheado |
-| GALA-8-NVFP4 | 1.048.576 | 2,25 KiB | Apache 2.0 | safetensors, vLLM parcheado |
-| GALA-8-GGUF | no disponible | no disponible | Apache 2.0 | GGUF, llama.cpp parcheado |
-
-Frente a Inkling 2 Mini, GALA-8 reduce el KV 8,0x, multiplica por 5,7 la capacidad de tokens en cache en una RTX 3090 y mantiene o mejora la precision en GSM8K, MMLU y CTI-MCQ, con una ligera bajada en MMMU Pro (64,34% frente a 65,72%). Frente a GALA-6, la reduccion de KV pasa de 6,55x a 8,0x. No se dispone de datos de parametros totales ni activos para comparar tamanos.
+| Modelo | Parametros | Contexto | KV por token | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GALA-8-NVFP4 | no disponible (MoE) | 1.048.576 | 2,25 KiB | Apache 2.0 | Hugging Face, vLLM parcheado |
+| Inkling 2 Mini (FP8 KV) | no disponible (MoE) | 262.144 en RTX 5090; ~340K en RTX 3090 | 18 KiB | Apache 2.0 | Hugging Face, vLLM estandar |
+| GALA-6 | no disponible (MoE) | no disponible | 2,75 KiB | Apache 2.0 | Hugging Face |
+| GALA-8-GGUF | no disponible (MoE) | no disponible | no disponible | Apache 2.0 | Hugging Face, llama.cpp parcheado |
 
 ## Limitaciones y advertencias
 
-- Requiere parches propios de vLLM para el layout de KV; vLLM estandar, llama.cpp y MLX no pueden cargar este checkpoint. Los parches de vLLM se anuncian en github.com/INTERPRETIC, pero la model card indica que se publicaran, sin confirmar disponibilidad actual.
-- La variante GGUF con parche de llama.cpp es la via indicada para ejecutar hoy en 12 GB o 16 GB.
-- Ligera perdida de precision en MMMU Pro respecto al modelo base (64,34% frente a 65,72%).
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como modelo generativo de contexto largo, conviene validar respuestas en tareas de recuperacion.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingue.
-- Sesgos conocidos no documentados en la model card.
-- Licencia Apache 2.0, pero sujeta a la politica de uso aceptable de Thinking Machines Lab enlazada en la model card.
-- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
-- Sin datos publicados de latencia de decodificacion ni de throughput de generacion.
+- Requiere parches especificos de vLLM de INTERPRETIC; no funciona con vLLM estandar, llama.cpp ni MLX. El despliegue en produccion depende de mantener esos parches y la version vLLM v0.35.0.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el modelo conserva el comportamiento del base Inkling 2 Mini.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingue sin verificacion.
+- Sesgos conocidos no documentados en la informacion proporcionada.
+- Licencia Apache 2.0, pero sujeta a la politica de uso aceptable de Thinking Machines Lab, que puede imponer restricciones adicionales al uso comercial.
+- La cuantizacion NVFP4/MXFP8 puede degradar ligeramente tareas de percepcion multimodal: MMMU Pro baja de 65,72% a 64,34%.
+- El contexto de 1M tokens exige planificacion de memoria: aunque el KV comprimido es de 2,25 GiB, los pesos ocupan ~20,9 GB, por lo que en GPU de 24 GB el margen es ajustado.
+- No se dispone de datos sobre tool calling, agentes o soporte de function calling; no asumir su disponibilidad en produccion.
 
 ## Enlaces
 
@@ -107,7 +116,7 @@ Frente a Inkling 2 Mini, GALA-8 reduce el KV 8,0x, multiplica por 5,7 la capacid
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Variante GGUF: https://huggingface.co/InterpreticAI/GALA-8-GGUF
 - Edicion anterior GALA-6: https://huggingface.co/InterpreticAI/GALA-6-NVFP4
-- Repositorio de parches vLLM: https://github.com/INTERPRETIC
-- Parche llama.cpp para GALA-8: https://github.com/INTERPRETIC/gala-8-llama.cpp
-- Politica de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Sitio de INTERPRETIC AI: https://interpretic.ai
+- Parches vLLM: https://github.com/INTERPRETIC/gala-8-vllm
+- Parches llama.cpp: https://github.com/INTERPRETIC/gala-8-llama.cpp
+- Mediciones de referencia RTX 5090: https://github.com/mxfp0/Inkling-2-Mini-RTX-5090
+- Politica de uso aceptable: https://thinkingmachines.ai/model-acceptable-

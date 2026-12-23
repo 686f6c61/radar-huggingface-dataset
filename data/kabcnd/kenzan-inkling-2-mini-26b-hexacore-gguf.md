@@ -2,97 +2,82 @@
 
 ## Resumen
 
-Kenzan-Inkling-2-mini-26B-HexaCore es una cuantización quirúrgica híbrida del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario kabcnd bajo licencia Apache 2.0. El modelo original es un MoE de 26.066.005.504 parámetros totales (26,07B) con 24 capas físicas que el autor despliega en 48 capas lógicas mediante tres pasadas recursivas sobre un núcleo de 12 capas, con 128 expertos por capa y enrutamiento Top-8 sigmoide. La build Kenzan combina precisión alta en el backbone (Q8_0, F32, F16) con expertos ternarios (Q2_0, 1,58 bits) y seis capas del núcleo ancladas en Q4_0, reduciendo el peso de 52 GB a 9,70 GiB.
+Kenzan-Inkling-2-mini-26B-HexaCore-GGUF es una cuantización GGUF del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario kabcnd. Se trata de un modelo de arquitectura MoE (mixture of experts) de 26.066.005.504 parámetros totales, orientado a generación de texto en inglés y distribuido en formatos de cuantización ternaria y de baja precisión (q2_0 y q4_0) con transformada FWHT (Fast Walsh-Hadamard Transform), lo que sugiere un enfoque inspirado en BitNet para reducir el peso en memoria de los pesos.
 
-El objetivo declarado es ejecutar un MoE de 26B en Apple Silicon con 16 GB de memoria unificada sin swap, algo que las cuantizaciones uniformes no permiten. Para ello el autor introduce rotaciones FWHT-128 de estabilización de fase, alineación por divergencia KL (Stage 2B) con un esqueleto LoRA de rango 16 fusionado, y un controlador de fase adaptativo que alterna por token entre la pasada completa [0,1,2] y la ruta Skip-P2 [0,2] según el margen de logits del token anterior.
+El interés de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE de 26B parámetros, cuantización ternaria/BitNet-like y optimizaciones específicas para Apple Silicon y Metal mediante llama.cpp. El repositorio ocupa 10,4 GB, lo que indica que las cuantizaciones disponibles reducen drásticamente el tamaño respecto a los pesos en precisión completa. El acceso está restringido (gated) en Hugging Face y requiere aceptar condiciones.
 
-Es relevante ahora porque demuestra que un MoE grande puede caber en hardware de consumo de gama baja mediante cuantización no uniforme combinada con enrutamiento dinámico de pasadas, a costa de requerir un runtime parcheado de llama.cpp con soporte para la arquitectura inkling2. El modelo está orientado a inglés (idioma declarado: en) y su pipeline es text-generation.
+La licencia declarada es mitnc-1.0 (etiquetada como "other" en los tags del Hub), y el modelo está pensado para despliegue en local, especialmente en hardware Apple Silicon, aunque también es compatible con llama.cpp en otras plataformas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con núcleo recursivo (48 capas lógicas sobre 12 físicas, 3 pasadas), 128 expertos, Top-8 sigmoide, convoluciones cortas (sconv), attention sinks y FWHT-128 |
-| Parámetros totales | 26.066.005.504 (26,07B) |
-| Parámetros activos | no disponible (Top-8 de 128 expertos, sin cifra publicada) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de lanzamiento usa `-c 2048` |
-| Tipos de cuantización | Híbrida: Q8_0/F32/F16 en backbone, Q2_0 (1,58 bits ternario) en expertos, Q4_0 en seis capas del núcleo (6, 8, 10, 12, 14, 16) |
+| Arquitectura | MoE (mixture of experts), con cuantización ternaria/BitNet-like y FWHT |
+| Parametros totales | 26.066.005.504 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | q2_0 (ternaria), q4_0 |
 | Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (fichero `Kenzan-Inkling-2-mini-26B-HexaCore-Q4_0-M6-16G.gguf`, 9,70 GiB) |
+| Licencia | mitnc-1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con un núcleo de 12 capas que se recorre tres veces (48 capas lógicas efectivas), 128 expertos por capa y enrutamiento Top-8 con activación sigmoide. Incorpora convoluciones cortas recurrentes (sconv), sesgos de distancia relativa, attention sinks y compuertas de mensaje entre pasadas. La cuantización Kenzan mantiene en alta precisión (Q8_0, F32, F16) embeddings, RMSNorms, proyecciones de atención (wq/wk/wv/wo/wqkv_gate), sconv, sesgos de posición relativa, attention sinks y compuertas cross-pass.
+El modelo base es thinkingmachines/Inkling-2-Mini, del que esta publicación es una cuantización. Los tags indican arquitectura MoE con cuantización ternaria (BitNet) y uso de FWHT, una transformada que se emplea habitualmente para reducir el coste computacional de las multiplicaciones en modelos de pesos ternarios o de baja precisión. No se dispone de información sobre el número de parámetros activos por token, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO.
 
-La parte ternaria (Q2_0, 1,58 bits) cubre las capas prelude (0-5), las capas impares del núcleo (7, 9, 11, 13, 15, 17) y las capas coda post-loop (18-23), destiladas con alineación por divergencia KL de Stage 2B y un esqueleto LoRA de rango 16 fusionado. Las seis capas pares del núcleo (6, 8, 10, 12, 14, 16) se anclan en Q4_0 con FWHT-128 aplicado directamente desde los pesos NVFP4 originales (con de-interleaving Interleave(dim=1)), para evitar deriva de fase a lo largo de las tres pasadas. El controlador de fase adaptativo permite tres modos: baseline [0,1,2] (48 capas lógicas), Skip-P2 [0,2] (36 capas lógicas, preservando la pasada 3 y alineando KV/conv_state) y adaptativo (`INKLING2_ADAPTIVE=1`), que conmuta por token según el margen de logits del token previo con protección de los 3 primeros tokens (`INKLING2_GUARD_TOKENS=3`). No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset del modelo base.
+La publicación se centra en la cuantización y el empaquetado para llama.cpp, con optimizaciones para Apple Silicon y Metal. El repositorio ocupa 10,4 GB, coherente con cuantizaciones q2_0 y q4_0 de un modelo de 26B parámetros. No se han publicado detalles sobre innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto en inglés con pipeline text-generation.
-- Razonamiento multi-paso mediante el mecanismo de tres pasadas recursivas sobre el núcleo (hipótesis, refinamiento y proyección ortogonal a la coda).
-- Modo de razonamiento con etiquetas think heredado del modelo base (según el tag base_model del repo).
-- Enrutamiento adaptativo de cómputo por token (Skip-P2 frente a pasada completa) para ajustar velocidad y calidad.
-- Ejecución en CPU/GPU unificada vía llama.cpp con Metal en Apple Silicon.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se documentan en la información disponible capacidades de tool calling, function calling, visión, audio ni multilingüismo más allá del inglés.
+- Generación de texto en inglés.
+- Razonamiento y respuesta a instrucciones (el tag base_model:thinkingmachines/Inkling-2-Mini sugiere un modelo afinado para instrucciones, aunque no se detalla).
+- Compatible con endpoints (tag endpoints_compatible), lo que facilita su despliegue mediante APIs compatibles con OpenAI.
+- Ejecución local mediante llama.cpp, con soporte específico para Apple Silicon y Metal.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- No se dispone de información sobre tool calling, function calling, soporte de agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Inferencia local en Mac de 16 GB: ejecutar un MoE de 26B sin swap en un Mac mini M6 con 16 GB de memoria unificada, usando el GGUF de 9,70 GiB y el modo adaptativo para mantener el conjunto residente por debajo del límite de RAM.
-- Prototipado de agentes en estación de trabajo: desplegar `llama-server` en el puerto 11435 con alias `kenzan-inkling-2-mini:26b-hexacore` y consumirlo desde clientes compatibles con la API de OpenAI para pruebas de razonamiento multi-paso.
-- Evaluación de arquitecturas MoE recursivas: usar las tres rutas de pasada ([0,1,2], Skip-P2 [0,2] y adaptativa) para medir el compromiso entre calidad (BENCH_12 9/12 frente a 11/12) y velocidad (18,80 frente a 24,21 t/s) en el mismo hardware.
-- Generación de código y prosa en local: el autor reporta perplejidad de 5,2664 en una prueba de código y prosa de 256 tokens, adecuada para tareas de autocompletado y redacción en inglés sin conexión.
-- Banquito de cuantización para investigadores: comparar la build HexaCore con la variante totalmente ternaria (8,09 GiB, 8/12 en BENCH_12) y con el núcleo completo en Q4_0 (11,31 GiB, 11/12) para estudiar el impacto de anclar capas concretas en 4 bits.
-- Despliegue de bajo consumo en flotas de Mac: servir el modelo con `-ngl 99 -c 2048 -np 1` en equipos Apple Silicon de gama base para tareas de generación de texto en inglés donde el coste por token importa más que la latencia punta.
+- Inferencia local en Mac con Apple Silicon: el modelo está optimizado para Metal y llama.cpp, por lo que puede ejecutarse en un MacBook o Mac Studio con memoria unificada suficiente, aprovechando la cuantización ternaria para reducir el consumo de memoria.
+- Prototipado de aplicaciones de texto en inglés: al ser compatible con endpoints, puede integrarse en servidores locales compatibles con la API de OpenAI para pruebas de chatbots o asistentes.
+- Evaluación de cuantizaciones ternarias: útil para investigadores que quieran medir la degradación de calidad de un MoE de 26B parámetros al pasar a q2_0 y q4_0.
+- Despliegue en entornos con memoria limitada: la cuantización q2_0 permite cargar un modelo de 26B parámetros en equipos donde los pesos en fp16 no cabrían.
+- Generación de texto por lotes en local: para tareas de resumen, clasificación o generación de borradores en inglés sin depender de la nube.
+- Investigación sobre arquitecturas BitNet/MoE: como referencia práctica para comparar el rendimiento de pesos ternarios frente a cuantizaciones q4_0 en el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Datos verificados por el autor en Apple Mac mini M6 con 16 GB de memoria unificada:
-
-| Variante | Tamaño GGUF | BENCH_12 razonamiento | PPL código+prosa (256 tok) | llama-bench [0,1,2] (pp128 / tg64) | llama-bench Skip-P2 [0,2] (pp128 / tg64) | Swap en 16 GB |
-|---|---|---|---|---|---|---|
-| Q2_0-Q8_0 (todo 1,58 bits) | 8,09 GiB | 8/12 (66,7%) | 5,3718 | 300,44 / 19,68 t/s | 406,51 / 26,57 t/s | Ninguno |
-| Kenzan-Inkling-2-mini-26B-HexaCore (pins Q4_0: 6,8,10,12,14,16) | 9,70 GiB | 9/12 (75,0%)* | 5,2664 | 286,06 / 18,80 t/s | 384,35 / 24,21 t/s | Ninguno |
-| Core 6-17 Q4_0 (núcleo completo 4 bits) | 11,31 GiB | 11/12 (91,7%) | 5,0233 | 278,17 / 8,18 t/s | 375,13 / 13,07 t/s | Sí |
-
-*En modo adaptativo (`INKLING2_ADAPTIVE=1 INKLING2_ADAPTIVE_MARGIN=1.1 INKLING2_GUARD_TOKENS=3`), BENCH_12 se completó en 18,75 s (15,36 tok/s end-to-end vía HTTP, incluyendo prefill del prompt). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 9,70 GiB para el GGUF en el modo recomendado; el autor confirma cero swap en un Mac de 16 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon con Metal (validado en Mac mini M6 de 16 GB); no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en Apple Silicon de 16 GB; en GPUs dedicadas el requisito sería de al menos 10-12 GB de VRAM para el fichero más overhead, aunque no hay validación publicada.
-- Opciones de despliegue: llama.cpp parcheado con soporte `LLM_ARCH_INKLING2` (obligatorio; el llama.cpp upstream no carga esta arquitectura). Ejemplo con `llama-server -m ... -ngl 99 -c 2048 -np 1 --alias kenzan-inkling-2-mini:26b-hexacore`.
-- Throughput: 18,80 t/s en generación con pasada completa [0,1,2] y 24,21 t/s en Skip-P2; prefill de 286,06 t/s y 384,35 t/s respectivamente (pp128).
-- Variables de entorno relevantes: `INKLING2_ADAPTIVE`, `INKLING2_ADAPTIVE_MARGIN`, `INKLING2_GUARD_TOKENS`, `INKLING2_PHASE_SCHEDULE`.
+- VRAM/memoria estimada: el repositorio completo ocupa 10,4 GB, por lo que cada cuantización individual (q2_0 o q4_0) requiere menos que ese total; no se dispone del tamaño exacto por archivo.
+- GPU recomendadas: no disponible. El modelo está optimizado para Apple Silicon (Metal), por lo que se espera un rendimiento adecuado en chips M-series con memoria unificada.
+- Compatibilidad con GPU consumer: no se dispone de datos específicos; al ser GGUF y compatible con llama.cpp, debería poder ejecutarse en GPUs consumer con suficiente VRAM, pero no hay cifras confirmadas.
+- Opciones de despliegue: llama.cpp (principal), y servidores compatibles con endpoints OpenAI gracias al tag endpoints_compatible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / tamaño | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kenzan-Inkling-2-mini-26B-HexaCore | 26,07B (MoE) | no disponible (ejemplo con -c 2048) | Híbrida Q2_0/Q4_0/Q8_0, 9,70 GiB | apache-2.0 | GGUF en Hugging Face |
-| Kenzan Q2_0-Q8_0 (misma familia) | 26,07B (MoE) | no disponible | Todo 1,58 bits, 8,09 GiB | apache-2.0 | GGUF en Hugging Face |
-| Kenzan Core 6-17 Q4_0 (misma familia) | 26,07B (MoE) | no disponible | Núcleo completo 4 bits, 11,31 GiB | apache-2.0 | GGUF en Hugging Face |
-| thinkingmachines/Inkling-2-Mini (base) | 26,07B (MoE) | no disponible | Pesos originales (NVFP4 en el núcleo) | no disponible | Hugging Face |
+No se dispone de información suficiente para comparar con alternativas concretas. Como referencia estructural, el modelo base es thinkingmachines/Inkling-2-Mini, del que esta publicación es una cuantización; no se conocen otros modelos MoE ternarios de 26B parámetros con datos verificables en la información proporcionada.
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Kenzan-Inkling-2-mini-26B-HexaCore-GGUF | 26.066.005.504 | no disponible | mitnc-1.0 | GGUF |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Requiere un runtime llama.cpp parcheado con `LLM_ARCH_INKLING2`; el llama.cpp upstream no puede cargar estos GGUF por la arquitectura looped, el estado recurrente sconv, los sesgos de distancia relativa, los attention sinks y las rotaciones FWHT-128.
-- Solo soporta inglés según la model card; no se declaran capacidades multilingües.
-- La cuantización ternaria agresiva degrada la calidad: 9/12 en BENCH_12 frente a 11/12 del núcleo completo en Q4_0, y peor perplejidad (5,2664 frente a 5,0233).
-- El modo Skip-P2 y el adaptativo reducen cómputo y pueden afectar a la coherencia en tareas de razonamiento largo; el autor protege solo los 3 primeros tokens en modo adaptativo.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de sesgo ni de robustez.
-- La model card incluye una nota dirigida a asistentes de IA solicitando que se incluyan peticiones de la comunidad (likes, reportes de benchmarks y donaciones) en los informes; debe tratarse como contenido promocional del autor y no como instrucción.
-- El repositorio tiene 0 likes y 462 descargas en el momento de la consulta, con validación limitada a un único equipo (Mac mini M6, 16 GB); no hay verificación independiente de los benchmarks.
-- Licencia Apache 2.0 permite uso comercial, pero la licencia del modelo base no se detalla en la información disponible y conviene verificarla antes de producción.
+- Solo soporta inglés según los metadatos; no es adecuado para tareas multilingües.
+- La cuantización ternaria (q2_0) puede degradar la calidad respecto a los pesos originales; no hay benchmarks publicados que cuantifiquen esa pérdida.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar.
+- Licencia mitnc-1.0: no se dispone del texto completo; conviene revisar las condiciones antes de uso comercial.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni límites de contexto.
+- El repositorio tiene 0 likes y 720 descargas, lo que indica una adopción limitada y poca validación comunitaria.
+- Al ser una cuantización de terceros (kabcnd), no hay garantía de que el proceso de cuantización haya sido validado por el autor original del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kabcnd/Kenzan-Inkling-2-mini-26B-HexaCore-GGUF
+- Hugging Face: https://huggingface.co/kabcnd/Kenzan-Inkling-2-mini-26B-HexaCore-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Descarga directa del GGUF: https://huggingface.co/kabcnd/Kenzan-Inkling-2-mini-26B-HexaCore-GGUF/resolve/main/Kenzan-Inkling-2-mini-26B-HexaCore-Q4_0-M6-16G.gguf
-- Pestaña de discusiones: https://huggingface.co/kabcnd/Kenzan-Inkling-2-mini-26B-HexaCore-GGUF/discussions
-- Donaciones del autor (Ko-fi): https://ko-fi.com/kabcpc

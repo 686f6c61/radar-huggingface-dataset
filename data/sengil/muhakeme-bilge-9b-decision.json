@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 39,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",
@@ -67,5 +67,11 @@
       "value": 0.1085
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "知乎 - 有问题，就会有答案",
+      "url": "https://www.zhihu.com/question/39821488",
+      "snippet": "Akinator猜人游戏的算法基于决策树，是数据挖掘中经典的Decision Tree算法应用。"
+    }
+  ]
 }

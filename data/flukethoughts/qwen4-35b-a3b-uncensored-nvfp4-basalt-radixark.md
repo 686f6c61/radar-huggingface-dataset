@@ -2,113 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt-RadixArk es un empaquetado en formato Basalt del modelo Qwen4-35B-A3B en su variante "uncensored" (abliterated), cuantizada en NVFP4 y publicada por el usuario flukethoughts. Se construye a partir del checkpoint Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4, que a su vez deriva de RadixArk/Qwen4-35B-A3B-NVFP4, y le añade un drafter DFlash2 de RadixArk para decodificación especulativa. El objetivo declarado del autor es ofrecer un paquete listo para ejecutar en una única DGX Spark (GB10, 128 GB de memoria unificada) con contexto de 1M tokens y unos 100 tok/s por petición.
+Qwen4-35B-A3B-Uncensored-NVFP4-Basalt-RadixArk es un paquete de inferencia en formato Basalt derivado de `Vladimirs6377383/Qwen4-35B-A3B-Uncensored-NVFP4`, que a su vez es la compilación NVFP4 de RadixArk del modelo Qwen4-35B-A3B con la edición de desinhibición ("uncensoring") de OpenUncensored. El modelo subyacente es un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, empaquetado en precisión NVFP4 para ejecución en hardware Blackwell (DGX Spark, GB10, RTX PRO 6000).
 
-El modelo es un Mixture-of-Experts (MoE) de 35B parámetros totales con 3B activos por token, según la nomenclatura del nombre. La motivación principal del pack es corregir un problema observado en el pack Basalt oficial de Le-Labs: en pruebas de tool calling, aquel seleccionaba herramientas incorrectas (por ejemplo, invocar `get_weather` cuando se pedía leer un fichero). Este pack reporta 42/42 aciertos en la misma prueba de 42 rondas con muestreo por defecto, frente a 31/42 del pack oficial.
-
-La relevancia actual es doble: por un lado, demuestra una vía práctica de servir un MoE de 35B cuantizado en NVFP4 con contexto de un millón de tokens en hardware de escritorio con memoria unificada; por otro, documenta de forma inusualmente transparente qué se midió y qué no, incluyendo la imposibilidad de aislar la causa exacta de la mejora en tool calling.
+El autor, flukethoughts, convierte el checkpoint a un archivo de modelo Basalt mediante el conversor propio de esa librería y le adjunta el drafter DFlash2 de RadixArk para decodificación especulativa. El interés práctico es que permite ejecutar un MoE de 35B con contexto de 1 millón de tokens en una única DGX Spark a unos 100 tok/s por petición, y a unos 420 tok/s en una RTX PRO 6000 alquilada. Es un artefacto experimental compartido "tal cual" (as-is), con métricas de calidad y de comportamiento medidas por el autor, no un lanzamiento oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture-of-Experts) con atención, GDN, QSA, shared experts y hyper-connections; incluye torre de visión y capa de borrador MTP |
-| Parametros totales | 35B (según nomenclatura del modelo) |
-| Parametros activos | 3B (según nomenclatura del modelo) |
-| Longitud de contexto | 1.048.576 tokens (1M), configurado con `--max-context 1048576` |
-| Tipos de cuantizacion | NVFP4 en expertos enrutados; int8 por fila (`dense_i8`) en atención, GDN, QSA y proyecciones de shared experts; int8 en cabeza de salida (`head_i8`); FP8 E4M3 en hyper-connections (`hc_fp8`); Q8_0 en tabla de embeddings n-gram y en token embedding |
+| Arquitectura | Transformer de mezcla de expertos (MoE), derivado de Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) por token |
+| Longitud de contexto | 1.000.000 de tokens (1M), funcional según el autor |
+| Tipos de cuantizacion | NVFP4 (formato de pesos de precisión de 4 bits para Blackwell) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Basalt (`.basalt`), fichero único de 44.494.634.244 bytes (41,4 GiB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | Archivo de modelo Basalt (librería `basalt`), con drafter DFlash2 adjunto y capa MTP opcional |
+| Tamano del repositorio | 44,5 GB |
+| Libreria | basalt |
+| Modelo base | Vladimirs6377383/Qwen4-35B-A3B-Uncensored-NVFP4 (commit 774aa9d3) |
+| Descargas / likes | 212 descargas, 0 likes |
+| Fecha de creacion | 2026-12-19 |
+| Ultima actualizacion | 2026-12-21 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con 35B parámetros totales y 3B activos, según indica el nombre del modelo. El pack incluye componentes adicionales relevantes: una torre de visión (copiada byte a byte del pack Basalt oficial de Le-Labs), una capa de borrador MTP (también copiada del pack de Le-Labs) y un drafter DFlash2 de RadixArk adjuntado mediante `--drafter`, que Basalt selecciona automáticamente cuando está presente. La capa MTP no llegó a cargar en la primera build del autor (puntero nulo en el grafo de borrador de Basalt) y no se volvió a intentar; todos los resultados publicados usan DFlash2.
+El modelo subyacente es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos, característico de la familia Qwen4-A3B. La edición OpenUncensored aplica una modificación de desinhibición ("abliterated") sobre los pesos, y RadixArk produce la cuantización NVFP4. Sobre ese checkpoint, flukethoughts realiza una conversión de formato al archivo Basalt mediante el conversor de la librería y adjunta el drafter DFlash2 de RadixArk para decodificación especulativa; también se incluye una capa MTP (multi-token prediction) que, según el autor, funciona en Basalt v0.10.0 con `--drafter mtp`, aunque DFlash2 sigue siendo el drafter por defecto por ser más rápido en código.
 
-El proceso de conversión reorganiza los códigos y escalas NVFP4 de los expertos enrutados en bloques de 64 valores propios de Basalt, sin modificar su valor. Las proyecciones densas pasan de BF16 a int8 por fila, la cabeza de salida a int8, las hyper-connections a FP8 E4M3 y la tabla de embeddings n-gram de FP8 a Q8_0 (unos 20 GiB, frente a los 10,7 GiB que ocupa la versión IQ4_NL del pack oficial). No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos, ni sobre si hubo RLHF o DPO. El autor tampoco aísla qué diferencia concreta respecto al pack oficial explica la mejora en tool calling: los ficheros difieren al menos en los expertos enrutados (códigos NVFP4 de RadixArk frente a NVFP4 calibrado propio del pack oficial) y en la tabla de embeddings n-gram (Q8_0 frente a IQ4_NL).
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original; la información proporcionada no los incluye. La innovación técnica destacable del paquete es la combinación de cuantización NVFP4 (4 bits nativo para GPUs Blackwell) con decodificación especulativa DFlash2, que permite alcanzar velocidades de 100 tok/s en DGX Spark y 420 tok/s en RTX PRO 6000 con una sola petición concurrente. El autor reporta una divergencia KL (KLD) de 0,132 frente a Qwen4 BF16 de referencia; el paquete NVFP4 original de Qwen4 tiene 0,071, por lo que aproximadamente 0,06 de la divergencia se atribuye a la edición de desinhibición.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un MoE de 35B con 3B activos.
-- Soporte de tool calling / function calling, con una prueba específica de 42 rondas que reporta 42/42 aciertos con muestreo por defecto (T 1.0, top_k 20, top_p 0.95).
-- Modo de razonamiento ("thinking") activado por defecto en el servidor, con resultados de 40/42 y 41/42 en dos ejecuciones de la prueba de tool calling.
-- Capacidades de visión mediante la torre de visión incluida en el pack (`--vision dynamic`).
-- Contexto largo de hasta 1M tokens, con rendimiento medido de 88,7 tok/s de escritura tras un prompt de 90k tokens y 86,2 tok/s tras uno de 197k.
-- Decodificación especulativa mediante drafter DFlash2, con tasa de lectura de prompt de 6.388 tok/s en prompts de 16k tokens.
-- Caché de prefijo para conversaciones multi-turno: 0,1 s hasta el primer token en un turno de seguimiento dentro de un chat de 108k tokens.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento en modo con y sin "thinking" (etiquetas think), con presets de muestreo específicos para cada modo.
+- Generación de código: el autor midió 63 ejecuciones de módulos Python largos, con tasas de finalización limpia que mejoran con ajustes de sesgo de logit (ver benchmarks).
+- Soporte de tool calling / function calling: 42/42 llamadas correctas con thinking off y 41/42 con thinking on en las pruebas del autor.
+- Capacidades de agente y razonamiento multi-paso: probado con un "loop stress" de 12/12 estricto y con seguimiento de llamadas a herramientas.
+- Contexto largo de hasta 1 millón de tokens, funcional según el autor.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento ("thinking") activable y desactivable; el autor recomienda el preset no-thinking de Qwen para peticiones de código fuente sin bloque de código.
+- Vision y audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes de tool calling en producción: el punto fuerte declarado del pack es la fiabilidad en la selección de herramientas (42/42 frente a 31/42 del pack oficial). Se usaría como backend de un agente que decide qué función invocar en cada turno, con la ventaja de que el fallo típico del pack oficial (llamar a la herramienta equivocada) queda corregido en las pruebas del autor.
-- Asistentes con contexto de un millón de tokens: el modelo mantiene 86-88 tok/s de generación tras prompts de 90k-197k tokens, lo que permite analizar repositorios completos, contratos extensos o transcripciones largas sin truncar.
-- Atención al cliente multi-turno: la caché de prefijo da 0,1 s hasta el primer token en turnos de seguimiento dentro de chats de 108k tokens, adecuado para conversaciones largas con historial extenso.
-- Procesamiento de documentos con visión: la torre de visión incluida permite extraer información de capturas, PDF renderizados o diagramas dentro del mismo pipeline de contexto largo.
-- Despliegue en hardware de escritorio con memoria unificada: el pack está construido y probado para una DGX Spark (GB10, 128 GB), con 100,3 tok/s en una petición y 260-283 tok/s agregados con 8 peticiones concurrentes, lo que habilita servir el modelo en una máquina única sin clúster.
-- Evaluación de modelos abliterated: al estar bajo Apache-2.0 y ser un derivado "uncensored", sirve para estudiar el efecto de la edición de abliteración sobre tareas de tool calling y razonamiento, comparando contra el checkpoint base sin editar.
-- Generación de código asistida con especulación: el drafter DFlash2 acelera la decodificación en tareas de código, donde la estructura del texto favorece la aceptación de tokens especulados.
+- Generación de código en pipelines automatizados: el modelo puede escribir módulos Python completos y, con el sesgo de fin de turno +3 y el preset no-thinking de Qwen, alcanza un 93% de respuestas limpias en peticiones de código fuente sin bloque de código, lo que lo hace adecuado para pipelines que escriben la respuesta directamente a un archivo.
+- Asistentes de programación con tool calling: las 42/42 llamadas a herramientas correctas en las pruebas del autor lo hacen viable para integraciones en editores y agentes de código que invocan funciones externas.
+- Despliegue en hardware de borde o escritorio con DGX Spark: a unos 100 tok/s por petición y con 1M de contexto, cubre casos de asistencia local sin depender de la nube.
+- Inferencia de alta velocidad en GPU profesional: en RTX PRO 6000 alcanza unos 420 tok/s por petición, adecuado para servicios interactivos de baja latencia.
+- Procesamiento de documentos largos: la ventana de 1M de tokens permite analizar repositorios completos, contratos extensos o libros técnicos en una sola pasada sin troceado.
+- Agentes multi-paso con contexto persistente: el soporte de razonamiento multi-paso y tool calling permite construir agentes que encadenan llamadas a herramientas manteniendo el estado en la ventana de contexto.
+- Evaluación de modelos sin censura para investigación: la edición OpenUncensored permite estudiar el comportamiento de modelos desinhibidos en tareas de red teaming o análisis de sesgos, con las advertencias de uso responsable correspondientes.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Los únicos datos son de una prueba propia de tool calling de 42 rondas y de rendimiento en una DGX Spark con el reloj de GPU limitado a 2.100 MHz.
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| KLD vs Qwen4 BF16 | 0,132 | Paquete NVFP4 original: 0,071; ~0,06 atribuible a la edición de desinhibición |
+| Velocidad en DGX Spark | ~100 tok/s | Una petición concurrente |
+| Velocidad en RTX PRO 6000 | ~420 tok/s | Una petición concurrente; 451 vs 438 tok/s con y sin sesgo +3 |
+| Código fuente sin bloque, thinking off, defaults | 33/63 limpio (dos conjuntos de semillas) | 22 bucles |
+| Código fuente sin bloque, sesgo +3 | 49/63 y 50/63 (99/126, p = 0,00002) | 7 y 11 bucles |
+| Código fuente sin bloque, preset Qwen + sesgo +3 | 60/63 y 57/63 (117/126, p = 0,002 frente al sesgo solo) | 3 y 4 bucles |
+| Tool calls con sesgo +3 | 42/42 (thinking off), 41/42 (thinking on) | Igual que sin sesgo |
+| Long-output gate con sesgo +3 | 8/8 estricto | — |
+| Loop stress con sesgo +3 | 12/12 estricto | — |
+| Proxy loopcut | 94% limpio con defaults, 97% con preset Qwen | Corta la generación tras el primer módulo completo |
 
-| Prueba | Le-Labs Basalt pack | Este pack |
-|---|---:|---:|
-| Tool calling, 42 rondas, muestreo por defecto (T 1.0, top_k 20, top_p 0.95) | 31/42 | 42/42 |
-| Tool calling, temperatura 0,6 | 37/42 | no disponible |
-| Tool calling, temperatura 0 | 40/42 | no disponible |
-| Tool calling con system prompt único por ronda (sin ayuda de caché de prefijo) | 32/42 | no disponible |
-| Tool calling con drafter desactivado (`--spec 0`) | 37/42 | 42/42 (build anterior, Q8_0 dense) |
-| Tool calling con thinking activado (por defecto en servidor) | no disponible | 40/42 y 41/42 (dos ejecuciones) |
-
-| Rendimiento en DGX Spark (GB10, 128 GB, GPU a 2.100 MHz) | Resultado |
-|---|---:|
-| Una petición, respuestas de 700 tokens (media de 9) | 100,3 tok/s |
-| 4 peticiones simultáneas, total | 190,0 tok/s |
-| 8 peticiones simultáneas, total | 260-283 tok/s |
-| Lectura de prompt de 16k tokens | 6.388 tok/s |
-| Escritura tras prompt de 90k tokens | 88,7 tok/s |
-| Escritura tras prompt de 197k tokens | 86,2 tok/s |
-| Turno de seguimiento en chat de 108k tokens (caché de prefijo) | 0,1 s hasta primer token |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son mediciones propias del autor sobre comportamiento y velocidad, no evaluaciones de capacidad general.
 
 ## Requisitos de hardware
 
-- El pack se distribuye como fichero único de 41,4 GiB, por lo que la memoria mínima para cargarlo íntegro es del orden de 42 GiB, más overhead de KV cache y buffers.
-- Hardware de referencia y único probado: DGX Spark con GB10, 128 GB de memoria unificada (121 GiB visibles), Ubuntu 24.04.4, kernel 6.17.0-1029-nvidia, driver NVIDIA 580.173.02, CUDA 13.0.
-- Con `--max-context 1048576` y `--kv int8`, más `--ram-reserve-mib 24576` y `--conversation-cache-mib 16384`, el pack cabe en los 121 GiB visibles de la Spark.
-- No hay datos de consumo de VRAM en GPU discretas (A100, H100, RTX 4090) ni de si cabe en GPU de consumo; el formato NVFP4 está orientado a hardware Blackwell y el pack está construido para memoria unificada.
-- Motor de despliegue: Basalt v0.9.0 (release linux-arm64), con `basalt serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 100,3 tok/s en una petición, 190,0 tok/s con 4 concurrentes, 260-283 tok/s con 8 concurrentes, 0,1 s hasta primer token en turno de seguimiento con caché de prefijo.
-- El reloj de GPU está limitado a 2.100 MHz por estabilidad (el boost de fábrica es 3.003 MHz); una Spark sin limitar podría leer prompts algo más rápido.
+- VRAM estimada: el repositorio ocupa 44,5 GB en NVFP4, por lo que se requiere aproximadamente 45-50 GB de VRAM para cargar los pesos completos, más overhead de contexto (el contexto de 1M de tokens añade memoria KV adicional).
+- GPU recomendadas: DGX Spark (GB10) para ~100 tok/s por petición; RTX PRO 6000 para ~420 tok/s por petición. El formato NVFP4 requiere GPUs Blackwell con soporte nativo de FP4.
+- GPU de consumo: no disponible en la información proporcionada; NVFP4 no es un formato soportado por GPUs consumer convencionales como RTX 4090 (Ada Lovelace).
+- Opciones de despliegue: servidor Basalt v0.10.0 con drafter DFlash2 por defecto o `--drafter mtp` para la capa MTP; el proxy `tools/loopcut/` del repositorio para cortar bucles en peticiones de código fuente.
+- Latencia y throughput: ~100 tok/s en DGX Spark y ~420-451 tok/s en RTX PRO 6000 con una petición concurrente; no se reportan datos de concurrencia múltiple.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tool calling (42 rondas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este pack (flukethoughts) | 35B totales / 3B activos | 1M | 42/42 | Apache-2.0 | Hugging Face, formato Basalt |
-| Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt | 35B totales / 3B activos | no disponible | 31/42 (muestreo por defecto) | Apache-2.0 | Hugging Face, formato Basalt |
-| Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4 | 35B totales / 3B activos | no disponible | 30/30 en 30 rondas con motor Atlas | Apache-2.0 | Hugging Face, checkpoint NVFP4 |
-| jesdga/Qwen4-35B-A3B-Basalt (pack oficial) | 35B totales / 3B activos | no disponible | no disponible | no disponible | Hugging Face, formato Basalt |
+| Qwen4-35B-A3B-Uncensored-NVFP4-Basalt-RadixArk | 35B totales / 3B activos | 1M | apache-2.0 | Hugging Face (212 descargas) | Paquete Basalt con DFlash2; KLD 0,132 vs BF16 |
+| Vladimirs6377383/Qwen4-35B-A3B-Uncensored-NVFP4 | 35B / 3B | no disponible | apache-2.0 | Hugging Face | Checkpoint base NVFP4 del que deriva este paquete |
+| Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4 | 35B / 3B | no disponible | no disponible | Hugging Face | Edición de desinhibición distinta; el autor aclara que no es la fuente de este archivo |
+| Qwen4-35B-A3B NVFP4 (stock) | 35B / 3B | no disponible | no disponible | Hugging Face | KLD 0,071 vs BF16; sin edición de desinhibición |
+
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor lo publica "as-is": probado en una sola máquina, con una sola versión de Basalt (v0.9.0) y con los scripts de `tests/`. Todo lo no medido está listado como no probado.
-- No se ha aislado la causa de la mejora en tool calling respecto al pack oficial; los ficheros difieren en al menos dos componentes (expertos enrutados y tabla de embeddings n-gram).
-- La capa de borrador MTP no carga en la primera build (puntero nulo en el grafo de borrador de Basalt) y no se volvió a intentar; todos los resultados usan DFlash2.
-- El nombre interno almacenado en el fichero dice "Q8 dense", resto de la build inicial, pero los pesos densos reales son int8 (`dense_i8`).
-- El modelo es una variante "uncensored"/abliterated: se ha eliminado o reducido el rechazo del modelo base, lo que implica mayor riesgo de generar contenido inapropiado o dañino y responsabilidad plena del operador en producción.
-- Riesgo de alucinación: no hay evaluación publicada de fidelidad factual ni de tasas de alucinación.
-- Idiomas soportados no disponibles; no hay datos de rendimiento multilingüe.
-- Licencia Apache-2.0, que permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- El rendimiento depende fuertemente del hardware: los números son de una DGX Spark con reloj limitado a 2.100 MHz; en otras GPUs no hay datos.
-- La tabla de embeddings n-gram en Q8_0 ocupa unos 20 GiB frente a 10,7 GiB en IQ4_NL del pack oficial, lo que aumenta el tamaño del fichero.
-- Versiones posteriores de Basalt deberían cargar el fichero, pero no se ha probado.
+- La edición de desinhibición ("uncensored"/"abliterated") elimina o reduce las salvaguardas del modelo original; su uso en producción requiere políticas de moderación externas y evaluación de riesgos.
+- Riesgo de alucinación no cuantificado en la información disponible; el autor no reporta evaluaciones de factualidad.
+- Problema conocido: en peticiones de código fuente largo sin bloque de código y con thinking off, el modelo tiende a reiniciar el módulo tras terminarlo (33/63 limpio con ajustes por defecto). Se mitiga con sesgo de fin de turno +3, el preset no-thinking de Qwen o el proxy loopcut.
+- El sesgo de fin de turno +3 puede truncar respuestas de prosa larga: en 18 respuestas de prosa, una receta terminó a mitad de palabra (384 palabras en lugar de 1.027) y una historia 130 palabras antes.
+- El paquete está compartido "tal cual" (as-is) y el autor indica explícitamente que todo lo no medido está en la sección "Not tested" de la model card.
+- El formato NVFP4 limita el despliegue a GPUs Blackwell; no es portable a GPUs consumer convencionales.
+- Idiomas soportados no disponibles; no se puede confirmar el rendimiento multilingüe.
+- Licencia apache-2.0 en el paquete, pero el modelo base y la edición de desinhibición pueden tener condiciones adicionales no detalladas en la información proporcionada.
+- El repositorio tiene 0 likes y 212 descargas, con lo que la validación comunitaria es muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/flukethoughts/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt-RadixArk
-- Modelo base: https://huggingface.co/Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4
-- Pack Basalt oficial de Le-Labs: https://huggingface.co/Le-Labs/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
-- Pack Basalt oficial del autor de Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- Checkpoint NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Repositorio de Basalt: https://github.com/jesdga95/basalt
+- Repositorio Hugging Face: https://huggingface.co/flukethoughts/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt-RadixArk
+- Modelo base: https://huggingface.co/Vladimirs6377383/Qwen4-35B-A3B-Uncensored-NVFP4
+- Edición OpenUncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Librería Basalt: https://github.com/jesdga95/basalt

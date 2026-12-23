@@ -2,86 +2,74 @@
 
 ## Resumen
 
-`riteshdevbackup/quiet-larch-7f2` no es un modelo utilizable, sino un repositorio de copia de seguridad de checkpoints de entrenamiento cifrados. Lo publica el usuario `riteshdevbackup` y contiene el volcado de dos modelos de voz-texto multilingues afinados: uno de 9B con ajuste completo (pesos y estado del optimizador) y otro de 27B con ajuste LoRA (adaptador y estado del optimizador), organizados en carpetas por paso de guardado (`9b/` y `27b/`).
+`riteshdevbackup/quiet-larch-7f2` no es un modelo listo para usar, sino un repositorio de respaldo de checkpoints de entrenamiento cifrados, publicado por el usuario `riteshdevbackup`. El repositorio contiene el estado de entrenamiento de dos familias de modelos multimodal de voz y texto multilingües: un modelo de 9B con ajuste completo y un modelo de 27B con ajuste LoRA, además de una ejecución independiente de 27B LoRA y dos ejecuciones de 4B con ajuste completo.
 
-El repositorio ocupa 53,0 GB y todos los ficheros estan cifrados en formato `.tar.enc`, divididos en partes de 8 GiB. La model card indica explicitamente que no se puede usar sin la clave privada, que no esta almacenada en el repositorio. No hay informacion sobre arquitectura, tokenizador, contexto, datos de entrenamiento ni resultados de evaluacion.
+El contenido se distribuye como archivos `.tar.enc` cifrados, divididos en partes de 8 GiB, y la clave privada necesaria para descifrarlos no está incluida en el repositorio. Por tanto, los pesos no son directamente desplegables ni evaluables: no hay información pública sobre arquitectura, datos de entrenamiento, tokenizador ni resultados de benchmarks.
 
-Su relevancia es practicamente nula para desarrolladores e investigadores: no se puede cargar con `transformers`, vLLM ni llama.cpp, y no existe ningun artefacto de inferencia publico. Se documenta aqui unicamente como ficha de referencia de un repositorio de backup.
+Su relevancia es limitada fuera del contexto del autor: sirve como ejemplo de práctica de respaldo cifrado de checkpoints de gran tamaño (427,6 GB) y como referencia de que existieron ejecuciones de ajuste fino de modelos de 4B, 9B y 27B, pero no como artefacto reutilizable por la comunidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card solo indica "speech-text models") |
-| Parametros totales | 9B y 27B (dos modelos distintos en el mismo repo) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (los checkpoints pertenecen a modelos de voz y texto; arquitectura concreta no especificada) |
+| Parámetros totales | 4B, 9B y 27B según la carpeta (varias ejecuciones) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (se describe como "multilingual", sin listado) |
+| Tipos de cuantización | no disponible (los pesos están cifrados; se menciona bf16 en `4b-v3/step_2073_weights_only`) |
+| Idiomas soportados | multilingüe según la model card, sin listado de idiomas |
 | Licencia | other |
-| Formato de pesos | `.tar.enc` cifrado, dividido en partes de 8 GiB (no es safetensors ni GGUF) |
+| Formato de pesos | `.tar.enc` cifrado, dividido en partes de 8 GiB; pesos bf16 en `4b-v3/step_2073_weights_only` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna de los modelos. Solo indica que se trata de dos modelos de voz-texto multilingues afinados:
+La model card no describe la arquitectura interna de los modelos. Indica únicamente que se trata de dos modelos multilingües de voz y texto ajustados: uno de 9B con ajuste completo (pesos y estado del optimizador, una carpeta por paso guardado) y otro de 27B con ajuste LoRA (adaptador y estado del optimizador). Además, hay una ejecución separada de 27B LoRA con un único guardado en el paso 250 (estado completo), un punto temprano de 27B con solo pesos LoRA (`27b/step_389_lora_weights_only/`), un modelo de 4B con ajuste completo en el paso final 2073 (estado completo y una variante `step_2073_weights_only` en bf16) y una ejecución anterior de 4B en el paso 397 (estado completo).
 
-- `9b/`: modelo de 9B con ajuste completo, incluyendo pesos y estado del optimizador, con una carpeta por paso guardado.
-- `27b/`: modelo de 27B con ajuste LoRA, incluyendo adaptador y estado del optimizador, con una carpeta por paso guardado.
-
-No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, etc.). El unico procedimiento documentado es la restauracion de un paso: concatenar las partes (`cat step_N.tar.enc.part_* > step_N.tar.enc`) y verificar la integridad con `sha256sum -c step_N.tar.enc.sha256`.
+No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas. Cada checkpoint está cifrado y requiere una clave privada que no se almacena en el repositorio; los archivos grandes se dividen en partes de 8 GiB y se restauran concatenando las partes y verificando el hash SHA-256.
 
 ## Capacidades
 
-- No hay capacidades verificables: los artefactos estan cifrados y no se puede ejecutar inferencia sin la clave privada.
-- La model card menciona que los modelos subyacentes son de voz-texto multilingues, pero no detalla tareas concretas (ASR, TTS, traduccion de voz, etc.).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: mencionadas de forma generica, sin listado de idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- No se documentan capacidades específicas del modelo.
+- La model card menciona que los checkpoints pertenecen a modelos multilingües de voz y texto, lo que sugiere entrada/salida de audio y texto, pero no se detalla ninguna capacidad concreta.
+- No hay información sobre tool calling, function calling, agentes, razonamiento multi-paso, modo de pensamiento, visión ni audio más allá de la etiqueta "speech-text".
+- Los pesos están cifrados y no son utilizables sin la clave privada, por lo que no es posible verificar ninguna capacidad de forma empírica.
 
 ## Casos de uso
 
-- Copia de seguridad y recuperacion de checkpoints: el unico uso documentado. Un equipo con la clave privada puede reconstruir un paso concreto de entrenamiento concatenando las partes de 8 GiB y verificando el SHA-256.
-- Archivado a largo plazo de estado de optimizador: util para reanudar entrenamientos de ajuste completo (9B) o LoRA (27B) sin perder el estado del optimizador.
-- Transferencia cifrada entre entornos: el cifrado permite mover checkpoints entre clusters o proveedores cloud sin exponer los pesos en transito.
-- Auditoria de integridad: los ficheros `.sha256` permiten comprobar que las partes no se han corrompido durante el almacenamiento.
-- Reproducibilidad de experimentos: conservar un checkpoint por paso facilita volver a un punto intermedio de un ajuste.
-- No es adecuado para inferencia, fine-tuning adicional, evaluacion de benchmarks ni despliegue en produccion, porque no hay pesos en claro ni clave de descifrado.
+- Respaldo cifrado de checkpoints de entrenamiento: el repositorio sirve como ejemplo de cómo almacenar estados completos de ajuste fino (pesos y optimizador) de modelos de 4B a 27B en partes de 8 GiB con verificación SHA-256, útil para equipos que necesitan conservar puntos de recuperación de forma segura.
+- Recuperación de ejecuciones de ajuste fino: si el autor dispusiera de la clave privada, podría restaurar el paso 2073 del modelo de 4B en bf16 para continuar el ajuste o evaluar el modelo final.
+- Auditoría de prácticas de seguridad en repositorios de modelos: permite estudiar cómo se estructura un repositorio de checkpoints cifrados y qué metadatos se exponen (tamaños, pasos, tipos de ajuste) sin revelar los pesos.
+- Referencia para pipelines de ajuste LoRA a gran escala: la estructura de carpetas (`27b/`, `27b-v3/`, `27b/step_389_lora_weights_only/`) documenta cómo organizar adaptadores y estados del optimizador por paso en ejecuciones de 27B.
+- Formación sobre gestión de artefactos de gran tamaño: el caso ilustra el uso de particionado en 8 GiB y sumas SHA-256 para transferir y verificar archivos de cientos de gigabytes.
+- No es adecuado para inferencia, generación de texto, despliegue en producción ni evaluación de calidad, ya que los pesos no son accesibles sin la clave privada y no hay documentación de arquitectura ni de rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No aplica para inferencia: los pesos estan cifrados y no hay clave privada en el repositorio.
-- Almacenamiento: el repositorio ocupa 53,0 GB; se necesita al menos ese espacio mas el espacio temporal para concatenar las partes de 8 GiB de un paso concreto.
-- Memoria para descifrar y reconstruir un paso: depende del tamano del checkpoint (9B con estado de optimizador o 27B con adaptador y optimizador), no disponible en la model card.
-- GPU recomendadas: no disponible (no hay inferencia posible).
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; los pesos están cifrados y no se puede determinar el formato final de despliegue.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; no hay pesos en formatos como safetensors, GGUF o similares accesibles públicamente.
+- Latencia y throughput: no disponible.
+- Almacenamiento: el repositorio ocupa 427,6 GB, por lo que se requiere al menos ese espacio para descargarlo completo, más espacio adicional para concatenar las partes de 8 GiB y restaurar los checkpoints.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay modelos comparables porque este repositorio no contiene un modelo desplegable, sino un backup cifrado. Las unicas referencias internas son los dos modelos que contiene:
-
-| Elemento | Tamano | Tipo de ajuste | Contenido | Uso |
-|---|---|---|---|---|
-| `9b/` | 9B | Full fine-tune | Pesos + estado del optimizador | Solo con clave privada |
-| `27b/` | 27B | LoRA | Adaptador + estado del optimizador | Solo con clave privada |
+No disponible. No se conocen modelos comparables porque el repositorio no identifica los modelos base ni publica pesos utilizables.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints estan cifrados (`.tar.enc`) y la clave privada no esta en el repositorio: sin ella el contenido es inutilizable.
-- No se puede cargar con `transformers`, vLLM, llama.cpp, Ollama ni TGI; no hay safetensors ni GGUF.
-- La licencia es `other` sin texto de licencia en la model card: no se conocen las condiciones de uso comercial.
-- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto ni idiomas concretos.
-- El repositorio tiene 0 descargas y 0 likes, y el autor es un usuario de backup (`riteshdevbackup`): no hay garantia de mantenimiento ni de soporte.
-- El nombre del repositorio (`quiet-larch-7f2`) no guarda relacion con el contenido descrito en la model card.
-- Los ficheros estan divididos en partes de 8 GiB: la restauracion requiere concatenarlas y verificar el SHA-256 antes de usar el contenido.
-- Fecha de creacion y actualizacion: 2026-12-15, segun los metadatos de Hugging Face.
+- Los checkpoints están cifrados (`.tar.enc`) y la clave privada no está en el repositorio; sin ella, los pesos son inutilizables.
+- No hay información sobre arquitectura, tokenizador, contexto, idiomas concretos ni datos de entrenamiento.
+- La licencia es "other" sin texto de licencia publicado, lo que impide determinar si se permite uso comercial o redistribución.
+- El repositorio tiene 0 descargas y 0 likes, y su nombre (`quiet-larch-7f2`) y autor (`riteshdevbackup`) sugieren un uso personal de respaldo, no un modelo publicado para la comunidad.
+- No se debe asumir que el contenido corresponde a un modelo desplegable ni evaluar su calidad sin acceso a los pesos y a la documentación del modelo base.
+- La fecha de creación (2026-12-15) y actualización (2026-12-19) indican un repositorio reciente y sin historial de uso.
+- Riesgo de alucinación, sesgos y limitaciones de contexto: no evaluables con la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/riteshdevbackup/quiet-larch-7f2
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/riteshdevbackup/quiet-larch-7f2

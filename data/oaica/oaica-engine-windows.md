@@ -2,54 +2,54 @@
 
 ## Resumen
 
-OAICA engine (build para Windows) es un motor de inferencia CUDA propietario distribuido por el proyecto oaica a través de Hugging Face. No se trata de un modelo de lenguaje en sí, sino de un binario servidor (`oaica_server`) para Windows x64 que ejecuta contenedores de modelo con extensión `.oqm`, entre los que la model card cita Qwen3.5-MoE, Qwen4 y KAT-Coder.
+OAICA engine para Windows es el binario de inferencia CUDA (`oaica_server`) que sirve contenedores de modelo propietarios `.oqm` (Qwen3.5-MoE, Qwen4, KAT-Coder, entre otros) sobre Windows x64. Lo publica la organizacion `oaica`, comercializado por BizTransit Sdn Bhd (Kuala Lumpur, Malasia), y no es un modelo en si mismo sino un runtime de inferencia cerrado con licencia por leasing.
 
-El repositorio contiene únicamente binarios: un ZIP de 21 MB con dos ejecutables compilados para las arquitecturas sm_89 (RTX 40, L40, RTX 6000 Ada) y sm_120 (RTX 50, PRO 6000), un instalador PowerShell, un script de arranque y una interfaz web de chat. La relevancia de esta ficha es limitada como "modelo": no hay pesos, no hay arquitectura descrita, no hay benchmarks ni datos de entrenamiento. Lo que sí documenta la model card es un esquema de distribución muy cerrado: kernels cifrados dentro del binario, modelos cifrados por extensión y una licencia que exige un lease contra `license.oaica.com`.
+El repositorio contiene exclusivamente binarios: dos ejecutables (`oaica_server-sm_89.exe` y `oaica_server-sm_120.exe`) con 60 kernels CUDA cifrados dentro del binario, sin simbolos y sin posibilidad de override en tiempo de ejecucion de la URL de licencia. Los pesos de los modelos no residen aqui, sino en repositorios separados bajo `oaica/`, cifrados por extensiones y no cargables por llama.cpp, vLLM ni Transformers.
 
-Para un desarrollador o investigador que evalúe el artefacto, la conclusión práctica es que no es evaluable de forma independiente: no se puede inspeccionar, no se puede cargar en llama.cpp, vLLM ni Transformers, y depende de un servicio externo de licencias para arrancar.
+Su relevancia es acotada: se trata de un runtime propietario con verificacion de licencia obligatoria contra `license.oaica.com`, orientado a despliegues en GPU NVIDIA consumer y profesional (sm_89 y sm_120) en Windows. No hay informacion publica sobre arquitectura de los modelos servidos, parametros, contexto ni benchmarks en la documentacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el artefacto es un motor de inferencia, no un modelo; la model card menciona contenedores Qwen3.5-MoE, Qwen4 y KAT-Coder sin detallar arquitectura) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (licencia propietaria OAICA; requiere lease de `license.oaica.com`) |
-| Formato de pesos | contenedores `.oqm` cifrados por extensión; no compatible con safetensors, GGUF ni formatos estándar |
-| Plataforma | Windows 10/11 x64 con GPU NVIDIA |
-| Arquitecturas CUDA soportadas | sm_89 (RTX 40, L40, RTX 6000 Ada) y sm_120 (RTX 50, PRO 6000) |
-| Requisito de CUDA | CUDA Toolkit 13.x (NVRTC) para los kernels de Qwen4 / QSA / MTP |
-| Tamano del repositorio | 0.0 GB (solo binarios; ZIP de 21 MB) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | No disponible (runtime de inferencia; los modelos servidos se etiquetan como MoE, sin detalle) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (formatos propietarios `.oqm`, cifrados) |
+| Idiomas soportados | No disponible |
+| Licencia | other (licencia propietaria OAICA con leasing) |
+| Formato de pesos | `.oqm` (contenedor propietario cifrado); binarios `.exe` en el repo |
+| Plataforma | Windows 10/11 x64, GPU NVIDIA con `nvcuda.dll` |
+| Requisitos CUDA | CUDA Toolkit 13.x (NVRTC para kernels de Qwen4 / QSA / MTP) |
+| Targets de GPU | sm_89 (RTX 40, L40, RTX 6000 Ada), sm_120 (RTX 50, PRO 6000) |
+| Tamano del artefacto | 21 MB (`oaica-engine-windows-2026-12-15.zip`), repo de 0.0 GB |
+| Checksum SHA-256 | `ccfa628bb8bcf6068a43be97080adc01523b9c76e8ad7476b69b666d3dd5a597` |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre arquitectura del modelo ni sobre entrenamiento, porque el repositorio no contiene un modelo. Lo que describe la model card es la arquitectura del motor: `oaica_server` es un servidor de inferencia CUDA compilado como build `dist` con símbolos eliminados, en el que 60 fuentes de kernel aparecen cifradas dentro del binario (sin cuerpos `extern "C" __global__` en claro), sin vía de desarrollo alternativa y sin posibilidad de sobrescribir en tiempo de ejecución la URL de licencia ni la clave pública. El instalador detecta la arquitectura de la GPU mediante `nvidia-smi` y elige el ejecutable correspondiente, además de copiar `nvrtc64_*.dll` desde un CUDA Toolkit instalado.
+No hay informacion sobre arquitectura de modelo, datos de entrenamiento, numero de tokens ni tecnicas de alineacion (RLHF/DPO) en la documentacion disponible. El repositorio solo describe el motor de inferencia.
 
-La model card menciona componentes denominados Qwen4, QSA y MTP, que requieren compilación NVRTC, pero no se especifica qué son ni cómo se integran. Tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación como RLHF o DPO, ya que el artefacto no es un modelo entrenado sino un runtime.
+Los detalles tecnicos del runtime que si aparecen son: compilacion de kernels en tiempo de ejecucion mediante NVRTC (requiere CUDA Toolkit 13.x, no basta el driver), 60 fuentes de kernel cifradas dentro del binario sin cuerpos `extern "C" __global__` en claro, binarios `dist` con simbolos eliminados, ausencia de bypass de desarrollo y ausencia de override en runtime de la URL de licencia o de la clave publica. La model card menciona QSA y MTP como componentes asociados a los kernels de Qwen4, sin mas detalle tecnico.
 
 ## Capacidades
 
-- Ejecución de contenedores de modelo `.oqm` cifrados por extensión, presumiblemente derivados de Qwen3.5-MoE, Qwen4 y KAT-Coder según la model card.
-- Servidor de inferencia local con interfaz web de chat incluida (`scripts/local/webui`, requiere Python 3 de forma opcional).
-- Instalación automatizada en Windows mediante `install_windows.ps1` y arranque mediante `run_windows.ps1`.
-- Selección automática del binario según la arquitectura CUDA detectada (sm_89 o sm_120).
-- Gestión de licencia mediante fichero `license.key` en `%LOCALAPPDATA%\oaica\license.key` y validación contra `license.oaica.com`.
-- No se documentan capacidades de tool calling, agentes, visión, audio, modo de razonamiento ni multilingüismo del modelo subyacente.
+- Inferencia de modelos etiquetados como MoE servidos en contenedores `.oqm` (Qwen3.5-MoE, Qwen4, KAT-Coder, segun la model card).
+- Verificacion de licencia mediante leasing contra `license.oaica.com`, con prueba de activacion en vivo (`oaica-engine --diag`).
+- Seleccion automatica del build CUDA segun `nvidia-smi` (sm_89 o sm_120).
+- Interfaz de chat local incluida (`scripts/local/webui`), con Python 3 opcional.
+- Instalacion mediante script PowerShell con verificacion de checksum.
+- No hay informacion disponible sobre tool calling, razonamiento multi-paso, capacidades multilingues, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo Windows con GPU NVIDIA: el instalador configura el motor, el PATH y un acceso directo en el menú Inicio, lo que permite poner en marcha un servidor de inferencia sin compilar nada.
-- Evaluación de contenedores `.oqm` bajo licencia: si una organización ya dispone de un lease válido con OAICA, este build es la vía oficial para ejecutar esos modelos en Windows en lugar de Linux.
-- Integración en flujos con requisitos de confidencialidad de kernels: los kernels van cifrados dentro del binario y los modelos cifrados por extensión, lo que encaja en entornos donde no se quiere distribuir código fuente de inferencia.
-- Pruebas de compatibilidad de hardware en GPUs Ada (sm_89) y Blackwell (sm_120): los dos ejecutables permiten validar el soporte de cada generación con un único paquete.
-- Uso como chat local mediante la interfaz web incluida, útil para demostraciones internas una vez cargado el contenedor.
-- Escenarios de auditoría o cumplimiento: el binario está verificado con los mismos controles que los artefactos Linux según la model card, lo que facilita documentar la cadena de suministro.
-- No es adecuado para pipelines de CI/CD, servidores Linux, entornos sin GPU NVIDIA ni para cargar pesos estándar de Hugging Face.
+- Despliegue de modelos Qwen3.5-MoE o Qwen4 en estaciones de trabajo Windows con RTX 40/50: el instalador detecta la arquitectura de GPU y coloca el binario adecuado en `%LOCALAPPDATA%\OAICA Engine`, con `oaica-engine` en el PATH.
+- Pruebas de integracion en entornos Windows corporativos: `oaica-engine --diag` imprime build, device id, estado de licencia y una sonda de lease en vivo, util para validar que la activacion funciona antes de pasar a produccion.
+- Chat local con interfaz web incluida: el paquete trae `scripts/local/webui` y un script `run_windows.ps1`, lo que permite levantar una UI de chat sin escribir codigo adicional.
+- Evaluacion de modelos propietarios cifrados: al no ser cargables por llama.cpp, vLLM ni Transformers, este runtime es la unica via para ejecutar los contenedores `.oqm` distribuidos bajo `oaica/`.
+- Escenarios con requisito de control de licencia: el motor exige un lease valido en cada arranque, lo que encaja en despliegues donde se necesita trazabilidad de uso por clave.
+- Automatizacion de instalacion en flotas Windows: la instalacion en una linea (`irm https://oaica.com/engine/install.ps1 | iex`) verifica checksum, elige el build CUDA y solicita la clave de licencia, adecuada para aprovisionamiento repetible.
+- Uso con KAT-Coder para tareas de generacion de codigo: la model card lista KAT-Coder entre los modelos servibles, aunque no se documentan capacidades concretas ni benchmarks.
 
 ## Benchmarks y rendimiento
 
@@ -57,39 +57,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con driver actual (`nvcuda.dll`); Windows 10/11 x64.
-- Arquitecturas soportadas: sm_89 (RTX 40, L40, RTX 6000 Ada) y sm_120 (RTX 50, PRO 6000). No se mencionan sm_80, sm_86 ni sm_90.
-- CUDA Toolkit 13.x obligatorio para los kernels compilados con NVRTC (Qwen4 / QSA / MTP); el driver por sí solo no basta.
-- VRAM estimada: no disponible (depende del contenedor `.oqm` cargado, que no se especifica).
-- Opciones de despliegue: únicamente `oaica_server` en Windows. La model card indica explícitamente que los ficheros de modelo no son cargables por llama.cpp, vLLM ni Transformers.
-- Latencia y throughput: no disponible.
-- Python 3 solo es necesario, y de forma opcional, para la interfaz web de chat.
+- GPU NVIDIA obligatoria con driver actual (`nvcuda.dll`); no hay soporte CPU ni AMD documentado.
+- Targets compilados: sm_89 (RTX 40, L40, RTX 6000 Ada) y sm_120 (RTX 50, PRO 6000). Otras arquitecturas no estan cubiertas por los binarios publicados.
+- CUDA Toolkit 13.x requerido para los kernels compilados con NVRTC (Qwen4 / QSA / MTP); el driver por si solo no es suficiente. El instalador copia `nvrtc64_*.dll` desde un CUDA Toolkit instalado.
+- VRAM estimada: no disponible. Depende del modelo `.oqm` concreto, y no se publican tamanos de parametros ni cuantizaciones.
+- Cabe en GPU consumer: si, en RTX 40 y RTX 50, segun los targets sm_89 y sm_120 declarados, siempre que el modelo `.oqm` cargado quepa en la VRAM disponible (dato no publicado).
+- Opciones de despliegue: exclusivamente `oaica_server` en Windows x64. No hay soporte para vLLM, llama.cpp, Ollama ni TGI; los ficheros de modelo estan cifrados y no son cargables por esos runtimes.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Motor / runtime | Plataforma | Formatos de modelo | Licencia | Carga en ecosistema estándar |
-|---|---|---|---|---|
-| OAICA engine (Windows) | Windows x64, CUDA sm_89/sm_120 | `.oqm` cifrado | Propietaria con lease | No |
-| llama.cpp | Multiplataforma (CPU, CUDA, Metal) | GGUF | MIT | Sí |
-| vLLM | Linux, CUDA | safetensors, PyTorch | Apache 2.0 | Sí |
-| Ollama | Multiplataforma | GGUF | MIT | Sí |
+No disponible. No se publican parametros, contexto ni rendimiento de los modelos servidos, y el runtime no es comparable con motores abiertos como llama.cpp o vLLM porque los contenedores `.oqm` estan cifrados y ligados a licencia.
 
-La comparativa se limita al plano del runtime porque el repositorio no contiene un modelo con parámetros, contexto o benchmarks que comparar. Frente a llama.cpp, vLLM u Ollama, OAICA engine se diferencia por el cifrado de kernels y modelos y por la validación de licencia en línea, y queda fuera del ecosistema de pesos abiertos.
+| Aspecto | OAICA engine (Windows) | llama.cpp / vLLM / Ollama |
+|---|---|---|
+| Naturaleza | Runtime propietario con leasing | Runtimes abiertos |
+| Formatos de peso | `.oqm` cifrado | GGUF, safetensors, etc. |
+| Plataforma | Windows x64 + NVIDIA | Multiplataforma |
+| Licencia | Propietaria (`other`) | MIT / Apache 2.0 (segun proyecto) |
+| Verificacion de licencia | Obligatoria contra `license.oaica.com` | No aplica |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: no hay pesos, ni arquitectura, ni contexto, ni benchmarks, por lo que no se puede evaluar su calidad.
-- Dependencia obligatoria de un lease de licencia contra `license.oaica.com`: sin conexión o sin clave válida, el motor no arranca.
-- Los modelos `.oqm` están cifrados por extensión y no son cargables por llama.cpp, vLLM ni Transformers, lo que impide auditoría y portabilidad.
-- Los kernels están cifrados dentro del binario y sin símbolos; no hay posibilidad de revisar el código de inferencia.
-- La licencia es "other" y no se detallan términos de uso comercial en la información disponible; hay que consultar el contrato de OAICA antes de usarlo en producción.
-- Solo Windows x64 y solo GPUs NVIDIA sm_89/sm_120; requiere CUDA Toolkit 13.x instalado.
-- Repositorio con 0 descargas y 0 likes y fecha de creación en 2026: sin evidencia pública de uso ni de mantenimiento.
-- No hay información sobre sesgos, alucinación, idiomas ni comportamiento del modelo subyacente.
-- El binario se distribuye sin verificación de reproducibilidad publicada más allá del SHA-256 del ZIP.
+- Runtime cerrado: 60 kernels CUDA cifrados en el binario, sin bypass de desarrollo ni override de la URL de licencia o de la clave publica en runtime.
+- Dependencia critica de red: el motor solo arranca con un lease valido de `license.oaica.com`; una caida del servicio o un cambio de politica bloquea el despliegue.
+- Sin portabilidad de modelos: los contenedores `.oqm` no son cargables por llama.cpp, vLLM ni Transformers, lo que impide migrar a infraestructura abierta.
+- Plataforma restringida: solo Windows 10/11 x64 con GPU NVIDIA en sm_89 o sm_120; sin soporte Linux, CPU ni AMD documentado.
+- Requisito de CUDA Toolkit 13.x ademas del driver, lo que anade una dependencia de instalacion no trivial en flotas.
+- Ausencia total de datos publicados: sin parametros, contexto, idiomas, benchmarks ni cuantizaciones, no es posible evaluar calidad ni coste de inferencia antes de instalar.
+- Licencia `other` sin texto publico en la informacion disponible: hay que revisar los terminos comerciales con el vendedor (BizTransit Sdn Bhd) antes de uso en produccion.
+- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible, al no documentarse los modelos servidos.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion publica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/oaica/oaica-engine-windows
-- Código fuente del motor (`oaica-cuda`, `scripts/local/windows/`): https://codez.sprapp.org/sprapp/oaica
-- Servicio de licencias citado en la model card: https://license.oaica.com
+- Repositorio Hugging Face: https://huggingface.co/oaica/oaica-engine-windows
+- Pagina del motor: https://oaica.com/engine/
+- Script de instalacion: https://oaica.com/engine/install.ps1
+- Codigo fuente del motor: https://codez.sprapp.org/sprapp/oaica
+- Contacto de soporte: oaica@oaica.com

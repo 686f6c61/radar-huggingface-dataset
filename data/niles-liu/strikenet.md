@@ -2,93 +2,86 @@
 
 ## Resumen
 
-StrikeNet es una red neuronal convolucional (CNN) de 79.000 parámetros desarrollada por niles-liu para resolver un problema muy concreto dentro del procesamiento de documentos: distinguir entre una palabra tachada y una palabra limpia en páginas escaneadas. Un trazo fino sobre una palabra sin ascendentes es, a nivel de píxel, indistinguible de una cadena de glifos normal, por lo que la geometría morfológica por sí sola no basta para separar ambos casos. StrikeNet actúa como árbitro final en esos casos ambiguos dentro del paquete `pdf-strikethrough-detect`.
+StrikeNet es una red neuronal convolucional (CNN) muy compacta, de 79.000 parámetros, desarrollada por niles-liu para detectar tachaduras (strikethrough) en palabras dentro de documentos escaneados. No es un modelo generativo: es un clasificador de imagen binario que recibe un recorte de palabra normalizado en escala de grises de 32×160 píxeles y devuelve un único logit que, tras aplicar sigmoide, indica la probabilidad de que esa palabra esté tachada.
 
-El modelo es una pieza auxiliar, no un modelo de lenguaje ni un clasificador de imágenes de propósito general. Recibe un recorte de palabra en escala de grises estandarizado de 32×160 píxeles (normalizado en altura, con la tinta en positivo) y devuelve un único logit que, tras aplicar sigmoide, se interpreta como la probabilidad de que la palabra esté tachada. En PDFs nativos digitales el paquete lee los trazos vectoriales directamente y nunca invoca este modelo; su uso se limita a documentos escaneados.
+El modelo resuelve un problema geométrico concreto: en páginas escaneadas, una línea fina de tachadura sobre una palabra sin ascendentes es pixel a pixel idéntica a una cadena de glifos normal, por lo que la geometría por sí sola no puede distinguirlas. StrikeNet actúa como árbitro en esos casos ambiguos dentro del paquete `pdf-strikethrough-detect`. En PDF nativos (born-digital) el paquete lee trazos vectoriales y anotaciones directamente y nunca invoca este modelo.
 
-Su relevancia actual es de nicho pero práctica: permite recuperar automáticamente tachados en corpus regulatorios escaneados (redlines legales, códigos administrativos) con una tasa de recuperación del 97,3 % a nivel de pipeline. Se distribuye como ONNX y se ejecuta sobre ONNX Runtime sin dependencia de torch, lo que facilita su integración en flujos de document AI ligeros.
+Su relevancia radica en su eficiencia extrema: se distribuye en formato ONNX, se ejecuta con ONNX Runtime sin dependencia de PyTorch, y está pensado para integrarse en pipelines de Document AI que procesan corpus regulatorios o redlines legales a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | CNN (red neuronal convolucional) |
-| Parametros totales | 79.000 (79k) |
+| Parametros totales | 79.000 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen fija de 32×160 píxeles) |
+| Longitud de contexto | no aplica (clasificador de imagen; entrada fija de 32×160 píxeles) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (procesa recortes de imagen, no texto) |
+| Idiomas soportados | no disponible (el modelo opera sobre recortes de imagen, no sobre texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`strike_verdict_cnn.onnx`), con metadatos en `strike_verdict_cnn.meta.json` |
+| Formato de pesos | ONNX (`strike_verdict_cnn.onnx`) con metadatos JSON (`strike_verdict_cnn.meta.json`) |
 
 ## Arquitectura y entrenamiento
 
-StrikeNet es una CNN pequeña (79k parámetros) que opera sobre un único recorte de palabra en escala de grises de 32×160 píxeles, con geometría normalizada y tinta en positivo. El recorte se genera con `pdf_strikethrough.cnn.std_crop` y la geometría queda fijada en `strike_verdict_cnn.meta.json`, comprobándose en tiempo de carga mediante `cnn._check_geometry` para garantizar que los recortes de entrenamiento e inferencia no difieran. La salida es un único logit transformado con sigmoide en una probabilidad de tachado, con umbrales `p_hi = 0.85` y `p_lo = 0.15` definidos en los metadatos.
+StrikeNet es una CNN de 79.000 parámetros cuya entrada es un recorte estandarizado de una palabra, en escala de grises, de 32×160 píxeles, con tinta en positivo y altura normalizada. El recorte lo produce la función `pdf_strikethrough.cnn.std_crop`, y la geometría exacta queda registrada en `strike_verdict_cnn.meta.json` y se verifica al cargar el modelo mediante `cnn._check_geometry`, de modo que los recortes de entrenamiento e inferencia no puedan diferir en geometría. La salida es un único logit que, tras sigmoide, da la probabilidad de que la palabra esté tachada. Los umbrales de decisión registrados en los metadatos son `p_hi = 0.85` y `p_lo = 0.15`: por encima de `p_hi` la palabra se marca como tachada, por debajo de `p_lo` como limpia, y en la zona intermedia queda como "unsure". Solo `p_hi` decide qué se reporta; `p_lo` únicamente etiqueta el resto como limpio o incierto.
 
-El apartado de procedencia de la model card es explícito: los pesos distribuidos (versión `v3-corpus`) no son reproducibles desde el repositorio del paquete. El ONNX es byte a byte idéntico en todas las releases desde la 0.4.0 (julio de 2026) y es anterior al script `training/train_strikenet.py`, que no lo produjo. No se registran ni el conjunto de entrenamiento, ni la partición train/validation, ni los hiperparámetros, ni cómo se eligieron los umbrales 0.85/0.15. El script de entrenamiento permite entrenar un reemplazo sobre un conjunto de recortes etiquetados exportado por el detector, calibrando `p_hi`/`p_lo` con datos reservados y registrando en los metadatos el digest del conjunto, los recuentos de clase, el tamaño de validación, la agrupación de la partición y las versiones de paquete, numpy y torch.
+El apartado de procedencia de la model card es explícito: los pesos distribuidos (`version: v3-corpus`) no son reproducibles desde el repositorio del paquete. Son idénticos byte a byte en todas las versiones desde la 0.4.0 (julio de 2026) y son anteriores al script `training/train_strikenet.py`, que no los produjo. No se registran ni el conjunto de entrenamiento, ni la partición train/validation, ni los hiperparámetros, ni cómo se eligieron los umbrales 0.85/0.15. El repositorio sí incluye un script de reentrenamiento que entrena una versión de reemplazo sobre un conjunto de recortes etiquetados exportado por el detector, fija `p_hi`/`p_lo` a partir de datos reservados y deja constancia en los metadatos de la digestión del conjunto etiquetado, los recuentos de clases, el tamaño de validación, los hiperparámetros y las versiones de paquete, numpy y torch.
 
 ## Capacidades
 
-- Clasificación binaria de recortes de palabra: devuelve la probabilidad de que una palabra esté tachada frente a limpia.
-- Resolución de casos ambiguos a nivel de píxel que la geometría morfológica no puede separar.
-- Salida con tres estados operativos mediante umbrales: tachada (`≥ p_hi`), limpia (`≤ p_lo`) e insegura (entre ambos).
-- Umbrales configurables por llamada mediante `ScanConfig.recall_first(cnn_p_hi=…)` y `precision_first(cnn_p_hi=…)`.
-- Verificación de integridad del modelo descargado mediante digest SHA-256 antes de cargar el grafo.
-- Ejecución sobre ONNX Runtime sin dependencia de torch.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión general, audio ni capacidades multilingües de texto.
+- Clasificación binaria de imágenes: determina si un recorte de palabra está tachado o limpio, con una probabilidad continua como salida.
+- Detección de tachaduras en documentos escaneados: actúa como árbitro en los casos en que la geometría del trazo es ambigua.
+- Resolución parcial a nivel de carácter: el paquete que lo integra produce resolución parcial de palabras tachadas a nivel de carácter y markdown consciente de tachaduras.
+- Umbrales configurables por llamada: `ScanConfig.recall_first(cnn_p_hi=…)` y `precision_first(cnn_p_hi=…)` permiten ajustar el compromiso entre exhaustividad y precisión.
+- Ejecución sin PyTorch: funciona sobre ONNX Runtime, con verificación de digest antes de cargar el grafo para evitar sustitución del modelo.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión general ni capacidades multilingües: es un clasificador de imagen especializado y de dominio muy acotado.
 
 ## Casos de uso
 
-- Recuperación de tachados en redlines regulatorios escaneados: el paquete usa StrikeNet para adjudicar los recortes en el nivel `auto`/`review`, permitiendo reconstruir qué texto fue eliminado en documentos como los del Copyright Office, FDIC, CEQ, EPA o CCPA. Es adecuado porque la geometría sola no separa los casos ambiguos.
-- Generación de markdown consciente de tachados: tras la adjudicación, el pipeline produce markdown que refleja las palabras tachadas, útil para archivado legal y revisión de cambios normativos.
-- Auditoría de contratos y normativa con enmiendas: en corpus escaneados donde los cambios se marcan con trazos, el modelo ayuda a distinguir texto vigente de texto derogado a nivel de palabra.
-- Digitalización de documentos con OCR más clasificación: combinado con RapidOCR o Azure Document Intelligence, el modelo añade una capa de decisión sobre los recortes que el OCR entrega.
-- Reentrenamiento iterativo sobre páginas problemáticas: el flujo `detect --dump-crops` exporta recortes puntuados, se etiquetan como `struck`/`clean` y se entrena un reemplazo con `train_strikenet.py`, cerrando el ciclo página fallida → mejor modelo.
-- Integración en pipelines de document AI ligeros: al ser un ONNX de 79k parámetros sobre ONNX Runtime, puede desplegarse en entornos sin GPU y sin torch, con verificación de integridad previa a la carga.
+- Procesamiento de redlines regulatorios: el paquete `pdf-strikethrough-detect` usa StrikeNet para recuperar palabras tachadas en corpus escaneados de agencias reguladoras (Copyright Office, FDIC, EPA, CEQ, CCPA/CPPA), donde las tachaduras indican cambios normativos y su omisión altera el significado del documento.
+- Digitalización de contratos y documentos legales escaneados: permite reconstruir qué cláusulas fueron eliminadas en versiones sucesivas de un contrato, algo que la geometría sola no puede resolver en palabras sin ascendentes.
+- Generación de markdown fiel al original: el pipeline produce markdown consciente de tachaduras, útil para convertir archivos escaneados a formatos editables sin perder la información de qué texto fue eliminado.
+- Auditoría de documentos públicos: al procesar corpus regulatorios con tachaduras, permite verificar qué se eliminó entre versiones y trazarlo de forma reproducible (cada palabra tachada del corpus de evaluación está fijada con sha256).
+- Integración en pipelines de Document AI con OCR: funciona con backends como RapidOCR o Azure Document Intelligence, adjudicando los recortes de la capa `auto`/`review` que el OCR y la geometría morfológica no resuelven con confianza.
+- Reentrenamiento para dominios específicos: el script `training/train_strikenet.py` permite exportar recortes puntuados con `pdf-strikethrough detect scan.pdf --ocr rapidocr --dump-crops crops_out/`, etiquetarlos y entrenar un modelo de reemplazo adaptado a un tipo de documento concreto.
 
 ## Benchmarks y rendimiento
 
-Las cifras publicadas miden el pipeline completo (geometría de trazos, palabras OCR y el modelo en conjunto), no el modelo de forma aislada, sobre un corpus reproducible de 10 documentos regulatorios públicos (55,7k palabras tachadas, cada una con `sha256` fijado).
+Las métricas publicadas miden el pipeline completo (geometría de trazo, palabras OCR y este modelo en conjunto), no el modelo aislado.
 
-| Métrica | Valor | Fuente |
+| Metrica | Valor | Fuente |
 |---|---|---|
-| Recuperación de tachados en ruta escaneada (RapidOCR) | 97,3 % | `scanned_recovery.py`, 3 docs / 24 páginas / 2.170 tachados conocidos |
-| Recuperación de tachados en ruta escaneada (Azure DI) | 97,9 % con `confidence_free()`; 95,2 % con la calibración DI por defecto | mismo harness, palabras de Azure Document Intelligence |
-| Detecciones vectoriales nativas confirmadas por la señal de flag | 99,8 % | `confirmation_rate.py` (contexto; ruta nativa, no este modelo) |
+| Recuperación de tachaduras en ruta escaneada (RapidOCR) | 97,3% | `scanned_recovery.py`, 3 documentos / 24 páginas / 2.165 tachaduras conocidas |
+| Recuperación de tachaduras en ruta escaneada (Azure DI) | 98,1% con `confidence_free()`; 95,6% con la calibración DI por defecto | mismo harness, palabras de Azure Document Intelligence |
+| Detecciones vectoriales nativas confirmadas por la señal de flag | 99,8% | `confirmation_rate.py` en v0.14.2 (contexto; ruta nativa, no este modelo; la 0.15.0 ya no lee el flag) |
 
-No existe todavía una cifra de precisión/recall del modelo aislado sobre datos reservados. La model card indica que haría falta un conjunto de recortes etiquetados que el modelo no haya visto, como documentos publicados después de julio de 2026, o un reentrenamiento sobre un conjunto etiquetado registrado. Tampoco se registra si estos documentos se solapan con los datos de entrenamiento del modelo.
+El corpus de evaluación es un conjunto público y reproducible de 10 documentos regulatorios (US Copyright Office, FDIC, CEQ ×2, EPA ×3, California CCPA/CPPA, código de desarrollo de Gretna LA) con 55,7k palabras tachadas, cada una fijada con sha256. No existe todavía una cifra de precisión/exhaustividad del modelo aislado sobre datos reservados; haría falta un conjunto etiquetado que el modelo no haya visto, como documentos publicados después de julio de 2026 o un reentrenamiento sobre un conjunto etiquetado registrado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 79k parámetros el modelo ocupa del orden de cientos de kilobytes en pesos, por lo que cabe en CPU sin problema.
-- GPU recomendadas: no requiere GPU; funciona en CPU mediante ONNX Runtime. Cualquier GPU (RTX 4090, A100, H100) puede ejecutarlo pero no es necesario.
-- Cabe en cualquier GPU de consumo y en entornos sin GPU; el coste dominante del pipeline es el OCR, no este modelo.
-- Opciones de despliegue: ONNX Runtime a través del paquete `pdf-strikethrough-detect`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: mínima. Con 79.000 parámetros el modelo ocupa del orden de cientos de kilobytes en pesos, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente para la inferencia. Si se usa GPU, cualquier tarjeta consumer (RTX 4090, RTX 3060, etc.) sirve sin limitación.
+- Cabe en consumer GPU: sí, en cualquier GPU consumer y también en CPU.
+- Opciones de despliegue: ONNX Runtime (la librería declarada del modelo), a través del paquete `pdf-strikethrough-detect` con `st.ensure_model(...)` y `st.detect_pdf(...)`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. StrikeNet es un clasificador binario de recortes de palabra de propósito muy específico (detección de tachados en documentos escaneados) y no se han encontrado alternativas equivalentes con datos publicados en la información disponible.
-
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| StrikeNet | 79k | no aplica (imagen 32×160) | Clasificación de tachado en recortes de palabra | MIT | Hugging Face (ONNX) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han encontrado modelos comparables en la información disponible. StrikeNet es un clasificador binario de imagen de dominio muy específico (tachaduras en recortes de palabra) y no hay alternativas de la misma categoría documentadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos distribuidos no son reproducibles: el ONNX `v3-corpus` es anterior al script de entrenamiento y no se registran conjunto de datos, partición, hiperparámetros ni criterio de elección de umbrales.
-- No existe una métrica de precisión/recall del modelo aislado sobre datos reservados; las cifras publicadas miden el pipeline completo y podrían solaparse con los datos de entrenamiento.
-- El modelo solo interviene en la ruta de documentos escaneados; en PDFs nativos digitales el paquete lee trazos vectoriales y no lo invoca.
-- La salida es una probabilidad con umbrales fijos (0,85/0,15) cuyo origen no está documentado; un candidato no confirmado en `p_hi` no se reporta.
-- Depende de la geometría exacta del recorte (`std_crop`); cualquier desviación en la generación del recorte invalida la inferencia, y la comprobación en carga solo garantiza coincidencia de geometría, no de distribución.
-- No procesa texto ni idiomas: opera sobre imágenes de recortes, por lo que su comportamiento depende del OCR y del preprocesado aguas arriba.
-- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y tener en cuenta que la falta de procedencia documentada complica la auditoría en producción.
-- Riesgo de falsos negativos en palabras cuya confirmación depende de `p_hi`; los umbrales pueden ajustarse por llamada con `recall_first` o `precision_first`.
+- Los pesos distribuidos no son reproducibles: son idénticos desde la versión 0.4.0 (julio de 2026) y son anteriores al script de entrenamiento del repositorio. No se registran el conjunto de entrenamiento, la partición ni los hiperparámetros.
+- No se registra cómo se eligieron los umbrales 0.85/0.15; el código de la primera versión los describe como guardrails, sin más justificación.
+- No existe una cifra de precisión/exhaustividad del modelo aislado sobre datos reservados; las métricas publicadas son del pipeline completo.
+- No se registra si los documentos del corpus de evaluación se solapan con los datos de entrenamiento del modelo.
+- Es un clasificador de imagen de entrada fija (32×160 píxeles en escala de grises): no procesa texto, no tiene capacidades generativas ni multilingües, y no soporta tool calling ni agentes.
+- La geometría del recorte está fijada en los metadatos y se verifica al cargar; usar recortes con otra geometría provoca error.
+- Licencia MIT: permisiva para uso comercial, pero conviene conservar el aviso de copyright y revisar la procedencia de los pesos si se requiere trazabilidad completa.
+- Riesgo de alucinación no aplica en el sentido habitual (no genera texto), pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación, mitigable ajustando `p_hi` con `recall_first` o `precision_first`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/niles-liu/strikenet
-- Repositorio del proyecto: https://github.com/niles-liu/pdf-strikethrough-detect
-- Documentación de arquitectura del pipeline: https://github.com/niles-liu/pdf-strikethrough-detect#how-it-works
-- Ficha en Free2AITools: https://free2aitools.com/model/niles-liu/strikenet
+- Repositorio del paquete: https://github.com/niles-liu/pdf-strikethrough-detect
+- Arquitectura del pipeline: https://github.com/niles-liu/pdf-strikethrough-detect#how-it-works

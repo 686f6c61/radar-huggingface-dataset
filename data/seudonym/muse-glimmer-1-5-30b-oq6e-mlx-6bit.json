@@ -63,6 +63,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "LiveCodeBench v6 (175 problems)",
+      "metric": "Pass@1 (%)",
+      "value": 72.57
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval+ (EvalPlus v0.1.10)",
+      "metric": "HumanEval Pass@1 (%)",
+      "value": 97.56
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval+ (EvalPlus v0.1.10)",
+      "metric": "HumanEval+ Pass@1 (%)",
+      "value": 92.07
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500",
+      "metric": "Pass@1 (%)",
+      "value": 98.6
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "AIME 2026 (MathArena)",
+      "metric": "Pass@1 (%)",
+      "value": 86.67
+    }
+  ],
   "sources": []
 }

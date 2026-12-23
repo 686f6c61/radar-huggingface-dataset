@@ -2,96 +2,95 @@
 
 ## Resumen
 
-pl-doc-type-router es un clasificador y divisor de documentos desarrollado por medalion-tech, especializado en el tratamiento de documentos empresariales, contables, laborales, administrativos y médicos del contexto polaco. Se construye sobre el modelo base jhu-clsp/mmBERT-base (307M parámetros) y añade cabezas de clasificación para un total de aproximadamente 308M parámetros, con una ventana de contexto de 1024 tokens. Su relevancia actual radica en su alineación con el sistema KSeF (Krajowy System e-Faktur) polaco previsto para 2026, ya que incorpora 20 clases contable-financiero-fiscales adaptadas a esa realidad normativa.
+pl-doc-type-router es un clasificador de documentos en formato ONNX desarrollado por medalion-tech, orientado a la segmentación y enrutado automático de páginas dentro de paquetes de escaneos empresariales, contables, de recursos humanos, administrativos y médicos. Está construido sobre un encoder de doble cabeza ajustado a partir de jhu-clsp/mmBERT-base (308 millones de parámetros), con una ventana de 1024 tokens que cubre los 640 tokens iniciales y los 382 finales de cada página.
 
-El modelo resuelve dos problemas concretos: la clasificación de documentos en 37 tipos mutuamente excluyentes distribuidos en 6 dominios más una clase abierta (`inne_poza_zakresem`), y la determinación del rol de cada página dentro de un paquete de escaneos (`FIRST_OR_SINGLE_PAGE`, `CONTINUATION_PAGE`, `COVER_OR_EMPTY`), lo que permite segmentar documentos multipágina sin necesidad de un paso previo de OCR estructurado. Además, devuelve señales deterministas como la validación del número KSeF mediante CRC-8, la presencia de NIP del comprador en un recibo, la detección de divisas extranjeras o la dirección contable (`sale`/`purchase`/`unknown`) a partir del NIP de la empresa.
+El modelo asigna cada página a una de 37 categorías (incluyendo 20 tipos de documentos contables y fiscales alineados con el contexto KSeF 2026 en Polonia, más la clase `inne_poza_zakresem`), determina su posición dentro del paquete (`FIRST_OR_SINGLE_PAGE`, `CONTINUATION_PAGE` o `COVER_OR_EMPTY`) y devuelve señales auxiliares deterministas: validez del número KSeF con suma de control CRC-8, presencia de NIP del comprador en tickets fiscales, divisas extranjeras, numeración de páginas y dirección contable (`sale`, `purchase` o `unknown`) respecto al NIP de la empresa proporcionado.
 
-Su empaquetado en ONNX W8A32 (312,0 MB, compresión 4,0× respecto a 1 234,6 MB en FP32) permite inferencia local en CPU sin dependencia de PyTorch ni GPU, lo que lo hace adecuado para despliegues en sistemas de gestión documental (DMS) con requisitos de privacidad y coste bajo.
+Es relevante ahora porque resuelve un problema operativo concreto en despachos contables y sistemas DMS/ERP: separar automáticamente documentos que no son justificantes contables (proformas, pedidos, requerimientos de pago, contratos) de las facturas que sí deben contabilizarse, sin depender de PyTorch en producción (el paquete ONNX W8A32 de 312 MB funciona en CPU).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (mmBERT-base) con cabezas de clasificación múltiples |
-| Parametros totales | ≈ 308M (307M base + cabezas) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (head 640 + tail 382 + 2 tokens especiales) |
-| Tipos de cuantizacion | ONNX W8A32 (pesos int8, activaciones fp32) |
+| Arquitectura | Encoder transformer de doble cabeza (basado en jhu-clsp/mmBERT-base / ModernBERT) |
+| Parametros totales | 308 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (640 iniciales + 382 finales de página) |
+| Tipos de cuantizacion | ONNX W8A32 (312 MB) |
 | Idiomas soportados | pl, en, de |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (W8A32, 312,0 MB); repo de 0,3 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (runtime onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-base, un encoder transformer de 307M parámetros con cobertura UTF-8 completa, sobre el que se añaden cabezas de clasificación para las tareas de tipo de documento, rol de página y señales auxiliares. La ventana de 1024 tokens se reparte de forma asimétrica entre el inicio (640 tokens) y el final (382 tokens) del documento, más 2 tokens especiales, una estrategia que prioriza la cabecera (donde aparecen los datos identificativos del documento) sin descartar el pie (donde suelen figurar importes, firmas o numeraciones).
+El modelo es un encoder de doble cabeza ajustado (fine-tuned) desde jhu-clsp/mmBERT-base, un modelo multilingüe basado en ModernBERT con 308 millones de parámetros. La ventana de 1024 tokens se reparte de forma asimétrica entre el inicio (640 tokens) y el final (382 tokens) de cada página, lo que permite capturar tanto los encabezados identificativos como los pies con numeración o totales. El modelo se combina con reglas de validación deterministas en `predict.py` para números KSeF (suma de control CRC-8) y NIP.
 
-No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona que la evaluación se realizó sobre un test congelado generado por una familia independiente de modelos (Muse-Glimmer-30B, n = 1 850 documentos, 37 clases), lo que sugiere un esfuerzo deliberado por evitar fuga de datos entre entrenamiento y evaluación. La innovación técnica destacable es la combinación de clasificación neuronal con señales deterministas (validación CRC-8 del número KSeF, detección de NIP, divisas, numeración de páginas) que se exponen como salidas estructuradas junto a las predicciones del modelo.
+La model card indica que el conjunto de test consta de 1850 documentos generados por un modelo lingüístico separado (`Muse-Glimmer-30B`). No se proporcionan detalles sobre el número total de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación destacable es el enfoque híbrido: clasificación neuronal más señales auxiliares deterministas (validación de KSeF, detección de NIP en tickets, dirección contable basada en reglas cuando aparece un encabezado explícito de rol como `Sprzedawca`/`Wystawca` o `Nabywca`/`Odbiorca`).
 
 ## Capacidades
 
-- Clasificación de documentos en 37 clases mutuamente excluyentes distribuidas en 6 dominios (contabilidad-facturación, operaciones contables e impuestos, negocio-derecho-finanzas, RRHH-nóminas, administración-justicia, medicina) más una clase abierta.
-- Clasificación del rol de página en paquetes de escaneos: `FIRST_OR_SINGLE_PAGE`, `CONTINUATION_PAGE`, `COVER_OR_EMPTY`, con flag de incertidumbre `page_role_needs_review`.
-- Flag auxiliar de cualificación contable (`is_accounting_voucher`) para encaminar documentos a colas de contabilidad.
-- Señales deterministas: `has_ksef_number` (validación CRC-8), `has_buyer_nip_on_receipt`, `foreign_currencies`, `page_numbering` y dirección contable `sale`/`purchase`/`unknown` cuando se proporciona el NIP de la empresa.
-- Capacidades multilingües limitadas a polaco, inglés y alemán.
-- No se mencionan soporte de tool calling, function calling, agentes ni modos de razonamiento extendido; es un modelo exclusivamente de clasificación.
+- Clasificación de páginas en 37 categorías de documentos agrupadas en 7 dominios: contabilidad y facturación (9 clases), operaciones contables e impuestos (11), negocio/derecho/finanzas (6), RRHH y nóminas (4), administración y juzgados (2), medicina (4) y fuera de alcance (1).
+- Detección de la rol de página dentro de un paquete: `FIRST_OR_SINGLE_PAGE`, `CONTINUATION_PAGE`, `COVER_OR_EMPTY`, con flag de revisión `page_role_needs_review`.
+- Retorno de los tres mejores candidatos (`doc_type_top3`), confianza (`confidence`) y flag `needs_review` cuando la confianza baja de 0,80 o la ventaja sobre la segunda clase baja de 0,35.
+- Señales deterministas auxiliares: `has_ksef_number` (validación CRC-8), `has_buyer_nip_on_receipt`, `foreign_currencies`, `page_numbering` y `accounting_direction`.
+- Soporte multilingüe para polaco, inglés y alemán.
+- Ejecución en CPU sin PyTorch mediante ONNX Runtime.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un clasificador de texto, no un modelo generativo.
 
 ## Casos de uso
 
-- Segmentación de paquetes de escaneos en sistemas DMS: el modelo identifica qué páginas constituyen la primera página de un documento y cuáles son continuaciones, permitiendo dividir automáticamente un PDF multipágina en documentos individuales antes de su archivado.
-- Enrutamiento de facturas en flujos KSeF: clasifica facturas VAT, correctivas, proforma, de anticipo, extranjeras y recibos, y valida el número KSeF mediante CRC-8, lo que permite dirigir cada documento a la cola contable adecuada.
-- Automatización de la contabilidad de compras y ventas: con el NIP de la empresa, determina la dirección `sale`/`purchase` de cada factura y marca `is_accounting_voucher` para decidir si entra en la cola de justificantes.
-- Gestión documental de RRHH: clasifica nóminas, contratos, certificados, solicitudes y CV, separando los documentos que requieren tratamiento contable (nóminas) del resto.
-- Digitalización de expedientes médicos: distingue historiales, resultados de laboratorio, informes de imagen y recetas/derivaciones, facilitando el archivado por categoría en sistemas clínicos.
-- Tramitación administrativa y judicial: clasifica escritos oficiales, resoluciones, documentos judiciales y de cobro, permitiendo su derivación al departamento correspondiente.
-- Filtrado de documentos fuera de alcance: la clase `inne_poza_zakresem` permite descartar folletos, artículos o correspondencia general antes de pasarlos a pipelines más costosos.
+- Separación de paquetes de escaneos en despachos contables: el modelo identifica qué páginas corresponden a facturas contabilizables y cuáles son proformas, pedidos, requerimientos de pago o contratos, evitando que entren en la cola de contabilización. Es adecuado por su clasificación en 20 tipos contables y la flag `is_accounting_voucher`.
+- Segmentación de PDF multipágina en sistemas DMS/ERP: mediante `page_role` y `page_role_needs_review`, el sistema detecta dónde empieza y termina cada documento dentro de un lote escaneado, incluyendo páginas de continuación sin encabezado.
+- Validación de tickets fiscales: la señal `has_buyer_nip_on_receipt` permite comprobar si un ticket incluye el NIP completo del comprador con suma de control válida, requisito para deducción en el contexto fiscal polaco.
+- Enrutado de documentación mixta en gestoría: el modelo separa documentos de RRHH, escritos judiciales y administrativos, y documentación médica de los paquetes contables, dirigiendo cada tipo al flujo correspondiente.
+- Verificación de números KSeF: la validación CRC-8 del número KSeF en `predict.py` permite descartar facturas con identificadores inválidos antes de enviarlas al sistema de contabilidad.
+- Clasificación previa en pipelines de OCR: al operar sobre texto extraído, puede colocarse como paso posterior al OCR para enrutar páginas antes de procesos más costosos, con un coste aproximado de 289 ms por página en CPU con 8 hilos.
+- Determinación de dirección contable: cuando el texto contiene encabezados explícitos de rol, `accounting_direction` indica si el documento es de venta o de compra respecto al NIP de la empresa, útil para conciliaciones bancarias y contables.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluación | n | macro-F1 | Acc@1 | Top-3 |
-|---|---|---|---|---|
-| test_muse (37 clases) | 1 850 | 0,9707 | 97,08% | 99,41% |
-| test_muse, subconjunto contable (20 clases) | no disponible | 0,9750 | no disponible | no disponible |
-| test_muse_ocr_noisy (37 clases) | 1 850 | 0,9641 | no disponible | no disponible |
-| test_muse_ocr_noisy, subconjunto contable | no disponible | 0,9700 | no disponible | no disponible |
-| test_muse_cont_headerless | 771 | 0,9440 | no disponible | 98,70% |
-| page_role (test_muse) | no disponible | 0,8837 | no disponible | no disponible |
-| page_role (cont_headerless) | no disponible | 0,9033 | no disponible | no disponible |
+| Metrica | Valor |
+|---|---|
+| Macro-F1 en 37 clases (1850 documentos de test) | 0,971 |
+| Macro-F1 en 20 clases contables | 0,975 |
+| Macro-F1 en detección de rol de página | 0,884 |
+| Macro-F1 con ruido OCR | 0,964 (caída de 0,66 puntos porcentuales) |
+| Macro-F1 en páginas de continuación sin encabezado | 0,944 (98,7% en Top-3) |
+| Latencia ONNX W8A32 en CPU (8 hilos) | ~289 ms por página |
 
-Además, la model card reporta 0,00% de errores seguros (0/200 y 0/74) al asignar proformas, pedidos, requerimientos o contratos a `faktura_vat`, y 100,0% (360/360) en pares de plantillas confundibles.
+La model card indica que en ninguno de estos tests el modelo confundió con alta confianza proformas, pedidos, requerimientos de pago ni contratos con facturas VAT. No se han publicado resultados de benchmarks en la información disponible comparando con modelos externos.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU sin GPU: el formato ONNX W8A32 (312,0 MB) está diseñado para ejecutarse en CPU con onnxruntime.
-- Memoria RAM estimada: no disponible de forma explícita, pero el tamaño del modelo (0,3 GB) sugiere un consumo moderado en CPU.
-- GPU recomendadas: no aplica; el modelo no requiere GPU. Podría ejecutarse en GPU, pero no se documenta.
-- Cabe en cualquier equipo consumer con CPU moderna; no se especifican requisitos mínimos de núcleos.
-- Opciones de despliegue: onnxruntime (CPU), con dependencias `onnxruntime`, `tokenizers`, `numpy` y `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible (el paquete ONNX W8A32 de 312 MB está diseñado para ejecutarse en CPU).
+- GPU recomendadas: no disponibles; el modelo está orientado a ejecución en CPU con ONNX Runtime.
+- Cabe en cualquier CPU moderna; no requiere GPU de consumo.
+- Opciones de despliegue: ONNX Runtime (dependencias: `onnxruntime`, `tokenizers`, `numpy`, `huggingface_hub`).
+- Latencia estimada: ~289 ms por página en CPU con 8 hilos (paquete W8A32).
+- Throughput estimado: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| pl-doc-type-router | ≈ 308M | 1024 | apache-2.0 | Clasificación documental polaca (37 clases) + rol de página |
-| jhu-clsp/mmBERT-base | 307M | no disponible | no disponible | Encoder multilingüe base, sin cabezas de clasificación |
-| Clasificadores BERT genéricos | variable | variable | variable | Clasificación de texto general, sin taxonomía documental específica |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pl-doc-type-router | 308 M | 1024 tokens | Clasificación de documentos (37 clases) + rol de página + señales KSeF/NIP | Apache 2.0 | ONNX en Hugging Face |
+| jhu-clsp/mmBERT-base | 308 M | No disponible | Encoder multilingüe base (sin clasificación específica) | No disponible | Hugging Face |
+| Clasificadores genéricos de documentos | no disponible | no disponible | Clasificación genérica de documentos | variable | variable |
 
-No se dispone de datos de benchmarks de modelos alternativos comparables en la información proporcionada; la comparativa se limita a señalar la relación con el modelo base y la ausencia de alternativas documentadas con la misma taxonomía.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. La comparativa con jhu-clsp/mmBERT-base es directa en cuanto a arquitectura base (el modelo es un fine-tuning de este), pero no se han publicado métricas comparativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo no separa facturas de compra y venta a nivel de pesos; la dirección se infiere de forma determinista a partir de la etiqueta de rol que precede al NIP, devolviendo `unknown` si no hay encabezado inequívoco.
-- `is_accounting_voucher` es solo una bandera de cualificación de clase, no una decisión fiscal ni una confirmación de integridad del justificante; para recibos debe verificarse aparte `has_buyer_nip_on_receipt` y el límite de 450 zł / 100 EUR de la factura simplificada.
-- El modelo está entrenado para el contexto normativo polaco (KSeF 2026); su uso fuera de ese marco puede degradar la clasificación.
-- Idiomas soportados limitados a polaco, inglés y alemán.
-- Ventana de contexto de 1024 tokens con reparto asimétrico; documentos muy largos pueden perder información intermedia.
-- Riesgo de alucinación en la clasificación cuando el documento no presenta encabezados claros, aunque se mitiga con la flag `page_role_needs_review` y la clase `inne_poza_zakresem`.
-- No se documentan sesgos específicos ni evaluaciones de robustez frente a OCR de baja calidad más allá del conjunto `test_muse_ocr_noisy`.
-- Licencia apache-2.0 permite uso comercial, pero no se detallan restricciones adicionales del modelo base.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; el entrenamiento se realizó sobre documentos generados por un modelo lingüístico (`Muse-Glimmer-30B`), lo que puede introducir diferencias respecto a documentos reales.
+- Riesgo de alucinación: al ser un clasificador, no genera texto; el riesgo se manifiesta como clasificaciones erróneas en documentos atípicos o fuera de las 37 clases.
+- Limitaciones de contexto: la ventana de 1024 tokens cubre solo 640 tokens iniciales y 382 finales; páginas con información clave en el centro podrían clasificarse peor.
+- Limitaciones de idioma: soporta pl, en y de; documentos en otros idiomas caerán probablemente en `inne_poza_zakresem`.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución; verificar los términos completos en el repositorio.
+- Caveat importante: el campo `is_accounting_voucher` es solo una cualificación preliminar de la clase para la cola contable y no sustituye la decisión fiscal; para tickets fiscales el sistema contable debe comprobar por separado la presencia del NIP del comprador y el límite de importe de la factura simplificada (450 PLN / 100 EUR).
+- El modelo no separa en sus pesos "factura de compra" de "factura de venta"; la dirección se determina por reglas en `predict.py` solo cuando hay un encabezado explícito de rol.
+- Las métricas publicadas se obtuvieron sobre un conjunto de test generado por un modelo lingüístico, no sobre documentos reales escaneados; el rendimiento en producción con escaneos reales no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/medalion-tech/pl-doc-type-router
+- Hugging Face: https://huggingface.co/medalion-tech/pl-doc-type-router
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes adicionales (el único resultado disponible trata sobre computación en la nube y no guarda relación con el modelo).

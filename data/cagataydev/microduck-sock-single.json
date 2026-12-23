@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "cagataydev/microduck-sock-single",
+  "slug": "cagataydev-microduck-sock-single",
+  "author": "cagataydev",
+  "url": "https://huggingface.co/cagataydev/microduck-sock-single",
+  "created_at": "2026-12-23T11:16:08.000Z",
+  "updated_at": "2026-12-23T11:16:09.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [],
+  "tags": [
+    "microduck",
+    "onnx",
+    "simulation",
+    "robotics",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2165936,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Meal Planner | Weekly Meal Plans | M&S",
+      "url": "https://www.marksandspencer.com/c/food-and-wine/cooking/meal-planner/?msockid=300f3775089b6fb134e32f4d099f6e45",
+      "snippet": "Make your own weekly meal plans Our handy tool helps you and your family plan meals for the whole week – or for however many …"
+    }
+  ]
+}

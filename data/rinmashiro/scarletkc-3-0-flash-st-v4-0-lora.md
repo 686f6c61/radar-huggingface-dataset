@@ -2,51 +2,49 @@
 
 ## Resumen
 
-ScarletKc-3.0-Flash-ST-v4.0-LoRA es un adaptador LoRA de PEFT (rango 16, `lora_alpha=32`, `lora_dropout=0.0`) publicado por RINMASHIRO sobre el modelo base ScarletKc/ScarletKc-3.0-Flash, fijado a la revisión `285da6f2bc911611fe8e7c8340108943a0381420`. El adaptador entrena 16,22 millones de parámetros repartidos en 220 matrices: proyecciones de atención completa (`q_proj`, `k_proj`, `v_proj`, `o_proj`), proyecciones de atención lineal Gated DeltaNet (`in_proj_qkv`, `out_proj`) y proyecciones del experto compartido del MoE (`mlp.shared_expert.gate_proj`, `up_proj`, `down_proj`).
+ScarletKc-3.0-Flash-ST-v4.0-LoRA es un adaptador PEFT LoRA de rango 16 publicado por RINMASHIRO sobre el checkpoint base ScarletKc/ScarletKc-3.0-Flash, una arquitectura de tipo Qwen4 MoE (etiquetada como qwen4_moe) orientada a generacion de texto e imagen-texto. El adaptador ocupa aproximadamente 0,1 GB en el repositorio y contiene unos 16,22 millones de parametros entrenables, lo que representa el 0,0290 % del total de pesos del modelo base.
 
-El objetivo declarado es el ajuste fino para rol, escritura creativa e integración con SillyTavern, con entrenamiento que incluye DPO según las etiquetas del repositorio. El modelo base emplea una arquitectura híbrida de atención completa más atención lineal Gated DeltaNet y mezcla de expertos (MoE), lo que explica que el adaptador solo toque el experto compartido y no los expertos enrutados.
+Su proposito es especializar el modelo base en escritura creativa y roleplay de estilo novelesco en chino, con soporte adicional para ingles y japones, mediante un ajuste fino con DPO sobre datos de conversacion de SillyTavern y corpus estructurados de contenido para adultos. El adaptador esta estrictamente vinculado a una revision concreta del modelo base (285da6f2bc911611fe8e7c8340108943a0381420), por lo que no es intercambiable con otras versiones del checkpoint.
 
-Es relevante porque demuestra un patrón de adaptación de bajo coste (0,1 GB de repositorio) sobre un MoE híbrido moderno, con pesos publicados también como modelo fusionado en BF16 y como cuantizaciones GGUF con imatrix, lo que facilita su despliegue tanto en `transformers` como en `llama.cpp`. El repositorio no registra descargas ni likes en el momento de la consulta.
+Es relevante porque demuestra un patron de publicacion limpio y reproducible: adaptador LoRA separado, modelo fusionado en BF16 y cuantizaciones GGUF con imatrix, con enlaces cruzados entre los tres repositorios y una licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre base híbrida: atención completa + atención lineal Gated DeltaNet + MoE con experto compartido |
-| Parametros totales | 16,22 M entrenables en el adaptador (220 matrices); parámetros totales del modelo base: no disponible |
-| Parametros activos | no disponible (el base es MoE, pero no se publica el número de parámetros activos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (repositorio hermano); el adaptador en sí se distribuye en safetensors |
-| Idiomas soportados | zh, en, ja |
+| Arquitectura | Adaptador PEFT LoRA sobre modelo base de tipo Qwen4 MoE con capas de atencion completa, Gated DeltaNet (atencion lineal) y expertos MoE compartidos |
+| Parametros totales | 16,22 M de parametros entrenables en el adaptador (0,0290 % del modelo base); el total del modelo base no se detalla en la informacion disponible |
+| Parametros activos | No disponible (el nombre del repositorio sugiere un modelo base de 35B-A3B, pero no se confirma en la model card del adaptador) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con imatrix, publicado en repositorio separado (RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-GGUF); el adaptador se distribuye en safetensors |
+| Idiomas soportados | Chino (zh), ingles (en), japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT LoRA); GGUF disponible en repositorio separado |
+| Formato de pesos | safetensors (PEFT LoRA); el modelo fusionado se publica en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base multimodal con pipeline `image-text-to-text` que combina tres mecanismos: capas de atención completa clásica, capas de atención lineal Gated DeltaNet (una variante de atención con estado recurrente que reduce el coste cuadrático) y capas de mezcla de expertos con un experto compartido siempre activo. El LoRA de rango 16 con `lora_alpha=32` (escala efectiva 2) se inserta en 220 matrices: las cuatro proyecciones de atención completa, las dos proyecciones de la atención lineal y las tres proyecciones del experto compartido del MoE.
+El adaptador se aplica sobre 220 matrices del modelo base, sin tocar los expertos enrutados del MoE, las tablas de consulta PLE, el codificador visual ni la cabeza MTP. Los modulos objetivo son las proyecciones de atencion completa (q_proj, k_proj, v_proj, o_proj), las proyecciones de la atencion lineal Gated DeltaNet (in_proj_qkv, out_proj) y las proyecciones del experto compartido del MoE (mlp.shared_expert.gate_proj, up_proj, down_proj). La configuracion LoRA es r=16, lora_alpha=32 y lora_dropout=0.0.
 
-No se publican detalles sobre el número de tokens de entrenamiento, la composición del dataset ni la receta de DPO más allá de la etiqueta `dpo` en el repositorio. El adaptador está estrictamente anclado a una revisión concreta del base, lo que indica que el entrenamiento se realizó contra esa instantánea y que cargarlo sobre otra revisión puede producir incompatibilidades. Existen versiones derivadas: un modelo fusionado en BF16 y cuantizaciones GGUF generadas con imatrix.
+El entrenamiento es un ajuste fino con DPO sobre un conjunto de datos construido por el autor a partir de conversaciones de SillyTavern de calidad seleccionada (destiladas de un modelo profesor) y corpus de contenido para adultos con acciones, trama y dialogo estructurados. No se detallan el numero de tokens de entrenamiento, la composicion exacta del dataset ni hiperparametros de optimizacion. La model card remite al repositorio principal para el linaje completo y los resultados de evaluacion.
 
 ## Capacidades
 
-- Generación de texto creativo y narrativa, con foco declarado en escritura creativa y roleplay.
-- Diálogo de rol multi-turno orientado a SillyTavern.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text` heredado del base).
-- Multilingüe limitado a chino, inglés y japonés.
-- Ajuste mediante DPO para alinear respuestas de rol, según las etiquetas del repositorio.
-- Soporte de tool calling y function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Generacion de texto en chino, ingles y japones, con enfasis en prosa novelesca y roleplay.
+- Escritura creativa de largo alcance en conversaciones multi-turno orientadas a personajes.
+- Capacidad de entrada imagen-texto heredada del pipeline image-text-to-text del modelo base.
+- Ajuste especifico para roleplay en SillyTavern, con presets de muestreo recomendados en el repositorio principal.
+- Contenido para adultos (18+) en contexto de ficcion voluntaria.
+- No se documenta soporte explicito de tool calling, function calling ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Personajes conversacionales en SillyTavern: el adaptador está entrenado específicamente para este entorno y el formato de rol, por lo que se carga sobre el base con `PeftModel.from_pretrained` y se usa directamente en el frontend de chat.
-- Escritura creativa asistida: generación de ficción, diálogos y descripciones con estilo consistente, aprovechando el ajuste DPO para mantener el tono del personaje.
-- Prototipado de chatbots de rol en producción: al ser un adaptador de 0,1 GB, permite mantener un único base en memoria y cambiar de personalidad cargando distintos LoRA, reduciendo el coste de almacenamiento frente a modelos fusionados.
-- Despliegue en local con llama.cpp u Ollama: usando la versión GGUF con imatrix del repositorio hermano, se puede ejecutar en equipos de consumo sin GPU de datacenter.
-- Evaluación comparativa de adaptadores: el tamaño reducido y la fijación a una revisión concreta del base facilitan experimentos reproducibles de ajuste fino sobre MoE híbridos.
-- Generación de narrativa multilingüe en chino, inglés y japonés: útil para proyectos de ficción interactiva con audiencia en esos tres idiomas.
-- Integración en pipelines de `transformers` con `trust_remote_code=True`: el código de ejemplo de la model card permite cargar base y adaptador en BF16 con `device_map="auto"`.
+- Roleplay conversacional en SillyTavern: el adaptador esta entrenado especificamente para este entorno, con presets de muestreo documentados en el repositorio principal, lo que permite mantener personajes coherentes en sesiones largas.
+- Escritura creativa asistida en chino: generacion de escenas, dialogos y continuaciones narrativas con estilo novelesco, aprovechando el ajuste DPO sobre conversaciones de calidad seleccionada.
+- Generacion de ficcion interactiva multilingue: el soporte de zh, en y ja permite construir experiencias narrativas con personajes que cambian de idioma segun el contexto.
+- Prototipado de personajes para juegos de texto: el adaptador puede cargarse sobre el modelo base para experimentar con voces y estilos de personaje sin reentrenar el modelo completo.
+- Investigacion sobre ajuste fino eficiente: con solo 16,22 M de parametros entrenables y 0,0290 % del total, sirve como caso de estudio reproducible de LoRA sobre arquitecturas MoE hibridas con atencion lineal.
+- Despliegue ligero con GGUF: el repositorio de cuantizaciones imatrix permite ejecutar el modelo fusionado en entornos con recursos limitados, manteniendo el comportamiento del adaptador.
+- Evaluacion comparativa de tecnicas de alineacion: el uso de DPO sobre datos de roleplay permite estudiar el efecto de la alineacion en dominios creativos y de ficcion.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador aislado, ya que depende del tamaño del modelo base, que no se publica. El adaptador en sí ocupa 0,1 GB.
-- GPU recomendadas: no disponible; el código de ejemplo usa `torch.bfloat16` y `device_map="auto"`, lo que sugiere GPU con soporte BF16 (A100, H100, RTX 4090 o similares).
-- Cabe en GPU de consumo: no se puede confirmar sin conocer el tamaño del base; la existencia de GGUF con imatrix indica que el autor prevé despliegue en hardware limitado.
-- Opciones de despliegue: `transformers` + `peft` (documentado en la model card), `llama.cpp` u Ollama mediante la versión GGUF del repositorio hermano.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible para el adaptador aislado; depende del modelo base. El adaptador ocupa unos 65 MB en precision de entrenamiento y el repositorio completo 0,1 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada; el modelo base, segun el nombre del repositorio, seria de 35B-A3B, lo que sugiere necesidad de GPU de datacenter o consumer de gama alta con cuantizacion.
+- Cabe en consumer GPU: no confirmado; las cuantizaciones GGUF del repositorio separado permiten reducir requisitos, pero no se detallan tamanos concretos.
+- Opciones de despliegue: transformers + peft para el adaptador; llama.cpp u otros runners GGUF para las cuantizaciones del repositorio fusionado. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ScarletKc-3.0-Flash-ST-v4.0-LoRA | LoRA PEFT sobre MoE híbrido | 16,22 M entrenables | no disponible | Apache 2.0 | Adaptador para rol y escritura creativa; zh/en/ja |
-| ScarletKc-3.0-Flash-ST-v4.0 (fusionado) | Modelo fusionado BF16 | no disponible | no disponible | Apache 2.0 | Mismo ajuste, sin necesidad de cargar PEFT |
-| ScarletKc-3.0-Flash-ST-v4.0-GGUF | Cuantizaciones GGUF imatrix | no disponible | no disponible | Apache 2.0 | Orientado a llama.cpp y hardware de consumo |
+| ScarletKc-3.0-Flash-ST-v4.0-LoRA | 16,22 M entrenables (adaptador) | No disponible | No disponible | Apache 2.0 | Hugging Face, 29 descargas |
+| RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0 (fusionado) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-GGUF | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| ScarletKc/ScarletKc-3.0-Flash (base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de información sobre otros adaptadores LoRA comparables del mismo autor ni de modelos de rol de referencia con los que contrastar métricas.
+No se dispone de datos de benchmarks ni de modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está fijado a la revisión `285da6f2bc911611fe8e7c8340108943a0381420` del base; cargarlo sobre otra revisión puede fallar o degradar el comportamiento.
-- Solo se ajustan 220 matrices (atención completa, atención lineal y experto compartido); los expertos enrutados del MoE no se modifican, por lo que el efecto del ajuste puede ser limitado en dominios que dependan de esos expertos.
-- No hay benchmarks publicados, por lo que el rendimiento real frente al base no está cuantificado.
-- Riesgo de alucinación: no evaluado en la información disponible; es esperable en un modelo ajustado para rol sin datos de evaluación.
-- Cobertura lingüística restringida a chino, inglés y japonés; el español no está declarado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones adicionales no verificadas en esta ficha.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validación por parte de la comunidad.
-- El código de ejemplo requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio del base.
+- Contenido para adultos: el adaptador esta entrenado con corpus 18+ y la model card advierte de que debe usarse de forma legal y responsable.
+- Vinculacion estricta a revision: el adaptador solo es valido sobre la revision 285da6f2bc911611fe8e7c8340108943a0381420 del modelo base; cargarlo sobre otra revision puede degradar el comportamiento.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un ajuste DPO sobre datos de roleplay, el riesgo en tareas factuales no esta medido.
+- Limitaciones de idioma: solo se declaran zh, en y ja; el rendimiento en castellano no esta documentado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado debe cumplir la normativa aplicable sobre material para adultos.
+- Caveat de produccion: el adaptador no toca los expertos enrutados del MoE, por lo que su efecto se limita a las proyecciones de atencion y al experto compartido; el comportamiento fuera del dominio de roleplay puede diferir del modelo base.
+- Repositorio con muy poca traccion (29 descargas, 0 likes en el momento de la consulta), lo que limita la validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v4.0-LoRA
+- Adaptador LoRA: https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v4.0-LoRA
+- Modelo fusionado BF16: https://huggingface.co/RINMASHIRO/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0
+- Cuantizaciones GGUF: https://huggingface.co/RINMASHIRO/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-GGUF
 - Modelo base: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash
-- Modelo fusionado BF16: https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v4.0
-- Cuantizaciones GGUF: https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v4.0-GGUF

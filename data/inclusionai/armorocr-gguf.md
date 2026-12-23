@@ -2,111 +2,112 @@
 
 ## Resumen
 
-ArmorOCR-GGUF es la distribucion cuantizada en formato GGUF de ArmorOCR, un framework de dos etapas para reconocimiento optico de caracteres (OCR) con perception adversarial y localizacion (grounding) de regiones, desarrollado por inclusionAI (equipo ant-research). El modelo esta construido sobre Qwen3-VL-8B-Instruct y aborda un problema concreto: los sistemas OCR convencionales fallan ante texto degradado, rotado, estilizado, camuflado o manipulado digitalmente, escenarios que este modelo trata de forma explicita mediante razonamiento visual estructurado.
+ArmorOCR-GGUF es la version cuantizada en formato GGUF de ArmorOCR, un modelo vision-language especializado en OCR adversarial y con localizacion (grounded OCR) desarrollado por inclusionAI (grupo Ant Research). El modelo se construye sobre Qwen3-VL-8B-Instruct y aplica un marco de dos etapas orientado a percibir texto en imagenes degradadas, manipuladas espacialmente o camufladas en patrones visuales, escenarios donde los OCR convencionales fallan sistematicamente.
 
-La relevancia actual del modelo reside en su enfoque de "percepcion adversarial": no se limita a transcribir texto limpio, sino que razona sobre la imagen para localizar y extraer texto en condiciones dificiles (texto diminuto, bajo contraste, superposicion de patrones, fusion AIGC, codificacion simbolica). El modelo base cuenta con 8.190.735.360 parametros y esta disponible bajo licencia Apache 2.0, con soporte para ingles y chino.
+La relevancia actual del modelo radica en su enfoque hacia el OCR adversarial: no solo transcribe texto, sino que razona sobre la region donde aparece y produce una respuesta estructurada con etiquetas analyze y answer. La publicacion GGUF facilita su despliegue local con llama.cpp, incluyendo el proyector de vision (mmproj) en dos niveles de cuantizacion, Q8_0 y Q4_K_M, lo que permite ejecutarlo en hardware de consumo como un Apple M3 Pro.
 
-Esta version GGUF ofrece dos niveles de cuantizacion, Q8_0 y Q4_K_M, tanto para el modelo principal como para el proyector de vision (mmproj), pensados para servirse con llama.cpp. Esto permite desplegar el modelo en hardware de consumo y en equipos Apple Silicon, algo que la version de precision completa en safetensors no facilita.
+Con 8.190.735.360 parametros y licencia Apache 2.0 (sujeta ademas a la licencia del modelo base Qwen3-VL-8B-Instruct), ArmorOCR-GGUF se posiciona como una opcion practica para pipelines de extraccion de texto en entornos donde las imagenes presentan rotaciones, espejados, bajo contraste, artefactos de captura o codificacion simbolica. El paper asociado fue aceptado en ICLR 2027.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (derivada de Qwen3-VL-8B-Instruct) |
+| Arquitectura | Vision-language transformer basada en Qwen3-VL-8B-Instruct (marco de dos etapas para OCR adversarial grounded) |
 | Parametros totales | 8.190.735.360 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 y Q4_K_M (modelo principal y mmproj) |
+| Tipos de cuantizacion | Q8_0 y Q4_K_M (modelo principal y proyector de vision mmproj) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 (sujeta ademas a la licencia y politica de uso aceptable de Qwen/Qwen3-VL-8B-Instruct) |
-| Formato de pesos | GGUF (repo de 15,1 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-ArmorOCR es un framework de dos etapas para "grounded adversarial OCR perception" construido sobre Qwen3-VL-8B-Instruct, un modelo vision-language transformer de 8.190 millones de parametros. La innovacion metodologica descrita en el paper es la "Observation-Transferred Self-Distillation", orientada a transferir la capacidad de observacion del modelo hacia la percepcion de texto en condiciones adversarias. El modelo emplea un modo de razonamiento estructurado: el prompt de referencia solicita que el razonamiento se emita dentro de etiquetas `<analyze></analyze>` y el texto final reconocido dentro de `<answer></answer>`, lo que permite separar el proceso de analisis visual de la transcripcion final.
+ArmorOCR es un framework de dos etapas para percepcion OCR adversarial con localizacion, construido sobre el modelo Qwen3-VL-8B-Instruct. La arquitectura combina un codificador de vision con un modelo de lenguaje de 8.000 millones de parametros, y el entrenamiento emplea una tecnica denominada Observation-Transferred Self-Distillation, segun el titulo del paper aceptado en ICLR 2027. El modelo genera respuestas estructuradas que separan el razonamiento (etiquetas analyze) del texto final reconocido (etiquetas answer), lo que permite auditar el proceso de percepcion.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion publica se realiza sobre el benchmark AdvSpot, que cubre cinco categorias de degradacion: manipulacion espacial (texto rotado, espejado, diminuto), variacion de glifos (texto estilizado, manuscrito), degradacion de imagen (artefactos de captura, post-procesado), mezcla contextual (bajo contraste, fusion AIGC, superposicion de patrones) y codificacion visual (codificacion simbolica, de puntos y de lineas).
+La version GGUF mantiene el proyector de vision (mmproj) como componente separado, necesario para servir el modelo con llama.cpp mediante `llama-server --mmproj`. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El benchmark AdvSpot, publicado por los autores, cubre categorias como manipulacion espacial (texto rotado, espejado, diminuto), variaciones de glifos (estilizados, manuscritos), degradacion de imagen (artefactos de captura y post-procesado), mezcla contextual (bajo contraste, fusion AIGC, superposicion de patrones) y codificacion visual (simbolos, patrones de puntos y lineas).
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) con localizacion de regiones (grounded OCR): identifica el texto y su ubicacion en la imagen.
-- Percepcion adversarial: maneja texto rotado, espejado, diminuto, estilizado, manuscrito, con bajo contraste, con superposicion de patrones, fusionado con contenido AIGC y codificado mediante simbolos, puntos o lineas.
-- Razonamiento visual estructurado: emite analisis intermedio en `<analyze>` y respuesta final en `<answer>`.
-- Respuesta a preguntas visuales (VQA) con grounding por region.
-- Capacidades multimodales de vision-lenguaje heredadas de Qwen3-VL-8B-Instruct.
+- Reconocimiento de texto en imagenes (OCR) con localizacion de regiones (grounded OCR).
+- Percepcion de OCR adversarial: texto rotado, espejado, diminuto, estilizado, manuscrito, bajo contraste, con artefactos de captura o post-procesado, fusionado con contenido AIGC y superpuesto con patrones.
+- Decodificacion de codificacion visual: texto representado mediante simbolos, patrones de puntos o patrones de lineas.
+- Razonamiento estructurado en dos fases: analisis intermedio (etiquetas analyze) y respuesta final (etiquetas answer).
+- Generacion de texto multimodal image-text-to-text a partir de imagenes y prompts en lenguaje natural.
 - Soporte multilingue limitado a ingles y chino.
-- Servicio mediante API compatible con OpenAI a traves de `llama-server` (endpoint `/v1/chat/completions`).
-- Soporte de conversacion multi-turno (tag `conversational`).
+- Compatibilidad con endpoints OpenAI mediante llama-server.
+- No se documenta soporte de tool calling, function calling ni modo agente multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalizacion de documentos degradados: el modelo extrae texto de escaneos con artefactos de captura o post-procesado, un escenario donde el OCR clasico pierde caracteres; su entrenamiento especifico en la categoria "Imaging Degradation" lo hace adecuado para archivos historicos o faxes.
-- Lectura de texto en entornos reales no controlados: carteles rotados, espejados o con perspectiva deformada, gracias a la categoria de manipulacion espacial (accuracy de 57,1 en texto rotado con Q8_0).
-- Moderacion de contenido generado por IA: deteccion y transcripcion de texto fusionado en imagenes AIGC (categoria "AIGC Fusion", 82,9 de accuracy), util para pipelines de verificacion de contenido sintetico.
-- Extraccion de texto manuscrito: digitalizacion de formularios y notas manuscritas (53,3 de accuracy con Q8_0 en texto manuscrito), integrable en flujos de captura documental.
-- Analisis de capturas de pantalla y UI: lectura de texto pequeno o con bajo contraste en interfaces, con localizacion de la region mediante IoU (64,2 promedio con Q8_0).
-- Despliegue en hardware de consumo o Apple Silicon: al estar en GGUF, puede servirse localmente con llama.cpp en un Apple M3 Pro (configuracion usada en la evaluacion oficial) o en GPUs consumer, sin necesidad de infraestructura de centro de datos.
-- Automatizacion de accesibilidad: transcripcion de texto incrustado en imagenes para lectores de pantalla, incluyendo texto codificado mediante simbolos o patrones.
+- Digitalizacion de documentos degradados: el modelo puede extraer texto de escaneos con bajo contraste, artefactos de captura o post-procesado, categorias donde el benchmark AdvSpot muestra precisiones de 43,3 a 63,3, superiores a las de un OCR convencional en esos escenarios.
+- Verificacion de documentos manipulados: en tareas de deteccion de fraude documental, el modelo reconoce texto rotado o espejado (54,3 y 46,7 de precision respectivamente en Q4_K_M) y localiza la region afectada, lo que ayuda a identificar alteraciones.
+- Lectura de texto camuflado en imagenes generadas por IA: la categoria AIGC Fusion Text alcanza 80,0-82,9 de precision, por lo que el modelo es adecuado para auditar contenido sintetico con texto incrustado.
+- Extraccion de texto en entornos de baja calidad: con texto diminuto (57,1-62,9) o manuscrito (46,7-53,3), el modelo sirve para digitalizar notas manuscritas o etiquetas de pequeno tamano en fotos de movil.
+- Decodificacion de codificacion visual no convencional: patrones de puntos (63,3), lineas (54,3-57,1) y simbolos (68,6) permiten leer textos codificados en disenos graficos, mapas o infografias.
+- Despliegue local en estaciones de trabajo: al estar en GGUF con Q4_K_M, se puede ejecutar con llama.cpp en un Apple M3 Pro (Metal) o en GPUs de consumo, integrandose en pipelines internos sin depender de APIs externas.
+- Procesamiento por lotes de imagenes en chino e ingles: el soporte de ambos idiomas permite usarlo en flujos de digitalizacion de documentacion bilingue.
 
 ## Benchmarks y rendimiento
 
-Resultados de VQA con grounding por region (accuracy e IoU) sobre la release publica AdvSpot (383 imagenes / 389 pares VQA con grounding). Los tiers GGUF se sirvieron con `llama-server` (llama.cpp build b12359) en un Apple M3 Pro (Metal), temperatura 0. La columna `base` corresponde a ArmorOCR en precision completa segun el paper.
+Resultados de precision VQA con localizacion de region (grounded) e IoU en el conjunto publico AdvSpot (383 imagenes / 389 pares VQA grounded). Las columnas Q8_0 y Q4_K_M se midieron con llama-server (llama.cpp build b12359) en un Apple M3 Pro (Metal), temperatura 0. La columna base corresponde al modelo ArmorOCR de precision completa segun el paper.
 
-| Categoria | Sub-tipo | base | Q8_0 | Q4_K_M |
+| Categoria | Subtipo | base | Q8_0 | Q4_K_M |
 |---|---|---|---|---|
 | Manipulacion espacial | Texto rotado | 54,3 | 57,1 | 54,3 |
 | | Texto espejado | 46,7 | 46,7 | 40,0 |
 | | Texto diminuto | 57,1 | 62,9 | 57,1 |
-| Variacion de glifos | Texto estilizado | 26,7 | 26,7 | 23,3 |
+| Variaciones de glifos | Glifos estilizados | 26,7 | 26,7 | 23,3 |
 | | Texto manuscrito | 46,7 | 53,3 | 53,3 |
 | Degradacion de imagen | Artefactos de captura | 43,3 | 43,3 | 43,3 |
-| | Post-procesado | 60,0 | 63,3 | 63,3 |
-| Mezcla contextual | Bajo contraste | 42,9 | 51,4 | 51,4 |
-| | Fusion AIGC | 82,9 | 82,9 | 80,0 |
+| | Artefactos de post-procesado | 60,0 | 63,3 | 63,3 |
+| Mezcla contextual | Texto de bajo contraste | 42,9 | 51,4 | 51,4 |
+| | Texto con fusion AIGC | 82,9 | 82,9 | 80,0 |
 | | Superposicion de patrones | 66,7 | 63,3 | 63,3 |
-| Codificacion visual | Codificacion simbolica | 68,6 | 68,6 | 68,6 |
-| | Codificacion de puntos | 63,3 | 63,3 | 63,3 |
-| | Codificacion de lineas | 54,3 | 54,3 | 57,1 |
-| **Accuracy media** | | **57,1** | **58,9** | **57,3** |
-| **IoU media** | | **63,2** | **64,2** | **61,7** |
+| Codificacion visual | Codificacion por simbolos | 68,6 | 68,6 | 68,6 |
+| | Codificacion por puntos | 63,3 | 63,3 | 63,3 |
+| | Codificacion por lineas | 54,3 | 54,3 | 57,1 |
+| Precision media | | 57,1 | 58,9 | 57,3 |
+| IoU medio | | 63,2 | 64,2 | 61,7 |
+
+La cuantizacion Q8_0 iguala o supera ligeramente al modelo base en precision media (58,9 frente a 57,1) y en IoU medio (64,2 frente a 63,2). Q4_K_M mantiene un rendimiento muy cercano (57,3 de precision, 61,7 de IoU), con perdidas notables solo en texto espejado (40,0 frente a 46,7) y glifos estilizados (23,3 frente a 26,7).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo GGUF ocupa 15,1 GB en total (incluye ambos tiers y los mmproj). El tier Q8_0 requiere aproximadamente el tamano de los pesos de 8,19 mil millones de parametros en 8 bits (del orden de 8-9 GB) mas el proyector de vision y el contexto; el tier Q4_K_M reduce esa cifra aproximadamente a la mitad (del orden de 4-5 GB) mas mmproj y contexto.
-- GPU recomendadas: no se especifican en la informacion proporcionada. La evaluacion oficial se realizo en un Apple M3 Pro con backend Metal, lo que confirma viabilidad en hardware de consumo de gama alta.
-- Viabilidad en GPU consumer: si, especialmente el tier Q4_K_M, que cabe en GPUs con 8-12 GB de VRAM; el tier Q8_0 requiere previsiblemente 12-16 GB.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj`), con API compatible con OpenAI. El script `serve_gguf.sh` incluido en el repo facilita el arranque. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. La evaluacion usa `temperature: 0.0` y `max_tokens: 1024` con timeout de 600 s en el ejemplo de cliente.
+- VRAM estimada: el repo GGUF ocupa 15,1 GB en total, incluyendo ambas cuantizaciones y los proyectores de vision. Q8_0 de un modelo de 8.190 millones de parametros requiere aproximadamente 8-9 GB de memoria; Q4_K_M, aproximadamente 4,5-5 GB, mas el proyector de vision en cada caso.
+- GPU recomendadas: tarjetas con al menos 10-12 GB de VRAM para Q8_0 (RTX 3080/4070 Ti o superiores, A100, H100). Para Q4_K_M basta con 6-8 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB).
+- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM usando Q4_K_M. Los autores validaron el despliegue en un Apple M3 Pro con Metal.
+- Opciones de despliegue: llama.cpp (llama-server con `--mmproj`), con script `serve_gguf.sh` incluido en el repo; exponen una API compatible con OpenAI. No se documentan otras opciones como vLLM, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. El ejemplo de la model card usa `timeout=600` y `max_tokens=1024`, pero no se publican cifras de latencia o tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ArmorOCR-GGUF | 8,19 B | no disponible | OCR adversarial con grounding sobre Qwen3-VL-8B | Apache 2.0 | GGUF (Q8_0, Q4_K_M) |
-| Qwen3-VL-8B-Instruct | 8 B (aprox.) | no disponible | Vision-language general | licencia Qwen | safetensors y otras |
-| ArmorOCR (base) | 8,19 B | no disponible | OCR adversarial con grounding | Apache 2.0 | safetensors |
+| ArmorOCR-GGUF (inclusionAI) | 8.190 millones | no disponible | OCR adversarial grounded sobre Qwen3-VL-8B | Apache 2.0 (+ terminos Qwen3-VL) | GGUF en Hugging Face |
+| Qwen3-VL-8B-Instruct (modelo base) | aproximadamente 8.000 millones | no disponible | Vision-language general | Licencia propia de Qwen | Pesos completos en Hugging Face |
+| ArmorOCR (precision completa) | 8.190 millones | no disponible | OCR adversarial grounded | Apache 2.0 | Hugging Face |
 
-La comparativa con OCR especializados alternativos (PaddleOCR, GOT-OCR, dots.ocr, entre otros) no esta disponible en la informacion proporcionada. El modelo base Qwen3-VL-8B-Instruct es el referente directo por herencia arquitectonica, pero no se aportan cifras comparativas de benchmarks frente a el.
+La comparativa detallada con otros modelos OCR (como PaddleOCR o GOT-OCR2.0) no esta disponible en la informacion proporcionada. La diferencia clave de ArmorOCR-GGUF frente a Qwen3-VL-8B-Instruct es su especializacion en OCR adversarial y su salida estructurada con localizacion de region, mientras que frente a ArmorOCR completo, la version GGUF anade la ventaja del despliegue local a costa de una ligera perdida en Q4_K_M.
 
 ## Limitaciones y advertencias
 
-- El rendimiento en texto estilizado es bajo (26,7 de accuracy en todos los tiers), lo que limita su uso en tipografias decorativas o disenos graficos complejos.
-- El texto espejado tambien presenta resultados modestos (46,7 en Q8_0, 40,0 en Q4_K_M), con degradacion notable en la cuantizacion mas agresiva.
-- La cuantizacion Q4_K_M reduce la accuracy media solo 1,6 puntos respecto a Q8_0 (57,3 frente a 58,9), pero pierde 6,7 puntos en texto espejado y 2,9 en fusion AIGC; conviene validar el tier elegido en el dominio de produccion.
-- Solo soporta ingles y chino; no hay soporte declarado de castellano ni de otros idiomas.
-- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar cargas de documentos de gran tamano con garantias.
-- Riesgo de alucinacion inherente a los modelos vision-language generativos: el texto reconocido puede no corresponder literalmente al contenido de la imagen, especialmente en condiciones adversarias.
-- La licencia Apache 2.0 esta supeditada adicionalmente a la licencia y politica de uso aceptable de Qwen/Qwen3-VL-8B-Instruct; es necesario revisar ambas antes de un uso comercial.
-- No se han publicado datos sobre sesgos demograficos, linguisticos o culturales en la informacion disponible.
-- El ejemplo de inferencia usa `temperature: 0.0` y timeout de 600 s, lo que sugiere latencias potencialmente altas en hardware de consumo.
+- Los glifos estilizados son el punto mas debil del modelo: precision de 23,3-26,7 en AdvSpot, muy por debajo del resto de categorias.
+- El texto espejado y el manuscrito tambien presentan precisiones moderadas (40,0-53,3), por lo que conviene validar en el dominio concreto antes de produccion.
+- La cuantizacion Q4_K_M degrada el rendimiento en texto espejado (40,0 frente a 46,7 de base) y glifos estilizados (23,3 frente a 26,7); para maximizar fidelidad se recomienda Q8_0.
+- Solo se soportan ingles y chino; otros idiomas no estan cubiertos.
+- La licencia Apache 2.0 esta sujeta ademas a la licencia y politica de uso aceptable de Qwen/Qwen3-VL-8B-Instruct, lo que puede restringir ciertos usos comerciales.
+- No se documentan datos sobre sesgos, tasa de alucinacion ni longitud de contexto; el ejemplo de la model card limita la salida a 1024 tokens, lo que sugiere respuestas acotadas.
+- Requiere servir el proyector de vision (mmproj) de forma separada con llama.cpp; no es un despliegue de un solo archivo.
+- El modelo asume un formato de prompt con etiquetas analyze y answer; usarlo sin ese formato puede degradar la calidad de la salida.
 
 ## Enlaces
 
 - Modelo GGUF en Hugging Face: https://huggingface.co/inclusionAI/ArmorOCR-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/inclusionAI/ArmorOCR
-- Repositorio de codigo: https://github.com/ant-research/ArmorOCR
-- Paper (arXiv): https://arxiv.org/abs/2608.20122
+- Modelo base ArmorOCR: https://huggingface.co/inclusionAI/ArmorOCR
+- Repositorio de codigo en GitHub: https://github.com/ant-research/ArmorOCR
+- Paper en arXiv: https://arxiv.org/abs/2608.20122
 - Dataset AdvSpot publico: https://huggingface.co/datasets/inclusionAI/advspot-public
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Modelo base Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Gemma3-1B-IT-Tensor-G4-NPU es un paquete cuantizado y recompilado del modelo `google/gemma-3-1b-it`, preparado por el usuario comunitario @xThr45hx bajo la organización `litert-community`. No se trata de un modelo nuevo ni de un reentrenamiento: es un artefacto precompilado (AOT, *ahead-of-time*) en formato `.litertlm` para ejecutarse sobre la NPU Google Tensor Edge TPU de los smartphones Pixel, mediante el runtime LiteRT-LM. El repositorio se creó originalmente con el nombre `Gemma3-1B-IT-Tensor-G4-NPU` y posteriormente pasó a llamarse `Gemma3-1B-IT-Tensor-NPU`, al alojar variantes para varias generaciones de chip.
+Gemma3-1B-IT-Tensor-G4-NPU es una variante cuantizada y reempaquetada de `google/gemma-3-1b-it`, preparada por la comunidad `litert-community` para ejecutarse en la NPU Google Tensor Edge TPU de los smartphones Pixel. El modelo se distribuye como bundles `.litertlm` (formato de LiteRT-LM) con compilación AOT (ahead-of-time) específica por generación de SoC, lo que permite inferencia completamente en dispositivo sin depender de la nube.
 
-El modelo base es un transformer de 26 capas con aproximadamente 1.000 millones de parámetros, ajustado para instrucciones (IT), y en este paquete se distribuye con una ventana de contexto de 4096 tokens y una caché KV embebida. La variante G4 (Pixel 9) usa cuantización int4 por canal con transformada de Hadamard y ocupa unos 875 MB; las variantes G5 y G6 emplean int8 (1,65 GB y 2,11 GB respectivamente) porque la ruta int4 no produce salidas coherentes en el compilador actual para Tensor G6.
+La relevancia de esta ficha radica en que demuestra el estado actual de la inferencia local en hardware móvil: un transformer de 26 capas con cuantización int4 en pesos, activaciones en float16 y caché KV en int8 (`w4a16_int8kv`), con una ventana de contexto de 4096 tokens embebida en el bundle. El modelo está pensado para aplicaciones de chat en el dispositivo y no para servidores, por lo que sus requisitos de hardware son radicalmente distintos a los de un modelo de datacenter.
 
-Su relevancia es práctica: demuestra inferencia de un LLM de 1B íntegramente en la NPU de un teléfono de consumo, sin GPU ni servidor, con un tamaño a la mitad del bundle int8 oficial de Google para G5. Es un caso de referencia para quien quiera evaluar despliegue on-device en Android con aceleración NPU, aunque su utilidad queda acotada al hardware Tensor y a un runtime específico.
+Se trata de un build comunitario, no de una publicación oficial de Google, y su acceso está sujeto a la licencia Gemma con aceptación previa de los términos de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), 26 capas |
+| Arquitectura | Transformer Gemma 3, 26 capas |
 | Parametros totales | 1B (modelo base `google/gemma-3-1b-it`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (caché KV embebida, prefill 128) |
-| Tipos de cuantizacion | int4 per-channel + Hadamard (G3/G4); int8 (G5/G6) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | Gemma Terms of Use (acceso con gate) |
-| Formato de pesos | `.litertlm` v1 (DGC precompilado DarwiNN) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (KV cache embebida) |
+| Tipos de cuantizacion | int4 en pesos, activaciones float16, KV cache int8 (`w4a16_int8kv`) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Gemma (acceso restringido, requiere aceptar los Gemma Terms of Use) |
+| Formato de pesos | `.litertlm` v1 (bundle LiteRT-LM con compilacion AOT para NPU Tensor) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no incluye entrenamiento propio: deriva del checkpoint QAT `google/gemma-3-1b-it-qat-int4-unquantized`, es decir, un modelo Gemma 3 de 1B parámetros ya entrenado y con *quantization-aware training*, que aquí se recuantiza y se compila AOT para la NPU Tensor. La arquitectura subyacente es un transformer decoder-only de 26 capas con tokenizador y plantilla de chat embebidos en el bundle. El artefacto resultante es un DGC (DarwiNN Graph Compiler) precompilado, con el grafo entero mapeado a operaciones de NPU.
+El modelo deriva de `google/gemma-3-1b-it`, un transformer denso de 26 capas y aproximadamente 1000 millones de parametros. La variante publicada aqui no modifica la arquitectura del modelo base, sino que aplica un proceso de cuantizacion y reempaquetado orientado a la NPU Google Tensor Edge TPU: pesos en int4, activaciones en float16 y caché KV en int8. El checkpoint de partida es `google/gemma-3-1b-it-qat-int4-unquantized`, es decir, el checkpoint QAT (quantization-aware training) de Google, lo que indica que la cuantizacion int4 se beneficia de un entrenamiento previo consciente de la cuantizacion.
 
-La innovación técnica no está en el modelo sino en el pipeline de despliegue: compilación completa a NPU (en G5 se reportan 1295/1295 y 1226/1226 operaciones sin ninguna en CPU), caché KV embebida de 4096 tokens, y un estudio empírico de recetas de cuantización. Según la model card, en Tensor G6 hasta ocho variantes int4 (Hadamard, per-channel, cabezas mixtas int8/int4, blockwise-64 y combinaciones de flags del compilador) producen salidas incoherentes en NPU, mientras que int8 es coherente; de ahí la decisión de usar int8 en G5 y G6. También se documenta compatibilidad cruzada de DGC: los builds G3 y G4 compilan al mismo programa y difieren solo en un campo de tipo de dispositivo, mientras que un build G5 cargado en G4 ejecuta el prefill en NPU pero no el decode.
+La innovacion tecnica destacable es la compilacion AOT por generacion de SoC (Tensor G3, G4, G5 y G6), con un programa compilado especifico para cada chip. Segun la model card, los builds de G3 y G4 compilan al mismo programa (difieren solo en un campo de tipo de dispositivo y su hash), mientras que G5 y G6 requieren compilaciones propias por optimizaciones de doble cluster ausentes en G4. La cuantizacion int4 en G6 se logro con quantizacion de pesos mejorada (block Hadamard + GPTQ con recorte OCTAV), activaciones en float y cambios en el grafo. Los detalles del proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no se detallan en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional (chat) e instrucciones, heredadas de `gemma-3-1b-it`.
-- Razonamiento básico y respuesta a preguntas de dominio general, limitado por el tamaño de 1B parámetros.
-- Generación de código y matemáticas a nivel introductorio (capacidad del modelo base; no se aportan evaluaciones específicas en este paquete).
-- Ejecución íntegra en NPU Google Tensor con backend `npu` de LiteRT-LM.
-- Tokenizador y plantilla de chat embebidos en el bundle, sin dependencias externas de tokenización.
-- Contexto de 4096 tokens con caché KV embebida, adecuado para conversaciones multi-turno cortas.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Generacion de texto y conversacion en modo chat, con plantilla de chat embebida en el bundle.
+- Razonamiento y respuesta a instrucciones heredados del modelo base Gemma 3 1B-IT.
+- Inferencia completamente en dispositivo sobre la NPU Google Tensor, sin conexion a red.
+- Ejecucion con contexto de 4096 tokens mediante KV cache embebida y prefill de 128 tokens.
+- Compatibilidad con LiteRT-LM y con Edge Gallery 1.0.25 en los dispositivos verificados.
+- Soporte de cuantizacion int4 con activaciones float16, lo que reduce el tamano del bundle a entre 756 MB y 1.06 GB segun la generacion de SoC.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling, function calling, agentes y vision: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de chat offline en Pixel 9: cargar el bundle G4 int4 (875 MB) con la app Box y el backend NPU permite conversaciones multi-turno sin conexión, con latencia baja al no salir de la NPU.
-- Funciones de resumen y reescritura dentro de una app Android: con 4096 tokens de contexto se pueden procesar notas, correos o mensajes largos y devolver un resumen en el propio dispositivo, sin enviar datos a la nube.
-- Clasificación y extracción de entidades en local: usar el modelo como extractor de campos (fechas, importes, nombres) sobre texto de formularios, aprovechando que el contexto cubre documentos de varias páginas.
-- Prototipado de asistentes de voz en el dispositivo: combinado con STT/TTS locales, el modelo sirve como capa de comprensión y generación de respuesta en un pipeline completamente on-device.
-- Evaluación de despliegue NPU para investigación: el repositorio documenta recetas de cuantización, compatibilidad DGC entre G3/G4/G5/G6 y resultados de coherencia, lo que lo convierte en material de referencia para estudiar cuantización int4 frente a int8 en aceleradores móviles.
-- Aplicaciones de privacidad estricta (salud, legal, finanzas personales): al no requerir red, el procesamiento de texto sensible permanece en el teléfono, lo que facilita el cumplimiento de requisitos de minimización de datos.
-- Base para fine-tuning o destilación en el borde: el modelo base Gemma 3 1B-IT puede ajustarse y volver a compilarse con el SDK de Tensor, usando este bundle como línea base de rendimiento en NPU.
+- Asistentes de chat offline en Pixel: el modelo se carga en la NPU del telefono y responde conversaciones multi-turno con hasta 4096 tokens de contexto, sin enviar datos a la nube, lo que resulta adecuado para privacidad y uso en movilidad.
+- Autocompletado y redaccion en aplicaciones de notas o correo: con 1B de parametros y cuantizacion int4, la latencia es compatible con sugerencias en tiempo real dentro de apps nativas que integren el runtime de LiteRT-LM.
+- Clasificacion y resumen de texto en el dispositivo: tareas de procesamiento de documentos cortos o mensajes que no requieren un modelo grande y se benefician de la ejecucion local.
+- Prototipado de aplicaciones de IA on-device: desarrolladores que quieran validar flujos de chat en Pixel 9 o Pixel 11 antes de escalar a modelos mayores, usando el bundle `.litertlm` directamente con LiteRT-LM.
+- Investigacion sobre cuantizacion y compilacion AOT para NPU: el repositorio incluye la receta (`RECIPE_W4A16_INT8KV.md`) y herramientas (`tools/litertlm_npu_meta.py`), lo que lo convierte en una referencia practica para estudiar el pipeline de cuantizacion int4 + KV cache int8 sobre Edge TPU.
+- Integracion en apps de accesibilidad o asistencia en tiempo real: la inferencia local con 4096 tokens de contexto permite mantener el estado de una conversacion sin depender de conectividad.
+- Evaluacion comparativa de generaciones de SoC: los bundles G3, G4, G5 y G6 permiten medir rendimiento y compatibilidad entre generaciones de Tensor en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta datos de verificación funcional y de tamaño:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Variante | SoC | Cuantizacion | Tamano | Estado |
-|---|---|---|---|---|
-| G3 | Tensor G3 (Pixel 8/8 Pro/8a) | int4 + Hadamard | ~875 MB | Verificado en dispositivo (Pixel 8 Pro, LineageOS, Box 3.5.6) |
-| G4 | Tensor G4 (Pixel 9 series) | int4 + Hadamard | ~875 MB | Verificado en dispositivo |
-| G5 | Tensor G5 (Pixel 10 series) | int8 | ~1,65 GB | No verificado en hardware; compilado 100 % a NPU |
-| G6 | Tensor G6 (Pixel 11 series) | int8 | ~2,11 GB | Verificado en dispositivo (Pixel 11 Pro XL, `kodiak`) |
-
-No se proporcionan cifras de tokens/s, latencia ni puntuaciones en MMLU, HumanEval o GSM8K.
+La model card no incluye metricas de MMLU, HumanEval, GSM8K ni similares. Solo se mencionan datos operativos de terceros en el aviso del repositorio (por ejemplo, 31 tok/s para LFM2.5-8B en un Pixel 11 Pro XL con un runtime distinto), que no corresponden a este modelo y no deben atribuirse a Gemma3-1B-IT-Tensor-G4-NPU.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Google Tensor Edge TPU. G3 para Pixel 8/8 Pro/8a; G4 para Pixel 9/9 Pro/9 Pro XL/9 Pro Fold; G5 para Pixel 10; G6 para Pixel 11.
-- Almacenamiento: 875 MB (G3/G4 int4), 1,65 GB (G5 int8) y 2,11 GB (G6 int8).
-- No requiere GPU dedicada ni servidor; no está pensado para A100, H100 ni RTX 4090, y no se documenta ejecución en GPU de escritorio.
-- Runtime: LiteRT-LM con backend `npu` y un dispatch runtime de GoogleTensor que coincida con la generación del chip. Para G3/G4 se recomienda la app Box (github.com/jegly/Box), que incluye las librerías de runtime correctas.
-- La app oficial Google AI Edge Gallery no funciona en G3/G4 según la model card (su dispatch runtime incluido no es compatible).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada: el bundle ocupa 756 MB en G3 y G4, 1.04 GB en G5 y 1.06 GB en G6; la memoria de trabajo adicional depende del runtime y de la KV cache int8 de 4096 tokens.
+- Hardware objetivo: NPU Google Tensor Edge TPU de Pixel 8 (G3), Pixel 9 (G4), Pixel 10 (G5) y Pixel 11 (G6).
+- No cabe en GPU consumer ni en GPU de datacenter: el formato `.litertlm` con compilacion AOT esta destinado exclusivamente a la NPU Tensor; no se distribuyen pesos en safetensors ni GGUF para ejecucion en CUDA.
+- Opciones de despliegue: LiteRT-LM (requiere el runtime `libLiteRtDispatch_GoogleTensor.so` incluido en la app) y Edge Gallery 1.0.25. El repositorio comunitario `pixel-tensor-npu` ofrece un backend NPU para llama.cpp y motores propios que evitan LiteRT.
+- Estado de verificacion: G6 verificado en Pixel 11 Pro XL; G4 verificado en Pixel 9 Pro XL; G3 probado en Tensor G4 con salida identica al build G4, pendiente de prueba en Pixel 8; G5 compila al 100 % en NPU pero no se ha ejecutado aun en Pixel 10.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La model card advierte que builds anteriores con LiteRT-LM 0.20 o superior podian caer a 0.1 tok/s en Edge Gallery 1.0.25 por la desactivacion automatica de la actualizacion rapida de KV cache; los archivos nuevos corrigen ese ajuste.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / destino | Licencia | Estado |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma3-1B-IT-Tensor-G4-NPU (este) | 1B | 4096 | `.litertlm` AOT para NPU Tensor | Gemma | Verificado en G3/G4/G6; G5 sin verificar |
-| Gemma 3 1B int8 oficial de Google para Tensor G5 | 1B | no disponible | `.litertlm` int8 para NPU Tensor | Gemma | Bundle oficial; ~1678 MB |
-| Gemma 3 1B int8 oficial de Google para Tensor G6 | 1B | 1280 | `.litertlm` int8 para NPU Tensor | Gemma | Bundle oficial; ~2,04 GB |
-| `google/gemma-3-1b-it` (base) | 1B | no disponible | safetensors, GPU/CPU | Gemma | Modelo de referencia, no optimizado para NPU móvil |
+| Gemma3-1B-IT-Tensor-G4-NPU | 1B | 4096 | `.litertlm` (AOT NPU Tensor) | Gemma | Hugging Face, acceso con gate |
+| `google/gemma-3-1b-it` | 1B | No disponible en esta ficha | Safetensors (modelo base) | Gemma | Hugging Face |
+| `google/gemma-3-1b-it-qat-int4-unquantized` | 1B | No disponible en esta ficha | Safetensors (QAT int4) | Gemma | Hugging Face |
 
-Frente a los bundles oficiales, la variante G4 ofrece la mitad de tamaño (875 MB frente a 1678 MB del int8 de G5) y la variante G6 cuadruplica el contexto (4096 frente a 1280) con un tamaño similar. No se dispone de comparación de calidad o throughput con alternativas de otros fabricantes.
+La comparativa se limita al ecosistema Gemma 3 1B porque la informacion proporcionada no incluye datos de modelos alternativos de otros autores. Frente al modelo base, la variante Tensor NPU sacrifica portabilidad (solo corre en NPU Tensor) a cambio de compilacion AOT y cuantizacion int4 optimizada para movil.
 
 ## Limitaciones y advertencias
 
-- Build comunitario, no es una release oficial de Google ni está respaldado por la compañía; el mantenimiento depende de @xThr45hx.
-- La variante G5 no está verificada en un Pixel 10 real: se desconoce si carga y genera texto coherente en ese hardware.
-- La ruta int4 no funciona correctamente en Tensor G6 con el SDK actual (salidas incoherentes); solo int8 es fiable en esa generación.
-- Los DGC no son portables entre generaciones: usar un build de otra generación puede provocar fallos en el decode o requerir fallback a CPU.
-- El acceso está sujeto a gate de licencia Gemma: es necesario aceptar los Términos de Uso de Google y disponer de cuenta en Hugging Face.
-- Restricciones de uso comercial: las impone la licencia Gemma; deben revisarse los términos antes de distribuir el modelo dentro de un producto.
-- Capacidad limitada por el tamaño: 1B parámetros y 4096 tokens de contexto implican menor calidad en razonamiento complejo, matemáticas avanzadas y contextos largos que modelos mayores.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de sesgo ni de seguridad específicas para este paquete.
-- Idiomas soportados no documentados en la información disponible; no se debe asumir multilingüismo sin verificación.
-- Dependencia de un runtime concreto (LiteRT-LM y dispatch GoogleTensor): la app oficial AI Edge Gallery no funciona en G3/G4, lo que limita las vías de despliegue.
+- Build comunitario, no oficial de Google: mantenido por @xThr45hx, sin afiliacion ni respaldo de Google.
+- Licencia Gemma con acceso restringido: es necesario iniciar sesion en Hugging Face y aceptar los Gemma Terms of Use; las restricciones de uso comercial son las de dicha licencia.
+- Dependencia de hardware especifico: solo funciona en NPU Google Tensor con el runtime `libLiteRtDispatch_GoogleTensor.so`; no es ejecutable en GPU ni CPU convencionales con este formato.
+- Compatibilidad cruzada limitada: G3 y G4 comparten programa, pero G5 y G6 requieren compilaciones propias; los DGC de generaciones nuevas solo son parcialmente cargables en hardware anterior.
+- Estado de verificacion desigual: G3 no se ha probado aun en Pixel 8 y G5 no se ha ejecutado en Pixel 10; el autor solicita pruebas de la comunidad.
+- Riesgo de alucinacion: inherente a un modelo de 1B de parametros; no hay evaluaciones publicadas en la informacion disponible que cuantifiquen este riesgo.
+- Contexto limitado a 4096 tokens, adecuado para chat corto pero insuficiente para documentos largos o razonamiento multi-paso extenso.
+- Idiomas soportados no documentados en la informacion proporcionada.
+- Versiones antiguas del bundle presentan problemas de rendimiento con LiteRT-LM 0.20 o superior; es necesario descargar los archivos nuevos o parchear los antiguos con `tools/litertlm_npu_meta.py`.
+- El repositorio ocupa 11.3 GB en total porque incluye los cuatro bundles y las releases anteriores en `past_releases/`.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/litert-community/Gemma3-1B-IT-Tensor-G4-NPU
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Checkpoint QAT de origen: https://huggingface.co/google/gemma-3-1b-it-qat-int4-unquantized
+- Checkpoint QAT de partida: https://huggingface.co/google/gemma-3-1b-it-qat-int4-unquantized
 - LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- App Box para G3/G4: https://github.com/jegly/Box
-- Discusión de verificación en Pixel 8 Pro: https://huggingface.co/litert-community/Gemma3-1B-IT-Tensor-NPU/discussions/2
+- Runtime comunitario pixel-tensor-npu: https://github.com/xThr45hx-npu/pixel-tensor-npu
+- Discusion sobre el build G3 en Pixel 8 Pro: https://huggingface.co/litert-community/Gemma3-1B-IT-Tensor-NPU/discussions/2
+- Receta de cuantizacion: `RECIPE_W4A16_INT8KV.md` (en el repositorio)
+- Herramienta de parcheo: `tools/litertlm_npu_meta.py` (en el repositorio)

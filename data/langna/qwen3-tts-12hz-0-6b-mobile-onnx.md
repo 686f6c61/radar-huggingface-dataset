@@ -2,83 +2,88 @@
 
 ## Resumen
 
-Qwen3-TTS-12Hz-0.6B-Mobile-ONNX es una distribucion en formato ONNX del modelo de sintesis de voz Qwen3-TTS, en su variante de 0,6 mil millones de parametros y frecuencia de muestreo de 12 Hz, orientada a despliegue en dispositivos moviles. El repositorio esta publicado por el usuario `langna` bajo licencia Apache 2.0 y toma como base la familia Qwen3-TTS desarrollada por Alibaba Qwen. El problema que aborda es la necesidad de un motor TTS ligero, exportable a ONNX y ejecutable en hardware de baja potencia sin depender de frameworks de inferencia pesados.
+Qwen3-TTS 12Hz 0.6B Mobile ONNX es un paquete de inferencia en formato ONNX derivado de Qwen/Qwen3-TTS-12Hz-0.6B-Base, un modelo de síntesis de voz (text-to-speech) con capacidad de clonación de voz. Lo publica el usuario langna (bajo la marca LyraStudio) y está optimizado para ejecución local en dispositivos móviles mediante ONNX Runtime con Execution Provider de CPU.
 
-La model card del repositorio es practicamente vacia: solo declara la licencia Apache 2.0, sin descripcion tecnica, sin datos de entrenamiento, sin idiomas soportados y sin ejemplos de uso. La informacion disponible no permite confirmar la arquitectura interna, el proceso de entrenamiento ni las capacidades reales del modelo mas alla de lo que sugiere su nombre (TTS, 12 Hz, 0,6B parametros, Mobile, ONNX).
+El paquete reduce el tamaño original de 5,51 GiB (versión FP32 con doble Talker) a 2,15 GiB mediante cuantización selectiva: FP16 en las capas lineales del Talker unificado, INT8 por canal en el code predictor y FP32 sin cambios en el vocoder y el speaker encoder para preservar la fidelidad de la clonación de voz. Está pensado para aplicaciones on-device donde el espacio de almacenamiento y la memoria son limitados.
 
-Por su relevancia practica, este repositorio interesa a quien necesite integrar sintesis de voz en aplicaciones moviles o entornos con recursos limitados mediante ONNX Runtime, pero debe tratarse con cautela: al no haber documentacion ni benchmarks publicados, cualquier evaluacion en produccion requiere validacion propia.
+La relevancia actual radica en que demuestra una estrategia de cuantización mixta viable para TTS en móvil: el uso de 8 bits en lugar de 4 bits en las operaciones MatMul se debe a que onnxruntime-android 1.22 en CPU solo desempaqueta 4 bits, y esa cuantización no supera los umbrales de calidad de clonación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS; arquitectura interna no documentada) |
-| Parametros totales | 0,6 mil millones (segun el nombre del repositorio) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | TTS neural basada en Qwen3-TTS: Talker unificado, code predictor, vocoder y speaker encoder ECAPA-TDNN |
+| Parametros totales | 0,6B (según el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX; cuantizaciones concretas no documentadas) |
+| Tipos de cuantizacion | FP16 (lineales del Talker y embeddings), INT8 por canal (code predictor), FP32 (vocoder, speaker encoder, lm_head, RMSNorm, QK-Norm, M-RoPE, Softmax) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (+ ficheros .data, embeddings .npy en FP16 y tokenizer BPE) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna en la model card del repositorio. Por el nombre se deduce que es un modelo de sintesis de texto a voz (TTS) de la familia Qwen3-TTS, en una variante de 0,6B parametros con una representacion acustica a 12 Hz (probablemente la frecuencia de los tokens de audio o del codec vocacional asociado). El sufijo "Mobile" sugiere una optimizacion para inferencia en dispositivos moviles, y "ONNX" indica que los pesos se han exportado al formato abierto de ONNX para su ejecucion con ONNX Runtime.
+El modelo sigue la arquitectura Qwen3-TTS en su variante de 12 Hz y 0,6B de parámetros, compuesta por un Talker unificado que genera tokens de códec de audio, un code predictor de 5 capas, un vocoder a 24 kHz y un speaker encoder ECAPA-TDNN para la clonación de voz. El paquete ONNX reorganiza estos componentes en cuatro grafos separados: `talker_unified.onnx` (853 MiB), `code_predictor.onnx` (196 MiB), `vocoder.onnx` con su fichero de datos (438 MiB) y `speaker_encoder.onnx` (34 MiB), más tablas de embeddings en FP16 (681 MiB) y el tokenizer BPE (4 MiB).
 
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, codecs vocales, etc.). Toda esta seccion queda como no disponible.
+La cuantización aplicada es deliberadamente selectiva. En el Talker unificado se usan operaciones MatMul en FP16 mientras que RMSNorm, QK-Norm, M-RoPE, Softmax y `lm_head` permanecen en FP32. El code predictor se cuantiza a INT8 por canal manteniendo el `lm_head` en FP32. El vocoder y el speaker encoder se conservan íntegramente en FP32 para no alterar la identidad de la voz clonada ni la fidelidad de la forma de onda. Los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (TTS), segun se deduce del nombre del modelo.
-- Exportacion a ONNX, lo que permite ejecucion con ONNX Runtime en CPU, GPU y aceleradores compatibles.
-- Orientacion a despliegue movil (sufijo "Mobile"), aunque no se detallan las optimizaciones aplicadas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio de entrada, clonacion de voz): no disponible.
+- Síntesis de voz (text-to-speech) a partir de texto en formato de audio a 24 kHz.
+- Clonación de voz mediante el speaker encoder ECAPA-TDNN incluido en el paquete.
+- Inferencia local on-device en CPU con ONNX Runtime (probado con onnxruntime-android 1.22).
+- Generación de tokens de códec de audio a una tasa de 12 Hz (frame rate del modelo base).
+- Soporte de cuantización mixta FP16/INT8/FP32 con control fino de precisión por componente.
+- Capacidades multilingües: no disponible.
+- Tool calling, agentes, visión, audio de entrada o modo de razonamiento: no disponibles (modelo exclusivamente TTS).
 
 ## Casos de uso
 
-- Sintesis de voz en aplicaciones moviles: el formato ONNX y el tamano de 0,6B permiten integrar el modelo en apps Android/iOS mediante ONNX Runtime Mobile, generando audio localmente sin enviar texto a un servidor.
-- Lectura de notificaciones y accesibilidad: uso como motor TTS embebido para leer en voz alta notificaciones, mensajes o contenido de pantalla en dispositivos con recursos limitados.
-- Asistentes de voz offline: integracion en asistentes que deben funcionar sin conectividad, aprovechando que el modelo no requiere llamadas a una API externa.
-- Generacion de audiolibros y podcasts en lote: ejecucion en servidores con ONNX Runtime para sintetizar grandes volumenes de texto a audio, siempre que se valide la calidad y los idiomas soportados.
-- Sistemas de navegacion y automocion: locuciones de guiado en vehiculos o dispositivos embebidos donde el consumo energetico y la latencia importan.
-- Prototipado rapido de interfaces de voz: uso en demos y pruebas de concepto dentro de pipelines de Python con `onnxruntime`, sin necesidad de desplegar infraestructura de GPU dedicada.
-- Investigacion en TTS ligero: base para experimentos de cuantizacion, destilacion o comparacion de codecs vocales a 12 Hz.
+- Asistentes de voz en aplicaciones móviles sin conexión: el paquete de 2,15 GiB cabe en el almacenamiento de un teléfono moderno y se ejecuta en CPU mediante ONNX Runtime, permitiendo síntesis de voz local sin enviar texto a servidores externos.
+- Clonación de voz personalizada en dispositivos: el speaker encoder ECAPA-TDNN en FP32 permite registrar una voz de referencia y sintetizar nuevas frases con esa identidad, útil en apps de accesibilidad o lectura de contenidos.
+- Lectura de notificaciones y mensajes en segundo plano: al no requerir GPU ni servicios en la nube, el modelo puede integrarse en un servicio del sistema operativo móvil que lea notificaciones en voz alta con baja latencia de arranque.
+- Audiolibros y lectura de artículos en apps de lectura: la tasa de 12 Hz del códec reduce el número de tokens de audio por segundo, lo que abarata la generación de pasajes largos en dispositivos con recursos limitados.
+- Integración en aplicaciones de terceros con licencia permisiva: al ser Apache-2.0, puede embeberse en productos comerciales sin obligación de liberar el código de la aplicación, siempre que se respeten las condiciones de la licencia.
+- Evaluación y benchmarking de cuantización en pipelines de TTS: el paquete documenta umbrales de calidad (minLogitsCosine = 0,9919 frente a 0,990) y sirve como referencia para comparar estrategias FP16/INT8/FP32 en modelos de voz.
+- Prototipado de interfaces conversacionales en entornos sin GPU: permite a desarrolladores probar flujos de voz en portátiles o dispositivos embebidos antes de migrar a infraestructura con aceleración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de calidad proporcionado es la métrica interna del autor: `minLogitsCosine = 0.9919` frente al Talker unificado en FP32, con un umbral de aceptación de `0.990` (Hard Gate 2). No se reportan métricas de MOS, WER, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo de 0,6B parametros en FP16 ocupa aproximadamente 1,2 GB de pesos, y en INT8 alrededor de 0,6 GB, aunque el consumo real depende de la arquitectura TTS y del codec vocal asociado.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar ejecucion en GPUs consumer (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU, pero no hay datos publicados que lo confirmen.
-- Compatibilidad con GPU consumer: probable por el tamano, no confirmada por el autor.
-- Opciones de despliegue: ONNX Runtime (CPU, GPU, Mobile) es la via natural dada la exportacion a ONNX. Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia: el paquete ocupa 2,15 GiB en disco; en memoria, el Talker unificado (853 MiB) más embeddings (681 MiB) y el code predictor (196 MiB) sugieren un pico de 1,5-2 GiB de RAM durante la inferencia, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: no se especifican; el paquete está orientado a CPU mediante ONNX Runtime CPU EP (probado con onnxruntime-android 1.22).
+- Compatibilidad con GPU consumer: no disponible; el diseño es explícitamente para ejecución en CPU de dispositivos móviles.
+- Opciones de despliegue: ONNX Runtime (CPU EP en Android y escritorio), con integración en la aplicación LyraStudio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS ONNX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa: la model card no incluye parametros verificados, contexto, benchmarks ni idiomas. Como referencia cualitativa, se podria comparar con otras alternativas TTS ligeras, pero sin cifras publicadas la comparacion no seria fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-TTS-12Hz-0.6B-Mobile-ONNX | 0,6B (segun nombre) | no disponible | Apache 2.0 | ONNX | Hugging Face |
-| Alternativas TTS ligeras | no disponible | no disponible | no disponible | no disponible | no disponible |
+| langna/Qwen3-TTS-12Hz-0.6B-Mobile-ONNX | 0,6B | no disponible | minLogitsCosine 0,9919 vs FP32 | Apache-2.0 | Hugging Face, 2,15 GiB |
+| elbruno/Qwen3-TTS-12Hz-0.6B-Base-ONNX | 0,6B | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3-TTS-12Hz-0.6B-Base | 0,6B | no disponible | referencia FP32 | Apache-2.0 | Hugging Face |
+
+El paquete Mobile ONNX se diferencia de las otras dos variantes por su cuantización mixta orientada a móvil (FP16/INT8/FP32) y por reducir el tamaño de 5,51 GiB a 2,15 GiB. No se dispone de datos de benchmarks comparativos entre las tres variantes.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, entrenamiento, idiomas ni casos de uso validados; cualquier uso en produccion requiere evaluacion propia.
-- No hay benchmarks publicados, por lo que no se puede verificar la calidad de la sintesis ni compararla con alternativas.
-- Riesgo de alucinacion o artefactos acusticos: inherente a los modelos TTS, especialmente en textos fuera de dominio o idiomas no cubiertos; no cuantificado por el autor.
-- Sesgos: no documentados. Los modelos TTS pueden reproducir sesgos de prosodia, acento o genero presentes en los datos de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el repositorio no aclara si los pesos derivan de un modelo base con condiciones adicionales; conviene verificar la licencia del Qwen3-TTS original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- No se especifican requisitos de hardware ni versiones de ONNX Runtime compatibles.
+- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de Qwen3-TTS, hereda los sesgos del modelo base, que no se documentan aquí.
+- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto, pero la síntesis puede producir artefactos acústicos o prosodia incorrecta en textos fuera de dominio; no se reportan tasas de error.
+- Limitaciones de contexto e idioma: no se especifica la longitud máxima de texto de entrada ni la lista de idiomas soportados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución y conservación del aviso de licencia; no hay cláusulas de uso restringido conocidas.
+- Caveat de producción: la cuantización INT8 del code predictor y FP16 del Talker introducen una desviación medida (minLogitsCosine 0,9919) frente a FP32; para aplicaciones que exijan fidelidad máxima de clonación puede ser preferible el paquete FP32 original de 5,51 GiB.
+- Dependencia de onnxruntime-android 1.22: el diseño evita MatMulNBits de 8 bits porque esa versión solo desempaqueta 4 bits en CPU; versiones distintas de ONNX Runtime pueden requerir revalidación.
+- Requiere un tokenizer_encoder adicional de 193 MiB de otro repositorio, lo que complica el despliegue en un único paquete.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de robustez en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/langna/Qwen3-TTS-12Hz-0.6B-Mobile-ONNX
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/langna/Qwen3-TTS-12Hz-0.6B-Mobile-ONNX
+- Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
+- Paquete ONNX de referencia: https://huggingface.co/elbruno/Qwen3-TTS-12Hz-0.6B-Base-ONNX
